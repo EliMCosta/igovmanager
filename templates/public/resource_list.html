@@ -1,29 +1,69 @@
 {% extends "base.html" %}
+{% load static %}
+{% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }} · Governança de TIC{% endblock %}
 {% block content %}
-<section class="page-heading"><div class="container"><span class="eyebrow">Transparência</span><h1>{{ title }}</h1><p>Informações aprovadas e publicadas pela governança de TIC.</p></div></section>
+<section class="page-heading">
+  <div class="container">
+    <span class="eyebrow">Transparência</span>
+    <h1>{{ title }}</h1>
+    <p>Informações validadas e aprovadas pela governança de TIC.</p>
+  </div>
+</section>
 <section class="container section-space">
-  {% if resource_type == 'CONTRACT' %}<div class="d-flex justify-content-end mb-3"><a class="btn btn-outline-primary" href="{% url 'public:contracts-csv' %}">Baixar CSV publicado</a></div>{% endif %}
-  <form class="search-bar" role="search" method="get">
-    <label class="visually-hidden" for="q">Pesquisar</label>
-    <input id="q" name="q" type="search" class="form-control form-control-lg" value="{{ query }}" placeholder="Pesquisar por nome, objeto ou número">
-    <button class="btn btn-primary" type="submit">Pesquisar</button>
-  </form>
-  <div class="row g-4 mt-2">
+  <div class="catalog-toolbar">
+    <form class="search-bar" role="search" method="get">
+      <label class="visually-hidden" for="q">Pesquisar em {{ title|lower }}</label>
+      <div class="search-input-wrap">
+        <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
+        <input id="q" name="q" type="search" class="form-control form-control-lg" value="{{ query }}" placeholder="Pesquisar por nome, objeto ou número">
+      </div>
+      <button class="btn btn-primary" type="submit">Pesquisar</button>
+    </form>
+    {% if resource_type == 'CONTRACT' %}
+      <a class="btn btn-outline-primary flex-shrink-0" href="{% url 'public:contracts-csv' %}">
+        <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#import"></use></svg>
+        Baixar CSV
+      </a>
+    {% endif %}
+  </div>
+
+  {% if query %}
+    <p class="catalog-meta"><strong>{{ snapshots|length }}</strong> resultado{{ snapshots|length|pluralize }} para “{{ query }}”. <a href="?">Limpar pesquisa</a></p>
+  {% endif %}
+
+  <div class="row g-4">
     {% for snapshot in snapshots %}
     <div class="col-md-6 col-xl-4">
       <a class="service-card h-100" href="{{ snapshot.publication.get_absolute_url }}">
         {% if resource_type == 'SERVICE' %}
-          <span class="service-type">{{ snapshot.payload.service_type }}</span><h2>{{ snapshot.payload.name }}</h2><p>{{ snapshot.payload.description|truncatewords:28 }}</p>
+          <span class="service-type">{{ snapshot.payload.service_type }}</span>
+          <h2>{{ snapshot.payload.name }}</h2>
+          <p>{{ snapshot.payload.description|truncatewords:28 }}</p>
         {% elif resource_type == 'SUPPLIER' %}
-          <span class="service-type">Fornecedor</span><h2>{{ snapshot.payload.legal_name }}</h2><p>CNPJ {{ snapshot.payload.cnpj }}</p><p>Situação: {{ snapshot.payload.status }}</p>
+          <span class="service-type">Fornecedor</span>
+          <h2>{{ snapshot.payload.legal_name }}</h2>
+          <p>CNPJ {{ snapshot.payload.cnpj }}</p>
+          <p>Situação: {{ snapshot.payload.status }}</p>
         {% else %}
-          <span class="service-type">Contrato {{ snapshot.payload.number }}</span><h2>{{ snapshot.payload.supplier }}</h2><p>{{ snapshot.payload.object|truncatewords:24 }}</p><p>Vigência até {{ snapshot.payload.end_date|default:"não informada" }}</p>
+          <span class="service-type">Contrato {{ snapshot.payload.number }}</span>
+          <h2>{{ snapshot.payload.supplier }}</h2>
+          <p>{{ snapshot.payload.object|truncatewords:24 }}</p>
+          <p>Vigência até {{ snapshot.payload.end_date|default:"não informada" }}</p>
         {% endif %}
-        <span class="card-link">Ver detalhes →</span>
+        <span class="card-link">Ver detalhes <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
       </a>
     </div>
-    {% empty %}<div class="col-12"><div class="empty-state">Nenhum resultado publicado.</div></div>{% endfor %}
+    {% empty %}
+    <div class="col-12">
+      <div class="empty-state">
+        <div class="empty-state-content">
+          <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#search"></use></svg></span>
+          {% if query %}<p class="mb-1 fw-semibold">Nenhum resultado encontrado.</p><p class="mb-0 small">Revise o termo ou <a href="?">limpe a pesquisa</a> para ver todos os itens.</p>{% else %}<p class="mb-0">Nenhuma informação foi publicada nesta seção ainda.</p>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
   </div>
 </section>
 {% endblock %}

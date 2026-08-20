@@ -1,49 +1,185 @@
-{% load static %}
+{% load static govtic %}
+{% static 'img/icons.svg' as icon_sprite %}
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c302d">
   <title>{% block title %}Gestão{% endblock %} · GovTIC</title>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
 </head>
 <body class="management-body">
-<a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
-<div class="management-shell">
-  <aside class="sidebar" aria-label="Menu da gestão">
-    <a class="sidebar-brand" href="{% url 'management:dashboard' %}"><span class="brand-mark">G</span><span><strong>GovTIC</strong><small>Gestão</small></span></a>
-    <nav>
-      <a href="{% url 'management:dashboard' %}">Visão geral</a>
-      <span class="nav-section">Governança</span>
-      <a href="{% url 'management:governance-dashboard' %}">Painel de governança</a>
-      <a href="{% url 'management:objective-list' %}">Objetivos e decisões</a>
-      <a href="{% url 'management:risk-list' %}">Riscos</a>
-      <a href="{% url 'management:indicator-list' %}">Indicadores e IMR</a>
-      <a href="{% url 'management:change-list' %}">Mudanças</a>
-      <a href="{% url 'management:continuity-list' %}">Continuidade</a>
-      <a href="{% url 'management:supplier-evaluation-list' %}">Desempenho de fornecedores</a>
-      <a href="{% url 'management:service-list' %}">Serviços</a>
-      <a href="{% url 'management:topology' %}">Topologia e impacto</a>
-      <a href="{% url 'management:supplier-list' %}">Fornecedores</a>
-      <a href="{% url 'management:contract-list' %}">Contratos</a>
-      <span class="nav-section">Operação</span>
-      <a href="{% url 'management:publication-list' %}">Publicações</a>
-      {% if 'EDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:page-list' %}">Páginas institucionais</a>{% endif %}
-      {% if 'CONTRACT_MANAGER' in global_roles or 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:import-list' %}">Importações</a>{% endif %}
-      {% if 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:job-list' %}">Fila de erros</a>{% endif %}
-      {% if 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:integration-list' %}">Integrações</a>{% endif %}
-      {% if 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:reference-data' %}">Cadastros auxiliares</a>{% endif %}
-      {% if 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:audit-list' %}">Auditoria</a>{% endif %}
-    </nav>
-    <div class="sidebar-footer"><a href="{% url 'public:home' %}">Ver portal público ↗</a></div>
-  </aside>
-  <div class="management-main">
-    <header class="topbar"><button class="sidebar-toggle" type="button" data-sidebar-toggle aria-label="Abrir menu">☰</button><div class="ms-auto d-flex align-items-center gap-3"><a class="notification-pill text-decoration-none" href="{% url 'management:notification-list' %}" title="Notificações não lidas" aria-label="{{ unread_notifications }} notificações não lidas">{{ unread_notifications }}</a><span>{{ request.user.get_full_name|default:request.user.username }}</span><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">Sair</button></form></div></header>
-    <main id="conteudo" class="management-content" tabindex="-1">
-      {% if messages %}<div aria-live="polite">{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button></div>{% endfor %}</div>{% endif %}
-      {% block content %}{% endblock %}
-    </main>
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <div class="management-shell">
+    <aside class="sidebar" id="managementSidebar" aria-label="Menu da gestão" tabindex="-1">
+      <div class="sidebar-head">
+        <a class="sidebar-brand" href="{% url 'management:dashboard' %}">
+          <span class="brand-mark" aria-hidden="true">G</span>
+          <span><strong>GovTIC</strong><small>Área de gestão</small></span>
+        </a>
+        <button class="sidebar-close" type="button" data-sidebar-dismiss aria-label="Fechar menu">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg>
+        </button>
+      </div>
+
+      <nav aria-label="Seções da gestão">
+        <a {% nav_attrs 'dashboard' %} href="{% url 'management:dashboard' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#dashboard"></use></svg>
+          <span>Visão geral</span>
+        </a>
+
+        <span class="nav-section">Governança</span>
+        <a {% nav_attrs 'governance-dashboard' %} href="{% url 'management:governance-dashboard' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#governance"></use></svg>
+          <span>Painel de governança</span>
+        </a>
+        <a {% nav_attrs 'objective-list' 'objective-create' 'objective-detail' 'objective-edit' 'decision-list' 'decision-create' 'decision-edit' %} href="{% url 'management:objective-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg>
+          <span>Objetivos e decisões</span>
+        </a>
+        <a {% nav_attrs 'risk-list' 'risk-create' 'risk-detail' 'risk-edit' %} href="{% url 'management:risk-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#risk"></use></svg>
+          <span>Riscos</span>
+        </a>
+        <a {% nav_attrs 'indicator-list' 'indicator-create' 'indicator-detail' 'indicator-edit' 'measurement-create' 'measurement-approve' %} href="{% url 'management:indicator-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#indicator"></use></svg>
+          <span>Indicadores e IMR</span>
+        </a>
+        <a {% nav_attrs 'change-list' 'change-create' 'change-detail' 'change-edit' 'change-assess' 'change-decide' 'change-close' %} href="{% url 'management:change-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#change"></use></svg>
+          <span>Mudanças</span>
+        </a>
+        <a {% nav_attrs 'continuity-list' 'continuity-create' 'continuity-detail' 'continuity-edit' 'continuity-exercise-create' 'continuity-approve' %} href="{% url 'management:continuity-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#continuity"></use></svg>
+          <span>Continuidade</span>
+        </a>
+        <a {% nav_attrs 'supplier-evaluation-list' 'supplier-evaluation-create' 'supplier-evaluation-edit' 'supplier-evaluation-approve' %} href="{% url 'management:supplier-evaluation-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#supplier-score"></use></svg>
+          <span>Desempenho de fornecedores</span>
+        </a>
+
+        <span class="nav-section">Portfólio</span>
+        <a {% nav_attrs 'service-list' 'service-create' 'service-detail' 'service-edit' %} href="{% url 'management:service-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#services"></use></svg>
+          <span>Serviços</span>
+        </a>
+        <a {% nav_attrs 'topology' 'topology-matrix' 'topology-node-scope' 'edge-create' %} href="{% url 'management:topology' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#topology"></use></svg>
+          <span>Topologia e impacto</span>
+        </a>
+        <a {% nav_attrs 'supplier-list' 'supplier-create' 'supplier-detail' 'supplier-edit' %} href="{% url 'management:supplier-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#suppliers"></use></svg>
+          <span>Fornecedores</span>
+        </a>
+        <a {% nav_attrs 'contract-list' 'contract-create' 'contract-detail' 'contract-edit' 'instrument-create' 'assignment-create' 'financial-create' 'obligation-create' 'contract-review-create' 'contract-review-edit' 'contract-review-approve' 'export-create' 'export-detail' 'export-download' %} href="{% url 'management:contract-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#contracts"></use></svg>
+          <span>Contratos</span>
+        </a>
+
+        <span class="nav-section">Operação</span>
+        <a {% nav_attrs 'publication-list' 'publication-prepare' 'publication-detail' 'publication-submit' 'publication-approve' 'publication-withdraw' %} href="{% url 'management:publication-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#publication"></use></svg>
+          <span>Publicações</span>
+        </a>
+        {% if 'EDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}
+          <a {% nav_attrs 'page-list' 'page-create' 'page-edit' %} href="{% url 'management:page-list' %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#pages"></use></svg>
+            <span>Páginas institucionais</span>
+          </a>
+        {% endif %}
+        {% if 'CONTRACT_MANAGER' in global_roles or 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}
+          <a {% nav_attrs 'import-list' 'import-upload' 'import-detail' 'import-confirm' %} href="{% url 'management:import-list' %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#import"></use></svg>
+            <span>Importações</span>
+          </a>
+        {% endif %}
+        {% if 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}
+          <a {% nav_attrs 'job-list' 'job-retry' %} href="{% url 'management:job-list' %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#queue"></use></svg>
+            <span>Fila de erros</span>
+          </a>
+        {% endif %}
+        {% if 'ADMIN' in global_roles or request.user.is_superuser %}
+          <a {% nav_attrs 'integration-list' 'integration-create' 'integration-edit' 'integration-sync' 'integration-reconcile' %} href="{% url 'management:integration-list' %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#integration"></use></svg>
+            <span>Integrações</span>
+          </a>
+          <a {% nav_attrs 'reference-data' 'unit-create' 'unit-edit' 'responsible-create' 'responsible-edit' 'role-assignment-create' 'role-assignment-edit' 'reference-value-create' 'reference-value-edit' %} href="{% url 'management:reference-data' %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
+            <span>Cadastros auxiliares</span>
+          </a>
+        {% endif %}
+        {% if 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}
+          <a {% nav_attrs 'audit-list' %} href="{% url 'management:audit-list' %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#audit"></use></svg>
+            <span>Auditoria</span>
+          </a>
+        {% endif %}
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="{% url 'public:home' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#eye"></use></svg>
+          <span>Ver portal público</span>
+          <svg class="icon ms-auto" aria-hidden="true"><use href="{{ icon_sprite }}#external-link"></use></svg>
+        </a>
+      </div>
+    </aside>
+
+    <button class="sidebar-overlay" type="button" data-sidebar-dismiss aria-label="Fechar menu"></button>
+
+    <div class="management-main">
+      <header class="topbar">
+        <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="managementSidebar" aria-expanded="false" aria-label="Abrir menu">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#menu"></use></svg>
+        </button>
+        <div class="topbar-context">
+          <strong>Área de gestão</strong>
+          <span>Governança de TIC</span>
+        </div>
+
+        {% with user_name=request.user.get_full_name|default:request.user.username %}
+        <div class="topbar-actions">
+          <a class="notification-link" href="{% url 'management:notification-list' %}" aria-label="Notificações: {{ unread_notifications }} não lida{{ unread_notifications|pluralize }}" title="Notificações">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#bell"></use></svg>
+            {% if unread_notifications %}<span class="notification-pill" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}
+          </a>
+          <div class="user-summary">
+            <span class="user-avatar" aria-hidden="true">{{ user_name|slice:':1' }}</span>
+            <span class="user-copy"><strong>{{ user_name }}</strong><span>Sessão ativa</span></span>
+          </div>
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="btn btn-outline-secondary logout-button" type="submit" title="Sair da plataforma">
+              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#logout"></use></svg>
+              <span class="visually-hidden">Sair</span>
+            </button>
+          </form>
+        </div>
+        {% endwith %}
+      </header>
+
+      <main id="conteudo" class="management-content" tabindex="-1">
+        {% if messages %}
+          <div aria-live="polite">
+            {% for message in messages %}
+              <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
   </div>
-</div>
-<script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script><script src="{% static 'vendor/htmx.min.js' %}"></script><script src="{% static 'js/app.js' %}"></script>{% block scripts %}{% endblock %}
-</body></html>
+
+  <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'vendor/htmx.min.js' %}"></script>
+  <script src="{% static 'js/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

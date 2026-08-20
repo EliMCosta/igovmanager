@@ -1,1 +1,17 @@
-{% extends "management/base.html" %}{% block title %}Serviços{% endblock %}{% block content %}<div class="content-heading"><div><h1>Serviços</h1><p>Catálogo de serviços de negócio, técnicos, aplicações e componentes.</p></div>{% if 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:service-create' %}">Novo serviço</a>{% endif %}</div><form class="search-bar mb-4"><input class="form-control" type="search" name="q" value="{{ query }}" placeholder="Pesquisar serviços"><button class="btn btn-outline-primary">Pesquisar</button></form><div class="panel table-responsive"><table class="table align-middle"><thead><tr><th>Nome</th><th>Tipo</th><th>Unidade</th><th>Criticidade</th><th>Ciclo de vida</th></tr></thead><tbody>{% for service in page %}<tr><td><a href="{% url 'management:service-detail' service.pk %}">{{ service.name }}</a></td><td>{{ service.get_service_type_display }}</td><td>{{ service.unit.code }}</td><td>{{ service.get_criticality_display }}</td><td>{{ service.get_lifecycle_display }}</td></tr>{% empty %}<tr><td colspan="5">Nenhum serviço encontrado.</td></tr>{% endfor %}</tbody></table></div>{% include "management/_pagination.html" %}{% endblock %}
+{% extends "management/base.html" %}
+{% load static %}
+{% static 'img/icons.svg' as icon_sprite %}
+{% block title %}Serviços{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">Portfólio</span><h1>Serviços</h1><p>Catálogo de serviços de negócio, técnicos, aplicações e componentes.</p></div>
+  {% if 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:service-create' %}">Novo serviço</a>{% endif %}
+</div>
+<form class="search-bar mb-4" role="search">
+  <label class="visually-hidden" for="service-search">Pesquisar serviços</label>
+  <div class="search-input-wrap"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg><input id="service-search" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Pesquisar serviços"></div>
+  <button class="btn btn-outline-primary">Pesquisar</button>
+</form>
+<div class="panel table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Nome</th><th>Tipo</th><th>Unidade</th><th>Criticidade</th><th>Ciclo de vida</th></tr></thead><tbody>{% for service in page %}<tr><td><a href="{% url 'management:service-detail' service.pk %}">{{ service.name }}</a></td><td>{{ service.get_service_type_display }}</td><td>{{ service.unit.code }}</td><td>{{ service.get_criticality_display }}</td><td>{{ service.get_lifecycle_display }}</td></tr>{% empty %}<tr><td colspan="5" class="py-4 text-center text-muted">Nenhum serviço encontrado.</td></tr>{% endfor %}</tbody></table></div>
+{% include "management/_pagination.html" %}
+{% endblock %}

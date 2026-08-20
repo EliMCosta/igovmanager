@@ -1,5 +1,6 @@
 {% extends "management/base.html" %}
-{% load govtic %}
+{% load static govtic %}
+{% static 'img/icons.svg' as icon_sprite %}
 {% block title %}Contratos{% endblock %}
 {% block content %}
 <div class="content-heading">
@@ -16,13 +17,16 @@
     {% if 'CONTRACT_MANAGER' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:contract-create' %}">Novo contrato</a>{% endif %}
   </div>
 </div>
-<form class="search-bar mb-4">
-  <input class="form-control" type="search" name="q" value="{{ query }}" placeholder="Número, objeto ou fornecedor">
-  <select class="form-select" name="state"><option value="">Todas as situações</option><option value="URGENT" {% if state == 'URGENT' %}selected{% endif %}>Renovação urgente</option><option value="START" {% if state == 'START' %}selected{% endif %}>Iniciar renovação</option><option value="EXPIRED" {% if state == 'EXPIRED' %}selected{% endif %}>Vencido</option><option value="NO_DATE" {% if state == 'NO_DATE' %}selected{% endif %}>Sem data</option></select>
-  <select class="form-select" name="horizon"><option value="">Todas as vigências</option><option value="90" {% if horizon == '90' %}selected{% endif %}>Próximos 90 dias</option><option value="180" {% if horizon == '180' %}selected{% endif %}>Próximos 180 dias</option><option value="365" {% if horizon == '365' %}selected{% endif %}>Próximos 365 dias</option></select>
-  <button class="btn btn-outline-primary">Filtrar</button>
+<form class="search-bar mb-4" role="search">
+  <label class="visually-hidden" for="contract-search">Pesquisar contratos</label>
+  <div class="search-input-wrap"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg><input id="contract-search" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Número, objeto ou fornecedor"></div>
+  <label class="visually-hidden" for="contract-state">Situação da renovação</label>
+  <select class="form-select" id="contract-state" name="state"><option value="">Todas as situações</option><option value="URGENT" {% if state == 'URGENT' %}selected{% endif %}>Renovação urgente</option><option value="START" {% if state == 'START' %}selected{% endif %}>Iniciar renovação</option><option value="EXPIRED" {% if state == 'EXPIRED' %}selected{% endif %}>Vencido</option><option value="NO_DATE" {% if state == 'NO_DATE' %}selected{% endif %}>Sem data</option></select>
+  <label class="visually-hidden" for="contract-horizon">Horizonte da vigência</label>
+  <select class="form-select" id="contract-horizon" name="horizon"><option value="">Todas as vigências</option><option value="90" {% if horizon == '90' %}selected{% endif %}>Próximos 90 dias</option><option value="180" {% if horizon == '180' %}selected{% endif %}>Próximos 180 dias</option><option value="365" {% if horizon == '365' %}selected{% endif %}>Próximos 365 dias</option></select>
+  <button class="btn btn-outline-primary"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg> Filtrar</button>
 </form>
-<div class="panel table-responsive"><table class="table align-middle"><thead><tr><th>Contrato</th><th>Fornecedor</th><th>Unidade</th><th>Vigência</th><th>Renovação</th><th class="text-end">Valor vigente</th></tr></thead><tbody>
+<div class="panel table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Contrato</th><th>Fornecedor</th><th>Unidade</th><th>Vigência</th><th>Renovação</th><th class="text-end">Valor vigente</th></tr></thead><tbody>
 {% for contract in page %}<tr><td><a href="{% url 'management:contract-detail' contract.pk %}">{{ contract.display_number }}</a></td><td>{{ contract.supplier.legal_name }}</td><td>{{ contract.unit.code }}</td><td>{{ contract.current_end_date|date:"d/m/Y"|default:"—" }}</td><td><span class="badge text-bg-{{ contract.renewal_state|status_class }}">{{ contract.renewal_state.label }}</span></td><td class="text-end">{{ contract.current_value|brl }}</td></tr>{% empty %}<tr><td colspan="6">Nenhum contrato encontrado.</td></tr>{% endfor %}
 </tbody></table></div>
 {% include "management/_pagination.html" %}

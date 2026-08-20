@@ -1,1 +1,17 @@
-{% extends "management/base.html" %}{% block title %}Fornecedores{% endblock %}{% block content %}<div class="content-heading"><div><h1>Fornecedores</h1><p>Empresas que participam da entrega dos serviços de TIC.</p></div>{% if 'CONTRACT_MANAGER' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:supplier-create' %}">Novo fornecedor</a>{% endif %}</div><form class="search-bar mb-4"><input class="form-control" type="search" name="q" value="{{ query }}" placeholder="Razão social, nome fantasia ou CNPJ"><button class="btn btn-outline-primary">Pesquisar</button></form><div class="panel table-responsive"><table class="table align-middle"><thead><tr><th>Razão social</th><th>Nome fantasia</th><th>CNPJ</th><th>Situação</th></tr></thead><tbody>{% for supplier in page %}<tr><td><a href="{% url 'management:supplier-detail' supplier.pk %}">{{ supplier.legal_name }}</a></td><td>{{ supplier.trade_name|default:"—" }}</td><td>{{ supplier.formatted_cnpj }}</td><td>{{ supplier.get_status_display }}</td></tr>{% empty %}<tr><td colspan="4">Nenhum fornecedor encontrado.</td></tr>{% endfor %}</tbody></table></div>{% include "management/_pagination.html" %}{% endblock %}
+{% extends "management/base.html" %}
+{% load static %}
+{% static 'img/icons.svg' as icon_sprite %}
+{% block title %}Fornecedores{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">Portfólio</span><h1>Fornecedores</h1><p>Empresas que participam da entrega dos serviços de TIC.</p></div>
+  {% if 'CONTRACT_MANAGER' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:supplier-create' %}">Novo fornecedor</a>{% endif %}
+</div>
+<form class="search-bar mb-4" role="search">
+  <label class="visually-hidden" for="supplier-search">Pesquisar fornecedores</label>
+  <div class="search-input-wrap"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg><input id="supplier-search" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Razão social, nome fantasia ou CNPJ"></div>
+  <button class="btn btn-outline-primary">Pesquisar</button>
+</form>
+<div class="panel table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Razão social</th><th>Nome fantasia</th><th>CNPJ</th><th>Situação</th></tr></thead><tbody>{% for supplier in page %}<tr><td><a href="{% url 'management:supplier-detail' supplier.pk %}">{{ supplier.legal_name }}</a></td><td>{{ supplier.trade_name|default:"—" }}</td><td>{{ supplier.formatted_cnpj }}</td><td>{{ supplier.get_status_display }}</td></tr>{% empty %}<tr><td colspan="4" class="py-4 text-center text-muted">Nenhum fornecedor encontrado.</td></tr>{% endfor %}</tbody></table></div>
+{% include "management/_pagination.html" %}
+{% endblock %}

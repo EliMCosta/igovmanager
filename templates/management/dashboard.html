@@ -1,7 +1,48 @@
-{% extends "management/base.html" %}{% load govtic %}
-{% block title %}Visão geral{% endblock %}{% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">Painel executivo</span><h1>Visão geral</h1><p>Acompanhamento do portfólio contratual no seu escopo.</p></div></div>
-<div class="row g-3 mb-4"><div class="col-sm-6 col-xl"><article class="metric-card compact"><span>Contratos</span><strong>{{ summary.count }}</strong></article></div><div class="col-sm-6 col-xl"><article class="metric-card compact"><span>Valor vigente</span><strong class="metric-currency">{{ summary.current_value|brl }}</strong></article></div><div class="col-sm-6 col-xl"><article class="metric-card compact metric-attention"><span>Valor em risco</span><strong class="metric-currency">{{ summary.value_at_risk|brl }}</strong></article></div><div class="col-sm-6 col-xl"><article class="metric-card compact"><span>Ação necessária</span><strong>{{ summary.action_required }}</strong></article></div><div class="col-sm-6 col-xl"><article class="metric-card compact"><span>Pendências</span><strong>{{ summary.quality_issues }}</strong></article></div></div>
+{% extends "management/base.html" %}
+{% load static govtic %}
+{% static 'img/icons.svg' as icon_sprite %}
+{% block title %}Visão geral{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">Painel executivo</span><h1>Visão geral</h1><p>Acompanhamento do portfólio contratual no seu escopo.</p></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl">
+    <article class="metric-card compact"><div class="metric-card-top"><span>Contratos</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#contracts"></use></svg></span></div><strong>{{ summary.count }}</strong></article>
+  </div>
+  <div class="col-sm-6 col-xl">
+    <article class="metric-card compact"><div class="metric-card-top"><span>Valor vigente</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#briefcase"></use></svg></span></div><strong class="metric-currency">{{ summary.current_value|brl }}</strong></article>
+  </div>
+  <div class="col-sm-6 col-xl">
+    <article class="metric-card compact metric-attention"><div class="metric-card-top"><span>Valor em risco</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#risk"></use></svg></span></div><strong class="metric-currency">{{ summary.value_at_risk|brl }}</strong></article>
+  </div>
+  <div class="col-sm-6 col-xl">
+    <article class="metric-card compact"><div class="metric-card-top"><span>Ação necessária</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#queue"></use></svg></span></div><strong>{{ summary.action_required }}</strong></article>
+  </div>
+  <div class="col-sm-6 col-xl">
+    <article class="metric-card compact"><div class="metric-card-top"><span>Pendências</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#audit"></use></svg></span></div><strong>{{ summary.quality_issues }}</strong></article>
+  </div>
+</div>
+
 {% if jobs_dead and can_view_jobs %}<div class="alert alert-danger">Há {{ jobs_dead }} trabalho{{ jobs_dead|pluralize }} na <a class="alert-link" href="{% url 'management:job-list' %}">fila de erros</a>.</div>{% endif %}
-<section class="panel"><div class="panel-heading"><h2>Renovações prioritárias</h2><a href="{% url 'management:contract-list' %}">Ver contratos →</a></div><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Contrato</th><th>Fornecedor</th><th>Unidade</th><th>Vigência</th><th>Situação</th><th class="text-end">Valor</th></tr></thead><tbody>{% for contract in priority_contracts %}<tr><td><a href="{% url 'management:contract-detail' contract.pk %}">{{ contract.display_number }}</a></td><td>{{ contract.supplier.legal_name }}</td><td>{{ contract.unit.code }}</td><td>{{ contract.current_end_date|date:"d/m/Y"|default:"—" }}</td><td><span class="badge text-bg-{{ contract.renewal_state|status_class }}">{{ contract.renewal_state.label }}</span></td><td class="text-end">{{ contract.current_value|brl }}</td></tr>{% empty %}<tr><td colspan="6">Nenhum contrato no escopo.</td></tr>{% endfor %}</tbody></table></div></section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div><h2>Renovações prioritárias</h2><p class="mb-0 text-muted small">Contratos ordenados pela proximidade do fim da vigência.</p></div>
+    <a href="{% url 'management:contract-list' %}">Ver contratos <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Contrato</th><th>Fornecedor</th><th>Unidade</th><th>Vigência</th><th>Situação</th><th class="text-end">Valor</th></tr></thead>
+      <tbody>
+        {% for contract in priority_contracts %}
+          <tr><td><a href="{% url 'management:contract-detail' contract.pk %}">{{ contract.display_number }}</a></td><td>{{ contract.supplier.legal_name }}</td><td>{{ contract.unit.code }}</td><td>{{ contract.current_end_date|date:"d/m/Y"|default:"—" }}</td><td><span class="badge text-bg-{{ contract.renewal_state|status_class }}">{{ contract.renewal_state.label }}</span></td><td class="text-end">{{ contract.current_value|brl }}</td></tr>
+        {% empty %}
+          <tr><td colspan="6" class="py-4 text-center text-muted">Nenhum contrato no escopo.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}

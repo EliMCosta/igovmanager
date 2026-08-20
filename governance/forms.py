@@ -32,102 +32,326 @@ from governance.models import (
 from integrations.models import GLPIConnection
 
 FIELD_LABELS = {
-    "code": "Código",
-    "title": "Título",
-    "description": "Descrição",
-    "unit": "Unidade",
-    "owner": "Responsável",
-    "category": "Categoria",
+    "achieved_rpo_hours": "RPO alcançado (horas)",
+    "achieved_rto_hours": "RTO alcançado (horas)",
+    "action_due": "Prazo das ações",
+    "action_plan": "Plano de melhoria",
+    "activation_criteria": "Critérios de ativação",
+    "active": "Ativo",
+    "actual_value": "Valor apurado",
+    "amount": "Valor",
+    "api_version": "Versão da API",
+    "app_token": "Token da aplicação",
+    "audience": "Público-alvo",
+    "availability_target": "Meta de disponibilidade (%)",
+    "base_url": "Endereço-base do GLPI",
+    "body": "Conteúdo",
     "business_capability": "Capacidade de negócio",
-    "start_date": "Data inicial",
-    "target_date": "Data-alvo",
-    "status": "Situação",
-    "target_description": "Resultado esperado",
-    "progress_percent": "Progresso (%)",
-    "services": "Serviços",
+    "calculation_method": "Método de cálculo",
+    "category": "Categoria",
+    "change_type": "Tipo de mudança",
+    "client_id": "Identificador do cliente OAuth",
+    "client_secret": "Segredo do cliente OAuth",
+    "closed_at": "Data de encerramento",
+    "cnpj": "CNPJ",
+    "code": "Código",
+    "communication_plan": "Plano de comunicação",
+    "compliance_score": "Conformidade (1–5)",
+    "contract": "Contrato",
     "contracts": "Contratos",
-    "reference": "Referência",
-    "decision_body": "Instância decisória",
+    "corrective_actions": "Ações corretivas",
+    "criticality": "Criticidade",
     "decided_on": "Data da decisão",
     "decision": "Decisão",
-    "rationale": "Justificativa",
-    "due_date": "Prazo",
-    "objective": "Objetivo",
-    "evidence_url": "Endereço da evidência",
-    "probability": "Probabilidade inerente (1–5)",
-    "impact": "Impacto inerente (1–5)",
-    "residual_probability": "Probabilidade residual (1–5)",
-    "residual_impact": "Impacto residual (1–5)",
-    "response": "Resposta ao risco",
-    "treatment_plan": "Plano de tratamento",
-    "next_review": "Próxima revisão",
-    "name": "Nome",
-    "service": "Serviço",
-    "contract": "Contrato",
-    "unit_of_measure": "Unidade de medida",
-    "direction": "Direção da meta",
-    "target_value": "Valor da meta",
-    "warning_value": "Limite de atenção",
-    "periodicity": "Periodicidade",
-    "calculation_method": "Método de cálculo",
-    "deduction_rule": "Regra de glosa",
-    "weight": "Peso no IMR (%)",
-    "period_start": "Início do período",
-    "period_end": "Fim do período",
-    "actual_value": "Valor apurado",
+    "decision_body": "Instância decisória",
     "deduction_amount": "Valor da glosa",
-    "reference_month": "Mês de referência",
-    "measurements": "Medições aprovadas",
-    "summary": "Relatório da fiscalização",
-    "gross_amount": "Valor bruto do período",
-    "recommendation": "Recomendação de aceite",
-    "source_reference": "Referência da fonte",
-    "notes": "Observações",
-    "frequency": "Periodicidade",
-    "penalty_terms": "Penalidades",
-    "external_reference": "Referência no GLPI",
-    "glpi_url": "Endereço no GLPI",
-    "change_type": "Tipo de mudança",
-    "requester": "Solicitante",
-    "planned_start": "Início planejado",
-    "planned_end": "Fim planejado",
-    "likelihood": "Probabilidade (1–5)",
-    "target_nodes": "Serviços, CIs ou contratos afetados",
-    "implementation_notes": "Revisão pós-implementação",
-    "strategy": "Estratégia",
-    "activation_criteria": "Critérios de ativação",
-    "recovery_procedure": "Procedimento de recuperação",
+    "deduction_rule": "Regra de glosa",
     "dependencies": "Dependências críticas",
-    "communication_plan": "Plano de comunicação",
+    "description": "Descrição",
+    "direction": "Direção da meta",
     "document_url": "Endereço do documento",
-    "exercise_type": "Tipo de exercício",
-    "scheduled_for": "Data planejada",
-    "occurred_on": "Data de execução",
-    "led_by": "Responsável pelo exercício",
-    "outcome": "Resultado",
-    "achieved_rto_hours": "RTO alcançado (horas)",
-    "achieved_rpo_hours": "RPO alcançado (horas)",
-    "findings": "Achados",
-    "corrective_actions": "Ações corretivas",
-    "action_due": "Prazo das ações",
-    "closed_at": "Data de encerramento",
-    "supplier": "Fornecedor",
+    "due_date": "Prazo",
+    "email": "E-mail",
+    "enabled": "Ativa",
+    "end_date": "Data final",
+    "entry_type": "Tipo de lançamento",
+    "escalation_contact": "Contato de escalonamento",
     "evaluator": "Avaliador",
-    "quality_score": "Qualidade (1–5)",
-    "timeliness_score": "Cumprimento de prazos (1–5)",
-    "support_score": "Suporte (1–5)",
-    "compliance_score": "Conformidade (1–5)",
-    "action_plan": "Plano de melhoria",
+    "evidence_url": "Endereço da evidência",
+    "exercise_type": "Tipo de exercício",
+    "external_reference": "Referência no GLPI",
+    "file": "Planilha XLSX",
+    "findings": "Achados",
+    "first_name": "Nome",
+    "fiscal_year": "Exercício financeiro",
+    "frequency": "Periodicidade",
+    "glpi_url": "Endereço no GLPI",
+    "gross_amount": "Valor bruto do período",
+    "identifier": "Identificador",
+    "impact": "Impacto inerente (1–5)",
+    "implementation_notes": "Revisão pós-implementação",
+    "instrument_type": "Tipo de instrumento",
+    "is_active": "Ativo",
     "kind": "Lista",
     "label": "Rótulo",
-    "sort_order": "Ordem",
-    "active": "Ativo",
+    "last_name": "Sobrenome",
+    "led_by": "Responsável pelo exercício",
+    "legal_name": "Razão social",
+    "lifecycle": "Ciclo de vida",
+    "likelihood": "Probabilidade (1–5)",
+    "measurements": "Medições aprovadas",
+    "name": "Nome",
+    "navigation_order": "Ordem de navegação",
+    "next_review": "Próxima revisão",
+    "notes": "Observações",
+    "number": "Número",
+    "oauth_password": "Senha OAuth",
+    "oauth_username": "Usuário OAuth",
+    "object": "Objeto do contrato",
+    "objective": "Objetivo",
+    "occurred_on": "Data de ocorrência",
+    "outcome": "Resultado",
+    "owner": "Responsável",
+    "parent": "Unidade superior",
+    "payment_process": "Processo de pagamento",
+    "penalty_terms": "Penalidades",
+    "period_end": "Fim do período",
+    "period_start": "Início do período",
+    "periodicity": "Periodicidade",
+    "phase": "Fase",
+    "planned_end": "Fim planejado",
+    "planned_start": "Início planejado",
+    "probability": "Probabilidade inerente (1–5)",
+    "process_reference": "Referência do processo",
+    "procurement_process": "Processo de contratação",
+    "progress_percent": "Progresso (%)",
+    "quality_score": "Qualidade (1–5)",
+    "rationale": "Justificativa",
+    "recommendation": "Recomendação de aceite",
+    "recovery_procedure": "Procedimento de recuperação",
+    "reference": "Referência",
+    "reference_month": "Mês de referência",
+    "registration": "Matrícula",
+    "relation": "Relação",
+    "renewal_started_at": "Início da renovação",
+    "request_instructions": "Instruções para solicitação",
+    "request_url": "Endereço para solicitação",
+    "requester": "Solicitante",
+    "residual_impact": "Impacto residual (1–5)",
+    "residual_probability": "Probabilidade residual (1–5)",
+    "response": "Resposta ao risco",
+    "role": "Papel",
+    "rpo_hours": "RPO (horas)",
+    "rto_hours": "RTO (horas)",
+    "scheduled_for": "Data planejada",
+    "sei_url": "Endereço no SEI",
+    "sequence": "Sequência",
+    "service": "Serviço",
+    "service_contact": "Contato de atendimento",
+    "service_hours": "Horário de atendimento",
+    "service_type": "Tipo de serviço",
+    "services": "Serviços",
+    "signed_at": "Data de assinatura",
+    "slug": "Identificador da URL",
+    "sort_order": "Ordem de exibição",
+    "source": "Origem",
+    "source_reference": "Referência da fonte",
+    "start_date": "Data inicial",
+    "status": "Situação",
+    "strategy": "Estratégia",
+    "summary": "Resumo",
+    "supplier": "Fornecedor",
+    "support_contact": "Contato de suporte",
+    "support_score": "Suporte (1–5)",
+    "sync_interval_minutes": "Intervalo de sincronização (minutos)",
+    "target": "Destino",
+    "target_date": "Data-alvo",
+    "target_description": "Resultado esperado",
+    "target_nodes": "Serviços, CIs ou contratos afetados",
+    "target_value": "Valor da meta",
+    "timeliness_score": "Cumprimento de prazos (1–5)",
+    "title": "Título",
+    "trade_name": "Nome fantasia",
+    "treatment_plan": "Plano de tratamento",
+    "unit": "Unidade",
+    "unit_of_measure": "Unidade de medida",
+    "user": "Usuário",
+    "user_token": "Token do usuário",
+    "username": "Nome de usuário",
+    "value": "Valor",
+    "verify_tls": "Validar certificado TLS",
+    "version": "Versão do GLPI",
+    "warning_value": "Limite de atenção",
+    "webhook_secret": "Segredo do webhook",
+    "weight": "Peso no IMR (%)",
+    "year": "Ano",
+}
+
+FIELD_DESCRIPTIONS = {
+    "achieved_rpo_hours": "Informe a perda máxima de dados observada no exercício, em horas.",
+    "achieved_rto_hours": "Informe o tempo necessário para restabelecer o serviço no exercício, em horas.",
+    "action_due": "Informe a data-limite para concluir as ações corretivas ou de melhoria.",
+    "action_plan": "Descreva as medidas definidas para melhorar o desempenho do fornecedor.",
+    "activation_criteria": "Descreva as condições que determinam quando o plano deve ser acionado.",
+    "active": "Indique se o registro deve permanecer disponível para uso.",
+    "actual_value": "Informe o resultado apurado para o indicador no período.",
+    "amount": "Informe o valor monetário do lançamento.",
+    "api_version": "Informe a versão da API usada na comunicação com o GLPI.",
+    "app_token": "Informe o token da aplicação fornecido pelo GLPI 10.",
+    "audience": "Descreva quem utiliza ou é atendido pelo serviço.",
+    "availability_target": "Informe o percentual de disponibilidade divulgado para o serviço.",
+    "base_url": "Informe o endereço-base da instalação do GLPI, incluindo http ou https.",
+    "body": "Escreva o conteúdo completo que será exibido na página institucional.",
+    "business_capability": "Selecione a capacidade de negócio apoiada pelo serviço.",
+    "calculation_method": "Explique como o valor do indicador deve ser calculado.",
+    "category": "Selecione a categoria que classifica este registro.",
+    "change_type": "Selecione a classificação da mudança que será avaliada.",
+    "client_id": "Informe o identificador do cliente OAuth configurado no GLPI 11.",
+    "client_secret": "Informe o segredo do cliente OAuth configurado no GLPI 11.",
+    "closed_at": "Informe a data em que o exercício e suas ações foram encerrados.",
+    "cnpj": "Informe os 14 dígitos do CNPJ do fornecedor.",
+    "code": "Informe um código curto e único no contexto deste cadastro.",
+    "communication_plan": "Descreva como as partes interessadas serão comunicadas durante a contingência.",
+    "compliance_score": "Avalie o cumprimento de normas e obrigações contratuais, de 1 a 5.",
+    "contract": "Selecione o contrato relacionado a este registro.",
+    "contracts": "Selecione os contratos relacionados ao risco.",
+    "corrective_actions": "Descreva as ações necessárias para corrigir os achados do exercício.",
+    "criticality": "Selecione o impacto da indisponibilidade do serviço para a organização.",
+    "decided_on": "Informe a data em que a decisão foi tomada.",
+    "decision": "Registre de forma objetiva o que foi decidido.",
+    "decision_body": "Selecione o comitê, conselho ou instância que tomou a decisão.",
+    "deduction_amount": "Informe o valor da glosa aplicada no período.",
+    "deduction_rule": "Descreva a regra contratual usada para calcular glosas, quando aplicável.",
+    "dependencies": "Liste os recursos, fornecedores ou serviços necessários para a recuperação.",
+    "description": "Descreva o registro com as informações necessárias para compreendê-lo.",
+    "direction": "Indique se valores maiores ou menores representam melhor desempenho.",
+    "document_url": "Informe o endereço do documento completo do plano de continuidade.",
+    "due_date": "Informe a data-limite para concluir ou atender este item.",
+    "email": "Informe o endereço institucional de e-mail.",
+    "enabled": "Indique se a integração deve executar sincronizações.",
+    "end_date": "Informe a data final da vigência ou do período.",
+    "entry_type": "Selecione se o lançamento é empenho, liquidação, pagamento ou ajuste.",
+    "escalation_contact": "Informe quem deve ser acionado quando o atendimento precisar ser escalonado.",
+    "evaluator": "Selecione a pessoa responsável pela avaliação do fornecedor.",
+    "evidence_url": "Informe o endereço onde a evidência pode ser consultada.",
+    "exercise_type": "Selecione o tipo de teste realizado para validar o plano.",
+    "external_reference": "Informe o número ou identificador da mudança no GLPI.",
+    "file": "Selecione a planilha XLSX que contém os contratos a importar.",
+    "findings": "Registre os fatos, problemas e oportunidades identificados na avaliação.",
+    "first_name": "Informe o primeiro nome da pessoa.",
+    "fiscal_year": "Informe o ano do exercício orçamentário do lançamento.",
+    "frequency": "Selecione com que frequência a obrigação deve ser cumprida.",
+    "glpi_url": "Informe o endereço direto da mudança no GLPI.",
+    "gross_amount": "Informe o valor total do período antes das glosas.",
+    "identifier": "Informe o número ou código oficial do instrumento contratual.",
+    "impact": "Avalie a gravidade do impacto inerente caso o risco ocorra, de 1 a 5.",
+    "implementation_notes": "Registre o resultado da mudança e as conclusões da revisão pós-implementação.",
+    "instrument_type": "Selecione se o instrumento é o contrato original, um aditivo ou um apostilamento.",
+    "is_active": "Indique se a pessoa pode ser selecionada nos demais cadastros.",
+    "kind": "Selecione a lista configurável à qual este valor pertence.",
+    "label": "Informe o texto que será apresentado nas opções de seleção.",
+    "last_name": "Informe o sobrenome da pessoa.",
+    "led_by": "Selecione a pessoa que coordenou o exercício de continuidade.",
+    "legal_name": "Informe a razão social registrada do fornecedor.",
+    "lifecycle": "Selecione a etapa atual do ciclo de vida do serviço.",
+    "likelihood": "Avalie a probabilidade de falha ou impacto da mudança, de 1 a 5.",
+    "measurements": "Selecione as medições aprovadas que fundamentam a fiscalização.",
+    "name": "Informe o nome que identifica este registro.",
+    "navigation_order": "Informe a posição da página no menu; números menores aparecem primeiro.",
+    "next_review": "Informe a data programada para a próxima revisão.",
+    "notes": "Acrescente observações relevantes que não se encaixem nos demais campos.",
+    "number": "Informe o número oficial do contrato.",
+    "oauth_password": "Informe a senha do usuário técnico usado na autenticação OAuth.",
+    "oauth_username": "Informe o usuário técnico usado na autenticação OAuth.",
+    "object": "Descreva o objeto, a finalidade e o escopo principal do contrato.",
+    "objective": "Selecione o objetivo de governança relacionado a este registro.",
+    "occurred_on": "Informe a data em que o evento ocorreu.",
+    "outcome": "Selecione o resultado obtido no exercício de continuidade.",
+    "owner": "Selecione a pessoa responsável pelo acompanhamento deste registro.",
+    "parent": "Selecione a unidade imediatamente superior na hierarquia, se houver.",
+    "payment_process": "Informe o número do processo administrativo usado para pagamentos.",
+    "penalty_terms": "Descreva as sanções previstas em caso de descumprimento.",
+    "period_end": "Informe o último dia do período avaliado.",
+    "period_start": "Informe o primeiro dia do período avaliado.",
+    "periodicity": "Selecione a frequência com que o indicador deve ser medido.",
+    "phase": "Selecione a fase atual do ciclo contratual.",
+    "planned_end": "Informe a data e a hora previstas para o término da mudança.",
+    "planned_start": "Informe a data e a hora previstas para o início da mudança.",
+    "probability": "Avalie a chance de o risco ocorrer antes dos controles, de 1 a 5.",
+    "process_reference": "Informe o número do processo administrativo relacionado ao lançamento.",
+    "procurement_process": "Informe o número do processo administrativo da contratação.",
+    "progress_percent": "Informe o percentual já alcançado do objetivo, de 0 a 100.",
+    "quality_score": "Avalie a qualidade das entregas do fornecedor, de 1 a 5.",
+    "rationale": "Explique os motivos, dados e critérios que fundamentaram a decisão.",
+    "recommendation": "Selecione a recomendação de aceite para o período fiscalizado.",
+    "recovery_procedure": "Descreva, em ordem, as atividades necessárias para recuperar o serviço.",
+    "reference": "Informe o número, código ou referência que identifica este registro.",
+    "reference_month": "Selecione o mês e o ano a que a fiscalização se refere.",
+    "registration": "Informe a matrícula funcional ou outro identificador institucional da pessoa.",
+    "relation": "Selecione como o item de origem se relaciona com o item de destino.",
+    "renewal_started_at": "Informe quando o processo de renovação do contrato foi iniciado.",
+    "request_instructions": "Explique o procedimento e os requisitos para solicitar o serviço.",
+    "request_url": "Informe o endereço eletrônico usado para solicitar o serviço.",
+    "requester": "Selecione a pessoa ou área que solicitou a mudança.",
+    "residual_impact": "Avalie a gravidade do impacto após os controles existentes, de 1 a 5.",
+    "residual_probability": "Avalie a chance de ocorrência após os controles existentes, de 1 a 5.",
+    "response": "Selecione a estratégia adotada para tratar o risco.",
+    "role": "Selecione o papel ou a responsabilidade atribuída à pessoa.",
+    "rpo_hours": "Informe a perda máxima de dados tolerada pelo serviço, em horas.",
+    "rto_hours": "Informe o tempo máximo tolerado para restabelecer o serviço, em horas.",
+    "scheduled_for": "Informe a data prevista para realizar o exercício de continuidade.",
+    "sei_url": "Informe o endereço do processo ou documento correspondente no SEI.",
+    "sequence": "Informe a ordem do instrumento dentro do contrato; use zero para o original.",
+    "service": "Selecione o serviço relacionado a este registro.",
+    "service_contact": "Informe os canais e responsáveis pelo atendimento do fornecedor.",
+    "service_hours": "Informe os dias e horários em que o serviço está disponível.",
+    "service_type": "Selecione a classificação do serviço no catálogo.",
+    "services": "Selecione os serviços relacionados a este registro.",
+    "signed_at": "Informe a data em que o instrumento contratual foi assinado.",
+    "slug": "Informe o trecho curto e único que fará parte do endereço da página.",
+    "sort_order": "Informe a ordem de exibição; números menores aparecem primeiro.",
+    "source": "Selecione o item que será a origem desta relação de topologia.",
+    "source_reference": "Informe a fonte usada para comprovar ou calcular a medição.",
+    "start_date": "Informe a data inicial da vigência ou do período.",
+    "status": "Selecione a situação atual deste registro.",
+    "strategy": "Selecione a estratégia principal de continuidade adotada para o serviço.",
+    "summary": "Resuma as informações mais importantes deste registro.",
+    "supplier": "Selecione o fornecedor relacionado a este registro.",
+    "support_contact": "Informe o canal ou a equipe interna responsável pelo suporte.",
+    "support_score": "Avalie a qualidade e a efetividade do suporte prestado, de 1 a 5.",
+    "sync_interval_minutes": "Informe, em minutos, o intervalo entre as sincronizações automáticas.",
+    "target": "Selecione o item que será o destino desta relação de topologia.",
+    "target_date": "Informe a data prevista para alcançar o objetivo.",
+    "target_description": "Descreva o resultado mensurável que comprovará o alcance do objetivo.",
+    "target_nodes": "Selecione os serviços, itens de configuração ou contratos afetados pela mudança.",
+    "target_value": "Informe o valor que representa o atendimento da meta.",
+    "timeliness_score": "Avalie o cumprimento dos prazos pelo fornecedor, de 1 a 5.",
+    "title": "Informe um título claro e objetivo para identificar o registro.",
+    "trade_name": "Informe o nome fantasia pelo qual o fornecedor é conhecido.",
+    "treatment_plan": "Descreva as ações, os responsáveis e os prazos para tratar o risco.",
+    "unit": "Selecione a unidade organizacional responsável por este registro.",
+    "unit_of_measure": "Selecione a unidade usada para expressar os valores do indicador.",
+    "user": "Selecione a pessoa à qual o vínculo ou papel será atribuído.",
+    "user_token": "Informe o token do usuário fornecido pelo GLPI 10.",
+    "username": "Informe o identificador institucional usado para acesso ou integração com o LDAP.",
+    "value": "Informe o valor financeiro definido pelo instrumento contratual.",
+    "verify_tls": "Indique se o certificado HTTPS do GLPI deve ser validado.",
+    "version": "Selecione a versão instalada do GLPI.",
+    "warning_value": "Informe o valor que sinaliza a faixa de atenção antes do descumprimento da meta.",
+    "webhook_secret": "Informe o segredo compartilhado usado para validar chamadas do webhook.",
+    "weight": "Informe a participação percentual do indicador no IMR.",
+    "year": "Informe o ano de celebração do contrato.",
 }
 
 
 class StyledModelForm(forms.ModelForm):
+    field_labels: dict[str, str] = {}
+    field_descriptions: dict[str, str] = {}
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        labels = FIELD_LABELS | self.field_labels
+        descriptions = FIELD_DESCRIPTIONS | self.field_descriptions
         for field in self.fields.values():
             if isinstance(field.widget, (forms.CheckboxInput, forms.RadioSelect)):
                 field.widget.attrs.setdefault("class", "form-check-input")
@@ -136,8 +360,9 @@ class StyledModelForm(forms.ModelForm):
             else:
                 field.widget.attrs.setdefault("class", "form-control")
         for name, field in self.fields.items():
-            if name in FIELD_LABELS:
-                field.label = FIELD_LABELS[name]
+            if name in labels:
+                field.label = labels[name]
+            field.description = descriptions.get(name, "")
             if not isinstance(field, (forms.ModelChoiceField, forms.ModelMultipleChoiceField)):
                 continue
             model = field.queryset.model
@@ -172,6 +397,10 @@ class ServiceForm(StyledModelForm):
 
 
 class InstitutionalPageForm(StyledModelForm):
+    field_descriptions = {
+        "summary": "Escreva uma apresentação curta da página para listagens e resultados de busca."
+    }
+
     class Meta:
         model = InstitutionalPage
         fields = ["title", "slug", "summary", "body", "navigation_order", "active"]
@@ -215,6 +444,10 @@ class ResponsibleForm(StyledModelForm):
 
 
 class RoleAssignmentForm(StyledModelForm):
+    field_descriptions = {
+        "unit": "Selecione a unidade em que o papel será válido; deixe em branco para escopo global."
+    }
+
     class Meta:
         model = RoleAssignment
         fields = ["user", "role", "unit"]
@@ -248,12 +481,19 @@ class ContractInstrumentForm(StyledModelForm):
 
 
 class ContractAssignmentForm(StyledModelForm):
+    field_descriptions = {
+        "name": "Informe o nome completo da pessoa designada para atuar no contrato."
+    }
+
     class Meta:
         model = ContractAssignment
         exclude = ["contract"]
 
 
 class FinancialEntryForm(StyledModelForm):
+    field_labels = {"occurred_on": "Data do lançamento"}
+    field_descriptions = {"occurred_on": "Informe a data em que o lançamento financeiro ocorreu."}
+
     class Meta:
         model = FinancialEntry
         exclude = ["contract"]
@@ -271,6 +511,11 @@ class ContractObligationForm(StyledModelForm):
 
 
 class ContractPerformanceReviewForm(StyledModelForm):
+    field_labels = {"summary": "Relatório da fiscalização"}
+    field_descriptions = {
+        "summary": "Registre a análise da fiscalização, os resultados apurados e as ocorrências do período."
+    }
+
     reference_month = forms.DateField(
         label="Mês de referência",
         input_formats=["%Y-%m"],
@@ -389,6 +634,9 @@ class ContinuityPlanForm(StyledModelForm):
 
 
 class ContinuityExerciseForm(StyledModelForm):
+    field_labels = {"occurred_on": "Data de execução"}
+    field_descriptions = {"occurred_on": "Informe a data em que o exercício foi efetivamente realizado."}
+
     class Meta:
         model = ContinuityExercise
         exclude = ["plan"]
@@ -439,6 +687,10 @@ class ImportUploadForm(forms.Form):
         widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".xlsx"}),
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["file"].description = FIELD_DESCRIPTIONS["file"]
+
     def clean_file(self):
         uploaded = self.cleaned_data["file"]
         if not uploaded.name.lower().endswith(".xlsx"):
@@ -449,6 +701,11 @@ class ImportUploadForm(forms.Form):
 
 
 class GLPIConnectionForm(StyledModelForm):
+    field_labels = {"direction": "Direção da sincronização"}
+    field_descriptions = {
+        "direction": "Selecione se os dados serão apenas lidos do GLPI ou sincronizados nos dois sentidos."
+    }
+
     secret_fields = (
         "app_token",
         "user_token",

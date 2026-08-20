@@ -4,8 +4,19 @@ import json
 from decimal import Decimal, InvalidOperation
 
 from django import template
+from django.utils.html import format_html
 
 register = template.Library()
+
+
+@register.simple_tag(takes_context=True)
+def nav_attrs(context, *route_names: str):
+    """Mark the management navigation entry that owns the current route."""
+    request = context.get("request")
+    resolver_match = getattr(request, "resolver_match", None)
+    if resolver_match and resolver_match.url_name in route_names:
+        return format_html('class="{}" aria-current="{}"', "active", "page")
+    return ""
 
 
 @register.filter

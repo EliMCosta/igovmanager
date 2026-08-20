@@ -15,6 +15,11 @@ class TotpAuthenticationForm(AuthenticationForm):
         widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}),
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "form-control")
+
     def confirm_login_allowed(self, user) -> None:
         super().confirm_login_allowed(user)
         if user.is_superuser and user.has_usable_password():

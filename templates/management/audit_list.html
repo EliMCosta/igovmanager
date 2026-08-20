@@ -1,1 +1,14 @@
-{% extends "management/base.html" %}{% block title %}Auditoria{% endblock %}{% block content %}<div class="content-heading"><div><h1>Auditoria</h1><p>Trilha append-only com hash encadeado.</p></div></div><form class="search-bar mb-4"><input class="form-control" name="q" value="{{ query }}" placeholder="Ação, objeto ou usuário"><button class="btn btn-outline-primary">Pesquisar</button></form><div class="panel table-responsive"><table class="table table-sm"><thead><tr><th>ID</th><th>Data</th><th>Ator</th><th>Ação</th><th>Objeto</th><th>Request ID</th></tr></thead><tbody>{% for event in page %}<tr><td>{{ event.id }}</td><td>{{ event.occurred_at|date:"d/m/Y H:i:s" }}</td><td>{{ event.actor_identifier|default:"sistema" }}</td><td>{{ event.action }}</td><td>{{ event.object_type }} · {{ event.object_id }}</td><td><code>{{ event.request_id|default:"—" }}</code></td></tr>{% empty %}<tr><td colspan="6">Nenhum evento.</td></tr>{% endfor %}</tbody></table></div>{% include "management/_pagination.html" %}{% endblock %}
+{% extends "management/base.html" %}
+{% load static %}
+{% static 'img/icons.svg' as icon_sprite %}
+{% block title %}Auditoria{% endblock %}
+{% block content %}
+<div class="content-heading"><div><span class="eyebrow text-primary">Rastreabilidade</span><h1>Auditoria</h1><p>Trilha imutável de eventos com hash encadeado.</p></div></div>
+<form class="search-bar mb-4" role="search">
+  <label class="visually-hidden" for="audit-search">Pesquisar eventos de auditoria</label>
+  <div class="search-input-wrap"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg><input id="audit-search" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Ação, objeto ou usuário"></div>
+  <button class="btn btn-outline-primary">Pesquisar</button>
+</form>
+<div class="panel table-responsive"><table class="table table-hover table-sm"><thead><tr><th>ID</th><th>Data</th><th>Ator</th><th>Ação</th><th>Objeto</th><th>Request ID</th></tr></thead><tbody>{% for event in page %}<tr><td>{{ event.id }}</td><td>{{ event.occurred_at|date:"d/m/Y H:i:s" }}</td><td>{{ event.actor_identifier|default:"sistema" }}</td><td>{{ event.action }}</td><td>{{ event.object_type }} · {{ event.object_id }}</td><td><code>{{ event.request_id|default:"—" }}</code></td></tr>{% empty %}<tr><td colspan="6" class="py-4 text-center text-muted">Nenhum evento encontrado.</td></tr>{% endfor %}</tbody></table></div>
+{% include "management/_pagination.html" %}
+{% endblock %}
