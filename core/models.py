@@ -1,0 +1,345 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from datetime import timedelta
+from typing import Any
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import connection, models, transaction
+from django.db.models import Q
+from django.utils import timezone
+
+User = get_user_model()
+
+
+class TimeStampedUUIDModel(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+
+class OrganizationUnit(TimeStampedUUIDModel):
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=180)
+    parent = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="children"
+    )
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["code"]
+
+    def __str__(self) -> str:
+        return f"{self.code} — {self.name}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        self.code = self.code.strip().upper()
+        if self.parent_id and self.parent_id == self.pk:
+            raise ValidationError({"parent": "Uma unidade não pode ser subordinada a si mesma."})
+        ancestor = self.parent
+        visited = {self.pk}
+        while ancestor is not None:
+            if ancestor.pk in visited:
+                raise ValidationError({"parent": "A hierarquia de unidades não pode conter ciclos."})
+            visited.add(ancestor.pk)
+            ancestor = ancestor.parent
+
+
+class Role(models.TextChoices):
+    ADMIN = "ADMIN", "Administrador"
+    GOVERNANCE_MANAGER = "GOVERNANCE_MANAGER", "Gestor de governança"
+    SERVICE_ARCHITECT = "SERVICE_ARCHITECT", "Arquiteto de serviços"
+    CONTRACT_MANAGER = "CONTRACT_MANAGER", "Gestor de contrato"
+    CONTRACT_INSPECTOR = "CONTRACT_INSPECTOR", "Fiscal de contrato"
+    EDITOR = "EDITOR", "Editor"
+    PUBLISHER = "PUBLISHER", "Publicador"
+    AUDITOR = "AUDITOR", "Auditor"
+    VIEWER = "VIEWER", "Leitor"
+
+
+class AssignmentSource(models.TextChoices):
+    LOCAL = "LOCAL", "Local"
+    LDAP = "LDAP", "LDAP"
+
+
+class RoleAssignment(TimeStampedUUIDModel):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="role_assignments"
+    )
+    role = models.CharField(max_length=32, choices=Role.choices)
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="role_assignments",
+        help_text="Vazio indica escopo global para o papel.",
+    )
+    source = models.CharField(max_length=12, choices=AssignmentSource.choices, default=AssignmentSource.LOCAL)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "role", "unit"],
+                condition=Q(unit__isnull=False),
+                name="uniq_user_role_unit",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "role"],
+                condition=Q(unit__isnull=True),
+                name="uniq_user_global_role",
+            ),
+        ]
+        ordering = ["user__username", "role", "unit__code"]
+
+    def __str__(self) -> str:
+        scope = self.unit.code if self.unit else "global"
+        return f"{self.user.username}: {self.role} ({scope})"
+
+
+class AuditEvent(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    occurred_at = models.DateTimeField(default=timezone.now, editable=False, db_index=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="audit_events",
+    )
+    actor_identifier = models.CharField(max_length=150, blank=True, editable=False)
+    action = models.CharField(max_length=64, editable=False, db_index=True)
+    object_type = models.CharField(max_length=160, editable=False, db_index=True)
+    object_id = models.CharField(max_length=64, blank=True, editable=False, db_index=True)
+    source = models.CharField(max_length=32, default="WEB", editable=False)
+    request_id = models.UUIDField(null=True, blank=True, editable=False, db_index=True)
+    before = models.JSONField(default=dict, blank=True, editable=False)
+    after = models.JSONField(default=dict, blank=True, editable=False)
+    metadata = models.JSONField(default=dict, blank=True, editable=False)
+    previous_hash = models.CharField(max_length=64, blank=True, editable=False)
+    entry_hash = models.CharField(max_length=64, unique=True, editable=False)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise ValidationError("Eventos de auditoria são imutáveis.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        raise ValidationError("Eventos de auditoria não podem ser excluídos.")
+
+    @classmethod
+    def append(
+        cls,
+        *,
+        action: str,
+        object_type: str,
+        object_id: str = "",
+        actor: User | None = None,
+        source: str = "WEB",
+        request_id: uuid.UUID | None = None,
+        before: dict[str, Any] | None = None,
+        after: dict[str, Any] | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> AuditEvent:
+        with transaction.atomic():
+            if connection.vendor == "postgresql":
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_047])
+            previous = cls.objects.order_by("-id").only("entry_hash").first()
+            occurred_at = timezone.now()
+            payload = {
+                "occurred_at": occurred_at.isoformat(),
+                "actor": actor.get_username() if actor else "",
+                "action": action,
+                "object_type": object_type,
+                "object_id": str(object_id),
+                "source": source,
+                "request_id": str(request_id or ""),
+                "before": before or {},
+                "after": after or {},
+                "metadata": metadata or {},
+                "previous_hash": previous.entry_hash if previous else "",
+            }
+            encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()
+            return cls.objects.create(
+                occurred_at=occurred_at,
+                actor=actor,
+                actor_identifier=payload["actor"],
+                action=action,
+                object_type=object_type,
+                object_id=str(object_id),
+                source=source,
+                request_id=request_id,
+                before=before or {},
+                after=after or {},
+                metadata=metadata or {},
+                previous_hash=payload["previous_hash"],
+                entry_hash=hashlib.sha256(encoded).hexdigest(),
+            )
+
+
+class NotificationSeverity(models.TextChoices):
+    INFO = "INFO", "Informação"
+    WARNING = "WARNING", "Atenção"
+    CRITICAL = "CRITICAL", "Crítico"
+
+
+class EmailState(models.TextChoices):
+    PENDING = "PENDING", "Pendente"
+    SENT = "SENT", "Enviado"
+    FAILED = "FAILED", "Falhou"
+    SKIPPED = "SKIPPED", "Ignorado"
+
+
+class Notification(TimeStampedUUIDModel):
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
+    )
+    title = models.CharField(max_length=180)
+    message = models.TextField()
+    severity = models.CharField(
+        max_length=12, choices=NotificationSeverity.choices, default=NotificationSeverity.INFO
+    )
+    link = models.CharField(max_length=500, blank=True)
+    dedup_key = models.CharField(max_length=255, unique=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    email_state = models.CharField(max_length=12, choices=EmailState.choices, default=EmailState.PENDING)
+    email_error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class JobStatus(models.TextChoices):
+    PENDING = "PENDING", "Pendente"
+    RUNNING = "RUNNING", "Executando"
+    RETRY = "RETRY", "Nova tentativa"
+    SUCCEEDED = "SUCCEEDED", "Concluído"
+    DEAD = "DEAD", "Erro definitivo"
+
+
+class BackgroundJob(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    job_type = models.CharField(max_length=100, db_index=True)
+    payload = models.JSONField(default=dict)
+    priority = models.SmallIntegerField(default=100, db_index=True)
+    status = models.CharField(
+        max_length=12, choices=JobStatus.choices, default=JobStatus.PENDING, db_index=True
+    )
+    run_at = models.DateTimeField(default=timezone.now, db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    max_attempts = models.PositiveSmallIntegerField(default=settings.JOB_MAX_ATTEMPTS)
+    locked_at = models.DateTimeField(null=True, blank=True)
+    locked_by = models.CharField(max_length=120, blank=True)
+    last_error = models.TextField(blank=True)
+    result = models.JSONField(default=dict, blank=True)
+    unique_key = models.CharField(max_length=255, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["priority", "run_at", "created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["unique_key"], condition=Q(unique_key__isnull=False), name="uniq_job_key"
+            )
+        ]
+        indexes = [models.Index(fields=["status", "run_at", "priority"], name="job_ready_idx")]
+
+    @classmethod
+    def enqueue(
+        cls,
+        job_type: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        unique_key: str | None = None,
+        run_at: Any | None = None,
+        priority: int = 100,
+    ) -> tuple[BackgroundJob, bool]:
+        defaults = {
+            "job_type": job_type,
+            "payload": payload or {},
+            "run_at": run_at or timezone.now(),
+            "priority": priority,
+        }
+        if unique_key:
+            return cls.objects.get_or_create(unique_key=unique_key, defaults=defaults)
+        return cls.objects.create(**defaults), True
+
+    @classmethod
+    def recover_stale(cls) -> int:
+        cutoff = timezone.now() - timedelta(seconds=settings.JOB_LOCK_TIMEOUT_SECONDS)
+        return cls.objects.filter(status=JobStatus.RUNNING, locked_at__lt=cutoff).update(
+            status=JobStatus.RETRY,
+            locked_at=None,
+            locked_by="",
+            run_at=timezone.now(),
+            last_error="Trava expirada; trabalho recuperado automaticamente.",
+        )
+
+    @classmethod
+    def claim(cls, worker_id: str) -> BackgroundJob | None:
+        with transaction.atomic():
+            queryset = cls.objects.filter(
+                status__in=[JobStatus.PENDING, JobStatus.RETRY], run_at__lte=timezone.now()
+            ).order_by("priority", "run_at", "created_at")
+            if connection.features.has_select_for_update_skip_locked:
+                queryset = queryset.select_for_update(skip_locked=True)
+            else:
+                queryset = queryset.select_for_update()
+            job = queryset.first()
+            if not job:
+                return None
+            job.status = JobStatus.RUNNING
+            job.locked_at = timezone.now()
+            job.locked_by = worker_id
+            job.attempts += 1
+            job.save(update_fields=["status", "locked_at", "locked_by", "attempts", "updated_at"])
+            return job
+
+    def succeed(self, result: dict[str, Any] | None = None) -> None:
+        self.status = JobStatus.SUCCEEDED
+        self.result = result or {}
+        self.finished_at = timezone.now()
+        self.locked_at = None
+        self.locked_by = ""
+        self.save(update_fields=["status", "result", "finished_at", "locked_at", "locked_by", "updated_at"])
+
+    def fail(self, error: Exception) -> None:
+        self.last_error = str(error)[:8000]
+        self.locked_at = None
+        self.locked_by = ""
+        if self.attempts >= self.max_attempts:
+            self.status = JobStatus.DEAD
+            self.finished_at = timezone.now()
+        else:
+            self.status = JobStatus.RETRY
+            delay = min(3600, 30 * (2 ** max(0, self.attempts - 1)))
+            self.run_at = timezone.now() + timedelta(seconds=delay)
+        self.save(
+            update_fields=[
+                "status",
+                "last_error",
+                "locked_at",
+                "locked_by",
+                "run_at",
+                "finished_at",
+                "updated_at",
+            ]
+        )

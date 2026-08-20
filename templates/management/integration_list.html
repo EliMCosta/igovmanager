@@ -1,0 +1,23 @@
+{% extends "management/base.html" %}
+{% load govtic %}
+{% block title %}Integrações{% endblock %}
+{% block content %}
+<div class="content-heading"><div><h1>Integrações GLPI</h1><p>Conexões versionadas, reconciliação e conflitos sem sobrescrita silenciosa.</p></div><a class="btn btn-primary" href="{% url 'management:integration-create' %}">Nova conexão</a></div>
+<div class="row g-4">
+  {% for item in connections %}<div class="col-lg-6"><article class="panel h-100">
+    <div class="panel-heading"><div><h2>{{ item.name }}</h2><span class="badge text-bg-{% if item.enabled %}success{% else %}secondary{% endif %}">{{ item.get_version_display }}</span></div><a href="{% url 'management:integration-edit' item.pk %}">Configurar</a></div>
+    <dl><dt>URL</dt><dd>{{ item.base_url }}</dd><dt>Direção</dt><dd>{{ item.get_direction_display }}</dd><dt>Última sincronização</dt><dd>{{ item.last_sync_at|date:"d/m/Y H:i"|default:"Nunca" }}</dd></dl>
+    {% if item.last_error %}<div class="alert alert-danger">{{ item.last_error }}</div>{% endif %}
+    <form method="post" action="{% url 'management:integration-sync' item.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" {% if not item.enabled %}disabled{% endif %}>Sincronizar agora</button></form>
+    <p class="small text-muted mt-3 mb-0">Webhook: /api/v1/integracoes/glpi/{{ item.pk }}/webhook</p>
+  </article></div>{% empty %}<div class="col-12"><div class="empty-state">Nenhuma conexão GLPI configurada.</div></div>{% endfor %}
+</div>
+
+<section class="panel mt-4">
+  <div class="panel-heading"><div><h2>Conflitos pendentes</h2><p class="mb-0 text-muted">Escolher “plataforma” escreve no GLPI apenas em conexões bidirecionais.</p></div><span class="badge text-bg-warning">{{ conflicts|length }}</span></div>
+  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Conexão</th><th>Tipo</th><th>Identificador</th><th>Motivo</th><th>Ação</th></tr></thead><tbody>
+    {% for mapping in conflicts %}<tr><td>{{ mapping.connection.name }}</td><td>{{ mapping.get_entity_type_display }} · {{ mapping.external_type }}</td><td>{{ mapping.external_id }}</td><td>{{ mapping.conflict.reason }}</td><td><div class="d-flex gap-2"><form method="post" action="{% url 'management:integration-reconcile' mapping.pk 'external' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Usar GLPI</button></form><form method="post" action="{% url 'management:integration-reconcile' mapping.pk 'local' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" {% if mapping.connection.direction != 'BIDIRECTIONAL' %}disabled title="Conexão somente leitura"{% endif %}>Usar plataforma</button></form></div></td></tr>
+    {% empty %}<tr><td colspan="5">Nenhum conflito pendente.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

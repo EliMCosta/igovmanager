@@ -1,0 +1,276 @@
+from __future__ import annotations
+
+from collections import defaultdict, deque
+
+from django.core.exceptions import ValidationError
+from django.db import connection, transaction
+from django.db.models import Q, QuerySet
+
+from core.permissions import globally_scoped, permitted_unit_ids
+from governance.models import NodeKind, RelationKind, TopologyEdge, TopologyNode, TopologyReachability
+
+SERVICE_LIKE = {
+    NodeKind.BUSINESS_SERVICE,
+    NodeKind.TECHNICAL_SERVICE,
+    NodeKind.APPLICATION,
+    NodeKind.CI,
+}
+
+ALLOWED_RELATIONS = {
+    RelationKind.DEPENDS_ON: (SERVICE_LIKE, {NodeKind.TECHNICAL_SERVICE, NodeKind.APPLICATION, NodeKind.CI}),
+    RelationKind.COMPOSED_OF: (SERVICE_LIKE, SERVICE_LIKE),
+    RelationKind.SUPPORTED_BY: (SERVICE_LIKE, {NodeKind.CONTRACT}),
+    RelationKind.HOSTED_ON: ({NodeKind.APPLICATION, NodeKind.CI}, {NodeKind.CI}),
+    RelationKind.PROVIDED_BY: (SERVICE_LIKE | {NodeKind.CONTRACT}, {NodeKind.SUPPLIER}),
+}
+
+
+def _path_exists_without_edge(start_id, destination_id, excluded_edge_id=None) -> bool:
+    adjacency: dict[object, list[object]] = defaultdict(list)
+    edges = TopologyEdge.objects.all()
+    if excluded_edge_id:
+        edges = edges.exclude(pk=excluded_edge_id)
+    for source_id, target_id in edges.values_list("source_id", "target_id"):
+        adjacency[source_id].append(target_id)
+    seen = {start_id}
+    queue = deque([start_id])
+    while queue:
+        current = queue.popleft()
+        for target in adjacency[current]:
+            if target == destination_id:
+                return True
+            if target not in seen:
+                seen.add(target)
+                queue.append(target)
+    return False
+
+
+def validate_edge(edge: TopologyEdge) -> None:
+    if not edge.source_id or not edge.target_id:
+        return
+    if edge.source_id == edge.target_id:
+        raise ValidationError("Um nó não pode depender de si mesmo.")
+    allowed_sources, allowed_targets = ALLOWED_RELATIONS[edge.relation]
+    if edge.source.kind not in allowed_sources or edge.target.kind not in allowed_targets:
+        raise ValidationError(
+            {
+                "relation": (
+                    f"Combinação inválida: {edge.source.get_kind_display()} → "
+                    f"{edge.target.get_kind_display()} para {edge.get_relation_display().lower()}."
+                )
+            }
+        )
+    if edge.pk and TopologyEdge.objects.filter(pk=edge.pk).exists():
+        creates_cycle = _path_exists_without_edge(edge.target_id, edge.source_id, edge.pk)
+    else:
+        creates_cycle = (
+            TopologyReachability.objects.filter(
+                ancestor_id=edge.target_id,
+                descendant_id=edge.source_id,
+            )
+            .exclude(depth=0)
+            .exists()
+        )
+    if creates_cycle:
+        raise ValidationError("A relação criaria um ciclo na topologia.")
+
+
+def _rebuild_postgresql() -> None:
+    with connection.cursor() as cursor:
+        cursor.execute("DELETE FROM governance_topologyreachability")
+        cursor.execute(
+            """
+            INSERT INTO governance_topologyreachability (ancestor_id, descendant_id, depth)
+            SELECT id, id, 0 FROM governance_topologynode
+            """
+        )
+        cursor.execute(
+            """
+            WITH RECURSIVE paths(ancestor_id, descendant_id, depth, trail) AS (
+                SELECT source_id, target_id, 1, ARRAY[source_id, target_id]::uuid[]
+                FROM governance_topologyedge
+                UNION ALL
+                SELECT paths.ancestor_id, edge.target_id, paths.depth + 1,
+                       paths.trail || edge.target_id
+                FROM paths
+                JOIN governance_topologyedge edge ON edge.source_id = paths.descendant_id
+                WHERE NOT edge.target_id = ANY(paths.trail)
+            ), shortest AS (
+                SELECT ancestor_id, descendant_id, MIN(depth) AS depth
+                FROM paths
+                GROUP BY ancestor_id, descendant_id
+            )
+            INSERT INTO governance_topologyreachability (ancestor_id, descendant_id, depth)
+            SELECT ancestor_id, descendant_id, depth FROM shortest
+            ON CONFLICT (ancestor_id, descendant_id)
+            DO UPDATE SET depth = LEAST(
+                governance_topologyreachability.depth,
+                EXCLUDED.depth
+            )
+            """
+        )
+
+
+def _rebuild_portable() -> None:
+    node_ids = list(TopologyNode.objects.values_list("id", flat=True))
+    adjacency: dict[object, list[object]] = defaultdict(list)
+    for source_id, target_id in TopologyEdge.objects.values_list("source_id", "target_id"):
+        adjacency[source_id].append(target_id)
+    rows: list[TopologyReachability] = []
+    for start in node_ids:
+        distances = {start: 0}
+        queue = deque([start])
+        while queue:
+            current = queue.popleft()
+            for target in adjacency[current]:
+                if target not in distances:
+                    distances[target] = distances[current] + 1
+                    queue.append(target)
+        rows.extend(
+            TopologyReachability(ancestor_id=start, descendant_id=target, depth=depth)
+            for target, depth in distances.items()
+        )
+    TopologyReachability.objects.all().delete()
+    TopologyReachability.objects.bulk_create(rows, batch_size=2000)
+
+
+@transaction.atomic
+def add_edge_to_closure(edge: TopologyEdge) -> None:
+    """Expand the closure after one validated edge without rebuilding the graph."""
+    if connection.vendor != "postgresql":
+        _rebuild_portable()
+        return
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_048])
+        cursor.execute(
+            """
+            INSERT INTO governance_topologyreachability (ancestor_id, descendant_id, depth)
+            SELECT ancestors.ancestor_id,
+                   descendants.descendant_id,
+                   ancestors.depth + 1 + descendants.depth
+            FROM governance_topologyreachability ancestors
+            CROSS JOIN governance_topologyreachability descendants
+            WHERE ancestors.descendant_id = %s
+              AND descendants.ancestor_id = %s
+            ON CONFLICT (ancestor_id, descendant_id)
+            DO UPDATE SET depth = LEAST(
+                governance_topologyreachability.depth,
+                EXCLUDED.depth
+            )
+            """,
+            [edge.source_id, edge.target_id],
+        )
+
+
+@transaction.atomic
+def rebuild_closure() -> None:
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_048])
+        _rebuild_postgresql()
+    else:
+        _rebuild_portable()
+
+
+def scoped_topology_nodes(user, queryset: QuerySet | None = None, roles: tuple[str, ...] | None = None):
+    queryset = queryset if queryset is not None else TopologyNode.objects.all()
+    if globally_scoped(user, roles):
+        return queryset
+    unit_ids = permitted_unit_ids(user, roles)
+    return queryset.filter(Q(unit_id__in=unit_ids) | Q(supplier__contracts__unit_id__in=unit_ids)).distinct()
+
+
+def graph_payload(
+    root: TopologyNode,
+    *,
+    max_depth: int = 2,
+    limit: int = 500,
+    visible_nodes: QuerySet | None = None,
+) -> dict:
+    nodes_queryset = visible_nodes if visible_nodes is not None else TopologyNode.objects.all()
+    visible_ids = nodes_queryset.values("id")
+    descendants = list(
+        TopologyReachability.objects.filter(ancestor=root, depth__lte=max_depth)
+        .order_by("depth")
+        .filter(descendant_id__in=visible_ids)
+        .values_list("descendant_id", flat=True)[:limit]
+    )
+    ancestors = list(
+        TopologyReachability.objects.filter(descendant=root, depth__lte=max_depth)
+        .order_by("depth")
+        .filter(ancestor_id__in=visible_ids)
+        .values_list("ancestor_id", flat=True)[:limit]
+    )
+    node_ids = list(dict.fromkeys([root.id, *descendants, *ancestors]))
+    truncated = len(node_ids) > limit or len(descendants) >= limit or len(ancestors) >= limit
+    node_ids = node_ids[:limit]
+    nodes = nodes_queryset.filter(id__in=node_ids)
+    edges = TopologyEdge.objects.filter(source_id__in=node_ids, target_id__in=node_ids)
+    return {
+        "nodes": [
+            {
+                "data": {
+                    "id": str(node.id),
+                    "label": node.label,
+                    "kind": node.kind,
+                    "kind_label": node.get_kind_display(),
+                }
+            }
+            for node in nodes
+        ],
+        "edges": [
+            {
+                "data": {
+                    "id": str(edge.id),
+                    "source": str(edge.source_id),
+                    "target": str(edge.target_id),
+                    "relation": edge.relation,
+                    "label": edge.get_relation_display(),
+                }
+            }
+            for edge in edges
+        ],
+        "truncated": truncated,
+    }
+
+
+def impacted_business_services(node: TopologyNode, *, visible_nodes: QuerySet | None = None):
+    """Return business services that transitively consume the selected dependency."""
+    queryset = visible_nodes if visible_nodes is not None else TopologyNode.objects.all()
+    return queryset.filter(
+        kind=NodeKind.BUSINESS_SERVICE,
+        id__in=TopologyReachability.objects.filter(descendant=node).values("ancestor_id"),
+    ).order_by("label")
+
+
+def dependency_matrix(visible_nodes: QuerySet | None = None, *, limit: int = 50) -> dict:
+    """Build a bounded, accessible service-by-dependency traceability matrix."""
+    nodes_queryset = visible_nodes if visible_nodes is not None else TopologyNode.objects.all()
+    services = list(nodes_queryset.filter(kind=NodeKind.BUSINESS_SERVICE).order_by("label")[:limit])
+    service_ids = [item.pk for item in services]
+    dependency_ids = TopologyReachability.objects.filter(
+        ancestor_id__in=service_ids,
+        descendant__kind__in=[NodeKind.CI, NodeKind.CONTRACT],
+    ).values("descendant_id")
+    dependencies = list(
+        nodes_queryset.filter(id__in=dependency_ids)
+        .filter(kind__in=[NodeKind.CI, NodeKind.CONTRACT])
+        .order_by("kind", "label")[:limit]
+    )
+    pairs = set(
+        TopologyReachability.objects.filter(
+            ancestor_id__in=service_ids,
+            descendant_id__in=[item.pk for item in dependencies],
+        ).values_list("ancestor_id", "descendant_id")
+    )
+    return {
+        "services": [
+            {
+                "node": service,
+                "cells": [(service.pk, dependency.pk) in pairs for dependency in dependencies],
+            }
+            for service in services
+        ],
+        "dependencies": dependencies,
+        "truncated": len(services) >= limit or len(dependencies) >= limit,
+    }

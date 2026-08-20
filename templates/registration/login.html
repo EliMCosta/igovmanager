@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Entrar · Governança de TIC{% endblock %}
+{% block content %}
+<section class="login-section"><div class="container"><div class="login-card"><span class="eyebrow text-primary">Área restrita</span><h1>Entrar na gestão</h1><p>Use suas credenciais institucionais. A conta local de contingência também exige TOTP.</p><form method="post" novalidate>{% csrf_token %}{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}{% for field in form %}<div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}</div>{% endfor %}<button class="btn btn-primary btn-lg w-100" type="submit">Entrar</button></form></div></div></section>
+{% endblock %}

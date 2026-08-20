@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ snapshot.payload.title }} · Governança de TIC{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="container"><span class="eyebrow">Governança de TIC</span><h1>{{ snapshot.payload.title }}</h1><p>{{ snapshot.payload.summary }}</p></div></section>
+<article class="container section-space"><div class="detail-panel public-prose">{{ snapshot.payload.body|linebreaks }}</div></article>
+{% endblock %}

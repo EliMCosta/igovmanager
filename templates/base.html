@@ -1,0 +1,47 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Portal aberto de Governança de Tecnologia da Informação e Comunicação">
+  <title>{% block title %}Governança de TIC{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <header class="public-header">
+    <nav class="navbar navbar-expand-lg" data-bs-theme="dark" aria-label="Navegação principal">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'public:home' %}">
+          <span class="brand-mark" aria-hidden="true">G</span>
+          <span><strong>Governança de TIC</strong><small>Portal institucional</small></span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#publicNav" aria-controls="publicNav" aria-expanded="false" aria-label="Abrir menu">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="publicNav">
+          <ul class="navbar-nav ms-auto align-items-lg-center">
+            <li class="nav-item"><a class="nav-link" href="{% url 'public:services' %}">Serviços</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'public:suppliers' %}">Fornecedores</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'public:contracts' %}">Contratos</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'public:indicators' %}">Indicadores</a></li>
+            <li class="nav-item ms-lg-2"><a class="btn btn-outline-light" href="{% url 'management:dashboard' %}">Área de gestão</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+  </header>
+  <main id="conteudo" tabindex="-1">{% block content %}{% endblock %}</main>
+  <footer class="public-footer">
+    <div class="container d-flex flex-wrap justify-content-between gap-2">
+      <span>Plataforma Aberta de Governança de TIC</span>
+      <span>Software livre · AGPL-3.0</span>
+    </div>
+  </footer>
+  <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'vendor/htmx.min.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

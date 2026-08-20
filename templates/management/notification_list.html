@@ -1,0 +1,9 @@
+{% extends "management/base.html" %}
+{% load govtic %}
+{% block title %}Notificações{% endblock %}
+{% block content %}
+<div class="content-heading"><div><h1>Notificações</h1><p>Alertas de renovação e eventos que exigem sua atenção.</p></div></div>
+<div class="panel"><div class="list-group list-group-flush">
+{% for item in page %}<div class="list-group-item px-0 py-3 {% if not item.read_at %}fw-semibold{% endif %}"><div class="d-flex justify-content-between gap-3"><div><span class="badge text-bg-{{ item.severity|status_class }}">{{ item.get_severity_display }}</span><h2 class="h6 mt-2 mb-1">{{ item.title }}</h2><p class="mb-1 fw-normal">{{ item.message }}</p><small class="text-muted">{{ item.created_at|date:"d/m/Y H:i" }}</small></div>{% if not item.read_at %}<form method="post" action="{% url 'management:notification-read' item.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Marcar como lida</button></form>{% endif %}</div></div>{% empty %}<div class="empty-state">Nenhuma notificação.</div>{% endfor %}
+</div></div>{% include "management/_pagination.html" %}
+{% endblock %}

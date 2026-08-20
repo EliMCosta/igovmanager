@@ -1,0 +1,31 @@
+FROM node:22-alpine AS assets
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY static ./static
+RUN npm run build
+
+FROM ghcr.io/astral-sh/uv:0.8 AS uv
+
+FROM python:3.13-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    PATH="/app/.venv/bin:$PATH"
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y ca-certificates curl libpango-1.0-0 libpangoft2-1.0-0 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system govtic \
+    && useradd --system --gid govtic --home-dir /app govtic
+COPY --from=uv /uv /uvx /usr/local/bin/
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY . .
+COPY --from=assets /src/static/vendor ./static/vendor
+RUN chmod +x deploy/start-web.sh \
+    && mkdir -p /app/staticfiles \
+    && chown -R govtic:govtic /app
+USER govtic
+EXPOSE 8000
+CMD ["./deploy/start-web.sh"]

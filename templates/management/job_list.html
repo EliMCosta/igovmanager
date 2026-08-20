@@ -1,0 +1,10 @@
+{% extends "management/base.html" %}
+{% block title %}Fila de erros{% endblock %}
+{% block content %}
+<div class="content-heading"><div><span class="eyebrow text-primary">Operação</span><h1>Fila de erros</h1><p>Trabalhos em nova tentativa ou encerrados após esgotar o backoff.</p></div></div>
+<div class="panel table-responsive"><table class="table align-middle"><thead><tr><th>Tipo</th><th>Situação</th><th>Tentativas</th><th>Próxima execução</th><th>Erro</th><th>Ação</th></tr></thead><tbody>
+{% for job in page %}<tr><td><code>{{ job.job_type }}</code><small class="d-block text-muted">{{ job.pk }}</small></td><td>{{ job.get_status_display }}</td><td>{{ job.attempts }}/{{ job.max_attempts }}</td><td>{{ job.run_at|date:"d/m/Y H:i:s" }}</td><td class="job-error">{{ job.last_error|truncatechars:240 }}</td><td>{% if job.status == 'DEAD' and 'ADMIN' in global_roles or job.status == 'DEAD' and request.user.is_superuser %}<form method="post" action="{% url 'management:job-retry' job.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Tentar novamente</button></form>{% else %}—{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">Não há trabalhos com erro.</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "management/_pagination.html" %}
+{% endblock %}

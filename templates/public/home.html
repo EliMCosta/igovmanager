@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load govtic %}
+{% block title %}Portal de Governança de TIC{% endblock %}
+{% block content %}
+<section class="hero-public">
+  <div class="container py-5 py-lg-6">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <span class="eyebrow">Transparência e valor público</span>
+        <h1 class="display-4 fw-bold mt-3">Tecnologia orientada aos serviços da organização</h1>
+        <p class="lead mt-3">{% if institutional %}{{ institutional.payload.summary|default:institutional.payload.body|truncatewords:35 }}{% else %}Consulte serviços, fornecedores, contratos e indicadores de TIC em uma visão simples, rastreável e atualizada.{% endif %}</p>
+        <a class="btn btn-light btn-lg mt-2" href="{% url 'public:services' %}">Explorar catálogo de serviços</a>
+      </div>
+      <div class="col-lg-5">
+        <div class="hero-panel">
+          <span class="hero-panel-label">Visão pública consolidada</span>
+          <strong>{{ portfolio_value|brl }}</strong>
+          <span>valor vigente dos contratos publicados</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% if institutional %}<section class="container pt-5"><div class="detail-panel"><span class="eyebrow text-primary">Sobre a governança</span><h2 class="mt-2">{{ institutional.payload.title }}</h2><p>{{ institutional.payload.body|truncatewords:70 }}</p><a href="{{ institutional.publication.get_absolute_url }}">Conhecer a governança de TIC →</a></div></section>{% endif %}
+<section class="container section-space" aria-labelledby="resumo-title">
+  <div class="section-heading">
+    <div><span class="eyebrow text-primary">Painel executivo</span><h2 id="resumo-title">Governança em números</h2></div>
+    <a href="{% url 'public:indicators' %}">Ver indicadores completos →</a>
+  </div>
+  <div class="row g-4">
+    <div class="col-sm-6 col-lg-3"><article class="metric-card"><span>Serviços em destaque</span><strong>{{ counts.services }}</strong></article></div>
+    <div class="col-sm-6 col-lg-3"><article class="metric-card"><span>Fornecedores publicados</span><strong>{{ counts.suppliers }}</strong></article></div>
+    <div class="col-sm-6 col-lg-3"><article class="metric-card"><span>Contratos publicados</span><strong>{{ counts.contracts }}</strong></article></div>
+    <div class="col-sm-6 col-lg-3"><article class="metric-card metric-attention"><span>Vigências requerem atenção</span><strong>{{ risk_count }}</strong></article></div>
+  </div>
+</section>
+<section class="services-band">
+  <div class="container section-space" aria-labelledby="services-title">
+    <div class="section-heading"><div><span class="eyebrow text-primary">Catálogo</span><h2 id="services-title">Serviços para você</h2></div><a href="{% url 'public:services' %}">Ver todos →</a></div>
+    <div class="row g-4">
+      {% for snapshot in services %}
+      <div class="col-md-6 col-lg-4">
+        <a class="service-card" href="{{ snapshot.publication.get_absolute_url }}">
+          <span class="service-type">{{ snapshot.payload.service_type }}</span>
+          <h3>{{ snapshot.payload.name }}</h3>
+          <p>{{ snapshot.payload.description|truncatewords:24 }}</p>
+          <span class="card-link">Conhecer serviço →</span>
+        </a>
+      </div>
+      {% empty %}
+      <div class="col-12"><div class="empty-state">Nenhum serviço foi publicado ainda.</div></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

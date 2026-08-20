@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load govtic %}
+{% block title %}Indicadores · Governança de TIC{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="container"><span class="eyebrow">Visão consolidada</span><h1>Indicadores públicos</h1><p>Agregados calculados exclusivamente sobre contratos aprovados para publicação.</p></div></section>
+<section class="container section-space">
+  <div class="row g-4 mb-5"><div class="col-md-6"><article class="metric-card"><span>Contratos publicados</span><strong>{{ count }}</strong></article></div><div class="col-md-6"><article class="metric-card"><span>Valor vigente publicado</span><strong class="metric-currency">{{ value|brl }}</strong></article></div></div>
+  <div class="detail-panel"><h2>Situação das renovações</h2><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Situação</th><th class="text-end">Contratos</th></tr></thead><tbody>{% for state, total in states %}<tr><td>{{ state }}</td><td class="text-end fw-bold">{{ total }}</td></tr>{% empty %}<tr><td colspan="2">Sem dados publicados.</td></tr>{% endfor %}</tbody></table></div></div>
+</section>
+{% endblock %}

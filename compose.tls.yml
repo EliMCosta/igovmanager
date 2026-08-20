@@ -1,0 +1,9 @@
+services:
+  proxy:
+    ports:
+      - "${HTTPS_PORT:-443}:8443"
+    volumes:
+      - ./nginx/tls.conf:/etc/nginx/conf.d/default.conf:ro,Z
+      - ./nginx/proxy_locations.inc:/etc/nginx/conf.d/proxy_locations.inc:ro,Z
+      - ${TLS_CERT_PATH:?Defina TLS_CERT_PATH}:/etc/nginx/tls/tls.crt:ro,Z
+      - ${TLS_KEY_PATH:?Defina TLS_KEY_PATH}:/etc/nginx/tls/tls.key:ro,Z

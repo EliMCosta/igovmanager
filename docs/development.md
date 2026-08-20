@@ -1,0 +1,105 @@
+# Desenvolvimento e testes
+
+## Pré-requisitos
+
+- Python 3.13 ou 3.14.
+- `uv` compatível com o arquivo `uv.lock`.
+- Node.js 22 ou posterior e npm.
+- PostgreSQL 15 para executar a aplicação; os testes usam SQLite em memória.
+
+Todo comando Python deve usar o ambiente virtual do projeto em `.venv`.
+
+## Preparação
+
+Instale as dependências bloqueadas e gere os ativos locais:
+
+```bash
+uv sync --frozen
+npm ci
+npm run build
+```
+
+Para executar o Django fora dos contêineres, disponibilize um PostgreSQL e configure ao menos:
+
+```bash
+export POSTGRES_HOST=127.0.0.1
+export POSTGRES_DB=govtic
+export POSTGRES_USER=govtic
+export POSTGRES_PASSWORD='senha-local'
+export DJANGO_SECRET_KEY='chave-local-de-desenvolvimento'
+./.venv/bin/python manage.py migrate
+./.venv/bin/python manage.py runserver
+```
+
+Em outro terminal, com as mesmas variáveis:
+
+```bash
+./.venv/bin/python manage.py runworker
+```
+
+`DJANGO_DEBUG` assume `true` somente no desenvolvimento. Nunca exponha essa configuração em uma rede não confiável.
+
+## Testes
+
+O `pytest` carrega `config.test_settings`, usa SQLite em memória e não depende de planilhas ou serviços externos:
+
+```bash
+./.venv/bin/python -m pytest
+```
+
+Cobertura com linhas ausentes:
+
+```bash
+./.venv/bin/python -m pytest \
+  --cov=core --cov=governance --cov=integrations \
+  --cov-report=term-missing:skip-covered
+```
+
+As integrações GLPI são verificadas com clientes simulados. Testes de carga em `tests/load/` usam k6 e devem apontar apenas para ambientes autorizados.
+
+## Verificações antes de enviar uma mudança
+
+```bash
+./.venv/bin/ruff check .
+./.venv/bin/ruff format --check .
+./.venv/bin/python manage.py makemigrations --check --dry-run
+DJANGO_TEST_SQLITE=true ./.venv/bin/python manage.py check
+DJANGO_TEST_SQLITE=true ./.venv/bin/python manage.py spectacular \
+  --validate --file /tmp/govtic-openapi.yaml
+UV_CACHE_DIR=/tmp/govtic-uv-cache uv lock --check --offline
+npm run build
+npm ls --all
+sh -n deploy/start-web.sh deploy/backup.sh deploy/restore.sh
+```
+
+O check de implantação deve usar valores descartáveis e configuração equivalente à produção:
+
+```bash
+DJANGO_DEBUG=false \
+DJANGO_SECRET_KEY='chave-descartavel-comprida-para-o-check' \
+POSTGRES_PASSWORD='senha-descartavel' \
+DJANGO_ALLOWED_HOSTS='govtic.example' \
+DJANGO_CSRF_TRUSTED_ORIGINS='https://govtic.example' \
+DJANGO_SECURE_SSL_REDIRECT=true \
+./.venv/bin/python manage.py check --deploy
+```
+
+## Migrações
+
+Depois de alterar modelos:
+
+```bash
+./.venv/bin/python manage.py makemigrations
+./.venv/bin/python manage.py migrate
+./.venv/bin/python -m pytest
+```
+
+Migrações PostgreSQL específicas devem proteger seu código com verificação de `schema_editor.connection.vendor`, para que a suíte SQLite continue executável. Não altere migrações já liberadas; acrescente uma nova migração.
+
+## Ativos web
+
+`npm run build` copia versões bloqueadas de Bootstrap, HTMX e Cytoscape para `static/vendor/`. O Dockerfile repete esse processo em um estágio Node. Não use CDN: a política de conteúdo permite scripts apenas da própria origem.
+
+## API
+
+Com uma sessão autenticada, a documentação interativa fica em `/api/v1/docs/`. Para detectar divergência entre serializers, rotas e OpenAPI, mantenha o comando `spectacular --validate` no ciclo de revisão.

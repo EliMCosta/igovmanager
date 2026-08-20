@@ -1,0 +1,49 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Gestão{% endblock %} · GovTIC</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
+</head>
+<body class="management-body">
+<a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+<div class="management-shell">
+  <aside class="sidebar" aria-label="Menu da gestão">
+    <a class="sidebar-brand" href="{% url 'management:dashboard' %}"><span class="brand-mark">G</span><span><strong>GovTIC</strong><small>Gestão</small></span></a>
+    <nav>
+      <a href="{% url 'management:dashboard' %}">Visão geral</a>
+      <span class="nav-section">Governança</span>
+      <a href="{% url 'management:governance-dashboard' %}">Painel de governança</a>
+      <a href="{% url 'management:objective-list' %}">Objetivos e decisões</a>
+      <a href="{% url 'management:risk-list' %}">Riscos</a>
+      <a href="{% url 'management:indicator-list' %}">Indicadores e IMR</a>
+      <a href="{% url 'management:change-list' %}">Mudanças</a>
+      <a href="{% url 'management:continuity-list' %}">Continuidade</a>
+      <a href="{% url 'management:supplier-evaluation-list' %}">Desempenho de fornecedores</a>
+      <a href="{% url 'management:service-list' %}">Serviços</a>
+      <a href="{% url 'management:topology' %}">Topologia e impacto</a>
+      <a href="{% url 'management:supplier-list' %}">Fornecedores</a>
+      <a href="{% url 'management:contract-list' %}">Contratos</a>
+      <span class="nav-section">Operação</span>
+      <a href="{% url 'management:publication-list' %}">Publicações</a>
+      {% if 'EDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:page-list' %}">Páginas institucionais</a>{% endif %}
+      {% if 'CONTRACT_MANAGER' in global_roles or 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:import-list' %}">Importações</a>{% endif %}
+      {% if 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:job-list' %}">Fila de erros</a>{% endif %}
+      {% if 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:integration-list' %}">Integrações</a>{% endif %}
+      {% if 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:reference-data' %}">Cadastros auxiliares</a>{% endif %}
+      {% if 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a href="{% url 'management:audit-list' %}">Auditoria</a>{% endif %}
+    </nav>
+    <div class="sidebar-footer"><a href="{% url 'public:home' %}">Ver portal público ↗</a></div>
+  </aside>
+  <div class="management-main">
+    <header class="topbar"><button class="sidebar-toggle" type="button" data-sidebar-toggle aria-label="Abrir menu">☰</button><div class="ms-auto d-flex align-items-center gap-3"><a class="notification-pill text-decoration-none" href="{% url 'management:notification-list' %}" title="Notificações não lidas" aria-label="{{ unread_notifications }} notificações não lidas">{{ unread_notifications }}</a><span>{{ request.user.get_full_name|default:request.user.username }}</span><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">Sair</button></form></div></header>
+    <main id="conteudo" class="management-content" tabindex="-1">
+      {% if messages %}<div aria-live="polite">{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button></div>{% endfor %}</div>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script><script src="{% static 'vendor/htmx.min.js' %}"></script><script src="{% static 'js/app.js' %}"></script>{% block scripts %}{% endblock %}
+</body></html>

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load govtic %}
+{% block title %}{{ snapshot.publication.title }} · Governança de TIC{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="container"><span class="eyebrow">Informação publicada</span><h1>{{ snapshot.publication.title }}</h1><p>Versão {{ snapshot.revision }} · publicada em {{ snapshot.published_at|date:"d/m/Y H:i" }}</p></div></section>
+<section class="container section-space">
+  <div class="detail-panel">
+  {% if resource_type == 'SERVICE' %}
+    <span class="service-type">{{ snapshot.payload.service_type }}</span>
+    <p class="lead">{{ snapshot.payload.description }}</p>
+    <dl class="detail-grid">
+      <div><dt>Público-alvo</dt><dd>{{ snapshot.payload.audience|default:"Não informado" }}</dd></div>
+      <div><dt>Horário</dt><dd>{{ snapshot.payload.service_hours|default:"Não informado" }}</dd></div>
+      <div><dt>Como solicitar</dt><dd>{{ snapshot.payload.request_instructions|default:"Consulte a unidade responsável" }}{% if snapshot.payload.request_url %}<br><a href="{{ snapshot.payload.request_url }}">Acessar solicitação</a>{% endif %}</dd></div>
+      <div><dt>Disponibilidade</dt><dd>{% if snapshot.payload.availability_target %}{{ snapshot.payload.availability_target }}%{% else %}Não informada{% endif %}</dd></div>
+      <div><dt>RTO / RPO</dt><dd>{{ snapshot.payload.rto_hours|default:"—" }} h / {{ snapshot.payload.rpo_hours|default:"—" }} h</dd></div>
+      <div><dt>Criticidade</dt><dd>{{ snapshot.payload.criticality }}</dd></div>
+    </dl>
+  {% elif resource_type == 'SUPPLIER' %}
+    <dl class="detail-grid"><div><dt>Razão social</dt><dd>{{ snapshot.payload.legal_name }}</dd></div><div><dt>Nome fantasia</dt><dd>{{ snapshot.payload.trade_name|default:"—" }}</dd></div><div><dt>CNPJ</dt><dd>{{ snapshot.payload.cnpj }}</dd></div><div><dt>Situação</dt><dd>{{ snapshot.payload.status }}</dd></div></dl>
+  {% else %}
+    <p class="lead">{{ snapshot.payload.object }}</p>
+    <dl class="detail-grid"><div><dt>Número</dt><dd>{{ snapshot.payload.number }}</dd></div><div><dt>Fornecedor</dt><dd>{{ snapshot.payload.supplier }}<br><small>{{ snapshot.payload.supplier_cnpj }}</small></dd></div><div><dt>Vigência</dt><dd>{{ snapshot.payload.start_date|default:"—" }} a {{ snapshot.payload.end_date|default:"—" }}</dd></div><div><dt>Valor vigente</dt><dd>{{ snapshot.payload.current_value|brl }}</dd></div><div><dt>Situação</dt><dd>{{ snapshot.payload.status }}</dd></div><div><dt>Renovação</dt><dd>{{ snapshot.payload.renewal_state }}</dd></div></dl>
+  {% endif %}
+  </div>
+  {% if resource_type == 'SERVICE' %}
+    <a class="btn btn-outline-primary mt-4" href="{% url 'public:services' %}">← Voltar aos serviços</a>
+  {% elif resource_type == 'SUPPLIER' %}
+    <a class="btn btn-outline-primary mt-4" href="{% url 'public:suppliers' %}">← Voltar aos fornecedores</a>
+  {% else %}
+    <a class="btn btn-outline-primary mt-4" href="{% url 'public:contracts' %}">← Voltar aos contratos</a>
+  {% endif %}
+</section>
+{% endblock %}

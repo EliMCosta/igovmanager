@@ -1,0 +1,12 @@
+{
+  "name": "govtic-assets",
+  "private": true,
+  "scripts": {
+    "build": "mkdir -p static/vendor && cp node_modules/bootstrap/dist/css/bootstrap.min.css static/vendor/ && cp node_modules/bootstrap/dist/js/bootstrap.bundle.min.js static/vendor/ && cp node_modules/htmx.org/dist/htmx.min.js static/vendor/ && cp node_modules/cytoscape/dist/cytoscape.min.js static/vendor/"
+  },
+  "dependencies": {
+    "bootstrap": "5.3.8",
+    "cytoscape": "3.33.1",
+    "htmx.org": "2.0.7"
+  }
+}

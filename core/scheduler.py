@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+from datetime import timedelta
+
+from django.db import connection, transaction
+from django.utils import timezone
+
+from core.models import BackgroundJob
+
+
+@transaction.atomic
+def schedule_periodic_jobs() -> int:
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_xact_lock(%s)", [734_821_049])
+            if not cursor.fetchone()[0]:
+                return 0
+    today = timezone.localdate().isoformat()
+    created = 0
+    _, was_created = BackgroundJob.enqueue(
+        "contract.renewal_alerts",
+        unique_key=f"contract-renewal-alerts:{today}",
+        priority=40,
+    )
+    created += int(was_created)
+
+    from integrations.models import GLPIConnection
+
+    now = timezone.now()
+    for item in GLPIConnection.objects.filter(enabled=True):
+        slot = int(now.timestamp() // (item.sync_interval_minutes * 60))
+        _, was_created = BackgroundJob.enqueue(
+            "glpi.sync_connection",
+            {"connection_id": str(item.pk)},
+            unique_key=f"glpi-sync:{item.pk}:{slot}",
+            priority=80,
+            run_at=now + timedelta(seconds=5),
+        )
+        created += int(was_created)
+    return created

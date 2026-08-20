@@ -1,0 +1,133 @@
+from __future__ import annotations
+
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from django.utils import timezone
+
+from core.models import BackgroundJob
+from governance.models import (
+    Contract,
+    ContractAssignment,
+    ContractAssignmentRole,
+    ContractInstrument,
+    ContractStatus,
+    GovernanceSettings,
+    InstrumentType,
+    RenewalState,
+    Supplier,
+)
+from governance.services.contracts import dashboard_summary, schedule_renewal_alerts
+
+
+@pytest.fixture
+def supplier():
+    return Supplier.objects.create(
+        legal_name="Fornecedor Exemplo S.A.",
+        cnpj="11222333000181",
+    )
+
+
+@pytest.fixture
+def contract(unit, supplier):
+    return Contract.objects.create(
+        number="10",
+        year=2026,
+        object="Sustentação de serviços digitais",
+        supplier=supplier,
+        unit=unit,
+    )
+
+
+@pytest.mark.django_db
+def test_current_value_uses_most_recent_instrument_and_largest_end_date(contract):
+    today = timezone.localdate()
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        sequence=0,
+        start_date=today - timedelta(days=365),
+        end_date=today + timedelta(days=30),
+        value=Decimal("100.00"),
+    )
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ADDENDUM,
+        sequence=4,
+        start_date=today - timedelta(days=60),
+        end_date=today + timedelta(days=500),
+        value=Decimal("200.00"),
+    )
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.APOSTILLE,
+        sequence=1,
+        start_date=today - timedelta(days=10),
+        end_date=today + timedelta(days=400),
+        value=Decimal("250.00"),
+    )
+    contract.refresh_from_db()
+    assert contract.current_value == Decimal("250.00")
+    assert contract.current_end_date == today + timedelta(days=500)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("days", "status", "expected"),
+    [
+        (-1, ContractStatus.NORMAL, RenewalState.EXPIRED),
+        (30, ContractStatus.NORMAL, RenewalState.URGENT),
+        (150, ContractStatus.NORMAL, RenewalState.START),
+        (300, ContractStatus.NORMAL, RenewalState.ON_TRACK),
+        (30, ContractStatus.RENEWING, RenewalState.RENEWING),
+        (30, ContractStatus.WILL_NOT_RENEW, RenewalState.NO_RENEWAL),
+    ],
+)
+def test_renewal_rules(contract, days, status, expected):
+    GovernanceSettings.objects.create(singleton=1, start_renewal_days=180, urgent_renewal_days=120)
+    contract.current_end_date = timezone.localdate() + timedelta(days=days)
+    contract.status = status
+    contract.save(update_fields=["current_end_date", "status", "updated_at"])
+    assert contract.renewal_state == expected
+
+
+@pytest.mark.django_db
+def test_alerts_are_deduplicated_and_enqueued(contract, user_factory, unit):
+    manager = user_factory(role=None)
+    manager.email = "manager@example.gov.br"
+    manager.save()
+    ContractAssignment.objects.create(
+        contract=contract,
+        role=ContractAssignmentRole.MANAGER,
+        name="Gestora",
+        user=manager,
+    )
+    contract.current_end_date = timezone.localdate() + timedelta(days=90)
+    contract.current_value = Decimal("500.00")
+    contract.save(update_fields=["current_end_date", "current_value", "updated_at"])
+    assert schedule_renewal_alerts()["created"] == 1
+    assert schedule_renewal_alerts()["created"] == 0
+    assert BackgroundJob.objects.filter(job_type="notification.email").count() == 1
+
+
+@pytest.mark.django_db
+def test_alerts_catch_up_after_a_missed_milestone(contract, user_factory):
+    manager = user_factory(role=None)
+    ContractAssignment.objects.create(
+        contract=contract,
+        role=ContractAssignmentRole.MANAGER,
+        name="Gestora",
+        user=manager,
+    )
+    contract.current_end_date = timezone.localdate() + timedelta(days=88)
+    contract.save(update_fields=["current_end_date", "updated_at"])
+
+    assert schedule_renewal_alerts()["created"] == 1
+    assert schedule_renewal_alerts()["created"] == 0
+
+
+@pytest.mark.django_db
+def test_empty_scoped_dashboard_does_not_fall_back_to_all_contracts(contract):
+    empty = Contract.objects.none()
+    assert dashboard_summary(empty)["count"] == 0

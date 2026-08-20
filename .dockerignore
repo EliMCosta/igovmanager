@@ -1,0 +1,12 @@
+.git
+.venv
+.pytest_cache
+.ruff_cache
+node_modules
+staticfiles
+.test.sqlite3
+*.pyc
+__pycache__
+tests
+PAINEL_CONTRATOS_GERENCIAL_ESTRATEGICO_v2.xlsx
+# Especificação de Requisitos e Arquitet.md

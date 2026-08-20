@@ -1,0 +1,117 @@
+# Operação
+
+## Preparação de produção
+
+Copie o exemplo, restrinja suas permissões e substitua todos os valores de exemplo:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+No mínimo, configure senhas fortes e distintas, `DJANGO_SECRET_KEY`, hostname público, origem CSRF e certificados. Não versione `.env`, certificados, chaves, backups ou planilhas reais.
+
+## Inicialização
+
+Com TLS terminado pelo próprio Nginx:
+
+```bash
+podman-compose -f compose.yml -f compose.tls.yml up -d --build
+```
+
+O `web` espera o PostgreSQL, executa migrações e `collectstatic`, e inicia Gunicorn. O `worker` inicia depois que a saúde do `web` passa. O endpoint de saúde é `/conta/saude/` e inclui uma consulta ao banco.
+
+O `compose.yml` sem a sobreposição TLS só deve ser usado atrás de um terminador HTTPS confiável que preserve `Host` e envie `X-Forwarded-Proto: https`. Como os cookies são seguros em produção, acesso HTTP direto não é um modo válido para a interface autenticada.
+
+## Variáveis importantes
+
+| Variável | Uso |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Assinatura criptográfica do Django; obrigatória fora de debug. |
+| `DJANGO_ALLOWED_HOSTS` | Hosts separados por vírgula. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Origens HTTPS completas separadas por vírgula. |
+| `DJANGO_SECURE_SSL_REDIRECT` | Deve ser `true` quando o aplicativo recebe indicação HTTPS correta. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Banco principal. |
+| `LDAP_*` | Conexão, busca, grupos, TLS e mapeamento de papéis. |
+| `LOCAL_ADMIN_TOTP_SECRET` | Segredo TOTP da conta local de contingência. |
+| `SMTP_*`, `DEFAULT_FROM_EMAIL` | Entrega de notificações. |
+| `JOB_*` | Polling, expiração de trava e número máximo de tentativas. |
+| `PUBLIC_CACHE_SECONDS` | TTL das respostas públicas. |
+| `GUNICORN_WORKERS`, `GUNICORN_THREADS` | Concorrência do processo web. |
+
+## LDAP e papéis
+
+`LDAP_GROUP_ROLE_MAP` é um objeto JSON. Uma string concede um papel global; um objeto com `role` e `unit` limita o papel à unidade já cadastrada:
+
+```json
+{
+  "govtic-leitores": "VIEWER",
+  "govtic-arquitetos-tic": {
+    "role": "SERVICE_ARCHITECT",
+    "unit": "TIC"
+  }
+}
+```
+
+Também é possível associar uma lista de papéis ao mesmo grupo. Papéis desconhecidos e códigos de unidade inexistentes interrompem a sincronização de papéis; isso evita transformar um erro de configuração em permissão global. Use `ldaps://` ou StartTLS e mantenha `LDAP_TLS_VALIDATE=true`.
+
+## Conta administrativa de contingência
+
+Crie uma conta local somente após definir `LOCAL_ADMIN_USERNAME`, uma senha de pelo menos 14 caracteres e o mesmo `LOCAL_ADMIN_TOTP_SECRET` usado pelo serviço:
+
+```bash
+./.venv/bin/python manage.py bootstrap_admin
+```
+
+Em contêiner, forneça `LOCAL_ADMIN_PASSWORD` apenas para a execução do comando; não a mantenha no ambiente permanente. Cadastre o segredo TOTP em um autenticador antes de depender da conta. O procedimento cria um evento de auditoria.
+
+## Observabilidade
+
+Os logs são estruturados em uma linha e incluem `request_id`; o mesmo UUID volta no cabeçalho `X-Request-ID`. Preserve esse cabeçalho no proxy ou cliente para correlacionar falhas.
+
+```bash
+podman-compose -f compose.yml logs -f web worker proxy postgres
+```
+
+Verifique rotineiramente:
+
+- saúde do `web` e do PostgreSQL;
+- trabalhos `RETRY` e `DEAD` em `/gestao/fila/`;
+- `last_sync_at`, `last_error` e conflitos das conexões GLPI;
+- falhas de envio em notificações;
+- ocupação dos volumes `postgres_data`, `static_data` e `nginx_cache`;
+- validade dos certificados e sucesso dos backups.
+
+O endpoint de saúde confirma disponibilidade do processo e do banco, mas não testa LDAP, SMTP nem GLPI.
+
+## Backup
+
+O script cria um dump PostgreSQL customizado e um checksum SHA-256. Grave o resultado em armazenamento externo, criptografado e com controle de acesso, pois o banco contém dados pessoais e credenciais de integração.
+
+```bash
+BACKUP_DIR=/caminho/restrito deploy/backup.sh
+```
+
+Monitore o código de saída, a existência dos dois arquivos e faça testes periódicos de restauração.
+
+## Restauração
+
+A restauração é destrutiva para o banco de destino. Confirme o ambiente e o arquivo antes de executar. O script valida o checksum quando presente, interrompe `web` e `worker`, usa `pg_restore --clean --if-exists --exit-on-error` e reinicia os serviços mesmo após uma falha.
+
+```bash
+CONFIRM_RESTORE=govtic deploy/restore.sh /caminho/govtic-AAAAMMDDTHHMMSSZ.dump
+```
+
+Depois, valide saúde, migrações, login, portal público, fila e uma amostra dos registros restaurados.
+
+## Atualização
+
+Antes de atualizar:
+
+1. Execute a suíte e os checks descritos em [Desenvolvimento e testes](development.md).
+2. Gere e valide um backup.
+3. Construa a nova imagem com tag imutável e defina `GOVTIC_IMAGE`.
+4. Atualize os serviços; o `web` aplica as migrações antes de aceitar tráfego.
+5. Acompanhe logs, saúde, fila e sincronizações GLPI.
+
+Não execute duas versões com migrações incompatíveis ao mesmo tempo.

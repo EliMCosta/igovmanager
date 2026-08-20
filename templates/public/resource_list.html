@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Governança de TIC{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="container"><span class="eyebrow">Transparência</span><h1>{{ title }}</h1><p>Informações aprovadas e publicadas pela governança de TIC.</p></div></section>
+<section class="container section-space">
+  {% if resource_type == 'CONTRACT' %}<div class="d-flex justify-content-end mb-3"><a class="btn btn-outline-primary" href="{% url 'public:contracts-csv' %}">Baixar CSV publicado</a></div>{% endif %}
+  <form class="search-bar" role="search" method="get">
+    <label class="visually-hidden" for="q">Pesquisar</label>
+    <input id="q" name="q" type="search" class="form-control form-control-lg" value="{{ query }}" placeholder="Pesquisar por nome, objeto ou número">
+    <button class="btn btn-primary" type="submit">Pesquisar</button>
+  </form>
+  <div class="row g-4 mt-2">
+    {% for snapshot in snapshots %}
+    <div class="col-md-6 col-xl-4">
+      <a class="service-card h-100" href="{{ snapshot.publication.get_absolute_url }}">
+        {% if resource_type == 'SERVICE' %}
+          <span class="service-type">{{ snapshot.payload.service_type }}</span><h2>{{ snapshot.payload.name }}</h2><p>{{ snapshot.payload.description|truncatewords:28 }}</p>
+        {% elif resource_type == 'SUPPLIER' %}
+          <span class="service-type">Fornecedor</span><h2>{{ snapshot.payload.legal_name }}</h2><p>CNPJ {{ snapshot.payload.cnpj }}</p><p>Situação: {{ snapshot.payload.status }}</p>
+        {% else %}
+          <span class="service-type">Contrato {{ snapshot.payload.number }}</span><h2>{{ snapshot.payload.supplier }}</h2><p>{{ snapshot.payload.object|truncatewords:24 }}</p><p>Vigência até {{ snapshot.payload.end_date|default:"não informada" }}</p>
+        {% endif %}
+        <span class="card-link">Ver detalhes →</span>
+      </a>
+    </div>
+    {% empty %}<div class="col-12"><div class="empty-state">Nenhum resultado publicado.</div></div>{% endfor %}
+  </div>
+</section>
+{% endblock %}

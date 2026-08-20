@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-govtic}
+      POSTGRES_USER: ${POSTGRES_USER:-govtic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-govtic} -d ${POSTGRES_DB:-govtic}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    image: ${GOVTIC_IMAGE:-govtic:latest}
+    build: .
+    environment: &app_environment
+      DJANGO_DEBUG: "false"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Defina DJANGO_SECRET_KEY}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+      DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-false}
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-govtic}
+      POSTGRES_USER: ${POSTGRES_USER:-govtic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      TZ: ${TZ:-America/Sao_Paulo}
+      LDAP_URI: ${LDAP_URI:-}
+      LDAP_BIND_DN: ${LDAP_BIND_DN:-}
+      LDAP_BIND_PASSWORD: ${LDAP_BIND_PASSWORD:-}
+      LDAP_USER_BASE_DN: ${LDAP_USER_BASE_DN:-}
+      LDAP_USER_FILTER: ${LDAP_USER_FILTER:-}
+      LDAP_GROUP_BASE_DN: ${LDAP_GROUP_BASE_DN:-}
+      LDAP_GROUP_FILTER: ${LDAP_GROUP_FILTER:-}
+      LDAP_GROUP_ROLE_MAP: ${LDAP_GROUP_ROLE_MAP:-}
+      LDAP_START_TLS: ${LDAP_START_TLS:-false}
+      LDAP_TLS_VALIDATE: ${LDAP_TLS_VALIDATE:-true}
+      LOCAL_ADMIN_TOTP_SECRET: ${LOCAL_ADMIN_TOTP_SECRET:-}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-govtic@localhost}
+      PUBLIC_CACHE_SECONDS: ${PUBLIC_CACHE_SECONDS:-60}
+      JOB_POLL_SECONDS: ${JOB_POLL_SECONDS:-1}
+      JOB_LOCK_TIMEOUT_SECONDS: ${JOB_LOCK_TIMEOUT_SECONDS:-900}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-8}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-4}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    volumes:
+      - static_data:/app/staticfiles
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--header", "Host: localhost", "http://127.0.0.1:8000/conta/saude/"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  worker:
+    image: ${GOVTIC_IMAGE:-govtic:latest}
+    command: ["python", "manage.py", "runworker"]
+    environment: *app_environment
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro,Z
+      - ./nginx/proxy_locations.inc:/etc/nginx/conf.d/proxy_locations.inc:ro,Z
+      - static_data:/app/staticfiles:ro
+      - nginx_cache:/var/cache/nginx/govtic
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  static_data:
+  nginx_cache:
