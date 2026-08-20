@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from django.contrib.auth.models import AbstractBaseUser
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from .models import RoleAssignment
 
@@ -18,7 +18,7 @@ def has_role(user: AbstractBaseUser, *roles: str, unit_id: str | None = None) ->
         return assignments.exists()
     if unit_id == "":
         return assignments.filter(unit__isnull=True).exists()
-    return assignments.filter(unit_id__in=[None, unit_id]).exists()
+    return assignments.filter(Q(unit__isnull=True) | Q(unit_id=unit_id)).exists()
 
 
 def globally_scoped(user: AbstractBaseUser, roles: Iterable[str] | None = None) -> bool:

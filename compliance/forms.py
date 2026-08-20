@@ -1,0 +1,443 @@
+from __future__ import annotations
+
+from django import forms
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db.models import Q
+
+from compliance.models import (
+    AssessmentCampaign,
+    BaselineDirectControl,
+    BaselineRevision,
+    BaselineSource,
+    ComplianceFinding,
+    ComplianceProgram,
+    ComplianceReport,
+    ControlAssessment,
+    ControlException,
+    ControlTest,
+    EvidenceArtifact,
+    LocalObligation,
+    ProgramControl,
+    ReportFormat,
+    SCFCatalogRelease,
+    SCFDomain,
+    SCFReferenceSource,
+    TestExecution,
+)
+from compliance.services.evidence import MAX_EVIDENCE_SIZE
+from core.models import OrganizationUnit, Role
+from governance.models import GovernanceRisk
+
+
+class ComplianceStyledForm(forms.ModelForm):
+    field_labels = {
+        "active": "Ativo",
+        "actual_maturity": "Maturidade atual (0–5)",
+        "baseline": "Baseline",
+        "cadence": "Cadência",
+        "classification": "Classificação MCR/DSR",
+        "compensating_controls": "Controles compensatórios",
+        "control": "Controle SCF",
+        "controls": "Controles SCF relacionados",
+        "contracts": "Contratos relacionados",
+        "code": "Código",
+        "default_executor": "Executor padrão",
+        "description": "Descrição",
+        "due_date": "Prazo",
+        "ends_on": "Fim da vigência",
+        "erl_code": "Referência ERL",
+        "execution_mode": "Modo de execução",
+        "expected_result": "Resultado esperado",
+        "implementation_guidance": "Orientação local em português",
+        "local_title": "Título local",
+        "maturity": "Maturidade",
+        "name": "Nome",
+        "notes": "Observações",
+        "objective": "Objetivo do teste",
+        "owner": "Responsável",
+        "parent": "Programa institucional",
+        "parent_revision": "Revisão institucional",
+        "processes": "Processos relacionados",
+        "procedure": "Procedimento",
+        "rationale": "Justificativa da inclusão",
+        "reference": "Referência",
+        "release": "Versão do catálogo SCF",
+        "remediation_plan": "Plano de remediação",
+        "result": "Resultado",
+        "reviewer": "Auditor responsável",
+        "services": "Serviços relacionados",
+        "severity": "Severidade",
+        "shared_with_descendants": "Compartilhar com unidades descendentes",
+        "sort_order": "Ordem",
+        "source": "Fonte externa ou perfil SCF",
+        "starts_on": "Início da vigência",
+        "target_maturity": "Maturidade-alvo (0–5)",
+        "title": "Título",
+        "unit": "Unidade",
+        "url": "Endereço eletrônico",
+        "valid_until": "Validade",
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            field.label = self.field_labels.get(name, field.label)
+            if isinstance(field.widget, (forms.CheckboxInput, forms.RadioSelect)):
+                field.widget.attrs.setdefault("class", "form-check-input")
+            elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
+                field.widget.attrs.setdefault("class", "form-select")
+            else:
+                field.widget.attrs.setdefault("class", "form-control")
+            if isinstance(field, (forms.ModelChoiceField, forms.ModelMultipleChoiceField)):
+                current_id = getattr(self.instance, f"{name}_id", None) if self.instance else None
+                if field.queryset.model is get_user_model():
+                    field.queryset = field.queryset.filter(Q(is_active=True) | Q(pk=current_id)).order_by(
+                        "first_name", "last_name", "username"
+                    )
+                elif field.queryset.model is OrganizationUnit:
+                    field.queryset = field.queryset.filter(Q(active=True) | Q(pk=current_id))
+
+
+class CatalogUploadForm(forms.Form):
+    file = forms.FileField(label="Arquivo CSV do SCF")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["file"].widget.attrs.update({"class": "form-control", "accept": ".csv,text/csv"})
+        self.fields["file"].help_text = "CSV oficial em UTF-8, com até 20 MiB."
+
+    def clean_file(self):
+        upload = self.cleaned_data["file"]
+        if upload.size > MAX_EVIDENCE_SIZE:
+            raise ValidationError("O CSV excede o limite de 20 MiB.")
+        if not upload.name.casefold().endswith(".csv"):
+            raise ValidationError("Selecione um arquivo CSV.")
+        return upload
+
+
+class ProgramForm(ComplianceStyledForm):
+    class Meta:
+        model = ComplianceProgram
+        fields = ["code", "name", "description", "unit", "parent"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["parent"].queryset = ComplianceProgram.objects.filter(unit=None)
+
+
+class BaselineCreateForm(forms.Form):
+    release = forms.ModelChoiceField(
+        label="Versão do catálogo SCF", queryset=SCFCatalogRelease.objects.none()
+    )
+    parent_revision = forms.ModelChoiceField(
+        label="Revisão institucional", queryset=BaselineRevision.objects.none(), required=False
+    )
+    notes = forms.CharField(label="Observações", widget=forms.Textarea, required=False)
+
+    def __init__(self, *args, program=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.program = program
+        self.fields["release"].queryset = SCFCatalogRelease.objects.all()
+        self.fields["release"].widget.attrs["class"] = "form-select"
+        self.fields["parent_revision"].widget.attrs["class"] = "form-select"
+        self.fields["notes"].widget.attrs["class"] = "form-control"
+        if program and program.parent_id:
+            self.fields["parent_revision"].queryset = program.parent.baselines.filter(state="ACTIVE")
+            if program.parent.current_baseline_id:
+                self.fields["parent_revision"].initial = program.parent.current_baseline_id
+                self.fields["release"].initial = program.parent.current_baseline.release_id
+        else:
+            self.fields.pop("parent_revision")
+
+    def clean(self):
+        data = super().clean()
+        parent = data.get("parent_revision")
+        release = data.get("release")
+        if parent and release and parent.release_id != release.pk:
+            self.add_error("release", "A versão deve ser a mesma da revisão institucional.")
+        return data
+
+
+class BaselineSourceForm(ComplianceStyledForm):
+    class Meta:
+        model = BaselineSource
+        fields = ["source", "classification", "rationale"]
+
+    def __init__(self, *args, baseline=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if baseline:
+            self.instance.baseline = baseline
+            self.fields["source"].queryset = baseline.release.reference_sources.all()
+
+
+class DirectControlForm(ComplianceStyledForm):
+    class Meta:
+        model = BaselineDirectControl
+        fields = ["control", "rationale"]
+
+    def __init__(self, *args, baseline=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if baseline:
+            self.instance.baseline = baseline
+            self.fields["control"].queryset = baseline.release.controls.filter(deprecated=False)
+
+
+class LocalObligationForm(ComplianceStyledForm):
+    class Meta:
+        model = LocalObligation
+        fields = [
+            "classification",
+            "title",
+            "reference",
+            "description",
+            "url",
+            "starts_on",
+            "ends_on",
+            "controls",
+        ]
+        widgets = {
+            "starts_on": forms.DateInput(attrs={"type": "date"}),
+            "ends_on": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, baseline=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if baseline:
+            self.instance.baseline = baseline
+            self.fields["controls"].queryset = baseline.release.controls.filter(deprecated=False)
+
+
+class ProgramControlForm(ComplianceStyledForm):
+    class Meta:
+        model = ProgramControl
+        fields = [
+            "owner",
+            "target_maturity",
+            "cadence",
+            "execution_mode",
+            "local_title",
+            "implementation_guidance",
+            "services",
+            "processes",
+            "contracts",
+            "next_due",
+        ]
+        widgets = {"next_due": forms.DateInput(attrs={"type": "date"})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        unit_id = self.instance.baseline.program.unit_id
+        if unit_id:
+            self.fields["services"].queryset = self.fields["services"].queryset.filter(unit_id=unit_id)
+            self.fields["processes"].queryset = self.fields["processes"].queryset.filter(unit_id=unit_id)
+            self.fields["contracts"].queryset = self.fields["contracts"].queryset.filter(unit_id=unit_id)
+
+
+class BaselineDefaultsForm(forms.Form):
+    owner = forms.ModelChoiceField(
+        label="Responsável padrão", queryset=get_user_model().objects.filter(is_active=True)
+    )
+    target_maturity = forms.IntegerField(label="Maturidade-alvo padrão", min_value=0, max_value=5)
+    execution_mode = forms.ChoiceField(
+        label="Modo de execução", choices=ProgramControl._meta.get_field("execution_mode").choices
+    )
+    cadence = forms.ChoiceField(
+        label="Cadência (opcional)",
+        required=False,
+        choices=[("", "Manter cadência importada")] + list(ProgramControl._meta.get_field("cadence").choices),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "form-select"
+
+
+class ControlTestForm(ComplianceStyledForm):
+    class Meta:
+        model = ControlTest
+        fields = [
+            "name",
+            "objective",
+            "procedure",
+            "expected_result",
+            "default_executor",
+            "active",
+            "sort_order",
+        ]
+
+
+class CampaignForm(ComplianceStyledForm):
+    reviewer = forms.ModelChoiceField(
+        label="Auditor responsável", queryset=get_user_model().objects.none(), required=False
+    )
+    domains = forms.ModelMultipleChoiceField(
+        label="Domínios", queryset=SCFDomain.objects.none(), required=False
+    )
+    sources = forms.ModelMultipleChoiceField(
+        label="Fontes", queryset=SCFReferenceSource.objects.none(), required=False
+    )
+    controls = forms.ModelMultipleChoiceField(
+        label="Controles", queryset=ProgramControl.objects.none(), required=False
+    )
+
+    class Meta:
+        model = AssessmentCampaign
+        fields = ["name", "starts_on", "due_date"]
+        widgets = {
+            "starts_on": forms.DateInput(attrs={"type": "date"}),
+            "due_date": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, program=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.program = program
+        reviewer_scope = Q(role_assignments__unit__isnull=True)
+        if program and program.unit_id:
+            reviewer_scope |= Q(role_assignments__unit_id=program.unit_id)
+        self.fields["reviewer"].queryset = (
+            get_user_model()
+            .objects.filter(is_active=True)
+            .filter(
+                Q(is_superuser=True)
+                | Q(
+                    role_assignments__role__in=[Role.ADMIN, Role.AUDITOR],
+                )
+                & reviewer_scope
+            )
+            .distinct()
+            .order_by("username")
+        )
+        if program and program.current_baseline:
+            release = program.current_baseline.release
+            self.fields["domains"].queryset = release.domains.all()
+            self.fields["sources"].queryset = release.reference_sources.all()
+            self.fields["controls"].queryset = program.current_baseline.controls.select_related("control")
+        for name in ("reviewer", "domains", "sources", "controls"):
+            self.fields[name].widget.attrs["class"] = "form-select"
+
+    def selected_controls(self):
+        queryset = self.program.current_baseline.controls.all()
+        if self.program.unit_id:
+            queryset = queryset.filter(execution_mode="LOCAL")
+        domains = self.cleaned_data["domains"]
+        sources = self.cleaned_data["sources"]
+        controls = self.cleaned_data["controls"]
+        if domains:
+            queryset = queryset.filter(control__domain__in=domains)
+        if sources:
+            queryset = queryset.filter(control__reference_mappings__reference__source__in=sources).distinct()
+        if controls:
+            queryset = queryset.filter(pk__in=controls)
+        return list(queryset)
+
+
+class AssessmentForm(ComplianceStyledForm):
+    class Meta:
+        model = ControlAssessment
+        fields = ["result", "actual_maturity", "justification"]
+
+
+class TestExecutionForm(ComplianceStyledForm):
+    class Meta:
+        model = TestExecution
+        fields = ["result", "notes"]
+
+
+TestExecutionFormSet = forms.modelformset_factory(TestExecution, form=TestExecutionForm, extra=0)
+
+
+class EvidenceForm(forms.Form):
+    title = forms.CharField(label="Título", max_length=240)
+    description = forms.CharField(label="Descrição", widget=forms.Textarea, required=False)
+    file = forms.FileField(label="Arquivo privado", required=False)
+    url = forms.URLField(label="Link", required=False)
+    erl_code = forms.ChoiceField(label="Referência ERL", choices=(), required=False)
+    supersedes = forms.ModelChoiceField(
+        label="Substitui a evidência", queryset=EvidenceArtifact.objects.none(), required=False
+    )
+    shared_with_descendants = forms.BooleanField(
+        label="Compartilhar com unidades descendentes", required=False
+    )
+
+    def __init__(self, *args, assessment=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = [("", "Sem ERL específico")]
+        if assessment:
+            choices.extend(
+                (code, code)
+                for code in assessment.program_control.control.evidence_requests.values_list(
+                    "code", flat=True
+                )
+            )
+            self.fields["supersedes"].queryset = assessment.campaign.program.evidence.filter(
+                assessment__program_control__control=assessment.program_control.control
+            )
+        self.fields["erl_code"].choices = choices
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs["class"] = "form-check-input"
+            elif isinstance(field.widget, forms.Select):
+                field.widget.attrs["class"] = "form-select"
+            else:
+                field.widget.attrs["class"] = "form-control"
+
+    def clean(self):
+        data = super().clean()
+        if bool(data.get("file")) == bool(data.get("url")):
+            raise ValidationError("Informe exatamente um arquivo ou um link.")
+        return data
+
+
+class ReviewForm(forms.Form):
+    notes = forms.CharField(label="Observações da revisão", widget=forms.Textarea, required=False)
+
+    def __init__(self, *args, required=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["notes"].required = required
+        self.fields["notes"].widget.attrs["class"] = "form-control"
+
+
+class ExceptionForm(ComplianceStyledForm):
+    class Meta:
+        model = ControlException
+        fields = ["justification", "compensating_controls", "valid_until"]
+        widgets = {"valid_until": forms.DateInput(attrs={"type": "date"})}
+
+
+class FindingForm(ComplianceStyledForm):
+    class Meta:
+        model = ComplianceFinding
+        fields = ["severity", "owner", "due_date", "remediation_plan"]
+        widgets = {"due_date": forms.DateInput(attrs={"type": "date"})}
+
+
+class RiskLinkForm(forms.Form):
+    risks = forms.ModelMultipleChoiceField(
+        label="Riscos existentes", queryset=GovernanceRisk.objects.none(), required=False
+    )
+
+    def __init__(self, *args, program=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        queryset = GovernanceRisk.objects.all()
+        if program and program.unit_id:
+            queryset = queryset.filter(unit_id=program.unit_id)
+        self.fields["risks"].queryset = queryset
+        self.fields["risks"].widget.attrs["class"] = "form-select"
+
+
+class ReportRequestForm(forms.ModelForm):
+    class Meta:
+        model = ComplianceReport
+        fields = ["campaign", "format"]
+
+    def __init__(self, *args, program=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.program = program
+        self.fields["campaign"].label = "Campanha (opcional)"
+        self.fields["format"].label = "Formato"
+        self.fields["campaign"].queryset = program.campaigns.all()
+        self.fields["campaign"].widget.attrs["class"] = "form-select"
+        self.fields["format"].widget.attrs["class"] = "form-select"
+        self.fields["format"].initial = ReportFormat.PDF

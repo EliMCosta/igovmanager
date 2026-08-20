@@ -24,6 +24,13 @@ def schedule_periodic_jobs() -> int:
     )
     created += int(was_created)
 
+    _, was_created = BackgroundJob.enqueue(
+        "compliance.schedule",
+        unique_key=f"compliance-schedule:{today}",
+        priority=45,
+    )
+    created += int(was_created)
+
     from integrations.models import GLPIConnection
 
     now = timezone.now()

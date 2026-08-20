@@ -52,6 +52,8 @@ def status_class(value: str) -> str:
             "FAILED",
             "REJECTED",
             "NONCOMPLIANT",
+            "NAO_CONFORME",
+            "NÃO CONFORME",
         ]
     ):
         return "danger"
@@ -69,6 +71,10 @@ def status_class(value: str) -> str:
             "MÉDIO",
             "ASSESSED",
             "PARTIAL",
+            "PARCIAL",
+            "EM_REMEDIACAO",
+            "AGUARDANDO_VERIFICACAO",
+            "DEVOLVIDA",
         ]
     ):
         return "warning"
@@ -88,6 +94,9 @@ def status_class(value: str) -> str:
             "MET",
             "SUCCESS",
             "BAIXO",
+            "CONFORME",
+            "APROVADA",
+            "ENCERRADO",
         ]
     ):
         return "success"

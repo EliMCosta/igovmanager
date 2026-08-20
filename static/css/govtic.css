@@ -1206,6 +1206,11 @@ textarea.form-control {
   margin-left: -.4rem;
 }
 
+.dashboard-summary-table .table > :not(caption) > * > * {
+  padding-right: .65rem;
+  padding-left: .65rem;
+}
+
 .badge {
   --bs-badge-padding-x: .62em;
   --bs-badge-padding-y: .42em;

@@ -1,12 +1,16 @@
 .git
+.env
 .venv
 .pytest_cache
 .ruff_cache
 node_modules
 staticfiles
+private-media
+backups
 .test.sqlite3
 *.pyc
 __pycache__
 tests
+secure-controls-framework-scf-*.csv
 PAINEL_CONTRATOS_GERENCIAL_ESTRATEGICO_v2.xlsx
 # Especificação de Requisitos e Arquitet.md

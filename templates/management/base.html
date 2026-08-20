@@ -41,6 +41,10 @@
         </a>
 
         <span class="nav-section">Gestão</span>
+        <a {% nav_attrs 'compliance-dashboard' 'catalog-list' 'catalog-detail' 'control-detail' 'program-list' 'program-create' 'program-detail' 'program-edit' 'baseline-create' 'baseline-detail' 'program-control-edit' 'campaign-list' 'campaign-create' 'campaign-detail' 'assessment-list' 'assessment-detail' 'assessment-execute' 'evidence-list' 'evidence-download' 'finding-list' 'finding-detail' 'finding-edit' 'report-list' 'report-request' 'report-download' 'import-list' 'import-upload' 'import-detail' %} href="{% url 'compliance:compliance-dashboard' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg>
+          <span>Conformidade</span>
+        </a>
         <a {% nav_attrs 'risk-list' 'risk-create' 'risk-detail' 'risk-edit' %} href="{% url 'management:risk-list' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#risk"></use></svg>
           <span>Riscos</span>

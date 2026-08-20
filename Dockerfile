@@ -24,7 +24,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
 COPY --from=assets /src/static/vendor ./static/vendor
 RUN chmod +x deploy/start-web.sh \
-    && mkdir -p /app/staticfiles \
+    && mkdir -p /app/staticfiles /app/private-media \
     && chown -R govtic:govtic /app
 USER govtic
 EXPOSE 8000

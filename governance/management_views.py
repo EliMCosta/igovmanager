@@ -858,7 +858,15 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
     risk = get_object_or_404(GovernanceRisk, pk=pk) if pk else None
     if risk:
         _check_unit(request.user, risk.unit_id, *GOVERNANCE_WRITE_ROLES)
-    form = GovernanceRiskForm(request.POST or None, instance=risk)
+    initial = None
+    if risk is None and request.method == "GET":
+        source = request.GET.get("source", "").strip()
+        initial = {
+            "title": request.GET.get("title", "").strip(),
+            "description": source,
+            "unit": request.GET.get("unit") or None,
+        }
+    form = GovernanceRiskForm(request.POST or None, instance=risk, initial=initial)
     _limit_form_units(form, request.user, *GOVERNANCE_WRITE_ROLES)
     _limit_linked_choices(form, request, *GOVERNANCE_WRITE_ROLES)
     if request.method == "POST" and form.is_valid():

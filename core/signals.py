@@ -63,7 +63,9 @@ def should_audit(instance) -> bool:
         return False
     if instance._meta.model_name in {"topologyreachability", "importrow"}:
         return False
-    return instance._meta.app_label in {"core", "governance", "integrations"}
+    if instance._meta.app_label == "compliance" and instance._meta.model_name.startswith("scf"):
+        return False
+    return instance._meta.app_label in {"core", "governance", "compliance", "integrations"}
 
 
 @receiver(pre_save)

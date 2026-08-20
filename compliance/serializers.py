@@ -1,0 +1,455 @@
+from __future__ import annotations
+
+from django.contrib.auth import get_user_model
+from rest_framework import serializers
+
+from compliance.models import (
+    AssessmentCampaign,
+    BaselineDirectControl,
+    BaselineRevision,
+    BaselineSource,
+    ComplianceFinding,
+    ComplianceProgram,
+    ComplianceReport,
+    ControlAssessment,
+    ControlException,
+    ControlTest,
+    EvidenceArtifact,
+    LocalObligation,
+    ProgramControl,
+    SCFCatalogImport,
+    SCFCatalogRelease,
+    SCFControl,
+    SCFDomain,
+    SCFReferenceSource,
+    TestExecution,
+)
+
+
+class CatalogReleaseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SCFCatalogRelease
+        fields = ["id", "version", "source_hash", "source_name", "summary", "created_at"]
+
+
+class DomainSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SCFDomain
+        fields = ["id", "release", "code", "name", "sort_order"]
+
+
+class ReferenceSourceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SCFReferenceSource
+        fields = [
+            "id",
+            "release",
+            "key",
+            "name",
+            "raw_header",
+            "kind",
+            "header_lines",
+            "mapping_count",
+        ]
+
+
+class ControlSerializer(serializers.ModelSerializer):
+    domain_code = serializers.CharField(source="domain.code", read_only=True)
+    parent_code = serializers.CharField(source="parent.code", read_only=True, allow_null=True)
+    citations = serializers.SerializerMethodField()
+    erl_codes = serializers.SlugRelatedField(
+        source="evidence_requests", slug_field="code", many=True, read_only=True
+    )
+    risk_codes = serializers.SlugRelatedField(
+        source="risk_references", slug_field="code", many=True, read_only=True
+    )
+    threat_codes = serializers.SlugRelatedField(
+        source="threat_references", slug_field="code", many=True, read_only=True
+    )
+
+    def get_citations(self, instance) -> list[dict[str, str]]:
+        return [
+            {
+                "source_id": str(mapping.reference.source_id),
+                "source": mapping.reference.source.name,
+                "source_kind": mapping.reference.source.kind,
+                "reference": mapping.reference.reference,
+            }
+            for mapping in instance.reference_mappings.all()
+        ]
+
+    class Meta:
+        model = SCFControl
+        fields = [
+            "id",
+            "release",
+            "domain_code",
+            "source_domain_name",
+            "parent_code",
+            "code",
+            "title",
+            "description",
+            "cadence",
+            "source_cadence",
+            "question",
+            "weight",
+            "pptdf",
+            "nist_function",
+            "scrm_tiers",
+            "solutions",
+            "maturity_criteria",
+            "community_reference",
+            "errata",
+            "deprecated",
+            "content_hash",
+            "citations",
+            "erl_codes",
+            "risk_codes",
+            "threat_codes",
+        ]
+
+
+class ProgramSerializer(serializers.ModelSerializer):
+    baseline_outdated = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = ComplianceProgram
+        fields = [
+            "id",
+            "code",
+            "name",
+            "description",
+            "unit",
+            "parent",
+            "status",
+            "current_baseline",
+            "baseline_outdated",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["status", "current_baseline"]
+
+
+class BaselineSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BaselineRevision
+        fields = [
+            "id",
+            "program",
+            "release",
+            "parent_revision",
+            "revision",
+            "state",
+            "notes",
+            "created_by",
+            "activated_by",
+            "activated_at",
+            "snapshot_hash",
+            "created_at",
+        ]
+        read_only_fields = [
+            "revision",
+            "state",
+            "created_by",
+            "activated_by",
+            "activated_at",
+            "snapshot_hash",
+        ]
+
+
+class BaselineSourceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BaselineSource
+        fields = ["id", "baseline", "source", "classification", "rationale"]
+
+
+class DirectControlSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BaselineDirectControl
+        fields = ["id", "baseline", "control", "rationale"]
+
+
+class LocalObligationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LocalObligation
+        fields = [
+            "id",
+            "baseline",
+            "classification",
+            "title",
+            "reference",
+            "description",
+            "url",
+            "starts_on",
+            "ends_on",
+            "controls",
+        ]
+
+
+class ProgramControlSerializer(serializers.ModelSerializer):
+    control_code = serializers.CharField(source="control.code", read_only=True)
+    control_title = serializers.CharField(source="control.title", read_only=True)
+
+    class Meta:
+        model = ProgramControl
+        fields = [
+            "id",
+            "baseline",
+            "control",
+            "control_code",
+            "control_title",
+            "classification",
+            "origins",
+            "inherited",
+            "execution_mode",
+            "owner",
+            "target_maturity",
+            "cadence",
+            "next_due",
+            "local_title",
+            "implementation_guidance",
+            "services",
+            "processes",
+            "contracts",
+        ]
+        read_only_fields = ["baseline", "control", "classification", "origins", "inherited"]
+
+
+class ControlTestSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ControlTest
+        fields = [
+            "id",
+            "program_control",
+            "name",
+            "objective",
+            "procedure",
+            "expected_result",
+            "default_executor",
+            "active",
+            "sort_order",
+        ]
+
+
+class CampaignSerializer(serializers.ModelSerializer):
+    controls = serializers.PrimaryKeyRelatedField(
+        queryset=ProgramControl.objects.all(), many=True, required=False, write_only=True
+    )
+    reviewer = serializers.PrimaryKeyRelatedField(
+        queryset=get_user_model().objects.all(), required=False, allow_null=True, write_only=True
+    )
+
+    class Meta:
+        model = AssessmentCampaign
+        fields = [
+            "id",
+            "program",
+            "baseline",
+            "name",
+            "starts_on",
+            "due_date",
+            "status",
+            "created_by",
+            "completed_at",
+            "controls",
+            "reviewer",
+            "created_at",
+        ]
+        read_only_fields = ["baseline", "status", "created_by", "completed_at"]
+
+
+class TestExecutionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TestExecution
+        fields = ["id", "assessment", "test", "test_snapshot", "result", "notes"]
+        read_only_fields = ["assessment", "test", "test_snapshot"]
+
+
+class AssessmentSerializer(serializers.ModelSerializer):
+    tests = TestExecutionSerializer(source="test_runs", many=True, read_only=True)
+
+    class Meta:
+        model = ControlAssessment
+        fields = [
+            "id",
+            "campaign",
+            "program_control",
+            "executor",
+            "reviewer",
+            "due_date",
+            "state",
+            "result",
+            "actual_maturity",
+            "justification",
+            "snapshot",
+            "submitted_by",
+            "submitted_at",
+            "approved_by",
+            "approved_at",
+            "review_notes",
+            "tests",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "campaign",
+            "program_control",
+            "executor",
+            "reviewer",
+            "due_date",
+            "state",
+            "snapshot",
+            "submitted_by",
+            "submitted_at",
+            "approved_by",
+            "approved_at",
+            "review_notes",
+        ]
+
+
+class EvidenceSerializer(serializers.ModelSerializer):
+    assessment = serializers.PrimaryKeyRelatedField(queryset=ControlAssessment.objects.all(), required=True)
+    file = serializers.FileField(write_only=True, required=False)
+
+    class Meta:
+        model = EvidenceArtifact
+        fields = [
+            "id",
+            "program",
+            "assessment",
+            "test_execution",
+            "kind",
+            "title",
+            "description",
+            "url",
+            "file",
+            "original_name",
+            "mime_type",
+            "size",
+            "sha256",
+            "erl_code",
+            "shared_with_descendants",
+            "uploaded_by",
+            "supersedes",
+            "created_at",
+        ]
+        read_only_fields = ["program", "kind", "original_name", "mime_type", "size", "sha256", "uploaded_by"]
+
+
+class FindingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ComplianceFinding
+        fields = [
+            "id",
+            "assessment",
+            "title",
+            "description",
+            "severity",
+            "owner",
+            "due_date",
+            "remediation_plan",
+            "status",
+            "verification_notes",
+            "verified_by",
+            "verified_at",
+            "risks",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "assessment",
+            "title",
+            "description",
+            "status",
+            "verification_notes",
+            "verified_by",
+            "verified_at",
+        ]
+
+
+class ExceptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ControlException
+        fields = [
+            "id",
+            "program_control",
+            "justification",
+            "compensating_controls",
+            "valid_until",
+            "status",
+            "requested_by",
+            "requested_at",
+            "decided_by",
+            "decided_at",
+            "decision_notes",
+            "created_at",
+        ]
+        read_only_fields = [
+            "status",
+            "requested_by",
+            "requested_at",
+            "decided_by",
+            "decided_at",
+            "decision_notes",
+        ]
+
+
+class ReportSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ComplianceReport
+        fields = [
+            "id",
+            "program",
+            "campaign",
+            "format",
+            "status",
+            "requested_by",
+            "snapshot",
+            "filename",
+            "sha256",
+            "generated_at",
+            "error",
+            "created_at",
+        ]
+        read_only_fields = [
+            "status",
+            "requested_by",
+            "snapshot",
+            "filename",
+            "sha256",
+            "generated_at",
+            "error",
+        ]
+
+
+class CatalogImportSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SCFCatalogImport
+        fields = [
+            "id",
+            "original_name",
+            "source_hash",
+            "uploaded_by",
+            "status",
+            "detected_version",
+            "summary",
+            "diff",
+            "warnings",
+            "error",
+            "confirmed_at",
+            "completed_at",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class CatalogUploadSerializer(serializers.Serializer):
+    file = serializers.FileField()
+
+
+class ReviewSerializer(serializers.Serializer):
+    notes = serializers.CharField(required=False, allow_blank=True)
+
+
+class FindingTransitionSerializer(serializers.Serializer):
+    notes = serializers.CharField(required=False, allow_blank=True)

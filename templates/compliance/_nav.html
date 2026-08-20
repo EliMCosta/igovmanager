@@ -1,0 +1,11 @@
+<nav class="d-flex gap-2 flex-wrap mb-4" aria-label="Áreas de conformidade">
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:compliance-dashboard' %}">Painel</a>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:program-list' %}">Programas</a>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:catalog-list' %}">Catálogo SCF</a>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:campaign-list' %}">Campanhas</a>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:assessment-list' %}">Avaliações</a>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:evidence-list' %}">Evidências</a>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:finding-list' %}">Achados</a>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:report-list' %}">Relatórios</a>
+  {% if 'GOVERNANCE_MANAGER' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:import-list' %}">Importações</a>{% endif %}
+</nav>

@@ -52,8 +52,10 @@ services:
       JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-8}
       GUNICORN_WORKERS: ${GUNICORN_WORKERS:-4}
       GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+      PRIVATE_MEDIA_ROOT: /app/private-media
     volumes:
       - static_data:/app/staticfiles
+      - private_media:/app/private-media
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,6 +70,8 @@ services:
     image: ${GOVTIC_IMAGE:-govtic:latest}
     command: ["python", "manage.py", "runworker"]
     environment: *app_environment
+    volumes:
+      - private_media:/app/private-media
     depends_on:
       web:
         condition: service_healthy
@@ -90,4 +94,5 @@ services:
 volumes:
   postgres_data:
   static_data:
+  private_media:
   nginx_cache:

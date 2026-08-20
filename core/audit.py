@@ -43,6 +43,7 @@ def serialize_instance(instance: models.Model) -> dict[str, Any]:
             "webhook_secret",
             "content",
             "source_content",
+            "file",
         }:
             value = field.value_from_object(instance)
             data[field.name] = f"<protegido: {len(value)} bytes>" if value else ""

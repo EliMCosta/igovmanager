@@ -2,6 +2,7 @@
 .venv/
 node_modules/
 staticfiles/
+private-media/
 .pytest_cache/
 .ruff_cache/
 .coverage
@@ -10,3 +11,5 @@ htmlcov/
 __pycache__/
 .test.sqlite3
 *.log
+backups/
+/secure-controls-framework-scf-*.csv

@@ -1,0 +1,527 @@
+from __future__ import annotations
+
+import calendar
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
+from django.utils import timezone
+
+from compliance.models import (
+    AssessmentCampaign,
+    AssessmentState,
+    BaselineState,
+    CampaignStatus,
+    ComplianceFinding,
+    ComplianceProgram,
+    ConformityResult,
+    ControlAssessment,
+    ControlCadence,
+    ControlException,
+    ExceptionStatus,
+    ExecutionMode,
+    FindingStatus,
+    ProgramControl,
+    TestExecution,
+)
+from compliance.permissions import can_manage_program, can_review_program
+from core.models import BackgroundJob, Notification, NotificationSeverity, Role
+from core.permissions import has_role
+
+
+def _notify(recipient, *, key: str, title: str, message: str, link: str, severity=NotificationSeverity.INFO):
+    if recipient is None:
+        return None
+    notification, created = Notification.objects.get_or_create(
+        dedup_key=key,
+        defaults={
+            "recipient": recipient,
+            "title": title,
+            "message": message,
+            "link": link,
+            "severity": severity,
+        },
+    )
+    if created:
+        BackgroundJob.enqueue(
+            "notification.email",
+            {"notification_id": str(notification.pk)},
+            unique_key=f"email:{key}",
+        )
+    return notification
+
+
+def _program_reviewers(program):
+    scope = Q(role_assignments__unit__isnull=True)
+    if program.unit_id:
+        scope |= Q(role_assignments__unit_id=program.unit_id)
+    return (
+        get_user_model()
+        .objects.filter(is_active=True)
+        .filter(Q(is_superuser=True) | (Q(role_assignments__role__in=[Role.ADMIN, Role.AUDITOR]) & scope))
+        .distinct()
+    )
+
+
+def _without_effective_exceptions(queryset, on_date: date):
+    effective_exception = ControlException.objects.filter(
+        program_control_id=OuterRef("pk"),
+        status=ExceptionStatus.APPROVED,
+        valid_until__gte=on_date,
+    )
+    return queryset.annotate(has_effective_exception=Exists(effective_exception)).filter(
+        has_effective_exception=False
+    )
+
+
+def assessment_snapshot(
+    item: ProgramControl,
+    *,
+    executor=None,
+    reviewer=None,
+    starts_on: date | None = None,
+    due_date: date | None = None,
+) -> dict:
+    return {
+        "catalog_version": item.baseline.release.version,
+        "baseline_id": str(item.baseline_id),
+        "baseline_revision": item.baseline.revision,
+        "baseline_hash": item.baseline.snapshot_hash,
+        "control_id": str(item.control_id),
+        "control_code": item.control.code,
+        "control_title": item.control.title,
+        "control_description": item.control.description,
+        "control_question": item.control.question,
+        "control_weight": item.control.weight,
+        "maturity_criteria": item.control.maturity_criteria,
+        "classification": item.classification,
+        "origins": item.origins,
+        "execution_mode": item.execution_mode,
+        "target_maturity": item.target_maturity,
+        "cadence": item.cadence,
+        "implementation_guidance": item.implementation_guidance,
+        "executor_id": str(getattr(executor, "pk", "") or item.owner_id or ""),
+        "reviewer_id": str(getattr(reviewer, "pk", "") or ""),
+        "starts_on": starts_on.isoformat() if starts_on else "",
+        "due_date": due_date.isoformat() if due_date else "",
+    }
+
+
+@transaction.atomic
+def start_campaign(
+    *,
+    program,
+    name: str,
+    starts_on: date,
+    due_date: date,
+    actor,
+    controls=None,
+    reviewer=None,
+) -> AssessmentCampaign:
+    program = (
+        ComplianceProgram.objects.select_for_update().select_related("current_baseline").get(pk=program.pk)
+    )
+    if not can_manage_program(actor, program):
+        raise ValidationError("O usuário não pode iniciar campanhas neste escopo.")
+    baseline = program.current_baseline
+    if not baseline or baseline.state != BaselineState.ACTIVE:
+        raise ValidationError("O programa precisa possuir um baseline ativo.")
+    if due_date < starts_on:
+        raise ValidationError("O prazo deve ser posterior ao início.")
+    queryset = baseline.controls.select_related("control", "owner").filter(owner__isnull=False)
+    queryset = _without_effective_exceptions(queryset, starts_on)
+    if program.unit_id:
+        queryset = queryset.filter(execution_mode=ExecutionMode.LOCAL)
+    if controls is not None:
+        queryset = queryset.filter(pk__in=[item.pk for item in controls])
+    items = list(queryset)
+    if not items:
+        raise ValidationError("Nenhum controle local foi selecionado para a campanha.")
+    if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
+        raise ValidationError("O revisor deve possuir papel de Auditor no escopo do programa.")
+    if reviewer and any(item.owner_id == reviewer.pk for item in items):
+        raise ValidationError("O revisor não pode ser executor de um controle da campanha.")
+    campaign = AssessmentCampaign.objects.create(
+        program=program,
+        baseline=baseline,
+        name=name,
+        starts_on=starts_on,
+        due_date=due_date,
+        status=CampaignStatus.ACTIVE,
+        created_by=actor,
+    )
+    for item in items:
+        assessment = ControlAssessment.objects.create(
+            campaign=campaign,
+            program_control=item,
+            executor=item.owner,
+            reviewer=reviewer,
+            due_date=due_date,
+            snapshot=assessment_snapshot(
+                item,
+                executor=item.owner,
+                reviewer=reviewer,
+                starts_on=starts_on,
+                due_date=due_date,
+            ),
+        )
+        for test in item.tests.filter(active=True):
+            TestExecution.objects.create(
+                assessment=assessment,
+                test=test,
+                test_snapshot={
+                    "name": test.name,
+                    "objective": test.objective,
+                    "procedure": test.procedure,
+                    "expected_result": test.expected_result,
+                    "default_executor": str(test.default_executor_id or ""),
+                },
+            )
+        _notify(
+            item.owner,
+            key=f"compliance-assigned:{assessment.pk}",
+            title=f"Avaliação atribuída: {item.control.code}",
+            message=f"A campanha {campaign.name} vence em {due_date:%d/%m/%Y}.",
+            link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+        )
+    return campaign
+
+
+@transaction.atomic
+def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment:
+    assessment = (
+        ControlAssessment.objects.select_for_update()
+        .select_related("campaign__program", "executor", "reviewer", "program_control__control")
+        .get(pk=assessment.pk)
+    )
+    if assessment.executor_id != actor.pk:
+        raise ValidationError("Somente o executor designado pode submeter a avaliação.")
+    if assessment.state not in {AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED}:
+        raise ValidationError("A avaliação não está disponível para submissão.")
+    if not assessment.result or assessment.actual_maturity is None:
+        raise ValidationError("Informe o resultado geral e a maturidade atual.")
+    if (
+        assessment.result in {ConformityResult.CONFORMS, ConformityResult.PARTIAL}
+        and not assessment.evidence.exists()
+    ):
+        raise ValidationError("Resultado conforme ou parcial exige ao menos uma evidência.")
+    if assessment.result == ConformityResult.NOT_APPLICABLE and not assessment.justification.strip():
+        raise ValidationError("Resultado não aplicável exige justificativa.")
+    if assessment.test_runs.filter(Q(result="") | Q(result__isnull=True)).exists():
+        raise ValidationError("Registre o resultado de todos os testes antes de submeter.")
+    assessment.state = AssessmentState.SUBMITTED
+    assessment.submitted_by = actor
+    assessment.submitted_at = timezone.now()
+    assessment.review_notes = ""
+    assessment.save(update_fields=["state", "submitted_by", "submitted_at", "review_notes", "updated_at"])
+    reviewers = (
+        [assessment.reviewer] if assessment.reviewer_id else _program_reviewers(assessment.campaign.program)
+    )
+    for reviewer in reviewers:
+        _notify(
+            reviewer,
+            key=(f"compliance-submitted:{assessment.pk}:{assessment.submitted_at.isoformat()}:{reviewer.pk}"),
+            title=f"Avaliação submetida: {assessment.program_control.control.code}",
+            message=f"{actor.get_username()} submeteu a avaliação para revisão.",
+            link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+        )
+    return assessment
+
+
+@transaction.atomic
+def return_assessment(assessment: ControlAssessment, actor, notes: str) -> ControlAssessment:
+    assessment = (
+        ControlAssessment.objects.select_for_update()
+        .select_related("campaign__program", "executor", "reviewer", "program_control__control")
+        .get(pk=assessment.pk)
+    )
+    if assessment.state != AssessmentState.SUBMITTED:
+        raise ValidationError("Somente avaliação submetida pode ser devolvida.")
+    if actor.pk == assessment.executor_id:
+        raise ValidationError("O executor não pode revisar a própria avaliação.")
+    if not can_review_program(actor, assessment.campaign.program):
+        raise ValidationError("O usuário não pode revisar avaliações neste escopo.")
+    if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
+        raise ValidationError("A avaliação está atribuída a outro revisor.")
+    if not notes.strip():
+        raise ValidationError("Informe o motivo da devolução.")
+    assessment.state = AssessmentState.RETURNED
+    assessment.review_notes = notes
+    assessment.save(update_fields=["state", "review_notes", "updated_at"])
+    _notify(
+        assessment.executor,
+        key=f"compliance-returned:{assessment.pk}:{assessment.updated_at.isoformat()}",
+        title=f"Avaliação devolvida: {assessment.program_control.control.code}",
+        message=notes,
+        link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+        severity=NotificationSeverity.WARNING,
+    )
+    return assessment
+
+
+@transaction.atomic
+def approve_assessment(assessment: ControlAssessment, actor, notes: str = "") -> ControlAssessment:
+    assessment = (
+        ControlAssessment.objects.select_for_update()
+        .select_related("campaign__program", "executor", "reviewer", "program_control__control")
+        .get(pk=assessment.pk)
+    )
+    if assessment.state != AssessmentState.SUBMITTED:
+        raise ValidationError("Somente avaliação submetida pode ser aprovada.")
+    if actor.pk == assessment.executor_id:
+        raise ValidationError("O executor não pode aprovar a própria avaliação.")
+    if not can_review_program(actor, assessment.campaign.program):
+        raise ValidationError("O usuário não pode revisar avaliações neste escopo.")
+    if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
+        raise ValidationError("A avaliação está atribuída a outro revisor.")
+    now = timezone.now()
+    assessment.state = AssessmentState.APPROVED
+    assessment.approved_by = actor
+    assessment.approved_at = now
+    assessment.review_notes = notes
+    assessment.save(update_fields=["state", "approved_by", "approved_at", "review_notes", "updated_at"])
+    if assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}:
+        ComplianceFinding.objects.get_or_create(
+            assessment=assessment,
+            defaults={
+                "title": f"{assessment.program_control.control.code} — {assessment.get_result_display()}",
+                "description": assessment.justification or assessment.program_control.control.title,
+            },
+        )
+    item = assessment.program_control
+    item.next_due = next_due_date(item.cadence, assessment.approved_at.date())
+    item.save(update_fields=["next_due", "updated_at"])
+    if not assessment.campaign.assessments.exclude(state=AssessmentState.APPROVED).exists():
+        assessment.campaign.status = CampaignStatus.COMPLETED
+        assessment.campaign.completed_at = now
+        assessment.campaign.save(update_fields=["status", "completed_at", "updated_at"])
+    _notify(
+        assessment.executor,
+        key=f"compliance-approved:{assessment.pk}",
+        title=f"Avaliação aprovada: {assessment.program_control.control.code}",
+        message="O resultado foi aprovado e tornou-se imutável.",
+        link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+    )
+    return assessment
+
+
+def next_due_date(cadence: str, current: date) -> date | None:
+    months = {
+        ControlCadence.MONTHLY: 1,
+        ControlCadence.QUARTERLY: 3,
+        ControlCadence.SEMIANNUAL: 6,
+        ControlCadence.ANNUAL: 12,
+    }.get(cadence)
+    if months is None:
+        return None
+    month_index = current.month - 1 + months
+    year = current.year + month_index // 12
+    month = month_index % 12 + 1
+    return date(year, month, min(current.day, calendar.monthrange(year, month)[1]))
+
+
+def inherited_result(item: ProgramControl):
+    if (
+        not item.inherited
+        or item.execution_mode != ExecutionMode.CENTRAL
+        or not item.baseline.parent_revision_id
+    ):
+        return None
+    if any(exception.effective for exception in item.exceptions.all()):
+        return None
+    return (
+        ControlAssessment.objects.filter(
+            program_control__baseline=item.baseline.parent_revision,
+            program_control__control=item.control,
+            state=AssessmentState.APPROVED,
+        )
+        .order_by("-approved_at")
+        .first()
+    )
+
+
+@transaction.atomic
+def decide_exception(
+    exception: ControlException, actor, *, approve: bool, notes: str = ""
+) -> ControlException:
+    exception = (
+        ControlException.objects.select_for_update()
+        .select_related("requested_by", "program_control__baseline__program")
+        .get(pk=exception.pk)
+    )
+    if not has_role(actor, Role.ADMIN, Role.GOVERNANCE_MANAGER, unit_id=""):
+        raise ValidationError("Somente outro Gestor de governança global pode decidir a exceção.")
+    if exception.status != ExceptionStatus.REQUESTED:
+        raise ValidationError("A exceção já foi decidida.")
+    if actor.pk == exception.requested_by_id:
+        raise ValidationError("O solicitante não pode decidir a própria exceção.")
+    exception.status = ExceptionStatus.APPROVED if approve else ExceptionStatus.REJECTED
+    exception.decided_by = actor
+    exception.decided_at = timezone.now()
+    exception.decision_notes = notes
+    exception.save(update_fields=["status", "decided_by", "decided_at", "decision_notes", "updated_at"])
+    _notify(
+        exception.requested_by,
+        key=f"compliance-exception:{exception.pk}:{exception.status}",
+        title=f"Exceção {exception.get_status_display().lower()}",
+        message=notes or f"A solicitação foi {exception.get_status_display().lower()}.",
+        link=f"/gestao/conformidade/programas/{exception.program_control.baseline.program_id}/",
+    )
+    return exception
+
+
+@transaction.atomic
+def move_finding(finding: ComplianceFinding, actor, target: str, *, notes: str = "") -> ComplianceFinding:
+    finding = (
+        ComplianceFinding.objects.select_for_update()
+        .select_related("assessment__executor", "owner")
+        .get(pk=finding.pk)
+    )
+    program = finding.assessment.campaign.program
+    if target == FindingStatus.CLOSED:
+        if actor.pk in {finding.owner_id, finding.assessment.executor_id}:
+            raise ValidationError("A verificação final deve ser independente da execução e remediação.")
+        if not can_review_program(actor, program):
+            raise ValidationError("Somente Auditor do escopo pode encerrar o achado.")
+    elif not can_manage_program(actor, program):
+        raise ValidationError("Somente Gestor de governança do escopo pode tratar o achado.")
+    allowed = {
+        FindingStatus.OPEN: {FindingStatus.REMEDIATING},
+        FindingStatus.REMEDIATING: {FindingStatus.VERIFYING},
+        FindingStatus.VERIFYING: {FindingStatus.REMEDIATING, FindingStatus.CLOSED},
+    }
+    if target not in allowed.get(finding.status, set()):
+        raise ValidationError("Transição de achado inválida.")
+    if target == FindingStatus.REMEDIATING:
+        if (
+            finding.severity == "UNTRIAGED"
+            or not finding.owner_id
+            or not finding.due_date
+            or not finding.remediation_plan.strip()
+        ):
+            raise ValidationError("Defina severidade, responsável, prazo e plano de remediação.")
+    if target == FindingStatus.CLOSED:
+        if not notes.strip():
+            raise ValidationError("Registre a conclusão da verificação independente.")
+        finding.verified_by = actor
+        finding.verified_at = timezone.now()
+        finding.verification_notes = notes
+    elif target == FindingStatus.REMEDIATING and finding.status == FindingStatus.VERIFYING:
+        finding.verification_notes = notes
+    finding.status = target
+    finding.save()
+    return finding
+
+
+@transaction.atomic
+def schedule_compliance_work() -> dict:
+    today = timezone.localdate()
+    created = 0
+    expiring = list(
+        ControlException.objects.select_related("requested_by", "program_control__control").filter(
+            status=ExceptionStatus.APPROVED, valid_until__lt=today
+        )
+    )
+    expired = 0
+    for exception in expiring:
+        exception.status = ExceptionStatus.EXPIRED
+        exception.save(update_fields=["status", "updated_at"])
+        expired += 1
+        _notify(
+            exception.requested_by,
+            key=f"compliance-exception-expired:{exception.pk}",
+            title=f"Exceção expirada: {exception.program_control.control.code}",
+            message="O controle voltou a exigir avaliação.",
+            link="/gestao/conformidade/avaliacoes/",
+            severity=NotificationSeverity.WARNING,
+        )
+    for finding in (
+        ComplianceFinding.objects.select_related("owner", "assessment__program_control__control")
+        .filter(
+            due_date__lt=today,
+            owner__isnull=False,
+        )
+        .exclude(status=FindingStatus.CLOSED)
+    ):
+        _notify(
+            finding.owner,
+            key=f"compliance-finding-overdue:{finding.pk}:{today.isoformat()}",
+            title=f"Remediação atrasada: {finding.assessment.program_control.control.code}",
+            message=f"O prazo do achado venceu em {finding.due_date:%d/%m/%Y}.",
+            link=f"/gestao/conformidade/achados/{finding.pk}/",
+            severity=NotificationSeverity.CRITICAL,
+        )
+    due_items = (
+        ProgramControl.objects.select_for_update(of=("self",))
+        .select_related("baseline__program", "control", "owner")
+        .filter(
+            baseline__state=BaselineState.ACTIVE,
+            next_due__lte=today,
+            owner__isnull=False,
+        )
+        .filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode=ExecutionMode.LOCAL))
+    )
+    due_items = _without_effective_exceptions(due_items, today)
+    for item in due_items:
+        open_assessments = ControlAssessment.objects.filter(
+            campaign__program=item.baseline.program,
+            program_control__control=item.control,
+        ).exclude(state=AssessmentState.APPROVED)
+        if open_assessments.exists():
+            for assessment in open_assessments.filter(due_date__lt=today):
+                _notify(
+                    assessment.executor,
+                    key=f"compliance-overdue:{assessment.pk}:{today.isoformat()}",
+                    title=f"Avaliação atrasada: {item.control.code}",
+                    message=f"O prazo venceu em {assessment.due_date:%d/%m/%Y}.",
+                    link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+                    severity=NotificationSeverity.CRITICAL,
+                )
+            continue
+        campaign, _ = AssessmentCampaign.objects.get_or_create(
+            program=item.baseline.program,
+            baseline=item.baseline,
+            name=f"Recorrência {today:%d/%m/%Y}",
+            starts_on=today,
+            due_date=today,
+            defaults={"status": CampaignStatus.ACTIVE, "created_by": item.owner},
+        )
+        assessment, was_created = ControlAssessment.objects.get_or_create(
+            campaign=campaign,
+            program_control=item,
+            defaults={
+                "executor": item.owner,
+                "due_date": today,
+                "snapshot": assessment_snapshot(
+                    item,
+                    executor=item.owner,
+                    starts_on=today,
+                    due_date=today,
+                ),
+            },
+        )
+        if was_created:
+            for test in item.tests.filter(active=True):
+                TestExecution.objects.create(
+                    assessment=assessment,
+                    test=test,
+                    test_snapshot={
+                        "name": test.name,
+                        "objective": test.objective,
+                        "procedure": test.procedure,
+                        "expected_result": test.expected_result,
+                        "default_executor": str(test.default_executor_id or ""),
+                    },
+                )
+            _notify(
+                item.owner,
+                key=f"compliance-due:{assessment.pk}",
+                title=f"Avaliação vencendo: {item.control.code}",
+                message="A avaliação recorrente está disponível para execução.",
+                link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+                severity=NotificationSeverity.WARNING,
+            )
+            created += 1
+    return {"created": created, "expired_exceptions": expired, "date": today.isoformat()}

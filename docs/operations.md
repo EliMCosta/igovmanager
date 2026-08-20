@@ -38,6 +38,7 @@ O `compose.yml` sem a sobreposição TLS só deve ser usado atrás de um termina
 | `JOB_*` | Polling, expiração de trava e número máximo de tentativas. |
 | `PUBLIC_CACHE_SECONDS` | TTL das respostas públicas. |
 | `GUNICORN_WORKERS`, `GUNICORN_THREADS` | Concorrência do processo web. |
+| `PRIVATE_MEDIA_ROOT` | Diretório privado de evidências e relatórios; nunca deve ser exposto pelo proxy. |
 
 ## LDAP e papéis
 
@@ -79,27 +80,27 @@ Verifique rotineiramente:
 - trabalhos `RETRY` e `DEAD` em `/gestao/fila/`;
 - `last_sync_at`, `last_error` e conflitos das conexões GLPI;
 - falhas de envio em notificações;
-- ocupação dos volumes `postgres_data`, `static_data` e `nginx_cache`;
+- ocupação dos volumes `postgres_data`, `private_media`, `static_data` e `nginx_cache`;
 - validade dos certificados e sucesso dos backups.
 
 O endpoint de saúde confirma disponibilidade do processo e do banco, mas não testa LDAP, SMTP nem GLPI.
 
 ## Backup
 
-O script cria um dump PostgreSQL customizado e um checksum SHA-256. Grave o resultado em armazenamento externo, criptografado e com controle de acesso, pois o banco contém dados pessoais e credenciais de integração.
+O script interrompe temporariamente `web` e `worker` para impedir escritas e cria um conjunto único `tar.gz` com o dump PostgreSQL, o volume privado de evidências/relatórios, manifesto e checksums SHA-256 internos. O pacote também recebe um checksum externo. Grave os dois arquivos em armazenamento externo, criptografado e com controle de acesso, pois contêm dados pessoais, credenciais e evidências.
 
 ```bash
 BACKUP_DIR=/caminho/restrito deploy/backup.sh
 ```
 
-Monitore o código de saída, a existência dos dois arquivos e faça testes periódicos de restauração.
+Monitore o código de saída, a existência do pacote e de seu `.sha256`, e faça testes periódicos de restauração.
 
 ## Restauração
 
-A restauração é destrutiva para o banco de destino. Confirme o ambiente e o arquivo antes de executar. O script valida o checksum quando presente, interrompe `web` e `worker`, usa `pg_restore --clean --if-exists --exit-on-error` e reinicia os serviços mesmo após uma falha.
+A restauração é destrutiva para o banco e para o volume privado do destino. Confirme o ambiente e o pacote antes de executar. O script exige e valida o checksum externo, valida o manifesto e os checksums internos, interrompe `web` e `worker`, restaura banco e mídia como um conjunto e reinicia os serviços mesmo após uma falha.
 
 ```bash
-CONFIRM_RESTORE=govtic deploy/restore.sh /caminho/govtic-AAAAMMDDTHHMMSSZ.dump
+CONFIRM_RESTORE=govtic deploy/restore.sh /caminho/govtic-AAAAMMDDTHHMMSSZ.tar.gz
 ```
 
 Depois, valide saúde, migrações, login, portal público, fila e uma amostra dos registros restaurados.
