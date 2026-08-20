@@ -2,17 +2,17 @@
 {% block title %}Matriz de rastreabilidade{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">Topologia</span><h1>Matriz serviço × dependência</h1><p>Rastreabilidade transitiva entre serviços de negócio, CIs e contratos no seu escopo.</p></div>
+  <div><span class="eyebrow text-primary">Topologia</span><h1>Matriz consumidor × dependência</h1><p>Rastreabilidade transitiva entre processos, serviços de negócio, CIs e contratos no seu escopo.</p></div>
   <a class="btn btn-outline-primary" href="{% url 'management:topology' %}">Voltar ao grafo</a>
 </div>
-{% if matrix.truncated %}<div class="alert alert-info">A visualização foi limitada aos primeiros 50 serviços e 50 dependências. Use a API para integração e consultas específicas.</div>{% endif %}
-{% if matrix.services and matrix.dependencies %}
+{% if matrix.truncated %}<div class="alert alert-info">A visualização foi limitada aos primeiros 50 processos, 50 serviços e 50 dependências. Use a API para integração e consultas específicas.</div>{% endif %}
+{% if matrix.services or matrix.processes %}{% if matrix.dependencies %}
 <div class="panel table-responsive matrix-table-wrap">
   <table class="table table-bordered align-middle matrix-table">
-    <caption class="visually-hidden">Matriz de dependência: linhas são serviços de negócio e colunas são CIs ou contratos.</caption>
-    <thead><tr><th scope="col">Serviço de negócio</th>{% for dependency in matrix.dependencies %}<th scope="col"><span class="matrix-kind">{{ dependency.get_kind_display }}</span>{{ dependency.label }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for row in matrix.services %}<tr><th scope="row">{{ row.node.label }}</th>{% for linked in row.cells %}<td class="text-center">{% if linked %}<span class="matrix-linked" aria-label="Possui dependência">●</span>{% else %}<span aria-hidden="true">—</span><span class="visually-hidden">Sem dependência</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    <caption class="visually-hidden">Matriz de dependência: linhas são processos e serviços de negócio; colunas são CIs ou contratos.</caption>
+    <thead><tr><th scope="col">Consumidor</th>{% for dependency in matrix.dependencies %}<th scope="col"><span class="matrix-kind">{{ dependency.get_kind_display }}</span>{{ dependency.label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in matrix.processes %}<tr><th scope="row"><span class="matrix-kind">Processo</span>{{ row.node.label }}</th>{% for linked in row.cells %}<td class="text-center">{% if linked %}<span class="matrix-linked" aria-label="Possui dependência">●</span>{% else %}<span aria-hidden="true">—</span><span class="visually-hidden">Sem dependência</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}{% for row in matrix.services %}<tr><th scope="row"><span class="matrix-kind">Serviço de negócio</span>{{ row.node.label }}</th>{% for linked in row.cells %}<td class="text-center">{% if linked %}<span class="matrix-linked" aria-label="Possui dependência">●</span>{% else %}<span aria-hidden="true">—</span><span class="visually-hidden">Sem dependência</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
   </table>
 </div>
-{% else %}<div class="empty-state">Ainda não há relações entre serviços de negócio e CIs ou contratos.</div>{% endif %}
+{% else %}<div class="empty-state">Ainda não há relações entre processos ou serviços e CIs ou contratos.</div>{% endif %}{% else %}<div class="empty-state">Ainda não há processos ou serviços de negócio no escopo.</div>{% endif %}
 {% endblock %}

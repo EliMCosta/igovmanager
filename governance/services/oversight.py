@@ -20,7 +20,7 @@ from governance.models import (
     SupplierEvaluation,
     TopologyReachability,
 )
-from governance.services.topology import impacted_business_services
+from governance.services.topology import impacted_business_services, impacted_it_processes
 
 CRITICALITY_SCORE = {
     Criticality.LOW: 1,
@@ -30,23 +30,37 @@ CRITICALITY_SCORE = {
 }
 
 
-def _impact_score(services: list, conflict_count: int) -> int:
+def _impact_score(services: list, processes: list, conflict_count: int) -> int:
+    consumers = [*services, *processes]
     score = max(
-        (CRITICALITY_SCORE.get(item.service.criticality, 2) for item in services if item.service_id),
+        (
+            CRITICALITY_SCORE.get(
+                item.process.criticality if item.process_id else item.service.criticality,
+                2,
+            )
+            for item in consumers
+            if item.process_id or item.service_id
+        ),
         default=1,
     )
-    if len(services) >= 10:
+    if len(consumers) >= 10:
         score = 5
-    elif len(services) >= 5:
+    elif len(consumers) >= 5:
         score = max(score, 4)
-    elif len(services) >= 2:
+    elif len(consumers) >= 2:
         score = max(score, 3)
     if conflict_count:
         score = min(5, score + 1)
     return score
 
 
-def _overlapping_changes(change: ChangeAssessment, service_ids: set[str], target_ids: set[str], actor):
+def _overlapping_changes(
+    change: ChangeAssessment,
+    service_ids: set[str],
+    process_ids: set[str],
+    target_ids: set[str],
+    actor,
+):
     candidates = scope_queryset(ChangeAssessment.objects.exclude(pk=change.pk), actor).filter(
         status__in=[ChangeStatus.ASSESSED, ChangeStatus.APPROVED],
         planned_start__lt=change.planned_end,
@@ -57,7 +71,12 @@ def _overlapping_changes(change: ChangeAssessment, service_ids: set[str], target
     for candidate in candidates:
         candidate_targets = {str(value) for value in candidate.target_nodes.values_list("pk", flat=True)}
         candidate_services = {str(item.get("id")) for item in candidate.impact_snapshot.get("services", [])}
-        if target_ids & candidate_targets or service_ids & candidate_services:
+        candidate_processes = {str(item.get("id")) for item in candidate.impact_snapshot.get("processes", [])}
+        if (
+            target_ids & candidate_targets
+            or service_ids & candidate_services
+            or process_ids & candidate_processes
+        ):
             conflicts.append(candidate)
     return conflicts
 
@@ -67,9 +86,9 @@ def assess_change(change: ChangeAssessment, actor) -> ChangeAssessment:
     change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
     if change.status not in {ChangeStatus.DRAFT, ChangeStatus.ASSESSED}:
         raise ValidationError("Somente uma mudança em rascunho ou avaliada pode ser reavaliada.")
-    targets = list(change.target_nodes.select_related("service", "contract", "supplier"))
+    targets = list(change.target_nodes.select_related("service", "process", "contract", "supplier"))
     if not targets:
-        raise ValidationError("Selecione ao menos um componente, serviço ou contrato afetado.")
+        raise ValidationError("Selecione ao menos um processo, componente, serviço ou contrato afetado.")
     if any(node.unit_id and node.unit_id != change.unit_id for node in targets):
         raise ValidationError("Todos os alvos com unidade definida devem pertencer à unidade da mudança.")
 
@@ -77,18 +96,25 @@ def assess_change(change: ChangeAssessment, actor) -> ChangeAssessment:
 
     visible_nodes = scoped_topology_nodes(actor)
     impacted = {}
+    impacted_processes = {}
     for node in targets:
         for service_node in impacted_business_services(node, visible_nodes=visible_nodes).select_related(
             "service"
         ):
             impacted[service_node.pk] = service_node
+        for process_node in impacted_it_processes(node, visible_nodes=visible_nodes).select_related(
+            "process"
+        ):
+            impacted_processes[process_node.pk] = process_node
     services = sorted(impacted.values(), key=lambda item: item.label)
+    processes = sorted(impacted_processes.values(), key=lambda item: item.label)
     service_ids = {str(item.pk) for item in services}
+    process_ids = {str(item.pk) for item in processes}
     target_ids = {str(item.pk) for item in targets}
-    conflicts = _overlapping_changes(change, service_ids, target_ids, actor)
+    conflicts = _overlapping_changes(change, service_ids, process_ids, target_ids, actor)
 
     reachable_ids = TopologyReachability.objects.filter(
-        ancestor_id__in=[item.pk for item in services],
+        ancestor_id__in=[item.pk for item in [*services, *processes]],
         descendant__kind__in=[NodeKind.CONTRACT, NodeKind.SUPPLIER],
     ).values_list("descendant_id", flat=True)
     support_nodes = list(
@@ -116,7 +142,7 @@ def assess_change(change: ChangeAssessment, actor) -> ChangeAssessment:
         for node in support_nodes
         if node.kind == NodeKind.SUPPLIER and node.supplier_id
     ]
-    change.impact_score = _impact_score(services, len(conflicts))
+    change.impact_score = _impact_score(services, processes, len(conflicts))
     change.impact_snapshot = {
         "captured_at": timezone.now().isoformat(),
         "captured_by": actor.get_username(),
@@ -128,6 +154,14 @@ def assess_change(change: ChangeAssessment, actor) -> ChangeAssessment:
                 "criticality": item.service.criticality if item.service_id else "",
             }
             for item in services
+        ],
+        "processes": [
+            {
+                "id": str(item.pk),
+                "label": item.label,
+                "criticality": item.process.criticality if item.process_id else "",
+            }
+            for item in processes
         ],
         "contracts": contracts,
         "suppliers": suppliers,

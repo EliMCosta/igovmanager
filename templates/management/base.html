@@ -39,6 +39,8 @@
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg>
           <span>Objetivos e decisões</span>
         </a>
+
+        <span class="nav-section">Gestão</span>
         <a {% nav_attrs 'risk-list' 'risk-create' 'risk-detail' 'risk-edit' %} href="{% url 'management:risk-list' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#risk"></use></svg>
           <span>Riscos</span>
@@ -59,15 +61,19 @@
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#supplier-score"></use></svg>
           <span>Desempenho de fornecedores</span>
         </a>
+        <a {% nav_attrs 'topology' 'topology-matrix' 'topology-node-scope' 'edge-create' %} href="{% url 'management:topology' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#topology"></use></svg>
+          <span>Topologia e impacto</span>
+        </a>
 
         <span class="nav-section">Portfólio</span>
         <a {% nav_attrs 'service-list' 'service-create' 'service-detail' 'service-edit' %} href="{% url 'management:service-list' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#services"></use></svg>
           <span>Serviços</span>
         </a>
-        <a {% nav_attrs 'topology' 'topology-matrix' 'topology-node-scope' 'edge-create' %} href="{% url 'management:topology' %}">
-          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#topology"></use></svg>
-          <span>Topologia e impacto</span>
+        <a {% nav_attrs 'process-list' 'process-create' 'process-detail' 'process-edit' %} href="{% url 'management:process-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#processes"></use></svg>
+          <span>Processos</span>
         </a>
         <a {% nav_attrs 'supplier-list' 'supplier-create' 'supplier-detail' 'supplier-edit' %} href="{% url 'management:supplier-list' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#suppliers"></use></svg>

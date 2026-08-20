@@ -15,7 +15,13 @@ from governance.models import PublicationResource, PublishedSnapshot
 from governance.services.publication import published_snapshots
 
 
-def _cache_response(request: HttpRequest, response: HttpResponse, checksum: str = "") -> HttpResponse:
+def _cache_response(
+    request: HttpRequest,
+    response: HttpResponse,
+    checksum: str = "",
+    *,
+    include_last_modified: bool = True,
+) -> HttpResponse:
     if request.user.is_authenticated:
         response["Cache-Control"] = "private, no-store"
         response["Vary"] = "Cookie"
@@ -26,11 +32,12 @@ def _cache_response(request: HttpRequest, response: HttpResponse, checksum: str 
         response["Vary"] = "Accept-Encoding"
     if checksum:
         response["ETag"] = f'"{checksum}"'
-    latest = PublishedSnapshot.objects.filter(withdrawn_at__isnull=True).aggregate(value=Max("published_at"))[
-        "value"
-    ]
-    if latest:
-        response["Last-Modified"] = http_date(latest.timestamp())
+    if include_last_modified:
+        latest = PublishedSnapshot.objects.filter(withdrawn_at__isnull=True).aggregate(
+            value=Max("published_at")
+        )["value"]
+        if latest:
+            response["Last-Modified"] = http_date(latest.timestamp())
     return response
 
 
@@ -44,6 +51,7 @@ def _decimal(value) -> Decimal:
 def home(request: HttpRequest) -> HttpResponse:
     service_snapshots = published_snapshots(PublicationResource.SERVICE)
     service_count = service_snapshots.count()
+    process_count = published_snapshots(PublicationResource.PROCESS).count()
     services = list(service_snapshots[:6])
     contracts = list(published_snapshots(PublicationResource.CONTRACT))
     suppliers_count = published_snapshots(PublicationResource.SUPPLIER).count()
@@ -52,6 +60,7 @@ def home(request: HttpRequest) -> HttpResponse:
         "services": services,
         "counts": {
             "services": service_count,
+            "processes": process_count,
             "contracts": len(contracts),
             "suppliers": suppliers_count,
         },
@@ -89,6 +98,10 @@ def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpR
 
 def services(request: HttpRequest) -> HttpResponse:
     return resource_list(request, PublicationResource.SERVICE, "Catálogo de serviços")
+
+
+def processes(request: HttpRequest) -> HttpResponse:
+    return resource_list(request, PublicationResource.PROCESS, "Catálogo de processos de TI")
 
 
 def suppliers(request: HttpRequest) -> HttpResponse:
@@ -139,18 +152,49 @@ def resource_detail(request: HttpRequest, resource_type: str, slug: str) -> Http
     )
     if not snapshot:
         raise Http404
-    if request.headers.get("If-None-Match") == f'"{snapshot.checksum}"':
+    related_services = []
+    checksum = snapshot.checksum
+    include_last_modified = True
+    if resource_type == PublicationResource.PROCESS:
+        related_services = list(
+            published_snapshots(PublicationResource.SERVICE)
+            .filter(publication__resource_id__in=snapshot.payload.get("service_ids", []))
+            .order_by("publication__resource_id")
+        )
+        checksum_parts = [snapshot.checksum]
+        checksum_parts.extend(
+            f"{item.publication.resource_id}:{item.publication.slug}:{item.checksum}"
+            for item in related_services
+        )
+        checksum = hashlib.sha256("\0".join(checksum_parts).encode()).hexdigest()
+        # The representation includes independently published services. Its ETag is authoritative;
+        # a global Last-Modified timestamp cannot safely describe withdrawals or slug changes.
+        include_last_modified = False
+    if request.headers.get("If-None-Match") == f'"{checksum}"':
         return HttpResponse(status=304)
     response = render(
         request,
         "public/resource_detail.html",
-        {"snapshot": snapshot, "resource_type": resource_type},
+        {
+            "snapshot": snapshot,
+            "resource_type": resource_type,
+            "related_services": related_services,
+        },
     )
-    return _cache_response(request, response, snapshot.checksum)
+    return _cache_response(
+        request,
+        response,
+        checksum,
+        include_last_modified=include_last_modified,
+    )
 
 
 def service_detail(request: HttpRequest, slug: str) -> HttpResponse:
     return resource_detail(request, PublicationResource.SERVICE, slug)
+
+
+def process_detail(request: HttpRequest, slug: str) -> HttpResponse:
+    return resource_detail(request, PublicationResource.PROCESS, slug)
 
 
 def supplier_detail(request: HttpRequest, slug: str) -> HttpResponse:

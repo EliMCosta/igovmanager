@@ -16,6 +16,22 @@
       <div><dt>RTO / RPO</dt><dd>{{ snapshot.payload.rto_hours|default:"—" }} h / {{ snapshot.payload.rpo_hours|default:"—" }} h</dd></div>
       <div><dt>Criticidade</dt><dd>{{ snapshot.payload.criticality }}</dd></div>
     </dl>
+  {% elif resource_type == 'PROCESS' %}
+    <span class="service-type">{{ snapshot.payload.code }} · {{ snapshot.payload.category }}</span>
+    <p class="lead">{{ snapshot.payload.description }}</p>
+    <dl class="detail-grid">
+      <div><dt>Finalidade</dt><dd>{{ snapshot.payload.purpose }}</dd></div>
+      <div><dt>Criticidade</dt><dd>{{ snapshot.payload.criticality }}</dd></div>
+      <div><dt>Ciclo de vida</dt><dd>{{ snapshot.payload.lifecycle }}</dd></div>
+      <div><dt>Última revisão</dt><dd>{{ snapshot.payload.last_review|default:"Não informada" }}</dd></div>
+      <div><dt>Próxima revisão</dt><dd>{{ snapshot.payload.next_review }}</dd></div>
+      <div><dt>RTO / RPO</dt><dd>{{ snapshot.payload.rto_hours|default:"—" }} h / {{ snapshot.payload.rpo_hours|default:"—" }} h</dd></div>
+      <div><dt>Entradas</dt><dd class="preline">{{ snapshot.payload.inputs }}</dd></div>
+      <div><dt>Saídas</dt><dd class="preline">{{ snapshot.payload.outputs }}</dd></div>
+      <div><dt>Documentação</dt><dd>{% if snapshot.payload.document_url %}<a href="{{ snapshot.payload.document_url }}" rel="noopener">Acessar documento</a>{% else %}Não informada{% endif %}</dd></div>
+    </dl>
+    <h2 class="mt-4">Serviços relacionados</h2>
+    {% for item in related_services %}<div class="person-row"><a href="{{ item.publication.get_absolute_url }}">{{ item.payload.name }}</a><span>{{ item.payload.service_type }}</span></div>{% empty %}<p>Nenhum serviço relacionado está publicado.</p>{% endfor %}
   {% elif resource_type == 'SUPPLIER' %}
     <dl class="detail-grid"><div><dt>Razão social</dt><dd>{{ snapshot.payload.legal_name }}</dd></div><div><dt>Nome fantasia</dt><dd>{{ snapshot.payload.trade_name|default:"—" }}</dd></div><div><dt>CNPJ</dt><dd>{{ snapshot.payload.cnpj }}</dd></div><div><dt>Situação</dt><dd>{{ snapshot.payload.status }}</dd></div></dl>
   {% else %}
@@ -25,6 +41,8 @@
   </div>
   {% if resource_type == 'SERVICE' %}
     <a class="btn btn-outline-primary mt-4" href="{% url 'public:services' %}">← Voltar aos serviços</a>
+  {% elif resource_type == 'PROCESS' %}
+    <a class="btn btn-outline-primary mt-4" href="{% url 'public:processes' %}">← Voltar aos processos</a>
   {% elif resource_type == 'SUPPLIER' %}
     <a class="btn btn-outline-primary mt-4" href="{% url 'public:suppliers' %}">← Voltar aos fornecedores</a>
   {% else %}

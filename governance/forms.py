@@ -20,6 +20,7 @@ from governance.models import (
     GovernanceRisk,
     IndicatorMeasurement,
     InstitutionalPage,
+    ITProcess,
     PerformanceIndicator,
     Publication,
     ReferenceValue,
@@ -29,6 +30,7 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
+from governance.services.topology import process_services, set_process_services
 from integrations.models import GLPIConnection
 
 FIELD_LABELS = {
@@ -90,11 +92,13 @@ FIELD_LABELS = {
     "identifier": "Identificador",
     "impact": "Impacto inerente (1–5)",
     "implementation_notes": "Revisão pós-implementação",
+    "inputs": "Entradas",
     "instrument_type": "Tipo de instrumento",
     "is_active": "Ativo",
     "kind": "Lista",
     "label": "Rótulo",
     "last_name": "Sobrenome",
+    "last_review": "Última revisão",
     "led_by": "Responsável pelo exercício",
     "legal_name": "Razão social",
     "lifecycle": "Ciclo de vida",
@@ -111,6 +115,7 @@ FIELD_LABELS = {
     "objective": "Objetivo",
     "occurred_on": "Data de ocorrência",
     "outcome": "Resultado",
+    "outputs": "Saídas",
     "owner": "Responsável",
     "parent": "Unidade superior",
     "payment_process": "Processo de pagamento",
@@ -122,9 +127,12 @@ FIELD_LABELS = {
     "planned_end": "Fim planejado",
     "planned_start": "Início planejado",
     "probability": "Probabilidade inerente (1–5)",
+    "process": "Processo",
     "process_reference": "Referência do processo",
+    "processes": "Processos",
     "procurement_process": "Processo de contratação",
     "progress_percent": "Progresso (%)",
+    "purpose": "Finalidade",
     "quality_score": "Qualidade (1–5)",
     "rationale": "Justificativa",
     "recommendation": "Recomendação de aceite",
@@ -167,7 +175,7 @@ FIELD_LABELS = {
     "target": "Destino",
     "target_date": "Data-alvo",
     "target_description": "Resultado esperado",
-    "target_nodes": "Serviços, CIs ou contratos afetados",
+    "target_nodes": "Processos, serviços, CIs ou contratos afetados",
     "target_value": "Valor da meta",
     "timeliness_score": "Cumprimento de prazos (1–5)",
     "title": "Título",
@@ -246,11 +254,13 @@ FIELD_DESCRIPTIONS = {
     "identifier": "Informe o número ou código oficial do instrumento contratual.",
     "impact": "Avalie a gravidade do impacto inerente caso o risco ocorra, de 1 a 5.",
     "implementation_notes": "Registre o resultado da mudança e as conclusões da revisão pós-implementação.",
+    "inputs": "Descreva as informações, eventos ou recursos necessários para iniciar o processo.",
     "instrument_type": "Selecione se o instrumento é o contrato original, um aditivo ou um apostilamento.",
     "is_active": "Indique se a pessoa pode ser selecionada nos demais cadastros.",
     "kind": "Selecione a lista configurável à qual este valor pertence.",
     "label": "Informe o texto que será apresentado nas opções de seleção.",
     "last_name": "Informe o sobrenome da pessoa.",
+    "last_review": "Informe a data em que o processo foi revisado pela última vez, se houver.",
     "led_by": "Selecione a pessoa que coordenou o exercício de continuidade.",
     "legal_name": "Informe a razão social registrada do fornecedor.",
     "lifecycle": "Selecione a etapa atual do ciclo de vida do serviço.",
@@ -267,6 +277,7 @@ FIELD_DESCRIPTIONS = {
     "objective": "Selecione o objetivo de governança relacionado a este registro.",
     "occurred_on": "Informe a data em que o evento ocorreu.",
     "outcome": "Selecione o resultado obtido no exercício de continuidade.",
+    "outputs": "Descreva os resultados, entregas ou registros produzidos pelo processo.",
     "owner": "Selecione a pessoa responsável pelo acompanhamento deste registro.",
     "parent": "Selecione a unidade imediatamente superior na hierarquia, se houver.",
     "payment_process": "Informe o número do processo administrativo usado para pagamentos.",
@@ -278,9 +289,12 @@ FIELD_DESCRIPTIONS = {
     "planned_end": "Informe a data e a hora previstas para o término da mudança.",
     "planned_start": "Informe a data e a hora previstas para o início da mudança.",
     "probability": "Avalie a chance de o risco ocorrer antes dos controles, de 1 a 5.",
+    "process": "Selecione o processo de TI relacionado a este registro.",
     "process_reference": "Informe o número do processo administrativo relacionado ao lançamento.",
+    "processes": "Selecione os processos de TI relacionados a este registro.",
     "procurement_process": "Informe o número do processo administrativo da contratação.",
     "progress_percent": "Informe o percentual já alcançado do objetivo, de 0 a 100.",
+    "purpose": "Explique o resultado e o valor que o processo deve produzir.",
     "quality_score": "Avalie a qualidade das entregas do fornecedor, de 1 a 5.",
     "rationale": "Explique os motivos, dados e critérios que fundamentaram a decisão.",
     "recommendation": "Selecione a recomendação de aceite para o período fiscalizado.",
@@ -323,7 +337,7 @@ FIELD_DESCRIPTIONS = {
     "target": "Selecione o item que será o destino desta relação de topologia.",
     "target_date": "Informe a data prevista para alcançar o objetivo.",
     "target_description": "Descreva o resultado mensurável que comprovará o alcance do objetivo.",
-    "target_nodes": "Selecione os serviços, itens de configuração ou contratos afetados pela mudança.",
+    "target_nodes": "Selecione os processos, serviços, itens de configuração ou contratos afetados pela mudança.",
     "target_value": "Informe o valor que representa o atendimento da meta.",
     "timeliness_score": "Avalie o cumprimento dos prazos pelo fornecedor, de 1 a 5.",
     "title": "Informe um título claro e objetivo para identificar o registro.",
@@ -393,6 +407,83 @@ class ServiceForm(StyledModelForm):
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "request_instructions": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+class ITProcessForm(StyledModelForm):
+    services = forms.ModelMultipleChoiceField(queryset=Service.objects.none(), required=False)
+    field_labels = {"parent": "Processo pai"}
+    field_descriptions = {
+        "category": "Selecione a categoria de governança, gestão ou operação do processo.",
+        "criticality": "Selecione o impacto da interrupção do processo para a organização.",
+        "document_url": "Informe o endereço da documentação oficial do processo.",
+        "lifecycle": "Selecione a etapa atual do ciclo de vida do processo.",
+        "parent": "Selecione o macroprocesso ao qual este subprocesso pertence, se houver.",
+        "rpo_hours": "Informe a perda máxima de dados tolerada pelo processo, em horas.",
+        "rto_hours": "Informe o tempo máximo tolerado para restabelecer o processo, em horas.",
+        "services": "Selecione os serviços que sustentam este processo.",
+    }
+
+    def __init__(
+        self,
+        *args,
+        services_queryset=None,
+        processes_queryset=None,
+        **kwargs,
+    ):
+        super().__init__(*args, **kwargs)
+        self._editable_services = (
+            services_queryset if services_queryset is not None else Service.objects.all()
+        )
+        self.fields["services"].queryset = self._editable_services.order_by("name")
+        parent_queryset = processes_queryset if processes_queryset is not None else ITProcess.objects.all()
+        if self.instance and self.instance.pk:
+            parent_queryset = parent_queryset.exclude(pk=self.instance.pk)
+            if not self.is_bound:
+                self.initial["services"] = process_services(
+                    self.instance, self._editable_services
+                ).values_list("pk", flat=True)
+        self.fields["parent"].queryset = parent_queryset.order_by("code", "name")
+
+    def save(self, commit=True):
+        process = super().save(commit=commit)
+        if commit:
+            set_process_services(
+                process,
+                self.cleaned_data["services"],
+                editable_services=self._editable_services,
+            )
+        return process
+
+    class Meta:
+        model = ITProcess
+        fields = [
+            "code",
+            "name",
+            "description",
+            "purpose",
+            "category",
+            "unit",
+            "owner",
+            "parent",
+            "criticality",
+            "lifecycle",
+            "inputs",
+            "outputs",
+            "document_url",
+            "last_review",
+            "next_review",
+            "rto_hours",
+            "rpo_hours",
+            "services",
+        ]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 4}),
+            "purpose": forms.Textarea(attrs={"rows": 3}),
+            "inputs": forms.Textarea(attrs={"rows": 3}),
+            "outputs": forms.Textarea(attrs={"rows": 3}),
+            "last_review": forms.DateInput(attrs={"type": "date"}),
+            "next_review": forms.DateInput(attrs={"type": "date"}),
         }
 
 
@@ -481,9 +572,7 @@ class ContractInstrumentForm(StyledModelForm):
 
 
 class ContractAssignmentForm(StyledModelForm):
-    field_descriptions = {
-        "name": "Informe o nome completo da pessoa designada para atuar no contrato."
-    }
+    field_descriptions = {"name": "Informe o nome completo da pessoa designada para atuar no contrato."}
 
     class Meta:
         model = ContractAssignment
@@ -621,6 +710,13 @@ class ChangeAssessmentForm(StyledModelForm):
 
 
 class ContinuityPlanForm(StyledModelForm):
+    def clean(self):
+        cleaned = super().clean()
+        targets = [item for item in [cleaned.get("service"), cleaned.get("process")] if item]
+        if len(targets) == 1:
+            self.instance.unit = targets[0].unit
+        return cleaned
+
     class Meta:
         model = ContinuityPlan
         exclude = ["unit", "status", "last_review", "approved_by", "approved_at"]

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from core.models import OrganizationUnit, RoleAssignment
+from core.permissions import scope_queryset
 from governance.models import (
     ChangeAssessment,
     ContinuityExercise,
@@ -19,6 +22,7 @@ from governance.models import (
     GovernanceRisk,
     ImportBatch,
     IndicatorMeasurement,
+    ITProcess,
     PerformanceIndicator,
     Publication,
     PublishedSnapshot,
@@ -29,6 +33,7 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
+from governance.services.topology import process_services, set_process_services
 
 
 class ValidatedModelSerializer(serializers.ModelSerializer):
@@ -47,11 +52,92 @@ class ValidatedModelSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class ScopedProcessesRepresentationMixin:
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if request is not None:
+            data["processes"] = [
+                str(pk)
+                for pk in scope_queryset(instance.processes.all(), request.user).values_list("pk", flat=True)
+            ]
+        return data
+
+
 class ServiceSerializer(ValidatedModelSerializer):
     class Meta:
         model = Service
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at", "slug"]
+
+
+@extend_schema_field(serializers.ListField(child=serializers.UUIDField()))
+class ProcessServicesField(serializers.Field):
+    default_error_messages = {
+        "not_list": "Informe uma lista de identificadores de serviços.",
+        "invalid": "Um ou mais serviços informados não existem.",
+    }
+
+    def get_attribute(self, instance):
+        return instance
+
+    def to_representation(self, process):
+        queryset = Service.objects.all()
+        request = self.context.get("request")
+        if request is not None:
+            queryset = scope_queryset(queryset, request.user)
+        return [str(pk) for pk in process_services(process, queryset).values_list("pk", flat=True)]
+
+    def to_internal_value(self, data):
+        if not isinstance(data, list):
+            self.fail("not_list")
+        try:
+            ids = [serializers.UUIDField().run_validation(value) for value in data]
+        except serializers.ValidationError:
+            self.fail("invalid")
+        if len(ids) != len(set(ids)):
+            self.fail("invalid")
+        services = list(Service.objects.filter(pk__in=ids))
+        if len(services) != len(ids):
+            self.fail("invalid")
+        by_id = {item.pk: item for item in services}
+        return [by_id[item_id] for item_id in ids]
+
+
+class ITProcessSerializer(ValidatedModelSerializer):
+    services = ProcessServicesField(required=False)
+    review_overdue = serializers.BooleanField(read_only=True)
+
+    def validate(self, attrs):
+        self.validated_services = attrs.pop("services", serializers.empty)
+        return super().validate(attrs)
+
+    @transaction.atomic
+    def create(self, validated_data):
+        process = super().create(validated_data)
+        services = [] if self.validated_services is serializers.empty else self.validated_services
+        set_process_services(
+            process,
+            services,
+            editable_services=getattr(self, "editable_services", None),
+        )
+        return process
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        process = super().update(instance, validated_data)
+        if self.validated_services is not serializers.empty:
+            set_process_services(
+                process,
+                self.validated_services,
+                editable_services=getattr(self, "editable_services", None),
+            )
+        return process
+
+    class Meta:
+        model = ITProcess
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at", "slug", "review_overdue"]
 
 
 class SupplierSerializer(ValidatedModelSerializer):
@@ -239,7 +325,7 @@ class ReferenceValueSerializer(ValidatedModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class GovernanceObjectiveSerializer(ValidatedModelSerializer):
+class GovernanceObjectiveSerializer(ScopedProcessesRepresentationMixin, ValidatedModelSerializer):
     is_overdue = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -257,7 +343,7 @@ class GovernanceDecisionSerializer(ValidatedModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at", "is_overdue"]
 
 
-class GovernanceRiskSerializer(ValidatedModelSerializer):
+class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedModelSerializer):
     inherent_score = serializers.IntegerField(read_only=True)
     residual_score = serializers.IntegerField(read_only=True)
     inherent_level = serializers.CharField(read_only=True)

@@ -15,6 +15,7 @@ from governance.api import (
     ImportBatchViewSet,
     IndicatorMeasurementViewSet,
     InstrumentViewSet,
+    ITProcessViewSet,
     OrganizationUnitViewSet,
     PerformanceIndicatorViewSet,
     PublicationViewSet,
@@ -30,6 +31,7 @@ from governance.api import (
 
 router = DefaultRouter()
 router.register("servicos", ServiceViewSet)
+router.register("processos", ITProcessViewSet)
 router.register("fornecedores", SupplierViewSet)
 router.register("contratos", ContractViewSet)
 router.register("instrumentos", InstrumentViewSet)

@@ -11,6 +11,7 @@ from governance.models import (
     Contract,
     ContractInstrument,
     ContractPerformanceReview,
+    ITProcess,
     MeasurementState,
     NodeKind,
     Service,
@@ -29,6 +30,19 @@ def sync_service_node(sender, instance: Service, **kwargs) -> None:
         defaults={
             "kind": SERVICE_NODE_KIND[instance.service_type],
             "label": instance.name,
+            "unit": instance.unit,
+            "active": instance.lifecycle != "RETIRED",
+        },
+    )
+
+
+@receiver(post_save, sender=ITProcess)
+def sync_process_node(sender, instance: ITProcess, **kwargs) -> None:
+    TopologyNode.objects.update_or_create(
+        process=instance,
+        defaults={
+            "kind": NodeKind.IT_PROCESS,
+            "label": f"{instance.code} — {instance.name}",
             "unit": instance.unit,
             "active": instance.lifecycle != "RETIRED",
         },

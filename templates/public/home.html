@@ -11,7 +11,7 @@
         <div class="hero-content">
           <span class="eyebrow">Transparência e valor público</span>
           <h1>Tecnologia que sustenta os serviços da organização</h1>
-          <p class="lead">{% if institutional %}{{ institutional.payload.summary|default:institutional.payload.body|truncatewords:35 }}{% else %}Consulte serviços, fornecedores, contratos e indicadores de TIC em uma visão clara, rastreável e atualizada.{% endif %}</p>
+          <p class="lead">{% if institutional %}{{ institutional.payload.summary|default:institutional.payload.body|truncatewords:35 }}{% else %}Consulte processos, serviços, fornecedores, contratos e indicadores de TIC em uma visão clara, rastreável e atualizada.{% endif %}</p>
           <div class="hero-actions">
             <a class="btn btn-light btn-lg" href="{% url 'public:services' %}">
               Explorar serviços
@@ -68,25 +68,31 @@
     <a href="{% url 'public:indicators' %}">Ver indicadores completos <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
   </div>
   <div class="row g-4">
-    <div class="col-sm-6 col-lg-3">
+    <div class="col-sm-6 col-lg">
       <article class="metric-card">
         <div class="metric-card-top"><span>Serviços em destaque</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#services"></use></svg></span></div>
         <strong>{{ counts.services }}</strong>
       </article>
     </div>
-    <div class="col-sm-6 col-lg-3">
+    <div class="col-sm-6 col-lg">
+      <article class="metric-card">
+        <div class="metric-card-top"><span>Processos publicados</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#processes"></use></svg></span></div>
+        <strong>{{ counts.processes }}</strong>
+      </article>
+    </div>
+    <div class="col-sm-6 col-lg">
       <article class="metric-card">
         <div class="metric-card-top"><span>Fornecedores publicados</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#suppliers"></use></svg></span></div>
         <strong>{{ counts.suppliers }}</strong>
       </article>
     </div>
-    <div class="col-sm-6 col-lg-3">
+    <div class="col-sm-6 col-lg">
       <article class="metric-card">
         <div class="metric-card-top"><span>Contratos publicados</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#contracts"></use></svg></span></div>
         <strong>{{ counts.contracts }}</strong>
       </article>
     </div>
-    <div class="col-sm-6 col-lg-3">
+    <div class="col-sm-6 col-lg">
       <article class="metric-card metric-attention">
         <div class="metric-card-top"><span>Vigências em atenção</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#risk"></use></svg></span></div>
         <strong>{{ risk_count }}</strong>

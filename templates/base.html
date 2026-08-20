@@ -27,6 +27,7 @@
           {% with route=request.resolver_match.url_name %}
           <ul class="navbar-nav ms-auto align-items-lg-center">
             <li class="nav-item"><a class="nav-link{% if route == 'services' or route == 'service-detail' %} active{% endif %}" href="{% url 'public:services' %}"{% if route == 'services' or route == 'service-detail' %} aria-current="page"{% endif %}>Serviços</a></li>
+            <li class="nav-item"><a class="nav-link{% if route == 'processes' or route == 'process-detail' %} active{% endif %}" href="{% url 'public:processes' %}"{% if route == 'processes' or route == 'process-detail' %} aria-current="page"{% endif %}>Processos</a></li>
             <li class="nav-item"><a class="nav-link{% if route == 'suppliers' or route == 'supplier-detail' %} active{% endif %}" href="{% url 'public:suppliers' %}"{% if route == 'suppliers' or route == 'supplier-detail' %} aria-current="page"{% endif %}>Fornecedores</a></li>
             <li class="nav-item"><a class="nav-link{% if route == 'contracts' or route == 'contract-detail' %} active{% endif %}" href="{% url 'public:contracts' %}"{% if route == 'contracts' or route == 'contract-detail' %} aria-current="page"{% endif %}>Contratos</a></li>
             <li class="nav-item"><a class="nav-link{% if route == 'indicators' %} active{% endif %}" href="{% url 'public:indicators' %}"{% if route == 'indicators' %} aria-current="page"{% endif %}>Indicadores</a></li>
@@ -46,6 +47,8 @@
       </div>
       <div class="footer-meta">
         <a href="{% url 'public:services' %}">Catálogo de serviços</a>
+        <span aria-hidden="true">·</span>
+        <a href="{% url 'public:processes' %}">Processos de TI</a>
         <span aria-hidden="true">·</span>
         <span>Software livre · AGPL-3.0</span>
       </div>

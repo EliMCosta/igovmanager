@@ -14,6 +14,7 @@ from core.permissions import has_role, permitted_unit_ids
 from governance.models import (
     Contract,
     InstitutionalPage,
+    ITProcess,
     Publication,
     PublicationResource,
     PublicationState,
@@ -21,6 +22,7 @@ from governance.models import (
     Service,
     Supplier,
 )
+from governance.services.topology import process_services
 
 
 def _json_value(value: Any) -> Any:
@@ -35,6 +37,9 @@ def publication_unit_id(publication: Publication) -> str:
     if publication.resource_type == PublicationResource.SERVICE:
         value = Service.objects.filter(pk=publication.resource_id).values_list("unit_id", flat=True).first()
         return str(value or "")
+    if publication.resource_type == PublicationResource.PROCESS:
+        value = ITProcess.objects.filter(pk=publication.resource_id).values_list("unit_id", flat=True).first()
+        return str(value or "")
     if publication.resource_type == PublicationResource.CONTRACT:
         value = Contract.objects.filter(pk=publication.resource_id).values_list("unit_id", flat=True).first()
         return str(value or "")
@@ -47,17 +52,19 @@ def scoped_publications(user):
         return queryset
     unit_ids = permitted_unit_ids(user)
     service_ids = Service.objects.filter(unit_id__in=unit_ids).values("id")
+    process_ids = ITProcess.objects.filter(unit_id__in=unit_ids).values("id")
     contract_ids = Contract.objects.filter(unit_id__in=unit_ids).values("id")
     from django.db.models import Q
 
     return queryset.filter(
         Q(resource_type=PublicationResource.SERVICE, resource_id__in=service_ids)
+        | Q(resource_type=PublicationResource.PROCESS, resource_id__in=process_ids)
         | Q(resource_type=PublicationResource.CONTRACT, resource_id__in=contract_ids)
     )
 
 
 def resource_payload(
-    resource: Service | Supplier | Contract | InstitutionalPage,
+    resource: Service | ITProcess | Supplier | Contract | InstitutionalPage,
 ) -> tuple[str, str, dict[str, Any]]:
     if isinstance(resource, InstitutionalPage):
         return (
@@ -82,6 +89,28 @@ def resource_payload(
                 "rpo_hours": resource.rpo_hours,
                 "criticality": resource.get_criticality_display(),
                 "lifecycle": resource.get_lifecycle_display(),
+            },
+        )
+    if isinstance(resource, ITProcess):
+        return (
+            PublicationResource.PROCESS,
+            resource.slug,
+            {
+                "code": resource.code,
+                "name": resource.name,
+                "description": resource.description,
+                "purpose": resource.purpose,
+                "category": resource.category.label,
+                "criticality": resource.get_criticality_display(),
+                "lifecycle": resource.get_lifecycle_display(),
+                "inputs": resource.inputs,
+                "outputs": resource.outputs,
+                "document_url": resource.document_url,
+                "last_review": _json_value(resource.last_review),
+                "next_review": _json_value(resource.next_review),
+                "rto_hours": resource.rto_hours,
+                "rpo_hours": resource.rpo_hours,
+                "service_ids": [str(pk) for pk in process_services(resource).values_list("pk", flat=True)],
             },
         )
     if isinstance(resource, Supplier):
@@ -124,7 +153,10 @@ def resource_payload(
 
 
 @transaction.atomic
-def prepare_draft(resource: Service | Supplier | Contract | InstitutionalPage, editor) -> Publication:
+def prepare_draft(
+    resource: Service | ITProcess | Supplier | Contract | InstitutionalPage,
+    editor,
+) -> Publication:
     if not has_role(editor, Role.EDITOR, Role.ADMIN, unit_id=str(getattr(resource, "unit_id", "") or "")):
         raise PermissionDenied("Você não possui papel de editor neste escopo.")
     resource_type, slug, payload = resource_payload(resource)

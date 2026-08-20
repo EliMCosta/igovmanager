@@ -11,6 +11,7 @@ from governance.forms import (
     GLPIConnectionForm,
     ImportUploadForm,
     InstitutionalPageForm,
+    ITProcessForm,
     ServiceForm,
     StyledModelForm,
     SupplierForm,
@@ -25,6 +26,12 @@ def test_management_forms_use_portuguese_labels() -> None:
             "criticality": "Criticidade",
             "lifecycle": "Ciclo de vida",
             "request_instructions": "Instruções para solicitação",
+        },
+        ITProcessForm: {
+            "purpose": "Finalidade",
+            "parent": "Processo pai",
+            "document_url": "Endereço do documento",
+            "services": "Serviços",
         },
         SupplierForm: {
             "legal_name": "Razão social",

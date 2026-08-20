@@ -1,1 +1,34 @@
-{% extends "management/base.html" %}{% block title %}{{ service.name }}{% endblock %}{% block content %}<div class="content-heading"><div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }}</p></div><div class="d-flex gap-2">{% if 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}">Editar</a>{% endif %}{% if 'EDITOR' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endif %}</div></div><div class="panel"><p class="lead">{{ service.description }}</p><dl class="detail-grid"><div><dt>Criticidade</dt><dd>{{ service.get_criticality_display }}</dd></div><div><dt>Ciclo de vida</dt><dd>{{ service.get_lifecycle_display }}</dd></div><div><dt>Categoria</dt><dd>{{ service.category.label|default:"—" }}</dd></div><div><dt>Capacidade de negócio</dt><dd>{{ service.business_capability.label|default:"—" }}</dd></div><div><dt>Público</dt><dd>{{ service.audience|default:"—" }}</dd></div><div><dt>Horário</dt><dd>{{ service.service_hours|default:"—" }}</dd></div><div><dt>Disponibilidade</dt><dd>{{ service.availability_target|default:"—" }}%</dd></div><div><dt>RTO / RPO</dt><dd>{{ service.rto_hours|default:"—" }} h / {{ service.rpo_hours|default:"—" }} h</dd></div><div><dt>Proprietário</dt><dd>{% if service.owner %}{{ service.owner.get_full_name|default:service.owner.username }}{% else %}—{% endif %}</dd></div><div><dt>Suporte interno</dt><dd>{{ service.support_contact|default:"—" }}</dd></div></dl></div><div class="row g-4 mt-1"><div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Indicadores</h2><a href="{% url 'management:indicator-list' %}">Ver todos</a></div>{% for item in service.indicators.all %}<div class="person-row"><a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a><span>Meta {{ item.target_value }} {{ item.unit_of_measure.label }}</span></div>{% empty %}<p>Nenhum indicador.</p>{% endfor %}</section></div><div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Continuidade</h2><a href="{% url 'management:continuity-list' %}">Ver planos</a></div>{% for item in service.continuity_plans.all %}<div class="person-row"><a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a><span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum plano.</p>{% endfor %}</section></div></div>{% endblock %}
+{% extends "management/base.html" %}
+{% block title %}{{ service.name }}{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }}</p></div>
+  <div class="d-flex gap-2">
+    {% if 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}">Editar</a>{% endif %}
+    {% if 'EDITOR' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endif %}
+  </div>
+</div>
+<div class="panel">
+  <p class="lead">{{ service.description }}</p>
+  <dl class="detail-grid">
+    <div><dt>Criticidade</dt><dd>{{ service.get_criticality_display }}</dd></div>
+    <div><dt>Ciclo de vida</dt><dd>{{ service.get_lifecycle_display }}</dd></div>
+    <div><dt>Categoria</dt><dd>{{ service.category.label|default:"—" }}</dd></div>
+    <div><dt>Capacidade de negócio</dt><dd>{{ service.business_capability.label|default:"—" }}</dd></div>
+    <div><dt>Público</dt><dd>{{ service.audience|default:"—" }}</dd></div>
+    <div><dt>Horário</dt><dd>{{ service.service_hours|default:"—" }}</dd></div>
+    <div><dt>Disponibilidade</dt><dd>{{ service.availability_target|default:"—" }}%</dd></div>
+    <div><dt>RTO / RPO</dt><dd>{{ service.rto_hours|default:"—" }} h / {{ service.rpo_hours|default:"—" }} h</dd></div>
+    <div><dt>Proprietário</dt><dd>{% if service.owner %}{{ service.owner.get_full_name|default:service.owner.username }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Suporte interno</dt><dd>{{ service.support_contact|default:"—" }}</dd></div>
+  </dl>
+</div>
+<div class="row g-4 mt-1">
+  <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Indicadores</h2><a href="{% url 'management:indicator-list' %}">Ver todos</a></div>{% for item in service.indicators.all %}<div class="person-row"><a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a><span>Meta {{ item.target_value }} {{ item.unit_of_measure.label }}</span></div>{% empty %}<p>Nenhum indicador.</p>{% endfor %}</section></div>
+  <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Continuidade</h2><a href="{% url 'management:continuity-list' %}">Ver planos</a></div>{% for item in service.continuity_plans.all %}<div class="person-row"><a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a><span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum plano.</p>{% endfor %}</section></div>
+</div>
+<section class="panel mt-4">
+  <div class="panel-heading"><h2>Processos suportados</h2><a href="{% url 'management:topology' %}?root={{ service.topology_node.pk }}">Ver impacto</a></div>
+  {% for item in processes %}<div class="person-row"><a href="{% url 'management:process-detail' item.process.pk %}">{{ item.label }}</a><span>{{ item.process.get_criticality_display }}</span></div>{% empty %}<p>Nenhum processo relacionado.</p>{% endfor %}
+</section>
+{% endblock %}

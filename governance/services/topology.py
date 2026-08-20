@@ -7,7 +7,15 @@ from django.db import connection, transaction
 from django.db.models import Q, QuerySet
 
 from core.permissions import globally_scoped, permitted_unit_ids
-from governance.models import NodeKind, RelationKind, TopologyEdge, TopologyNode, TopologyReachability
+from governance.models import (
+    ITProcess,
+    NodeKind,
+    RelationKind,
+    Service,
+    TopologyEdge,
+    TopologyNode,
+    TopologyReachability,
+)
 
 SERVICE_LIKE = {
     NodeKind.BUSINESS_SERVICE,
@@ -51,7 +59,14 @@ def validate_edge(edge: TopologyEdge) -> None:
     if edge.source_id == edge.target_id:
         raise ValidationError("Um nó não pode depender de si mesmo.")
     allowed_sources, allowed_targets = ALLOWED_RELATIONS[edge.relation]
-    if edge.source.kind not in allowed_sources or edge.target.kind not in allowed_targets:
+    process_service_dependency = (
+        edge.relation == RelationKind.DEPENDS_ON
+        and edge.source.kind == NodeKind.IT_PROCESS
+        and edge.target.kind in SERVICE_LIKE
+    )
+    if not process_service_dependency and (
+        edge.source.kind not in allowed_sources or edge.target.kind not in allowed_targets
+    ):
         raise ValidationError(
             {
                 "relation": (
@@ -243,13 +258,86 @@ def impacted_business_services(node: TopologyNode, *, visible_nodes: QuerySet | 
     ).order_by("label")
 
 
+def impacted_it_processes(node: TopologyNode, *, visible_nodes: QuerySet | None = None):
+    """Return visible IT processes affected directly, transitively, or through their subprocesses."""
+    queryset = visible_nodes if visible_nodes is not None else TopologyNode.objects.all()
+    process_ids = set(
+        queryset.filter(
+            kind=NodeKind.IT_PROCESS,
+            id__in=TopologyReachability.objects.filter(descendant=node).values("ancestor_id"),
+        ).values_list("process_id", flat=True)
+    )
+    frontier = set(process_ids)
+    while frontier:
+        parents = set(
+            ITProcess.objects.filter(pk__in=frontier, parent__isnull=False).values_list(
+                "parent_id", flat=True
+            )
+        )
+        parents -= process_ids
+        process_ids.update(parents)
+        frontier = parents
+    return queryset.filter(kind=NodeKind.IT_PROCESS, process_id__in=process_ids).order_by("label")
+
+
+def process_services(process: ITProcess, queryset: QuerySet | None = None):
+    services = queryset if queryset is not None else Service.objects.all()
+    return services.filter(
+        topology_node__incoming_edges__source__process=process,
+        topology_node__incoming_edges__relation=RelationKind.DEPENDS_ON,
+    ).distinct()
+
+
+@transaction.atomic
+def set_process_services(
+    process: ITProcess,
+    services,
+    *,
+    editable_services: QuerySet | None = None,
+) -> None:
+    """Replace editable process-to-service edges while preserving relations outside the actor's scope."""
+    requested_ids = {item.pk for item in services}
+    editable_ids = (
+        set(editable_services.values_list("pk", flat=True))
+        if editable_services is not None
+        else set(Service.objects.values_list("pk", flat=True))
+    )
+    if not requested_ids <= editable_ids:
+        raise ValidationError("Um serviço vinculado está fora do seu escopo de unidade.")
+
+    source = process.topology_node
+    current = TopologyEdge.objects.filter(
+        source=source,
+        relation=RelationKind.DEPENDS_ON,
+        target__service__isnull=False,
+    )
+    current_by_service = {edge.target.service_id: edge for edge in current.select_related("target__service")}
+    removable_ids = (set(current_by_service) & editable_ids) - requested_ids
+    if removable_ids:
+        current.filter(target__service_id__in=removable_ids).delete()
+
+    missing_ids = requested_ids - set(current_by_service)
+    targets = TopologyNode.objects.filter(service_id__in=missing_ids).select_related("service")
+    target_by_service = {item.service_id: item for item in targets}
+    if set(target_by_service) != missing_ids:
+        raise ValidationError("Todos os serviços selecionados devem possuir um nó de topologia.")
+    for service_id in missing_ids:
+        TopologyEdge.objects.create(
+            source=source,
+            target=target_by_service[service_id],
+            relation=RelationKind.DEPENDS_ON,
+        )
+
+
 def dependency_matrix(visible_nodes: QuerySet | None = None, *, limit: int = 50) -> dict:
     """Build a bounded, accessible service-by-dependency traceability matrix."""
     nodes_queryset = visible_nodes if visible_nodes is not None else TopologyNode.objects.all()
     services = list(nodes_queryset.filter(kind=NodeKind.BUSINESS_SERVICE).order_by("label")[:limit])
+    processes = list(nodes_queryset.filter(kind=NodeKind.IT_PROCESS).order_by("label")[:limit])
     service_ids = [item.pk for item in services]
+    process_ids = [item.pk for item in processes]
     dependency_ids = TopologyReachability.objects.filter(
-        ancestor_id__in=service_ids,
+        ancestor_id__in=[*service_ids, *process_ids],
         descendant__kind__in=[NodeKind.CI, NodeKind.CONTRACT],
     ).values("descendant_id")
     dependencies = list(
@@ -259,7 +347,7 @@ def dependency_matrix(visible_nodes: QuerySet | None = None, *, limit: int = 50)
     )
     pairs = set(
         TopologyReachability.objects.filter(
-            ancestor_id__in=service_ids,
+            ancestor_id__in=[*service_ids, *process_ids],
             descendant_id__in=[item.pk for item in dependencies],
         ).values_list("ancestor_id", "descendant_id")
     )
@@ -271,6 +359,13 @@ def dependency_matrix(visible_nodes: QuerySet | None = None, *, limit: int = 50)
             }
             for service in services
         ],
+        "processes": [
+            {
+                "node": process,
+                "cells": [(process.pk, dependency.pk) in pairs for dependency in dependencies],
+            }
+            for process in processes
+        ],
         "dependencies": dependencies,
-        "truncated": len(services) >= limit or len(dependencies) >= limit,
+        "truncated": len(services) >= limit or len(processes) >= limit or len(dependencies) >= limit,
     }

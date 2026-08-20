@@ -40,6 +40,10 @@
           <span class="service-type">{{ snapshot.payload.service_type }}</span>
           <h2>{{ snapshot.payload.name }}</h2>
           <p>{{ snapshot.payload.description|truncatewords:28 }}</p>
+        {% elif resource_type == 'PROCESS' %}
+          <span class="service-type">{{ snapshot.payload.code }} · {{ snapshot.payload.category }}</span>
+          <h2>{{ snapshot.payload.name }}</h2>
+          <p>{{ snapshot.payload.purpose|truncatewords:28 }}</p>
         {% elif resource_type == 'SUPPLIER' %}
           <span class="service-type">Fornecedor</span>
           <h2>{{ snapshot.payload.legal_name }}</h2>

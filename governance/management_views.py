@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -44,6 +44,7 @@ from governance.forms import (
     ImportUploadForm,
     IndicatorMeasurementForm,
     InstitutionalPageForm,
+    ITProcessForm,
     OrganizationUnitForm,
     PerformanceIndicatorForm,
     PublicationDraftForm,
@@ -75,6 +76,7 @@ from governance.models import (
     ImportStatus,
     IndicatorMeasurement,
     InstitutionalPage,
+    ITProcess,
     MeasurementState,
     NodeKind,
     ObjectiveStatus,
@@ -111,6 +113,8 @@ from governance.services.topology import (
     dependency_matrix,
     graph_payload,
     impacted_business_services,
+    impacted_it_processes,
+    process_services,
     scoped_topology_nodes,
 )
 from integrations.models import ExternalMapping, GLPIConnection, SyncState
@@ -267,7 +271,13 @@ def service_detail(request: HttpRequest, pk) -> HttpResponse:
     service = get_object_or_404(
         scope_queryset(Service.objects.select_related("unit", "owner"), request.user), pk=pk
     )
-    return render(request, "management/service_detail.html", {"service": service})
+    visible_nodes = scoped_topology_nodes(request.user)
+    processes = impacted_it_processes(service.topology_node, visible_nodes=visible_nodes)
+    return render(
+        request,
+        "management/service_detail.html",
+        {"service": service, "processes": processes},
+    )
 
 
 @roles_required(Role.SERVICE_ARCHITECT)
@@ -281,6 +291,99 @@ def service_edit(request: HttpRequest, pk) -> HttpResponse:
         messages.success(request, "Serviço atualizado.")
         return redirect("management:service-detail", pk=service.pk)
     return render(request, "management/form.html", {"form": form, "title": f"Editar {service.name}"})
+
+
+def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> ITProcessForm:
+    role_scope = (Role.ADMIN, Role.SERVICE_ARCHITECT)
+    writable_services = scope_queryset(Service.objects.all(), request.user, roles=role_scope)
+    writable_processes = scope_queryset(ITProcess.objects.all(), request.user, roles=role_scope)
+    form = ITProcessForm(
+        request.POST or None,
+        instance=instance,
+        services_queryset=writable_services,
+        processes_queryset=writable_processes,
+    )
+    _limit_form_units(form, request.user, Role.SERVICE_ARCHITECT)
+    return form
+
+
+@login_required
+def process_list(request: HttpRequest) -> HttpResponse:
+    queryset = scope_queryset(
+        ITProcess.objects.select_related("unit", "owner", "category", "parent"),
+        request.user,
+    )
+    query = request.GET.get("q", "").strip()
+    if query:
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(name__icontains=query)
+            | Q(description__icontains=query)
+            | Q(purpose__icontains=query)
+        )
+    return render(
+        request,
+        "management/process_list.html",
+        {"page": _page(request, queryset), "query": query},
+    )
+
+
+@roles_required(Role.SERVICE_ARCHITECT)
+def process_create(request: HttpRequest) -> HttpResponse:
+    form = _process_form(request)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            process = form.save()
+        messages.success(request, "Processo criado.")
+        return redirect("management:process-detail", pk=process.pk)
+    return render(request, "management/form.html", {"form": form, "title": "Novo processo"})
+
+
+@login_required
+def process_detail(request: HttpRequest, pk) -> HttpResponse:
+    visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
+    visible_objectives = scope_queryset(GovernanceObjective.objects.all(), request.user)
+    visible_risks = scope_queryset(GovernanceRisk.objects.all(), request.user)
+    visible_indicators = scope_queryset(
+        PerformanceIndicator.objects.select_related("unit_of_measure"), request.user
+    )
+    visible_plans = scope_queryset(ContinuityPlan.objects.all(), request.user)
+    process = get_object_or_404(
+        scope_queryset(
+            ITProcess.objects.select_related("unit", "owner", "category", "parent").prefetch_related(
+                Prefetch("subprocesses", queryset=visible_processes),
+                Prefetch("governance_objectives", queryset=visible_objectives),
+                Prefetch("risks", queryset=visible_risks),
+                Prefetch("indicators", queryset=visible_indicators),
+                Prefetch("continuity_plans", queryset=visible_plans),
+            ),
+            request.user,
+        ),
+        pk=pk,
+    )
+    visible_services = scope_queryset(Service.objects.all(), request.user)
+    return render(
+        request,
+        "management/process_detail.html",
+        {"process": process, "services": process_services(process, visible_services)},
+    )
+
+
+@roles_required(Role.SERVICE_ARCHITECT)
+def process_edit(request: HttpRequest, pk) -> HttpResponse:
+    process = get_object_or_404(ITProcess, pk=pk)
+    _check_unit(request.user, process.unit_id, Role.SERVICE_ARCHITECT)
+    form = _process_form(request, process)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            form.save()
+        messages.success(request, "Processo atualizado.")
+        return redirect("management:process-detail", pk=process.pk)
+    return render(
+        request,
+        "management/form.html",
+        {"form": form, "title": f"Editar {process.name}"},
+    )
 
 
 @global_roles_required(Role.EDITOR, Role.PUBLISHER, Role.AUDITOR)
@@ -586,6 +689,14 @@ def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
         form.fields["service"].queryset = scope_queryset(
             Service.objects.all(), request.user, roles=role_scope
         )
+    if "processes" in form.fields:
+        form.fields["processes"].queryset = scope_queryset(
+            ITProcess.objects.all(), request.user, roles=role_scope
+        )
+    if "process" in form.fields:
+        form.fields["process"].queryset = scope_queryset(
+            ITProcess.objects.all(), request.user, roles=role_scope
+        )
     if "contracts" in form.fields:
         form.fields["contracts"].queryset = scope_queryset(
             Contract.objects.all(), request.user, roles=role_scope
@@ -615,7 +726,10 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
     )
     changes = list(_scoped(ChangeAssessment.objects.select_related("unit", "owner", "change_type"), request))
     plans = list(
-        _scoped(ContinuityPlan.objects.select_related("unit", "owner", "service", "strategy"), request)
+        _scoped(
+            ContinuityPlan.objects.select_related("unit", "owner", "service", "process", "strategy"),
+            request,
+        )
     )
     evaluations = list(
         _scoped(SupplierEvaluation.objects.select_related("unit", "supplier", "evaluator"), request)
@@ -658,7 +772,8 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
 @login_required
 def objective_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
-        GovernanceObjective.objects.select_related("unit", "owner").prefetch_related("services"), request
+        GovernanceObjective.objects.select_related("unit", "owner").prefetch_related("services", "processes"),
+        request,
     )
     return render(request, "management/objective_list.html", {"page": _page(request, queryset)})
 
@@ -680,10 +795,19 @@ def objective_edit(request: HttpRequest, pk=None) -> HttpResponse:
 
 @login_required
 def objective_detail(request: HttpRequest, pk) -> HttpResponse:
+    visible_services = scope_queryset(Service.objects.all(), request.user)
+    visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
+    visible_decisions = scope_queryset(GovernanceDecision.objects.all(), request.user)
+    visible_indicators = scope_queryset(
+        PerformanceIndicator.objects.select_related("unit_of_measure"), request.user
+    )
     objective = get_object_or_404(
         _scoped(
             GovernanceObjective.objects.select_related("unit", "owner").prefetch_related(
-                "services", "decisions", "indicators"
+                Prefetch("services", queryset=visible_services),
+                Prefetch("processes", queryset=visible_processes),
+                Prefetch("decisions", queryset=visible_decisions),
+                Prefetch("indicators", queryset=visible_indicators),
             ),
             request,
         ),
@@ -722,7 +846,7 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
 def risk_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
         GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
-            "services", "contracts"
+            "services", "processes", "contracts"
         ),
         request,
     )
@@ -746,10 +870,15 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
 
 @login_required
 def risk_detail(request: HttpRequest, pk) -> HttpResponse:
+    visible_services = scope_queryset(Service.objects.all(), request.user)
+    visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
+    visible_contracts = scope_queryset(Contract.objects.select_related("supplier"), request.user)
     risk = get_object_or_404(
         _scoped(
             GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
-                "services", "contracts"
+                Prefetch("services", queryset=visible_services),
+                Prefetch("processes", queryset=visible_processes),
+                Prefetch("contracts", queryset=visible_contracts),
             ),
             request,
         ),
@@ -801,7 +930,7 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
     indicator = get_object_or_404(
         _scoped(
             PerformanceIndicator.objects.select_related(
-                "unit", "owner", "unit_of_measure", "service", "contract", "objective"
+                "unit", "owner", "unit_of_measure", "service", "process", "contract", "objective"
             ).prefetch_related("measurements__measured_by", "measurements__approved_by"),
             request,
         ),
@@ -937,7 +1066,10 @@ def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
 
 @login_required
 def continuity_list(request: HttpRequest) -> HttpResponse:
-    queryset = _scoped(ContinuityPlan.objects.select_related("unit", "service", "owner", "strategy"), request)
+    queryset = _scoped(
+        ContinuityPlan.objects.select_related("unit", "service", "process", "owner", "strategy"),
+        request,
+    )
     return render(request, "management/continuity_list.html", {"page": _page(request, queryset)})
 
 
@@ -950,7 +1082,7 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
     _limit_linked_choices(form, request, *CONTINUITY_WRITE_ROLES)
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
-        item.unit = item.service.unit
+        item.unit = item.target.unit
         _check_unit(request.user, item.unit_id, *CONTINUITY_WRITE_ROLES)
         if plan and plan.status == ContinuityPlanStatus.APPROVED and form.changed_data:
             item.status = ContinuityPlanStatus.REVIEW_REQUIRED
@@ -968,7 +1100,7 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
     plan = get_object_or_404(
         _scoped(
             ContinuityPlan.objects.select_related(
-                "unit", "service", "owner", "strategy", "approved_by"
+                "unit", "service", "process", "owner", "strategy", "approved_by"
             ).prefetch_related("exercises__exercise_type", "exercises__led_by"),
             request,
         ),
@@ -1114,14 +1246,16 @@ def topology(request: HttpRequest) -> HttpResponse:
     nodes = scoped_topology_nodes(request.user, TopologyNode.objects.select_related("unit"))
     root_id = request.GET.get("root")
     root = nodes.filter(pk=root_id).first() if root_id else nodes.first()
-    impacted = impacted_business_services(root, visible_nodes=nodes) if root else []
+    impacted_services = impacted_business_services(root, visible_nodes=nodes) if root else []
+    impacted_processes = impacted_it_processes(root, visible_nodes=nodes) if root else []
     return render(
         request,
         "management/topology.html",
         {
             "nodes": nodes[:200],
             "root": root,
-            "impacted": impacted,
+            "impacted_services": impacted_services,
+            "impacted_processes": impacted_processes,
             "can_scope_node": bool(root and root.kind == NodeKind.CI and root.external_source),
         },
     )
@@ -1194,6 +1328,7 @@ def edge_create(request: HttpRequest) -> HttpResponse:
 
 RESOURCE_MODELS = {
     PublicationResource.SERVICE: Service,
+    PublicationResource.PROCESS: ITProcess,
     PublicationResource.SUPPLIER: Supplier,
     PublicationResource.CONTRACT: Contract,
     PublicationResource.PAGE: InstitutionalPage,

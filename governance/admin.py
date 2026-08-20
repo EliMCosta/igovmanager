@@ -17,6 +17,7 @@ from governance.models import (
     ImportBatch,
     IndicatorMeasurement,
     InstitutionalPage,
+    ITProcess,
     PerformanceIndicator,
     Publication,
     PublishedSnapshot,
@@ -53,6 +54,13 @@ class ServiceAdmin(admin.ModelAdmin):
     list_display = ["name", "service_type", "unit", "criticality", "lifecycle"]
     list_filter = ["service_type", "criticality", "lifecycle", "unit"]
     search_fields = ["name", "description"]
+
+
+@admin.register(ITProcess)
+class ITProcessAdmin(admin.ModelAdmin):
+    list_display = ["code", "name", "category", "unit", "owner", "criticality", "lifecycle"]
+    list_filter = ["category", "criticality", "lifecycle", "unit"]
+    search_fields = ["code", "name", "description", "purpose"]
 
 
 @admin.register(Supplier)

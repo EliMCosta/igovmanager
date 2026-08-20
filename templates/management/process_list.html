@@ -1,0 +1,34 @@
+{% extends "management/base.html" %}
+{% load govtic %}
+{% block title %}Processos{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">Portfólio</span><h1>Processos</h1><p>Catálogo governado de processos de tecnologia da informação.</p></div>
+  {% if 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:process-create' %}">Novo processo</a>{% endif %}
+</div>
+<form class="search-bar mb-4" method="get">
+  <label class="visually-hidden" for="process-search">Pesquisar processos</label>
+  <div class="search-input-wrap"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg><input id="process-search" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Pesquisar por código, nome ou finalidade"></div>
+  <button class="btn btn-outline-primary">Pesquisar</button>
+</form>
+<div class="panel table-responsive">
+  <table class="table table-hover align-middle">
+    <thead><tr><th>Código</th><th>Processo</th><th>Macroprocesso</th><th>Categoria</th><th>Unidade</th><th>Criticidade</th><th>Ciclo de vida</th><th>Próxima revisão</th></tr></thead>
+    <tbody>
+      {% for process in page %}
+      <tr>
+        <td>{{ process.code }}</td>
+        <td><a href="{% url 'management:process-detail' process.pk %}">{{ process.name }}</a></td>
+        <td>{% if process.parent %}<a href="{% url 'management:process-detail' process.parent.pk %}">{{ process.parent.code }} · {{ process.parent.name }}</a>{% else %}—{% endif %}</td>
+        <td>{{ process.category.label }}</td>
+        <td>{{ process.unit.code }}</td>
+        <td>{{ process.get_criticality_display }}</td>
+        <td>{{ process.get_lifecycle_display }}</td>
+        <td>{% if process.review_overdue %}<span class="text-danger">{{ process.next_review|date:"d/m/Y" }}</span>{% else %}{{ process.next_review|date:"d/m/Y" }}{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td colspan="8" class="py-4 text-center text-muted">Nenhum processo encontrado.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
+{% endblock %}

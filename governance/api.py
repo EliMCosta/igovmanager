@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from rest_framework import decorators, permissions, response, status, viewsets
+from rest_framework import decorators, permissions, response, serializers, status, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, MultiPartParser
 
@@ -29,6 +29,7 @@ from governance.models import (
     ImportStatus,
     IndicatorMeasurement,
     InstitutionalPage,
+    ITProcess,
     MeasurementState,
     PerformanceIndicator,
     Publication,
@@ -54,6 +55,7 @@ from governance.serializers import (
     GovernanceRiskSerializer,
     ImportBatchSerializer,
     IndicatorMeasurementSerializer,
+    ITProcessSerializer,
     OrganizationUnitSerializer,
     PerformanceIndicatorSerializer,
     PublicationSerializer,
@@ -87,6 +89,7 @@ from governance.services.topology import (
     dependency_matrix,
     graph_payload,
     impacted_business_services,
+    impacted_it_processes,
     scoped_topology_nodes,
 )
 
@@ -138,6 +141,33 @@ class ServiceViewSet(ScopedModelViewSet):
     queryset = Service.objects.select_related("unit", "owner")
     serializer_class = ServiceSerializer
     write_roles = (Role.SERVICE_ARCHITECT,)
+
+
+class ITProcessViewSet(ScopedModelViewSet):
+    queryset = ITProcess.objects.select_related("unit", "owner", "category", "parent")
+    serializer_class = ITProcessSerializer
+    write_roles = (Role.SERVICE_ARCHITECT,)
+
+    def _check_services(self, serializer):
+        allowed = scope_queryset(
+            Service.objects.all(),
+            self.request.user,
+            roles=(Role.ADMIN, *self.write_roles),
+        )
+        serializer.editable_services = allowed
+        services = getattr(serializer, "validated_services", serializers.empty)
+        if services is serializers.empty:
+            return
+        if any(not allowed.filter(pk=item.pk).exists() for item in services):
+            raise PermissionDenied("Um serviço vinculado está fora do seu escopo de unidade.")
+
+    def perform_create(self, serializer):
+        self._check_services(serializer)
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        self._check_services(serializer)
+        super().perform_update(serializer)
 
 
 class SupplierViewSet(viewsets.ModelViewSet):
@@ -260,28 +290,28 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
 
 
 class GovernanceObjectiveViewSet(ScopedModelViewSet):
-    queryset = GovernanceObjective.objects.select_related("unit", "owner").prefetch_related("services")
+    queryset = GovernanceObjective.objects.select_related("unit", "owner").prefetch_related(
+        "services", "processes"
+    )
     serializer_class = GovernanceObjectiveSerializer
     write_roles = (Role.GOVERNANCE_MANAGER,)
 
-    def _check_services(self, serializer):
-        services = serializer.validated_data.get("services")
-        if services is None:
-            return
-        allowed = scope_queryset(
-            Service.objects.all(),
-            self.request.user,
-            roles=(Role.ADMIN, *self.write_roles),
-        )
-        if any(not allowed.filter(pk=item.pk).exists() for item in services):
-            raise PermissionDenied("Um serviço vinculado está fora do seu escopo.")
+    def _check_relations(self, serializer):
+        role_scope = (Role.ADMIN, *self.write_roles)
+        for field, model in (("services", Service), ("processes", ITProcess)):
+            values = serializer.validated_data.get(field)
+            if values is None:
+                continue
+            allowed = scope_queryset(model.objects.all(), self.request.user, roles=role_scope)
+            if any(not allowed.filter(pk=item.pk).exists() for item in values):
+                raise PermissionDenied("Um objeto relacionado está fora do seu escopo.")
 
     def perform_create(self, serializer):
-        self._check_services(serializer)
+        self._check_relations(serializer)
         super().perform_create(serializer)
 
     def perform_update(self, serializer):
-        self._check_services(serializer)
+        self._check_relations(serializer)
         super().perform_update(serializer)
 
 
@@ -293,14 +323,18 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
 
 class GovernanceRiskViewSet(ScopedModelViewSet):
     queryset = GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
-        "services", "contracts"
+        "services", "processes", "contracts"
     )
     serializer_class = GovernanceRiskSerializer
     write_roles = (Role.GOVERNANCE_MANAGER,)
 
     def _check_relations(self, serializer):
         role_scope = (Role.ADMIN, *self.write_roles)
-        for field, model in (("services", Service), ("contracts", Contract)):
+        for field, model in (
+            ("services", Service),
+            ("processes", ITProcess),
+            ("contracts", Contract),
+        ):
             values = serializer.validated_data.get(field)
             if values is None:
                 continue
@@ -319,7 +353,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
 
 class PerformanceIndicatorViewSet(ScopedModelViewSet):
     queryset = PerformanceIndicator.objects.select_related(
-        "unit", "owner", "service", "contract", "objective", "unit_of_measure"
+        "unit", "owner", "service", "process", "contract", "objective", "unit_of_measure"
     )
     serializer_class = PerformanceIndicatorSerializer
     write_roles = (
@@ -448,7 +482,9 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
 
 
 class ContinuityPlanViewSet(ScopedModelViewSet):
-    queryset = ContinuityPlan.objects.select_related("unit", "service", "owner", "strategy", "approved_by")
+    queryset = ContinuityPlan.objects.select_related(
+        "unit", "service", "process", "owner", "strategy", "approved_by"
+    )
     serializer_class = ContinuityPlanSerializer
     write_roles = (Role.GOVERNANCE_MANAGER, Role.SERVICE_ARCHITECT)
 
@@ -471,7 +507,9 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
 
 
 class ContinuityExerciseViewSet(viewsets.ModelViewSet):
-    queryset = ContinuityExercise.objects.select_related("plan", "exercise_type", "led_by")
+    queryset = ContinuityExercise.objects.select_related(
+        "plan", "plan__service", "plan__process", "exercise_type", "led_by"
+    )
     serializer_class = ContinuityExerciseSerializer
     permission_classes = [RolePermission]
     write_roles = ContinuityPlanViewSet.write_roles
@@ -592,7 +630,7 @@ class ReferenceValueViewSet(viewsets.ModelViewSet):
 
 
 class TopologyNodeViewSet(ScopedModelViewSet):
-    queryset = TopologyNode.objects.select_related("unit", "service", "contract", "supplier")
+    queryset = TopologyNode.objects.select_related("unit", "service", "process", "contract", "supplier")
     serializer_class = TopologyNodeSerializer
     write_roles = (Role.SERVICE_ARCHITECT,)
 
@@ -617,9 +655,18 @@ class TopologyNodeViewSet(ScopedModelViewSet):
     @decorators.action(detail=True, methods=["get"])
     def impact(self, request, pk=None):
         node = self.get_object()
-        items = impacted_business_services(node, visible_nodes=self.get_queryset())
+        visible = self.get_queryset()
+        services = impacted_business_services(node, visible_nodes=visible)
+        processes = impacted_it_processes(node, visible_nodes=visible)
         return response.Response(
-            [{"id": str(item.pk), "label": item.label, "kind": item.kind} for item in items]
+            {
+                "processes": [
+                    {"id": str(item.pk), "label": item.label, "kind": item.kind} for item in processes
+                ],
+                "services": [
+                    {"id": str(item.pk), "label": item.label, "kind": item.kind} for item in services
+                ],
+            }
         )
 
     @decorators.action(detail=False, methods=["get"], url_path="matriz")
@@ -642,6 +689,18 @@ class TopologyNodeViewSet(ScopedModelViewSet):
                         ],
                     }
                     for row in matrix["services"]
+                ],
+                "processes": [
+                    {
+                        "id": str(row["node"].pk),
+                        "label": row["node"].label,
+                        "dependencies": [
+                            str(item.pk)
+                            for item, linked in zip(matrix["dependencies"], row["cells"], strict=True)
+                            if linked
+                        ],
+                    }
+                    for row in matrix["processes"]
                 ],
                 "truncated": matrix["truncated"],
             }
@@ -707,6 +766,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
         resource_id = request.data.get("resource_id")
         models = {
             "SERVICE": Service,
+            "PROCESS": ITProcess,
             "SUPPLIER": Supplier,
             "CONTRACT": Contract,
             "PAGE": InstitutionalPage,

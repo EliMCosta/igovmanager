@@ -66,6 +66,7 @@ class Lifecycle(models.TextChoices):
 
 class ReferenceValueKind(models.TextChoices):
     SERVICE_CATEGORY = "SERVICE_CATEGORY", "Categoria de serviço"
+    PROCESS_CATEGORY = "PROCESS_CATEGORY", "Categoria de processo"
     BUSINESS_CAPABILITY = "BUSINESS_CAPABILITY", "Capacidade de negócio"
     SUPPLIER_CATEGORY = "SUPPLIER_CATEGORY", "Categoria de fornecedor"
     RISK_CATEGORY = "RISK_CATEGORY", "Categoria de risco"
@@ -176,6 +177,128 @@ class Service(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return self.name
+
+
+class ITProcess(TimeStampedUUIDModel):
+    code = models.CharField(max_length=40)
+    name = models.CharField(max_length=180)
+    slug = models.SlugField(max_length=220, unique=True, blank=True)
+    description = models.TextField()
+    purpose = models.TextField()
+    category = models.ForeignKey(
+        ReferenceValue,
+        on_delete=models.PROTECT,
+        related_name="it_processes",
+        limit_choices_to={"kind": ReferenceValueKind.PROCESS_CATEGORY},
+    )
+    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="it_processes")
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_it_processes",
+    )
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="subprocesses",
+    )
+    criticality = models.CharField(max_length=12, choices=Criticality.choices, default=Criticality.MEDIUM)
+    lifecycle = models.CharField(max_length=12, choices=Lifecycle.choices, default=Lifecycle.ACTIVE)
+    inputs = models.TextField()
+    outputs = models.TextField()
+    document_url = models.URLField(blank=True)
+    last_review = models.DateField(null=True, blank=True)
+    next_review = models.DateField()
+    rto_hours = models.PositiveIntegerField(null=True, blank=True)
+    rpo_hours = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "processo de TI"
+        verbose_name_plural = "processos de TI"
+        ordering = ["code", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["unit", "code"], name="uniq_it_process_unit_code"),
+            models.CheckConstraint(
+                condition=models.Q(parent__isnull=True) | ~models.Q(parent=models.F("id")),
+                name="it_process_not_own_parent",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(last_review__isnull=True)
+                | models.Q(next_review__gt=models.F("last_review")),
+                name="it_process_review_order",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["unit", "lifecycle"], name="process_unit_life_idx"),
+            models.Index(fields=["unit", "next_review"], name="process_unit_review_idx"),
+        ]
+
+    def clean(self) -> None:
+        self.code = self.code.strip().upper()
+        _validate_reference(
+            self.category if self.category_id else None,
+            ReferenceValueKind.PROCESS_CATEGORY,
+            "category",
+        )
+        if self.parent_id:
+            if self.parent_id == self.pk:
+                raise ValidationError({"parent": "Um processo não pode ser pai de si mesmo."})
+            if self.parent.unit_id != self.unit_id:
+                raise ValidationError(
+                    {"parent": "O processo pai e o subprocesso devem pertencer à mesma unidade."}
+                )
+            ancestor = self.parent
+            visited = {self.pk}
+            while ancestor is not None:
+                if ancestor.pk in visited:
+                    raise ValidationError({"parent": "A hierarquia de processos não pode conter ciclos."})
+                visited.add(ancestor.pk)
+                ancestor = ancestor.parent
+        if self.pk:
+            previous_unit_id = ITProcess.objects.filter(pk=self.pk).values_list("unit_id", flat=True).first()
+            if previous_unit_id and previous_unit_id != self.unit_id:
+                incompatible_relations = [
+                    ("subprocessos", self.subprocesses.exclude(unit_id=self.unit_id)),
+                    ("indicadores", self.indicators.exclude(unit_id=self.unit_id)),
+                    (
+                        "planos de continuidade",
+                        self.continuity_plans.exclude(unit_id=self.unit_id),
+                    ),
+                ]
+                blockers = [label for label, queryset in incompatible_relations if queryset.exists()]
+                if blockers:
+                    raise ValidationError(
+                        {
+                            "unit": (
+                                "A unidade não pode ser alterada enquanto houver vínculos incompatíveis: "
+                                + ", ".join(blockers)
+                                + "."
+                            )
+                        }
+                    )
+        if self.last_review and self.next_review and self.next_review <= self.last_review:
+            raise ValidationError({"next_review": "A próxima revisão deve ser posterior à última."})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.code = self.code.strip().upper()
+        if not self.slug:
+            base = slugify(f"{self.code}-{self.name}")[:200] or "processo"
+            candidate = base
+            suffix = 1
+            while ITProcess.objects.exclude(pk=self.pk).filter(slug=candidate).exists():
+                suffix += 1
+                candidate = f"{base[: 210 - len(str(suffix))]}-{suffix}"
+            self.slug = candidate
+        super().save(*args, **kwargs)
+
+    @property
+    def review_overdue(self) -> bool:
+        return self.lifecycle != Lifecycle.RETIRED and self.next_review < timezone.localdate()
+
+    def __str__(self) -> str:
+        return f"{self.code} — {self.name}"
 
 
 class InstitutionalPage(TimeStampedUUIDModel):
@@ -571,6 +694,7 @@ class GovernanceObjective(TimeStampedUUIDModel):
         default=0, validators=[MinValueValidator(0), MaxValueValidator(100)]
     )
     services = models.ManyToManyField(Service, blank=True, related_name="governance_objectives")
+    processes = models.ManyToManyField(ITProcess, blank=True, related_name="governance_objectives")
 
     class Meta:
         ordering = ["status", "target_date", "code"]
@@ -715,6 +839,7 @@ class GovernanceRisk(TimeStampedUUIDModel):
     next_review = models.DateField()
     status = models.CharField(max_length=12, choices=RiskStatus.choices, default=RiskStatus.OPEN)
     services = models.ManyToManyField(Service, blank=True, related_name="risks")
+    processes = models.ManyToManyField(ITProcess, blank=True, related_name="risks")
     contracts = models.ManyToManyField(Contract, blank=True, related_name="risks")
 
     class Meta:
@@ -779,6 +904,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
     service = models.ForeignKey(
         Service, on_delete=models.PROTECT, null=True, blank=True, related_name="indicators"
     )
+    process = models.ForeignKey(
+        ITProcess, on_delete=models.PROTECT, null=True, blank=True, related_name="indicators"
+    )
     contract = models.ForeignKey(
         Contract, on_delete=models.PROTECT, null=True, blank=True, related_name="indicators"
     )
@@ -811,7 +939,38 @@ class PerformanceIndicator(TimeStampedUUIDModel):
 
     class Meta:
         ordering = ["code", "name"]
-        constraints = [models.UniqueConstraint(fields=["unit", "code"], name="uniq_indicator_unit_code")]
+        constraints = [
+            models.UniqueConstraint(fields=["unit", "code"], name="uniq_indicator_unit_code"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        service__isnull=False,
+                        process__isnull=True,
+                        contract__isnull=True,
+                        objective__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        process__isnull=False,
+                        contract__isnull=True,
+                        objective__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        process__isnull=True,
+                        contract__isnull=False,
+                        objective__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        process__isnull=True,
+                        contract__isnull=True,
+                        objective__isnull=False,
+                    )
+                ),
+                name="indicator_exactly_one_scope",
+            ),
+        ]
 
     def clean(self) -> None:
         self.code = self.code.strip().upper()
@@ -820,12 +979,21 @@ class PerformanceIndicator(TimeStampedUUIDModel):
             ReferenceValueKind.INDICATOR_UNIT,
             "unit_of_measure",
         )
-        if not any([self.service_id, self.contract_id, self.objective_id]):
-            raise ValidationError("Vincule o indicador a um serviço, contrato ou objetivo.")
+        if (
+            sum(
+                bool(value)
+                for value in [self.service_id, self.process_id, self.contract_id, self.objective_id]
+            )
+            != 1
+        ):
+            raise ValidationError(
+                "Vincule o indicador a exatamente um processo, serviço, contrato ou objetivo."
+            )
         linked_units = {
             value
             for value in [
                 self.service.unit_id if self.service_id else None,
+                self.process.unit_id if self.process_id else None,
                 self.contract.unit_id if self.contract_id else None,
                 self.objective.unit_id if self.objective_id else None,
             ]
@@ -1187,7 +1355,20 @@ class ContinuityPlanStatus(models.TextChoices):
 class ContinuityPlan(TimeStampedUUIDModel):
     code = models.CharField(max_length=40)
     title = models.CharField(max_length=220)
-    service = models.ForeignKey(Service, on_delete=models.PROTECT, related_name="continuity_plans")
+    service = models.ForeignKey(
+        Service,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="continuity_plans",
+    )
+    process = models.ForeignKey(
+        ITProcess,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="continuity_plans",
+    )
     unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="continuity_plans")
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_continuity_plans"
@@ -1219,15 +1400,28 @@ class ContinuityPlan(TimeStampedUUIDModel):
 
     class Meta:
         ordering = ["status", "next_review", "code"]
-        constraints = [models.UniqueConstraint(fields=["unit", "code"], name="uniq_continuity_unit_code")]
+        constraints = [
+            models.UniqueConstraint(fields=["unit", "code"], name="uniq_continuity_unit_code"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(service__isnull=False, process__isnull=True)
+                    | models.Q(service__isnull=True, process__isnull=False)
+                ),
+                name="continuity_exactly_one_target",
+            ),
+        ]
 
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         _validate_reference(
             self.strategy if self.strategy_id else None, ReferenceValueKind.CONTINUITY_STRATEGY, "strategy"
         )
+        if sum(bool(value) for value in [self.service_id, self.process_id]) != 1:
+            raise ValidationError("Vincule o plano a exatamente um processo ou serviço.")
         if self.service_id and self.service.unit_id != self.unit_id:
             raise ValidationError({"service": "O serviço e o plano devem pertencer à mesma unidade."})
+        if self.process_id and self.process.unit_id != self.unit_id:
+            raise ValidationError({"process": "O processo e o plano devem pertencer à mesma unidade."})
         if self.last_review and self.next_review <= self.last_review:
             raise ValidationError({"next_review": "A próxima revisão deve ser posterior à última."})
         if self.status == ContinuityPlanStatus.APPROVED and not self.approved_by_id:
@@ -1240,6 +1434,7 @@ class ContinuityPlan(TimeStampedUUIDModel):
             .values(
                 "status",
                 "service_id",
+                "process_id",
                 "strategy_id",
                 "activation_criteria",
                 "recovery_procedure",
@@ -1256,6 +1451,7 @@ class ContinuityPlan(TimeStampedUUIDModel):
             protected = {key: value for key, value in previous.items() if key != "status"}
             current = {
                 "service_id": self.service_id,
+                "process_id": self.process_id,
                 "strategy_id": self.strategy_id,
                 "activation_criteria": self.activation_criteria,
                 "recovery_procedure": self.recovery_procedure,
@@ -1273,6 +1469,10 @@ class ContinuityPlan(TimeStampedUUIDModel):
     @property
     def review_overdue(self) -> bool:
         return self.status != ContinuityPlanStatus.RETIRED and self.next_review < timezone.localdate()
+
+    @property
+    def target(self) -> Service | ITProcess:
+        return self.process if self.process_id else self.service
 
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
@@ -1324,15 +1524,15 @@ class ContinuityExercise(TimeStampedUUIDModel):
 
     @property
     def met_rto(self) -> bool | None:
-        if self.achieved_rto_hours is None or self.plan.service.rto_hours is None:
+        if self.achieved_rto_hours is None or self.plan.target.rto_hours is None:
             return None
-        return self.achieved_rto_hours <= self.plan.service.rto_hours
+        return self.achieved_rto_hours <= self.plan.target.rto_hours
 
     @property
     def met_rpo(self) -> bool | None:
-        if self.achieved_rpo_hours is None or self.plan.service.rpo_hours is None:
+        if self.achieved_rpo_hours is None or self.plan.target.rpo_hours is None:
             return None
-        return self.achieved_rpo_hours <= self.plan.service.rpo_hours
+        return self.achieved_rpo_hours <= self.plan.target.rpo_hours
 
     def __str__(self) -> str:
         return f"{self.plan.code} — {self.scheduled_for:%d/%m/%Y}"
@@ -1410,6 +1610,7 @@ class SupplierEvaluation(TimeStampedUUIDModel):
 
 
 class NodeKind(models.TextChoices):
+    IT_PROCESS = "IT_PROCESS", "Processo de TI"
     BUSINESS_SERVICE = "BUSINESS_SERVICE", "Serviço de negócio"
     TECHNICAL_SERVICE = "TECHNICAL_SERVICE", "Serviço técnico"
     APPLICATION = "APPLICATION", "Aplicação"
@@ -1451,6 +1652,13 @@ class TopologyNode(TimeStampedUUIDModel):
         blank=True,
         related_name="topology_node",
     )
+    process = models.OneToOneField(
+        ITProcess,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="topology_node",
+    )
     contract = models.OneToOneField(
         Contract,
         on_delete=models.CASCADE,
@@ -1482,7 +1690,12 @@ class TopologyNode(TimeStampedUUIDModel):
         indexes = [models.Index(fields=["kind", "active"], name="node_kind_active_idx")]
 
     def clean(self) -> None:
-        linked = [bool(self.service_id), bool(self.contract_id), bool(self.supplier_id)]
+        linked = [
+            bool(self.service_id),
+            bool(self.process_id),
+            bool(self.contract_id),
+            bool(self.supplier_id),
+        ]
         if sum(linked) > 1:
             raise ValidationError("Um nó só pode estar vinculado a um objeto de domínio.")
         if not any(linked) and not (self.external_source and self.external_id):
@@ -1490,6 +1703,8 @@ class TopologyNode(TimeStampedUUIDModel):
         expected = None
         if self.service_id:
             expected = SERVICE_NODE_KIND[self.service.service_type]
+        elif self.process_id:
+            expected = NodeKind.IT_PROCESS
         elif self.contract_id:
             expected = NodeKind.CONTRACT
         elif self.supplier_id:
@@ -1554,6 +1769,7 @@ class PublicationState(models.TextChoices):
 
 class PublicationResource(models.TextChoices):
     SERVICE = "SERVICE", "Serviço"
+    PROCESS = "PROCESS", "Processo"
     SUPPLIER = "SUPPLIER", "Fornecedor"
     CONTRACT = "CONTRACT", "Contrato"
     PAGE = "PAGE", "Página institucional"
@@ -1597,6 +1813,7 @@ class Publication(TimeStampedUUIDModel):
     def get_absolute_url(self) -> str:
         names = {
             PublicationResource.SERVICE: "public:service-detail",
+            PublicationResource.PROCESS: "public:process-detail",
             PublicationResource.SUPPLIER: "public:supplier-detail",
             PublicationResource.CONTRACT: "public:contract-detail",
             PublicationResource.PAGE: "public:page-detail",
