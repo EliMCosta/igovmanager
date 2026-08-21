@@ -522,7 +522,12 @@ class Contract(TimeStampedUUIDModel):
             issues.append("vigência")
         if self.current_value is None:
             issues.append("valor")
-        roles = set(self.assignments.values_list("role", flat=True))
+        prefetched_assignments = getattr(self, "_prefetched_objects_cache", {}).get("assignments")
+        roles = (
+            {assignment.role for assignment in prefetched_assignments}
+            if prefetched_assignments is not None
+            else set(self.assignments.values_list("role", flat=True))
+        )
         if ContractAssignmentRole.MANAGER not in roles:
             issues.append("gestor")
         if ContractAssignmentRole.INSPECTOR not in roles:

@@ -5,7 +5,14 @@ from django.utils import timezone
 
 from core.models import BackgroundJob, Notification, NotificationSeverity
 from core.permissions import globally_scoped, permitted_unit_ids
-from governance.models import Contract, ContractAssignmentRole, GovernanceSettings, RenewalState, Supplier
+from governance.models import (
+    Contract,
+    ContractAssignmentRole,
+    ContractStatus,
+    GovernanceSettings,
+    RenewalState,
+    Supplier,
+)
 
 
 def scoped_suppliers(user):
@@ -15,20 +22,49 @@ def scoped_suppliers(user):
     return queryset.filter(contracts__unit_id__in=permitted_unit_ids(user)).distinct()
 
 
+def contract_renewal_state(contract, settings=None, today=None) -> str:
+    settings = settings or GovernanceSettings.load()
+    today = today or timezone.localdate()
+    if contract.status in {ContractStatus.WILL_NOT_RENEW, ContractStatus.CLOSED}:
+        return RenewalState.NO_RENEWAL
+    if not contract.current_end_date:
+        return RenewalState.NO_DATE
+    if contract.current_end_date < today:
+        return RenewalState.EXPIRED
+    if contract.status == ContractStatus.RENEWING or contract.renewal_started_at:
+        return RenewalState.RENEWING
+    days = (contract.current_end_date - today).days
+    if days <= settings.urgent_renewal_days:
+        return RenewalState.URGENT
+    if days <= settings.start_renewal_days:
+        return RenewalState.START
+    return RenewalState.ON_TRACK
+
+
 def dashboard_summary(queryset=None) -> dict:
     source = Contract.objects.all() if queryset is None else queryset
-    contracts = list(source.select_related("supplier", "unit"))
+    contracts = (
+        list(source.select_related("supplier", "unit")) if hasattr(source, "select_related") else list(source)
+    )
+    settings = GovernanceSettings.load()
+    today = timezone.localdate()
+    states = {item.pk: contract_renewal_state(item, settings, today) for item in contracts}
+    action_states = {
+        RenewalState.START,
+        RenewalState.URGENT,
+        RenewalState.EXPIRED,
+        RenewalState.NO_DATE,
+    }
     return {
         "count": len(contracts),
         "current_value": sum((item.current_value or 0 for item in contracts), 0),
-        "value_at_risk": sum((item.value_at_risk for item in contracts), 0),
-        "expired": sum(item.renewal_state == RenewalState.EXPIRED for item in contracts),
-        "action_required": sum(
-            item.renewal_state
-            in {RenewalState.START, RenewalState.URGENT, RenewalState.EXPIRED, RenewalState.NO_DATE}
-            for item in contracts
+        "value_at_risk": sum(
+            (item.current_value or 0) for item in contracts if states[item.pk] in action_states
         ),
+        "expired": sum(states[item.pk] == RenewalState.EXPIRED for item in contracts),
+        "action_required": sum(states[item.pk] in action_states for item in contracts),
         "quality_issues": sum(bool(item.quality_issues()) for item in contracts),
+        "renewal_states": states,
     }
 
 

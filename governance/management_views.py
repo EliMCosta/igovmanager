@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.db.models import Prefetch, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -102,7 +102,8 @@ from governance.models import (
     SupplierEvaluation,
     TopologyNode,
 )
-from governance.services.contracts import dashboard_summary, scoped_suppliers
+from governance.services.contracts import scoped_suppliers
+from governance.services.dashboard import build_management_dashboard, rasci_gap_count
 from governance.services.imports import create_import_upload
 from governance.services.normatives import (
     approve_revision,
@@ -191,22 +192,8 @@ def _check_unit(user, unit_id, *roles: str) -> None:
 
 @login_required
 def dashboard(request: HttpRequest) -> HttpResponse:
-    contracts = scope_queryset(Contract.objects.select_related("supplier", "unit"), request.user)
-    summary = dashboard_summary(contracts)
-    priority = sorted(
-        contracts.filter(active=True),
-        key=lambda item: (item.days_to_expiry is None, item.days_to_expiry or 999999),
-    )[:10]
-    return render(
-        request,
-        "management/dashboard.html",
-        {
-            "summary": summary,
-            "priority_contracts": priority,
-            "jobs_dead": BackgroundJob.objects.filter(status="DEAD").count(),
-            "can_view_jobs": has_role(request.user, Role.ADMIN, Role.AUDITOR, unit_id=""),
-        },
-    )
+    context = build_management_dashboard(request.user, request.GET.get("unit", ""))
+    return render(request, "management/dashboard.html", context)
 
 
 @login_required
@@ -763,7 +750,6 @@ def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
 
 @login_required
 def governance_dashboard(request: HttpRequest) -> HttpResponse:
-    from compliance.models import ControlResponsibility, ProgramControl, ResponsibilityKind
     from compliance.permissions import scoped_programs
 
     objectives = list(_scoped(GovernanceObjective.objects.select_related("unit", "owner"), request))
@@ -793,38 +779,7 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
             request.user,
         )
     )
-    current_baseline_ids = (
-        scoped_programs(request.user).exclude(current_baseline=None).values("current_baseline_id")
-    )
-    scoped_role_assignments = RoleAssignment.objects.filter(user_id=OuterRef("user_id")).filter(
-        Q(unit__isnull=True)
-        | Q(unit_id=OuterRef("program_control__baseline__program__unit_id"))
-    )
-    valid_responsibilities = (
-        ControlResponsibility.objects.filter(
-            program_control_id=OuterRef("pk"),
-            user__is_active=True,
-        )
-        .annotate(user_in_scope=Exists(scoped_role_assignments))
-        .filter(Q(user__is_superuser=True) | Q(user_in_scope=True))
-    )
-    rasci_gaps = (
-        ProgramControl.objects.filter(baseline_id__in=current_baseline_ids)
-        .annotate(
-            has_responsible=Exists(
-                valid_responsibilities.filter(
-                    responsibility=ResponsibilityKind.RESPONSIBLE,
-                )
-            ),
-            has_accountable=Exists(
-                valid_responsibilities.filter(
-                    responsibility=ResponsibilityKind.ACCOUNTABLE,
-                )
-            ),
-        )
-        .filter(Q(has_responsible=False) | Q(has_accountable=False))
-        .count()
-    )
+    rasci_gaps = rasci_gap_count(scoped_programs(request.user))
     missed_indicators = 0
     for indicator in indicators:
         approved = [item for item in indicator.measurements.all() if item.state == MeasurementState.APPROVED]
