@@ -5,7 +5,7 @@ from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -15,6 +15,10 @@ from governance.models import (
     Contract,
     InstitutionalPage,
     ITProcess,
+    NormativeInstrument,
+    NormativeRevision,
+    NormativeRevisionState,
+    NormativeVisibility,
     Publication,
     PublicationResource,
     PublicationState,
@@ -43,6 +47,13 @@ def publication_unit_id(publication: Publication) -> str:
     if publication.resource_type == PublicationResource.CONTRACT:
         value = Contract.objects.filter(pk=publication.resource_id).values_list("unit_id", flat=True).first()
         return str(value or "")
+    if publication.resource_type == PublicationResource.NORMATIVE:
+        value = (
+            NormativeInstrument.objects.filter(pk=publication.resource_id)
+            .values_list("unit_id", flat=True)
+            .first()
+        )
+        return str(value or "")
     return ""
 
 
@@ -54,18 +65,51 @@ def scoped_publications(user):
     service_ids = Service.objects.filter(unit_id__in=unit_ids).values("id")
     process_ids = ITProcess.objects.filter(unit_id__in=unit_ids).values("id")
     contract_ids = Contract.objects.filter(unit_id__in=unit_ids).values("id")
-    from django.db.models import Q
-
+    normative_ids = NormativeInstrument.objects.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids)).values(
+        "id"
+    )
     return queryset.filter(
         Q(resource_type=PublicationResource.SERVICE, resource_id__in=service_ids)
         | Q(resource_type=PublicationResource.PROCESS, resource_id__in=process_ids)
         | Q(resource_type=PublicationResource.CONTRACT, resource_id__in=contract_ids)
+        | Q(resource_type=PublicationResource.NORMATIVE, resource_id__in=normative_ids)
     )
 
 
 def resource_payload(
-    resource: Service | ITProcess | Supplier | Contract | InstitutionalPage,
+    resource: Service | ITProcess | Supplier | Contract | InstitutionalPage | NormativeInstrument,
 ) -> tuple[str, str, dict[str, Any]]:
+    if isinstance(resource, NormativeInstrument):
+        resource = NormativeInstrument.objects.select_related("current_revision").get(pk=resource.pk)
+        revision = resource.current_revision
+        if (
+            resource.visibility != NormativeVisibility.PUBLISHABLE
+            or revision is None
+            or revision.state != NormativeRevisionState.APPROVED
+        ):
+            raise ValidationError("Somente uma revisão aprovada de normativo publicável pode ser preparada.")
+        return (
+            PublicationResource.NORMATIVE,
+            resource.slug,
+            {
+                "revision_id": str(revision.pk),
+                "code": resource.code,
+                "kind": resource.get_kind_display(),
+                "title": revision.title,
+                "summary": revision.summary,
+                "issuer": revision.issuer,
+                "reference": revision.reference,
+                "jurisdiction": revision.jurisdiction,
+                "published_on": _json_value(revision.published_on),
+                "effective_from": _json_value(revision.effective_from),
+                "effective_to": _json_value(revision.effective_to),
+                "source_kind": revision.source_kind,
+                "source_url": revision.url,
+                "source_sha256": revision.source_sha256,
+                "has_file": bool(revision.file),
+                "controls": list(revision.controls.order_by("code").values_list("code", flat=True)),
+            },
+        )
     if isinstance(resource, InstitutionalPage):
         return (
             PublicationResource.PAGE,
@@ -154,7 +198,7 @@ def resource_payload(
 
 @transaction.atomic
 def prepare_draft(
-    resource: Service | ITProcess | Supplier | Contract | InstitutionalPage,
+    resource: Service | ITProcess | Supplier | Contract | InstitutionalPage | NormativeInstrument,
     editor,
 ) -> Publication:
     if not has_role(editor, Role.EDITOR, Role.ADMIN, unit_id=str(getattr(resource, "unit_id", "") or "")):
@@ -199,6 +243,29 @@ def submit_for_review(publication: Publication, editor) -> Publication:
     return publication
 
 
+def _validate_normative_publication(publication: Publication) -> None:
+    if publication.resource_type != PublicationResource.NORMATIVE:
+        return
+    revision = (
+        NormativeRevision.objects.select_related("instrument")
+        .filter(
+            pk=publication.draft_payload.get("revision_id"),
+            instrument_id=publication.resource_id,
+        )
+        .first()
+    )
+    if (
+        revision is None
+        or revision.instrument.visibility != NormativeVisibility.PUBLISHABLE
+        or revision.state != NormativeRevisionState.APPROVED
+        or revision.instrument.current_revision_id != revision.pk
+        or revision.source_sha256 != publication.draft_payload.get("source_sha256")
+    ):
+        raise ValidationError(
+            "A revisão normativa deste rascunho foi revogada ou deixou de ser publicável."
+        )
+
+
 @transaction.atomic
 def approve(publication: Publication, publisher) -> PublishedSnapshot:
     publication = Publication.objects.select_for_update().get(pk=publication.pk)
@@ -213,6 +280,7 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
         raise ValidationError("A publicação não está em revisão.")
     if publication.submitted_by_id == publisher.pk:
         raise ValidationError("O publicador deve ser diferente do editor que enviou o rascunho.")
+    _validate_normative_publication(publication)
     revision = (publication.snapshots.aggregate(value=Max("revision"))["value"] or 0) + 1
     for current in publication.snapshots.filter(withdrawn_at__isnull=True):
         current.withdrawn_at = timezone.now()

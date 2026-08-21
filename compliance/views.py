@@ -19,15 +19,15 @@ from compliance.forms import (
     AssessmentForm,
     BaselineCreateForm,
     BaselineDefaultsForm,
-    BaselineSourceForm,
+    BaselineRequirementForm,
     CampaignForm,
     CatalogUploadForm,
+    ControlResponsibilityForm,
     ControlTestForm,
     DirectControlForm,
     EvidenceForm,
     ExceptionForm,
     FindingForm,
-    LocalObligationForm,
     ProgramControlForm,
     ProgramForm,
     ReportRequestForm,
@@ -39,8 +39,8 @@ from compliance.models import (
     AssessmentCampaign,
     AssessmentState,
     BaselineDirectControl,
+    BaselineRequirementSnapshot,
     BaselineRevision,
-    BaselineSource,
     BaselineState,
     CatalogImportStatus,
     ComplianceFinding,
@@ -48,11 +48,12 @@ from compliance.models import (
     ComplianceReport,
     ControlAssessment,
     ControlException,
+    ControlResponsibility,
     EvidenceArtifact,
     FindingStatus,
-    LocalObligation,
     ProgramControl,
     ReportStatus,
+    ResponsibilityKind,
     SCFCatalogImport,
     SCFCatalogRelease,
     SCFControl,
@@ -73,6 +74,7 @@ from compliance.services.dashboard import compliance_posture
 from compliance.services.evidence import create_evidence, delete_evidence
 from compliance.services.programs import (
     activate_baseline,
+    add_normative_requirement,
     baseline_diff,
     create_next_baseline,
     rebuild_baseline_controls,
@@ -192,6 +194,7 @@ def catalog_detail(request: HttpRequest, pk) -> HttpResponse:
             "query": query,
             "domain": domain,
             "domains": release.domains.all(),
+            "sources": release.reference_sources.filter(mapping_count__gt=0).order_by("name")[:100],
         },
     )
 
@@ -370,7 +373,7 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
         BaselineRevision.objects.select_related("program__unit", "release", "parent_revision"), pk=pk
     )
     ensure_program_access(request.user, baseline.program)
-    controls = baseline.controls.select_related("control", "owner").all()
+    controls = baseline.controls.select_related("control", "owner").prefetch_related("responsibilities__user")
     query = request.GET.get("q", "").strip()
     if query:
         controls = controls.filter(Q(control__code__icontains=query) | Q(control__title__icontains=query))
@@ -389,9 +392,9 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
             "query": query,
             "diff": baseline_diff(baseline),
             "can_manage": can_manage_program(request.user, baseline.program),
-            "source_form": BaselineSourceForm(baseline=baseline),
+            "requirement_form": BaselineRequirementForm(baseline=baseline),
             "direct_form": DirectControlForm(baseline=baseline),
-            "defaults_form": BaselineDefaultsForm(),
+            "defaults_form": BaselineDefaultsForm(baseline=baseline),
         },
     )
 
@@ -406,17 +409,21 @@ def _draft_baseline(request, pk):
 
 @login_required
 @require_POST
-def baseline_add_source(request: HttpRequest, pk) -> HttpResponse:
+def baseline_add_requirement(request: HttpRequest, pk) -> HttpResponse:
     baseline = _draft_baseline(request, pk)
-    form = BaselineSourceForm(request.POST, baseline=baseline)
+    form = BaselineRequirementForm(request.POST, baseline=baseline)
     if form.is_valid():
-        with transaction.atomic():
-            item = form.save(commit=False)
-            item.baseline = baseline
-            item.full_clean()
-            item.save()
-            rebuild_baseline_controls(baseline)
-        messages.success(request, "Fonte adicionada e controles recalculados.")
+        try:
+            add_normative_requirement(
+                baseline,
+                form.cleaned_data["source_revision"],
+                classification=form.cleaned_data["classification"],
+                rationale=form.cleaned_data["rationale"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Normativo adicionado e controles recalculados.")
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:baseline-detail", pk=baseline.pk)
@@ -442,13 +449,13 @@ def baseline_add_direct(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 @require_POST
-def baseline_remove_source(request: HttpRequest, pk) -> HttpResponse:
-    item = get_object_or_404(BaselineSource.objects.select_related("baseline__program"), pk=pk)
+def baseline_remove_requirement(request: HttpRequest, pk) -> HttpResponse:
+    item = get_object_or_404(BaselineRequirementSnapshot.objects.select_related("baseline__program"), pk=pk)
     baseline = _draft_baseline(request, item.baseline_id)
     with transaction.atomic():
         item.delete()
         rebuild_baseline_controls(baseline)
-    messages.success(request, "Fonte removida e controles recalculados.")
+    messages.success(request, "Requisito removido e controles recalculados.")
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 
@@ -466,46 +473,9 @@ def baseline_remove_direct(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 @require_POST
-def obligation_remove(request: HttpRequest, pk) -> HttpResponse:
-    item = get_object_or_404(LocalObligation.objects.select_related("baseline__program"), pk=pk)
-    baseline = _draft_baseline(request, item.baseline_id)
-    with transaction.atomic():
-        item.delete()
-        rebuild_baseline_controls(baseline)
-    messages.success(request, "Obrigação local removida e baseline recalculado.")
-    return redirect("compliance:baseline-detail", pk=baseline.pk)
-
-
-@login_required
-def obligation_create(request: HttpRequest, pk) -> HttpResponse:
-    baseline = _draft_baseline(request, pk)
-    form = LocalObligationForm(request.POST or None, baseline=baseline)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            obligation = form.save(commit=False)
-            obligation.baseline = baseline
-            obligation.full_clean(exclude=["controls"])
-            obligation.save()
-            form.save_m2m()
-            rebuild_baseline_controls(baseline)
-        messages.success(request, "Obrigação local adicionada sem alterar o catálogo SCF.")
-        return redirect("compliance:baseline-detail", pk=baseline.pk)
-    return render(
-        request,
-        "compliance/form.html",
-        {
-            "form": form,
-            "title": "Obrigação local ou contratual",
-            "cancel_url": reverse("compliance:baseline-detail", args=[baseline.pk]),
-        },
-    )
-
-
-@login_required
-@require_POST
 def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
     baseline = _draft_baseline(request, pk)
-    form = BaselineDefaultsForm(request.POST)
+    form = BaselineDefaultsForm(request.POST, baseline=baseline)
     if form.is_valid():
         updates = {
             "owner": form.cleaned_data["owner"],
@@ -515,7 +485,31 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
         if form.cleaned_data["cadence"]:
             updates["cadence"] = form.cleaned_data["cadence"]
         with transaction.atomic():
+            baseline = BaselineRevision.objects.select_for_update().get(pk=baseline.pk)
+            if baseline.state != BaselineState.DRAFT:
+                raise PermissionDenied("O baseline ativo é imutável.")
             updated = baseline.controls.update(**updates, updated_at=timezone.now())
+            ControlResponsibility.objects.filter(
+                program_control__baseline=baseline,
+                responsibility=ResponsibilityKind.ACCOUNTABLE,
+            ).delete()
+            responsibilities = []
+            for control in baseline.controls.all():
+                responsibilities.extend(
+                    [
+                        ControlResponsibility(
+                            program_control=control,
+                            user=updates["owner"],
+                            responsibility=ResponsibilityKind.RESPONSIBLE,
+                        ),
+                        ControlResponsibility(
+                            program_control=control,
+                            user=updates["owner"],
+                            responsibility=ResponsibilityKind.ACCOUNTABLE,
+                        ),
+                    ]
+                )
+            ControlResponsibility.objects.bulk_create(responsibilities, ignore_conflicts=True)
             AuditEvent.append(
                 action="COMPLIANCE_BASELINE_DEFAULTS_APPLIED",
                 object_type="compliance.baselinerevision",
@@ -562,13 +556,57 @@ def program_control_edit(request: HttpRequest, pk) -> HttpResponse:
         return redirect("compliance:baseline-detail", pk=item.baseline_id)
     return render(
         request,
-        "compliance/form.html",
+        "compliance/program_control_form.html",
         {
             "form": form,
             "title": f"Configurar {item.control.code}",
             "cancel_url": reverse("compliance:baseline-detail", args=[item.baseline_id]),
+            "item": item,
+            "responsibility_form": ControlResponsibilityForm(program_control=item),
         },
     )
+
+
+@login_required
+@require_POST
+def control_responsibility_add(request: HttpRequest, pk) -> HttpResponse:
+    item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
+    ensure_program_access(request.user, item.baseline.program, manage=True)
+    if item.baseline.state != BaselineState.DRAFT:
+        raise PermissionDenied("A matriz RASCI de um baseline ativo é imutável.")
+    form = ControlResponsibilityForm(request.POST, program_control=item)
+    if form.is_valid():
+        assignment = form.save(commit=False)
+        assignment.program_control = item
+        try:
+            assignment.full_clean()
+            assignment.save()
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Responsabilidade adicionada à matriz RASCI.")
+    else:
+        messages.error(request, "; ".join(sum(form.errors.values(), [])))
+    return redirect("compliance:program-control-edit", pk=item.pk)
+
+
+@login_required
+@require_POST
+def control_responsibility_remove(request: HttpRequest, pk) -> HttpResponse:
+    assignment = get_object_or_404(
+        ControlResponsibility.objects.select_related("program_control__baseline__program"),
+        pk=pk,
+    )
+    item = assignment.program_control
+    ensure_program_access(request.user, item.baseline.program, manage=True)
+    if item.baseline.state != BaselineState.DRAFT:
+        raise PermissionDenied("A matriz RASCI de um baseline ativo é imutável.")
+    if assignment.responsibility == ResponsibilityKind.RESPONSIBLE and assignment.user_id == item.owner_id:
+        messages.error(request, "O responsável operacional deve permanecer com o papel R.")
+    else:
+        assignment.delete()
+        messages.success(request, "Responsabilidade removida da matriz RASCI.")
+    return redirect("compliance:program-control-edit", pk=item.pk)
 
 
 @login_required

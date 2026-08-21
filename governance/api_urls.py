@@ -9,6 +9,7 @@ from governance.api import (
     ContractPerformanceReviewViewSet,
     ContractViewSet,
     FinancialEntryViewSet,
+    GovernanceBodyViewSet,
     GovernanceDecisionViewSet,
     GovernanceObjectiveViewSet,
     GovernanceRiskViewSet,
@@ -16,6 +17,8 @@ from governance.api import (
     IndicatorMeasurementViewSet,
     InstrumentViewSet,
     ITProcessViewSet,
+    NormativeInstrumentViewSet,
+    NormativeRevisionViewSet,
     OrganizationUnitViewSet,
     PerformanceIndicatorViewSet,
     PublicationViewSet,
@@ -41,6 +44,9 @@ router.register("obrigacoes-contratuais", ContractObligationViewSet)
 router.register("fiscalizacoes-contratuais", ContractPerformanceReviewViewSet)
 router.register("governanca/objetivos", GovernanceObjectiveViewSet)
 router.register("governanca/decisoes", GovernanceDecisionViewSet)
+router.register("governanca/instancias", GovernanceBodyViewSet)
+router.register("governanca/normativos", NormativeInstrumentViewSet)
+router.register("governanca/normativos-revisoes", NormativeRevisionViewSet)
 router.register("governanca/riscos", GovernanceRiskViewSet)
 router.register("governanca/indicadores", PerformanceIndicatorViewSet)
 router.register("governanca/medicoes", IndicatorMeasurementViewSet)

@@ -10,22 +10,24 @@ from django.utils import timezone
 
 from compliance.models import (
     BaselineDirectControl,
+    BaselineRequirementSnapshot,
     BaselineRevision,
-    BaselineSource,
     BaselineState,
     ComplianceProgram,
     ControlCadence,
+    ControlResponsibility,
     ControlTest,
     ExceptionStatus,
     ExecutionMode,
-    LocalObligation,
     ProgramControl,
     ProgramStatus,
     RequirementClass,
+    ResponsibilityKind,
     SCFControl,
 )
 from compliance.permissions import can_manage_program
 from core.models import AuditEvent
+from governance.models import NormativeRevision, NormativeRevisionState
 
 
 def _merge_requirement(target: dict, *, classification: str, origin: dict, inherited=False) -> None:
@@ -33,6 +35,52 @@ def _merge_requirement(target: dict, *, classification: str, origin: dict, inher
         target["classification"] = RequirementClass.MCR
     target["origins"].append(origin)
     target["inherited"] = target["inherited"] or inherited
+
+
+@transaction.atomic
+def add_normative_requirement(
+    baseline: BaselineRevision,
+    revision: NormativeRevision,
+    *,
+    classification: str,
+    rationale: str = "",
+) -> BaselineRequirementSnapshot:
+    baseline = BaselineRevision.objects.select_for_update().select_related("program").get(pk=baseline.pk)
+    revision = (
+        NormativeRevision.objects.select_related("instrument")
+        .prefetch_related("controls")
+        .get(pk=revision.pk)
+    )
+    if baseline.state != BaselineState.DRAFT:
+        raise ValidationError("Somente baselines em rascunho aceitam requisitos.")
+    if revision.state != NormativeRevisionState.APPROVED:
+        raise ValidationError("Selecione uma revisão normativa aprovada.")
+    if revision.catalog_release_id != baseline.release_id:
+        raise ValidationError("O normativo deve usar a mesma versão SCF do baseline.")
+    if revision.instrument.unit_id not in {None, baseline.program.unit_id}:
+        raise ValidationError("O normativo está fora do escopo do programa.")
+    controls = list(revision.controls.all())
+    if not controls or any(item.release_id != baseline.release_id for item in controls):
+        raise ValidationError("O normativo não possui mapeamento válido para este baseline.")
+    snapshot = BaselineRequirementSnapshot(
+        baseline=baseline,
+        source_revision=revision,
+        source_type="NORMATIVE",
+        classification=classification,
+        rationale=rationale,
+        title=revision.title,
+        reference=revision.reference,
+        description=revision.summary,
+        url=revision.url,
+        starts_on=revision.effective_from,
+        ends_on=revision.effective_to,
+        content_hash=revision.content_hash,
+    )
+    snapshot.full_clean(exclude=["controls"])
+    snapshot.save()
+    snapshot.controls.set(controls)
+    rebuild_baseline_controls(baseline)
+    return snapshot
 
 
 @transaction.atomic
@@ -85,37 +133,22 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
                 inherited=True,
             )
 
-    sources = baseline.selected_sources.select_related("source").all()
-    for selected in sources:
-        controls = SCFControl.objects.filter(
-            release=baseline.release,
-            reference_mappings__reference__source=selected.source,
-        ).distinct()
-        for control in controls:
-            _merge_requirement(
-                ensure(control),
-                classification=selected.classification,
-                origin={
-                    "type": "SOURCE",
-                    "source_id": str(selected.source_id),
-                    "source": selected.source.name,
-                    "classification": selected.classification,
-                    "rationale": selected.rationale,
-                },
-            )
-
-    for obligation in baseline.local_obligations.prefetch_related("controls"):
-        for control in obligation.controls.all():
+    for requirement in baseline.requirements.prefetch_related("controls"):
+        for control in requirement.controls.all():
             if control.release_id != baseline.release_id:
-                raise ValidationError(f"A obrigação {obligation.reference} aponta para outra versão SCF.")
+                raise ValidationError(f"O requisito {requirement.reference} aponta para outra versão SCF.")
             _merge_requirement(
                 ensure(control),
-                classification=obligation.classification,
+                classification=requirement.classification,
                 origin={
-                    "type": "LOCAL_OBLIGATION",
-                    "obligation_id": str(obligation.pk),
-                    "reference": obligation.reference,
-                    "classification": obligation.classification,
+                    "type": requirement.source_type,
+                    "requirement_id": str(requirement.pk),
+                    "source_revision_id": str(requirement.source_revision_id or ""),
+                    "reference": requirement.reference,
+                    "source": requirement.title,
+                    "classification": requirement.classification,
+                    "rationale": requirement.rationale,
+                    "content_hash": requirement.content_hash,
                 },
             )
 
@@ -137,6 +170,7 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
     retained: list[ProgramControl] = []
     for control_id, data in effective.items():
         item = existing.get(control_id)
+        created = item is None
         if item is None:
             parent_item = data["parent_item"]
             item = ProgramControl(
@@ -159,6 +193,20 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
         item.inherited = data["inherited"]
         item.full_clean(exclude=["services", "processes", "contracts"])
         item.save()
+        if created and data["parent_item"] and item.execution_mode == ExecutionMode.CENTRAL:
+            parent_responsibilities = data["parent_item"].responsibilities.all()
+            item.responsibilities.all().delete()
+            ControlResponsibility.objects.bulk_create(
+                [
+                    ControlResponsibility(
+                        program_control=item,
+                        user_id=assignment.user_id,
+                        responsibility=assignment.responsibility,
+                    )
+                    for assignment in parent_responsibilities
+                ],
+                ignore_conflicts=True,
+            )
         retained.append(item)
     stale = set(existing) - set(effective)
     if stale:
@@ -189,6 +237,10 @@ def _snapshot_hash(items: list[ProgramControl]) -> str:
             "inherited": item.inherited,
             "mode": item.execution_mode,
             "owner": str(item.owner_id or ""),
+            "rasci": sorted(
+                f"{assignment.responsibility}:{assignment.user_id}"
+                for assignment in item.responsibilities.all()
+            ),
             "target": item.target_maturity,
             "cadence": item.cadence,
             "guidance": item.implementation_guidance,
@@ -212,6 +264,24 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     )
     if not can_manage_program(actor, baseline.program):
         raise ValidationError("O usuário não pode ativar baselines neste escopo.")
+    normative_revision_ids = list(
+        baseline.requirements.select_for_update()
+        .filter(source_type="NORMATIVE")
+        .values_list("source_revision_id", flat=True)
+    )
+    normative_states = list(
+        NormativeRevision.objects.select_for_update(of=("self",))
+        .filter(pk__in=[pk for pk in normative_revision_ids if pk is not None])
+        .values_list("state", flat=True)
+    )
+    if (
+        any(pk is None for pk in normative_revision_ids)
+        or len(normative_states) != len(normative_revision_ids)
+        or any(state != NormativeRevisionState.APPROVED for state in normative_states)
+    ):
+        raise ValidationError(
+            "Revise os requisitos normativos: todas as fontes devem permanecer aprovadas."
+        )
     items = rebuild_baseline_controls(baseline)
     if not items:
         raise ValidationError("Selecione ao menos uma fonte, obrigação ou controle.")
@@ -224,6 +294,30 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
             raise ValidationError(f"Defina o responsável do controle {item.control.code}.")
         if not item.owner.is_active:
             raise ValidationError(f"O responsável do controle {item.control.code} está inativo.")
+        responsibilities = list(item.responsibilities.all())
+        responsible_ids = {
+            assignment.user_id
+            for assignment in responsibilities
+            if assignment.responsibility == ResponsibilityKind.RESPONSIBLE
+        }
+        accountable = [
+            assignment
+            for assignment in responsibilities
+            if assignment.responsibility == ResponsibilityKind.ACCOUNTABLE
+        ]
+        if item.owner_id not in responsible_ids:
+            raise ValidationError(
+                f"O responsável operacional do controle {item.control.code} deve possuir papel R."
+            )
+        if len(accountable) != 1:
+            raise ValidationError(f"Defina exatamente um papel A para o controle {item.control.code}.")
+        for assignment in responsibilities:
+            try:
+                assignment.full_clean()
+            except ValidationError as exc:
+                raise ValidationError(
+                    f"Matriz RASCI inválida no controle {item.control.code}: {' '.join(exc.messages)}"
+                ) from exc
         if item.target_maturity is None:
             raise ValidationError(f"Defina a maturidade-alvo do controle {item.control.code}.")
         if item.cadence == ControlCadence.UNSPECIFIED:
@@ -257,7 +351,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     items = list(
         ProgramControl.objects.filter(pk__in=[item.pk for item in items])
         .select_related("control")
-        .prefetch_related("services", "processes", "contracts")
+        .prefetch_related("services", "processes", "contracts", "responsibilities")
     )
     baseline.snapshot_hash = _snapshot_hash(items)
     baseline.save(update_fields=["state", "activated_by", "activated_at", "snapshot_hash", "updated_at"])
@@ -305,18 +399,6 @@ def create_next_baseline(
     )
     warnings: list[str] = []
     if source:
-        release_sources = {item.key: item for item in release.reference_sources.all()}
-        for old in source.selected_sources.select_related("source"):
-            mapped = release_sources.get(old.source.key)
-            if mapped:
-                BaselineSource.objects.create(
-                    baseline=baseline,
-                    source=mapped,
-                    classification=old.classification,
-                    rationale=old.rationale,
-                )
-            else:
-                warnings.append(f"Fonte retirada: {old.source.name}")
         for old in source.direct_controls.select_related("control"):
             mapped = _mapped_control(release, old.control.code)
             if mapped:
@@ -325,16 +407,29 @@ def create_next_baseline(
                 )
             else:
                 warnings.append(f"Controle retirado: {old.control.code}")
-        for old in source.local_obligations.prefetch_related("controls"):
-            copied = LocalObligation.objects.create(
+        for old in source.requirements.select_related("source_revision").prefetch_related("controls"):
+            source_revision = old.source_revision
+            if source_revision and source_revision.state != NormativeRevisionState.APPROVED:
+                warnings.append(f"Normativo {old.reference} não está mais aprovado e deve ser reavaliado.")
+                continue
+            if source_revision and source_revision.catalog_release_id != release.pk:
+                warnings.append(
+                    f"Normativo {old.reference} exige nova revisão mapeada para SCF {release.version}."
+                )
+                continue
+            copied = BaselineRequirementSnapshot.objects.create(
                 baseline=baseline,
+                source_revision=source_revision,
+                source_type=old.source_type,
                 classification=old.classification,
+                rationale=old.rationale,
                 title=old.title,
                 reference=old.reference,
                 description=old.description,
                 url=old.url,
                 starts_on=old.starts_on,
                 ends_on=old.ends_on,
+                content_hash=old.content_hash,
             )
             mapped = []
             for control in old.controls.all():
@@ -342,7 +437,7 @@ def create_next_baseline(
                 if target:
                     mapped.append(target)
                 else:
-                    warnings.append(f"Controle {control.code} retirado da obrigação {old.reference}.")
+                    warnings.append(f"Controle {control.code} retirado do requisito {old.reference}.")
             copied.controls.set(mapped)
     rebuild_baseline_controls(baseline)
     if source:
@@ -358,10 +453,42 @@ def create_next_baseline(
             item.next_due = old.next_due
             item.local_title = old.local_title
             item.implementation_guidance = old.implementation_guidance
+            try:
+                item.full_clean(exclude=["services", "processes", "contracts"])
+            except ValidationError as exc:
+                if "owner" not in getattr(exc, "error_dict", {}):
+                    raise
+                item.owner = None
+                item.full_clean(exclude=["services", "processes", "contracts"])
+                warnings.append(
+                    f"Responsável de {item.control.code} não foi copiado; "
+                    "selecione uma pessoa ativa no escopo."
+                )
             item.save()
             item.services.set(old.services.all())
             item.processes.set(old.processes.all())
             item.contracts.set(old.contracts.all())
+            item.responsibilities.all().delete()
+            copied_responsibilities = []
+            skipped_responsibilities = []
+            for assignment in old.responsibilities.select_related("user"):
+                copied = ControlResponsibility(
+                    program_control=item,
+                    user=assignment.user,
+                    responsibility=assignment.responsibility,
+                )
+                try:
+                    copied.full_clean()
+                except ValidationError:
+                    skipped_responsibilities.append(assignment.get_responsibility_display())
+                else:
+                    copied_responsibilities.append(copied)
+            ControlResponsibility.objects.bulk_create(copied_responsibilities)
+            if skipped_responsibilities:
+                warnings.append(
+                    f"Responsabilidades inválidas de {item.control.code} não foram copiadas: "
+                    f"{', '.join(skipped_responsibilities)}."
+                )
     test_source = source or parent_revision
     if test_source:
         source_tests = {
@@ -397,26 +524,50 @@ def baseline_diff(baseline: BaselineRevision) -> dict:
         if current and current.pk != baseline.pk
         else {}
     )
-    new_sources = {
-        origin.get("source")
-        for item in baseline.controls.all()
-        for origin in item.origins
-        if origin.get("type") == "SOURCE" and origin.get("source")
-    }
-    old_sources = (
-        {
-            origin.get("source")
-            for item in current.controls.all()
-            for origin in item.origins
-            if origin.get("type") == "SOURCE" and origin.get("source")
-        }
-        if current and current.pk != baseline.pk
-        else set()
+    def requirements_by_source(revision: BaselineRevision | None) -> dict[str, tuple[str, tuple]]:
+        if revision is None:
+            return {}
+        requirements = revision.requirements.select_related(
+            "source_revision__instrument"
+        ).prefetch_related("controls")
+        indexed = {}
+        for requirement in requirements:
+            source_key = (
+                f"NORMATIVE:{requirement.source_revision.instrument_id}"
+                if requirement.source_revision_id
+                else f"{requirement.source_type}:{requirement.reference}:{requirement.title}"
+            )
+            indexed[source_key] = (
+                requirement.reference,
+                (
+                    str(requirement.source_revision_id or ""),
+                    requirement.content_hash,
+                    requirement.classification,
+                    requirement.rationale,
+                    requirement.title,
+                    requirement.description,
+                    requirement.url,
+                    requirement.starts_on,
+                    requirement.ends_on,
+                    tuple(sorted(requirement.controls.values_list("code", flat=True))),
+                ),
+            )
+        return indexed
+
+    new_sources = requirements_by_source(baseline)
+    old_sources = requirements_by_source(
+        current if current and current.pk != baseline.pk else None
     )
+    shared_sources = set(new_sources) & set(old_sources)
     return {
         "included": sorted(set(new) - set(old)),
         "removed": sorted(set(old) - set(new)),
         "changed": sorted(code for code in set(old) & set(new) if old[code] != new[code]),
-        "sources_included": sorted(new_sources - old_sources),
-        "sources_removed": sorted(old_sources - new_sources),
+        "sources_included": sorted(new_sources[key][0] for key in set(new_sources) - set(old_sources)),
+        "sources_removed": sorted(old_sources[key][0] for key in set(old_sources) - set(new_sources)),
+        "sources_changed": sorted(
+            new_sources[key][0]
+            for key in shared_sources
+            if new_sources[key][1] != old_sources[key][1]
+        ),
     }

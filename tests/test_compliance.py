@@ -15,8 +15,8 @@ from django.utils import timezone
 from compliance.models import (
     AssessmentState,
     BaselineDirectControl,
+    BaselineRequirementSnapshot,
     BaselineRevision,
-    BaselineSource,
     BaselineState,
     ComplianceFinding,
     ComplianceProgram,
@@ -29,7 +29,6 @@ from compliance.models import (
     ExceptionStatus,
     ExecutionMode,
     FindingStatus,
-    LocalObligation,
     ReferenceSourceKind,
     ReportFormat,
     RequirementClass,
@@ -300,13 +299,24 @@ def test_mcr_precedes_dsr_and_all_origins_are_preserved(catalog_factory, user_fa
     baseline = BaselineRevision.objects.create(
         program=program, release=release, revision=1, created_by=manager
     )
-    BaselineSource.objects.create(baseline=baseline, source=source, classification=RequirementClass.DSR)
-    obligation = LocalObligation.objects.create(
+    selected_source = BaselineRequirementSnapshot.objects.create(
         baseline=baseline,
+        source_type="SCF_SOURCE",
+        classification=RequirementClass.DSR,
+        title=source.name,
+        reference=source.key,
+        description=source.raw_header,
+        content_hash="1" * 64,
+    )
+    selected_source.controls.add(control)
+    obligation = BaselineRequirementSnapshot.objects.create(
+        baseline=baseline,
+        source_type="LOCAL",
         classification=RequirementClass.MCR,
         title="Obrigação",
         reference="Lei 1",
         description="Obrigatória",
+        content_hash="2" * 64,
     )
     obligation.controls.add(control)
     BaselineDirectControl.objects.create(baseline=baseline, control=control, rationale="Escolha")
@@ -314,8 +324,8 @@ def test_mcr_precedes_dsr_and_all_origins_are_preserved(catalog_factory, user_fa
     [item] = rebuild_baseline_controls(baseline)
     assert item.classification == RequirementClass.MCR
     assert {origin["type"] for origin in item.origins} == {
-        "SOURCE",
-        "LOCAL_OBLIGATION",
+        "SCF_SOURCE",
+        "LOCAL",
         "DIRECT",
     }
 
@@ -329,12 +339,14 @@ def test_baseline_activation_validates_configuration_and_becomes_immutable(catal
         program=program, release=release, revision=1, created_by=manager
     )
     BaselineDirectControl.objects.create(baseline=baseline, control=control)
-    obligation = LocalObligation.objects.create(
+    obligation = BaselineRequirementSnapshot.objects.create(
         baseline=baseline,
+        source_type="LOCAL",
         classification=RequirementClass.MCR,
         title="Obrigação",
         reference="Lei",
         description="Teste",
+        content_hash="3" * 64,
     )
     obligation.controls.add(control)
     rebuild_baseline_controls(baseline)
@@ -372,6 +384,44 @@ def test_baseline_activation_validates_configuration_and_becomes_immutable(catal
         item.delete()
     with pytest.raises(ValidationError, match="imutáveis"):
         obligation.controls.clear()
+
+
+@pytest.mark.django_db
+def test_baseline_defaults_rechecks_state_before_bulk_update(
+    client,
+    catalog_factory,
+    user_factory,
+    monkeypatch,
+):
+    release, control, _ = catalog_factory()
+    original_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    replacement_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="DEFAULTS-LOCK", name="Defaults lock")
+    baseline, item = configured_baseline(program, release, control, original_owner)
+
+    class RacingDefaultsForm:
+        def __init__(self, *args, **kwargs):
+            self.cleaned_data = {
+                "owner": replacement_owner,
+                "target_maturity": 5,
+                "execution_mode": ExecutionMode.CENTRAL,
+                "cadence": ControlCadence.ANNUAL,
+            }
+
+        def is_valid(self):
+            BaselineRevision.objects.filter(pk=baseline.pk).update(state=BaselineState.ACTIVE)
+            return True
+
+    monkeypatch.setattr("compliance.views.BaselineDefaultsForm", RacingDefaultsForm)
+    client.force_login(original_owner)
+
+    response = client.post(reverse("compliance:baseline-defaults", args=[baseline.pk]), {})
+
+    assert response.status_code == 403
+    item.refresh_from_db()
+    assert item.owner_id == original_owner.pk
+    assert item.target_maturity == 3
+    assert item.execution_mode == ExecutionMode.LOCAL
 
 
 @pytest.mark.django_db
@@ -532,6 +582,42 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
     assert ComplianceFinding.objects.filter(assessment=assessment).count() == 1
     with pytest.raises(ValidationError, match="imutáveis"):
         assessment.save()
+
+
+@pytest.mark.django_db
+def test_assessment_approval_advances_due_date_after_owner_role_is_removed(
+    catalog_factory,
+    user_factory,
+):
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    auditor = user_factory(role=Role.AUDITOR)
+    program = ComplianceProgram.objects.create(code="OWNER-ROLE", name="Alteração de papel")
+    baseline, item = configured_baseline(program, release, control, executor)
+    activate_baseline(baseline, executor)
+    campaign = start_campaign(
+        program=program,
+        name="Teste após alteração de papel",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=executor,
+        reviewer=auditor,
+    )
+    assessment = campaign.assessments.get()
+    assessment.result = ConformityResult.NOT_APPLICABLE
+    assessment.actual_maturity = 0
+    assessment.justification = "O controle não se aplica neste ciclo."
+    assessment.save()
+    submit_assessment(assessment, executor)
+    RoleAssignment.objects.filter(user=executor).delete()
+
+    approve_assessment(assessment, auditor)
+
+    assessment.refresh_from_db()
+    item.refresh_from_db()
+    assert assessment.state == AssessmentState.APPROVED
+    assert item.next_due is not None
+    assert item.next_due > timezone.localdate()
 
 
 @pytest.mark.django_db

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -17,12 +18,15 @@ from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
     FinancialEntry,
+    GovernanceBody,
     GovernanceDecision,
     GovernanceObjective,
     GovernanceRisk,
     ImportBatch,
     IndicatorMeasurement,
     ITProcess,
+    NormativeInstrument,
+    NormativeRevision,
     PerformanceIndicator,
     Publication,
     PublishedSnapshot,
@@ -341,6 +345,111 @@ class GovernanceDecisionSerializer(ValidatedModelSerializer):
         model = GovernanceDecision
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at", "is_overdue"]
+
+
+class GovernanceBodySerializer(ValidatedModelSerializer):
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        unit = attrs.get("unit", getattr(self.instance, "unit", None))
+        members = attrs.get("members")
+        if members is None:
+            members = self.instance.members.all() if self.instance else []
+        people = list(members)
+        chair = attrs.get("chair", getattr(self.instance, "chair", None))
+        if chair:
+            people.append(chair)
+        scope = Q(role_assignments__unit__isnull=True)
+        if unit:
+            scope |= Q(role_assignments__unit=unit)
+        invalid = [
+            person
+            for person in people
+            if not person.is_active
+            or (
+                not person.is_superuser
+                and not person.__class__.objects.filter(Q(pk=person.pk) & scope).exists()
+            )
+        ]
+        if invalid:
+            raise serializers.ValidationError(
+                {"members": "Presidência e membros devem atuar no escopo da instância."}
+            )
+        return attrs
+
+    class Meta:
+        model = GovernanceBody
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class NormativeInstrumentSerializer(ValidatedModelSerializer):
+    current_title = serializers.CharField(source="current_revision.title", read_only=True)
+    current_status = serializers.CharField(source="current_revision.effective_status", read_only=True)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        unit = attrs.get("unit", getattr(self.instance, "unit", None))
+        owner = attrs.get("owner", getattr(self.instance, "owner", None))
+        scope = Q(role_assignments__unit__isnull=True)
+        if unit:
+            scope |= Q(role_assignments__unit=unit)
+        if (
+            owner
+            and not owner.is_superuser
+            and not owner.__class__.objects.filter(Q(pk=owner.pk) & scope).exists()
+        ):
+            raise serializers.ValidationError({"owner": "O responsável deve atuar no escopo do normativo."})
+        return attrs
+
+    class Meta:
+        model = NormativeInstrument
+        fields = "__all__"
+        read_only_fields = ["id", "slug", "current_revision", "created_at", "updated_at"]
+
+
+class NormativeRevisionSerializer(ValidatedModelSerializer):
+    effective_status = serializers.CharField(read_only=True)
+    review_due = serializers.BooleanField(read_only=True)
+    control_codes = serializers.SlugRelatedField(
+        source="controls", slug_field="code", many=True, read_only=True
+    )
+
+    def validate(self, attrs):
+        release = attrs.get("catalog_release", getattr(self.instance, "catalog_release", None))
+        controls = attrs.get("controls")
+        if controls is None and self.instance is not None:
+            controls = self.instance.controls.all()
+        if release and controls and any(item.release_id != release.pk for item in controls):
+            raise serializers.ValidationError(
+                {"controls": "Todos os controles devem pertencer ao catálogo selecionado."}
+            )
+        return attrs
+
+    class Meta:
+        model = NormativeRevision
+        fields = "__all__"
+        read_only_fields = [
+            "id",
+            "revision",
+            "state",
+            "effective_status",
+            "review_due",
+            "control_codes",
+            "original_name",
+            "mime_type",
+            "size",
+            "source_sha256",
+            "content_hash",
+            "created_by",
+            "submitted_by",
+            "submitted_at",
+            "approved_by",
+            "approved_at",
+            "revoked_by",
+            "revoked_at",
+            "created_at",
+            "updated_at",
+        ]
 
 
 class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedModelSerializer):

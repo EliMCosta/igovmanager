@@ -3,8 +3,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import uuid
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from django.conf import settings
@@ -15,7 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
-from core.models import OrganizationUnit, TimeStampedUUIDModel
+from core.models import OrganizationUnit, RoleAssignment, TimeStampedUUIDModel
 
 
 def default_alert_days() -> list[int]:
@@ -71,7 +73,6 @@ class ReferenceValueKind(models.TextChoices):
     SUPPLIER_CATEGORY = "SUPPLIER_CATEGORY", "Categoria de fornecedor"
     RISK_CATEGORY = "RISK_CATEGORY", "Categoria de risco"
     CHANGE_TYPE = "CHANGE_TYPE", "Tipo de mudança"
-    DECISION_BODY = "DECISION_BODY", "Instância decisória"
     INDICATOR_UNIT = "INDICATOR_UNIT", "Unidade de medida"
     CONTINUITY_STRATEGY = "CONTINUITY_STRATEGY", "Estratégia de continuidade"
     EXERCISE_TYPE = "EXERCISE_TYPE", "Tipo de exercício"
@@ -98,6 +99,7 @@ class ReferenceValue(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
+        self.clean()
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -663,6 +665,84 @@ class GovernanceSettings(models.Model):
         return instance
 
 
+class GovernanceBody(TimeStampedUUIDModel):
+    code = models.CharField(max_length=60)
+    name = models.CharField(max_length=220)
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="governance_bodies",
+    )
+    mandate = models.TextField()
+    chair = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="chaired_governance_bodies",
+    )
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="governance_bodies",
+    )
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["unit__code", "code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["code"],
+                condition=models.Q(unit__isnull=True),
+                name="uniq_global_governance_body_code",
+            ),
+            models.UniqueConstraint(
+                fields=["unit", "code"],
+                condition=models.Q(unit__isnull=False),
+                name="uniq_unit_governance_body_code",
+            ),
+        ]
+
+    def clean(self) -> None:
+        self.code = self.code.strip().upper()
+        if not self._state.adding and self.unit_id is not None:
+            previous_unit_id = type(self).objects.filter(pk=self.pk).values_list("unit_id", flat=True).first()
+            if previous_unit_id != self.unit_id:
+                if self.governance_decisions.exclude(unit_id=self.unit_id).exists():
+                    raise ValidationError(
+                        {"unit": "A unidade não pode mudar enquanto houver decisões de outro escopo."}
+                    )
+                if self.approved_normative_revisions.exclude(
+                    instrument__unit_id=self.unit_id
+                ).exists():
+                    raise ValidationError(
+                        {
+                            "unit": (
+                                "A unidade não pode mudar enquanto houver revisões normativas "
+                                "de outro escopo."
+                            )
+                        }
+                    )
+        if self.chair_id and not self.chair.is_active:
+            raise ValidationError({"chair": "A presidência deve ser atribuída a uma pessoa ativa."})
+        if self.chair_id and not self.chair.is_superuser:
+            scope = models.Q(unit__isnull=True)
+            if self.unit_id:
+                scope |= models.Q(unit_id=self.unit_id)
+            if not RoleAssignment.objects.filter(scope, user=self.chair).exists():
+                raise ValidationError({"chair": "A presidência deve atuar no escopo da instância."})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.code = self.code.strip().upper()
+        self.clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.code} — {self.name}"
+
+
 def _validate_reference(value: ReferenceValue | None, kind: str, field: str) -> None:
     if value is not None and value.kind != kind:
         raise ValidationError({field: f"Selecione um valor do tipo {ReferenceValueKind(kind).label}."})
@@ -733,10 +813,9 @@ class GovernanceDecision(TimeStampedUUIDModel):
     title = models.CharField(max_length=220)
     unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="decisions")
     decision_body = models.ForeignKey(
-        ReferenceValue,
+        GovernanceBody,
         on_delete=models.PROTECT,
         related_name="governance_decisions",
-        limit_choices_to={"kind": ReferenceValueKind.DECISION_BODY},
     )
     decided_on = models.DateField()
     decision = models.TextField()
@@ -765,11 +844,28 @@ class GovernanceDecision(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         self.reference = self.reference.strip().upper()
-        _validate_reference(
-            self.decision_body if self.decision_body_id else None,
-            ReferenceValueKind.DECISION_BODY,
-            "decision_body",
-        )
+        if self.decision_body_id:
+            if not self.decision_body.active:
+                previous_body_id = (
+                    type(self)
+                    .objects.filter(pk=self.pk)
+                    .values_list("decision_body_id", flat=True)
+                    .first()
+                    if not self._state.adding
+                    else None
+                )
+                if previous_body_id != self.decision_body_id:
+                    raise ValidationError(
+                        {"decision_body": "Selecione uma instância decisória ativa."}
+                    )
+            if self.decision_body.unit_id not in {None, self.unit_id}:
+                raise ValidationError(
+                    {
+                        "decision_body": (
+                            "A instância decisória deve ser institucional ou da mesma unidade."
+                        )
+                    }
+                )
         if self.objective_id and self.objective.unit_id != self.unit_id:
             raise ValidationError({"objective": "A decisão e o objetivo devem pertencer à mesma unidade."})
 
@@ -787,6 +883,338 @@ class GovernanceDecision(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return f"{self.reference} — {self.title}"
+
+
+class NormativeKind(models.TextChoices):
+    POLICY = "POLICY", "Política"
+    STANDARD = "STANDARD", "Padrão"
+    PROCEDURE = "PROCEDURE", "Procedimento"
+    GUIDELINE = "GUIDELINE", "Diretriz"
+    LAW = "LAW", "Lei"
+    REGULATION = "REGULATION", "Regulamento"
+    FRAMEWORK = "FRAMEWORK", "Framework"
+    CONTRACTUAL = "CONTRACTUAL", "Obrigação contratual"
+
+
+class NormativeVisibility(models.TextChoices):
+    INTERNAL = "INTERNAL", "Interno"
+    PUBLISHABLE = "PUBLISHABLE", "Publicável"
+
+
+class NormativeRevisionState(models.TextChoices):
+    DRAFT = "DRAFT", "Rascunho"
+    REVIEW = "REVIEW", "Em revisão"
+    APPROVED = "APPROVED", "Aprovado"
+    SUPERSEDED = "SUPERSEDED", "Substituído"
+    REVOKED = "REVOKED", "Revogado"
+
+
+class NormativeSourceKind(models.TextChoices):
+    FILE = "FILE", "Arquivo PDF"
+    LINK = "LINK", "Link oficial"
+
+
+class NormativeInstrument(TimeStampedUUIDModel):
+    code = models.CharField(max_length=80)
+    kind = models.CharField(max_length=16, choices=NormativeKind.choices)
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="normative_instruments",
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_normative_instruments",
+    )
+    slug = models.SlugField(max_length=220, unique=True, blank=True)
+    visibility = models.CharField(
+        max_length=12,
+        choices=NormativeVisibility.choices,
+        default=NormativeVisibility.INTERNAL,
+    )
+    current_revision = models.ForeignKey(
+        "NormativeRevision",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="current_for_instruments",
+    )
+
+    class Meta:
+        ordering = ["unit__code", "code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["code"],
+                condition=models.Q(unit__isnull=True),
+                name="uniq_global_normative_code",
+            ),
+            models.UniqueConstraint(
+                fields=["unit", "code"],
+                condition=models.Q(unit__isnull=False),
+                name="uniq_unit_normative_code",
+            ),
+        ]
+
+    def clean(self) -> None:
+        self.code = self.code.strip().upper()
+        if self.pk:
+            previous_unit_id = (
+                type(self).objects.filter(pk=self.pk).values_list("unit_id", flat=True).first()
+            )
+            if previous_unit_id != self.unit_id and self.revisions.exists():
+                raise ValidationError(
+                    {"unit": "O escopo do normativo não pode mudar após criar uma revisão."}
+                )
+        if self.owner_id:
+            if not self.owner.is_active:
+                raise ValidationError({"owner": "O responsável pelo normativo deve estar ativo."})
+            if not self.owner.is_superuser:
+                scope = models.Q(unit__isnull=True)
+                if self.unit_id:
+                    scope |= models.Q(unit_id=self.unit_id)
+                if not RoleAssignment.objects.filter(scope, user=self.owner).exists():
+                    raise ValidationError({"owner": "O responsável deve atuar no escopo do normativo."})
+        if self.current_revision_id and self.current_revision.instrument_id != self.pk:
+            raise ValidationError({"current_revision": "A revisão atual deve pertencer ao normativo."})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.code = self.code.strip().upper()
+        if not self.slug:
+            base = slugify(self.code)[:180] or "normativo"
+            if self.unit_id:
+                base = f"{base}-{str(self.unit_id)[:8]}"
+            candidate = base
+            suffix = 1
+            while type(self).objects.exclude(pk=self.pk).filter(slug=candidate).exists():
+                suffix += 1
+                candidate = f"{base[: 210 - len(str(suffix))]}-{suffix}"
+            self.slug = candidate
+        self.clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        if self.current_revision_id:
+            return f"{self.code} — {self.current_revision.title}"
+        return self.code
+
+
+def normative_upload_path(instance: NormativeRevision, filename: str) -> str:
+    suffix = Path(filename).suffix.lower()
+    return f"governance/normatives/{instance.instrument_id}/{uuid.uuid4()}{suffix}"
+
+
+class NormativeRevision(TimeStampedUUIDModel):
+    _FROZEN_AFTER_SUBMISSION = (
+        "instrument_id",
+        "revision",
+        "title",
+        "summary",
+        "issuer",
+        "reference",
+        "jurisdiction",
+        "approval_body_id",
+        "published_on",
+        "effective_from",
+        "effective_to",
+        "next_review",
+        "catalog_release_id",
+        "source_kind",
+        "url",
+        "original_name",
+        "mime_type",
+        "size",
+        "source_sha256",
+        "content_hash",
+        "created_by_id",
+        "submitted_by_id",
+        "submitted_at",
+    )
+
+    instrument = models.ForeignKey(
+        NormativeInstrument,
+        on_delete=models.PROTECT,
+        related_name="revisions",
+    )
+    revision = models.PositiveIntegerField()
+    state = models.CharField(
+        max_length=12,
+        choices=NormativeRevisionState.choices,
+        default=NormativeRevisionState.DRAFT,
+    )
+    title = models.CharField(max_length=255)
+    summary = models.TextField()
+    issuer = models.CharField(max_length=255)
+    reference = models.CharField(max_length=180)
+    jurisdiction = models.CharField(max_length=180, blank=True)
+    approval_body = models.ForeignKey(
+        GovernanceBody,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="approved_normative_revisions",
+    )
+    published_on = models.DateField(null=True, blank=True)
+    effective_from = models.DateField(null=True, blank=True)
+    effective_to = models.DateField(null=True, blank=True)
+    next_review = models.DateField(null=True, blank=True)
+    catalog_release = models.ForeignKey(
+        "compliance.SCFCatalogRelease",
+        on_delete=models.PROTECT,
+        related_name="normative_revisions",
+    )
+    controls = models.ManyToManyField(
+        "compliance.SCFControl",
+        related_name="normative_revisions",
+    )
+    source_kind = models.CharField(max_length=8, choices=NormativeSourceKind.choices)
+    url = models.URLField(blank=True)
+    file = models.FileField(upload_to=normative_upload_path, max_length=500, blank=True)
+    original_name = models.CharField(max_length=255, blank=True)
+    mime_type = models.CharField(max_length=120, blank=True)
+    size = models.PositiveBigIntegerField(default=0)
+    source_sha256 = models.CharField(max_length=64, blank=True)
+    content_hash = models.CharField(max_length=64, blank=True, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_normative_revisions",
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="submitted_normative_revisions",
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="approved_normative_revisions",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="revoked_normative_revisions",
+    )
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["instrument", "-revision"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["instrument", "revision"],
+                name="uniq_normative_instrument_revision",
+            ),
+            models.UniqueConstraint(
+                fields=["instrument"],
+                condition=models.Q(state=NormativeRevisionState.DRAFT),
+                name="uniq_normative_instrument_draft",
+            ),
+            models.UniqueConstraint(
+                fields=["instrument"],
+                condition=models.Q(state=NormativeRevisionState.APPROVED),
+                name="uniq_normative_instrument_approved",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["state", "next_review"], name="normative_review_idx"),
+            models.Index(fields=["state", "effective_to"], name="normative_expiry_idx"),
+        ]
+
+    def clean(self) -> None:
+        if self.source_kind == NormativeSourceKind.FILE:
+            if not self.file:
+                raise ValidationError({"file": "Selecione o arquivo PDF."})
+            if self.url:
+                raise ValidationError({"url": "Uma revisão em arquivo não pode possuir link."})
+        elif self.source_kind == NormativeSourceKind.LINK:
+            if not self.url:
+                raise ValidationError({"url": "Informe o link oficial."})
+            if self.file:
+                raise ValidationError({"file": "Uma revisão em link não pode possuir arquivo."})
+        if self.effective_from and self.effective_to and self.effective_to < self.effective_from:
+            raise ValidationError({"effective_to": "O término da vigência não pode anteceder o início."})
+        if self.next_review and self.effective_from and self.next_review < self.effective_from:
+            raise ValidationError({"next_review": "A revisão não pode anteceder o início da vigência."})
+        if self.approval_body_id and not self.approval_body.active:
+            raise ValidationError({"approval_body": "Selecione uma instância aprovadora ativa."})
+        if self.approval_body_id and self.approval_body.unit_id not in {
+            None,
+            self.instrument.unit_id,
+        }:
+            raise ValidationError(
+                {"approval_body": "A instância aprovadora deve ser institucional ou da mesma unidade."}
+            )
+
+    @property
+    def effective_status(self) -> str:
+        if self.state == NormativeRevisionState.REVOKED:
+            return "REVOKED"
+        if (
+            self.state == NormativeRevisionState.APPROVED
+            and self.effective_to
+            and self.effective_to < timezone.localdate()
+        ):
+            return "EXPIRED"
+        return self.state
+
+    @property
+    def review_due(self) -> bool:
+        return bool(
+            self.state == NormativeRevisionState.APPROVED
+            and self.next_review
+            and self.next_review <= timezone.localdate()
+        )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self._state.adding:
+            if self.state != NormativeRevisionState.DRAFT:
+                raise ValidationError("Uma revisão normativa deve ser criada como rascunho.")
+        else:
+            previous = type(self).objects.get(pk=self.pk)
+            allowed_transitions = {
+                NormativeRevisionState.DRAFT: {
+                    NormativeRevisionState.DRAFT,
+                    NormativeRevisionState.REVIEW,
+                },
+                NormativeRevisionState.REVIEW: {
+                    NormativeRevisionState.REVIEW,
+                    NormativeRevisionState.APPROVED,
+                },
+            }
+            if self.state not in allowed_transitions.get(previous.state, set()):
+                if previous.state == NormativeRevisionState.REVIEW:
+                    raise ValidationError("Revisões normativas submetidas são imutáveis.")
+                raise ValidationError("Revisões normativas aprovadas são imutáveis.")
+            if previous.state == NormativeRevisionState.REVIEW:
+                changed = any(
+                    getattr(previous, field) != getattr(self, field)
+                    for field in self._FROZEN_AFTER_SUBMISSION
+                )
+                if previous.file.name != self.file.name:
+                    changed = True
+                if changed:
+                    raise ValidationError("Revisões normativas submetidas são imutáveis.")
+        self.clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        state = type(self).objects.values_list("state", flat=True).get(pk=self.pk)
+        if state != NormativeRevisionState.DRAFT:
+            raise ValidationError("Somente revisões normativas em rascunho podem ser excluídas.")
+        return super().delete(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.instrument.code} · revisão {self.revision} — {self.title}"
 
 
 class RiskResponse(models.TextChoices):
@@ -1773,6 +2201,7 @@ class PublicationResource(models.TextChoices):
     SUPPLIER = "SUPPLIER", "Fornecedor"
     CONTRACT = "CONTRACT", "Contrato"
     PAGE = "PAGE", "Página institucional"
+    NORMATIVE = "NORMATIVE", "Normativo"
 
 
 class Publication(TimeStampedUUIDModel):
@@ -1817,6 +2246,7 @@ class Publication(TimeStampedUUIDModel):
             PublicationResource.SUPPLIER: "public:supplier-detail",
             PublicationResource.CONTRACT: "public:contract-detail",
             PublicationResource.PAGE: "public:page-detail",
+            PublicationResource.NORMATIVE: "public:normative-detail",
         }
         return reverse(names[self.resource_type], kwargs={"slug": self.slug})
 

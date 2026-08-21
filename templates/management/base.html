@@ -33,11 +33,23 @@
         <span class="nav-section">Governança</span>
         <a {% nav_attrs 'governance-dashboard' %} href="{% url 'management:governance-dashboard' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#governance"></use></svg>
-          <span>Painel de governança</span>
+          <span>Visão da governança</span>
         </a>
-        <a {% nav_attrs 'objective-list' 'objective-create' 'objective-detail' 'objective-edit' 'decision-list' 'decision-create' 'decision-edit' %} href="{% url 'management:objective-list' %}">
+        <a {% nav_attrs 'objective-list' 'objective-create' 'objective-detail' 'objective-edit' %} href="{% url 'management:objective-list' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg>
-          <span>Objetivos e decisões</span>
+          <span>Estratégia e objetivos</span>
+        </a>
+        <a {% nav_attrs 'decision-list' 'decision-create' 'decision-detail' 'decision-edit' %} href="{% url 'management:decision-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#decision"></use></svg>
+          <span>Decisões e supervisão</span>
+        </a>
+        <a {% nav_attrs 'organization' 'governance-profile-edit' 'governance-body-create' 'governance-body-edit' %} href="{% url 'management:organization' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg>
+          <span>Organização</span>
+        </a>
+        <a {% nav_attrs 'normative-list' 'normative-create' 'normative-detail' 'normative-edit' 'normative-revision-create' 'normative-revision-edit' 'normative-revision-submit' 'normative-revision-approve' 'normative-revision-revoke' 'normative-revision-download' %} href="{% url 'management:normative-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#normative"></use></svg>
+          <span>Normativos e regulamentos</span>
         </a>
 
         <span class="nav-section">Gestão</span>

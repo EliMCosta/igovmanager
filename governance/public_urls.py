@@ -15,6 +15,13 @@ urlpatterns = [
     path("contratos/", public_views.contracts, name="contracts"),
     path("contratos-publicados.csv", public_views.contracts_csv, name="contracts-csv"),
     path("contratos/<slug:slug>/", public_views.contract_detail, name="contract-detail"),
+    path("normativos/", public_views.normatives, name="normatives"),
+    path("normativos/<slug:slug>/", public_views.normative_detail, name="normative-detail"),
+    path(
+        "normativos/<slug:slug>/download/",
+        public_views.normative_download,
+        name="normative-download",
+    ),
     path("indicadores/", public_views.indicators, name="indicators"),
     path("governanca/<slug:slug>/", public_views.page_detail, name="page-detail"),
 ]

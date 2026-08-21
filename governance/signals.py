@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from django.dispatch import receiver
 
+from core.models import RoleAssignment
 from governance.models import (
     SERVICE_NODE_KIND,
     ChangeAssessment,
@@ -11,9 +14,12 @@ from governance.models import (
     Contract,
     ContractInstrument,
     ContractPerformanceReview,
+    GovernanceBody,
     ITProcess,
     MeasurementState,
     NodeKind,
+    NormativeRevision,
+    NormativeRevisionState,
     Service,
     Supplier,
     TopologyEdge,
@@ -116,3 +122,31 @@ def protect_approved_review_measurements(
 ) -> None:
     if action.startswith("pre_") and instance.state == MeasurementState.APPROVED:
         raise ValidationError("As medições de uma fiscalização aprovada são imutáveis.")
+
+
+@receiver(m2m_changed, sender=NormativeRevision.controls.through)
+def protect_normative_control_mapping(sender, instance: NormativeRevision, action: str, **kwargs) -> None:
+    if action not in {"pre_add", "pre_remove", "pre_clear"}:
+        return
+    state = NormativeRevision.objects.values_list("state", flat=True).get(pk=instance.pk)
+    if state != NormativeRevisionState.DRAFT:
+        raise ValidationError("O mapeamento SCF de uma revisão submetida é imutável.")
+
+
+@receiver(m2m_changed, sender=GovernanceBody.members.through)
+def validate_governance_body_members(
+    sender, instance: GovernanceBody, action: str, reverse: bool, pk_set, **kwargs
+) -> None:
+    if action != "pre_add" or reverse or not pk_set:
+        return
+    scope = Q(unit__isnull=True)
+    if instance.unit_id:
+        scope |= Q(unit_id=instance.unit_id)
+    scoped_user_ids = RoleAssignment.objects.filter(scope).values("user_id")
+    invalid = (
+        get_user_model()
+        .objects.filter(pk__in=pk_set)
+        .exclude(Q(is_active=True) & (Q(is_superuser=True) | Q(pk__in=scoped_user_ids)))
+    )
+    if invalid.exists():
+        raise ValidationError("Todos os membros devem estar ativos e atuar no escopo da instância.")

@@ -2,18 +2,18 @@ from rest_framework.routers import DefaultRouter
 
 from compliance.api import (
     AssessmentViewSet,
-    BaselineSourceViewSet,
+    BaselineRequirementViewSet,
     BaselineViewSet,
     CampaignViewSet,
     CatalogImportViewSet,
     CatalogReleaseViewSet,
+    ControlResponsibilityViewSet,
     ControlViewSet,
     DirectControlViewSet,
     DomainViewSet,
     EvidenceViewSet,
     ExceptionViewSet,
     FindingViewSet,
-    ObligationViewSet,
     ProgramControlViewSet,
     ProgramViewSet,
     ReferenceSourceViewSet,
@@ -29,10 +29,10 @@ router.register("controles", ControlViewSet, basename="compliance-control")
 router.register("fontes", ReferenceSourceViewSet, basename="compliance-source")
 router.register("programas", ProgramViewSet, basename="compliance-program")
 router.register("baselines", BaselineViewSet, basename="compliance-baseline")
-router.register("fontes-baseline", BaselineSourceViewSet, basename="compliance-baseline-source")
+router.register("requisitos-baseline", BaselineRequirementViewSet, basename="compliance-requirement")
 router.register("controles-diretos", DirectControlViewSet, basename="compliance-direct-control")
-router.register("obrigacoes", ObligationViewSet, basename="compliance-obligation")
 router.register("controles-programa", ProgramControlViewSet, basename="compliance-program-control")
+router.register("responsabilidades", ControlResponsibilityViewSet, basename="compliance-responsibility")
 router.register("testes", TestViewSet, basename="compliance-test")
 router.register("campanhas", CampaignViewSet, basename="compliance-campaign")
 router.register("avaliacoes", AssessmentViewSet, basename="compliance-assessment")

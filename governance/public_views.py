@@ -7,11 +7,18 @@ from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.db.models import Max
-from django.http import Http404, HttpRequest, HttpResponse
-from django.shortcuts import render
-from django.utils.http import http_date
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, render
+from django.utils.http import content_disposition_header, http_date
 
-from governance.models import PublicationResource, PublishedSnapshot
+from governance.models import (
+    NormativeInstrument,
+    NormativeRevision,
+    NormativeRevisionState,
+    NormativeVisibility,
+    PublicationResource,
+    PublishedSnapshot,
+)
 from governance.services.publication import published_snapshots
 
 
@@ -112,6 +119,30 @@ def contracts(request: HttpRequest) -> HttpResponse:
     return resource_list(request, PublicationResource.CONTRACT, "Contratos")
 
 
+def _public_normative_snapshots():
+    public_ids = NormativeInstrument.objects.filter(visibility=NormativeVisibility.PUBLISHABLE).values("id")
+    return published_snapshots(PublicationResource.NORMATIVE).filter(publication__resource_id__in=public_ids)
+
+
+def normatives(request: HttpRequest) -> HttpResponse:
+    snapshots = _public_normative_snapshots()
+    query = request.GET.get("q", "").strip().lower()
+    if query:
+        snapshots = [
+            item
+            for item in snapshots
+            if query in item.publication.title.lower() or query in str(item.payload).lower()
+        ]
+    return _cache_response(
+        request,
+        render(
+            request,
+            "public/normative_list.html",
+            {"snapshots": snapshots, "query": query},
+        ),
+    )
+
+
 def contracts_csv(request: HttpRequest) -> HttpResponse:
     snapshots = list(published_snapshots(PublicationResource.CONTRACT))
     output = io.StringIO()
@@ -203,6 +234,44 @@ def supplier_detail(request: HttpRequest, slug: str) -> HttpResponse:
 
 def contract_detail(request: HttpRequest, slug: str) -> HttpResponse:
     return resource_detail(request, PublicationResource.CONTRACT, slug)
+
+
+def normative_detail(request: HttpRequest, slug: str) -> HttpResponse:
+    snapshot = _public_normative_snapshots().filter(publication__slug=slug).first()
+    if not snapshot:
+        raise Http404
+    if request.headers.get("If-None-Match") == f'"{snapshot.checksum}"':
+        return HttpResponse(status=304)
+    return _cache_response(
+        request,
+        render(request, "public/normative_detail.html", {"snapshot": snapshot}),
+        snapshot.checksum,
+    )
+
+
+def normative_download(request: HttpRequest, slug: str) -> HttpResponse:
+    snapshot = _public_normative_snapshots().filter(publication__slug=slug).first()
+    if not snapshot or not snapshot.payload.get("has_file"):
+        raise Http404
+    revision = get_object_or_404(
+        NormativeRevision.objects.select_related("instrument"),
+        pk=snapshot.payload.get("revision_id"),
+        instrument_id=snapshot.publication.resource_id,
+        source_sha256=snapshot.payload.get("source_sha256"),
+    )
+    if (
+        revision.state == NormativeRevisionState.REVOKED
+        or revision.instrument.visibility != NormativeVisibility.PUBLISHABLE
+        or not revision.file
+    ):
+        raise Http404
+    response = FileResponse(revision.file.open("rb"), content_type="application/pdf")
+    response["Content-Disposition"] = content_disposition_header(
+        True, revision.original_name or f"{revision.instrument.code}.pdf"
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "public, max-age=300"
+    return response
 
 
 def page_detail(request: HttpRequest, slug: str) -> HttpResponse:

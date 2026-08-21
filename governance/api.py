@@ -3,13 +3,17 @@ from __future__ import annotations
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.db.models import Q
+from django.db.models.deletion import ProtectedError
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils.http import content_disposition_header
 from rest_framework import decorators, permissions, response, serializers, status, viewsets
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 
 from core.models import AssignmentSource, BackgroundJob, OrganizationUnit, Role, RoleAssignment
-from core.permissions import has_role, scope_queryset
+from core.permissions import globally_scoped, has_role, permitted_unit_ids, scope_queryset
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
@@ -22,6 +26,7 @@ from governance.models import (
     ContractPerformanceReview,
     EvaluationState,
     FinancialEntry,
+    GovernanceBody,
     GovernanceDecision,
     GovernanceObjective,
     GovernanceRisk,
@@ -31,6 +36,9 @@ from governance.models import (
     InstitutionalPage,
     ITProcess,
     MeasurementState,
+    NormativeInstrument,
+    NormativeRevision,
+    NormativeRevisionState,
     PerformanceIndicator,
     Publication,
     ReferenceValue,
@@ -50,12 +58,15 @@ from governance.serializers import (
     ContractPerformanceReviewSerializer,
     ContractSerializer,
     FinancialEntrySerializer,
+    GovernanceBodySerializer,
     GovernanceDecisionSerializer,
     GovernanceObjectiveSerializer,
     GovernanceRiskSerializer,
     ImportBatchSerializer,
     IndicatorMeasurementSerializer,
     ITProcessSerializer,
+    NormativeInstrumentSerializer,
+    NormativeRevisionSerializer,
     OrganizationUnitSerializer,
     PerformanceIndicatorSerializer,
     PublicationSerializer,
@@ -70,6 +81,12 @@ from governance.serializers import (
 )
 from governance.services.contracts import scoped_suppliers
 from governance.services.imports import create_import_upload
+from governance.services.normatives import (
+    approve_revision,
+    inspect_normative_pdf,
+    revoke_revision,
+    submit_revision,
+)
 from governance.services.oversight import (
     approve_continuity_plan,
     approve_contract_review,
@@ -116,11 +133,11 @@ class ScopedModelViewSet(viewsets.ModelViewSet):
 
     def _validated_unit_id(self, serializer):
         field_name = self.unit_field.removesuffix("_id").split("__")[0]
-        value = serializer.validated_data.get(field_name)
-        if value is not None:
-            return str(value.pk)
+        if field_name in serializer.validated_data:
+            value = serializer.validated_data[field_name]
+            return str(value.pk) if value is not None else ""
         if serializer.instance is not None:
-            return str(getattr(serializer.instance, f"{field_name}_id", ""))
+            return str(getattr(serializer.instance, f"{field_name}_id", "") or "")
         return ""
 
     def _check_write_scope(self, serializer):
@@ -319,6 +336,274 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
     queryset = GovernanceDecision.objects.select_related("unit", "owner", "decision_body", "objective")
     serializer_class = GovernanceDecisionSerializer
     write_roles = (Role.GOVERNANCE_MANAGER,)
+
+
+def _scoped_governance_queryset(queryset, user):
+    roles = [
+        Role.ADMIN,
+        Role.GOVERNANCE_MANAGER,
+        Role.AUDITOR,
+        Role.VIEWER,
+        Role.EDITOR,
+        Role.PUBLISHER,
+    ]
+    if globally_scoped(user, roles):
+        return queryset
+    unit_ids = permitted_unit_ids(user, roles)
+    return queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids))
+
+
+def _scoped_normative_queryset(queryset, user):
+    scoped = _scoped_governance_queryset(queryset, user)
+    return queryset.filter(Q(pk__in=scoped.values("pk")) | Q(owner=user)).distinct()
+
+
+class GovernanceBodyViewSet(ScopedModelViewSet):
+    queryset = GovernanceBody.objects.select_related("unit", "chair").prefetch_related("members")
+    serializer_class = GovernanceBodySerializer
+    write_roles = (Role.GOVERNANCE_MANAGER,)
+
+    def get_queryset(self):
+        queryset = self.queryset.all()
+        if self.request.method in permissions.SAFE_METHODS:
+            return _scoped_governance_queryset(queryset, self.request.user)
+        return super().get_queryset()
+
+    def perform_destroy(self, instance):
+        try:
+            instance.delete()
+        except ProtectedError as exc:
+            raise serializers.ValidationError(
+                "Instâncias vinculadas a decisões ou revisões normativas não podem ser excluídas."
+            ) from exc
+
+
+class NormativeInstrumentViewSet(ScopedModelViewSet):
+    queryset = NormativeInstrument.objects.select_related("unit", "owner", "current_revision")
+    serializer_class = NormativeInstrumentSerializer
+    write_roles = (Role.GOVERNANCE_MANAGER,)
+
+    def get_queryset(self):
+        queryset = self.queryset.all()
+        if self.request.method in permissions.SAFE_METHODS:
+            return _scoped_normative_queryset(queryset, self.request.user)
+        return super().get_queryset()
+
+    def perform_destroy(self, instance):
+        if instance.revisions.exists():
+            raise PermissionDenied("Normativos com histórico não podem ser excluídos.")
+        super().perform_destroy(instance)
+
+
+class NormativeRevisionViewSet(viewsets.ModelViewSet):
+    queryset = NormativeRevision.objects.select_related(
+        "instrument__unit",
+        "instrument__owner",
+        "catalog_release",
+        "approval_body",
+        "created_by",
+        "submitted_by",
+        "approved_by",
+    ).prefetch_related("controls")
+    serializer_class = NormativeRevisionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        instruments = _scoped_normative_queryset(
+            NormativeInstrument.objects.all(), self.request.user
+        )
+        return self.queryset.filter(instrument__in=instruments)
+
+    def _ensure_manageable(self, instrument):
+        unit_id = "" if instrument.unit_id is None else str(instrument.unit_id)
+        if not has_role(
+            self.request.user,
+            Role.ADMIN,
+            Role.GOVERNANCE_MANAGER,
+            unit_id=unit_id,
+        ):
+            raise PermissionDenied("A revisão normativa está fora do seu escopo.")
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        instrument = data.pop("instrument")
+        controls = data.pop("controls", [])
+        upload = data.pop("file", None)
+        url = data.pop("url", "")
+        source_kind = data.pop("source_kind")
+        self._ensure_manageable(instrument)
+        with transaction.atomic():
+            instrument = NormativeInstrument.objects.select_for_update().get(pk=instrument.pk)
+            if instrument.revisions.filter(state=NormativeRevisionState.DRAFT).exists():
+                raise serializers.ValidationError("O normativo já possui uma revisão em rascunho.")
+            revision = NormativeRevision(
+                instrument=instrument,
+                revision=(
+                    instrument.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0
+                )
+                + 1,
+                created_by=request.user,
+                **data,
+            )
+            if source_kind == "FILE" and upload and not url:
+                try:
+                    name, size, mime, digest = inspect_normative_pdf(upload)
+                except DjangoValidationError as exc:
+                    raise serializers.ValidationError(exc.messages) from exc
+                revision.source_kind = "FILE"
+                revision.file = upload
+                revision.original_name = name
+                revision.size = size
+                revision.mime_type = mime
+                revision.source_sha256 = digest
+            elif source_kind == "LINK" and url and not upload:
+                import hashlib
+
+                revision.source_kind = "LINK"
+                revision.url = url
+                revision.mime_type = "text/uri-list"
+                revision.source_sha256 = hashlib.sha256(url.encode()).hexdigest()
+            else:
+                raise serializers.ValidationError(
+                    "Informe exatamente uma fonte coerente com o tipo: PDF ou link oficial."
+                )
+            try:
+                revision.full_clean(exclude=["content_hash", "controls"])
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError(
+                    exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+                ) from exc
+            revision.save()
+            revision.controls.set(controls)
+        return response.Response(
+            self.get_serializer(revision).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            revision = (
+                NormativeRevision.objects.select_for_update()
+                .select_related("instrument")
+                .get(pk=serializer.instance.pk)
+            )
+            serializer.instance = revision
+            self._ensure_manageable(revision.instrument)
+            if revision.state != NormativeRevisionState.DRAFT:
+                raise serializers.ValidationError("Somente rascunhos podem ser alterados.")
+            data = dict(serializer.validated_data)
+            instrument = data.pop("instrument", revision.instrument)
+            if instrument.pk != revision.instrument_id:
+                raise serializers.ValidationError(
+                    {"instrument": "Uma revisão não pode ser movida para outro normativo."}
+                )
+            controls = data.pop("controls", None)
+            upload = data.pop("file", None)
+            source_kind = data.pop("source_kind", revision.source_kind)
+            url = data.pop("url", revision.url if source_kind == "LINK" else "")
+            previous_file = revision.file.name if revision.file else ""
+            previous_storage = revision.file.storage if previous_file else None
+            for field, value in data.items():
+                setattr(revision, field, value)
+            revision.source_kind = source_kind
+            if source_kind == "FILE":
+                if url:
+                    raise serializers.ValidationError(
+                        "Uma revisão em arquivo não pode possuir link oficial."
+                    )
+                if upload:
+                    try:
+                        name, size, mime, digest = inspect_normative_pdf(upload)
+                    except DjangoValidationError as exc:
+                        raise serializers.ValidationError(exc.messages) from exc
+                    revision.file = upload
+                    revision.original_name = name
+                    revision.size = size
+                    revision.mime_type = mime
+                    revision.source_sha256 = digest
+                if not revision.file:
+                    raise serializers.ValidationError("Envie o arquivo PDF.")
+                revision.url = ""
+            elif source_kind == "LINK":
+                if upload or not url:
+                    raise serializers.ValidationError("Informe somente o link oficial.")
+                import hashlib
+
+                revision.file = ""
+                revision.url = url
+                revision.original_name = ""
+                revision.size = 0
+                revision.mime_type = "text/uri-list"
+                revision.source_sha256 = hashlib.sha256(url.encode()).hexdigest()
+            else:
+                raise serializers.ValidationError("Tipo de fonte inválido.")
+            revision.content_hash = ""
+            try:
+                revision.full_clean(exclude=["content_hash", "controls"])
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError(
+                    exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+                ) from exc
+            revision.save()
+            if controls is not None:
+                revision.controls.set(controls)
+            if previous_file and revision.file.name != previous_file:
+                transaction.on_commit(lambda: previous_storage.delete(previous_file))
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            revision = (
+                NormativeRevision.objects.select_for_update()
+                .select_related("instrument")
+                .get(pk=instance.pk)
+            )
+            self._ensure_manageable(revision.instrument)
+            if revision.state != NormativeRevisionState.DRAFT:
+                raise serializers.ValidationError("Somente rascunhos podem ser excluídos.")
+            file_name = revision.file.name if revision.file else ""
+            storage = revision.file.storage if file_name else None
+            revision.delete()
+            if file_name:
+                transaction.on_commit(lambda: storage.delete(file_name))
+
+    @decorators.action(detail=True, methods=["post"])
+    def submeter(self, request, pk=None):
+        try:
+            item = submit_revision(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def aprovar(self, request, pk=None):
+        try:
+            item = approve_revision(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def revogar(self, request, pk=None):
+        try:
+            item = revoke_revision(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        item = self.get_object()
+        if not item.file:
+            raise serializers.ValidationError("A revisão utiliza um link oficial.")
+        response_file = FileResponse(item.file.open("rb"), content_type="application/pdf")
+        response_file["Content-Disposition"] = content_disposition_header(
+            True, item.original_name or f"{item.instrument.code}.pdf"
+        )
+        response_file["X-Content-Type-Options"] = "nosniff"
+        return response_file
 
 
 class GovernanceRiskViewSet(ScopedModelViewSet):
@@ -770,6 +1055,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
             "SUPPLIER": Supplier,
             "CONTRACT": Contract,
             "PAGE": InstitutionalPage,
+            "NORMATIVE": NormativeInstrument,
         }
         model = models.get(resource_type)
         if not model:

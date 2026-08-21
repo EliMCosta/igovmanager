@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Q
@@ -15,12 +17,17 @@ from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
     FinancialEntry,
+    GovernanceBody,
     GovernanceDecision,
     GovernanceObjective,
     GovernanceRisk,
+    GovernanceSettings,
     IndicatorMeasurement,
     InstitutionalPage,
     ITProcess,
+    NormativeInstrument,
+    NormativeRevision,
+    NormativeSourceKind,
     PerformanceIndicator,
     Publication,
     ReferenceValue,
@@ -32,6 +39,16 @@ from governance.models import (
 )
 from governance.services.topology import process_services, set_process_services
 from integrations.models import GLPIConnection
+
+
+def _user_acts_in_unit(user, unit) -> bool:
+    if user.is_superuser:
+        return True
+    scope = Q(unit__isnull=True)
+    if unit is not None:
+        scope |= Q(unit=unit)
+    return RoleAssignment.objects.filter(scope, user=user).exists()
+
 
 FIELD_LABELS = {
     "achieved_rpo_hours": "RPO alcançado (horas)",
@@ -105,6 +122,7 @@ FIELD_LABELS = {
     "likelihood": "Probabilidade (1–5)",
     "measurements": "Medições aprovadas",
     "name": "Nome",
+    "mandate": "Mandato e autoridade",
     "navigation_order": "Ordem de navegação",
     "next_review": "Próxima revisão",
     "notes": "Observações",
@@ -117,6 +135,14 @@ FIELD_LABELS = {
     "outcome": "Resultado",
     "outputs": "Saídas",
     "owner": "Responsável",
+    "approval_body": "Instância aprovadora",
+    "catalog_release": "Versão do catálogo SCF",
+    "effective_from": "Início da vigência",
+    "effective_to": "Término da vigência",
+    "issuer": "Emissor",
+    "jurisdiction": "Jurisdição",
+    "source_kind": "Fonte oficial",
+    "visibility": "Visibilidade",
     "parent": "Unidade superior",
     "payment_process": "Processo de pagamento",
     "penalty_terms": "Penalidades",
@@ -196,6 +222,7 @@ FIELD_LABELS = {
 }
 
 FIELD_DESCRIPTIONS = {
+    "approval_body": "Selecione a instância de governança que aprova esta revisão normativa.",
     "achieved_rpo_hours": "Informe a perda máxima de dados observada no exercício, em horas.",
     "achieved_rto_hours": "Informe o tempo necessário para restabelecer o serviço no exercício, em horas.",
     "action_due": "Informe a data-limite para concluir as ações corretivas ou de melhoria.",
@@ -210,6 +237,8 @@ FIELD_DESCRIPTIONS = {
     "availability_target": "Informe o percentual de disponibilidade divulgado para o serviço.",
     "base_url": "Informe o endereço-base da instalação do GLPI, incluindo http ou https.",
     "body": "Escreva o conteúdo completo que será exibido na página institucional.",
+    "catalog_release": "Selecione a versão do SCF usada para mapear os controles desta revisão.",
+    "chair": "Selecione a pessoa que preside a instância de governança.",
     "business_capability": "Selecione a capacidade de negócio apoiada pelo serviço.",
     "calculation_method": "Explique como o valor do indicador deve ser calculado.",
     "category": "Selecione a categoria que classifica este registro.",
@@ -223,6 +252,7 @@ FIELD_DESCRIPTIONS = {
     "compliance_score": "Avalie o cumprimento de normas e obrigações contratuais, de 1 a 5.",
     "contract": "Selecione o contrato relacionado a este registro.",
     "contracts": "Selecione os contratos relacionados ao risco.",
+    "controls": "Selecione os controles SCF atendidos ou referenciados por este normativo.",
     "corrective_actions": "Descreva as ações necessárias para corrigir os achados do exercício.",
     "criticality": "Selecione o impacto da indisponibilidade do serviço para a organização.",
     "decided_on": "Informe a data em que a decisão foi tomada.",
@@ -235,6 +265,8 @@ FIELD_DESCRIPTIONS = {
     "direction": "Indique se valores maiores ou menores representam melhor desempenho.",
     "document_url": "Informe o endereço do documento completo do plano de continuidade.",
     "due_date": "Informe a data-limite para concluir ou atender este item.",
+    "effective_from": "Informe a data a partir da qual a revisão produz efeitos.",
+    "effective_to": "Informe o término da vigência, quando houver.",
     "email": "Informe o endereço institucional de e-mail.",
     "enabled": "Indique se a integração deve executar sincronizações.",
     "end_date": "Informe a data final da vigência ou do período.",
@@ -256,7 +288,10 @@ FIELD_DESCRIPTIONS = {
     "implementation_notes": "Registre o resultado da mudança e as conclusões da revisão pós-implementação.",
     "inputs": "Descreva as informações, eventos ou recursos necessários para iniciar o processo.",
     "instrument_type": "Selecione se o instrumento é o contrato original, um aditivo ou um apostilamento.",
+    "institutional_description": "Descreva a missão e o contexto institucional da organização.",
     "is_active": "Indique se a pessoa pode ser selecionada nos demais cadastros.",
+    "issuer": "Informe a organização, autoridade ou unidade que emitiu o instrumento.",
+    "jurisdiction": "Informe o território, setor ou âmbito em que o instrumento se aplica.",
     "kind": "Selecione a lista configurável à qual este valor pertence.",
     "label": "Informe o texto que será apresentado nas opções de seleção.",
     "last_name": "Informe o sobrenome da pessoa.",
@@ -266,6 +301,8 @@ FIELD_DESCRIPTIONS = {
     "lifecycle": "Selecione a etapa atual do ciclo de vida do serviço.",
     "likelihood": "Avalie a probabilidade de falha ou impacto da mudança, de 1 a 5.",
     "measurements": "Selecione as medições aprovadas que fundamentam a fiscalização.",
+    "mandate": "Descreva a finalidade, a autoridade e as atribuições da instância de governança.",
+    "members": "Selecione os membros ativos que compõem a instância de governança.",
     "name": "Informe o nome que identifica este registro.",
     "navigation_order": "Informe a posição da página no menu; números menores aparecem primeiro.",
     "next_review": "Informe a data programada para a próxima revisão.",
@@ -275,6 +312,7 @@ FIELD_DESCRIPTIONS = {
     "oauth_username": "Informe o usuário técnico usado na autenticação OAuth.",
     "object": "Descreva o objeto, a finalidade e o escopo principal do contrato.",
     "objective": "Selecione o objetivo de governança relacionado a este registro.",
+    "organization_name": "Informe o nome oficial da organização.",
     "occurred_on": "Informe a data em que o evento ocorreu.",
     "outcome": "Selecione o resultado obtido no exercício de continuidade.",
     "outputs": "Descreva os resultados, entregas ou registros produzidos pelo processo.",
@@ -293,6 +331,7 @@ FIELD_DESCRIPTIONS = {
     "process_reference": "Informe o número do processo administrativo relacionado ao lançamento.",
     "processes": "Selecione os processos de TI relacionados a este registro.",
     "procurement_process": "Informe o número do processo administrativo da contratação.",
+    "published_on": "Informe a data de publicação oficial da revisão.",
     "progress_percent": "Informe o percentual já alcançado do objetivo, de 0 a 100.",
     "purpose": "Explique o resultado e o valor que o processo deve produzir.",
     "quality_score": "Avalie a qualidade das entregas do fornecedor, de 1 a 5.",
@@ -325,6 +364,7 @@ FIELD_DESCRIPTIONS = {
     "slug": "Informe o trecho curto e único que fará parte do endereço da página.",
     "sort_order": "Informe a ordem de exibição; números menores aparecem primeiro.",
     "source": "Selecione o item que será a origem desta relação de topologia.",
+    "source_kind": "Escolha uma única fonte oficial: arquivo PDF ou endereço eletrônico.",
     "source_reference": "Informe a fonte usada para comprovar ou calcular a medição.",
     "start_date": "Informe a data inicial da vigência ou do período.",
     "status": "Selecione a situação atual deste registro.",
@@ -345,12 +385,14 @@ FIELD_DESCRIPTIONS = {
     "treatment_plan": "Descreva as ações, os responsáveis e os prazos para tratar o risco.",
     "unit": "Selecione a unidade organizacional responsável por este registro.",
     "unit_of_measure": "Selecione a unidade usada para expressar os valores do indicador.",
+    "url": "Informe o endereço completo da fonte oficial quando a revisão utilizar um link.",
     "user": "Selecione a pessoa à qual o vínculo ou papel será atribuído.",
     "user_token": "Informe o token do usuário fornecido pelo GLPI 10.",
     "username": "Informe o identificador institucional usado para acesso ou integração com o LDAP.",
     "value": "Informe o valor financeiro definido pelo instrumento contratual.",
     "verify_tls": "Indique se o certificado HTTPS do GLPI deve ser validado.",
     "version": "Selecione a versão instalada do GLPI.",
+    "visibility": "Defina se o normativo é interno ou elegível à publicação editorial.",
     "warning_value": "Informe o valor que sinaliza a faixa de atenção antes do descumprimento da meta.",
     "webhook_secret": "Informe o segredo compartilhado usado para validar chamadas do webhook.",
     "weight": "Informe a participação percentual do indicador no IMR.",
@@ -647,6 +689,136 @@ class GovernanceDecisionForm(StyledModelForm):
             "decision": forms.Textarea(attrs={"rows": 4}),
             "rationale": forms.Textarea(attrs={"rows": 4}),
         }
+
+
+class GovernanceProfileForm(StyledModelForm):
+    class Meta:
+        model = GovernanceSettings
+        fields = ["organization_name", "institutional_description"]
+        labels = {
+            "organization_name": "Nome da organização",
+            "institutional_description": "Descrição institucional",
+        }
+        widgets = {"institutional_description": forms.Textarea(attrs={"rows": 5})}
+
+
+class GovernanceBodyForm(StyledModelForm):
+    class Meta:
+        model = GovernanceBody
+        fields = ["code", "name", "unit", "mandate", "chair", "members", "active"]
+        widgets = {"mandate": forms.Textarea(attrs={"rows": 5})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        users = (
+            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
+        )
+        self.fields["chair"].queryset = users
+        self.fields["members"].queryset = users
+
+    def clean(self):
+        data = super().clean()
+        unit = data.get("unit")
+        people = list(data.get("members") or [])
+        if data.get("chair"):
+            people.append(data["chair"])
+        if any(not _user_acts_in_unit(person, unit) for person in people):
+            self.add_error(
+                "members",
+                "Presidência e membros devem possuir atuação global ou no escopo da instância.",
+            )
+        return data
+
+
+class NormativeInstrumentForm(StyledModelForm):
+    class Meta:
+        model = NormativeInstrument
+        fields = ["code", "kind", "unit", "owner", "visibility"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["owner"].queryset = (
+            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
+        )
+
+    def clean(self):
+        data = super().clean()
+        if data.get("owner") and not _user_acts_in_unit(data["owner"], data.get("unit")):
+            self.add_error("owner", "O responsável deve atuar no escopo do normativo.")
+        return data
+
+
+class NormativeRevisionForm(StyledModelForm):
+    field_descriptions = {
+        "file": "Selecione um PDF sem conteúdo ativo, com no máximo 20 MiB.",
+    }
+
+    class Meta:
+        model = NormativeRevision
+        fields = [
+            "title",
+            "summary",
+            "issuer",
+            "reference",
+            "jurisdiction",
+            "approval_body",
+            "published_on",
+            "effective_from",
+            "effective_to",
+            "next_review",
+            "catalog_release",
+            "controls",
+            "source_kind",
+            "url",
+            "file",
+        ]
+        widgets = {
+            "summary": forms.Textarea(attrs={"rows": 5}),
+            "published_on": forms.DateInput(attrs={"type": "date"}),
+            "effective_from": forms.DateInput(attrs={"type": "date"}),
+            "effective_to": forms.DateInput(attrs={"type": "date"}),
+            "next_review": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from compliance.models import SCFControl
+
+        release_id = (
+            self.data.get(self.add_prefix("catalog_release"))
+            if self.is_bound
+            else self.instance.catalog_release_id or self.initial.get("catalog_release")
+        )
+        release_id = getattr(release_id, "pk", release_id)
+        if release_id:
+            try:
+                release_id = UUID(str(release_id))
+            except (TypeError, ValueError):
+                release_id = None
+        self.fields["controls"].queryset = (
+            SCFControl.objects.filter(release_id=release_id, deprecated=False)
+            if release_id
+            else SCFControl.objects.none()
+        )
+
+    def clean(self):
+        data = super().clean()
+        source_kind = data.get("source_kind")
+        upload = data.get("file")
+        url = data.get("url")
+        if source_kind == NormativeSourceKind.LINK:
+            if self.files.get(self.add_prefix("file")):
+                self.add_error("file", "Uma revisão em link não pode possuir arquivo.")
+            data["file"] = False
+        if source_kind == NormativeSourceKind.FILE and not upload and not self.instance.file:
+            self.add_error("file", "Selecione o arquivo PDF.")
+        if source_kind == NormativeSourceKind.LINK and not url:
+            self.add_error("url", "Informe o link oficial.")
+        release = data.get("catalog_release")
+        controls = data.get("controls")
+        if release and controls and controls.exclude(release=release).exists():
+            self.add_error("controls", "Todos os controles devem pertencer ao catálogo selecionado.")
+        return data
 
 
 class GovernanceRiskForm(StyledModelForm):

@@ -16,8 +16,8 @@ from compliance.models import (
     AssessmentCampaign,
     AssessmentState,
     BaselineDirectControl,
+    BaselineRequirementSnapshot,
     BaselineRevision,
-    BaselineSource,
     BaselineState,
     CatalogImportStatus,
     ComplianceFinding,
@@ -25,10 +25,10 @@ from compliance.models import (
     ComplianceReport,
     ControlAssessment,
     ControlException,
+    ControlResponsibility,
     ControlTest,
     EvidenceArtifact,
     FindingStatus,
-    LocalObligation,
     ProgramControl,
     SCFCatalogImport,
     SCFCatalogRelease,
@@ -50,12 +50,13 @@ from compliance.permissions import (
 )
 from compliance.serializers import (
     AssessmentSerializer,
+    BaselineRequirementSerializer,
     BaselineSerializer,
-    BaselineSourceSerializer,
     CampaignSerializer,
     CatalogImportSerializer,
     CatalogReleaseSerializer,
     CatalogUploadSerializer,
+    ControlResponsibilitySerializer,
     ControlSerializer,
     ControlTestSerializer,
     DirectControlSerializer,
@@ -64,7 +65,6 @@ from compliance.serializers import (
     ExceptionSerializer,
     FindingSerializer,
     FindingTransitionSerializer,
-    LocalObligationSerializer,
     ProgramControlSerializer,
     ProgramSerializer,
     ReferenceSourceSerializer,
@@ -76,6 +76,7 @@ from compliance.services.catalog import create_catalog_import
 from compliance.services.evidence import create_evidence, delete_evidence
 from compliance.services.programs import (
     activate_baseline,
+    add_normative_requirement,
     baseline_diff,
     create_next_baseline,
     rebuild_baseline_controls,
@@ -173,7 +174,8 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             raise PermissionDenied
         item = serializer.instance
         for field, value in serializer.validated_data.items():
-            setattr(item, field, value)
+            if field not in {"services", "processes", "contracts"}:
+                setattr(item, field, value)
         try:
             item.full_clean()
         except DjangoValidationError as exc:
@@ -252,18 +254,13 @@ class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
         baseline = self._baseline(serializer.validated_data)
         self._ensure_draft(baseline)
         with transaction.atomic():
-            values = {key: value for key, value in serializer.validated_data.items() if key != "controls"}
+            values = dict(serializer.validated_data)
             instance = serializer.Meta.model(**values)
             try:
-                instance.full_clean(exclude=["controls"] if isinstance(instance, LocalObligation) else None)
+                instance.full_clean()
             except DjangoValidationError as exc:
                 _translate_validation(exc)
             serializer.save()
-            if isinstance(serializer.instance, LocalObligation):
-                if serializer.instance.controls.exclude(release=baseline.release).exists():
-                    raise ValidationError(
-                        {"controls": "Todos os controles devem pertencer à versão do baseline."}
-                    )
             rebuild_baseline_controls(baseline)
 
     def perform_update(self, serializer):
@@ -274,11 +271,6 @@ class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             raise ValidationError({"baseline": "Um componente não pode ser movido entre baselines."})
         with transaction.atomic():
             serializer.save()
-            if isinstance(serializer.instance, LocalObligation):
-                if serializer.instance.controls.exclude(release=baseline.release).exists():
-                    raise ValidationError(
-                        {"controls": "Todos os controles devem pertencer à versão do baseline."}
-                    )
             rebuild_baseline_controls(baseline)
 
     def perform_destroy(self, instance):
@@ -289,14 +281,52 @@ class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             rebuild_baseline_controls(baseline)
 
 
-class BaselineSourceViewSet(DraftRelatedViewSet):
-    queryset = BaselineSource.objects.all()
-    serializer_class = BaselineSourceSerializer
+class BaselineRequirementViewSet(
+    ComplianceViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = BaselineRequirementSnapshot.objects.all()
+    serializer_class = BaselineRequirementSerializer
 
     def get_queryset(self):
-        return BaselineSource.objects.filter(
+        return BaselineRequirementSnapshot.objects.filter(
             baseline__program__in=scoped_programs(self.request.user)
-        ).select_related("baseline__program", "source")
+        ).select_related("baseline__program", "source_revision")
+
+    def perform_create(self, serializer):
+        data = serializer.validated_data
+        baseline = data["baseline"]
+        if not can_manage_program(self.request.user, baseline.program):
+            raise PermissionDenied
+        try:
+            self.instance = add_normative_requirement(
+                baseline,
+                data["source_revision"],
+                classification=data["classification"],
+                rationale=data.get("rationale", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        return Response(self.get_serializer(self.instance).data, status=status.HTTP_201_CREATED)
+
+    def perform_destroy(self, instance):
+        if not can_manage_program(self.request.user, instance.baseline.program):
+            raise PermissionDenied
+        if instance.baseline.state != BaselineState.DRAFT:
+            raise ValidationError("O baseline ativo é imutável.")
+        baseline = instance.baseline
+        with transaction.atomic():
+            instance.delete()
+            rebuild_baseline_controls(baseline)
 
 
 class DirectControlViewSet(DraftRelatedViewSet):
@@ -307,16 +337,6 @@ class DirectControlViewSet(DraftRelatedViewSet):
         return BaselineDirectControl.objects.filter(
             baseline__program__in=scoped_programs(self.request.user)
         ).select_related("baseline__program", "control")
-
-
-class ObligationViewSet(DraftRelatedViewSet):
-    queryset = LocalObligation.objects.all()
-    serializer_class = LocalObligationSerializer
-
-    def get_queryset(self):
-        return LocalObligation.objects.filter(
-            baseline__program__in=scoped_programs(self.request.user)
-        ).select_related("baseline__program")
 
 
 class ProgramControlViewSet(
@@ -330,9 +350,11 @@ class ProgramControlViewSet(
     serializer_class = ProgramControlSerializer
 
     def get_queryset(self):
-        return ProgramControl.objects.filter(
-            baseline__program__in=scoped_programs(self.request.user)
-        ).select_related("baseline__program", "control", "owner")
+        return (
+            ProgramControl.objects.filter(baseline__program__in=scoped_programs(self.request.user))
+            .select_related("baseline__program", "control", "owner")
+            .prefetch_related("responsibilities__user")
+        )
 
     def perform_update(self, serializer):
         item = self.get_object()
@@ -340,7 +362,60 @@ class ProgramControlViewSet(
             raise PermissionDenied
         if item.baseline.state != BaselineState.DRAFT:
             raise ValidationError("O baseline ativo é imutável.")
+        for field, value in serializer.validated_data.items():
+            if field not in {"services", "processes", "contracts"}:
+                setattr(item, field, value)
+        try:
+            item.full_clean(exclude=["services", "processes", "contracts"])
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
         serializer.save()
+
+
+class ControlResponsibilityViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
+    queryset = ControlResponsibility.objects.all()
+    serializer_class = ControlResponsibilitySerializer
+
+    def get_queryset(self):
+        return ControlResponsibility.objects.filter(
+            program_control__baseline__program__in=scoped_programs(self.request.user)
+        ).select_related("program_control__baseline__program", "user")
+
+    def _ensure_manageable(self, program_control):
+        if not can_manage_program(self.request.user, program_control.baseline.program):
+            raise PermissionDenied
+        if program_control.baseline.state != BaselineState.DRAFT:
+            raise ValidationError("A matriz RASCI de um baseline ativo é imutável.")
+
+    def perform_create(self, serializer):
+        control = serializer.validated_data["program_control"]
+        self._ensure_manageable(control)
+        item = ControlResponsibility(**serializer.validated_data)
+        try:
+            item.full_clean()
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        serializer.save()
+
+    def perform_update(self, serializer):
+        item = self.get_object()
+        self._ensure_manageable(item.program_control)
+        target = serializer.validated_data.get("program_control", item.program_control)
+        if target.pk != item.program_control_id:
+            raise ValidationError({"program_control": "A atribuição não pode mudar de controle."})
+        for field, value in serializer.validated_data.items():
+            setattr(item, field, value)
+        try:
+            item.full_clean()
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._ensure_manageable(instance.program_control)
+        if instance.responsibility == "R" and instance.user_id == instance.program_control.owner_id:
+            raise ValidationError("O responsável operacional deve permanecer com o papel R.")
+        instance.delete()
 
 
 class TestViewSet(

@@ -9,17 +9,17 @@ from compliance.models import (
     AssessmentCampaign,
     BaselineDirectControl,
     BaselineRevision,
-    BaselineSource,
     ComplianceFinding,
     ComplianceProgram,
     ComplianceReport,
     ControlAssessment,
     ControlException,
+    ControlResponsibility,
     ControlTest,
     EvidenceArtifact,
-    LocalObligation,
     ProgramControl,
     ReportFormat,
+    RequirementClass,
     SCFCatalogRelease,
     SCFDomain,
     SCFReferenceSource,
@@ -27,7 +27,22 @@ from compliance.models import (
 )
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
 from core.models import OrganizationUnit, Role
-from governance.models import GovernanceRisk
+from governance.models import GovernanceRisk, NormativeRevision, NormativeRevisionState
+
+
+def _active_users_for_program(program):
+    unit_id = program.unit_id
+    return (
+        get_user_model()
+        .objects.filter(is_active=True)
+        .filter(
+            Q(is_superuser=True)
+            | Q(role_assignments__unit__isnull=True)
+            | Q(role_assignments__unit_id=unit_id)
+        )
+        .distinct()
+        .order_by("first_name", "last_name", "username")
+    )
 
 
 class ComplianceStyledForm(forms.ModelForm):
@@ -159,16 +174,32 @@ class BaselineCreateForm(forms.Form):
         return data
 
 
-class BaselineSourceForm(ComplianceStyledForm):
-    class Meta:
-        model = BaselineSource
-        fields = ["source", "classification", "rationale"]
+class BaselineRequirementForm(forms.Form):
+    source_revision = forms.ModelChoiceField(
+        label="Normativo aprovado",
+        queryset=NormativeRevision.objects.none(),
+    )
+    classification = forms.ChoiceField(label="Classe", choices=RequirementClass.choices)
+    rationale = forms.CharField(
+        label="Justificativa",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        required=False,
+    )
 
     def __init__(self, *args, baseline=None, **kwargs):
         super().__init__(*args, **kwargs)
         if baseline:
-            self.instance.baseline = baseline
-            self.fields["source"].queryset = baseline.release.reference_sources.all()
+            self.fields["source_revision"].queryset = (
+                NormativeRevision.objects.filter(
+                    state=NormativeRevisionState.APPROVED,
+                    catalog_release=baseline.release,
+                )
+                .filter(Q(instrument__unit=None) | Q(instrument__unit=baseline.program.unit))
+                .select_related("instrument")
+            )
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "form-select")
+        self.fields["rationale"].widget.attrs["class"] = "form-control"
 
 
 class DirectControlForm(ComplianceStyledForm):
@@ -183,29 +214,16 @@ class DirectControlForm(ComplianceStyledForm):
             self.fields["control"].queryset = baseline.release.controls.filter(deprecated=False)
 
 
-class LocalObligationForm(ComplianceStyledForm):
+class ControlResponsibilityForm(ComplianceStyledForm):
     class Meta:
-        model = LocalObligation
-        fields = [
-            "classification",
-            "title",
-            "reference",
-            "description",
-            "url",
-            "starts_on",
-            "ends_on",
-            "controls",
-        ]
-        widgets = {
-            "starts_on": forms.DateInput(attrs={"type": "date"}),
-            "ends_on": forms.DateInput(attrs={"type": "date"}),
-        }
+        model = ControlResponsibility
+        fields = ["user", "responsibility"]
 
-    def __init__(self, *args, baseline=None, **kwargs):
+    def __init__(self, *args, program_control=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if baseline:
-            self.instance.baseline = baseline
-            self.fields["controls"].queryset = baseline.release.controls.filter(deprecated=False)
+        self.program_control = program_control
+        self.instance.program_control = program_control
+        self.fields["user"].queryset = _active_users_for_program(program_control.baseline.program)
 
 
 class ProgramControlForm(ComplianceStyledForm):
@@ -228,6 +246,7 @@ class ProgramControlForm(ComplianceStyledForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         unit_id = self.instance.baseline.program.unit_id
+        self.fields["owner"].queryset = _active_users_for_program(self.instance.baseline.program)
         if unit_id:
             self.fields["services"].queryset = self.fields["services"].queryset.filter(unit_id=unit_id)
             self.fields["processes"].queryset = self.fields["processes"].queryset.filter(unit_id=unit_id)
@@ -248,8 +267,10 @@ class BaselineDefaultsForm(forms.Form):
         choices=[("", "Manter cadência importada")] + list(ProgramControl._meta.get_field("cadence").choices),
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, baseline=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if baseline:
+            self.fields["owner"].queryset = _active_users_for_program(baseline.program)
         for field in self.fields.values():
             field.widget.attrs["class"] = "form-select"
 

@@ -7,12 +7,12 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from core.models import OrganizationUnit, TimeStampedUUIDModel
-from governance.models import Contract, GovernanceRisk, ITProcess, Service
+from core.models import OrganizationUnit, RoleAssignment, TimeStampedUUIDModel
+from governance.models import Contract, GovernanceRisk, ITProcess, NormativeRevision, Service
 
 
 class CatalogImportStatus(models.TextChoices):
@@ -400,39 +400,57 @@ class DraftBaselineComponent:
         return super().delete(*args, **kwargs)
 
 
-class BaselineSource(DraftBaselineComponent, TimeStampedUUIDModel):
-    baseline = models.ForeignKey(BaselineRevision, on_delete=models.CASCADE, related_name="selected_sources")
-    source = models.ForeignKey(SCFReferenceSource, on_delete=models.PROTECT, related_name="baseline_uses")
+class BaselineRequirementSource(models.TextChoices):
+    SCF_SOURCE = "SCF_SOURCE", "Fonte SCF migrada"
+    LOCAL = "LOCAL", "Obrigação local migrada"
+    NORMATIVE = "NORMATIVE", "Normativo aprovado"
+
+
+class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
+    baseline = models.ForeignKey(BaselineRevision, on_delete=models.CASCADE, related_name="requirements")
+    source_revision = models.ForeignKey(
+        NormativeRevision,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="baseline_snapshots",
+    )
+    source_type = models.CharField(max_length=12, choices=BaselineRequirementSource.choices)
     classification = models.CharField(max_length=3, choices=RequirementClass.choices)
     rationale = models.TextField(blank=True)
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["baseline", "source"], name="uniq_baseline_reference_source")
-        ]
-
-    def clean(self) -> None:
-        if self.baseline_id and self.source_id and self.baseline.release_id != self.source.release_id:
-            raise ValidationError({"source": "A fonte deve pertencer à versão SCF do baseline."})
-
-
-class LocalObligation(DraftBaselineComponent, TimeStampedUUIDModel):
-    baseline = models.ForeignKey(BaselineRevision, on_delete=models.CASCADE, related_name="local_obligations")
-    classification = models.CharField(max_length=3, choices=RequirementClass.choices)
     title = models.CharField(max_length=240)
     reference = models.CharField(max_length=180)
     description = models.TextField()
     url = models.URLField(blank=True)
     starts_on = models.DateField(null=True, blank=True)
     ends_on = models.DateField(null=True, blank=True)
-    controls = models.ManyToManyField(SCFControl, related_name="local_obligations")
+    content_hash = models.CharField(max_length=64)
+    controls = models.ManyToManyField(SCFControl, related_name="baseline_requirement_snapshots")
 
     class Meta:
         ordering = ["reference", "title"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["baseline", "source_revision"],
+                condition=Q(source_revision__isnull=False),
+                name="uniq_baseline_normative_revision",
+            )
+        ]
 
     def clean(self) -> None:
         if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
             raise ValidationError({"ends_on": "A vigência final deve ser posterior à inicial."})
+        if self.source_type == BaselineRequirementSource.NORMATIVE and not self.source_revision_id:
+            raise ValidationError({"source_revision": "Selecione a revisão normativa aprovada."})
+        if self.source_revision_id:
+            if self.source_revision.state != "APPROVED":
+                raise ValidationError({"source_revision": "Selecione uma revisão normativa aprovada."})
+            if self.source_revision.instrument.unit_id not in {None, self.baseline.program.unit_id}:
+                raise ValidationError({"source_revision": "O normativo está fora do escopo do programa."})
+            if self.source_revision.catalog_release_id != self.baseline.release_id:
+                raise ValidationError(
+                    {"source_revision": "O normativo deve usar a mesma versão SCF do baseline."}
+                )
 
 
 class BaselineDirectControl(DraftBaselineComponent, TimeStampedUUIDModel):
@@ -497,12 +515,30 @@ class ProgramControl(TimeStampedUUIDModel):
     def clean(self) -> None:
         if self.baseline_id and self.control_id and self.baseline.release_id != self.control.release_id:
             raise ValidationError({"control": "O controle deve pertencer à versão SCF do baseline."})
+        if self.owner_id:
+            if not self.owner.is_active:
+                raise ValidationError({"owner": "O responsável operacional deve estar ativo."})
+            unit_id = self.baseline.program.unit_id
+            if (
+                not self.owner.is_superuser
+                and not RoleAssignment.objects.filter(user=self.owner)
+                .filter(Q(unit__isnull=True) | Q(unit_id=unit_id))
+                .exists()
+            ):
+                raise ValidationError({"owner": "O responsável operacional não atua no escopo do programa."})
 
     def __str__(self) -> str:
         return f"{self.baseline.program.code}: {self.control.code}"
 
+    @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
-        baseline_state = BaselineRevision.objects.values_list("state", flat=True).get(pk=self.baseline_id)
+        baseline_state = (
+            BaselineRevision.objects.select_for_update()
+            .values_list("state", flat=True)
+            .get(pk=self.baseline_id)
+        )
+        if baseline_state == BaselineState.DRAFT:
+            self.clean()
         if self._state.adding and baseline_state != BaselineState.DRAFT:
             raise ValidationError("Controles não podem ser adicionados a um baseline ativo.")
         if self.pk and baseline_state != BaselineState.DRAFT:
@@ -522,11 +558,135 @@ class ProgramControl(TimeStampedUUIDModel):
             if any(getattr(previous, field) != getattr(self, field) for field in immutable_fields):
                 raise ValidationError("A configuração de um baseline ativo é imutável.")
         super().save(*args, **kwargs)
+        if baseline_state == BaselineState.DRAFT and self.owner_id:
+            ControlResponsibility.objects.get_or_create(
+                program_control=self,
+                user_id=self.owner_id,
+                responsibility=ResponsibilityKind.RESPONSIBLE,
+            )
+            if not self.responsibilities.filter(responsibility=ResponsibilityKind.ACCOUNTABLE).exists():
+                ControlResponsibility.objects.create(
+                    program_control=self,
+                    user_id=self.owner_id,
+                    responsibility=ResponsibilityKind.ACCOUNTABLE,
+                )
 
+    @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
-        state = BaselineRevision.objects.values_list("state", flat=True).get(pk=self.baseline_id)
+        state = (
+            BaselineRevision.objects.select_for_update()
+            .values_list("state", flat=True)
+            .get(pk=self.baseline_id)
+        )
         if state != BaselineState.DRAFT:
             raise ValidationError("Controles de um baseline ativo não podem ser excluídos.")
+        return super().delete(*args, **kwargs)
+
+
+class ResponsibilityKind(models.TextChoices):
+    RESPONSIBLE = "R", "Responsável"
+    ACCOUNTABLE = "A", "Prestador de contas"
+    SUPPORTIVE = "S", "Apoio"
+    CONSULTED = "C", "Consultado"
+    INFORMED = "I", "Informado"
+
+
+class ControlResponsibility(TimeStampedUUIDModel):
+    program_control = models.ForeignKey(
+        ProgramControl,
+        on_delete=models.CASCADE,
+        related_name="responsibilities",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="control_responsibilities",
+    )
+    responsibility = models.CharField(max_length=1, choices=ResponsibilityKind.choices)
+
+    class Meta:
+        ordering = ["program_control__control__code", "responsibility", "user__username"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["program_control", "user", "responsibility"],
+                name="uniq_control_user_responsibility",
+            ),
+            models.UniqueConstraint(
+                fields=["program_control"],
+                condition=Q(responsibility="A"),
+                name="uniq_control_accountable",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["program_control", "responsibility"],
+                name="control_responsibility_idx",
+            )
+        ]
+
+    def clean(self) -> None:
+        if not self.program_control_id or not self.user_id:
+            return
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).values("user_id", "responsibility").first()
+            if (
+                previous
+                and previous["user_id"] == self.program_control.owner_id
+                and previous["responsibility"] == ResponsibilityKind.RESPONSIBLE
+                and (
+                    self.user_id != self.program_control.owner_id
+                    or self.responsibility != ResponsibilityKind.RESPONSIBLE
+                )
+            ):
+                raise ValidationError("O responsável operacional deve permanecer com o papel R.")
+        if not self.user.is_active:
+            raise ValidationError({"user": "A responsabilidade deve ser atribuída a uma pessoa ativa."})
+        unit_id = self.program_control.baseline.program.unit_id
+        if (
+            not self.user.is_superuser
+            and not RoleAssignment.objects.filter(user=self.user)
+            .filter(Q(unit__isnull=True) | Q(unit_id=unit_id))
+            .exists()
+        ):
+            raise ValidationError({"user": "A pessoa selecionada não possui atuação no escopo do programa."})
+        if (
+            self.responsibility == ResponsibilityKind.ACCOUNTABLE
+            and type(self)
+            .objects.filter(
+                program_control=self.program_control,
+                responsibility=ResponsibilityKind.ACCOUNTABLE,
+            )
+            .exclude(pk=self.pk)
+            .exists()
+        ):
+            raise ValidationError({"responsibility": "Cada controle deve possuir exatamente um papel A."})
+
+    @transaction.atomic
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        state = (
+            BaselineRevision.objects.select_for_update()
+            .values_list("state", flat=True)
+            .get(pk=self.program_control.baseline_id)
+        )
+        if state != BaselineState.DRAFT:
+            raise ValidationError("A matriz RASCI de um baseline ativo é imutável.")
+        self.clean()
+        super().save(*args, **kwargs)
+
+    @transaction.atomic
+    def delete(self, *args: Any, **kwargs: Any):
+        state = (
+            BaselineRevision.objects.select_for_update()
+            .values_list("state", flat=True)
+            .get(pk=self.program_control.baseline_id)
+        )
+        if state != BaselineState.DRAFT:
+            raise ValidationError("A matriz RASCI de um baseline ativo é imutável.")
+        if (
+            self.user_id == self.program_control.owner_id
+            and self.responsibility == ResponsibilityKind.RESPONSIBLE
+        ):
+            raise ValidationError("O responsável operacional deve permanecer com o papel R.")
         return super().delete(*args, **kwargs)
 
 

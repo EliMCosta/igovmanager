@@ -6,16 +6,16 @@ from rest_framework import serializers
 from compliance.models import (
     AssessmentCampaign,
     BaselineDirectControl,
+    BaselineRequirementSnapshot,
     BaselineRevision,
-    BaselineSource,
     ComplianceFinding,
     ComplianceProgram,
     ComplianceReport,
     ControlAssessment,
     ControlException,
+    ControlResponsibility,
     ControlTest,
     EvidenceArtifact,
-    LocalObligation,
     ProgramControl,
     SCFCatalogImport,
     SCFCatalogRelease,
@@ -24,6 +24,7 @@ from compliance.models import (
     SCFReferenceSource,
     TestExecution,
 )
+from governance.models import NormativeRevision
 
 
 class CatalogReleaseSerializer(serializers.ModelSerializer):
@@ -157,38 +158,75 @@ class BaselineSerializer(serializers.ModelSerializer):
         ]
 
 
-class BaselineSourceSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = BaselineSource
-        fields = ["id", "baseline", "source", "classification", "rationale"]
-
-
 class DirectControlSerializer(serializers.ModelSerializer):
     class Meta:
         model = BaselineDirectControl
         fields = ["id", "baseline", "control", "rationale"]
 
 
-class LocalObligationSerializer(serializers.ModelSerializer):
+class BaselineRequirementSerializer(serializers.ModelSerializer):
+    source_revision = serializers.PrimaryKeyRelatedField(
+        queryset=NormativeRevision.objects.all(),
+        required=True,
+        allow_null=False,
+    )
+    source_title = serializers.CharField(source="source_revision.title", read_only=True)
+
     class Meta:
-        model = LocalObligation
+        model = BaselineRequirementSnapshot
         fields = [
             "id",
             "baseline",
+            "source_revision",
+            "source_title",
+            "source_type",
             "classification",
+            "rationale",
             "title",
             "reference",
             "description",
             "url",
             "starts_on",
             "ends_on",
+            "content_hash",
             "controls",
         ]
+        read_only_fields = [
+            "source_type",
+            "title",
+            "reference",
+            "description",
+            "url",
+            "starts_on",
+            "ends_on",
+            "content_hash",
+            "controls",
+        ]
+
+
+class ControlResponsibilitySerializer(serializers.ModelSerializer):
+    user_display = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ControlResponsibility
+        fields = [
+            "id",
+            "program_control",
+            "user",
+            "user_display",
+            "responsibility",
+            "created_at",
+        ]
+        read_only_fields = ["id", "user_display", "created_at"]
+
+    def get_user_display(self, obj) -> str:
+        return obj.user.get_full_name() or obj.user.username
 
 
 class ProgramControlSerializer(serializers.ModelSerializer):
     control_code = serializers.CharField(source="control.code", read_only=True)
     control_title = serializers.CharField(source="control.title", read_only=True)
+    rasci = ControlResponsibilitySerializer(source="responsibilities", many=True, read_only=True)
 
     class Meta:
         model = ProgramControl
@@ -203,6 +241,7 @@ class ProgramControlSerializer(serializers.ModelSerializer):
             "inherited",
             "execution_mode",
             "owner",
+            "rasci",
             "target_maturity",
             "cadence",
             "next_due",

@@ -9,11 +9,12 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Prefetch, Q
-from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
+from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
 from core.models import (
@@ -38,13 +39,17 @@ from governance.forms import (
     ContractPerformanceReviewForm,
     FinancialEntryForm,
     GLPIConnectionForm,
+    GovernanceBodyForm,
     GovernanceDecisionForm,
     GovernanceObjectiveForm,
+    GovernanceProfileForm,
     GovernanceRiskForm,
     ImportUploadForm,
     IndicatorMeasurementForm,
     InstitutionalPageForm,
     ITProcessForm,
+    NormativeInstrumentForm,
+    NormativeRevisionForm,
     OrganizationUnitForm,
     PerformanceIndicatorForm,
     PublicationDraftForm,
@@ -69,9 +74,11 @@ from governance.models import (
     ExportFormat,
     ExportRequest,
     ExportStatus,
+    GovernanceBody,
     GovernanceDecision,
     GovernanceObjective,
     GovernanceRisk,
+    GovernanceSettings,
     ImportBatch,
     ImportStatus,
     IndicatorMeasurement,
@@ -79,6 +86,10 @@ from governance.models import (
     ITProcess,
     MeasurementState,
     NodeKind,
+    NormativeInstrument,
+    NormativeRevision,
+    NormativeRevisionState,
+    NormativeSourceKind,
     ObjectiveStatus,
     PerformanceIndicator,
     Publication,
@@ -93,6 +104,12 @@ from governance.models import (
 )
 from governance.services.contracts import dashboard_summary, scoped_suppliers
 from governance.services.imports import create_import_upload
+from governance.services.normatives import (
+    approve_revision,
+    inspect_normative_pdf,
+    revoke_revision,
+    submit_revision,
+)
 from governance.services.oversight import (
     approve_continuity_plan,
     approve_contract_review,
@@ -118,6 +135,12 @@ from governance.services.topology import (
     scoped_topology_nodes,
 )
 from integrations.models import ExternalMapping, GLPIConnection, SyncState
+
+
+def _error_message(exc: ValidationError) -> str:
+    if hasattr(exc, "message_dict"):
+        return "; ".join(message for messages_list in exc.message_dict.values() for message in messages_list)
+    return "; ".join(exc.messages)
 
 
 def roles_required(*roles: str):
@@ -679,6 +702,26 @@ def _scoped(queryset, request: HttpRequest, unit_field: str = "unit_id"):
     return scope_queryset(queryset, request.user, unit_field)
 
 
+def _scoped_governance_records(queryset, user, *, roles=None):
+    selected_roles = roles or [
+        Role.ADMIN,
+        Role.GOVERNANCE_MANAGER,
+        Role.AUDITOR,
+        Role.VIEWER,
+        Role.EDITOR,
+        Role.PUBLISHER,
+    ]
+    if globally_scoped(user, selected_roles):
+        return queryset
+    unit_ids = permitted_unit_ids(user, selected_roles)
+    return queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids))
+
+
+def _scoped_normative_records(queryset, user):
+    scoped = _scoped_governance_records(queryset, user)
+    return queryset.filter(Q(pk__in=scoped.values("pk")) | Q(owner=user)).distinct()
+
+
 def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
     role_scope = (Role.ADMIN, *roles)
     if "services" in form.fields:
@@ -709,10 +752,20 @@ def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
         form.fields["objective"].queryset = scope_queryset(
             GovernanceObjective.objects.all(), request.user, roles=role_scope
         )
+    if "decision_body" in form.fields:
+        current_body_id = getattr(form.instance, "decision_body_id", None)
+        form.fields["decision_body"].queryset = _scoped_governance_records(
+            GovernanceBody.objects.filter(Q(active=True) | Q(pk=current_body_id)),
+            request.user,
+            roles=role_scope,
+        )
 
 
 @login_required
 def governance_dashboard(request: HttpRequest) -> HttpResponse:
+    from compliance.models import ControlResponsibility, ProgramControl, ResponsibilityKind
+    from compliance.permissions import scoped_programs
+
     objectives = list(_scoped(GovernanceObjective.objects.select_related("unit", "owner"), request))
     decisions = list(_scoped(GovernanceDecision.objects.select_related("unit", "owner"), request))
     risks = list(_scoped(GovernanceRisk.objects.select_related("unit", "owner", "category"), request))
@@ -734,6 +787,44 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
     evaluations = list(
         _scoped(SupplierEvaluation.objects.select_related("unit", "supplier", "evaluator"), request)
     )
+    normatives = list(
+        _scoped_normative_records(
+            NormativeInstrument.objects.select_related("unit", "owner", "current_revision"),
+            request.user,
+        )
+    )
+    current_baseline_ids = (
+        scoped_programs(request.user).exclude(current_baseline=None).values("current_baseline_id")
+    )
+    scoped_role_assignments = RoleAssignment.objects.filter(user_id=OuterRef("user_id")).filter(
+        Q(unit__isnull=True)
+        | Q(unit_id=OuterRef("program_control__baseline__program__unit_id"))
+    )
+    valid_responsibilities = (
+        ControlResponsibility.objects.filter(
+            program_control_id=OuterRef("pk"),
+            user__is_active=True,
+        )
+        .annotate(user_in_scope=Exists(scoped_role_assignments))
+        .filter(Q(user__is_superuser=True) | Q(user_in_scope=True))
+    )
+    rasci_gaps = (
+        ProgramControl.objects.filter(baseline_id__in=current_baseline_ids)
+        .annotate(
+            has_responsible=Exists(
+                valid_responsibilities.filter(
+                    responsibility=ResponsibilityKind.RESPONSIBLE,
+                )
+            ),
+            has_accountable=Exists(
+                valid_responsibilities.filter(
+                    responsibility=ResponsibilityKind.ACCOUNTABLE,
+                )
+            ),
+        )
+        .filter(Q(has_responsible=False) | Q(has_accountable=False))
+        .count()
+    )
     missed_indicators = 0
     for indicator in indicators:
         approved = [item for item in indicator.measurements.all() if item.state == MeasurementState.APPROVED]
@@ -746,6 +837,22 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
             "objectives_attention": sum(
                 item.status == ObjectiveStatus.AT_RISK or item.is_overdue for item in objectives
             ),
+            "decisions_open": sum(
+                item.status not in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}
+                for item in decisions
+            ),
+            "decisions_overdue": sum(item.is_overdue for item in decisions),
+            "normatives_attention": sum(
+                bool(
+                    item.current_revision
+                    and (
+                        item.current_revision.review_due
+                        or item.current_revision.effective_status == "EXPIRED"
+                    )
+                )
+                for item in normatives
+            ),
+            "rasci_gaps": rasci_gaps,
             "risks": sum(item.status != RiskStatus.CLOSED for item in risks),
             "high_risks": sum(
                 item.status != RiskStatus.CLOSED and item.residual_score >= 12 for item in risks
@@ -765,8 +872,110 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
         "indicators": indicators[:8],
         "changes": changes[:8],
         "plans": plans[:8],
+        "normatives": normatives[:8],
     }
     return render(request, "management/governance_dashboard.html", context)
+
+
+@login_required
+def organization(request: HttpRequest) -> HttpResponse:
+    from compliance.models import ProgramControl
+    from compliance.permissions import scoped_programs
+
+    unit_ids = permitted_unit_ids(request.user)
+    if globally_scoped(request.user):
+        units = list(OrganizationUnit.objects.select_related("parent"))
+    else:
+        visible_ids = set(unit_ids)
+        parents = {
+            str(unit_id): str(parent_id) if parent_id else None
+            for unit_id, parent_id in OrganizationUnit.objects.values_list("id", "parent_id")
+        }
+        pending = list(visible_ids)
+        while pending:
+            parent_id = parents.get(pending.pop())
+            if parent_id and parent_id not in visible_ids:
+                visible_ids.add(parent_id)
+                pending.append(parent_id)
+        units = list(OrganizationUnit.objects.filter(pk__in=visible_ids).select_related("parent"))
+    unit_by_id = {str(unit.pk): unit for unit in units}
+    children: dict[str | None, list[OrganizationUnit]] = {}
+    for unit in units:
+        parent_id = str(unit.parent_id) if unit.parent_id and str(unit.parent_id) in unit_by_id else None
+        children.setdefault(parent_id, []).append(unit)
+    ordered_units = []
+
+    def append_branch(parent_id: str | None, depth: int) -> None:
+        for unit in sorted(children.get(parent_id, []), key=lambda item: item.code):
+            unit.tree_depth = depth
+            unit.tree_prefix = "↳ " * depth
+            unit.is_context_ancestor = bool(unit_ids and str(unit.pk) not in unit_ids)
+            ordered_units.append(unit)
+            append_branch(str(unit.pk), depth + 1)
+
+    append_branch(None, 0)
+    bodies = _scoped_governance_records(
+        GovernanceBody.objects.select_related("unit", "chair").prefetch_related("members"),
+        request.user,
+    )
+    baseline_ids = scoped_programs(request.user).exclude(current_baseline=None).values("current_baseline_id")
+    controls = (
+        ProgramControl.objects.filter(baseline_id__in=baseline_ids)
+        .select_related("baseline__program__unit", "control", "owner")
+        .prefetch_related("responsibilities__user")
+    )
+    return render(
+        request,
+        "management/organization.html",
+        {
+            "profile": GovernanceSettings.load(),
+            "units": ordered_units,
+            "bodies": bodies,
+            "controls": controls,
+            "can_admin": has_role(request.user, Role.ADMIN, unit_id=""),
+        },
+    )
+
+
+@global_roles_required(Role.ADMIN)
+def governance_profile_edit(request: HttpRequest) -> HttpResponse:
+    profile = GovernanceSettings.load()
+    form = GovernanceProfileForm(request.POST or None, instance=profile)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Perfil institucional atualizado.")
+        return redirect("management:organization")
+    return render(request, "management/form.html", {"form": form, "title": "Perfil institucional"})
+
+
+@roles_required(Role.GOVERNANCE_MANAGER)
+def governance_body_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    body = get_object_or_404(GovernanceBody, pk=pk) if pk else None
+    if body and not has_role(
+        request.user,
+        Role.ADMIN,
+        Role.GOVERNANCE_MANAGER,
+        unit_id=str(body.unit_id or ""),
+    ):
+        raise PermissionDenied
+    form = GovernanceBodyForm(request.POST or None, instance=body)
+    _limit_form_units(form, request.user, Role.GOVERNANCE_MANAGER)
+    if request.method == "POST" and form.is_valid():
+        unit = form.cleaned_data["unit"]
+        if not has_role(
+            request.user,
+            Role.ADMIN,
+            Role.GOVERNANCE_MANAGER,
+            unit_id=str(unit.pk) if unit else "",
+        ):
+            raise PermissionDenied
+        item = form.save(commit=False)
+        item.full_clean(exclude=["members"])
+        item.save()
+        form.save_m2m()
+        messages.success(request, "Instância de governança salva.")
+        return redirect("management:organization")
+    return render(request, "management/form.html", {"form": form, "title": "Instância de governança"})
 
 
 @login_required
@@ -825,6 +1034,18 @@ def decision_list(request: HttpRequest) -> HttpResponse:
     return render(request, "management/decision_list.html", {"page": _page(request, queryset)})
 
 
+@login_required
+def decision_detail(request: HttpRequest, pk) -> HttpResponse:
+    decision = get_object_or_404(
+        _scoped(
+            GovernanceDecision.objects.select_related("unit", "owner", "decision_body", "objective"),
+            request,
+        ),
+        pk=pk,
+    )
+    return render(request, "management/decision_detail.html", {"decision": decision})
+
+
 @roles_required(*GOVERNANCE_WRITE_ROLES)
 def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
     decision = get_object_or_404(GovernanceDecision, pk=pk) if pk else None
@@ -836,10 +1057,299 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
     _limit_form_units(form, request.user, *GOVERNANCE_WRITE_ROLES)
     _limit_linked_choices(form, request, *GOVERNANCE_WRITE_ROLES)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        item = form.save()
         messages.success(request, "Decisão registrada.")
-        return redirect("management:decision-list")
+        return redirect("management:decision-detail", pk=item.pk)
     return render(request, "management/form.html", {"form": form, "title": "Decisão de governança"})
+
+
+@login_required
+def normative_list(request: HttpRequest) -> HttpResponse:
+    queryset = _scoped_normative_records(
+        NormativeInstrument.objects.select_related("unit", "owner", "current_revision"),
+        request.user,
+    )
+    query = request.GET.get("q", "").strip()
+    kind = request.GET.get("kind", "")
+    status_filter = request.GET.get("status", "")
+    if query:
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(current_revision__title__icontains=query)
+            | Q(current_revision__reference__icontains=query)
+        )
+    if kind:
+        queryset = queryset.filter(kind=kind)
+    if status_filter:
+        queryset = queryset.filter(revisions__state=status_filter).distinct()
+    return render(
+        request,
+        "management/normative_list.html",
+        {
+            "page": _page(request, queryset),
+            "query": query,
+            "kind": kind,
+            "status_filter": status_filter,
+            "kinds": NormativeInstrument._meta.get_field("kind").choices,
+            "states": NormativeRevisionState.choices,
+        },
+    )
+
+
+def _normative_for_user(request, pk, *, manage=False):
+    queryset = NormativeInstrument.objects.select_related("unit", "owner", "current_revision")
+    if manage:
+        item = get_object_or_404(queryset, pk=pk)
+        if not has_role(
+            request.user,
+            Role.ADMIN,
+            Role.GOVERNANCE_MANAGER,
+            unit_id=str(item.unit_id or ""),
+        ):
+            raise PermissionDenied
+        return item
+    return get_object_or_404(_scoped_normative_records(queryset, request.user), pk=pk)
+
+
+@roles_required(Role.GOVERNANCE_MANAGER)
+def normative_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    item = _normative_for_user(request, pk, manage=True) if pk else None
+    initial = None
+    source_id = request.GET.get("source") if item is None else None
+    if source_id:
+        from compliance.models import SCFReferenceSource
+
+        source = get_object_or_404(SCFReferenceSource, pk=source_id)
+        initial = {
+            "code": source.key[:80],
+            "kind": "FRAMEWORK",
+            "owner": request.user,
+        }
+    form = NormativeInstrumentForm(request.POST or None, instance=item, initial=initial)
+    _limit_form_units(form, request.user, Role.GOVERNANCE_MANAGER)
+    if request.method == "POST" and form.is_valid():
+        unit = form.cleaned_data["unit"]
+        if not has_role(
+            request.user,
+            Role.ADMIN,
+            Role.GOVERNANCE_MANAGER,
+            unit_id=str(unit.pk) if unit else "",
+        ):
+            raise PermissionDenied
+        normative = form.save(commit=False)
+        normative.full_clean()
+        normative.save()
+        messages.success(request, "Normativo salvo.")
+        if item is None:
+            target = reverse("management:normative-revision-create", args=[normative.pk])
+            if source_id:
+                target = f"{target}?source={source_id}"
+            return redirect(target)
+        return redirect("management:normative-detail", pk=normative.pk)
+    return render(request, "management/form.html", {"form": form, "title": "Normativo"})
+
+
+@login_required
+def normative_detail(request: HttpRequest, pk) -> HttpResponse:
+    item = _normative_for_user(request, pk)
+    revisions = item.revisions.select_related(
+        "catalog_release", "approval_body", "created_by", "submitted_by", "approved_by"
+    ).prefetch_related("controls")
+    return render(
+        request,
+        "management/normative_detail.html",
+        {
+            "item": item,
+            "revisions": revisions,
+            "can_manage": has_role(
+                request.user,
+                Role.ADMIN,
+                Role.GOVERNANCE_MANAGER,
+                unit_id=str(item.unit_id or ""),
+            ),
+            "can_publish": has_role(
+                request.user,
+                Role.ADMIN,
+                Role.EDITOR,
+                unit_id=str(item.unit_id or ""),
+            ),
+        },
+    )
+
+
+@roles_required(Role.GOVERNANCE_MANAGER)
+def normative_revision_edit(request: HttpRequest, instrument_pk, pk=None) -> HttpResponse:
+    instrument = _normative_for_user(request, instrument_pk, manage=True)
+    creating = pk is None
+    revision = None if creating else get_object_or_404(instrument.revisions, pk=pk)
+    if revision and revision.state != NormativeRevisionState.DRAFT:
+        raise PermissionDenied("Somente revisões em rascunho podem ser alteradas.")
+    if revision is None and instrument.revisions.filter(state=NormativeRevisionState.DRAFT).exists():
+        messages.error(request, "O normativo já possui uma revisão em rascunho.")
+        return redirect("management:normative-detail", pk=instrument.pk)
+    initial = {}
+    if revision is None and request.GET.get("source"):
+        from compliance.models import SCFControl, SCFReferenceSource
+
+        source = get_object_or_404(SCFReferenceSource, pk=request.GET["source"])
+        initial = {
+            "title": source.name,
+            "summary": source.raw_header,
+            "issuer": source.name,
+            "reference": source.key,
+            "catalog_release": source.release,
+            "controls": SCFControl.objects.filter(
+                release=source.release,
+                reference_mappings__reference__source=source,
+            ).distinct(),
+            "source_kind": NormativeSourceKind.LINK,
+        }
+    if revision is None:
+        revision = NormativeRevision(
+            instrument=instrument,
+            revision=(
+                instrument.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0
+            )
+            + 1,
+            created_by=request.user,
+        )
+    form = NormativeRevisionForm(
+        request.POST or None,
+        request.FILES or None,
+        instance=revision,
+        initial=initial,
+    )
+    form.fields["approval_body"].queryset = GovernanceBody.objects.filter(
+        Q(unit__isnull=True) | Q(unit_id=instrument.unit_id), active=True
+    )
+    if request.method == "POST" and form.is_valid():
+        upload = request.FILES.get("file")
+        inspected_pdf = None
+        if upload:
+            try:
+                inspected_pdf = inspect_normative_pdf(upload)
+            except ValidationError as exc:
+                form.add_error("file", exc)
+        if not form.errors:
+            with transaction.atomic():
+                if creating:
+                    instrument = NormativeInstrument.objects.select_for_update().get(
+                        pk=instrument.pk
+                    )
+                    if instrument.revisions.filter(
+                        state=NormativeRevisionState.DRAFT
+                    ).exists():
+                        messages.error(request, "O normativo já possui uma revisão em rascunho.")
+                        return redirect("management:normative-detail", pk=instrument.pk)
+                else:
+                    locked_state = (
+                        NormativeRevision.objects.select_for_update()
+                        .values_list("state", flat=True)
+                        .get(pk=revision.pk)
+                    )
+                    if locked_state != NormativeRevisionState.DRAFT:
+                        raise PermissionDenied("Somente revisões em rascunho podem ser alteradas.")
+                saved = form.save(commit=False)
+                if creating:
+                    saved.instrument = instrument
+                    saved.revision = (
+                        instrument.revisions.order_by("-revision")
+                        .values_list("revision", flat=True)
+                        .first()
+                        or 0
+                    ) + 1
+                previous_file = (
+                    instrument.revisions.filter(pk=revision.pk).values_list("file", flat=True).first()
+                    if not creating
+                    else ""
+                )
+                previous_storage = NormativeRevision._meta.get_field("file").storage
+                if saved.source_kind == NormativeSourceKind.FILE:
+                    if inspected_pdf:
+                        name, size, mime_type, digest = inspected_pdf
+                        saved.original_name = name
+                        saved.size = size
+                        saved.mime_type = mime_type
+                        saved.source_sha256 = digest
+                    saved.url = ""
+                else:
+                    import hashlib
+
+                    saved.file = ""
+                    saved.original_name = ""
+                    saved.size = 0
+                    saved.mime_type = "text/uri-list"
+                    saved.source_sha256 = hashlib.sha256(saved.url.encode()).hexdigest()
+                saved.content_hash = ""
+                saved.full_clean(exclude=["content_hash", "controls"])
+                saved.save()
+                form.save_m2m()
+                if previous_file and saved.file.name != previous_file:
+                    transaction.on_commit(lambda: previous_storage.delete(previous_file))
+            messages.success(request, "Revisão normativa salva como rascunho.")
+            return redirect("management:normative-detail", pk=instrument.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"Revisão de {instrument.code}",
+            "cancel_url": reverse("management:normative-detail", args=[instrument.pk]),
+        },
+    )
+
+
+@login_required
+@require_POST
+def normative_revision_submit(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(NormativeRevision.objects.select_related("instrument"), pk=pk)
+    try:
+        submit_revision(revision, request.user)
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
+    else:
+        messages.success(request, "Revisão enviada para aprovação independente.")
+    return redirect("management:normative-detail", pk=revision.instrument_id)
+
+
+@login_required
+@require_POST
+def normative_revision_approve(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(NormativeRevision.objects.select_related("instrument"), pk=pk)
+    try:
+        approve_revision(revision, request.user)
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
+    else:
+        messages.success(request, "Revisão normativa aprovada.")
+    return redirect("management:normative-detail", pk=revision.instrument_id)
+
+
+@login_required
+@require_POST
+def normative_revision_revoke(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(NormativeRevision.objects.select_related("instrument"), pk=pk)
+    try:
+        revoke_revision(revision, request.user)
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
+    else:
+        messages.success(request, "Revisão normativa revogada e publicação retirada.")
+    return redirect("management:normative-detail", pk=revision.instrument_id)
+
+
+@login_required
+def normative_revision_download(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(NormativeRevision.objects.select_related("instrument"), pk=pk)
+    _normative_for_user(request, revision.instrument_id)
+    if not revision.file:
+        raise Http404
+    response = FileResponse(revision.file.open("rb"), content_type="application/pdf")
+    response["Content-Disposition"] = content_disposition_header(
+        True, revision.original_name or f"{revision.instrument.code}.pdf"
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @login_required
@@ -1340,6 +1850,7 @@ RESOURCE_MODELS = {
     PublicationResource.SUPPLIER: Supplier,
     PublicationResource.CONTRACT: Contract,
     PublicationResource.PAGE: InstitutionalPage,
+    PublicationResource.NORMATIVE: NormativeInstrument,
 }
 
 
@@ -1356,7 +1867,13 @@ def publication_prepare(request: HttpRequest, resource_type: str, pk) -> HttpRes
     if not model:
         raise PermissionDenied
     resource = get_object_or_404(model, pk=pk)
-    publication = prepare_draft(resource, request.user)
+    try:
+        publication = prepare_draft(resource, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+        if isinstance(resource, NormativeInstrument):
+            return redirect("management:normative-detail", pk=resource.pk)
+        return redirect("management:publication-list")
     messages.success(request, "Rascunho criado com os campos públicos autorizados.")
     return redirect("management:publication-detail", pk=publication.pk)
 

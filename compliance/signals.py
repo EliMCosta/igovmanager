@@ -5,9 +5,9 @@ from django.db.models.signals import m2m_changed
 from django.dispatch import receiver
 
 from compliance.models import (
+    BaselineRequirementSnapshot,
     BaselineRevision,
     BaselineState,
-    LocalObligation,
     ProgramControl,
     SCFEvidenceRequest,
     SCFRiskReference,
@@ -22,7 +22,7 @@ def _ensure_draft(instance) -> None:
         raise ValidationError("Os relacionamentos de um baseline ativo são imutáveis.")
 
 
-@receiver(m2m_changed, sender=LocalObligation.controls.through)
+@receiver(m2m_changed, sender=BaselineRequirementSnapshot.controls.through)
 @receiver(m2m_changed, sender=ProgramControl.services.through)
 @receiver(m2m_changed, sender=ProgramControl.processes.through)
 @receiver(m2m_changed, sender=ProgramControl.contracts.through)

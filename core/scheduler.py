@@ -25,6 +25,13 @@ def schedule_periodic_jobs() -> int:
     created += int(was_created)
 
     _, was_created = BackgroundJob.enqueue(
+        "normative.schedule_alerts",
+        unique_key=f"normative-alerts:{today}",
+        priority=42,
+    )
+    created += int(was_created)
+
+    _, was_created = BackgroundJob.enqueue(
         "compliance.schedule",
         unique_key=f"compliance-schedule:{today}",
         priority=45,
