@@ -1,0 +1,255 @@
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from compliance.models import (
+    AssessmentCampaign,
+    AssessmentState,
+    BaselineRevision,
+    CampaignStatus,
+    ComplianceProgram,
+    ControlAssessment,
+    ProgramControl,
+    RequirementClass,
+    SCFCatalogRelease,
+    SCFControl,
+    SCFDomain,
+)
+from core.models import Notification, Role, RoleAssignment
+from governance.models import (
+    GovernanceObjective,
+    ITProcess,
+    Lifecycle,
+    ObjectiveStatus,
+    ReferenceValue,
+    ReferenceValueKind,
+)
+
+
+def _objective(*, code, unit, owner, due_date, status=ObjectiveStatus.AT_RISK):
+    return GovernanceObjective.objects.create(
+        code=code,
+        title=f"Objetivo {code}",
+        description="Objetivo usado para validar minhas pendências.",
+        unit=unit,
+        owner=owner,
+        start_date=due_date - timedelta(days=30),
+        target_date=due_date,
+        status=status,
+        target_description="Concluir o objetivo.",
+        progress_percent=25,
+    )
+
+
+@pytest.mark.django_db
+def test_task_list_requires_authentication_and_marks_dedicated_menu_active(
+    client, unit, user_factory
+):
+    url = reverse("management:task-list")
+    assert client.get(url).status_code == 302
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    client.force_login(owner)
+
+    response = client.get(url)
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert '<a class="active" aria-current="page" href="/gestao/pendencias/">' in body
+    assert "Minhas pendências" in body
+
+    dashboard = client.get(reverse("management:dashboard"), {"unit": unit.pk})
+    assert f'/gestao/pendencias/?unit={unit.pk}' in dashboard.content.decode()
+
+
+@pytest.mark.django_db
+def test_task_list_limits_assignments_and_filters_by_domain_and_authorized_unit(
+    client, unit, other_unit, user_factory
+):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=owner, role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    unrelated = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    forbidden_unit = type(unit).objects.create(code="FIN", name="Finanças")
+    today = timezone.localdate()
+    mine = _objective(
+        code="MINE",
+        unit=unit,
+        owner=owner,
+        due_date=today - timedelta(days=1),
+    )
+    _objective(
+        code="OTHER",
+        unit=unit,
+        owner=unrelated,
+        due_date=today - timedelta(days=2),
+    )
+    _objective(
+        code="DONE",
+        unit=unit,
+        owner=owner,
+        due_date=today - timedelta(days=3),
+        status=ObjectiveStatus.ACHIEVED,
+    )
+    category = ReferenceValue.objects.get(kind=ReferenceValueKind.PROCESS_CATEGORY, code="OPERATION")
+    process = ITProcess.objects.create(
+        code="REVIEW",
+        name="Processo em revisão",
+        description="Processo atribuído ao usuário.",
+        purpose="Validar o filtro por domínio.",
+        category=category,
+        unit=other_unit,
+        owner=owner,
+        criticality="MEDIUM",
+        lifecycle=Lifecycle.ACTIVE,
+        inputs="Entradas.",
+        outputs="Saídas.",
+        next_review=today,
+    )
+    client.force_login(owner)
+
+    response = client.get(reverse("management:task-list"))
+    assert [item["title"] for item in response.context["page"]] == [
+        f"{mine.code} · {mine.title}",
+        f"{process.code} · {process.name}",
+    ]
+
+    process_response = client.get(reverse("management:task-list"), {"domain": "processos"})
+    assert [item["domain"] for item in process_response.context["page"]] == ["Processos"]
+
+    unit_response = client.get(reverse("management:task-list"), {"unit": unit.pk})
+    assert [item["domain"] for item in unit_response.context["page"]] == ["Estratégia"]
+
+    assert (
+        client.get(reverse("management:task-list"), {"domain": "desconhecido"}).status_code
+        == 404
+    )
+    assert client.get(reverse("management:task-list"), {"unit": forbidden_unit.pk}).status_code == 404
+
+
+@pytest.mark.django_db
+def test_task_list_orders_and_paginates_all_personal_items(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    today = timezone.localdate()
+    for index in range(32):
+        _objective(
+            code=f"TASK-{index:02d}",
+            unit=unit,
+            owner=owner,
+            due_date=today + timedelta(days=index + 1),
+        )
+    client.force_login(owner)
+    filters = {"domain": "estrategia", "unit": str(unit.pk)}
+
+    first_page = client.get(reverse("management:task-list"), filters)
+
+    assert first_page.context["page"].paginator.count == 32
+    assert len(first_page.context["page"]) == 30
+    assert first_page.context["page"][0]["title"].startswith("TASK-00")
+    body = first_page.content.decode()
+    assert "domain=estrategia" in body
+    assert f"unit={unit.pk}" in body
+    assert "page=2" in body
+
+    second_page = client.get(reverse("management:task-list"), {**filters, "page": 2})
+    assert len(second_page.context["page"]) == 2
+    assert second_page.context["page"][0]["title"].startswith("TASK-30")
+
+
+@pytest.mark.django_db
+def test_reading_notification_does_not_change_personal_tasks(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    _objective(
+        code="PENDING",
+        unit=unit,
+        owner=owner,
+        due_date=timezone.localdate() - timedelta(days=1),
+    )
+    notification = Notification.objects.create(
+        recipient=owner,
+        title="Aviso independente",
+        message="Esta notificação não representa a conclusão da pendência.",
+        dedup_key=f"independent-task-{owner.pk}",
+    )
+    client.force_login(owner)
+
+    before = client.get(reverse("management:task-list"))
+    assert before.context["page"].paginator.count == 1
+
+    response = client.post(reverse("management:notification-read", args=[notification.pk]))
+    assert response.status_code == 302
+    notification.refresh_from_db()
+    assert notification.read_at is not None
+
+    after = client.get(reverse("management:task-list"))
+    assert after.context["page"].paginator.count == 1
+
+
+@pytest.mark.django_db
+def test_compliance_tasks_are_visible_only_to_the_assigned_user(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    executor = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    unrelated = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    release = SCFCatalogRelease.objects.create(
+        version="tasks-1",
+        source_hash="a" * 64,
+        source_name="scf.csv",
+        imported_by=manager,
+        summary={},
+    )
+    domain = SCFDomain.objects.create(release=release, code="GOV", name="Governança")
+    control = SCFControl.objects.create(
+        release=release,
+        domain=domain,
+        code="GOV-01",
+        source_domain_name="Governance",
+        title="Controle atribuído",
+        description="Validar visibilidade da pendência.",
+        weight=5,
+        content_hash="b" * 64,
+    )
+    program = ComplianceProgram.objects.create(code="TASKS", name="Programa", unit=unit)
+    baseline = BaselineRevision.objects.create(
+        program=program,
+        release=release,
+        revision=1,
+        created_by=manager,
+    )
+    program_control = ProgramControl.objects.create(
+        baseline=baseline,
+        control=control,
+        classification=RequirementClass.MCR,
+    )
+    campaign = AssessmentCampaign.objects.create(
+        program=program,
+        baseline=baseline,
+        name="Campanha ativa",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=60),
+        status=CampaignStatus.ACTIVE,
+        created_by=manager,
+    )
+    assessment = ControlAssessment.objects.create(
+        campaign=campaign,
+        program_control=program_control,
+        executor=executor,
+        due_date=campaign.due_date,
+        state=AssessmentState.DRAFT,
+    )
+
+    client.force_login(executor)
+    assigned_response = client.get(
+        reverse("management:task-list"), {"domain": "conformidade"}
+    )
+    assert [item["url"] for item in assigned_response.context["page"]] == [
+        reverse("compliance:assessment-detail", args=[assessment.pk])
+    ]
+
+    client.force_login(unrelated)
+    unrelated_response = client.get(
+        reverse("management:task-list"), {"domain": "conformidade"}
+    )
+    assert unrelated_response.context["page"].paginator.count == 0

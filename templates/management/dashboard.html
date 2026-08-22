@@ -233,6 +233,7 @@
       {% else %}
         <div class="dashboard-list-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>Nenhuma pendência atribuída a você.</span></div>
       {% endif %}
+      <a class="dashboard-domain-link" href="{% url 'management:task-list' %}{% if filters.selected_unit_id %}?unit={{ filters.selected_unit_id }}{% endif %}">Ver todas as pendências <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
     </section>
   </div>
 </div>

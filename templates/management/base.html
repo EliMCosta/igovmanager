@@ -29,6 +29,10 @@
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#dashboard"></use></svg>
           <span>Visão geral</span>
         </a>
+        <a {% nav_attrs 'task-list' %} href="{% url 'management:task-list' %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#briefcase"></use></svg>
+          <span>Minhas pendências</span>
+        </a>
 
         <span class="nav-section">Governança</span>
         <a {% nav_attrs 'governance-dashboard' %} href="{% url 'management:governance-dashboard' %}">

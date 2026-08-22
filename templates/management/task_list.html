@@ -1,0 +1,59 @@
+{% extends "management/base.html" %}
+{% block title %}Minhas pendências{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div>
+    <span class="eyebrow text-primary">Responsabilidades</span>
+    <h1>Minhas pendências</h1>
+    <p>Itens atribuídos a você que ainda exigem acompanhamento ou conclusão.</p>
+  </div>
+</div>
+
+<div class="panel mb-4">
+  <form method="get" class="row g-3 align-items-end" aria-label="Filtrar minhas pendências">
+    <div class="col-md-5">
+      <label class="form-label" for="task-domain">Domínio</label>
+      <select class="form-select" id="task-domain" name="domain">
+        <option value="">Todos os domínios</option>
+        {% for key, label in filters.domains %}
+          <option value="{{ key }}"{% if filters.selected_domain == key %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-5">
+      <label class="form-label" for="task-unit">Unidade</label>
+      <select class="form-select" id="task-unit" name="unit">
+        <option value="">Todo o meu escopo</option>
+        {% for unit in filters.units %}
+          <option value="{{ unit.pk }}"{% if filters.selected_unit == unit %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button class="btn btn-primary" type="submit">Aplicar</button>
+    </div>
+  </form>
+</div>
+
+<div class="panel table-responsive">
+  <table class="table table-hover align-middle mb-0">
+    <thead>
+      <tr><th>Domínio</th><th>Pendência</th><th>Unidade</th><th>Situação</th><th>Prazo</th></tr>
+    </thead>
+    <tbody>
+      {% for item in page %}
+        <tr>
+          <td><span class="badge text-bg-{{ item.tone }}">{{ item.domain }}</span></td>
+          <td><a href="{{ item.url }}">{{ item.title }}</a></td>
+          <td>{{ item.unit }}</td>
+          <td>{{ item.state }}</td>
+          <td>{% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"d/m/Y" }}</time>{% else %}<span class="text-muted">Sem data</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="py-4 text-center text-muted">Nenhuma pendência encontrada para os filtros selecionados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
+{% endblock %}

@@ -83,6 +83,22 @@ from governance.models import (
 ATTENTION_HORIZON_DAYS = 30
 SCOPE_PRIORITY_LIMIT = 12
 PERSONAL_TASK_LIMIT = 8
+PERSONAL_TASK_DOMAINS = (
+    ("estrategia", "Estratégia"),
+    ("decisoes", "Decisões"),
+    ("riscos", "Riscos"),
+    ("indicadores", "Indicadores"),
+    ("contratos", "Contratos"),
+    ("obrigacoes", "Obrigações"),
+    ("processos", "Processos"),
+    ("continuidade", "Continuidade"),
+    ("normativos", "Normativos"),
+    ("mudancas", "Mudanças"),
+    ("fornecedores", "Fornecedores"),
+    ("conformidade", "Conformidade"),
+)
+PERSONAL_TASK_DOMAIN_LABELS = dict(PERSONAL_TASK_DOMAINS)
+PERSONAL_TASK_DOMAIN_KEYS = {label: key for key, label in PERSONAL_TASK_DOMAINS}
 GOVERNANCE_READ_ROLES = (
     Role.ADMIN,
     Role.GOVERNANCE_MANAGER,
@@ -237,6 +253,7 @@ def _priority_item(
     unit_label = _unit_label(unit)
     return {
         "_key": f"{domain}:{identity}",
+        "domain_key": PERSONAL_TASK_DOMAIN_KEYS.get(domain, ""),
         "domain": domain,
         "title": title,
         "unit": unit_label,
@@ -292,7 +309,7 @@ def _balanced_priorities(items: list[dict], *, limit: int, per_domain: int = 2) 
     return selected
 
 
-def _deduplicated_priorities(items: list[dict], *, limit: int) -> list[dict]:
+def _deduplicated_priorities(items: list[dict], *, limit: int | None) -> list[dict]:
     selected = []
     keys = set()
     for item in sorted(items, key=_priority_sort):
@@ -300,7 +317,7 @@ def _deduplicated_priorities(items: list[dict], *, limit: int) -> list[dict]:
             continue
         selected.append(item)
         keys.add(item["_key"])
-        if len(selected) == limit:
+        if limit is not None and len(selected) == limit:
             break
     return selected
 
@@ -356,6 +373,580 @@ def rasci_gap_count(programs) -> int:
         .filter(Q(has_responsible=False) | Q(has_accountable=False))
         .count()
     )
+
+
+def _with_indicator_result(queryset):
+    latest_measurement = IndicatorMeasurement.objects.filter(
+        indicator_id=OuterRef("pk"),
+        state=MeasurementState.APPROVED,
+    ).order_by("-period_end", "-approved_at", "-pk")
+    return (
+        queryset.annotate(
+            _dashboard_actual=Subquery(latest_measurement.values("actual_value")[:1]),
+            _dashboard_period_end=Subquery(latest_measurement.values("period_end")[:1]),
+        )
+        .annotate(
+            _dashboard_result=Case(
+                When(_dashboard_actual__isnull=True, then=Value("NO_DATA")),
+                When(
+                    Q(direction=IndicatorDirection.AT_LEAST)
+                    & Q(_dashboard_actual__gte=F("target_value")),
+                    then=Value(MeasurementResult.MET),
+                ),
+                When(
+                    Q(direction=IndicatorDirection.AT_MOST)
+                    & Q(_dashboard_actual__lte=F("target_value")),
+                    then=Value(MeasurementResult.MET),
+                ),
+                When(
+                    Q(direction=IndicatorDirection.AT_LEAST)
+                    & Q(warning_value__isnull=False)
+                    & Q(_dashboard_actual__gte=F("warning_value")),
+                    then=Value(MeasurementResult.WARNING),
+                ),
+                When(
+                    Q(direction=IndicatorDirection.AT_MOST)
+                    & Q(warning_value__isnull=False)
+                    & Q(_dashboard_actual__lte=F("warning_value")),
+                    then=Value(MeasurementResult.WARNING),
+                ),
+                default=Value(MeasurementResult.MISSED),
+            )
+        )
+        .annotate(
+            _dashboard_urgency=Case(
+                When(_dashboard_result=MeasurementResult.MISSED, then=Value(0)),
+                When(_dashboard_result=MeasurementResult.WARNING, then=Value(1)),
+                default=Value(2),
+                output_field=IntegerField(),
+            )
+        )
+    )
+
+
+def _with_contract_renewal_state(queryset, *, today: date, settings: GovernanceSettings):
+    return queryset.annotate(
+        _dashboard_renewal_state=Case(
+            When(
+                status__in=[ContractStatus.WILL_NOT_RENEW, ContractStatus.CLOSED],
+                then=Value(RenewalState.NO_RENEWAL),
+            ),
+            When(current_end_date__isnull=True, then=Value(RenewalState.NO_DATE)),
+            When(current_end_date__lt=today, then=Value(RenewalState.EXPIRED)),
+            When(
+                Q(status=ContractStatus.RENEWING) | Q(renewal_started_at__isnull=False),
+                then=Value(RenewalState.RENEWING),
+            ),
+            When(
+                current_end_date__lte=today + timedelta(days=settings.urgent_renewal_days),
+                then=Value(RenewalState.URGENT),
+            ),
+            When(
+                current_end_date__lte=today + timedelta(days=settings.start_renewal_days),
+                then=Value(RenewalState.START),
+            ),
+            default=Value(RenewalState.ON_TRACK),
+        )
+    )
+
+
+def _personal_task_candidates(
+    user,
+    *,
+    today: date,
+    horizon: date,
+    records: dict[str, list],
+    compliance_access: bool,
+) -> list[dict]:
+    candidates = []
+    for item in records.get("objectives", []):
+        if item.owner_id != user.pk or not (
+            item.status == ObjectiveStatus.AT_RISK or item.target_date < today
+        ):
+            continue
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Estratégia",
+                title=f"{item.code} · {item.title}",
+                unit=item.unit,
+                state="Prazo vencido" if item.is_overdue else item.get_status_display(),
+                url=reverse("management:objective-detail", args=[item.pk]),
+                urgency=0 if item.is_overdue else 1,
+                due_date=item.target_date,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("decisions", []):
+        if item.owner_id != user.pk or item.status in {
+            DecisionStatus.IMPLEMENTED,
+            DecisionStatus.CANCELLED,
+        }:
+            continue
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Decisões",
+                title=f"{item.reference} · {item.title}",
+                unit=item.unit,
+                state="Prazo vencido" if item.is_overdue else item.get_status_display(),
+                url=reverse("management:decision-detail", args=[item.pk]),
+                urgency=0 if item.is_overdue else 2,
+                due_date=item.due_date,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("risks", []):
+        if item.owner_id != user.pk or (item.residual_score < 12 and not item.review_overdue):
+            continue
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Riscos",
+                title=f"{item.code} · {item.title}",
+                unit=item.unit,
+                state="Revisão vencida" if item.review_overdue else f"Risco {item.residual_level.lower()}",
+                url=reverse("management:risk-detail", args=[item.pk]),
+                urgency=0 if item.review_overdue else 1,
+                due_date=item.next_review,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("indicators", []):
+        if item.owner_id != user.pk:
+            continue
+        if item._dashboard_result == "NO_DATA":
+            state = "Sem medição aprovada"
+            urgency = 2
+        elif item._dashboard_result in {MeasurementResult.WARNING, MeasurementResult.MISSED}:
+            state = MeasurementResult(item._dashboard_result).label
+            urgency = 0 if item._dashboard_result == MeasurementResult.MISSED else 1
+        else:
+            continue
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Indicadores",
+                title=f"{item.code} · {item.name}",
+                unit=item.unit,
+                state=state,
+                url=reverse("management:indicator-detail", args=[item.pk]),
+                urgency=urgency,
+                due_date=item._dashboard_period_end,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("contracts", []):
+        if item._dashboard_renewal_state not in {
+            RenewalState.START,
+            RenewalState.URGENT,
+            RenewalState.EXPIRED,
+            RenewalState.NO_DATE,
+        } or not any(
+            assignment.active and assignment.user_id == user.pk
+            for assignment in item.assignments.all()
+        ):
+            continue
+        renewal_state = item._dashboard_renewal_state
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Contratos",
+                title=f"Contrato {item.display_number}",
+                unit=item.unit,
+                state=RenewalState(renewal_state).label,
+                url=reverse("management:contract-detail", args=[item.pk]),
+                urgency=0
+                if renewal_state == RenewalState.EXPIRED
+                else 1
+                if renewal_state == RenewalState.URGENT
+                else 2,
+                due_date=item.current_end_date,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("obligations", []):
+        if item.owner_id != user.pk or item.status != ObligationStatus.PENDING:
+            continue
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Obrigações",
+                title=item.title,
+                unit=item.contract.unit,
+                state="Prazo vencido" if item.is_overdue else item.get_status_display(),
+                url=reverse("management:contract-detail", args=[item.contract_id]),
+                urgency=0 if item.is_overdue else 2,
+                due_date=item.due_date,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("processes", []):
+        if (
+            item.owner_id != user.pk
+            or item.lifecycle == Lifecycle.RETIRED
+            or (not item.review_overdue and item.next_review > horizon)
+        ):
+            continue
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Processos",
+                title=f"{item.code} · {item.name}",
+                unit=item.unit,
+                state="Revisão vencida" if item.review_overdue else "Revisão próxima",
+                url=reverse("management:process-detail", args=[item.pk]),
+                urgency=0 if item.review_overdue else 2,
+                due_date=item.next_review,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("plans", []):
+        if item.owner_id != user.pk or (
+            not item.review_overdue
+            and item.status != ContinuityPlanStatus.REVIEW_REQUIRED
+            and item.next_review > horizon
+        ):
+            continue
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Continuidade",
+                title=f"{item.code} · {item.title}",
+                unit=item.unit,
+                state="Revisão vencida" if item.review_overdue else item.get_status_display(),
+                url=reverse("management:continuity-detail", args=[item.pk]),
+                urgency=0
+                if item.review_overdue
+                else 1
+                if item.status == ContinuityPlanStatus.REVIEW_REQUIRED
+                else 2,
+                due_date=item.next_review,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("normatives", []):
+        revision = item.current_revision
+        if item.owner_id != user.pk or not revision or not (
+            revision.review_due or revision.effective_status == "EXPIRED"
+        ):
+            continue
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Normativos",
+                title=f"{item.code} · {revision.title}",
+                unit=item.unit,
+                state="Vigência expirada" if revision.effective_status == "EXPIRED" else "Revisão vencida",
+                url=reverse("management:normative-detail", args=[item.pk]),
+                urgency=0,
+                due_date=revision.effective_to
+                if revision.effective_status == "EXPIRED"
+                else revision.next_review,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("changes", []):
+        if item.owner_id != user.pk or item.status not in {
+            ChangeStatus.DRAFT,
+            ChangeStatus.ASSESSED,
+            ChangeStatus.APPROVED,
+        }:
+            continue
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Mudanças",
+                title=f"{item.external_reference} · {item.title}",
+                unit=item.unit,
+                state="Aguardando decisão"
+                if item.status == ChangeStatus.ASSESSED
+                else item.get_status_display(),
+                url=reverse("management:change-detail", args=[item.pk]),
+                urgency=1 if item.status == ChangeStatus.ASSESSED else 2,
+                due_date=timezone.localdate(item.planned_start),
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("evaluations", []):
+        if (
+            item.evaluator_id != user.pk
+            or not item.action_plan
+            or not item.action_due
+            or item.action_due > horizon
+        ):
+            continue
+        candidates.append(
+            _priority_item(
+                identity=item.pk,
+                domain="Fornecedores",
+                title=f"Plano de ação · {item.supplier.legal_name}",
+                unit=item.unit,
+                state="Prazo vencido" if item.action_due < today else "Prazo próximo",
+                url=reverse("management:supplier-evaluation-list"),
+                urgency=0 if item.action_due < today else 2,
+                due_date=item.action_due,
+                assignees=[user.pk],
+            )
+        )
+    if compliance_access:
+        for item in records.get("assessments", []):
+            if user.pk not in {item.executor_id, item.reviewer_id}:
+                continue
+            candidates.append(
+                _priority_item(
+                    identity=item.pk,
+                    domain="Conformidade",
+                    title=f"Avaliação · {item.program_control.control.code}",
+                    unit=item.campaign.program.unit,
+                    state="Prazo vencido" if item.overdue else item.get_state_display(),
+                    url=reverse("compliance:assessment-detail", args=[item.pk]),
+                    urgency=0 if item.overdue else 2,
+                    due_date=item.due_date,
+                    assignees=[user.pk],
+                )
+            )
+        for item in records.get("findings", []):
+            severe = item.severity in {FindingSeverity.HIGH, FindingSeverity.CRITICAL}
+            if item.owner_id != user.pk or item.status == FindingStatus.CLOSED or (
+                not item.overdue and not severe
+            ):
+                continue
+            candidates.append(
+                _priority_item(
+                    identity=item.pk,
+                    domain="Conformidade",
+                    title=f"Achado · {item.title}",
+                    unit=item.assessment.campaign.program.unit,
+                    state="Remediação vencida" if item.overdue else item.get_severity_display(),
+                    url=reverse("compliance:finding-detail", args=[item.pk]),
+                    urgency=0 if item.overdue else 1,
+                    due_date=item.due_date,
+                    assignees=[user.pk],
+                )
+            )
+    return candidates
+
+
+def build_personal_tasks(user, raw_unit: str = "", raw_domain: str = "") -> dict:
+    today = timezone.localdate()
+    horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
+    access = _DashboardAccess(user)
+    unit_ids = access.unit_ids()
+    units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids)
+    selected_domain = raw_domain.strip()
+    if selected_domain and selected_domain not in PERSONAL_TASK_DOMAIN_LABELS:
+        raise Http404("Domínio de pendências inválido.")
+
+    records: dict[str, list] = defaultdict(list)
+
+    def enabled(domain: str) -> bool:
+        return not selected_domain or selected_domain == domain
+
+    if enabled("estrategia"):
+        records["objectives"] = list(
+            _scoped(GovernanceObjective.objects.all(), selected_unit, unit_ids)
+            .filter(owner=user)
+            .exclude(status__in=[ObjectiveStatus.ACHIEVED, ObjectiveStatus.CANCELLED])
+            .filter(Q(status=ObjectiveStatus.AT_RISK) | Q(target_date__lt=today))
+            .select_related("unit")
+        )
+    if enabled("decisoes"):
+        records["decisions"] = list(
+            _scoped(GovernanceDecision.objects.all(), selected_unit, unit_ids)
+            .filter(owner=user)
+            .exclude(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
+            .select_related("unit")
+        )
+    if enabled("riscos"):
+        records["risks"] = list(
+            _scoped(GovernanceRisk.objects.exclude(status=RiskStatus.CLOSED), selected_unit, unit_ids)
+            .filter(owner=user)
+            .annotate(
+                _dashboard_score=ExpressionWrapper(
+                    F("residual_probability") * F("residual_impact"),
+                    output_field=IntegerField(),
+                )
+            )
+            .filter(Q(_dashboard_score__gte=12) | Q(next_review__lt=today))
+            .select_related("unit")
+        )
+    if enabled("indicadores"):
+        records["indicators"] = list(
+            _with_indicator_result(
+                _scoped(
+                    PerformanceIndicator.objects.filter(active=True, owner=user),
+                    selected_unit,
+                    unit_ids,
+                )
+            )
+            .filter(
+                _dashboard_result__in=[
+                    MeasurementResult.WARNING,
+                    MeasurementResult.MISSED,
+                    "NO_DATA",
+                ]
+            )
+            .select_related("unit")
+        )
+    if enabled("mudancas"):
+        records["changes"] = list(
+            _scoped(ChangeAssessment.objects.all(), selected_unit, unit_ids)
+            .filter(
+                owner=user,
+                status__in=[ChangeStatus.DRAFT, ChangeStatus.ASSESSED, ChangeStatus.APPROVED],
+            )
+            .select_related("unit")
+        )
+    if enabled("continuidade"):
+        records["plans"] = list(
+            _scoped(
+                ContinuityPlan.objects.filter(
+                    status__in=[
+                        ContinuityPlanStatus.APPROVED,
+                        ContinuityPlanStatus.REVIEW_REQUIRED,
+                    ]
+                ),
+                selected_unit,
+                unit_ids,
+            )
+            .filter(owner=user)
+            .filter(
+                Q(next_review__lt=today)
+                | Q(status=ContinuityPlanStatus.REVIEW_REQUIRED)
+                | Q(next_review__lte=horizon)
+            )
+            .select_related("unit")
+        )
+    if enabled("processos"):
+        records["processes"] = list(
+            _scoped(ITProcess.objects.all(), selected_unit, unit_ids)
+            .filter(owner=user, next_review__lte=horizon)
+            .exclude(lifecycle=Lifecycle.RETIRED)
+            .select_related("unit")
+        )
+    if enabled("contratos") or enabled("obrigacoes"):
+        contract_queryset = _scoped(Contract.objects.all(), selected_unit, unit_ids)
+        if enabled("contratos"):
+            renewal_settings = GovernanceSettings.load()
+            records["contracts"] = list(
+                _with_contract_renewal_state(
+                    contract_queryset.filter(active=True),
+                    today=today,
+                    settings=renewal_settings,
+                )
+                .filter(
+                    _dashboard_renewal_state__in=[
+                        RenewalState.START,
+                        RenewalState.URGENT,
+                        RenewalState.EXPIRED,
+                        RenewalState.NO_DATE,
+                    ],
+                    assignments__active=True,
+                    assignments__user=user,
+                )
+                .select_related("unit")
+                .prefetch_related("assignments")
+                .distinct()
+            )
+        if enabled("obrigacoes"):
+            records["obligations"] = list(
+                ContractObligation.objects.filter(
+                    contract_id__in=contract_queryset.order_by().values("pk"),
+                    owner=user,
+                    status=ObligationStatus.PENDING,
+                ).select_related("contract__unit")
+            )
+    if enabled("normativos"):
+        normative_attention_filter = Q(
+            current_revision__state=NormativeRevisionState.APPROVED,
+            current_revision__next_review__lte=today,
+        ) | Q(
+            current_revision__state=NormativeRevisionState.APPROVED,
+            current_revision__effective_to__lt=today,
+        )
+        records["normatives"] = list(
+            _scoped_normatives(user, selected_unit, access)
+            .filter(owner=user)
+            .filter(normative_attention_filter)
+        )
+    if enabled("fornecedores"):
+        records["evaluations"] = list(
+            _scoped(
+                SupplierEvaluation.objects.filter(state=EvaluationState.APPROVED),
+                selected_unit,
+                unit_ids,
+            )
+            .filter(
+                evaluator=user,
+                action_due__lte=horizon,
+            )
+            .exclude(action_plan="")
+            .select_related("unit", "supplier")
+        )
+
+    compliance_access = False
+    if enabled("conformidade"):
+        compliance_unit_ids = access.unit_ids(COMPLIANCE_ROLES)
+        scoped_assessments = ControlAssessment.objects.select_related(
+            "campaign__program__unit",
+            "program_control__control",
+        )
+        if compliance_unit_ids is not None:
+            scoped_assessments = scoped_assessments.filter(
+                Q(campaign__program__unit_id__in=compliance_unit_ids) | Q(executor=user)
+            ).distinct()
+        if selected_unit is not None:
+            scoped_assessments = scoped_assessments.filter(campaign__program__unit=selected_unit)
+        compliance_access = (
+            access.has_role(
+                *COMPLIANCE_ROLES,
+                unit_id=str(selected_unit.pk) if selected_unit is not None else None,
+            )
+            or scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
+        )
+        if compliance_access:
+            programs = ComplianceProgram.objects.all()
+            if compliance_unit_ids is not None:
+                programs = programs.filter(unit_id__in=compliance_unit_ids)
+            if selected_unit is not None:
+                programs = programs.filter(unit=selected_unit)
+            records["findings"] = list(
+                ComplianceFinding.objects.filter(
+                    assessment__campaign__program__in=programs,
+                    owner=user,
+                )
+                .exclude(status=FindingStatus.CLOSED)
+                .filter(
+                    Q(due_date__lt=today)
+                    | Q(severity__in=[FindingSeverity.HIGH, FindingSeverity.CRITICAL])
+                )
+                .select_related("assessment__campaign__program__unit")
+            )
+            records["assessments"] = list(
+                scoped_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
+                .exclude(state=AssessmentState.APPROVED)
+                .filter(Q(executor=user) | Q(reviewer=user))
+                .distinct()
+            )
+
+    candidates = _personal_task_candidates(
+        user,
+        today=today,
+        horizon=horizon,
+        records=records,
+        compliance_access=compliance_access,
+    )
+    return {
+        "tasks": _present_priorities(_deduplicated_priorities(candidates, limit=None)),
+        "filters": {
+            "units": units,
+            "selected_unit": selected_unit,
+            "selected_unit_id": str(selected_unit.pk) if selected_unit else "",
+            "domains": PERSONAL_TASK_DOMAINS,
+            "selected_domain": selected_domain,
+        },
+    }
 
 
 def build_management_dashboard(user, raw_unit: str = "") -> dict:
@@ -446,50 +1037,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         count for (probability, impact), count in risk_cells.items() if probability * impact >= 12
     )
 
-    latest_measurement = IndicatorMeasurement.objects.filter(
-        indicator_id=OuterRef("pk"),
-        state=MeasurementState.APPROVED,
-    ).order_by("-period_end", "-approved_at", "-pk")
-    indicator_queryset = _scoped(
-        PerformanceIndicator.objects.filter(active=True), selected_unit, unit_ids
-    ).annotate(
-        _dashboard_actual=Subquery(latest_measurement.values("actual_value")[:1]),
-        _dashboard_period_end=Subquery(latest_measurement.values("period_end")[:1]),
-    )
-    indicator_queryset = indicator_queryset.annotate(
-        _dashboard_result=Case(
-            When(_dashboard_actual__isnull=True, then=Value("NO_DATA")),
-            When(
-                Q(direction=IndicatorDirection.AT_LEAST)
-                & Q(_dashboard_actual__gte=F("target_value")),
-                then=Value(MeasurementResult.MET),
-            ),
-            When(
-                Q(direction=IndicatorDirection.AT_MOST)
-                & Q(_dashboard_actual__lte=F("target_value")),
-                then=Value(MeasurementResult.MET),
-            ),
-            When(
-                Q(direction=IndicatorDirection.AT_LEAST)
-                & Q(warning_value__isnull=False)
-                & Q(_dashboard_actual__gte=F("warning_value")),
-                then=Value(MeasurementResult.WARNING),
-            ),
-            When(
-                Q(direction=IndicatorDirection.AT_MOST)
-                & Q(warning_value__isnull=False)
-                & Q(_dashboard_actual__lte=F("warning_value")),
-                then=Value(MeasurementResult.WARNING),
-            ),
-            default=Value(MeasurementResult.MISSED),
-        )
-    ).annotate(
-        _dashboard_urgency=Case(
-            When(_dashboard_result=MeasurementResult.MISSED, then=Value(0)),
-            When(_dashboard_result=MeasurementResult.WARNING, then=Value(1)),
-            default=Value(2),
-            output_field=IntegerField(),
-        )
+    indicator_queryset = _with_indicator_result(
+        _scoped(PerformanceIndicator.objects.filter(active=True), selected_unit, unit_ids)
     )
     indicator_counts = Counter(
         dict(
@@ -608,28 +1157,10 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
 
     contract_queryset = _scoped(Contract.objects.all(), selected_unit, unit_ids)
     renewal_settings = GovernanceSettings.load()
-    active_contract_queryset = contract_queryset.filter(active=True).annotate(
-        _dashboard_renewal_state=Case(
-            When(
-                status__in=[ContractStatus.WILL_NOT_RENEW, ContractStatus.CLOSED],
-                then=Value(RenewalState.NO_RENEWAL),
-            ),
-            When(current_end_date__isnull=True, then=Value(RenewalState.NO_DATE)),
-            When(current_end_date__lt=today, then=Value(RenewalState.EXPIRED)),
-            When(
-                Q(status=ContractStatus.RENEWING) | Q(renewal_started_at__isnull=False),
-                then=Value(RenewalState.RENEWING),
-            ),
-            When(
-                current_end_date__lte=today + timedelta(days=renewal_settings.urgent_renewal_days),
-                then=Value(RenewalState.URGENT),
-            ),
-            When(
-                current_end_date__lte=today + timedelta(days=renewal_settings.start_renewal_days),
-                then=Value(RenewalState.START),
-            ),
-            default=Value(RenewalState.ON_TRACK),
-        )
+    active_contract_queryset = _with_contract_renewal_state(
+        contract_queryset.filter(active=True),
+        today=today,
+        settings=renewal_settings,
     )
     action_states = {
         RenewalState.START,
@@ -1241,84 +1772,27 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 )
             )
 
-    personal_candidates = [item for item in priorities if str(user.pk) in item["_assignees"]]
-    existing_personal_urls = {item["url"] for item in personal_candidates}
-    for item in decisions:
-        url = reverse("management:decision-detail", args=[item.pk])
-        if (
-            item.owner_id == user.pk
-            and item.status not in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}
-            and url not in existing_personal_urls
-        ):
-            personal_candidates.append(
-                _priority_item(
-                    identity=item.pk,
-                    domain="Decisões",
-                    title=f"{item.reference} · {item.title}",
-                    unit=item.unit,
-                    state=item.get_status_display(),
-                    url=url,
-                    urgency=2,
-                    due_date=item.due_date,
-                    assignees=[user.pk],
-                )
-            )
-    for item in changes:
-        url = reverse("management:change-detail", args=[item.pk])
-        if (
-            item.owner_id == user.pk
-            and item.status in {ChangeStatus.DRAFT, ChangeStatus.ASSESSED, ChangeStatus.APPROVED}
-            and url not in existing_personal_urls
-        ):
-            personal_candidates.append(
-                _priority_item(
-                    identity=item.pk,
-                    domain="Mudanças",
-                    title=f"{item.external_reference} · {item.title}",
-                    unit=item.unit,
-                    state=item.get_status_display(),
-                    url=url,
-                    urgency=1 if item.status == ChangeStatus.ASSESSED else 2,
-                    due_date=timezone.localdate(item.planned_start),
-                    assignees=[user.pk],
-                )
-            )
-    for item in obligations:
-        url = reverse("management:contract-detail", args=[item.contract_id])
-        if item.owner_id == user.pk and item.status == ObligationStatus.PENDING:
-            personal_candidates.append(
-                _priority_item(
-                    identity=item.pk,
-                    domain="Obrigações",
-                    title=item.title,
-                    unit=item.contract.unit,
-                    state="Prazo vencido" if item.is_overdue else item.get_status_display(),
-                    url=url,
-                    urgency=0 if item.is_overdue else 2,
-                    due_date=item.due_date,
-                    assignees=[user.pk],
-                )
-            )
-    if compliance_access:
-        for item in assessment_candidates:
-            if user.pk not in {item.executor_id, item.reviewer_id}:
-                continue
-            url = reverse("compliance:assessment-detail", args=[item.pk])
-            if url in existing_personal_urls:
-                continue
-            personal_candidates.append(
-                _priority_item(
-                    identity=item.pk,
-                    domain="Conformidade",
-                    title=f"Avaliação · {item.program_control.control.code}",
-                    unit=item.campaign.program.unit,
-                    state="Prazo vencido" if item.overdue else item.get_state_display(),
-                    url=url,
-                    urgency=0 if item.overdue else 2,
-                    due_date=item.due_date,
-                    assignees=[user.pk],
-                )
-            )
+    personal_candidates = _personal_task_candidates(
+        user,
+        today=today,
+        horizon=horizon,
+        records={
+            "objectives": attention_objectives,
+            "decisions": decisions,
+            "risks": risks,
+            "indicators": indicators,
+            "contracts": action_contracts,
+            "obligations": obligations,
+            "processes": processes,
+            "plans": plans,
+            "normatives": normatives,
+            "changes": changes,
+            "evaluations": evaluations,
+            "assessments": assessment_candidates,
+            "findings": findings,
+        },
+        compliance_access=compliance_access,
+    )
 
     can_view_jobs = access.has_role(Role.ADMIN, Role.AUDITOR, unit_id="")
     jobs_dead = BackgroundJob.objects.filter(status="DEAD").count() if can_view_jobs else 0

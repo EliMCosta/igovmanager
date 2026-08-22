@@ -7,6 +7,7 @@ app_name = "management"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("pendencias/", views.task_list, name="task-list"),
     path("notificacoes/", views.notification_list, name="notification-list"),
     path("notificacoes/<uuid:pk>/ler/", views.notification_read, name="notification-read"),
     path("fila/", views.job_list, name="job-list"),

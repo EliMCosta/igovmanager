@@ -105,7 +105,7 @@ from governance.models import (
     TopologyNode,
 )
 from governance.services.contracts import scoped_suppliers
-from governance.services.dashboard import build_management_dashboard, rasci_gap_count
+from governance.services.dashboard import build_management_dashboard, build_personal_tasks, rasci_gap_count
 from governance.services.imports import create_import_upload
 from governance.services.normatives import (
     approve_revision,
@@ -196,6 +196,17 @@ def _check_unit(user, unit_id, *roles: str) -> None:
 def dashboard(request: HttpRequest) -> HttpResponse:
     context = build_management_dashboard(request.user, request.GET.get("unit", ""))
     return render(request, "management/dashboard.html", context)
+
+
+@login_required
+def task_list(request: HttpRequest) -> HttpResponse:
+    context = build_personal_tasks(
+        request.user,
+        request.GET.get("unit", ""),
+        request.GET.get("domain", ""),
+    )
+    context["page"] = _page(request, context.pop("tasks"))
+    return render(request, "management/task_list.html", context)
 
 
 @login_required
