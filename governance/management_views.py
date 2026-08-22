@@ -1920,14 +1920,14 @@ def import_upload(request: HttpRequest) -> HttpResponse:
         except ValidationError as exc:
             form.add_error("file", exc)
         else:
-            messages.success(request, "Planilha recebida. A validação foi colocada na fila.")
+            messages.success(request, "Arquivo CSV recebido. A validação foi colocada na fila.")
             return redirect("management:import-detail", pk=batch.pk)
     return render(
         request,
         "management/form.html",
         {
             "cancel_url": reverse("management:import-list"),
-            "description": "Envie a planilha para validação antes de aplicar os dados contratuais.",
+            "description": "Envie o arquivo CSV para validação antes de aplicar os dados contratuais.",
             "eyebrow": "Operação · Importações",
             "form": form,
             "submit_label": "Enviar para validação",

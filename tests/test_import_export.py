@@ -1,33 +1,32 @@
 from __future__ import annotations
 
+import csv
 import io
 from datetime import date
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from openpyxl import Workbook
 
 from compliance.models import SCFCatalogImport
 from core.models import Role
+from governance.forms import ImportUploadForm
 from governance.models import Contract, ExportFormat, ExportRequest, ImportBatch, ImportRowStatus
 from governance.services.exports import generate_export
 from governance.services.imports import (
     confirm_import,
     create_import_upload,
+    stage_csv,
     stage_import_batch,
-    stage_workbook,
 )
 from governance.templatetags.govtic import status_class
 
 
 @pytest.fixture
-def contract_workbook() -> tuple[bytes, str]:
-    """Build the representative spreadsheet in memory so the suite is self-contained."""
-    workbook = Workbook()
-    worksheet = workbook.active
-    worksheet.title = "DADOS"
+def contract_csv() -> tuple[bytes, str]:
+    """Build the representative CSV in memory so the suite is self-contained."""
     headers = [
         "Nº CONTRATO",
         "ANO",
@@ -51,10 +50,9 @@ def contract_workbook() -> tuple[bytes, str]:
         "FINAL 1º",
         "VALOR 1º",
     ]
-    worksheet.append([])
-    worksheet.append([])
-    worksheet.append([])
-    worksheet.append(headers)
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=headers, delimiter=";", lineterminator="\n")
+    writer.writeheader()
     for index in range(1, 35):
         row = {
             "Nº CONTRATO": str(index),
@@ -84,17 +82,15 @@ def contract_workbook() -> tuple[bytes, str]:
                     "VALOR 1º": 110_000,
                 }
             )
-        worksheet.append([row.get(header) for header in headers])
-    output = io.BytesIO()
-    workbook.save(output)
-    return output.getvalue(), "contratos-teste.xlsx"
+        writer.writerow(row)
+    return b"\xef\xbb\xbf" + output.getvalue().encode(), "contratos-teste.csv"
 
 
 @pytest.mark.django_db
-def test_workbook_stages_and_imports_34_contracts(user_factory, contract_workbook):
+def test_csv_stages_and_imports_34_contracts(user_factory, contract_csv):
     user = user_factory(role=Role.CONTRACT_MANAGER)
-    content, filename = contract_workbook
-    batch = stage_workbook(content, filename, user)
+    content, filename = contract_csv
+    batch = stage_csv(content, filename, user)
     assert batch.summary == {"rows": 34, "VALID": 30, "WARNING": 4, "INVALID": 0}
     assert not batch.rows.filter(status=ImportRowStatus.INVALID).exists()
     confirm_import(batch)
@@ -104,11 +100,11 @@ def test_workbook_stages_and_imports_34_contracts(user_factory, contract_workboo
 
 
 @pytest.mark.django_db
-def test_uploaded_workbook_is_staged_asynchronously_and_raw_content_is_removed(
-    user_factory, contract_workbook
+def test_uploaded_csv_is_staged_asynchronously_and_raw_content_is_removed(
+    user_factory, contract_csv
 ):
     user = user_factory(role=Role.CONTRACT_MANAGER)
-    content, filename = contract_workbook
+    content, filename = contract_csv
     batch = create_import_upload(content, filename, user)
     assert batch.status == "UPLOADED"
     assert batch.source_content
@@ -116,6 +112,40 @@ def test_uploaded_workbook_is_staged_asynchronously_and_raw_content_is_removed(
     assert batch.status == "VALIDATED"
     assert batch.source_content is None
     assert batch.rows.count() == 34
+
+
+def test_contract_import_form_accepts_csv_and_rejects_xlsx():
+    csv_form = ImportUploadForm(
+        files={"file": SimpleUploadedFile("contratos.csv", "Nº CONTRATO;ANO".encode())}
+    )
+    xlsx_form = ImportUploadForm(
+        files={"file": SimpleUploadedFile("contratos.xlsx", b"PK")}
+    )
+
+    assert csv_form.is_valid()
+    assert not xlsx_form.is_valid()
+    assert "formato CSV" in xlsx_form.errors["file"][0]
+
+
+@pytest.mark.django_db
+def test_contract_import_api_accepts_csv_and_rejects_xlsx(client, user_factory, contract_csv):
+    user = user_factory(role=Role.CONTRACT_MANAGER)
+    client.force_login(user)
+
+    rejected = client.post(
+        "/api/v1/importacoes/upload/",
+        {"file": SimpleUploadedFile("contratos.xlsx", b"PK")},
+    )
+    content, filename = contract_csv
+    accepted = client.post(
+        "/api/v1/importacoes/upload/",
+        {"file": SimpleUploadedFile(filename, content, content_type="text/csv")},
+    )
+
+    assert rejected.status_code == 400
+    assert rejected.json()["detail"] == "Envie o campo file com um arquivo CSV."
+    assert accepted.status_code == 202
+    assert accepted.json()["batch"]["original_name"] == filename
 
 
 @pytest.mark.django_db
@@ -150,7 +180,7 @@ def test_unit_auditor_cannot_access_another_users_export(client, unit, user_fact
 def test_operation_import_list_centralizes_contract_and_scf_batches(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
     contract_batch = ImportBatch.objects.create(
-        original_name="contratos.xlsx",
+        original_name="contratos.csv",
         source_hash="1" * 64,
         source_content=b"contract upload",
         uploaded_by=admin,

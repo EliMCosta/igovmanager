@@ -1123,9 +1123,9 @@ class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
         if not self._has_import_access(request.user, write=True):
             return response.Response({"detail": "Sem permissão."}, status=status.HTTP_403_FORBIDDEN)
         uploaded = request.FILES.get("file")
-        if not uploaded or not uploaded.name.lower().endswith(".xlsx"):
+        if not uploaded or not uploaded.name.lower().endswith(".csv"):
             return response.Response(
-                {"detail": "Envie o campo file com uma planilha XLSX."},
+                {"detail": "Envie o campo file com um arquivo CSV."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if uploaded.size > 20 * 1024 * 1024:

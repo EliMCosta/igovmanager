@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import hashlib
 import io
 from datetime import date, datetime
@@ -9,7 +10,6 @@ from typing import Any
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
-from openpyxl import load_workbook
 
 from core.models import OrganizationUnit
 from governance.models import (
@@ -43,6 +43,7 @@ PHASE_MAP = {
     "EXECUÇÃO": ContractPhase.EXECUTION,
     "CONCLUÍDO": ContractPhase.CLOSED,
 }
+REQUIRED_HEADERS = {"Nº CONTRATO", "ANO", "EMPRESA", "CNPJ", "OBJETO"}
 
 
 def _json_value(value: Any) -> Any:
@@ -66,17 +67,27 @@ def _date(value: Any) -> str | None:
         return value.isoformat()
     if not value:
         return None
-    try:
-        return date.fromisoformat(str(value)).isoformat()
-    except ValueError:
-        return None
+    value = str(value).strip()
+    for date_format in (None, "%d/%m/%Y"):
+        try:
+            parsed = date.fromisoformat(value) if date_format is None else datetime.strptime(value, date_format).date()
+        except ValueError:
+            continue
+        return parsed.isoformat()
+    return None
 
 
 def _decimal(value: Any) -> str | None:
     if value in (None, ""):
         return None
+    value = str(value).strip().replace(" ", "")
+    if "," in value:
+        if "." in value and value.rfind(".") > value.rfind(","):
+            value = value.replace(",", "")
+        else:
+            value = value.replace(".", "").replace(",", ".")
     try:
-        return str(Decimal(str(value)).quantize(Decimal("0.01")))
+        return str(Decimal(value).quantize(Decimal("0.01")))
     except (InvalidOperation, ValueError):
         return None
 
@@ -195,27 +206,48 @@ def create_import_upload(content: bytes, filename: str, user) -> ImportBatch:
     )
 
 
-def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
+def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
     try:
-        workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    except Exception as exc:
-        raise ValidationError("O arquivo não é uma planilha XLSX válida.") from exc
-    if "DADOS" not in workbook.sheetnames:
-        raise ValidationError("A planilha deve conter a aba DADOS.")
-    worksheet = workbook["DADOS"]
-    headers = [_text(cell.value) for cell in worksheet[4]]
-    if not {"Nº CONTRATO", "ANO", "EMPRESA", "CNPJ", "OBJETO"}.issubset(headers):
-        raise ValidationError("A linha 4 da aba DADOS não contém as colunas contratuais esperadas.")
-    parameters: dict[str, Any] = {}
-    if "PARÂMETROS" in workbook.sheetnames:
-        for row in workbook["PARÂMETROS"].iter_rows(min_row=3, max_col=3, values_only=True):
-            if row[0] and row[1] is not None:
-                parameters[_text(row[0])] = _json_value(row[1])
-    batch.parameters = parameters
-    counts = {ImportRowStatus.VALID: 0, ImportRowStatus.WARNING: 0, ImportRowStatus.INVALID: 0}
-    for row_number, values in enumerate(worksheet.iter_rows(min_row=5, values_only=True), start=5):
-        if not any(value is not None for value in values):
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValidationError("O CSV deve usar codificação UTF-8.") from exc
+    if "\x00" in text:
+        raise ValidationError("O CSV contém bytes NUL inválidos para texto UTF-8.")
+    if not text.strip():
+        raise ValidationError("O arquivo não contém um cabeçalho CSV válido.")
+
+    for delimiter in (";", ","):
+        reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
+        try:
+            headers = [_text(value) for value in next(reader)]
+        except (StopIteration, csv.Error):
             continue
+        if not REQUIRED_HEADERS.issubset(headers):
+            continue
+        if len(headers) != len(set(headers)):
+            raise ValidationError("O cabeçalho CSV contém colunas duplicadas.")
+        rows: list[tuple[int, list[str]]] = []
+        try:
+            for row_number, values in enumerate(reader, start=2):
+                if not any(_text(value) for value in values):
+                    continue
+                if len(values) != len(headers):
+                    raise ValidationError(
+                        f"A linha {row_number} possui {len(values)} campos; eram esperados {len(headers)}."
+                    )
+                rows.append((row_number, values))
+        except csv.Error as exc:
+            raise ValidationError(f"CSV estruturalmente inválido próximo à linha {reader.line_num}.") from exc
+        return headers, rows
+
+    raise ValidationError("O cabeçalho CSV não contém as colunas contratuais esperadas.")
+
+
+def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
+    headers, rows = _csv_rows(content)
+    batch.parameters = {}
+    counts = {ImportRowStatus.VALID: 0, ImportRowStatus.WARNING: 0, ImportRowStatus.INVALID: 0}
+    for row_number, values in rows:
         raw = dict(zip(headers, values, strict=False))
         normalized, messages, fatal = _normalize_row(raw)
         status = (
@@ -261,7 +293,7 @@ def stage_import_batch(batch: ImportBatch) -> ImportBatch:
 
 
 @transaction.atomic
-def stage_workbook(content: bytes, filename: str, user) -> ImportBatch:
+def stage_csv(content: bytes, filename: str, user) -> ImportBatch:
     """Synchronous helper used by tests and trusted command-line imports."""
     batch = create_import_upload(content, filename, user)
     return _populate_staging(batch, content)

@@ -99,7 +99,7 @@ FIELD_LABELS = {
     "evidence_url": "Endereço da evidência",
     "exercise_type": "Tipo de exercício",
     "external_reference": "Referência no GLPI",
-    "file": "Planilha XLSX",
+    "file": "Arquivo CSV",
     "findings": "Achados",
     "first_name": "Nome",
     "fiscal_year": "Exercício financeiro",
@@ -276,7 +276,7 @@ FIELD_DESCRIPTIONS = {
     "evidence_url": "Informe o endereço onde a evidência pode ser consultada.",
     "exercise_type": "Selecione o tipo de teste realizado para validar o plano.",
     "external_reference": "Informe o número ou identificador da mudança no GLPI.",
-    "file": "Selecione a planilha XLSX que contém os contratos a importar.",
+    "file": "Selecione o arquivo CSV em UTF-8 que contém os contratos a importar.",
     "findings": "Registre os fatos, problemas e oportunidades identificados na avaliação.",
     "first_name": "Informe o primeiro nome da pessoa.",
     "fiscal_year": "Informe o ano do exercício orçamentário do lançamento.",
@@ -951,8 +951,8 @@ class PublicationDraftForm(StyledModelForm):
 
 class ImportUploadForm(forms.Form):
     file = forms.FileField(
-        label="Planilha XLSX",
-        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".xlsx"}),
+        label="Arquivo CSV",
+        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".csv,text/csv"}),
     )
 
     def __init__(self, *args, **kwargs):
@@ -961,8 +961,8 @@ class ImportUploadForm(forms.Form):
 
     def clean_file(self):
         uploaded = self.cleaned_data["file"]
-        if not uploaded.name.lower().endswith(".xlsx"):
-            raise forms.ValidationError("Envie um arquivo no formato XLSX.")
+        if not uploaded.name.lower().endswith(".csv"):
+            raise forms.ValidationError("Envie um arquivo no formato CSV.")
         if uploaded.size > 20 * 1024 * 1024:
             raise forms.ValidationError("O arquivo não pode exceder 20 MiB.")
         return uploaded
