@@ -4,7 +4,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">Cadastro</span><h1>{{ title }}</h1><p>Preencha os dados abaixo. Campos marcados com <span aria-hidden="true">*</span><span class="visually-hidden">asterisco</span> são obrigatórios.</p></div>
+  <div><span class="eyebrow text-primary">{{ eyebrow|default:"Cadastro" }}</span><h1>{{ title }}</h1><p>{{ description|default:"Preencha os dados abaixo." }} Campos marcados com <span aria-hidden="true">*</span><span class="visually-hidden">asterisco</span> são obrigatórios.</p></div>
 </div>
 <div class="panel form-panel">
   <form method="post" enctype="multipart/form-data" novalidate>
@@ -23,8 +23,8 @@
       </div>
     {% endfor %}
     <div class="d-flex gap-2 flex-wrap mt-4 pt-2">
-      <button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> Salvar</button>
-      <button class="btn btn-outline-secondary" type="button" data-history-back><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</button>
+      <button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ submit_label|default:"Salvar" }}</button>
+      {% if cancel_url %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</a>{% else %}<button class="btn btn-outline-secondary" type="button" data-history-back><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</button>{% endif %}
     </div>
   </form>
 </div>

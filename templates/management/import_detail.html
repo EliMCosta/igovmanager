@@ -5,7 +5,7 @@
 <div id="import-status" {% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %}hx-get="{% url 'management:import-detail' batch.pk %}" hx-trigger="every 2s" hx-select="#import-status" hx-swap="outerHTML"{% endif %}>
   <div class="content-heading">
     <div><span class="eyebrow text-primary">Importação contratual</span><h1>{{ batch.original_name }}</h1><p><span class="badge text-bg-{{ batch.status|status_class }}">{{ batch.get_status_display }}</span> · {{ batch.summary.rows|default:0 }} linhas</p></div>
-    {% if batch.status == 'VALIDATED' and not batch.summary.INVALID %}<form method="post" action="{% url 'management:import-confirm' batch.pk %}">{% csrf_token %}<button class="btn btn-primary">Confirmar importação</button></form>{% endif %}
+    <div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-secondary" href="{% url 'management:import-list' %}">Voltar às importações</a>{% if batch.status == 'VALIDATED' and not batch.summary.INVALID %}<form method="post" action="{% url 'management:import-confirm' batch.pk %}">{% csrf_token %}<button class="btn btn-primary">Confirmar importação</button></form>{% endif %}</div>
   </div>
   {% if batch.error %}<div class="alert alert-danger">{{ batch.error }}</div>{% endif %}
   {% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %}<div class="alert alert-info d-flex align-items-center gap-3"><div class="spinner-border spinner-border-sm" role="status"><span class="visually-hidden">Processando</span></div>A validação está sendo executada pelo worker.</div>{% endif %}

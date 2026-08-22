@@ -1,5 +1,6 @@
 from django.urls import path
 
+from compliance import views as compliance_views
 from governance import management_views as views
 
 app_name = "management"
@@ -217,6 +218,21 @@ urlpatterns = [
     path("importacoes/nova/", views.import_upload, name="import-upload"),
     path("importacoes/<uuid:pk>/", views.import_detail, name="import-detail"),
     path("importacoes/<uuid:pk>/confirmar/", views.import_confirm, name="import-confirm"),
+    path(
+        "importacoes/catalogo-scf/nova/",
+        compliance_views.import_upload,
+        name="scf-import-upload",
+    ),
+    path(
+        "importacoes/catalogo-scf/<uuid:pk>/",
+        compliance_views.import_detail,
+        name="scf-import-detail",
+    ),
+    path(
+        "importacoes/catalogo-scf/<uuid:pk>/confirmar/",
+        compliance_views.import_confirm,
+        name="scf-import-confirm",
+    ),
     path("auditoria/", views.audit_list, name="audit-list"),
     path("integracoes/", views.integration_list, name="integration-list"),
     path("integracoes/glpi/nova/", views.integration_edit, name="integration-create"),

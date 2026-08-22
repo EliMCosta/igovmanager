@@ -7,5 +7,4 @@
   <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:evidence-list' %}">Evidências</a>
   <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:finding-list' %}">Achados</a>
   <a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:report-list' %}">Relatórios</a>
-  {% if 'GOVERNANCE_MANAGER' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:import-list' %}">Importações</a>{% endif %}
 </nav>

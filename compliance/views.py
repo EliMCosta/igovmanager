@@ -88,7 +88,7 @@ from compliance.services.workflow import (
     start_campaign,
     submit_assessment,
 )
-from core.models import AuditEvent, BackgroundJob, Role
+from core.models import AuditEvent, BackgroundJob, JobStatus, Role
 from core.permissions import has_role
 
 
@@ -215,17 +215,6 @@ def control_detail(request: HttpRequest, pk) -> HttpResponse:
 
 
 @login_required
-def import_list(request: HttpRequest) -> HttpResponse:
-    if not can_import_catalog(request.user):
-        raise PermissionDenied
-    return render(
-        request,
-        "compliance/import_list.html",
-        {"imports": SCFCatalogImport.objects.select_related("uploaded_by")},
-    )
-
-
-@login_required
 def import_upload(request: HttpRequest) -> HttpResponse:
     if not can_import_catalog(request.user):
         raise PermissionDenied
@@ -244,11 +233,18 @@ def import_upload(request: HttpRequest) -> HttpResponse:
                 priority=20,
             )
             messages.success(request, "CSV recebido. A validação foi enviada para a fila.")
-            return redirect("compliance:import-detail", pk=batch.pk)
+            return redirect("management:scf-import-detail", pk=batch.pk)
     return render(
         request,
-        "compliance/form.html",
-        {"form": form, "title": "Importar catálogo SCF", "cancel_url": reverse("compliance:import-list")},
+        "management/form.html",
+        {
+            "cancel_url": reverse("management:import-list"),
+            "description": "Envie o CSV oficial para validação antes da importação atômica.",
+            "eyebrow": "Operação · Importações",
+            "form": form,
+            "submit_label": "Enviar para validação",
+            "title": "Importar catálogo SCF",
+        },
     )
 
 
@@ -257,7 +253,15 @@ def import_detail(request: HttpRequest, pk) -> HttpResponse:
     if not can_import_catalog(request.user):
         raise PermissionDenied
     batch = get_object_or_404(SCFCatalogImport.objects.select_related("uploaded_by"), pk=pk)
-    return render(request, "compliance/import_detail.html", {"batch": batch})
+    confirmation_pending = batch.status == CatalogImportStatus.VALIDATED and BackgroundJob.objects.filter(
+        unique_key=f"compliance-catalog-import:{batch.pk}",
+        status__in=[JobStatus.PENDING, JobStatus.RUNNING, JobStatus.RETRY],
+    ).exists()
+    return render(
+        request,
+        "management/scf_import_detail.html",
+        {"batch": batch, "confirmation_pending": confirmation_pending},
+    )
 
 
 @login_required
@@ -265,18 +269,37 @@ def import_detail(request: HttpRequest, pk) -> HttpResponse:
 def import_confirm(request: HttpRequest, pk) -> HttpResponse:
     if not can_import_catalog(request.user):
         raise PermissionDenied
-    batch = get_object_or_404(SCFCatalogImport, pk=pk)
-    if batch.status != CatalogImportStatus.VALIDATED:
-        messages.error(request, "A importação ainda não está validada.")
-    else:
-        BackgroundJob.enqueue(
-            "compliance.catalog.import",
-            {"batch_id": str(batch.pk)},
-            unique_key=f"compliance-catalog-import:{batch.pk}",
-            priority=10,
-        )
-        messages.success(request, "Importação atômica enviada para a fila.")
-    return redirect("compliance:import-detail", pk=batch.pk)
+    with transaction.atomic():
+        batch = get_object_or_404(SCFCatalogImport.objects.select_for_update(), pk=pk)
+        if batch.status != CatalogImportStatus.VALIDATED:
+            messages.error(request, "A importação ainda não está validada.")
+        else:
+            job, created = BackgroundJob.enqueue(
+                "compliance.catalog.import",
+                {"batch_id": str(batch.pk)},
+                unique_key=f"compliance-catalog-import:{batch.pk}",
+                priority=10,
+            )
+            if not created and job.status == JobStatus.DEAD:
+                job.status = JobStatus.RETRY
+                job.attempts = 0
+                job.run_at = timezone.now()
+                job.locked_at = None
+                job.locked_by = ""
+                job.finished_at = None
+                job.save(
+                    update_fields=[
+                        "status",
+                        "attempts",
+                        "run_at",
+                        "locked_at",
+                        "locked_by",
+                        "finished_at",
+                        "updated_at",
+                    ]
+                )
+            messages.success(request, "Importação atômica enviada para a fila.")
+    return redirect("management:scf-import-detail", pk=batch.pk)
 
 
 @compliance_access

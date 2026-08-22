@@ -53,7 +53,7 @@
         </a>
 
         <span class="nav-section">Gestão</span>
-        <a {% nav_attrs 'compliance-dashboard' 'catalog-list' 'catalog-detail' 'control-detail' 'program-list' 'program-create' 'program-detail' 'program-edit' 'baseline-create' 'baseline-detail' 'program-control-edit' 'campaign-list' 'campaign-create' 'campaign-detail' 'assessment-list' 'assessment-detail' 'assessment-execute' 'evidence-list' 'evidence-download' 'finding-list' 'finding-detail' 'finding-edit' 'report-list' 'report-request' 'report-download' 'import-list' 'import-upload' 'import-detail' %} href="{% url 'compliance:compliance-dashboard' %}">
+        <a {% nav_attrs 'compliance-dashboard' 'catalog-list' 'catalog-detail' 'control-detail' 'program-list' 'program-create' 'program-detail' 'program-edit' 'baseline-create' 'baseline-detail' 'program-control-edit' 'campaign-list' 'campaign-create' 'campaign-detail' 'assessment-list' 'assessment-detail' 'assessment-execute' 'evidence-list' 'evidence-download' 'finding-list' 'finding-detail' 'finding-edit' 'report-list' 'report-request' 'report-download' %} href="{% url 'compliance:compliance-dashboard' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg>
           <span>Conformidade</span>
         </a>
@@ -111,8 +111,8 @@
             <span>Páginas institucionais</span>
           </a>
         {% endif %}
-        {% if 'CONTRACT_MANAGER' in global_roles or 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}
-          <a {% nav_attrs 'import-list' 'import-upload' 'import-detail' 'import-confirm' %} href="{% url 'management:import-list' %}">
+        {% if 'CONTRACT_MANAGER' in global_roles or 'GOVERNANCE_MANAGER' in global_roles or 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}
+          <a {% nav_attrs 'import-list' 'import-upload' 'import-detail' 'import-confirm' 'scf-import-upload' 'scf-import-detail' 'scf-import-confirm' %} href="{% url 'management:import-list' %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#import"></use></svg>
             <span>Importações</span>
           </a>

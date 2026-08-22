@@ -37,6 +37,8 @@ def pretty_json(value) -> str:
 @register.filter
 def status_class(value: str) -> str:
     value = str(value or "").upper()
+    if value in {"VALIDATING", "PROCESSING", "RUNNING"}:
+        return "info"
     if any(
         word in value
         for word in [

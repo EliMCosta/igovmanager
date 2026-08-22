@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import CharField, F, Prefetch, Q, Value
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -17,6 +17,8 @@ from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
+from compliance.models import CatalogImportStatus, SCFCatalogImport
+from compliance.permissions import can_import_catalog
 from core.models import (
     AssignmentSource,
     AuditEvent,
@@ -1909,12 +1911,98 @@ def import_upload(request: HttpRequest) -> HttpResponse:
         else:
             messages.success(request, "Planilha recebida. A validação foi colocada na fila.")
             return redirect("management:import-detail", pk=batch.pk)
-    return render(request, "management/form.html", {"form": form, "title": "Importar contratos"})
+    return render(
+        request,
+        "management/form.html",
+        {
+            "cancel_url": reverse("management:import-list"),
+            "description": "Envie a planilha para validação antes de aplicar os dados contratuais.",
+            "eyebrow": "Operação · Importações",
+            "form": form,
+            "submit_label": "Enviar para validação",
+            "title": "Importar contratos",
+        },
+    )
 
 
-@global_roles_required(Role.CONTRACT_MANAGER, Role.AUDITOR)
+@login_required
 def import_list(request: HttpRequest) -> HttpResponse:
-    return render(request, "management/import_list.html", {"page": _page(request, ImportBatch.objects.all())})
+    can_view_contract_imports = has_role(
+        request.user, Role.ADMIN, Role.CONTRACT_MANAGER, Role.AUDITOR, unit_id=""
+    )
+    can_view_scf_imports = can_import_catalog(request.user)
+    if not can_view_contract_imports and not can_view_scf_imports:
+        raise PermissionDenied
+
+    projections = []
+    projection_fields = (
+        "id",
+        "created_at",
+        "original_name",
+        "status",
+        "summary",
+        "uploaded_by_name",
+        "import_kind",
+        "import_type",
+        "import_version",
+    )
+    if can_view_contract_imports:
+        projections.append(
+            ImportBatch.objects.annotate(
+                import_kind=Value("contract", output_field=CharField()),
+                import_type=Value("Contratos", output_field=CharField()),
+                import_version=Value("", output_field=CharField()),
+                uploaded_by_name=F("uploaded_by__username"),
+            )
+            .values(*projection_fields)
+            .order_by()
+        )
+    if can_view_scf_imports:
+        projections.append(
+            SCFCatalogImport.objects.annotate(
+                import_kind=Value("scf", output_field=CharField()),
+                import_type=Value("Catálogo SCF", output_field=CharField()),
+                import_version=F("detected_version"),
+                uploaded_by_name=F("uploaded_by__username"),
+            )
+            .values(*projection_fields)
+            .order_by()
+        )
+
+    imports = projections[0]
+    if len(projections) == 2:
+        imports = imports.union(projections[1], all=True)
+    page = Paginator(imports.order_by("-created_at"), 30).get_page(request.GET.get("page"))
+    contract_status_labels = dict(ImportStatus.choices)
+    scf_status_labels = dict(CatalogImportStatus.choices)
+    for item in page.object_list:
+        if item["import_kind"] == "contract":
+            row_count = item["summary"].get("rows")
+            item["detail_url"] = reverse("management:import-detail", args=[item["id"]])
+            item["status_label"] = contract_status_labels[item["status"]]
+            item["summary"] = f"{row_count} linhas" if row_count is not None else "—"
+        else:
+            control_count = item["summary"].get("controls")
+            summary_parts = []
+            if item["import_version"]:
+                summary_parts.append(f"SCF {item['import_version']}")
+            if control_count is not None:
+                summary_parts.append(f"{control_count} controles")
+            item["detail_url"] = reverse("management:scf-import-detail", args=[item["id"]])
+            item["status_label"] = scf_status_labels[item["status"]]
+            item["summary"] = " · ".join(summary_parts) or "—"
+        item["type"] = item["import_type"]
+        item["uploaded_by"] = item["uploaded_by_name"]
+
+    return render(
+        request,
+        "management/import_list.html",
+        {
+            "can_import_contracts": has_role(request.user, Role.ADMIN, Role.CONTRACT_MANAGER, unit_id=""),
+            "can_import_scf": can_view_scf_imports,
+            "page": page,
+        },
+    )
 
 
 @global_roles_required(Role.CONTRACT_MANAGER, Role.AUDITOR)

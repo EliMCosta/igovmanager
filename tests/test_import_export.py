@@ -4,11 +4,14 @@ import io
 from datetime import date
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from openpyxl import Workbook
 
+from compliance.models import SCFCatalogImport
 from core.models import Role
-from governance.models import Contract, ExportFormat, ExportRequest, ImportRowStatus
+from governance.models import Contract, ExportFormat, ExportRequest, ImportBatch, ImportRowStatus
 from governance.services.exports import generate_export
 from governance.services.imports import (
     confirm_import,
@@ -16,6 +19,7 @@ from governance.services.imports import (
     stage_import_batch,
     stage_workbook,
 )
+from governance.templatetags.govtic import status_class
 
 
 @pytest.fixture
@@ -140,3 +144,59 @@ def test_unit_auditor_cannot_access_another_users_export(client, unit, user_fact
 
     assert client.get(reverse("management:export-detail", args=[export.pk])).status_code == 403
     assert client.get(reverse("management:export-download", args=[export.pk])).status_code == 403
+
+
+@pytest.mark.django_db
+def test_operation_import_list_centralizes_contract_and_scf_batches(client, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    contract_batch = ImportBatch.objects.create(
+        original_name="contratos.xlsx",
+        source_hash="1" * 64,
+        source_content=b"contract upload",
+        uploaded_by=admin,
+        summary={"rows": 12},
+    )
+    scf_batch = SCFCatalogImport.objects.create(
+        original_name="scf.csv",
+        source_hash="2" * 64,
+        source_content=b"catalog upload",
+        uploaded_by=admin,
+        detected_version="2026.2",
+        summary={"controls": 1534},
+    )
+    client.force_login(admin)
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(reverse("management:import-list"))
+
+    assert response.status_code == 200
+    assert b"Contratos" in response.content
+    assert b"Cat\xc3\xa1logo SCF" in response.content
+    assert reverse("management:import-detail", args=[contract_batch.pk]).encode() in response.content
+    assert reverse("management:scf-import-detail", args=[scf_batch.pk]).encode() in response.content
+    assert reverse("management:import-upload").encode() in response.content
+    assert reverse("management:scf-import-upload").encode() in response.content
+    combined_queries = [query["sql"] for query in queries if "UNION ALL" in query["sql"]]
+    assert combined_queries
+    assert all("source_content" not in query for query in combined_queries)
+    assert any("LIMIT" in query for query in combined_queries)
+
+
+@pytest.mark.django_db
+def test_governance_manager_uses_operation_imports_only_for_scf(client, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    client.force_login(manager)
+
+    response = client.get(reverse("management:import-list"))
+
+    assert response.status_code == 200
+    assert reverse("management:scf-import-upload").encode() in response.content
+    assert reverse("management:import-upload").encode() not in response.content
+    assert b"Opera\xc3\xa7\xc3\xa3o" in response.content
+    assert b"Importa\xc3\xa7\xc3\xb5es" in response.content
+    assert client.get("/gestao/conformidade/importacoes/").status_code == 404
+
+
+def test_in_progress_import_statuses_are_not_styled_as_success():
+    assert status_class("VALIDATING") == "info"
+    assert status_class("PROCESSING") == "info"
