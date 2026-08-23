@@ -7,13 +7,30 @@
   if (sidebar && toggle) {
     const dismissButtons = document.querySelectorAll("[data-sidebar-dismiss]");
     const mobileViewport = window.matchMedia("(max-width: 991.98px)");
+    const currentLink = sidebar.querySelector('nav a[aria-current="page"]');
+
+    const revealCurrentLink = () => {
+      if (!currentLink) return;
+      const sidebarRect = sidebar.getBoundingClientRect();
+      const linkRect = currentLink.getBoundingClientRect();
+      if (linkRect.top < sidebarRect.top || linkRect.bottom > sidebarRect.bottom) {
+        sidebar.scrollTop += linkRect.top
+          - sidebarRect.top
+          - ((sidebar.clientHeight - linkRect.height) / 2);
+      }
+    };
 
     const setSidebar = (open) => {
       sidebar.classList.toggle("is-open", open);
       toggle.setAttribute("aria-expanded", String(open));
       document.body.classList.toggle("sidebar-open", open && mobileViewport.matches);
-      if (open) sidebar.focus();
+      if (open) {
+        sidebar.focus({ preventScroll: true });
+        revealCurrentLink();
+      }
     };
+
+    requestAnimationFrame(revealCurrentLink);
 
     toggle.addEventListener("click", () => setSidebar(!sidebar.classList.contains("is-open")));
     dismissButtons.forEach((button) => button.addEventListener("click", () => {

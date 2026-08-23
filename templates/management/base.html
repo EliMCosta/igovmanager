@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0c302d">
   <title>{% block title %}Gestão{% endblock %} · GovTIC</title>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
+  <link rel="stylesheet" href="{% static 'css/govtic.css' %}?v=20260823.3">
 </head>
 <body class="management-body">
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
@@ -58,7 +58,7 @@
 
         <span class="nav-section">Gestão</span>
         {% if show_compliance_navigation %}
-          <a {% nav_attrs 'compliance-dashboard' 'catalog-list' 'catalog-detail' 'control-detail' 'program-list' 'program-create' 'program-detail' 'program-edit' 'baseline-create' 'baseline-detail' 'program-control-edit' 'campaign-list' 'campaign-create' 'campaign-detail' 'assessment-list' 'assessment-detail' 'assessment-execute' 'evidence-list' 'evidence-download' 'external-audit-engagement-list' 'external-audit-engagement-create' 'external-audit-engagement-detail' 'external-audit-diligence-create' 'external-audit-diligence-detail' 'external-audit-diligence-extension-request' 'external-report-list' 'external-report-create' 'external-report-detail' 'external-report-download' 'external-finding-create' 'finding-list' 'finding-detail' 'finding-edit' 'finding-action-create' 'report-list' 'report-request' 'report-download' %} href="{% url 'compliance:compliance-dashboard' %}">
+          <a {% nav_attrs 'compliance-dashboard' 'catalog-list' 'catalog-detail' 'control-detail' 'program-list' 'program-create' 'program-detail' 'program-edit' 'baseline-create' 'baseline-detail' 'program-control-edit' 'control-test-create' 'exception-create' 'campaign-list' 'campaign-create' 'campaign-detail' 'assessment-list' 'assessment-detail' 'assessment-execute' 'evidence-list' 'evidence-download' 'external-audit-engagement-list' 'external-audit-engagement-create' 'external-audit-engagement-detail' 'external-audit-diligence-create' 'external-audit-diligence-detail' 'external-audit-diligence-extension-request' 'external-report-list' 'external-report-create' 'external-report-detail' 'external-report-download' 'external-finding-create' 'finding-list' 'finding-detail' 'finding-edit' 'finding-action-create' 'finding-deadline-extension-request' 'report-list' 'report-request' 'report-download' %} href="{% url 'compliance:compliance-dashboard' %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg>
             <span>Conformidade</span>
           </a>
@@ -170,7 +170,7 @@
 
         {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">
-          <a class="notification-link" href="{% url 'management:notification-list' %}" aria-label="Notificações: {{ unread_notifications }} não lida{{ unread_notifications|pluralize }}" title="Notificações">
+          <a {% nav_attrs 'notification-list' base_class='notification-link' %} href="{% url 'management:notification-list' %}" aria-label="Notificações: {{ unread_notifications }} não lida{{ unread_notifications|pluralize }}" title="Notificações">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#bell"></use></svg>
             {% if unread_notifications %}<span class="notification-pill" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}
           </a>
@@ -207,7 +207,7 @@
 
   <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
-  <script src="{% static 'js/app.js' %}"></script>
+  <script src="{% static 'js/app.js' %}?v=20260823.2"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

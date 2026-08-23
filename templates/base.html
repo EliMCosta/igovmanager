@@ -1,4 +1,4 @@
-{% load static %}
+{% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
 <!doctype html>
 <html lang="pt-BR">
@@ -9,14 +9,14 @@
   <meta name="theme-color" content="#082e2b">
   <title>{% block title %}Governança de TIC{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
+  <link rel="stylesheet" href="{% static 'css/govtic.css' %}?v=20260823.3">
 </head>
 <body class="{% block body_class %}public-body{% endblock %}">
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
   <header class="public-header">
     <nav class="navbar navbar-expand-lg" data-bs-theme="dark" aria-label="Navegação principal">
       <div class="container">
-        <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'public:home' %}">
+        <a {% nav_attrs 'home' base_class='navbar-brand d-flex align-items-center gap-2' %} href="{% url 'public:home' %}">
           <span class="brand-mark" aria-hidden="true">G</span>
           <span><strong>GovTIC</strong><small>Governança e transparência</small></span>
         </a>
@@ -24,17 +24,15 @@
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="publicNav">
-          {% with route=request.resolver_match.url_name %}
           <ul class="navbar-nav ms-auto align-items-lg-center">
-            <li class="nav-item"><a class="nav-link{% if route == 'services' or route == 'service-detail' %} active{% endif %}" href="{% url 'public:services' %}"{% if route == 'services' or route == 'service-detail' %} aria-current="page"{% endif %}>Serviços</a></li>
-            <li class="nav-item"><a class="nav-link{% if route == 'processes' or route == 'process-detail' %} active{% endif %}" href="{% url 'public:processes' %}"{% if route == 'processes' or route == 'process-detail' %} aria-current="page"{% endif %}>Processos</a></li>
-            <li class="nav-item"><a class="nav-link{% if route == 'suppliers' or route == 'supplier-detail' %} active{% endif %}" href="{% url 'public:suppliers' %}"{% if route == 'suppliers' or route == 'supplier-detail' %} aria-current="page"{% endif %}>Fornecedores</a></li>
-            <li class="nav-item"><a class="nav-link{% if route == 'contracts' or route == 'contract-detail' %} active{% endif %}" href="{% url 'public:contracts' %}"{% if route == 'contracts' or route == 'contract-detail' %} aria-current="page"{% endif %}>Contratos</a></li>
-            <li class="nav-item"><a class="nav-link{% if route == 'normatives' or route == 'normative-detail' or route == 'normative-download' %} active{% endif %}" href="{% url 'public:normatives' %}"{% if route == 'normatives' or route == 'normative-detail' or route == 'normative-download' %} aria-current="page"{% endif %}>Normativos</a></li>
-            <li class="nav-item"><a class="nav-link{% if route == 'indicators' %} active{% endif %}" href="{% url 'public:indicators' %}"{% if route == 'indicators' %} aria-current="page"{% endif %}>Indicadores</a></li>
+            <li class="nav-item"><a {% nav_attrs 'services' 'service-detail' base_class='nav-link' %} href="{% url 'public:services' %}">Serviços</a></li>
+            <li class="nav-item"><a {% nav_attrs 'processes' 'process-detail' base_class='nav-link' %} href="{% url 'public:processes' %}">Processos</a></li>
+            <li class="nav-item"><a {% nav_attrs 'suppliers' 'supplier-detail' base_class='nav-link' %} href="{% url 'public:suppliers' %}">Fornecedores</a></li>
+            <li class="nav-item"><a {% nav_attrs 'contracts' 'contract-detail' base_class='nav-link' %} href="{% url 'public:contracts' %}">Contratos</a></li>
+            <li class="nav-item"><a {% nav_attrs 'normatives' 'normative-detail' 'normative-download' base_class='nav-link' %} href="{% url 'public:normatives' %}">Normativos</a></li>
+            <li class="nav-item"><a {% nav_attrs 'indicators' base_class='nav-link' %} href="{% url 'public:indicators' %}">Indicadores</a></li>
             <li class="nav-item ms-lg-2"><a class="btn btn-outline-light" href="{% url 'management:dashboard' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> Área de gestão</a></li>
           </ul>
-          {% endwith %}
         </div>
       </div>
     </nav>

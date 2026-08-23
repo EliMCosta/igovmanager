@@ -10,12 +10,16 @@ register = template.Library()
 
 
 @register.simple_tag(takes_context=True)
-def nav_attrs(context, *route_names: str):
-    """Mark the management navigation entry that owns the current route."""
+def nav_attrs(context, *route_names: str, base_class: str = ""):
+    """Mark the navigation entry that owns the current route."""
     request = context.get("request")
     resolver_match = getattr(request, "resolver_match", None)
-    if resolver_match and resolver_match.url_name in route_names:
-        return format_html('class="{}" aria-current="{}"', "active", "page")
+    is_current = bool(resolver_match and resolver_match.url_name in route_names)
+    classes = " ".join(item for item in (base_class, "active" if is_current else "") if item)
+    if is_current:
+        return format_html('class="{}" aria-current="{}"', classes, "page")
+    if classes:
+        return format_html('class="{}"', classes)
     return ""
 
 
