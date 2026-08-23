@@ -1,5 +1,59 @@
-{% extends "management/base.html" %}{% load static %}{% block title %}Topologia e impacto{% endblock %}{% block content %}
-<div class="content-heading"><div><h1>Topologia e impacto</h1><p>Explore apenas o subgrafo necessário; o sentido da seta é consumidor → dependência.</p></div><div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-primary" href="{% url 'management:topology-matrix' %}">Matriz de rastreabilidade</a>{% if 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles %}<a class="btn btn-primary" href="{% url 'management:edge-create' %}">Nova relação</a>{% endif %}</div></div>
-<form class="search-bar mb-4" method="get"><label class="visually-hidden" for="root">Nó raiz</label><select class="form-select" id="root" name="root">{% for node in nodes %}<option value="{{ node.pk }}" {% if root.pk == node.pk %}selected{% endif %}>{{ node.get_kind_display }} · {{ node.label }}</option>{% endfor %}</select><button class="btn btn-outline-primary">Explorar</button>{% if can_scope_node and 'SERVICE_ARCHITECT' in current_roles or can_scope_node and 'ADMIN' in current_roles or can_scope_node and request.user.is_superuser %}<a class="btn btn-outline-secondary" href="{% url 'management:topology-node-scope' root.pk %}">Definir unidade</a>{% endif %}</form>
-{% if root %}<div class="row g-4"><div class="col-xl-8"><section class="panel"><div class="panel-heading"><h2>Subgrafo de {{ root.label }}</h2><span class="text-muted">Profundidade 2</span></div><div id="topology-graph" class="topology-graph" data-graph-url="{% url 'management:topology-graph' root.pk %}" role="img" aria-label="Grafo de dependências de {{ root.label }}"></div><div id="graph-fallback" class="visually-hidden" aria-live="polite"></div></section></div><div class="col-xl-4"><section class="panel mb-4"><h2>Processos afetados</h2><p class="small text-muted">Processos consumidores, incluindo seus macroprocessos.</p><ul class="impact-list">{% for item in impacted_processes %}<li>{{ item.label }}</li>{% empty %}<li>Nenhum processo afetado.</li>{% endfor %}</ul></section><section class="panel"><h2>Serviços afetados</h2><p class="small text-muted">Serviços de negócio que consomem este nó direta ou indiretamente.</p><ul class="impact-list">{% for item in impacted_services %}<li>{{ item.label }}</li>{% empty %}<li>Nenhum serviço afetado.</li>{% endfor %}</ul></section></div></div>{% else %}<div class="empty-state">Cadastre processos ou serviços, ou importe CIs, antes de montar a topologia.</div>{% endif %}
-{% endblock %}{% block scripts %}<script src="{% static 'vendor/cytoscape.min.js' %}"></script><script src="{% static 'js/topology.js' %}"></script>{% endblock %}
+{% extends "management/base.html" %}
+{% load static %}
+{% block title %}Topologia e impacto{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><h1>Topologia e impacto</h1><p>Explore dependências a partir de qualquer nó. A seta aponta do consumidor para a dependência.</p></div>
+  <div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-primary" href="{% url 'management:topology-matrix' %}">Matriz de rastreabilidade</a>{% if can_edit_edges %}<a class="btn btn-primary" href="{% url 'management:edge-create' %}">Nova relação</a>{% endif %}</div>
+</div>
+
+<form class="panel mb-4 topology-search" method="get">
+  <div class="form-fields-grid">
+    <div class="form-field">
+      <label class="form-label" for="topology-query">Pesquisar nó</label>
+      <input class="form-control" id="topology-query" name="q" value="{{ query }}" placeholder="Nome, origem ou identificador externo">
+      <div class="form-text">A busca consulta todo o seu escopo; os primeiros 30 resultados aparecem abaixo.</div>
+    </div>
+    <div class="form-field">
+      <label class="form-label" for="root">Nó raiz</label>
+      <select class="form-select" id="root" name="root">
+        {% for node in nodes %}<option value="{{ node.pk }}" {% if root.pk == node.pk %}selected{% endif %}>{{ node.get_kind_display }} · {{ node.label }}</option>{% empty %}<option value="">Nenhum nó encontrado</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-field">
+      <label class="form-label" for="depth">Profundidade</label>
+      <select class="form-select" id="depth" name="depth">
+        {% for value in "123456" %}<option value="{{ value }}"{% if depth|stringformat:"s" == value %} selected{% endif %}>{{ value }} nível{% if value != "1" %}is{% endif %}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap mt-3"><button class="btn btn-primary">Explorar</button>{% if query %}<a class="btn btn-outline-secondary" href="{% url 'management:topology' %}">Limpar busca</a>{% endif %}{% if can_scope_node and can_edit_edges %}<a class="btn btn-outline-secondary" href="{% url 'management:topology-node-scope' root.pk %}">Definir unidade</a>{% endif %}</div>
+</form>
+
+{% if root %}
+<div class="row g-4">
+  <div class="col-xl-8">
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Subgrafo de {{ root.label }}</h2><p class="small text-muted mb-0">Profundidade {{ depth }}</p></div><span class="graph-loading" data-graph-loading role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Carregando</span></div>
+      <div id="topology-graph" class="topology-graph" data-graph-url="{% url 'management:topology-graph' root.pk %}?depth={{ depth }}" role="img" aria-label="Grafo de dependências de {{ root.label }}" aria-busy="true"></div>
+      <div id="graph-status" class="small text-muted mt-2" aria-live="polite"></div>
+      <details class="mt-3">
+        <summary>Representação textual acessível do grafo</summary>
+        <p class="small text-muted mt-2">Cada item apresenta consumidor, tipo da relação e dependência.</p>
+        <ul class="impact-list">{% for edge in graph_relations %}<li><strong>{{ edge.source.label }}</strong> {{ edge.get_relation_display|lower }} <strong>{{ edge.target.label }}</strong>{% if edge.notes %}<br><small>{{ edge.notes }}</small>{% endif %}</li>{% empty %}<li>O nó selecionado não possui relações nesta profundidade.</li>{% endfor %}</ul>
+      </details>
+    </section>
+
+    <section class="panel mt-4">
+      <div class="panel-heading"><div><h2 class="h5">Relações diretas</h2><p class="small text-muted mb-0">Edite ou remova ligações conectadas ao nó raiz.</p></div></div>
+      <div class="operational-list">{% for edge in related_edges %}<article class="border rounded p-3 mb-2 d-flex justify-content-between gap-3 align-items-start"><div><strong>{{ edge.source.label }}</strong> {{ edge.get_relation_display|lower }} <strong>{{ edge.target.label }}</strong>{% if edge.notes %}<small class="d-block text-muted">{{ edge.notes }}</small>{% endif %}</div>{% if can_edit_edges %}<div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-primary" href="{% url 'management:edge-edit' edge.pk %}">Editar</a><a class="btn btn-sm btn-outline-danger" href="{% url 'management:edge-delete' edge.pk %}">Remover</a></div>{% endif %}</article>{% empty %}<p class="text-muted mb-0">Nenhuma relação direta.</p>{% endfor %}</div>
+    </section>
+  </div>
+  <div class="col-xl-4">
+    <section class="panel mb-4"><h2>Processos afetados</h2><p class="small text-muted">Processos consumidores, incluindo seus macroprocessos.</p><ul class="impact-list">{% for item in impacted_processes %}<li>{{ item.label }}</li>{% empty %}<li>Nenhum processo afetado.</li>{% endfor %}</ul></section>
+    <section class="panel"><h2>Serviços afetados</h2><p class="small text-muted">Serviços de negócio que consomem este nó direta ou indiretamente.</p><ul class="impact-list">{% for item in impacted_services %}<li>{{ item.label }}</li>{% empty %}<li>Nenhum serviço afetado.</li>{% endfor %}</ul></section>
+  </div>
+</div>
+{% else %}<div class="empty-state">Nenhum nó corresponde à busca no seu escopo.</div>{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/cytoscape.min.js' %}"></script><script src="{% static 'js/topology.js' %}"></script>{% endblock %}

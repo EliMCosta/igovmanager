@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from core.models import AuditEvent, BackgroundJob, JobStatus, OrganizationUnit, Role
+from integrations.models import GLPIConnection, GLPIVersion
 
 
 @pytest.mark.django_db
@@ -58,12 +59,79 @@ def test_global_admin_can_retry_dead_job_and_action_is_audited(client, user_fact
         last_error="falha",
     )
     client.force_login(admin)
-    response = client.post(f"/gestao/fila/{job.pk}/repetir/")
+    response = client.post(
+        f"/gestao/fila/{job.pk}/repetir/",
+        {"reason": "Falha transitória corrigida na origem."},
+    )
     assert response.status_code == 302
     job.refresh_from_db()
     assert job.status == JobStatus.RETRY
     assert job.attempts == 0
     assert job.finished_at is None
-    assert AuditEvent.objects.filter(
+    event = AuditEvent.objects.get(
         action="BACKGROUND_JOB_RETRY", object_id=str(job.pk), actor=admin
+    )
+    assert event.metadata["reason"] == "Falha transitória corrigida na origem."
+
+
+@pytest.mark.django_db
+def test_job_views_sanitize_payload_result_and_error(client, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    connection = GLPIConnection.objects.create(
+        name="GLPI sensível",
+        base_url="https://glpi.example.test",
+        version=GLPIVersion.V10,
+        app_token="segredo-conexao",
+        user_token="segredo-usuario",
+    )
+    job = BackgroundJob.objects.create(
+        job_type="integration.sensitive",
+        payload={
+            "connection_id": str(connection.pk),
+            "credentials": {"client_secret": "segredo-payload"},
+        },
+        result={"access_token": "segredo-resultado", "processed": 3},
+        status=JobStatus.DEAD,
+        last_error="Authorization: Bearer segredo-erro; app token segredo-conexao",
+    )
+    client.force_login(admin)
+
+    response = client.get(f"/gestao/fila/{job.pk}/")
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert body.count("[protegido]") >= 3
+    assert "segredo-payload" not in body
+    assert "segredo-resultado" not in body
+    assert "segredo-erro" not in body
+    assert "segredo-conexao" not in body
+
+    list_response = client.get("/gestao/fila/")
+
+    assert list_response.status_code == 200
+    list_body = list_response.content.decode()
+    assert "[protegido]" in list_body
+    assert "segredo-erro" not in list_body
+    assert "segredo-conexao" not in list_body
+
+
+@pytest.mark.django_db
+def test_dead_job_retry_requires_justification(client, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    job = BackgroundJob.objects.create(
+        job_type="example.dead-without-reason",
+        status=JobStatus.DEAD,
+        attempts=8,
+        max_attempts=8,
+        finished_at=timezone.now(),
+    )
+    client.force_login(admin)
+
+    response = client.post(f"/gestao/fila/{job.pk}/repetir/", {"reason": ""})
+
+    assert response.status_code == 302
+    job.refresh_from_db()
+    assert job.status == JobStatus.DEAD
+    assert not AuditEvent.objects.filter(
+        action="BACKGROUND_JOB_RETRY", object_id=str(job.pk)
     ).exists()

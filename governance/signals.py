@@ -112,7 +112,10 @@ def refresh_contract_values(sender, instance: ContractInstrument, **kwargs) -> N
 
 @receiver(m2m_changed, sender=ChangeAssessment.target_nodes.through)
 def protect_assessed_change_scope(sender, instance: ChangeAssessment, action: str, **kwargs) -> None:
-    if action.startswith("pre_") and instance.status != ChangeStatus.DRAFT:
+    if action.startswith("pre_") and instance.status not in {
+        ChangeStatus.DRAFT,
+        ChangeStatus.RETURNED,
+    }:
         raise ValidationError("O escopo de uma mudança avaliada é imutável.")
 
 
@@ -129,7 +132,7 @@ def protect_normative_control_mapping(sender, instance: NormativeRevision, actio
     if action not in {"pre_add", "pre_remove", "pre_clear"}:
         return
     state = NormativeRevision.objects.values_list("state", flat=True).get(pk=instance.pk)
-    if state != NormativeRevisionState.DRAFT:
+    if state not in {NormativeRevisionState.DRAFT, NormativeRevisionState.RETURNED}:
         raise ValidationError("O mapeamento SCF de uma revisão submetida é imutável.")
 
 

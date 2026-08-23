@@ -5,7 +5,8 @@
   <div><h1>Páginas institucionais</h1><p>Conteúdo público submetido ao mesmo fluxo de revisão.</p></div>
   {% if 'EDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:page-create' %}">Nova página</a>{% endif %}
 </div>
-<div class="panel table-responsive"><table class="table"><thead><tr><th>Título</th><th>Slug</th><th>Ordem</th><th>Ativa</th><th></th></tr></thead><tbody>
-{% for page in pages %}<tr><td><a href="{% url 'management:page-edit' page.pk %}">{{ page.title }}</a></td><td>{{ page.slug }}</td><td>{{ page.navigation_order }}</td><td>{{ page.active|yesno:"Sim,Não" }}</td><td>{% if 'EDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<form method="post" action="{% url 'management:publication-prepare' 'PAGE' page.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Preparar publicação</button></form>{% endif %}</td></tr>{% empty %}<tr><td colspan="5">Nenhuma página institucional.</td></tr>{% endfor %}
+<div class="panel table-responsive operational-table"><table class="table"><thead><tr><th>Título</th><th>Slug</th><th>Ordem</th><th>Ativa</th><th></th></tr></thead><tbody>
+{% for page in pages %}<tr><td data-label="Título"><a href="{% url 'management:page-edit' page.pk %}">{{ page.title }}</a></td><td data-label="Slug">{{ page.slug }}</td><td data-label="Ordem">{{ page.navigation_order }}</td><td data-label="Ativa">{{ page.active|yesno:"Sim,Não" }}</td><td data-label="Ação">{% if 'EDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<form method="post" action="{% url 'management:publication-prepare' 'PAGE' page.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Preparar publicação</button></form>{% endif %}</td></tr>{% empty %}<tr><td colspan="5">Nenhuma página institucional.</td></tr>{% endfor %}
 </tbody></table></div>
+{% include "management/_pagination.html" %}
 {% endblock %}

@@ -1,1 +1,18 @@
-{% extends "management/base.html" %}{% block title %}Avaliações{% endblock %}{% block content %}{% include "compliance/_nav.html" %}<div class="content-heading"><div><h1>Avaliações de controles</h1><p>Autoavaliação da 1ª linha e revisão de conformidade da 2ª linha.</p></div></div><form class="mb-3" method="get"><select class="form-select" name="state" onchange="this.form.submit()"><option value="">Todas as situações</option>{% for value,label in states %}<option value="{{ value }}"{% if state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></form><div class="panel table-responsive"><table class="table"><thead><tr><th>Controle</th><th>Campanha</th><th>Executor</th><th>Prazo</th><th>Resultado</th><th>Situação</th></tr></thead><tbody>{% for item in assessments %}<tr><td><a href="{% url 'compliance:assessment-detail' item.pk %}">{{ item.program_control.control.code }}</a></td><td>{{ item.campaign.name }}</td><td>{{ item.executor }}</td><td>{{ item.due_date|date:"d/m/Y" }}</td><td>{{ item.get_result_display|default:"—" }}</td><td>{{ item.get_state_display }}</td></tr>{% empty %}<tr><td colspan="6">Nenhuma avaliação visível.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}
+{% extends "management/base.html" %}
+{% block title %}Avaliações{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><h1>Avaliações de controles</h1><p>Autoavaliação da 1ª linha e revisão de conformidade da 2ª linha.</p></div>
+  {% include "compliance/_creation_menu.html" with label="Nova campanha" prompt="As avaliações serão criadas automaticamente. Escolha o programa da campanha." options=creation_options only %}
+</div>
+<div class="workflow-hint" role="note">
+  <strong>As avaliações não são criadas individualmente.</strong>
+  Elas são geradas por uma campanha, uma para cada controle selecionado. O executor abre a avaliação abaixo para preenchê-la.
+</div>
+<form class="mb-3" method="get">
+  <label class="visually-hidden" for="assessment-state">Filtrar por situação</label>
+  <select class="form-select" id="assessment-state" name="state" onchange="this.form.submit()"><option value="">Todas as situações</option>{% for value,label in states %}<option value="{{ value }}"{% if state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+</form>
+<div class="panel table-responsive"><table class="table"><thead><tr><th>Controle</th><th>Campanha</th><th>Executor</th><th>Prazo</th><th>Resultado</th><th>Situação</th></tr></thead><tbody>{% for item in assessments %}<tr><td><a href="{% url 'compliance:assessment-detail' item.pk %}">{{ item.program_control.control.code }}</a></td><td>{{ item.campaign.name }}</td><td>{{ item.executor }}</td><td>{{ item.due_date|date:"d/m/Y" }}</td><td>{{ item.get_result_display|default:"—" }}</td><td>{{ item.get_state_display }}</td></tr>{% empty %}<tr><td colspan="6">Nenhuma avaliação visível.</td></tr>{% endfor %}</tbody></table></div>
+{% include "management/_pagination.html" %}
+{% endblock %}

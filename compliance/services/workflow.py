@@ -29,10 +29,11 @@ from compliance.models import (
     FindingResponseStatus,
     FindingStatus,
     ProgramControl,
+    ProgramStatus,
     TestExecution,
 )
 from compliance.permissions import can_manage_program, can_review_program
-from core.models import BackgroundJob, Notification, NotificationSeverity, Role
+from core.models import AuditEvent, BackgroundJob, Notification, NotificationSeverity, Role
 from core.permissions import has_role
 
 
@@ -134,6 +135,8 @@ def start_campaign(
     )
     if not can_manage_program(actor, program):
         raise ValidationError("O usuário não pode iniciar campanhas neste escopo.")
+    if program.status == "ARCHIVED":
+        raise ValidationError("Programas arquivados não recebem novas campanhas.")
     baseline = program.current_baseline
     if not baseline or baseline.state != BaselineState.ACTIVE:
         raise ValidationError("O programa precisa possuir um baseline ativo.")
@@ -144,7 +147,15 @@ def start_campaign(
     if program.unit_id:
         queryset = queryset.filter(execution_mode=ExecutionMode.LOCAL)
     if controls is not None:
-        queryset = queryset.filter(pk__in=[item.pk for item in controls])
+        selected_ids = {item.pk for item in controls}
+        eligible_ids = set(
+            queryset.filter(pk__in=selected_ids).values_list("pk", flat=True)
+        )
+        if eligible_ids != selected_ids:
+            raise ValidationError(
+                "Todos os controles selecionados devem estar disponíveis para execução nesta campanha."
+            )
+        queryset = queryset.filter(pk__in=selected_ids)
     items = list(queryset)
     if not items:
         raise ValidationError("Nenhum controle local foi selecionado para a campanha.")
@@ -199,12 +210,56 @@ def start_campaign(
 
 
 @transaction.atomic
+def cancel_campaign(
+    campaign: AssessmentCampaign,
+    actor,
+    *,
+    reason: str,
+) -> AssessmentCampaign:
+    campaign = (
+        AssessmentCampaign.objects.select_for_update()
+        .select_related("program")
+        .get(pk=campaign.pk)
+    )
+    if not can_manage_program(actor, campaign.program):
+        raise ValidationError("O usuário não pode cancelar esta campanha.")
+    if campaign.status not in {CampaignStatus.DRAFT, CampaignStatus.ACTIVE}:
+        raise ValidationError("Somente campanhas abertas podem ser canceladas.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo do cancelamento.")
+    campaign.status = CampaignStatus.CANCELLED
+    campaign.cancelled_by = actor
+    campaign.cancelled_at = timezone.now()
+    campaign.cancellation_reason = reason
+    campaign.save(
+        update_fields=[
+            "status",
+            "cancelled_by",
+            "cancelled_at",
+            "cancellation_reason",
+            "updated_at",
+        ]
+    )
+    AuditEvent.append(
+        action="COMPLIANCE_CAMPAIGN_CANCELLED",
+        object_type="compliance.assessmentcampaign",
+        object_id=str(campaign.pk),
+        actor=actor,
+        after={"status": CampaignStatus.CANCELLED, "reason": reason},
+    )
+    return campaign
+
+
+@transaction.atomic
 def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment:
     assessment = (
         ControlAssessment.objects.select_for_update()
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
         .get(pk=assessment.pk)
     )
+    if assessment.campaign.status != CampaignStatus.ACTIVE:
+        raise ValidationError("A campanha não está em execução.")
     if assessment.executor_id != actor.pk:
         raise ValidationError("Somente o executor designado pode submeter a avaliação.")
     if assessment.state not in {AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED}:
@@ -246,6 +301,8 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
         .get(pk=assessment.pk)
     )
+    if assessment.campaign.status != CampaignStatus.ACTIVE:
+        raise ValidationError("A campanha não está em execução.")
     if assessment.state != AssessmentState.SUBMITTED:
         raise ValidationError("Somente avaliação submetida pode ser devolvida.")
     if actor.pk == assessment.executor_id:
@@ -277,6 +334,8 @@ def approve_assessment(assessment: ControlAssessment, actor, notes: str = "") ->
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
         .get(pk=assessment.pk)
     )
+    if assessment.campaign.status != CampaignStatus.ACTIVE:
+        raise ValidationError("A campanha não está em execução.")
     if assessment.state != AssessmentState.SUBMITTED:
         raise ValidationError("Somente avaliação submetida pode ser aprovada.")
     if actor.pk == assessment.executor_id:
@@ -524,15 +583,28 @@ def schedule_compliance_work() -> dict:
         .select_related("baseline__program", "control", "owner")
         .filter(
             baseline__state=BaselineState.ACTIVE,
+            baseline__program__status=ProgramStatus.ACTIVE,
             next_due__lte=today,
             owner__isnull=False,
         )
         .filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode=ExecutionMode.LOCAL))
     )
     due_items = _without_effective_exceptions(due_items, today)
+    recurrence_name = f"Recorrência {today:%d/%m/%Y}"
+    cancelled_recurrences = set(
+        AssessmentCampaign.objects.filter(
+            name=recurrence_name,
+            starts_on=today,
+            due_date=today,
+            status=CampaignStatus.CANCELLED,
+        ).values_list("program_id", "baseline_id")
+    )
     for item in due_items:
+        if (item.baseline.program_id, item.baseline_id) in cancelled_recurrences:
+            continue
         open_assessments = ControlAssessment.objects.filter(
             campaign__program=item.baseline.program,
+            campaign__status=CampaignStatus.ACTIVE,
             program_control__control=item.control,
         ).exclude(state=AssessmentState.APPROVED)
         if open_assessments.exists():
@@ -549,10 +621,11 @@ def schedule_compliance_work() -> dict:
         campaign, _ = AssessmentCampaign.objects.get_or_create(
             program=item.baseline.program,
             baseline=item.baseline,
-            name=f"Recorrência {today:%d/%m/%Y}",
+            name=recurrence_name,
             starts_on=today,
             due_date=today,
-            defaults={"status": CampaignStatus.ACTIVE, "created_by": item.owner},
+            status=CampaignStatus.ACTIVE,
+            defaults={"created_by": item.owner},
         )
         assessment, was_created = ControlAssessment.objects.get_or_create(
             campaign=campaign,

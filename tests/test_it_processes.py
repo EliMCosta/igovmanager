@@ -135,7 +135,11 @@ def test_process_model_hierarchy_review_slug_and_topology_node(unit, other_unit,
 
 
 @pytest.mark.django_db
-def test_process_service_edges_drive_topology_matrix_and_hierarchical_impact(unit, user_factory):
+def test_process_service_edges_drive_topology_matrix_and_hierarchical_impact(
+    client,
+    unit,
+    user_factory,
+):
     owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     parent = make_process(unit, owner, code="PRC-1", name="Operação de TIC")
     child = make_process(unit, owner, code="PRC-2", name="Gestão de incidentes", parent=parent)
@@ -168,6 +172,14 @@ def test_process_service_edges_drive_topology_matrix_and_hierarchical_impact(uni
     child_row = next(row for row in matrix["processes"] if row["node"] == child.topology_node)
     component_index = matrix["dependencies"].index(component.topology_node)
     assert child_row["cells"][component_index] is True
+
+    component.topology_node.label = "=2+2"
+    component.topology_node.save(update_fields=["label"])
+    client.force_login(owner)
+    export = client.get(reverse("management:topology-matrix-export"))
+    csv_content = b"".join(export.streaming_content).decode("utf-8-sig")
+    assert "'=2+2" in csv_content
+    assert ";=2+2;" not in csv_content
 
     set_process_services(child, [])
     assert not process_services(child).exists()
@@ -267,31 +279,31 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     assert response.status_code == 200
     expected_navigation_order = (
         ">Visão geral<",
-        '<span class="nav-section">Governança</span>',
+        "<summary>Governança</summary>",
         ">Visão da governança<",
         ">Estratégia e objetivos<",
         ">Decisões e supervisão<",
         ">Organização<",
         ">Normativos e regulamentos<",
-        '<span class="nav-section">Gestão</span>',
+        "<summary>Gestão</summary>",
         ">Riscos<",
         ">Indicadores e IMR<",
         ">Mudanças<",
         ">Continuidade<",
         ">Desempenho de fornecedores<",
         ">Topologia e impacto<",
-        '<span class="nav-section">Portfólio</span>',
+        "<summary>Portfólio</summary>",
         ">Serviços<",
         ">Processos<",
         ">Fornecedores<",
         ">Contratos<",
-        '<span class="nav-section">Operação</span>',
+        "<summary>Operação</summary>",
         ">Publicações<",
     )
     navigation_positions = [content.index(item) for item in expected_navigation_order]
     assert navigation_positions == sorted(navigation_positions)
-    management_start = content.index('<span class="nav-section">Gestão</span>')
-    portfolio_start = content.index('<span class="nav-section">Portfólio</span>')
+    management_start = content.index("<summary>Gestão</summary>")
+    portfolio_start = content.index("<summary>Portfólio</summary>")
     assert ">Topologia e impacto<" in content[management_start:portfolio_start]
 
     service = Service.objects.create(
@@ -389,6 +401,7 @@ def test_indicator_and_continuity_accept_exactly_one_process_or_service(unit, us
 @pytest.mark.django_db
 def test_process_criticality_and_hierarchy_drive_change_impact_and_conflicts(unit, user_factory):
     actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     parent = make_process(
         unit,
         actor,
@@ -431,7 +444,7 @@ def test_process_criticality_and_hierarchy_drive_change_impact_and_conflicts(uni
         likelihood=3,
     )
     first.target_nodes.add(first_component.topology_node)
-    assess_change(first, actor)
+    assess_change(first, actor, reviewer)
     first.refresh_from_db()
     assert first.impact_score == 5
     assert {item["label"] for item in first.impact_snapshot["processes"]} == {
@@ -452,7 +465,7 @@ def test_process_criticality_and_hierarchy_drive_change_impact_and_conflicts(uni
         likelihood=2,
     )
     second.target_nodes.add(second_component.topology_node)
-    assess_change(second, actor)
+    assess_change(second, actor, reviewer)
     second.refresh_from_db()
     assert second.impact_snapshot["concurrent_changes"][0]["reference"] == "CHG-PROC-1"
 
@@ -478,10 +491,10 @@ def test_process_publication_exposes_only_public_fields_and_published_services(c
     set_process_services(process, [published_service, internal_service])
 
     service_publication = prepare_draft(published_service, editor)
-    submit_for_review(service_publication, editor)
+    submit_for_review(service_publication, editor, publisher)
     approve(service_publication, publisher)
     process_publication = prepare_draft(process, editor)
-    submit_for_review(process_publication, editor)
+    submit_for_review(process_publication, editor, publisher)
     snapshot = approve(process_publication, publisher)
 
     assert "owner" not in snapshot.payload
@@ -506,7 +519,7 @@ def test_process_publication_exposes_only_public_fields_and_published_services(c
         == 304
     )
 
-    withdraw(service_publication, publisher)
+    withdraw(service_publication, publisher, reason="Serviço retirado do catálogo público.")
     response = client.get(
         process_publication.get_absolute_url(),
         HTTP_IF_NONE_MATCH=initial_etag,

@@ -2,8 +2,10 @@ from rest_framework import decorators, permissions, response, status, viewsets
 
 from core.models import BackgroundJob, Role
 from core.permissions import has_role
-from integrations.models import ExternalMapping, GLPIConnection, SyncState
+from integrations.glpi import client_for, close_client
+from integrations.models import ExternalMapping, GLPIConnection, SyncDirection, SyncState
 from integrations.serializers import ExternalMappingSerializer, GLPIConnectionSerializer
+from integrations.sync import SYNC_RESOURCES
 
 
 class AdminIntegrationPermission(permissions.BasePermission):
@@ -34,6 +36,25 @@ class GLPIConnectionViewSet(viewsets.ModelViewSet):
         )
         return response.Response({"job_id": job.pk}, status=status.HTTP_202_ACCEPTED)
 
+    @decorators.action(detail=True, methods=["post"])
+    def test(self, request, pk=None):
+        connection = self.get_object()
+        client = client_for(connection)
+        try:
+            client.list(SYNC_RESOURCES[0][1], start=0, limit=1)
+        except Exception as exc:
+            connection.last_error = str(exc)[:8000]
+            connection.save(update_fields=["last_error", "updated_at"])
+            return response.Response(
+                {"detail": "Não foi possível autenticar ou consultar o GLPI."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        finally:
+            close_client(client)
+        connection.last_error = ""
+        connection.save(update_fields=["last_error", "updated_at"])
+        return response.Response({"connected": True})
+
 
 class ExternalMappingViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = ExternalMapping.objects.select_related("connection")
@@ -46,10 +67,21 @@ class ExternalMappingViewSet(viewsets.ReadOnlyModelViewSet):
             return response.Response({"detail": "Sem permissão."}, status=status.HTTP_403_FORBIDDEN)
         mapping = self.get_object()
         choice = request.data.get("choice")
+        confirmed = request.data.get("confirmed") in {True, "true", "True", "1"}
         if mapping.state != SyncState.CONFLICT or choice not in {"local", "external"}:
             return response.Response(
                 {"detail": "Informe local ou external para um mapeamento em conflito."},
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not confirmed:
+            return response.Response(
+                {"detail": "Confirme explicitamente a conciliação."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if choice == "local" and mapping.connection.direction != SyncDirection.BIDIRECTIONAL:
+            return response.Response(
+                {"detail": "Conexões somente leitura não podem enviar dados ao GLPI."},
+                status=status.HTTP_409_CONFLICT,
             )
         job, _ = BackgroundJob.enqueue(
             "glpi.reconcile_mapping",

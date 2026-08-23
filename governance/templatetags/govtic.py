@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from django import template
@@ -23,6 +24,49 @@ def nav_attrs(context, *route_names: str, base_class: str = ""):
     return ""
 
 
+@register.simple_tag(takes_context=True)
+def management_nav_attrs(context, item: str, base_class: str = ""):
+    """Mark the management destination that owns the current route."""
+    navigation = context.get("management_navigation") or {}
+    is_current = navigation.get("item") == item
+    classes = " ".join(value for value in (base_class, "active" if is_current else "") if value)
+    if is_current:
+        return format_html('class="{}" aria-current="{}"', classes, "page")
+    if classes:
+        return format_html('class="{}"', classes)
+    return ""
+
+
+def _context_value(context, path: str):
+    value = context
+    for part in path.split("."):
+        if hasattr(value, "get"):
+            value = value.get(part)
+        else:
+            value = getattr(value, part, None)
+        if value is None:
+            return None
+        if callable(value):
+            value = value()
+    return value
+
+
+@register.inclusion_tag("management/_breadcrumbs.html", takes_context=True)
+def management_breadcrumbs(context):
+    navigation = context.get("management_navigation") or {}
+    breadcrumbs = []
+    for source in navigation.get("breadcrumbs", []):
+        item = dict(source)
+        label_source = item.pop("label_source", "")
+        label_prefix = item.pop("label_prefix", "")
+        if label_source:
+            dynamic_label = _context_value(context, label_source)
+            if dynamic_label not in (None, ""):
+                item["label"] = f"{label_prefix}{dynamic_label}"
+        breadcrumbs.append(item)
+    return {"breadcrumbs": breadcrumbs}
+
+
 @register.filter
 def brl(value) -> str:
     try:
@@ -31,6 +75,36 @@ def brl(value) -> str:
         return "—"
     formatted = f"{number:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
     return f"R$ {formatted}"
+
+
+@register.filter
+def ptbr_number(value) -> str:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError):
+        return "—"
+    places = max(0, min(4, -number.as_tuple().exponent))
+    formatted = f"{number:,.{places}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    return formatted
+
+
+@register.filter
+def ptbr_date(value) -> str:
+    if value in (None, ""):
+        return "—"
+    if isinstance(value, datetime):
+        return value.strftime("%d/%m/%Y %H:%M")
+    if isinstance(value, date):
+        return value.strftime("%d/%m/%Y")
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        try:
+            parsed_date = date.fromisoformat(str(value))
+        except ValueError:
+            return str(value)
+        return parsed_date.strftime("%d/%m/%Y")
+    return parsed.strftime("%d/%m/%Y" if "T" not in str(value) else "%d/%m/%Y %H:%M")
 
 
 @register.filter
@@ -81,6 +155,7 @@ def status_class(value: str) -> str:
             "EM_REMEDIACAO",
             "AGUARDANDO_VERIFICACAO",
             "DEVOLVIDA",
+            "RETURNED",
         ]
     ):
         return "warning"
@@ -90,6 +165,7 @@ def status_class(value: str) -> str:
             "PUBLISHED",
             "SYNCED",
             "SUCCEEDED",
+            "READY",
             "VALID",
             "ON_TRACK",
             "EM DIA",

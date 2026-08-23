@@ -19,6 +19,7 @@ from compliance.models import (
     BaselineRequirementSnapshot,
     BaselineRevision,
     BaselineState,
+    CampaignStatus,
     CatalogImportStatus,
     ComplianceFinding,
     ComplianceProgram,
@@ -132,12 +133,15 @@ from compliance.services.findings import (
 from compliance.services.programs import (
     activate_baseline,
     add_normative_requirement,
+    archive_program,
     baseline_diff,
+    baseline_readiness,
     create_next_baseline,
     rebuild_baseline_controls,
 )
 from compliance.services.workflow import (
     approve_assessment,
+    cancel_campaign,
     decide_exception,
     return_assessment,
     start_campaign,
@@ -268,6 +272,18 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             status=status.HTTP_201_CREATED,
         )
 
+    @action(detail=True, methods=["post"])
+    def archive(self, request, pk=None):
+        try:
+            program = archive_program(
+                self.get_object(),
+                request.user,
+                reason=request.data.get("reason", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(program).data)
+
 
 class BaselineViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
     queryset = BaselineRevision.objects.all()
@@ -288,6 +304,16 @@ class BaselineViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
         except DjangoValidationError as exc:
             _translate_validation(exc)
         return Response(self.get_serializer(baseline).data)
+
+    @action(detail=True, methods=["get"])
+    def readiness(self, request, pk=None):
+        items = baseline_readiness(self.get_object())
+        return Response(
+            {
+                "ready": bool(items) and all(item["ready"] for item in items),
+                "items": items,
+            }
+        )
 
 
 class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
@@ -533,6 +559,18 @@ class CampaignViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
             _translate_validation(exc)
         return Response(self.get_serializer(campaign).data, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        try:
+            campaign = cancel_campaign(
+                self.get_object(),
+                request.user,
+                reason=request.data.get("reason", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(campaign).data)
+
 
 class AssessmentViewSet(
     ComplianceViewSetMixin,
@@ -549,6 +587,8 @@ class AssessmentViewSet(
 
     def perform_update(self, serializer):
         assessment = self.get_object()
+        if assessment.campaign.status != CampaignStatus.ACTIVE:
+            raise ValidationError("A campanha não está em execução.")
         if assessment.executor_id != self.request.user.pk or assessment.state in {
             AssessmentState.SUBMITTED,
             AssessmentState.APPROVED,
@@ -600,10 +640,12 @@ class TestExecutionViewSet(
     def get_queryset(self):
         return TestExecution.objects.filter(
             assessment__in=scoped_assessments(self.request.user)
-        ).select_related("assessment")
+        ).select_related("assessment__campaign")
 
     def perform_update(self, serializer):
         item = self.get_object()
+        if item.assessment.campaign.status != CampaignStatus.ACTIVE:
+            raise ValidationError("A campanha não está em execução.")
         if item.assessment.executor_id != self.request.user.pk or item.assessment.state in {
             AssessmentState.SUBMITTED,
             AssessmentState.APPROVED,
@@ -634,6 +676,8 @@ class EvidenceViewSet(
             raise ValidationError("Informe exatamente uma avaliação ou uma providência.")
         try:
             if assessment:
+                if assessment.campaign.status != CampaignStatus.ACTIVE:
+                    raise ValidationError("A campanha não está em execução.")
                 if assessment.executor_id != self.request.user.pk or assessment.state not in {
                     AssessmentState.DRAFT,
                     AssessmentState.IN_PROGRESS,

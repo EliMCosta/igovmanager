@@ -1,15 +1,18 @@
 from __future__ import annotations
 
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
+from django.urls import reverse
 
+from core.models import BackgroundJob, Role
 from governance.models import Contract, RelationKind, Supplier, TopologyEdge, TopologyNode
 from integrations.models import (
     ExternalEntityType,
     ExternalMapping,
     GLPIConnection,
     GLPIVersion,
+    SyncDirection,
     SyncState,
 )
 from integrations.sync import reconcile_mapping, sync_external_item
@@ -147,3 +150,101 @@ def test_mapping_key_includes_external_item_type(glpi_connection):
         external_id="1",
     )
     assert ExternalMapping.objects.count() == 2
+
+
+@pytest.mark.django_db
+def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
+    client, glpi_connection, user_factory
+):
+    administrator = user_factory(role=Role.ADMIN)
+    client.force_login(administrator)
+    update = client.patch(
+        f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/",
+        {
+            "name": "GLPI teste atualizado",
+            "app_token": "",
+            "user_token": "",
+        },
+        content_type="application/json",
+    )
+    assert update.status_code == 200
+    glpi_connection.refresh_from_db()
+    assert glpi_connection.name == "GLPI teste atualizado"
+    assert glpi_connection.app_token == "app"
+    assert glpi_connection.user_token == "user"
+
+    mapping = ExternalMapping.objects.create(
+        connection=glpi_connection,
+        entity_type=ExternalEntityType.SUPPLIER,
+        external_type="Supplier",
+        external_id="99",
+        state=SyncState.CONFLICT,
+        conflict={
+            "reason": "Alterações concorrentes",
+            "local": {"name": "Versão local"},
+            "external": {"name": "Versão GLPI"},
+        },
+    )
+    reconcile_url = f"/api/v1/integracoes/mapeamentos/{mapping.pk}/reconcile/"
+    missing_confirmation = client.post(
+        reconcile_url,
+        {"choice": "external"},
+        content_type="application/json",
+    )
+    assert missing_confirmation.status_code == 400
+
+    read_only_upload = client.post(
+        reconcile_url,
+        {"choice": "local", "confirmed": True},
+        content_type="application/json",
+    )
+    assert read_only_upload.status_code == 409
+    assert glpi_connection.direction == SyncDirection.READ_ONLY
+
+    accepted = client.post(
+        reconcile_url,
+        {"choice": "external", "confirmed": True},
+        content_type="application/json",
+    )
+    assert accepted.status_code == 202
+    assert BackgroundJob.objects.filter(
+        job_type="glpi.reconcile_mapping",
+        payload={"mapping_id": str(mapping.pk), "choice": "external"},
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_glpi_connection_tests_ignore_session_cleanup_failure(
+    client,
+    glpi_connection,
+    user_factory,
+):
+    administrator = user_factory(role=Role.ADMIN)
+    remote = Mock()
+    remote.list.return_value = []
+    remote.close.side_effect = RuntimeError("killSession indisponível")
+    client.force_login(administrator)
+
+    with patch("integrations.api.client_for", return_value=remote):
+        api_response = client.post(
+            f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/",
+            content_type="application/json",
+        )
+    with patch("governance.management_views.client_for", return_value=remote):
+        web_response = client.post(
+            reverse("management:integration-test", args=[glpi_connection.pk])
+        )
+    remote.list.side_effect = RuntimeError("credenciais inválidas")
+    with patch("integrations.api.client_for", return_value=remote):
+        failed_response = client.post(
+            f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/",
+            content_type="application/json",
+        )
+
+    assert api_response.status_code == 200
+    assert api_response.json() == {"connected": True}
+    assert web_response.status_code == 302
+    assert failed_response.status_code == 400
+    assert remote.close.call_count == 3
+    glpi_connection.refresh_from_db()
+    assert glpi_connection.last_error == "credenciais inválidas"

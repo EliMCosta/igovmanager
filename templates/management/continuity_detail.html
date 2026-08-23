@@ -1,6 +1,86 @@
-{% extends "management/base.html" %}{% block title %}{{ plan.code }}{% endblock %}{% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{{ plan.code }} · {{ plan.strategy.label }}</span><h1>{{ plan.title }}</h1><p>{% if plan.process %}<a href="{% url 'management:process-detail' plan.process.pk %}">{{ plan.process.name }}</a>{% else %}<a href="{% url 'management:service-detail' plan.service.pk %}">{{ plan.service.name }}</a>{% endif %} · {{ plan.get_status_display }}</p></div><div class="d-flex gap-2 flex-wrap">{% if 'GOVERNANCE_MANAGER' in current_roles or 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-outline-primary" href="{% url 'management:continuity-edit' plan.pk %}">Editar</a><a class="btn btn-outline-primary" href="{% url 'management:continuity-exercise-create' plan.pk %}">Registrar exercício</a>{% endif %}{% if plan.status != 'APPROVED' %}{% if 'GOVERNANCE_MANAGER' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<form method="post" action="{% url 'management:continuity-approve' plan.pk %}">{% csrf_token %}<button class="btn btn-primary">Aprovar plano</button></form>{% endif %}{% endif %}</div></div>
-<div class="row g-3 mb-4"><div class="col-md-4"><article class="metric-card compact"><span>RTO</span><strong>{{ plan.target.rto_hours|default:"—" }} h</strong></article></div><div class="col-md-4"><article class="metric-card compact"><span>RPO</span><strong>{{ plan.target.rpo_hours|default:"—" }} h</strong></article></div><div class="col-md-4"><article class="metric-card compact {% if plan.review_overdue %}metric-attention{% endif %}"><span>Próxima revisão</span><strong class="metric-date">{{ plan.next_review|date:"d/m/Y" }}</strong></article></div></div>
-<section class="panel mb-4"><dl class="detail-grid"><div><dt>Responsável</dt><dd>{{ plan.owner.get_full_name|default:plan.owner.username }}</dd></div><div><dt>Aprovador</dt><dd>{% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% else %}—{% endif %}</dd></div><div><dt>Critérios de ativação</dt><dd class="preline">{{ plan.activation_criteria }}</dd></div><div><dt>Dependências críticas</dt><dd class="preline">{{ plan.dependencies|default:"—" }}</dd></div><div><dt>Procedimento de recuperação</dt><dd class="preline">{{ plan.recovery_procedure }}</dd></div><div><dt>Plano de comunicação</dt><dd class="preline">{{ plan.communication_plan }}</dd></div></dl>{% if plan.document_url %}<a href="{{ plan.document_url }}" rel="noopener">Abrir documento do plano ↗</a>{% endif %}</section>
-<section class="panel"><h2>Exercícios</h2><div class="table-responsive"><table class="table"><thead><tr><th>Data</th><th>Tipo</th><th>Resultado</th><th>RTO alcançado</th><th>RPO alcançado</th><th>Ações</th></tr></thead><tbody>{% for item in plan.exercises.all %}<tr><td>{{ item.scheduled_for|date:"d/m/Y" }}</td><td>{{ item.exercise_type.label }}</td><td>{{ item.get_outcome_display }}</td><td>{{ item.achieved_rto_hours|default:"—" }} h {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}</td><td>{{ item.achieved_rpo_hours|default:"—" }} h {% if item.met_rpo is True %}✓{% elif item.met_rpo is False %}<span class="text-danger">✕</span>{% endif %}</td><td>{{ item.corrective_actions|truncatewords:12|default:"—" }}</td></tr>{% empty %}<tr><td colspan="6">Nenhum exercício registrado.</td></tr>{% endfor %}</tbody></table></div></section>
+{% extends "management/base.html" %}
+{% load govtic %}
+{% block title %}{{ plan.code }}{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div>
+    <span class="eyebrow text-primary">{{ plan.code }} · {{ plan.strategy.label }}</span>
+    <h1>{{ plan.title }}</h1>
+    <p>{% if plan.process %}<a href="{% url 'management:process-detail' plan.process.pk %}">{{ plan.process.name }}</a>{% else %}<a href="{% url 'management:service-detail' plan.service.pk %}">{{ plan.service.name }}</a>{% endif %} · {{ plan.get_status_display }}</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if can_operate %}<a class="btn btn-outline-primary" href="{% url 'management:continuity-exercise-create' plan.pk %}">Planejar exercício</a>{% endif %}
+    {% url 'management:continuity-edit' plan.pk as edit_url %}
+    {% url 'management:continuity-submit' plan.pk as submit_url %}
+    {% url 'management:continuity-return' plan.pk as return_url %}
+    {% url 'management:continuity-approve' plan.pk as approve_url %}
+    {% url 'management:continuity-reassign' plan.pk as reassign_url %}
+    {% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label="Aprovar plano" only %}
+    {% if can_operate %}
+      <details class="workflow-action">
+        <summary class="btn btn-outline-danger">Retirar plano</summary>
+        <form method="post" action="{% url 'management:continuity-retire' plan.pk %}" class="workflow-popover">{% csrf_token %}<label class="form-label">Justificativa<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label><button class="btn btn-danger" data-confirm="Confirma a retirada deste plano?">Confirmar retirada</button></form>
+      </details>
+    {% endif %}
+  </div>
+</div>
+
+{% if plan.return_reason %}
+  <div class="alert alert-warning"><strong>Última devolução:</strong> {{ plan.return_reason }}{% if plan.returned_by %} · {{ plan.returned_by.get_full_name|default:plan.returned_by.username }}{% endif %}</div>
+{% endif %}
+{% if plan.retire_reason %}<div class="alert alert-secondary"><strong>Retirado:</strong> {{ plan.retire_reason }}{% if plan.retired_by %} · {{ plan.retired_by.get_full_name|default:plan.retired_by.username }} em {{ plan.retired_at|date:"d/m/Y H:i" }}{% endif %}</div>{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><article class="metric-card compact"><span>RTO</span><strong>{{ plan.target.rto_hours|default:"—" }} h</strong></article></div>
+  <div class="col-md-4"><article class="metric-card compact"><span>RPO</span><strong>{{ plan.target.rpo_hours|default:"—" }} h</strong></article></div>
+  <div class="col-md-4"><article class="metric-card compact {% if plan.review_overdue %}metric-attention{% endif %}"><span>Próxima revisão</span><strong class="metric-date">{{ plan.next_review|date:"d/m/Y" }}</strong></article></div>
+</div>
+
+<section class="panel mb-4">
+  <dl class="detail-grid">
+    <div><dt>Responsável</dt><dd>{{ plan.owner.get_full_name|default:plan.owner.username }}</dd></div>
+    <div><dt>Revisor</dt><dd>{% if plan.reviewer %}{{ plan.reviewer.get_full_name|default:plan.reviewer.username }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Aprovador</dt><dd>{% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Critérios de ativação</dt><dd class="preline">{{ plan.activation_criteria }}</dd></div>
+    <div><dt>Dependências críticas</dt><dd class="preline">{{ plan.dependencies|default:"—" }}</dd></div>
+    <div><dt>Procedimento de recuperação</dt><dd class="preline">{{ plan.recovery_procedure }}</dd></div>
+    <div><dt>Plano de comunicação</dt><dd class="preline">{{ plan.communication_plan }}</dd></div>
+  </dl>
+  {% if plan.document_url %}<a href="{{ plan.document_url }}" rel="noopener">Abrir documento do plano ↗</a>{% endif %}
+</section>
+
+<section class="panel">
+  <h2>Exercícios</h2>
+  <div class="table-responsive operational-table">
+    <table class="table">
+      <thead><tr><th>Data</th><th>Tipo</th><th>Resultado</th><th>RTO alcançado</th><th>RPO alcançado</th><th>Ações</th></tr></thead>
+      <tbody>
+        {% for item in plan.exercises.all %}
+          <tr>
+            <td data-label="Data">{{ item.scheduled_for|date:"d/m/Y" }}</td>
+            <td data-label="Tipo">{{ item.exercise_type.label }}</td>
+            <td data-label="Resultado">{{ item.get_outcome_display }}</td>
+            <td data-label="RTO alcançado">{{ item.achieved_rto_hours|default:"—" }} h {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}</td>
+            <td data-label="RPO alcançado">{{ item.achieved_rpo_hours|default:"—" }} h {% if item.met_rpo is True %}✓{% elif item.met_rpo is False %}<span class="text-danger">✕</span>{% endif %}</td>
+            <td data-label="Ações">
+              {% if item.outcome == 'PLANNED' and can_operate %}
+                <div class="d-flex gap-2 flex-wrap">
+                  <a class="btn btn-sm btn-outline-primary" href="{% url 'management:continuity-exercise-edit' plan.pk item.pk %}">Editar</a>
+                  <a class="btn btn-sm btn-primary" href="{% url 'management:continuity-exercise-complete' item.pk %}">Concluir</a>
+                  <details class="workflow-action"><summary class="btn btn-sm btn-outline-danger">Cancelar</summary><form method="post" action="{% url 'management:continuity-exercise-cancel' item.pk %}" class="workflow-popover">{% csrf_token %}<label class="form-label">Motivo<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label><button class="btn btn-sm btn-danger" data-confirm="Confirma o cancelamento do exercício?">Confirmar</button></form></details>
+                </div>
+              {% elif item.outcome == 'CANCELLED' %}
+                <span>{{ item.cancellation_reason }}</span>
+              {% else %}
+                {{ item.corrective_actions|truncatewords:12|default:"—" }}{% if item.closed_at %}<small class="d-block">Encerrado em {{ item.closed_at|date:"d/m/Y" }}</small>{% endif %}
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6">Nenhum exercício registrado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}

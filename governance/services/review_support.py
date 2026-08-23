@@ -1,0 +1,113 @@
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db.models import Q, QuerySet
+
+from core.audit import audit_request_id, audit_source
+from core.models import AuditEvent, BackgroundJob, Notification, NotificationSeverity, Role
+from core.permissions import has_role
+
+
+def _unit_scope(unit_id) -> str:
+    return str(unit_id) if unit_id else ""
+
+
+def reviewer_queryset(
+    *, roles: Iterable[str], unit_id=None, exclude_user_ids: Iterable[int] = ()
+) -> QuerySet:
+    role_values = list(dict.fromkeys([Role.ADMIN, *roles]))
+    assignment_scope = Q(role_assignments__unit__isnull=True)
+    if unit_id:
+        assignment_scope |= Q(role_assignments__unit_id=unit_id)
+    queryset = (
+        get_user_model()
+        .objects.filter(is_active=True)
+        .filter(
+            Q(is_superuser=True)
+            | (Q(role_assignments__role__in=role_values) & assignment_scope)
+        )
+        .exclude(pk__in=set(exclude_user_ids))
+        .distinct()
+        .order_by("first_name", "last_name", "username")
+    )
+    return queryset
+
+
+def validate_reviewer(
+    reviewer,
+    *,
+    roles: Iterable[str],
+    unit_id=None,
+    exclude_user_ids: Iterable[int] = (),
+) -> None:
+    if reviewer is None:
+        raise ValidationError("Selecione um revisor responsável.")
+    if not reviewer.is_active:
+        raise ValidationError("O revisor selecionado não está ativo.")
+    if reviewer.pk in set(exclude_user_ids):
+        raise ValidationError("O revisor deve ser diferente de quem elaborou ou submeteu o item.")
+    if not has_role(reviewer, Role.ADMIN, *roles, unit_id=_unit_scope(unit_id)):
+        raise ValidationError("O revisor não possui papel no escopo deste item.")
+
+
+def require_assigned_reviewer(
+    reviewer,
+    actor,
+    *,
+    roles: Iterable[str],
+    unit_id=None,
+    exclude_user_ids: Iterable[int] = (),
+) -> None:
+    validate_reviewer(
+        reviewer,
+        roles=roles,
+        unit_id=unit_id,
+        exclude_user_ids=exclude_user_ids,
+    )
+    if reviewer.pk != actor.pk:
+        raise ValidationError("Somente o revisor designado pode decidir este item.")
+
+
+def notify(
+    recipient,
+    *,
+    key: str,
+    title: str,
+    message: str,
+    link: str,
+    severity: str = NotificationSeverity.INFO,
+):
+    if recipient is None:
+        return None
+    notification, created = Notification.objects.get_or_create(
+        dedup_key=key,
+        defaults={
+            "recipient": recipient,
+            "title": title,
+            "message": message,
+            "link": link,
+            "severity": severity,
+        },
+    )
+    if created:
+        BackgroundJob.enqueue(
+            "notification.email",
+            {"notification_id": str(notification.pk)},
+            unique_key=f"email:{key}",
+        )
+    return notification
+
+
+def record_transition(instance, actor, action: str, *, metadata: dict | None = None) -> None:
+    AuditEvent.append(
+        action=f"WORKFLOW_{action}",
+        object_type=instance._meta.label_lower,
+        object_id=str(instance.pk),
+        actor=actor,
+        source=audit_source.get(),
+        request_id=audit_request_id.get(),
+        metadata=metadata or {},
+    )

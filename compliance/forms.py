@@ -4,6 +4,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.urls import reverse
 
 from compliance.models import (
     AssessmentCampaign,
@@ -18,6 +19,7 @@ from compliance.models import (
     ControlTest,
     DiligenceArtifactDirection,
     EvidenceArtifact,
+    ExecutionMode,
     ExternalAuditDiligence,
     ExternalAuditDiligenceArtifact,
     ExternalAuditDiligenceExtension,
@@ -223,6 +225,25 @@ class DirectControlForm(ComplianceStyledForm):
         if baseline:
             self.instance.baseline = baseline
             self.fields["control"].queryset = baseline.release.controls.filter(deprecated=False)
+            selected_id = self.data.get(self.add_prefix("control")) if self.is_bound else None
+            selected_items = baseline.release.controls.filter(pk=selected_id).select_related("domain")
+            self.control_picker = {
+                "search_url": (
+                    f"{reverse('management:control-search')}?release={baseline.release_id}"
+                ),
+                "selected_items": [
+                    {
+                        "id": str(item.pk),
+                        "code": item.code,
+                        "title": item.title,
+                        "domain": item.domain.name,
+                    }
+                    for item in selected_items
+                ],
+                "release_field_id": "",
+                "multiple": False,
+                "help": "Pesquise no catálogo SCF do baseline e escolha um controle.",
+            }
 
 
 class ControlResponsibilityForm(ComplianceStyledForm):
@@ -311,7 +332,7 @@ class CampaignForm(ComplianceStyledForm):
         label="Fontes", queryset=SCFReferenceSource.objects.none(), required=False
     )
     controls = forms.ModelMultipleChoiceField(
-        label="Controles", queryset=ProgramControl.objects.none(), required=False
+        label="Controles", queryset=ProgramControl.objects.none(), required=True
     )
 
     class Meta:
@@ -346,7 +367,40 @@ class CampaignForm(ComplianceStyledForm):
             release = program.current_baseline.release
             self.fields["domains"].queryset = release.domains.all()
             self.fields["sources"].queryset = release.reference_sources.all()
-            self.fields["controls"].queryset = program.current_baseline.controls.select_related("control")
+            controls = program.current_baseline.controls.select_related("control")
+            if program.unit_id:
+                controls = controls.filter(execution_mode=ExecutionMode.LOCAL)
+            self.fields["controls"].queryset = controls
+            if self.is_bound:
+                field_name = self.add_prefix("controls")
+                if hasattr(self.data, "getlist"):
+                    selected_ids = self.data.getlist(field_name)
+                else:
+                    selected_ids = self.data.get(field_name, [])
+                    if not isinstance(selected_ids, (list, tuple)):
+                        selected_ids = [selected_ids]
+            else:
+                selected_ids = []
+            selected_items = (
+                controls.filter(pk__in=selected_ids)
+                .select_related("control__domain")
+                .order_by("control__source_order", "control__code")
+            )
+            self.control_picker = {
+                "search_url": reverse("compliance:program-control-search", args=[program.pk]),
+                "selected_items": [
+                    {
+                        "id": str(item.pk),
+                        "code": item.control.code,
+                        "title": item.control.title,
+                        "domain": item.control.domain.name,
+                    }
+                    for item in selected_items
+                ],
+                "release_field_id": "",
+                "multiple": True,
+                "help": "Pesquise no catálogo do baseline ativo e adicione ao menos um controle.",
+            }
         for name in ("reviewer", "domains", "sources", "controls"):
             self.fields[name].widget.attrs["class"] = "form-select"
 

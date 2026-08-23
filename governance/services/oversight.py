@@ -4,23 +4,49 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from core.permissions import scope_queryset
+from core.models import NotificationSeverity, Role
+from core.permissions import has_role, scope_queryset
 from governance.models import (
     AcceptanceRecommendation,
     ChangeAssessment,
     ChangeStatus,
+    ContinuityExercise,
     ContinuityPlan,
     ContinuityPlanStatus,
     ContractPerformanceReview,
     Criticality,
     EvaluationState,
+    ExerciseOutcome,
     IndicatorMeasurement,
     MeasurementState,
     NodeKind,
     SupplierEvaluation,
     TopologyReachability,
 )
+from governance.services.review_support import (
+    notify,
+    record_transition,
+    require_assigned_reviewer,
+    validate_reviewer,
+)
 from governance.services.topology import impacted_business_services, impacted_it_processes
+
+INDICATOR_REVIEW_ROLES = (
+    Role.GOVERNANCE_MANAGER,
+    Role.SERVICE_ARCHITECT,
+    Role.CONTRACT_MANAGER,
+    Role.CONTRACT_INSPECTOR,
+)
+CONTRACT_REVIEW_ROLES = (
+    Role.GOVERNANCE_MANAGER,
+    Role.CONTRACT_MANAGER,
+    Role.CONTRACT_INSPECTOR,
+)
+CONTINUITY_WRITE_ROLES = (Role.GOVERNANCE_MANAGER, Role.SERVICE_ARCHITECT)
+CONTINUITY_REVIEW_ROLES = (Role.GOVERNANCE_MANAGER,)
+SUPPLIER_REVIEW_ROLES = (Role.GOVERNANCE_MANAGER, Role.CONTRACT_MANAGER)
+CHANGE_WRITE_ROLES = (Role.GOVERNANCE_MANAGER, Role.SERVICE_ARCHITECT)
+CHANGE_REVIEW_ROLES = (Role.GOVERNANCE_MANAGER,)
 
 CRITICALITY_SCORE = {
     Criticality.LOW: 1,
@@ -82,10 +108,18 @@ def _overlapping_changes(
 
 
 @transaction.atomic
-def assess_change(change: ChangeAssessment, actor) -> ChangeAssessment:
+def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment:
     change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
-    if change.status not in {ChangeStatus.DRAFT, ChangeStatus.ASSESSED}:
-        raise ValidationError("Somente uma mudança em rascunho ou avaliada pode ser reavaliada.")
+    if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
+        raise ValidationError("Somente uma mudança editável pode ser avaliada.")
+    if not has_role(actor, Role.ADMIN, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id)):
+        raise ValidationError("O usuário não pode avaliar mudanças neste escopo.")
+    validate_reviewer(
+        reviewer,
+        roles=CHANGE_REVIEW_ROLES,
+        unit_id=change.unit_id,
+        exclude_user_ids={actor.pk, change.requester_id, change.owner_id},
+    )
     targets = list(change.target_nodes.select_related("service", "process", "contract", "supplier"))
     if not targets:
         raise ValidationError("Selecione ao menos um processo, componente, serviço ou contrato afetado.")
@@ -179,6 +213,7 @@ def assess_change(change: ChangeAssessment, actor) -> ChangeAssessment:
     change.status = ChangeStatus.ASSESSED
     change.assessed_by = actor
     change.assessed_at = timezone.now()
+    change.decision_reviewer = reviewer
     change.decision_by = None
     change.decision_at = None
     change.decision_notes = ""
@@ -189,22 +224,36 @@ def assess_change(change: ChangeAssessment, actor) -> ChangeAssessment:
             "status",
             "assessed_by",
             "assessed_at",
+            "decision_reviewer",
             "decision_by",
             "decision_at",
             "decision_notes",
             "updated_at",
         ]
     )
+    notify(
+        reviewer,
+        key=f"change-submitted:{change.pk}:{change.assessed_at.isoformat()}",
+        title=f"Mudança aguardando decisão: {change.external_reference}",
+        message=f"{actor.get_username()} concluiu a avaliação de impacto.",
+        link=f"/gestao/governanca/mudancas/{change.pk}/",
+    )
+    record_transition(change, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return change
 
 
 @transaction.atomic
 def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str) -> ChangeAssessment:
-    change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
+    change = ChangeAssessment.objects.select_for_update().select_related("decision_reviewer").get(pk=change.pk)
     if change.status != ChangeStatus.ASSESSED:
         raise ValidationError("Somente uma mudança avaliada pode receber decisão.")
-    if actor.pk in {change.requester_id, change.assessed_by_id}:
-        raise ValidationError("O solicitante ou avaliador não pode decidir a própria mudança.")
+    require_assigned_reviewer(
+        change.decision_reviewer,
+        actor,
+        roles=CHANGE_REVIEW_ROLES,
+        unit_id=change.unit_id,
+        exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
+    )
     if not notes.strip():
         raise ValidationError("Registre a justificativa da decisão.")
     change.status = ChangeStatus.APPROVED if approve else ChangeStatus.REJECTED
@@ -212,31 +261,323 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
     change.decision_at = timezone.now()
     change.decision_notes = notes.strip()
     change.save(update_fields=["status", "decision_by", "decision_at", "decision_notes", "updated_at"])
+    recipient = change.assessed_by or change.owner
+    notify(
+        recipient,
+        key=f"change-decided:{change.pk}:{change.decision_at.isoformat()}",
+        title=f"Mudança {change.get_status_display().lower()}: {change.external_reference}",
+        message=change.decision_notes,
+        link=f"/gestao/governanca/mudancas/{change.pk}/",
+    )
+    record_transition(
+        change,
+        actor,
+        "APPROVE" if approve else "REJECT",
+        metadata={"notes": change.decision_notes},
+    )
     return change
 
 
 @transaction.atomic
+def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAssessment:
+    change = ChangeAssessment.objects.select_for_update().select_related("decision_reviewer").get(pk=change.pk)
+    if change.status != ChangeStatus.ASSESSED:
+        raise ValidationError("Somente uma mudança avaliada pode ser devolvida.")
+    require_assigned_reviewer(
+        change.decision_reviewer,
+        actor,
+        roles=CHANGE_REVIEW_ROLES,
+        unit_id=change.unit_id,
+        exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
+    )
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da devolução.")
+    change.status = ChangeStatus.RETURNED
+    change.returned_by = actor
+    change.returned_at = timezone.now()
+    change.return_reason = reason
+    change.save(update_fields=["status", "returned_by", "returned_at", "return_reason", "updated_at"])
+    notify(
+        change.assessed_by or change.owner,
+        key=f"change-returned:{change.pk}:{change.returned_at.isoformat()}",
+        title=f"Mudança devolvida: {change.external_reference}",
+        message=reason,
+        link=f"/gestao/governanca/mudancas/{change.pk}/",
+        severity=NotificationSeverity.WARNING,
+    )
+    record_transition(change, actor, "RETURN", metadata={"reason": reason})
+    return change
+
+
+@transaction.atomic
+def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -> ChangeAssessment:
+    change = ChangeAssessment.objects.select_for_update().select_related("decision_reviewer").get(pk=change.pk)
+    if change.status != ChangeStatus.ASSESSED:
+        raise ValidationError("Somente mudanças aguardando decisão podem ser reatribuídas.")
+    if not has_role(actor, Role.ADMIN, unit_id=str(change.unit_id)):
+        raise ValidationError("Somente um administrador do escopo pode reatribuir a decisão.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da reatribuição.")
+    validate_reviewer(
+        reviewer,
+        roles=CHANGE_REVIEW_ROLES,
+        unit_id=change.unit_id,
+        exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
+    )
+    previous_id = change.decision_reviewer_id
+    if previous_id == reviewer.pk:
+        raise ValidationError("Selecione um revisor diferente do atual.")
+    change.decision_reviewer = reviewer
+    change.save(update_fields=["decision_reviewer", "updated_at"])
+    notify(
+        reviewer,
+        key=f"change-reassigned:{change.pk}:{change.updated_at.isoformat()}:{reviewer.pk}",
+        title=f"Mudança atribuída para decisão: {change.external_reference}",
+        message=reason,
+        link=f"/gestao/governanca/mudancas/{change.pk}/",
+    )
+    record_transition(
+        change,
+        actor,
+        "REASSIGN",
+        metadata={"from": previous_id, "to": reviewer.pk, "reason": reason},
+    )
+    return change
+
+
+@transaction.atomic
+def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> IndicatorMeasurement:
+    measurement = (
+        IndicatorMeasurement.objects.select_for_update()
+        .select_related("indicator", "measured_by")
+        .get(pk=measurement.pk)
+    )
+    if measurement.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+        raise ValidationError("Somente uma medição editável pode ser submetida.")
+    if measurement.measured_by_id != actor.pk:
+        raise ValidationError("Somente quem registrou a medição pode submetê-la.")
+    if not has_role(actor, Role.ADMIN, *INDICATOR_REVIEW_ROLES, unit_id=str(measurement.indicator.unit_id)):
+        raise ValidationError("O usuário não pode submeter medições neste escopo.")
+    validate_reviewer(
+        reviewer,
+        roles=INDICATOR_REVIEW_ROLES,
+        unit_id=measurement.indicator.unit_id,
+        exclude_user_ids={measurement.measured_by_id},
+    )
+    measurement.state = MeasurementState.REVIEW
+    measurement.reviewer = reviewer
+    measurement.submitted_by = actor
+    measurement.submitted_at = timezone.now()
+    measurement.full_clean()
+    measurement.save(update_fields=["state", "reviewer", "submitted_by", "submitted_at", "updated_at"])
+    notify(
+        reviewer,
+        key=f"measurement-submitted:{measurement.pk}:{measurement.submitted_at.isoformat()}",
+        title=f"Medição aguardando revisão: {measurement.indicator.code}",
+        message=f"{actor.get_username()} submeteu a medição para aprovação.",
+        link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
+    )
+    record_transition(measurement, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
+    return measurement
+
+
+@transaction.atomic
+def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str) -> IndicatorMeasurement:
+    measurement = (
+        IndicatorMeasurement.objects.select_for_update()
+        .select_related("indicator", "measured_by", "reviewer")
+        .get(pk=measurement.pk)
+    )
+    if measurement.state != MeasurementState.REVIEW:
+        raise ValidationError("Somente uma medição em revisão pode ser devolvida.")
+    require_assigned_reviewer(
+        measurement.reviewer,
+        actor,
+        roles=INDICATOR_REVIEW_ROLES,
+        unit_id=measurement.indicator.unit_id,
+        exclude_user_ids={measurement.measured_by_id},
+    )
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da devolução.")
+    measurement.state = MeasurementState.RETURNED
+    measurement.returned_by = actor
+    measurement.returned_at = timezone.now()
+    measurement.return_reason = reason
+    measurement.save(update_fields=["state", "returned_by", "returned_at", "return_reason", "updated_at"])
+    notify(
+        measurement.measured_by,
+        key=f"measurement-returned:{measurement.pk}:{measurement.returned_at.isoformat()}",
+        title=f"Medição devolvida: {measurement.indicator.code}",
+        message=reason,
+        link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
+        severity=NotificationSeverity.WARNING,
+    )
+    record_transition(measurement, actor, "RETURN", metadata={"reason": reason})
+    return measurement
+
+
+@transaction.atomic
 def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMeasurement:
-    measurement = IndicatorMeasurement.objects.select_for_update().get(pk=measurement.pk)
-    if measurement.state != MeasurementState.DRAFT:
-        raise ValidationError("A medição já foi aprovada.")
-    if measurement.measured_by_id == actor.pk:
-        raise ValidationError("Quem registra a medição não pode aprová-la.")
+    measurement = (
+        IndicatorMeasurement.objects.select_for_update()
+        .select_related("indicator", "measured_by", "reviewer")
+        .get(pk=measurement.pk)
+    )
+    if measurement.state != MeasurementState.REVIEW:
+        raise ValidationError("Somente uma medição em revisão pode ser aprovada.")
+    require_assigned_reviewer(
+        measurement.reviewer,
+        actor,
+        roles=INDICATOR_REVIEW_ROLES,
+        unit_id=measurement.indicator.unit_id,
+        exclude_user_ids={measurement.measured_by_id},
+    )
     measurement.state = MeasurementState.APPROVED
     measurement.approved_by = actor
     measurement.approved_at = timezone.now()
     measurement.full_clean()
     measurement.save(update_fields=["state", "approved_by", "approved_at", "updated_at"])
+    notify(
+        measurement.measured_by,
+        key=f"measurement-approved:{measurement.pk}",
+        title=f"Medição aprovada: {measurement.indicator.code}",
+        message="A medição foi aprovada e tornou-se imutável.",
+        link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
+    )
+    record_transition(measurement, actor, "APPROVE")
     return measurement
 
 
 @transaction.atomic
+def reassign_measurement(measurement: IndicatorMeasurement, actor, reviewer, *, reason: str) -> IndicatorMeasurement:
+    measurement = (
+        IndicatorMeasurement.objects.select_for_update()
+        .select_related("indicator", "reviewer")
+        .get(pk=measurement.pk)
+    )
+    if measurement.state != MeasurementState.REVIEW:
+        raise ValidationError("Somente uma medição em revisão pode ser reatribuída.")
+    if not has_role(actor, Role.ADMIN, unit_id=str(measurement.indicator.unit_id)):
+        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da reatribuição.")
+    validate_reviewer(
+        reviewer,
+        roles=INDICATOR_REVIEW_ROLES,
+        unit_id=measurement.indicator.unit_id,
+        exclude_user_ids={measurement.measured_by_id},
+    )
+    previous_id = measurement.reviewer_id
+    if previous_id == reviewer.pk:
+        raise ValidationError("Selecione um revisor diferente do atual.")
+    measurement.reviewer = reviewer
+    measurement.save(update_fields=["reviewer", "updated_at"])
+    notify(
+        reviewer,
+        key=f"measurement-reassigned:{measurement.pk}:{measurement.updated_at.isoformat()}:{reviewer.pk}",
+        title=f"Medição atribuída para revisão: {measurement.indicator.code}",
+        message=reason,
+        link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
+    )
+    record_transition(
+        measurement,
+        actor,
+        "REASSIGN",
+        metadata={"from": previous_id, "to": reviewer.pk, "reason": reason},
+    )
+    return measurement
+
+
+@transaction.atomic
+def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -> ContractPerformanceReview:
+    review = (
+        ContractPerformanceReview.objects.select_for_update()
+        .select_related("contract", "prepared_by")
+        .get(pk=review.pk)
+    )
+    if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+        raise ValidationError("Somente uma fiscalização editável pode ser submetida.")
+    if review.prepared_by_id != actor.pk:
+        raise ValidationError("Somente quem preparou a fiscalização pode submetê-la.")
+    validate_reviewer(
+        reviewer,
+        roles=CONTRACT_REVIEW_ROLES,
+        unit_id=review.contract.unit_id,
+        exclude_user_ids={review.prepared_by_id},
+    )
+    review.state = MeasurementState.REVIEW
+    review.reviewer = reviewer
+    review.submitted_by = actor
+    review.submitted_at = timezone.now()
+    review.full_clean()
+    review.save(update_fields=["state", "reviewer", "submitted_by", "submitted_at", "updated_at"])
+    notify(
+        reviewer,
+        key=f"contract-review-submitted:{review.pk}:{review.submitted_at.isoformat()}",
+        title=f"Fiscalização aguardando revisão: {review.contract.display_number}",
+        message=f"{actor.get_username()} submeteu a fiscalização mensal.",
+        link=f"/gestao/contratos/{review.contract_id}/",
+    )
+    record_transition(review, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
+    return review
+
+
+@transaction.atomic
+def return_contract_review(review: ContractPerformanceReview, actor, *, reason: str) -> ContractPerformanceReview:
+    review = (
+        ContractPerformanceReview.objects.select_for_update()
+        .select_related("contract", "prepared_by", "reviewer")
+        .get(pk=review.pk)
+    )
+    if review.state != MeasurementState.REVIEW:
+        raise ValidationError("Somente uma fiscalização em revisão pode ser devolvida.")
+    require_assigned_reviewer(
+        review.reviewer,
+        actor,
+        roles=CONTRACT_REVIEW_ROLES,
+        unit_id=review.contract.unit_id,
+        exclude_user_ids={review.prepared_by_id},
+    )
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da devolução.")
+    review.state = MeasurementState.RETURNED
+    review.returned_by = actor
+    review.returned_at = timezone.now()
+    review.return_reason = reason
+    review.save(update_fields=["state", "returned_by", "returned_at", "return_reason", "updated_at"])
+    notify(
+        review.prepared_by,
+        key=f"contract-review-returned:{review.pk}:{review.returned_at.isoformat()}",
+        title=f"Fiscalização devolvida: {review.contract.display_number}",
+        message=reason,
+        link=f"/gestao/contratos/{review.contract_id}/",
+        severity=NotificationSeverity.WARNING,
+    )
+    record_transition(review, actor, "RETURN", metadata={"reason": reason})
+    return review
+
+
+@transaction.atomic
 def approve_contract_review(review: ContractPerformanceReview, actor) -> ContractPerformanceReview:
-    review = ContractPerformanceReview.objects.select_for_update().get(pk=review.pk)
-    if review.state != MeasurementState.DRAFT:
-        raise ValidationError("A fiscalização já foi aprovada.")
-    if review.prepared_by_id == actor.pk:
-        raise ValidationError("Quem prepara a fiscalização não pode aprová-la.")
+    review = (
+        ContractPerformanceReview.objects.select_for_update()
+        .select_related("contract", "prepared_by", "reviewer")
+        .get(pk=review.pk)
+    )
+    if review.state != MeasurementState.REVIEW:
+        raise ValidationError("Somente uma fiscalização em revisão pode ser aprovada.")
+    require_assigned_reviewer(
+        review.reviewer,
+        actor,
+        roles=CONTRACT_REVIEW_ROLES,
+        unit_id=review.contract.unit_id,
+        exclude_user_ids={review.prepared_by_id},
+    )
     measurements = list(review.measurements.select_related("indicator", "approved_by"))
     if any(item.state != MeasurementState.APPROVED for item in measurements):
         raise ValidationError("Todas as medições vinculadas devem estar aprovadas.")
@@ -284,35 +625,532 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
             "updated_at",
         ]
     )
+    notify(
+        review.prepared_by,
+        key=f"contract-review-approved:{review.pk}",
+        title=f"Fiscalização aprovada: {review.contract.display_number}",
+        message="A memória de cálculo foi aprovada e congelada.",
+        link=f"/gestao/contratos/{review.contract_id}/",
+    )
+    record_transition(review, actor, "APPROVE")
     return review
 
 
 @transaction.atomic
+def reassign_contract_review(review: ContractPerformanceReview, actor, reviewer, *, reason: str) -> ContractPerformanceReview:
+    review = (
+        ContractPerformanceReview.objects.select_for_update()
+        .select_related("contract", "reviewer")
+        .get(pk=review.pk)
+    )
+    if review.state != MeasurementState.REVIEW:
+        raise ValidationError("Somente uma fiscalização em revisão pode ser reatribuída.")
+    if not has_role(actor, Role.ADMIN, unit_id=str(review.contract.unit_id)):
+        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da reatribuição.")
+    validate_reviewer(
+        reviewer,
+        roles=CONTRACT_REVIEW_ROLES,
+        unit_id=review.contract.unit_id,
+        exclude_user_ids={review.prepared_by_id},
+    )
+    previous_id = review.reviewer_id
+    if previous_id == reviewer.pk:
+        raise ValidationError("Selecione um revisor diferente do atual.")
+    review.reviewer = reviewer
+    review.save(update_fields=["reviewer", "updated_at"])
+    notify(
+        reviewer,
+        key=f"contract-review-reassigned:{review.pk}:{review.updated_at.isoformat()}:{reviewer.pk}",
+        title=f"Fiscalização atribuída para revisão: {review.contract.display_number}",
+        message=reason,
+        link=f"/gestao/contratos/{review.contract_id}/",
+    )
+    record_transition(
+        review,
+        actor,
+        "REASSIGN",
+        metadata={"from": previous_id, "to": reviewer.pk, "reason": reason},
+    )
+    return review
+
+
+@transaction.atomic
+def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityPlan:
+    plan = ContinuityPlan.objects.select_for_update().select_related("owner").get(pk=plan.pk)
+    if plan.status not in {
+        ContinuityPlanStatus.DRAFT,
+        ContinuityPlanStatus.RETURNED,
+        ContinuityPlanStatus.REVIEW_REQUIRED,
+    }:
+        raise ValidationError("Somente um plano editável pode ser submetido.")
+    if not has_role(actor, Role.ADMIN, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id)):
+        raise ValidationError("O usuário não pode submeter planos neste escopo.")
+    validate_reviewer(
+        reviewer,
+        roles=CONTINUITY_REVIEW_ROLES,
+        unit_id=plan.unit_id,
+        exclude_user_ids={actor.pk, plan.owner_id},
+    )
+    plan.status = ContinuityPlanStatus.REVIEW
+    plan.reviewer = reviewer
+    plan.submitted_by = actor
+    plan.submitted_at = timezone.now()
+    plan.full_clean()
+    plan.save(update_fields=["status", "reviewer", "submitted_by", "submitted_at", "updated_at"])
+    notify(
+        reviewer,
+        key=f"continuity-submitted:{plan.pk}:{plan.submitted_at.isoformat()}",
+        title=f"Plano aguardando revisão: {plan.code}",
+        message=f"{actor.get_username()} submeteu o plano de continuidade.",
+        link=f"/gestao/governanca/continuidade/{plan.pk}/",
+    )
+    record_transition(plan, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
+    return plan
+
+
+@transaction.atomic
+def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> ContinuityPlan:
+    plan = ContinuityPlan.objects.select_for_update().select_related("owner", "reviewer").get(pk=plan.pk)
+    if plan.status != ContinuityPlanStatus.REVIEW:
+        raise ValidationError("Somente um plano em revisão pode ser devolvido.")
+    require_assigned_reviewer(
+        plan.reviewer,
+        actor,
+        roles=CONTINUITY_REVIEW_ROLES,
+        unit_id=plan.unit_id,
+        exclude_user_ids={plan.owner_id, plan.submitted_by_id},
+    )
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da devolução.")
+    plan.status = ContinuityPlanStatus.RETURNED
+    plan.returned_by = actor
+    plan.returned_at = timezone.now()
+    plan.return_reason = reason
+    plan.save(update_fields=["status", "returned_by", "returned_at", "return_reason", "updated_at"])
+    notify(
+        plan.submitted_by or plan.owner,
+        key=f"continuity-returned:{plan.pk}:{plan.returned_at.isoformat()}",
+        title=f"Plano devolvido: {plan.code}",
+        message=reason,
+        link=f"/gestao/governanca/continuidade/{plan.pk}/",
+        severity=NotificationSeverity.WARNING,
+    )
+    record_transition(plan, actor, "RETURN", metadata={"reason": reason})
+    return plan
+
+
+@transaction.atomic
 def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
-    plan = ContinuityPlan.objects.select_for_update().get(pk=plan.pk)
-    if plan.status not in {ContinuityPlanStatus.DRAFT, ContinuityPlanStatus.REVIEW_REQUIRED}:
-        raise ValidationError("Somente planos em rascunho ou revisão podem ser aprovados.")
-    if plan.owner_id == actor.pk:
-        raise ValidationError("O responsável pelo plano não pode aprová-lo.")
+    plan = ContinuityPlan.objects.select_for_update().select_related("owner", "reviewer").get(pk=plan.pk)
+    if plan.status != ContinuityPlanStatus.REVIEW:
+        raise ValidationError("Somente um plano em revisão pode ser aprovado.")
+    require_assigned_reviewer(
+        plan.reviewer,
+        actor,
+        roles=CONTINUITY_REVIEW_ROLES,
+        unit_id=plan.unit_id,
+        exclude_user_ids={plan.owner_id, plan.submitted_by_id},
+    )
     plan.status = ContinuityPlanStatus.APPROVED
     plan.approved_by = actor
     plan.approved_at = timezone.now()
     plan.last_review = timezone.localdate()
     plan.full_clean()
     plan.save(update_fields=["status", "approved_by", "approved_at", "last_review", "updated_at"])
+    notify(
+        plan.submitted_by or plan.owner,
+        key=f"continuity-approved:{plan.pk}:{plan.approved_at.isoformat()}",
+        title=f"Plano aprovado: {plan.code}",
+        message="O plano de continuidade foi aprovado.",
+        link=f"/gestao/governanca/continuidade/{plan.pk}/",
+    )
+    record_transition(plan, actor, "APPROVE")
     return plan
 
 
 @transaction.atomic
+def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: str) -> ContinuityPlan:
+    plan = ContinuityPlan.objects.select_for_update().select_related("reviewer").get(pk=plan.pk)
+    if plan.status != ContinuityPlanStatus.REVIEW:
+        raise ValidationError("Somente um plano em revisão pode ser reatribuído.")
+    if not has_role(actor, Role.ADMIN, unit_id=str(plan.unit_id)):
+        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da reatribuição.")
+    validate_reviewer(
+        reviewer,
+        roles=CONTINUITY_REVIEW_ROLES,
+        unit_id=plan.unit_id,
+        exclude_user_ids={plan.owner_id, plan.submitted_by_id},
+    )
+    previous_id = plan.reviewer_id
+    if previous_id == reviewer.pk:
+        raise ValidationError("Selecione um revisor diferente do atual.")
+    plan.reviewer = reviewer
+    plan.save(update_fields=["reviewer", "updated_at"])
+    notify(
+        reviewer,
+        key=f"continuity-reassigned:{plan.pk}:{plan.updated_at.isoformat()}:{reviewer.pk}",
+        title=f"Plano atribuído para revisão: {plan.code}",
+        message=reason,
+        link=f"/gestao/governanca/continuidade/{plan.pk}/",
+    )
+    record_transition(
+        plan,
+        actor,
+        "REASSIGN",
+        metadata={"from": previous_id, "to": reviewer.pk, "reason": reason},
+    )
+    return plan
+
+
+@transaction.atomic
+def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) -> SupplierEvaluation:
+    evaluation = (
+        SupplierEvaluation.objects.select_for_update()
+        .select_related("supplier", "evaluator")
+        .get(pk=evaluation.pk)
+    )
+    if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
+        raise ValidationError("Somente uma avaliação editável pode ser submetida.")
+    if evaluation.evaluator_id != actor.pk:
+        raise ValidationError("Somente o avaliador responsável pode submeter a avaliação.")
+    validate_reviewer(
+        reviewer,
+        roles=SUPPLIER_REVIEW_ROLES,
+        unit_id=evaluation.unit_id,
+        exclude_user_ids={evaluation.evaluator_id},
+    )
+    evaluation.state = EvaluationState.REVIEW
+    evaluation.reviewer = reviewer
+    evaluation.submitted_by = actor
+    evaluation.submitted_at = timezone.now()
+    evaluation.full_clean()
+    evaluation.save(update_fields=["state", "reviewer", "submitted_by", "submitted_at", "updated_at"])
+    notify(
+        reviewer,
+        key=f"supplier-evaluation-submitted:{evaluation.pk}:{evaluation.submitted_at.isoformat()}",
+        title=f"Avaliação aguardando revisão: {evaluation.supplier.legal_name}",
+        message=f"{actor.get_username()} submeteu a avaliação do fornecedor.",
+        link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
+    )
+    record_transition(evaluation, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
+    return evaluation
+
+
+@transaction.atomic
+def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason: str) -> SupplierEvaluation:
+    evaluation = (
+        SupplierEvaluation.objects.select_for_update()
+        .select_related("supplier", "evaluator", "reviewer")
+        .get(pk=evaluation.pk)
+    )
+    if evaluation.state != EvaluationState.REVIEW:
+        raise ValidationError("Somente uma avaliação em revisão pode ser devolvida.")
+    require_assigned_reviewer(
+        evaluation.reviewer,
+        actor,
+        roles=SUPPLIER_REVIEW_ROLES,
+        unit_id=evaluation.unit_id,
+        exclude_user_ids={evaluation.evaluator_id},
+    )
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da devolução.")
+    evaluation.state = EvaluationState.RETURNED
+    evaluation.returned_by = actor
+    evaluation.returned_at = timezone.now()
+    evaluation.return_reason = reason
+    evaluation.save(update_fields=["state", "returned_by", "returned_at", "return_reason", "updated_at"])
+    notify(
+        evaluation.evaluator,
+        key=f"supplier-evaluation-returned:{evaluation.pk}:{evaluation.returned_at.isoformat()}",
+        title=f"Avaliação devolvida: {evaluation.supplier.legal_name}",
+        message=reason,
+        link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
+        severity=NotificationSeverity.WARNING,
+    )
+    record_transition(evaluation, actor, "RETURN", metadata={"reason": reason})
+    return evaluation
+
+
+@transaction.atomic
 def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> SupplierEvaluation:
-    evaluation = SupplierEvaluation.objects.select_for_update().get(pk=evaluation.pk)
-    if evaluation.state != EvaluationState.DRAFT:
-        raise ValidationError("A avaliação já foi aprovada.")
-    if evaluation.evaluator_id == actor.pk:
-        raise ValidationError("Quem avalia o fornecedor não pode aprovar a própria avaliação.")
+    evaluation = (
+        SupplierEvaluation.objects.select_for_update()
+        .select_related("supplier", "evaluator", "reviewer")
+        .get(pk=evaluation.pk)
+    )
+    if evaluation.state != EvaluationState.REVIEW:
+        raise ValidationError("Somente uma avaliação em revisão pode ser aprovada.")
+    require_assigned_reviewer(
+        evaluation.reviewer,
+        actor,
+        roles=SUPPLIER_REVIEW_ROLES,
+        unit_id=evaluation.unit_id,
+        exclude_user_ids={evaluation.evaluator_id},
+    )
     evaluation.state = EvaluationState.APPROVED
     evaluation.approved_by = actor
     evaluation.approved_at = timezone.now()
     evaluation.full_clean()
     evaluation.save(update_fields=["state", "approved_by", "approved_at", "updated_at"])
+    notify(
+        evaluation.evaluator,
+        key=f"supplier-evaluation-approved:{evaluation.pk}",
+        title=f"Avaliação aprovada: {evaluation.supplier.legal_name}",
+        message="A avaliação do fornecedor foi aprovada e tornou-se imutável.",
+        link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
+    )
+    record_transition(evaluation, actor, "APPROVE")
+    return evaluation
+
+
+@transaction.atomic
+def reassign_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer, *, reason: str) -> SupplierEvaluation:
+    evaluation = (
+        SupplierEvaluation.objects.select_for_update()
+        .select_related("supplier", "reviewer")
+        .get(pk=evaluation.pk)
+    )
+    if evaluation.state != EvaluationState.REVIEW:
+        raise ValidationError("Somente uma avaliação em revisão pode ser reatribuída.")
+    if not has_role(actor, Role.ADMIN, unit_id=str(evaluation.unit_id)):
+        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da reatribuição.")
+    validate_reviewer(
+        reviewer,
+        roles=SUPPLIER_REVIEW_ROLES,
+        unit_id=evaluation.unit_id,
+        exclude_user_ids={evaluation.evaluator_id},
+    )
+    previous_id = evaluation.reviewer_id
+    if previous_id == reviewer.pk:
+        raise ValidationError("Selecione um revisor diferente do atual.")
+    evaluation.reviewer = reviewer
+    evaluation.save(update_fields=["reviewer", "updated_at"])
+    notify(
+        reviewer,
+        key=f"supplier-evaluation-reassigned:{evaluation.pk}:{evaluation.updated_at.isoformat()}:{reviewer.pk}",
+        title=f"Avaliação atribuída para revisão: {evaluation.supplier.legal_name}",
+        message=reason,
+        link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
+    )
+    record_transition(
+        evaluation,
+        actor,
+        "REASSIGN",
+        metadata={"from": previous_id, "to": reviewer.pk, "reason": reason},
+    )
+    return evaluation
+
+
+@transaction.atomic
+def complete_continuity_exercise(
+    exercise: ContinuityExercise,
+    actor,
+    *,
+    outcome: str,
+    occurred_on,
+    achieved_rto_hours=None,
+    achieved_rpo_hours=None,
+    findings: str = "",
+    corrective_actions: str = "",
+    action_due=None,
+) -> ContinuityExercise:
+    exercise = (
+        ContinuityExercise.objects.select_for_update()
+        .select_related("plan")
+        .get(pk=exercise.pk)
+    )
+    if exercise.outcome != ExerciseOutcome.PLANNED:
+        raise ValidationError("Somente um exercício planejado pode ser concluído.")
+    if not has_role(
+        actor,
+        Role.ADMIN,
+        *CONTINUITY_WRITE_ROLES,
+        unit_id=str(exercise.plan.unit_id),
+    ):
+        raise ValidationError("O usuário não pode concluir exercícios neste escopo.")
+    if outcome not in {
+        ExerciseOutcome.SUCCESS,
+        ExerciseOutcome.PARTIAL,
+        ExerciseOutcome.FAILED,
+    }:
+        raise ValidationError("Selecione um resultado de conclusão válido.")
+    exercise.outcome = outcome
+    exercise.occurred_on = occurred_on
+    exercise.achieved_rto_hours = achieved_rto_hours
+    exercise.achieved_rpo_hours = achieved_rpo_hours
+    exercise.findings = findings.strip()
+    exercise.corrective_actions = corrective_actions.strip()
+    exercise.action_due = action_due
+    exercise.closed_at = timezone.localdate()
+    exercise.full_clean()
+    exercise.save(
+        update_fields=[
+            "outcome",
+            "occurred_on",
+            "achieved_rto_hours",
+            "achieved_rpo_hours",
+            "findings",
+            "corrective_actions",
+            "action_due",
+            "closed_at",
+            "updated_at",
+        ]
+    )
+    record_transition(exercise, actor, "COMPLETE", metadata={"outcome": outcome})
+    return exercise
+
+
+@transaction.atomic
+def cancel_continuity_exercise(
+    exercise: ContinuityExercise,
+    actor,
+    *,
+    reason: str,
+) -> ContinuityExercise:
+    exercise = (
+        ContinuityExercise.objects.select_for_update()
+        .select_related("plan")
+        .get(pk=exercise.pk)
+    )
+    if exercise.outcome != ExerciseOutcome.PLANNED:
+        raise ValidationError("Somente um exercício planejado pode ser cancelado.")
+    if not has_role(
+        actor,
+        Role.ADMIN,
+        *CONTINUITY_WRITE_ROLES,
+        unit_id=str(exercise.plan.unit_id),
+    ):
+        raise ValidationError("O usuário não pode cancelar exercícios neste escopo.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo do cancelamento.")
+    now = timezone.now()
+    exercise.outcome = ExerciseOutcome.CANCELLED
+    exercise.cancellation_reason = reason
+    exercise.cancelled_by = actor
+    exercise.cancelled_at = now
+    exercise.closed_at = timezone.localdate()
+    exercise.full_clean()
+    exercise.save(
+        update_fields=[
+            "outcome",
+            "cancellation_reason",
+            "cancelled_by",
+            "cancelled_at",
+            "closed_at",
+            "updated_at",
+        ]
+    )
+    record_transition(exercise, actor, "CANCEL", metadata={"reason": reason})
+    return exercise
+
+
+@transaction.atomic
+def retire_continuity_plan(
+    plan: ContinuityPlan,
+    actor,
+    *,
+    reason: str,
+) -> ContinuityPlan:
+    plan = ContinuityPlan.objects.select_for_update().get(pk=plan.pk)
+    if plan.status == ContinuityPlanStatus.RETIRED:
+        raise ValidationError("O plano já está retirado.")
+    if not has_role(
+        actor,
+        Role.ADMIN,
+        *CONTINUITY_WRITE_ROLES,
+        unit_id=str(plan.unit_id),
+    ):
+        raise ValidationError("O usuário não pode retirar planos neste escopo.")
+    if plan.exercises.filter(outcome=ExerciseOutcome.PLANNED).exists():
+        raise ValidationError("Conclua ou cancele os exercícios planejados antes de retirar o plano.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da retirada.")
+    plan.status = ContinuityPlanStatus.RETIRED
+    plan.retired_by = actor
+    plan.retired_at = timezone.now()
+    plan.retire_reason = reason
+    plan.save(
+        update_fields=[
+            "status",
+            "retired_by",
+            "retired_at",
+            "retire_reason",
+            "updated_at",
+        ]
+    )
+    record_transition(plan, actor, "RETIRE", metadata={"reason": reason})
+    return plan
+
+
+@transaction.atomic
+def complete_supplier_action(
+    evaluation: SupplierEvaluation,
+    actor,
+    *,
+    responsible,
+    notes: str,
+    evidence_url: str,
+) -> SupplierEvaluation:
+    evaluation = (
+        SupplierEvaluation.objects.select_for_update()
+        .select_related("supplier")
+        .get(pk=evaluation.pk)
+    )
+    if evaluation.state != EvaluationState.APPROVED:
+        raise ValidationError("A avaliação precisa estar aprovada para concluir seu plano de ação.")
+    if not evaluation.action_plan:
+        raise ValidationError("A avaliação não possui plano de ação.")
+    if evaluation.action_completed_at:
+        raise ValidationError("O plano de ação já foi concluído.")
+    if not has_role(
+        actor,
+        Role.ADMIN,
+        *SUPPLIER_REVIEW_ROLES,
+        unit_id=str(evaluation.unit_id),
+    ) and evaluation.evaluator_id != actor.pk:
+        raise ValidationError("O usuário não pode concluir este plano de ação.")
+    validate_reviewer(
+        responsible,
+        roles=SUPPLIER_REVIEW_ROLES,
+        unit_id=evaluation.unit_id,
+    )
+    notes = notes.strip()
+    evidence_url = evidence_url.strip()
+    if not notes or not evidence_url:
+        raise ValidationError("Informe a observação e a evidência da conclusão.")
+    evaluation.action_responsible = responsible
+    evaluation.action_completed_by = actor
+    evaluation.action_completed_at = timezone.now()
+    evaluation.action_completion_notes = notes
+    evaluation.action_evidence_url = evidence_url
+    evaluation.full_clean()
+    evaluation.save(
+        update_fields=[
+            "action_responsible",
+            "action_completed_by",
+            "action_completed_at",
+            "action_completion_notes",
+            "action_evidence_url",
+            "updated_at",
+        ]
+    )
+    record_transition(
+        evaluation,
+        actor,
+        "COMPLETE",
+        metadata={"responsible_id": responsible.pk},
+    )
     return evaluation

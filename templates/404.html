@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Página não encontrada · GovTIC{% endblock %}
+{% block content %}
+<section class="section-space error-page"><div class="container"><span class="eyebrow text-primary">Erro 404</span><h1>Não encontramos esta página</h1><p>O endereço pode ter mudado ou o conteúdo não está disponível no seu escopo.</p><div class="d-flex gap-2 flex-wrap">{% if request.user.is_authenticated %}<a class="btn btn-primary" href="{% url 'management:dashboard' %}">Voltar à área de gestão</a>{% else %}<a class="btn btn-primary" href="{% url 'public:home' %}">Ir ao início</a>{% endif %}</div></div></section>
+{% endblock %}

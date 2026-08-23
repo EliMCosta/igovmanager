@@ -17,7 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
-from core.models import OrganizationUnit, RoleAssignment, TimeStampedUUIDModel
+from core.models import OrganizationUnit, Role, RoleAssignment, TimeStampedUUIDModel
 
 
 def default_alert_days() -> list[int]:
@@ -909,6 +909,7 @@ class NormativeVisibility(models.TextChoices):
 class NormativeRevisionState(models.TextChoices):
     DRAFT = "DRAFT", "Rascunho"
     REVIEW = "REVIEW", "Em revisão"
+    RETURNED = "RETURNED", "Devolvido"
     APPROVED = "APPROVED", "Aprovado"
     SUPERSEDED = "SUPERSEDED", "Substituído"
     REVOKED = "REVOKED", "Revogado"
@@ -1095,6 +1096,22 @@ class NormativeRevision(TimeStampedUUIDModel):
         related_name="submitted_normative_revisions",
     )
     submitted_at = models.DateTimeField(null=True, blank=True)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="review_normative_revisions",
+    )
+    returned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="returned_normative_revisions",
+    )
+    returned_at = models.DateTimeField(null=True, blank=True)
+    return_reason = models.TextField(blank=True)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -1111,6 +1128,7 @@ class NormativeRevision(TimeStampedUUIDModel):
         related_name="revoked_normative_revisions",
     )
     revoked_at = models.DateTimeField(null=True, blank=True)
+    revoke_reason = models.TextField(blank=True)
 
     class Meta:
         ordering = ["instrument", "-revision"]
@@ -1121,8 +1139,14 @@ class NormativeRevision(TimeStampedUUIDModel):
             ),
             models.UniqueConstraint(
                 fields=["instrument"],
-                condition=models.Q(state=NormativeRevisionState.DRAFT),
-                name="uniq_normative_instrument_draft",
+                condition=models.Q(
+                    state__in=[
+                        NormativeRevisionState.DRAFT,
+                        NormativeRevisionState.REVIEW,
+                        NormativeRevisionState.RETURNED,
+                    ]
+                ),
+                name="uniq_normative_instrument_open",
             ),
             models.UniqueConstraint(
                 fields=["instrument"],
@@ -1193,14 +1217,19 @@ class NormativeRevision(TimeStampedUUIDModel):
                 },
                 NormativeRevisionState.REVIEW: {
                     NormativeRevisionState.REVIEW,
+                    NormativeRevisionState.RETURNED,
                     NormativeRevisionState.APPROVED,
+                },
+                NormativeRevisionState.RETURNED: {
+                    NormativeRevisionState.RETURNED,
+                    NormativeRevisionState.REVIEW,
                 },
             }
             if self.state not in allowed_transitions.get(previous.state, set()):
                 if previous.state == NormativeRevisionState.REVIEW:
                     raise ValidationError("Revisões normativas submetidas são imutáveis.")
                 raise ValidationError("Revisões normativas aprovadas são imutáveis.")
-            if previous.state == NormativeRevisionState.REVIEW:
+            if previous.state == NormativeRevisionState.REVIEW and self.state != NormativeRevisionState.RETURNED:
                 changed = any(
                     getattr(previous, field) != getattr(self, field)
                     for field in self._FROZEN_AFTER_SUBMISSION
@@ -1214,8 +1243,8 @@ class NormativeRevision(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         state = type(self).objects.values_list("state", flat=True).get(pk=self.pk)
-        if state != NormativeRevisionState.DRAFT:
-            raise ValidationError("Somente revisões normativas em rascunho podem ser excluídas.")
+        if state not in {NormativeRevisionState.DRAFT, NormativeRevisionState.RETURNED}:
+            raise ValidationError("Somente revisões normativas editáveis podem ser excluídas.")
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -1475,6 +1504,8 @@ class PerformanceIndicator(TimeStampedUUIDModel):
 
 class MeasurementState(models.TextChoices):
     DRAFT = "DRAFT", "Rascunho"
+    REVIEW = "REVIEW", "Em revisão"
+    RETURNED = "RETURNED", "Devolvida"
     APPROVED = "APPROVED", "Aprovada"
 
 
@@ -1497,6 +1528,30 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="indicator_measurements"
     )
     state = models.CharField(max_length=12, choices=MeasurementState.choices, default=MeasurementState.DRAFT)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="review_indicator_measurements",
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="submitted_indicator_measurements",
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    returned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="returned_indicator_measurements",
+    )
+    returned_at = models.DateTimeField(null=True, blank=True)
+    return_reason = models.TextField(blank=True)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -1581,6 +1636,30 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
     recommendation = models.CharField(max_length=24, choices=AcceptanceRecommendation.choices)
     evidence_url = models.URLField(blank=True)
     state = models.CharField(max_length=12, choices=MeasurementState.choices, default=MeasurementState.DRAFT)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="review_contract_performance_reviews",
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="submitted_contract_performance_reviews",
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    returned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="returned_contract_performance_reviews",
+    )
+    returned_at = models.DateTimeField(null=True, blank=True)
+    return_reason = models.TextField(blank=True)
     evidence_snapshot = models.JSONField(default=dict, blank=True, editable=False)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1691,6 +1770,7 @@ class ContractObligation(TimeStampedUUIDModel):
 class ChangeStatus(models.TextChoices):
     DRAFT = "DRAFT", "Rascunho"
     ASSESSED = "ASSESSED", "Avaliada"
+    RETURNED = "RETURNED", "Devolvida"
     APPROVED = "APPROVED", "Aprovada"
     REJECTED = "REJECTED", "Rejeitada"
     IMPLEMENTED = "IMPLEMENTED", "Implementada"
@@ -1745,6 +1825,22 @@ class ChangeAssessment(TimeStampedUUIDModel):
         related_name="decided_changes",
     )
     decision_at = models.DateTimeField(null=True, blank=True)
+    decision_reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="review_change_assessments",
+    )
+    returned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="returned_change_assessments",
+    )
+    returned_at = models.DateTimeField(null=True, blank=True)
+    return_reason = models.TextField(blank=True)
     decision_notes = models.TextField(blank=True)
     implementation_notes = models.TextField(blank=True)
 
@@ -1780,6 +1876,8 @@ class ChangeAssessment(TimeStampedUUIDModel):
 
 class ContinuityPlanStatus(models.TextChoices):
     DRAFT = "DRAFT", "Rascunho"
+    REVIEW = "REVIEW", "Em revisão"
+    RETURNED = "RETURNED", "Devolvido"
     APPROVED = "APPROVED", "Aprovado"
     REVIEW_REQUIRED = "REVIEW_REQUIRED", "Revisão necessária"
     RETIRED = "RETIRED", "Retirado"
@@ -1822,6 +1920,30 @@ class ContinuityPlan(TimeStampedUUIDModel):
     )
     last_review = models.DateField(null=True, blank=True)
     next_review = models.DateField()
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="review_continuity_plans",
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="submitted_continuity_plans",
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    returned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="returned_continuity_plans",
+    )
+    returned_at = models.DateTimeField(null=True, blank=True)
+    return_reason = models.TextField(blank=True)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -1830,6 +1952,15 @@ class ContinuityPlan(TimeStampedUUIDModel):
         related_name="approved_continuity_plans",
     )
     approved_at = models.DateTimeField(null=True, blank=True)
+    retired_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="retired_continuity_plans",
+    )
+    retired_at = models.DateTimeField(null=True, blank=True)
+    retire_reason = models.TextField(blank=True)
 
     class Meta:
         ordering = ["status", "next_review", "code"]
@@ -1916,6 +2047,7 @@ class ExerciseOutcome(models.TextChoices):
     SUCCESS = "SUCCESS", "Bem-sucedido"
     PARTIAL = "PARTIAL", "Parcial"
     FAILED = "FAILED", "Falhou"
+    CANCELLED = "CANCELLED", "Cancelado"
 
 
 class ContinuityExercise(TimeStampedUUIDModel):
@@ -1940,6 +2072,15 @@ class ContinuityExercise(TimeStampedUUIDModel):
     corrective_actions = models.TextField(blank=True)
     action_due = models.DateField(null=True, blank=True)
     closed_at = models.DateField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="cancelled_continuity_exercises",
+    )
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancellation_reason = models.TextField(blank=True)
 
     class Meta:
         ordering = ["-scheduled_for"]
@@ -1952,8 +2093,18 @@ class ContinuityExercise(TimeStampedUUIDModel):
         )
         if self.occurred_on and self.occurred_on < self.scheduled_for:
             raise ValidationError({"occurred_on": "A execução não pode anteceder a data planejada."})
-        if self.outcome != ExerciseOutcome.PLANNED and not self.occurred_on:
+        if self.occurred_on and self.occurred_on > timezone.localdate():
+            raise ValidationError({"occurred_on": "A execução não pode estar em uma data futura."})
+        if self.action_due and self.occurred_on and self.action_due < self.occurred_on:
+            raise ValidationError(
+                {"action_due": "O prazo das ações corretivas não pode anteceder a execução."}
+            )
+        if self.outcome not in {ExerciseOutcome.PLANNED, ExerciseOutcome.CANCELLED} and not self.occurred_on:
             raise ValidationError({"occurred_on": "Informe a data de execução do exercício."})
+        if self.outcome == ExerciseOutcome.CANCELLED and not self.cancellation_reason:
+            raise ValidationError({"cancellation_reason": "Informe o motivo do cancelamento."})
+        if self.outcome == ExerciseOutcome.PLANNED and self.closed_at:
+            raise ValidationError({"closed_at": "Um exercício planejado ainda não pode estar encerrado."})
 
     @property
     def met_rto(self) -> bool | None:
@@ -1973,6 +2124,8 @@ class ContinuityExercise(TimeStampedUUIDModel):
 
 class EvaluationState(models.TextChoices):
     DRAFT = "DRAFT", "Rascunho"
+    REVIEW = "REVIEW", "Em revisão"
+    RETURNED = "RETURNED", "Devolvida"
     APPROVED = "APPROVED", "Aprovada"
 
 
@@ -1996,6 +2149,30 @@ class SupplierEvaluation(TimeStampedUUIDModel):
     action_plan = models.TextField(blank=True)
     action_due = models.DateField(null=True, blank=True)
     state = models.CharField(max_length=12, choices=EvaluationState.choices, default=EvaluationState.DRAFT)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="review_supplier_evaluations",
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="submitted_supplier_evaluations",
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    returned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="returned_supplier_evaluations",
+    )
+    returned_at = models.DateTimeField(null=True, blank=True)
+    return_reason = models.TextField(blank=True)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -2004,6 +2181,23 @@ class SupplierEvaluation(TimeStampedUUIDModel):
         related_name="approved_supplier_evaluations",
     )
     approved_at = models.DateTimeField(null=True, blank=True)
+    action_responsible = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="responsible_supplier_actions",
+    )
+    action_completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="completed_supplier_actions",
+    )
+    action_completed_at = models.DateTimeField(null=True, blank=True)
+    action_completion_notes = models.TextField(blank=True)
+    action_evidence_url = models.URLField(blank=True)
 
     class Meta:
         ordering = ["-period_end", "supplier__legal_name"]
@@ -2017,13 +2211,68 @@ class SupplierEvaluation(TimeStampedUUIDModel):
     def clean(self) -> None:
         if self.period_end and self.period_start and self.period_end < self.period_start:
             raise ValidationError({"period_end": "O fim do período não pode anteceder o início."})
+        validate_evaluator = bool(self.evaluator_id)
+        if validate_evaluator and self.pk and self.state == EvaluationState.APPROVED:
+            previous = (
+                type(self)
+                .objects.filter(pk=self.pk)
+                .only("state", "evaluator_id", "unit_id")
+                .first()
+            )
+            validate_evaluator = not (
+                previous
+                and previous.state == EvaluationState.APPROVED
+                and previous.evaluator_id == self.evaluator_id
+                and previous.unit_id == self.unit_id
+            )
+        if validate_evaluator:
+            assignment_scope = models.Q(unit__isnull=True)
+            if self.unit_id:
+                assignment_scope |= models.Q(unit_id=self.unit_id)
+            if not self.evaluator.is_active:
+                raise ValidationError({"evaluator": "O avaliador selecionado não está ativo."})
+            if not self.evaluator.is_superuser and not RoleAssignment.objects.filter(
+                assignment_scope,
+                user_id=self.evaluator_id,
+                role__in=(Role.ADMIN, Role.GOVERNANCE_MANAGER, Role.CONTRACT_MANAGER),
+            ).exists():
+                raise ValidationError(
+                    {"evaluator": "O avaliador não possui papel de gestão no escopo desta unidade."}
+                )
         if self.state == EvaluationState.APPROVED and not self.approved_by_id:
             raise ValidationError({"approved_by": "Uma avaliação aprovada deve registrar o aprovador."})
+        completion_values = [
+            self.action_responsible_id,
+            self.action_completed_by_id,
+            self.action_completed_at,
+            self.action_completion_notes,
+            self.action_evidence_url,
+        ]
+        if any(completion_values) and not all(completion_values):
+            raise ValidationError(
+                "A conclusão do plano de ação exige responsável, data, observação e evidência."
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        previous = SupplierEvaluation.objects.filter(pk=self.pk).only("state").first() if self.pk else None
+        previous = SupplierEvaluation.objects.filter(pk=self.pk).first() if self.pk else None
         if previous and previous.state == EvaluationState.APPROVED:
-            raise ValidationError("Avaliações aprovadas são imutáveis.")
+            completion_fields = {
+                "action_responsible",
+                "action_completed_by",
+                "action_completed_at",
+                "action_completion_notes",
+                "action_evidence_url",
+            }
+            changed_fields = {
+                field.name
+                for field in self._meta.concrete_fields
+                if field.name not in {"created_at", "updated_at"}
+                and getattr(previous, field.attname) != getattr(self, field.attname)
+            }
+            if changed_fields - completion_fields:
+                raise ValidationError("O conteúdo de avaliações aprovadas é imutável.")
+            if previous.action_completed_at and changed_fields:
+                raise ValidationError("A conclusão do plano de ação é imutável.")
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
@@ -2196,6 +2445,7 @@ class TopologyReachability(models.Model):
 class PublicationState(models.TextChoices):
     DRAFT = "DRAFT", "Rascunho"
     REVIEW = "REVIEW", "Em revisão"
+    RETURNED = "RETURNED", "Devolvido"
     PUBLISHED = "PUBLISHED", "Publicado"
     WITHDRAWN = "WITHDRAWN", "Retirado"
 
@@ -2207,6 +2457,7 @@ class PublicationResource(models.TextChoices):
     CONTRACT = "CONTRACT", "Contrato"
     PAGE = "PAGE", "Página institucional"
     NORMATIVE = "NORMATIVE", "Normativo"
+    INDICATOR = "INDICATOR", "Indicador de desempenho"
 
 
 class Publication(TimeStampedUUIDModel):
@@ -2234,6 +2485,31 @@ class Publication(TimeStampedUUIDModel):
         related_name="submitted_publications",
     )
     submitted_at = models.DateTimeField(null=True, blank=True)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="review_publications",
+    )
+    returned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="returned_publications",
+    )
+    returned_at = models.DateTimeField(null=True, blank=True)
+    return_reason = models.TextField(blank=True)
+    withdrawn_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="withdrawn_publications",
+    )
+    withdrawn_at = models.DateTimeField(null=True, blank=True)
+    withdraw_reason = models.TextField(blank=True)
 
     class Meta:
         ordering = ["resource_type", "title"]
@@ -2252,6 +2528,7 @@ class Publication(TimeStampedUUIDModel):
             PublicationResource.CONTRACT: "public:contract-detail",
             PublicationResource.PAGE: "public:page-detail",
             PublicationResource.NORMATIVE: "public:normative-detail",
+            PublicationResource.INDICATOR: "public:indicator-detail",
         }
         return reverse(names[self.resource_type], kwargs={"slug": self.slug})
 
@@ -2377,3 +2654,11 @@ class ExportRequest(TimeStampedUUIDModel):
 
     class Meta:
         ordering = ["-created_at"]
+
+    @property
+    def available(self) -> bool:
+        return bool(
+            self.status == ExportStatus.READY
+            and self.content
+            and (self.expires_at is None or self.expires_at >= timezone.now())
+        )

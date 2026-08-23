@@ -11,7 +11,7 @@
     </div>
     <div class="d-flex gap-2 flex-wrap">
       <a class="btn btn-outline-secondary" href="{% url 'management:import-list' %}">Voltar às importações</a>
-      {% if batch.status == 'VALIDATED' and not confirmation_pending %}<form method="post" action="{% url 'management:scf-import-confirm' batch.pk %}">{% csrf_token %}<button class="btn btn-primary">Confirmar importação</button></form>{% endif %}
+      {% if batch.status == 'VALIDATED' and not confirmation_pending %}<form method="post" action="{% url 'management:scf-import-confirm' batch.pk %}">{% csrf_token %}<button class="btn btn-primary" data-confirm="Confirma a aplicação definitiva do catálogo validado?">Confirmar importação</button></form>{% endif %}
     </div>
   </div>
   {% if batch.error %}<div class="alert alert-danger">{{ batch.error }}</div>{% endif %}

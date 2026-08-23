@@ -1,6 +1,69 @@
-{% extends "management/base.html" %}{% load govtic %}{% block title %}{{ indicator.code }}{% endblock %}{% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{{ indicator.code }}</span><h1>{{ indicator.name }}</h1><p>{{ indicator.unit }} · {{ indicator.get_periodicity_display }}</p></div><div class="d-flex gap-2">{% if 'GOVERNANCE_MANAGER' in current_roles or 'SERVICE_ARCHITECT' in current_roles or 'CONTRACT_MANAGER' in current_roles or 'CONTRACT_INSPECTOR' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-outline-primary" href="{% url 'management:indicator-edit' indicator.pk %}">Editar</a><a class="btn btn-primary" href="{% url 'management:measurement-create' indicator.pk %}">Nova medição</a>{% endif %}</div></div>
-<div class="row g-3 mb-4"><div class="col-md-4"><article class="metric-card compact"><span>Meta</span><strong>{{ indicator.target_value }}</strong><small>{{ indicator.unit_of_measure.label }}</small></article></div><div class="col-md-4"><article class="metric-card compact"><span>Faixa de atenção</span><strong>{{ indicator.warning_value|default:"—" }}</strong><small>{{ indicator.get_direction_display }}</small></article></div><div class="col-md-4"><article class="metric-card compact"><span>Peso no IMR</span><strong>{{ indicator.weight }}%</strong></article></div></div>
-<section class="panel mb-4"><p class="lead">{{ indicator.description }}</p><dl class="detail-grid"><div><dt>Responsável</dt><dd>{{ indicator.owner.get_full_name|default:indicator.owner.username }}</dd></div><div><dt>Escopo</dt><dd>{% if indicator.service %}<a href="{% url 'management:service-detail' indicator.service.pk %}">{{ indicator.service.name }}</a>{% elif indicator.process %}<a href="{% url 'management:process-detail' indicator.process.pk %}">{{ indicator.process }}</a>{% elif indicator.contract %}<a href="{% url 'management:contract-detail' indicator.contract.pk %}">{{ indicator.contract.display_number }}</a>{% else %}<a href="{% url 'management:objective-detail' indicator.objective.pk %}">{{ indicator.objective }}</a>{% endif %}</dd></div><div><dt>Método de cálculo</dt><dd class="preline">{{ indicator.calculation_method }}</dd></div><div><dt>Regra de glosa</dt><dd class="preline">{{ indicator.deduction_rule|default:"Não aplicável" }}</dd></div></dl></section>
-<section class="panel"><h2>Medições</h2><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Período</th><th>Valor</th><th>Resultado</th><th>Glosa</th><th>Fonte/evidência</th><th>Estado</th><th></th></tr></thead><tbody>{% for item in indicator.measurements.all %}<tr><td>{{ item.period_start|date:"d/m/Y" }} a {{ item.period_end|date:"d/m/Y" }}</td><td>{{ item.actual_value }} {{ indicator.unit_of_measure.label }}</td><td><span class="badge text-bg-{{ item.result|status_class }}">{{ item.result_label }}</span></td><td>{{ item.deduction_amount|brl }}</td><td>{% if item.evidence_url %}<a href="{{ item.evidence_url }}" rel="noopener">Abrir</a>{% else %}{{ item.source_reference|default:"—" }}{% endif %}</td><td>{{ item.get_state_display }}</td><td>{% if item.state == 'DRAFT' %}{% if 'GOVERNANCE_MANAGER' in current_roles or 'SERVICE_ARCHITECT' in current_roles or 'CONTRACT_MANAGER' in current_roles or 'CONTRACT_INSPECTOR' in current_roles or request.user.is_superuser %}<form method="post" action="{% url 'management:measurement-approve' item.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Aprovar</button></form>{% endif %}{% endif %}</td></tr>{% empty %}<tr><td colspan="7">Nenhuma medição registrada.</td></tr>{% endfor %}</tbody></table></div></section>
+{% extends "management/base.html" %}
+{% load govtic %}
+{% block title %}{{ indicator.code }}{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div>
+    <span class="eyebrow text-primary">{{ indicator.code }}</span>
+    <h1>{{ indicator.name }}</h1>
+    <p>{{ indicator.unit }} · {{ indicator.get_periodicity_display }}</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if 'GOVERNANCE_MANAGER' in current_roles or 'SERVICE_ARCHITECT' in current_roles or 'CONTRACT_MANAGER' in current_roles or 'CONTRACT_INSPECTOR' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}
+      <a class="btn btn-outline-primary" href="{% url 'management:indicator-edit' indicator.pk %}">Editar indicador</a>
+      <a class="btn btn-primary" href="{% url 'management:measurement-create' indicator.pk %}">Nova medição</a>
+    {% endif %}
+    {% if can_publish %}<form method="post" action="{% url 'management:publication-prepare' 'INDICATOR' indicator.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">Preparar publicação</button></form>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><article class="metric-card compact"><span>Meta</span><strong>{{ indicator.target_value }}</strong><small>{{ indicator.unit_of_measure.label }}</small></article></div>
+  <div class="col-md-4"><article class="metric-card compact"><span>Faixa de atenção</span><strong>{{ indicator.warning_value|default:"—" }}</strong><small>{{ indicator.get_direction_display }}</small></article></div>
+  <div class="col-md-4"><article class="metric-card compact"><span>Peso no IMR</span><strong>{{ indicator.weight }}%</strong></article></div>
+</div>
+
+<section class="panel mb-4">
+  <p class="lead">{{ indicator.description }}</p>
+  <dl class="detail-grid">
+    <div><dt>Responsável</dt><dd>{{ indicator.owner.get_full_name|default:indicator.owner.username }}</dd></div>
+    <div><dt>Escopo</dt><dd>{% if indicator.service %}<a href="{% url 'management:service-detail' indicator.service.pk %}">{{ indicator.service.name }}</a>{% elif indicator.process %}<a href="{% url 'management:process-detail' indicator.process.pk %}">{{ indicator.process }}</a>{% elif indicator.contract %}<a href="{% url 'management:contract-detail' indicator.contract.pk %}">{{ indicator.contract.display_number }}</a>{% else %}<a href="{% url 'management:objective-detail' indicator.objective.pk %}">{{ indicator.objective }}</a>{% endif %}</dd></div>
+    <div><dt>Método de cálculo</dt><dd class="preline">{{ indicator.calculation_method }}</dd></div>
+    <div><dt>Regra de glosa</dt><dd class="preline">{{ indicator.deduction_rule|default:"Não aplicável" }}</dd></div>
+  </dl>
+</section>
+
+<section class="panel">
+  <h2>Medições</h2>
+  <div class="table-responsive operational-table">
+    <table class="table align-middle">
+      <thead><tr><th>Período</th><th>Valor</th><th>Resultado</th><th>Glosa</th><th>Fonte/evidência</th><th>Estado</th><th>Ações</th></tr></thead>
+      <tbody>
+        {% for item in measurements %}
+          <tr>
+            <td data-label="Período">{{ item.period_start|date:"d/m/Y" }} a {{ item.period_end|date:"d/m/Y" }}</td>
+            <td data-label="Valor">{{ item.actual_value }} {{ indicator.unit_of_measure.label }}</td>
+            <td data-label="Resultado"><span class="badge text-bg-{{ item.result|status_class }}">{{ item.result_label }}</span></td>
+            <td data-label="Glosa">{{ item.deduction_amount|brl }}</td>
+            <td data-label="Fonte/evidência">{% if item.evidence_url %}<a href="{{ item.evidence_url }}" rel="noopener">Abrir</a>{% else %}{{ item.source_reference|default:"—" }}{% endif %}</td>
+            <td data-label="Estado"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
+            <td data-label="Ações">
+              {% url 'management:measurement-edit' indicator.pk item.pk as edit_url %}
+              {% url 'management:measurement-submit' item.pk as submit_url %}
+              {% url 'management:measurement-return' item.pk as return_url %}
+              {% url 'management:measurement-approve' item.pk as approve_url %}
+              {% url 'management:measurement-reassign' item.pk as reassign_url %}
+              {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url only %}
+            </td>
+          </tr>
+          {% if item.return_reason %}
+            <tr class="workflow-note-row"><td colspan="7"><strong>Última devolução:</strong> {{ item.return_reason }}{% if item.returned_by %} · {{ item.returned_by.get_full_name|default:item.returned_by.username }}{% endif %}</td></tr>
+          {% endif %}
+        {% empty %}
+          <tr><td colspan="7">Nenhuma medição registrada.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}

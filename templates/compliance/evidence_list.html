@@ -1,1 +1,15 @@
-{% extends "management/base.html" %}{% block title %}Evidências{% endblock %}{% block content %}{% include "compliance/_nav.html" %}<div class="content-heading"><div><h1>Evidências</h1><p>Arquivos privados e links, com hash, ERL e compartilhamento seletivo.</p></div></div><div class="panel table-responsive"><table class="table"><thead><tr><th>Evidência</th><th>Programa/controle</th><th>Tipo</th><th>ERL</th><th>Integridade</th><th>Visibilidade</th><th></th></tr></thead><tbody>{% for item in evidence %}<tr><td><strong>{{ item.title }}</strong><br><small>{{ item.original_name|default:item.url }}</small></td><td>{{ item.program.code }}{% if item.assessment %}<br>{{ item.assessment.program_control.control.code }}{% endif %}</td><td>{{ item.get_kind_display }}{% if item.size %} · {{ item.size|filesizeformat }}{% endif %}</td><td>{{ item.erl_code|default:"—" }}</td><td><code>{{ item.sha256|slice:":16" }}…</code></td><td>{% if item.shared_with_descendants %}Compartilhável{% else %}Restrita{% endif %}</td><td>{% if item.file %}<a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:evidence-download' item.pk %}">Baixar</a>{% else %}<a class="btn btn-sm btn-outline-primary" href="{{ item.url }}" rel="external">Abrir</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="7">Nenhuma evidência visível.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}
+{% extends "management/base.html" %}
+{% block title %}Evidências{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><h1>Evidências</h1><p>Arquivos privados e links, com hash, ERL e compartilhamento seletivo.</p></div>
+  {% include "compliance/_creation_menu.html" with label="Adicionar evidência" prompt="Escolha uma avaliação sob sua responsabilidade." options=creation_options only %}
+</div>
+<div class="workflow-hint" role="note">
+  <strong>Este é o inventário de evidências.</strong>
+  Novos arquivos e links são anexados dentro de uma avaliação em rascunho; evidências de providências são anexadas dentro do respectivo achado.
+  {% if not creation_options %}<a href="{% url 'compliance:assessment-list' %}">Ver avaliações.</a>{% endif %}
+</div>
+<div class="panel table-responsive"><table class="table"><thead><tr><th>Evidência</th><th>Programa/controle</th><th>Tipo</th><th>ERL</th><th>Integridade</th><th>Visibilidade</th><th></th></tr></thead><tbody>{% for item in evidence %}<tr><td><strong>{{ item.title }}</strong><br><small>{{ item.original_name|default:item.url }}</small></td><td>{{ item.program.code }}{% if item.assessment %}<br>{{ item.assessment.program_control.control.code }}{% endif %}</td><td>{{ item.get_kind_display }}{% if item.size %} · {{ item.size|filesizeformat }}{% endif %}</td><td>{{ item.erl_code|default:"—" }}</td><td><code>{{ item.sha256|slice:":16" }}…</code></td><td>{% if item.shared_with_descendants %}Compartilhável{% else %}Restrita{% endif %}</td><td>{% if item.file %}<a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:evidence-download' item.pk %}">Baixar</a>{% else %}<a class="btn btn-sm btn-outline-primary" href="{{ item.url }}" rel="external">Abrir</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="7">Nenhuma evidência visível.</td></tr>{% endfor %}</tbody></table></div>
+{% include "management/_pagination.html" %}
+{% endblock %}

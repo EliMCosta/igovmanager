@@ -6,6 +6,7 @@ import io
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
+from django.core.paginator import Paginator
 from django.db.models import Max
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, render
@@ -93,12 +94,19 @@ def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpR
             for item in snapshots
             if query in item.publication.title.lower() or query in str(item.payload).lower()
         ]
+    page = Paginator(snapshots, 12).get_page(request.GET.get("page"))
     return _cache_response(
         request,
         render(
             request,
             "public/resource_list.html",
-            {"snapshots": snapshots, "resource_type": resource_type, "title": title, "query": query},
+            {
+                "snapshots": page,
+                "page": page,
+                "resource_type": resource_type,
+                "title": title,
+                "query": query,
+            },
         ),
     )
 
@@ -133,12 +141,13 @@ def normatives(request: HttpRequest) -> HttpResponse:
             for item in snapshots
             if query in item.publication.title.lower() or query in str(item.payload).lower()
         ]
+    page = Paginator(snapshots, 12).get_page(request.GET.get("page"))
     return _cache_response(
         request,
         render(
             request,
             "public/normative_list.html",
-            {"snapshots": snapshots, "query": query},
+            {"snapshots": page, "page": page, "query": query},
         ),
     )
 
@@ -296,9 +305,39 @@ def indicators(request: HttpRequest) -> HttpResponse:
     for item in contracts:
         state = item.payload.get("renewal_state") or "Sem informação"
         states[state] = states.get(state, 0) + 1
+    indicator_snapshots = published_snapshots(PublicationResource.INDICATOR)
+    query = request.GET.get("q", "").strip().lower()
+    if query:
+        indicator_snapshots = [
+            item
+            for item in indicator_snapshots
+            if query in item.publication.title.lower()
+            or query in str(item.payload).lower()
+        ]
+    page = Paginator(indicator_snapshots, 12).get_page(request.GET.get("page"))
     context = {
         "count": len(contracts),
         "value": sum((_decimal(item.payload.get("current_value")) for item in contracts), Decimal("0")),
         "states": sorted(states.items()),
+        "indicators": page,
+        "page": page,
+        "query": query,
     }
     return _cache_response(request, render(request, "public/indicators.html", context))
+
+
+def indicator_detail(request: HttpRequest, slug: str) -> HttpResponse:
+    snapshot = (
+        published_snapshots(PublicationResource.INDICATOR)
+        .filter(publication__slug=slug)
+        .first()
+    )
+    if not snapshot:
+        raise Http404
+    if request.headers.get("If-None-Match") == f'"{snapshot.checksum}"':
+        return HttpResponse(status=304)
+    return _cache_response(
+        request,
+        render(request, "public/indicator_detail.html", {"snapshot": snapshot}),
+        snapshot.checksum,
+    )

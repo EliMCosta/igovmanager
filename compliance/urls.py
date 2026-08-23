@@ -13,6 +13,7 @@ urlpatterns = [
     path("programas/novo/", views.program_edit, name="program-create"),
     path("programas/<uuid:pk>/", views.program_detail, name="program-detail"),
     path("programas/<uuid:pk>/editar/", views.program_edit, name="program-edit"),
+    path("programas/<uuid:pk>/arquivar/", views.program_archive, name="program-archive"),
     path("programas/<uuid:program_pk>/revisoes/nova/", views.baseline_create, name="baseline-create"),
     path("baselines/<uuid:pk>/", views.baseline_detail, name="baseline-detail"),
     path(
@@ -49,7 +50,13 @@ urlpatterns = [
     path("excecoes/<uuid:pk>/<str:decision>/", views.exception_decide, name="exception-decide"),
     path("campanhas/", views.campaign_list, name="campaign-list"),
     path("programas/<uuid:program_pk>/campanhas/nova/", views.campaign_create, name="campaign-create"),
+    path(
+        "programas/<uuid:program_pk>/controles/buscar/",
+        views.program_control_search,
+        name="program-control-search",
+    ),
     path("campanhas/<uuid:pk>/", views.campaign_detail, name="campaign-detail"),
+    path("campanhas/<uuid:pk>/cancelar/", views.campaign_cancel, name="campaign-cancel"),
     path("avaliacoes/", views.assessment_list, name="assessment-list"),
     path("evidencias/", views.evidence_list, name="evidence-list"),
     path("avaliacoes/<uuid:pk>/", views.assessment_detail, name="assessment-detail"),

@@ -1,0 +1,65 @@
+<div class="workflow-controls">
+  {% if workflow.is_in_review and workflow.reviewer %}
+    <span class="workflow-assignee">Aguardando {{ workflow.reviewer.get_full_name|default:workflow.reviewer.username }}</span>
+  {% endif %}
+  <div class="workflow-controls-actions">
+    {% if workflow.can_edit and edit_url %}
+      <a class="btn btn-sm btn-outline-primary" href="{{ edit_url }}">Editar</a>
+    {% endif %}
+    {% if workflow.can_submit and submit_url %}
+      <details class="workflow-action">
+        <summary class="btn btn-sm btn-primary">Enviar para revisão</summary>
+        <form method="post" action="{{ submit_url }}" class="workflow-popover">
+          {% csrf_token %}
+          <label class="form-label">Revisor responsável
+            <select class="form-select form-select-sm" name="reviewer" required>
+              <option value="">Selecione</option>
+              {% for reviewer in workflow.reviewer_choices %}
+                <option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button class="btn btn-sm btn-primary">Confirmar envio</button>
+        </form>
+      </details>
+    {% endif %}
+    {% if workflow.can_decide and approve_url %}
+      <form method="post" action="{{ approve_url }}">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-success" data-confirm="Confirma a aprovação deste item?">{{ approve_label|default:"Aprovar" }}</button>
+      </form>
+      {% if return_url %}
+        <details class="workflow-action">
+          <summary class="btn btn-sm btn-outline-warning">Devolver</summary>
+          <form method="post" action="{{ return_url }}" class="workflow-popover">
+            {% csrf_token %}
+            <label class="form-label">Motivo da devolução
+              <textarea class="form-control form-control-sm" name="reason" rows="3" minlength="3" required></textarea>
+            </label>
+            <button class="btn btn-sm btn-warning">Confirmar devolução</button>
+          </form>
+        </details>
+      {% endif %}
+    {% endif %}
+    {% if workflow.can_reassign and reassign_url %}
+      <details class="workflow-action">
+        <summary class="btn btn-sm btn-outline-secondary">Reatribuir</summary>
+        <form method="post" action="{{ reassign_url }}" class="workflow-popover">
+          {% csrf_token %}
+          <label class="form-label">Novo revisor
+            <select class="form-select form-select-sm" name="reviewer" required>
+              <option value="">Selecione</option>
+              {% for reviewer in workflow.reviewer_choices %}
+                <option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="form-label">Motivo da reatribuição
+            <textarea class="form-control form-control-sm" name="reason" rows="3" minlength="3" required></textarea>
+          </label>
+          <button class="btn btn-sm btn-outline-secondary">Confirmar reatribuição</button>
+        </form>
+      </details>
+    {% endif %}
+  </div>
+</div>

@@ -23,5 +23,6 @@ urlpatterns = [
         name="normative-download",
     ),
     path("indicadores/", public_views.indicators, name="indicators"),
+    path("indicadores/<slug:slug>/", public_views.indicator_detail, name="indicator-detail"),
     path("governanca/<slug:slug>/", public_views.page_detail, name="page-detail"),
 ]

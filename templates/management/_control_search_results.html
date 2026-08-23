@@ -1,0 +1,8 @@
+{% if missing_release %}<p class="text-muted">Escolha primeiro o catálogo SCF.</p>{% else %}
+  <div class="control-search-list">
+    {% for item in page %}
+      <button type="button" class="control-search-item{% if item.selected %} is-selected{% endif %}" data-control-option data-control-id="{{ item.id }}" data-control-code="{{ item.code }}" data-control-title="{{ item.title }}" data-control-domain="{{ item.domain }}"{% if item.selected %} disabled{% endif %}><span><strong>{{ item.code }}</strong> — {{ item.title }}</span><small>{{ item.domain }}</small><span class="control-option-action">{% if item.selected %}Selecionado{% else %}Adicionar{% endif %}</span></button>
+    {% empty %}<p class="text-muted">Nenhum controle encontrado.</p>{% endfor %}
+  </div>
+  {% if page.paginator.num_pages > 1 %}<nav class="mt-3" aria-label="Paginação dos controles"><div class="btn-group btn-group-sm">{% if page.has_previous %}<button type="button" class="btn btn-outline-secondary" hx-get="{{ search_url }}?page={{ page.previous_page_number }}&q={{ query|urlencode }}&release={{ release_id }}" hx-target="#control-picker-results" hx-include="#control-picker-selected input">Anterior</button>{% endif %}<span class="btn btn-light disabled">Página {{ page.number }} de {{ page.paginator.num_pages }}</span>{% if page.has_next %}<button type="button" class="btn btn-outline-secondary" hx-get="{{ search_url }}?page={{ page.next_page_number }}&q={{ query|urlencode }}&release={{ release_id }}" hx-target="#control-picker-results" hx-include="#control-picker-selected input">Próxima</button>{% endif %}</div></nav>{% endif %}
+{% endif %}

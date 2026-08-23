@@ -18,6 +18,7 @@ from compliance.models import (
     BaselineRequirementSnapshot,
     BaselineRevision,
     BaselineState,
+    CampaignStatus,
     CatalogImportStatus,
     ComplianceFinding,
     ComplianceProgram,
@@ -25,6 +26,7 @@ from compliance.models import (
     ConformityResult,
     ControlCadence,
     ControlException,
+    ControlResponsibility,
     ControlTest,
     DiligenceArtifactDirection,
     DiligenceResponseStatus,
@@ -38,9 +40,11 @@ from compliance.models import (
     FindingActionStatus,
     FindingResponseStatus,
     FindingStatus,
+    ProgramStatus,
     ReferenceSourceKind,
     ReportFormat,
     RequirementClass,
+    ResponsibilityKind,
     RiskDisposition,
     SCFCatalogImport,
     SCFCatalogRelease,
@@ -93,12 +97,15 @@ from compliance.services.findings import (
 )
 from compliance.services.programs import (
     activate_baseline,
+    archive_program,
+    baseline_readiness,
     create_next_baseline,
     rebuild_baseline_controls,
 )
 from compliance.services.reports import build_report_snapshot, generate_report
 from compliance.services.workflow import (
     approve_assessment,
+    cancel_campaign,
     decide_exception,
     inherited_result,
     schedule_compliance_work,
@@ -106,7 +113,14 @@ from compliance.services.workflow import (
     submit_assessment,
 )
 from core.models import AuditEvent, BackgroundJob, JobStatus, Notification, Role, RoleAssignment
-from governance.models import GovernanceRisk, ReferenceValue, ReferenceValueKind, RiskResponse
+from governance.models import (
+    GovernanceRisk,
+    ReferenceValue,
+    ReferenceValueKind,
+    RiskResponse,
+    Service,
+    ServiceType,
+)
 from governance.services.dashboard import build_personal_tasks
 
 
@@ -261,6 +275,370 @@ def configured_baseline(program, release, control, actor, *, parent_revision=Non
     item.execution_mode = mode
     item.save()
     return baseline, item
+
+
+@pytest.mark.django_db
+def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle(
+    catalog_factory, user_factory
+):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="CICLO", name="Programa de ciclo completo")
+    baseline, _ = configured_baseline(program, release, control, manager)
+
+    readiness = baseline_readiness(baseline)
+    assert readiness
+    assert all(item["ready"] for item in readiness)
+    activate_baseline(baseline, manager)
+    campaign = start_campaign(
+        program=program,
+        name="Campanha a cancelar",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=30),
+        actor=manager,
+        reviewer=reviewer,
+    )
+    assert campaign.status == CampaignStatus.ACTIVE
+
+    with pytest.raises(ValidationError, match="campanhas ativas"):
+        archive_program(program, manager, reason="Encerramento do programa.")
+    with pytest.raises(ValidationError, match="motivo"):
+        cancel_campaign(campaign, manager, reason="")
+    cancel_campaign(
+        campaign,
+        manager,
+        reason="Campanha substituída por novo calendário institucional.",
+    )
+    campaign.refresh_from_db()
+    assert campaign.status == CampaignStatus.CANCELLED
+    assert campaign.cancelled_by == manager
+    assert campaign.cancelled_at is not None
+
+    with pytest.raises(ValidationError, match="motivo"):
+        archive_program(program, manager, reason="")
+    archive_program(program, manager, reason="Programa sucedido por nova política.")
+    program.refresh_from_db()
+    assert program.status == ProgramStatus.ARCHIVED
+    assert program.archived_by == manager
+    assert program.archived_at is not None
+    with pytest.raises(ValidationError, match="arquivados"):
+        create_next_baseline(program, release, manager)
+    with pytest.raises(ValidationError, match="arquivados"):
+        start_campaign(
+            program=program,
+            name="Campanha indevida",
+            starts_on=timezone.localdate(),
+            due_date=timezone.localdate() + timedelta(days=30),
+            actor=manager,
+        )
+
+    events = AuditEvent.objects.filter(
+        object_id__in=[str(campaign.pk), str(program.pk)]
+    ).values_list("action", flat=True)
+    assert set(events) >= {
+        "COMPLIANCE_CAMPAIGN_CANCELLED",
+        "COMPLIANCE_PROGRAM_ARCHIVED",
+    }
+
+
+@pytest.mark.django_db
+def test_cancelled_campaign_freezes_test_runs_and_evidence(
+    client,
+    catalog_factory,
+    user_factory,
+):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="CANCEL-FREEZE", name="Histórico cancelado")
+    baseline, item = configured_baseline(program, release, control, manager)
+    ControlTest.objects.create(
+        program_control=item,
+        name="Teste de desenho",
+        objective="Validar o desenho do controle.",
+        procedure="Inspecionar a configuração.",
+        expected_result="Configuração adequada.",
+    )
+    activate_baseline(baseline, manager)
+    campaign = start_campaign(
+        program=program,
+        name="Campanha com histórico",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=10),
+        actor=manager,
+        controls=[item],
+    )
+    assessment = campaign.assessments.get()
+    test_run = assessment.test_runs.get()
+    evidence = create_evidence(
+        actor=manager,
+        program=program,
+        assessment=assessment,
+        title="Evidência preservada",
+        url="https://example.org/evidencia-preservada",
+    )
+    cancel_campaign(campaign, manager, reason="Execução encerrada sem conclusão.")
+
+    test_run.notes = "Tentativa de alteração posterior"
+    with pytest.raises(ValidationError, match="campanha encerrada"):
+        test_run.save()
+    with pytest.raises(ValidationError, match="não está em execução"):
+        create_evidence(
+            actor=manager,
+            program=program,
+            assessment=assessment,
+            title="Nova evidência",
+            url="https://example.org/nova-evidencia",
+        )
+    evidence.title = "Tentativa de alteração"
+    with pytest.raises(ValidationError, match="campanha encerrada"):
+        evidence.save()
+    with pytest.raises(ValidationError, match="campanha encerrada"):
+        delete_evidence(actor=manager, evidence=evidence)
+
+    client.force_login(manager)
+    response = client.patch(
+        f"/api/v1/conformidade/execucoes-testes/{test_run.pk}/",
+        {"notes": "Tentativa pela API"},
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["detail"] == ["A campanha não está em execução."]
+    evidence.refresh_from_db()
+    test_run.refresh_from_db()
+    assert evidence.title == "Evidência preservada"
+    assert test_run.notes == ""
+
+
+@pytest.mark.django_db
+def test_scheduler_does_not_create_work_for_an_archived_program(
+    catalog_factory, user_factory
+):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="ARCH-SCHED", name="Programa arquivado")
+    baseline, item = configured_baseline(program, release, control, manager)
+    activate_baseline(baseline, manager)
+    archive_program(program, manager, reason="Programa substituído.")
+
+    result = schedule_compliance_work()
+
+    assert result["created"] == 0
+    assert item.assessments.count() == 0
+    assert program.campaigns.count() == 0
+
+
+@pytest.mark.django_db
+def test_scheduler_replaces_cancelled_work_without_overdue_alerts(
+    catalog_factory, user_factory
+):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="CANCEL-SCHED", name="Campanha cancelada")
+    baseline, item = configured_baseline(program, release, control, manager)
+    activate_baseline(baseline, manager)
+    yesterday = timezone.localdate() - timedelta(days=1)
+    cancelled = start_campaign(
+        program=program,
+        name="Recorrência cancelada",
+        starts_on=yesterday,
+        due_date=yesterday,
+        actor=manager,
+        controls=[item],
+    )
+    cancelled_assessment = cancelled.assessments.get()
+    cancel_campaign(cancelled, manager, reason="Execução substituída.")
+
+    result = schedule_compliance_work()
+
+    assert result["created"] == 1
+    assert item.assessments.count() == 2
+    assert program.campaigns.filter(status=CampaignStatus.ACTIVE).count() == 1
+    assert not Notification.objects.filter(
+        dedup_key=f"compliance-overdue:{cancelled_assessment.pk}:{timezone.localdate().isoformat()}"
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_scheduler_does_not_recreate_a_same_day_cancelled_recurrence(
+    catalog_factory,
+    user_factory,
+):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="CANCEL-TODAY", name="Recorrência do dia")
+    baseline, item = configured_baseline(program, release, control, manager)
+    activate_baseline(baseline, manager)
+
+    first = schedule_compliance_work()
+    campaign = program.campaigns.get(status=CampaignStatus.ACTIVE)
+    cancel_campaign(campaign, manager, reason="Recorrência cancelada para o ciclo atual.")
+    second = schedule_compliance_work()
+
+    assert first["created"] == 1
+    assert second["created"] == 0
+    assert program.campaigns.count() == 1
+    assert not program.campaigns.filter(status=CampaignStatus.ACTIVE).exists()
+    assert item.assessments.count() == 1
+
+
+@pytest.mark.django_db
+def test_readiness_validates_all_rasci_assignees_and_link_scope(
+    catalog_factory, user_factory, unit, other_unit
+):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    supporting = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    program = ComplianceProgram.objects.create(
+        code="READY-SCOPE",
+        name="Prontidão completa",
+        unit=unit,
+    )
+    baseline, item = configured_baseline(program, release, control, manager)
+    ControlResponsibility.objects.create(
+        program_control=item,
+        user=supporting,
+        responsibility=ResponsibilityKind.SUPPORTIVE,
+    )
+    supporting.is_active = False
+    supporting.save(update_fields=["is_active"])
+    foreign_service = Service.objects.create(
+        name="Serviço de outra unidade",
+        service_type=ServiceType.TECHNICAL,
+        description="Fora do escopo do programa.",
+        unit=other_unit,
+    )
+    item.services.add(foreign_service)
+
+    readiness = {entry["label"]: entry for entry in baseline_readiness(baseline)}
+
+    assert readiness["Matriz RASCI válida"]["ready"] is False
+    assert readiness["Vínculos no escopo"]["ready"] is False
+
+
+@pytest.mark.django_db
+def test_internal_program_list_is_paginated_in_groups_of_thirty(client, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    ComplianceProgram.objects.bulk_create(
+        [
+            ComplianceProgram(code=f"PAG-{index:02d}", name=f"Programa {index:02d}")
+            for index in range(31)
+        ]
+    )
+    client.force_login(manager)
+
+    first = client.get(reverse("compliance:program-list"))
+    second = client.get(reverse("compliance:program-list"), {"page": 2})
+
+    assert first.status_code == 200
+    assert first.context["page"].paginator.per_page == 30
+    assert len(first.context["programs"]) == 30
+    assert len(second.context["programs"]) == 1
+
+
+@pytest.mark.django_db
+def test_campaign_api_requires_explicit_controls_from_the_active_baseline(
+    client, catalog_factory, user_factory
+):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="API-CAMP", name="Campanha pela API")
+    baseline, item = configured_baseline(program, release, control, manager)
+    activate_baseline(baseline, manager)
+    client.force_login(manager)
+    payload = {
+        "program": str(program.pk),
+        "name": "Campanha explícita",
+        "starts_on": timezone.localdate().isoformat(),
+        "due_date": (timezone.localdate() + timedelta(days=30)).isoformat(),
+    }
+
+    missing = client.post(
+        "/api/v1/conformidade/campanhas/",
+        payload,
+        content_type="application/json",
+    )
+    valid = client.post(
+        "/api/v1/conformidade/campanhas/",
+        {**payload, "controls": [str(item.pk)]},
+        content_type="application/json",
+    )
+
+    assert missing.status_code == 400
+    assert "controls" in missing.json()["error"]["detail"]
+    assert valid.status_code == 201
+    assert AssessmentState.DRAFT in {
+        assessment.state for assessment in program.campaigns.get(pk=valid.json()["id"]).assessments.all()
+    }
+
+
+@pytest.mark.django_db
+def test_campaign_rejects_mixed_local_and_central_control_selection(
+    client, catalog_factory, user_factory, unit
+):
+    release, local_control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    central_control = SCFControl.objects.create(
+        release=release,
+        domain=local_control.domain,
+        code="GOV-02",
+        source_domain_name="Governance",
+        title="Controle central",
+        description="Executado institucionalmente.",
+        cadence=ControlCadence.ANNUAL,
+        source_cadence="Annual",
+        question="O controle central foi executado?",
+        weight=5,
+        maturity_criteria={str(level): f"Nível {level}" for level in range(6)},
+        content_hash="f" * 64,
+    )
+    program = ComplianceProgram.objects.create(
+        code="API-LOCAL",
+        name="Campanha de unidade",
+        unit=unit,
+    )
+    baseline, local_item = configured_baseline(program, release, local_control, manager)
+    BaselineDirectControl.objects.create(
+        baseline=baseline,
+        control=central_control,
+        rationale="Controle central para teste.",
+    )
+    rebuild_baseline_controls(baseline)
+    central_item = baseline.controls.get(control=central_control)
+    central_item.owner = manager
+    central_item.target_maturity = 3
+    central_item.cadence = ControlCadence.ANNUAL
+    central_item.execution_mode = ExecutionMode.CENTRAL
+    central_item.save()
+    activate_baseline(baseline, manager)
+    campaign_args = {
+        "program": program,
+        "name": "Seleção mista",
+        "starts_on": timezone.localdate(),
+        "due_date": timezone.localdate() + timedelta(days=30),
+        "actor": manager,
+        "controls": [local_item, central_item],
+    }
+
+    with pytest.raises(ValidationError, match="disponíveis para execução"):
+        start_campaign(**campaign_args)
+
+    client.force_login(manager)
+    response = client.post(
+        "/api/v1/conformidade/campanhas/",
+        {
+            "program": str(program.pk),
+            "name": campaign_args["name"],
+            "starts_on": campaign_args["starts_on"].isoformat(),
+            "due_date": campaign_args["due_date"].isoformat(),
+            "controls": [str(local_item.pk), str(central_item.pk)],
+        },
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert "controls" in response.json()["error"]["detail"]
+    assert program.campaigns.count() == 0
 
 
 @pytest.mark.django_db
@@ -694,6 +1072,141 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
     assert ComplianceFinding.objects.filter(assessment=assessment).count() == 1
     with pytest.raises(ValidationError, match="imutáveis"):
         assessment.save()
+
+
+@pytest.mark.django_db
+def test_compliance_lists_expose_creation_at_the_required_context(
+    client,
+    catalog_factory,
+    user_factory,
+):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    ready_program = ComplianceProgram.objects.create(code="READY", name="Programa preparado")
+    baseline, _ = configured_baseline(ready_program, release, control, manager)
+    activate_baseline(baseline, manager)
+    unready_program = ComplianceProgram.objects.create(code="SETUP", name="Programa sem baseline")
+    archived_program = ComplianceProgram.objects.create(code="ARCH", name="Programa arquivado")
+    archived_baseline, _ = configured_baseline(archived_program, release, control, manager)
+    activate_baseline(archived_baseline, manager)
+    archive_program(archived_program, manager, reason="Programa substituído.")
+    client.force_login(manager)
+
+    program_page = client.get(reverse("compliance:program-list")).content.decode()
+    assert "crie o programa, configure e ative uma revisão" in program_page
+    assert reverse("compliance:campaign-create", args=[ready_program.pk]) in program_page
+    assert reverse("compliance:baseline-create", args=[unready_program.pk]) in program_page
+    assert reverse("compliance:campaign-create", args=[unready_program.pk]) not in program_page
+    assert reverse("compliance:baseline-create", args=[archived_program.pk]) not in program_page
+    assert reverse("compliance:campaign-create", args=[archived_program.pk]) not in program_page
+
+    campaign_page = client.get(reverse("compliance:campaign-list")).content.decode()
+    assert "Nova campanha" in campaign_page
+    assert "gera automaticamente uma avaliação" in campaign_page
+    assert reverse("compliance:campaign-create", args=[ready_program.pk]) in campaign_page
+    assert reverse("compliance:campaign-create", args=[unready_program.pk]) not in campaign_page
+    assert reverse("compliance:campaign-create", args=[archived_program.pk]) not in campaign_page
+
+    campaign_form_page = client.get(
+        reverse("compliance:campaign-create", args=[ready_program.pk])
+    ).content.decode()
+    assert 'data-multiple="true"' in campaign_form_page
+
+    assessment_page = client.get(reverse("compliance:assessment-list")).content.decode()
+    assert "As avaliações não são criadas individualmente" in assessment_page
+    assert reverse("compliance:campaign-create", args=[ready_program.pk]) in assessment_page
+    assert reverse("compliance:campaign-create", args=[archived_program.pk]) not in assessment_page
+
+    campaign = start_campaign(
+        program=ready_program,
+        name="Campanha navegável",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=manager,
+    )
+    assessment = campaign.assessments.get()
+    evidence_page = client.get(reverse("compliance:evidence-list")).content.decode()
+    assert "Adicionar evidência" in evidence_page
+    assert "Este é o inventário de evidências" in evidence_page
+    assert reverse("compliance:assessment-detail", args=[assessment.pk]) in evidence_page
+
+    generated_reports_page = client.get(reverse("compliance:report-list")).content.decode()
+    assert "Gerar relatório" in generated_reports_page
+    assert reverse("compliance:report-request", args=[ready_program.pk]) in generated_reports_page
+    assert reverse("compliance:report-request", args=[unready_program.pk]) not in generated_reports_page
+
+
+@pytest.mark.django_db
+def test_external_audit_lists_expose_the_next_allowed_creation_step(
+    tmp_path,
+    client,
+    user_factory,
+):
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="EXT-NAV", name="Auditoria navegável")
+    engagement = create_external_audit_engagement(
+        program=program,
+        actor=second_line,
+        reference="AUD-NAV-01",
+        title="Auditoria independente",
+        audit_firm="Auditoria Externa Ltda.",
+        scope="Controles institucionais.",
+        starts_on=timezone.localdate(),
+    )
+    client.force_login(second_line)
+
+    engagements_page = client.get(
+        reverse("compliance:external-audit-engagement-list")
+    ).content.decode()
+    assert "Nova auditoria externa" in engagements_page
+    assert reverse(
+        "compliance:external-audit-engagement-create",
+        args=[program.pk],
+    ) in engagements_page
+
+    reports_page = client.get(reverse("compliance:external-report-list")).content.decode()
+    assert "Registrar relatório" in reports_page
+    assert reverse("compliance:external-report-create", args=[engagement.pk]) in reports_page
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        report = create_external_audit_report(
+            engagement=engagement,
+            actor=second_line,
+            reference="REL-NAV-01",
+            title="Relatório independente",
+            issued_on=timezone.localdate(),
+            received_on=timezone.localdate(),
+            response_due_date=timezone.localdate() + timedelta(days=10),
+            upload=SimpleUploadedFile(
+                "relatorio-navegacao.pdf",
+                b"%PDF-1.4\nrelatorio\n%%EOF",
+                content_type="application/pdf",
+            ),
+        )
+        findings_page = client.get(reverse("compliance:finding-list")).content.decode()
+    assert "Registrar achado externo" in findings_page
+    assert "achados internos são gerados" in findings_page
+    assert reverse("compliance:external-finding-create", args=[report.pk]) in findings_page
+
+    engagement.status = ExternalAuditEngagementStatus.CLOSED
+    engagement.save(update_fields=["status", "updated_at"])
+    reports_page = client.get(reverse("compliance:external-report-list")).content.decode()
+    findings_page = client.get(reverse("compliance:finding-list")).content.decode()
+    assert reverse("compliance:external-report-create", args=[engagement.pk]) not in reports_page
+    assert reverse("compliance:external-finding-create", args=[report.pk]) not in findings_page
+
+    engagement.status = ExternalAuditEngagementStatus.REPORT_RECEIVED
+    engagement.save(update_fields=["status", "updated_at"])
+    viewer = user_factory(role=Role.VIEWER)
+    client.force_login(viewer)
+    engagements_page = client.get(
+        reverse("compliance:external-audit-engagement-list")
+    ).content.decode()
+    reports_page = client.get(reverse("compliance:external-report-list")).content.decode()
+    findings_page = client.get(reverse("compliance:finding-list")).content.decode()
+    assert "Nova auditoria externa" not in engagements_page
+    assert "Registrar relatório" not in reports_page
+    assert "Registrar achado externo" not in findings_page
 
 
 @pytest.mark.django_db

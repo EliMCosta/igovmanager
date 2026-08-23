@@ -102,6 +102,7 @@ def test_supplier_and_topology_reads_do_not_cross_unit_boundaries(client, unit, 
         source=visible_service.topology_node,
         target=hidden_service.topology_node,
         relation=RelationKind.DEPENDS_ON,
+        notes="Detalhes restritos da dependência oculta.",
     )
     reader = user_factory(role=Role.VIEWER, unit=unit)
     client.force_login(reader)
@@ -112,6 +113,14 @@ def test_supplier_and_topology_reads_do_not_cross_unit_boundaries(client, unit, 
     graph_ids = {item["data"]["id"] for item in graph["nodes"]}
     assert str(visible_service.topology_node.pk) in graph_ids
     assert str(hidden_service.topology_node.pk) not in graph_ids
+    topology = client.get(
+        reverse("management:topology"),
+        {"root": visible_service.topology_node.pk},
+    )
+    assert topology.status_code == 200
+    topology_body = topology.content.decode()
+    assert hidden_service.name not in topology_body
+    assert "Detalhes restritos" not in topology_body
     assert client.get(f"/gestao/fornecedores/{hidden_supplier.pk}/").status_code == 404
 
 

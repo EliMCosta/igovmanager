@@ -46,9 +46,11 @@ from governance.models import (
     PublicationState,
 )
 from governance.services import publication as publication_service
+from governance.services.dashboard import build_personal_tasks
 from governance.services.normatives import (
     approve_revision,
     inspect_normative_pdf,
+    return_revision,
     revoke_revision,
     schedule_normative_alerts,
     submit_revision,
@@ -386,8 +388,8 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
         visibility=NormativeVisibility.PUBLISHABLE,
     )
     first = _draft_revision(instrument, release, control, author, title="Política GRC original")
-    submit_revision(first, author)
-    with pytest.raises(ValidationError, match="diferente"):
+    submit_revision(first, author, approver)
+    with pytest.raises(ValidationError, match="revisor designado"):
         approve_revision(first, author)
     approve_revision(first, approver)
     first.refresh_from_db()
@@ -424,7 +426,7 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
     assert api_requirements.json()["results"][0]["content_hash"] == first.content_hash
 
     publication = prepare_draft(instrument, editor)
-    submit_for_review(publication, editor)
+    submit_for_review(publication, editor, publisher)
     approve(publication, publisher)
     public_url = reverse("public:normative-detail", args=[instrument.slug])
     assert "Política GRC original" in client.get(public_url).content.decode()
@@ -437,7 +439,7 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
         number=2,
         title="Política GRC revisada",
     )
-    submit_revision(second, author)
+    submit_revision(second, author, approver)
     approve_revision(second, approver)
     first.refresh_from_db()
     assert first.state == NormativeRevisionState.SUPERSEDED
@@ -445,7 +447,7 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
     assert "Política GRC original" in still_public.content.decode()
     assert "Política GRC revisada" not in still_public.content.decode()
 
-    revoke_revision(second, author)
+    revoke_revision(second, author, reason="Normativo substituído por nova orientação.")
     assert client.get(public_url).status_code == 404
     snapshot.refresh_from_db()
     assert snapshot.title == "Política GRC original"
@@ -472,18 +474,18 @@ def test_publication_approval_rejects_a_revision_revoked_during_preparation(
         visibility=NormativeVisibility.PUBLISHABLE,
     )
     revision = _draft_revision(instrument, release, control, author)
-    submit_revision(revision, author)
+    submit_revision(revision, author, approver)
     approve_revision(revision, approver)
     original_resource_payload = publication_service.resource_payload
 
     def revoke_after_payload(resource):
         payload = original_resource_payload(resource)
-        revoke_revision(revision, author)
+        revoke_revision(revision, author, reason="Revogação concorrente de teste.")
         return payload
 
     monkeypatch.setattr(publication_service, "resource_payload", revoke_after_payload)
     publication = prepare_draft(instrument, editor)
-    submit_for_review(publication, editor)
+    submit_for_review(publication, editor, publisher)
 
     with pytest.raises(ValidationError, match="revogada"):
         approve(publication, publisher)
@@ -509,13 +511,13 @@ def test_publication_approval_rejects_a_revision_superseded_during_preparation(
         visibility=NormativeVisibility.PUBLISHABLE,
     )
     first = _draft_revision(instrument, release, control, author)
-    submit_revision(first, author)
+    submit_revision(first, author, approver)
     approve_revision(first, approver)
     publication = prepare_draft(instrument, editor)
-    submit_for_review(publication, editor)
+    submit_for_review(publication, editor, publisher)
 
     second = _draft_revision(instrument, release, control, author, number=2)
-    submit_revision(second, author)
+    submit_revision(second, author, approver)
     approve_revision(second, approver)
 
     with pytest.raises(ValidationError, match="deixou de ser publicável"):
@@ -541,7 +543,7 @@ def test_normative_revocation_locks_instrument_before_revision(
         visibility=NormativeVisibility.INTERNAL,
     )
     revision = _draft_revision(instrument, release, control, author)
-    submit_revision(revision, author)
+    submit_revision(revision, author, approver)
     approve_revision(revision, approver)
 
     lock_order = []
@@ -559,7 +561,7 @@ def test_normative_revocation_locks_instrument_before_revision(
     monkeypatch.setattr(NormativeInstrument.objects, "select_for_update", lock_instrument)
     monkeypatch.setattr(NormativeRevision.objects, "select_for_update", lock_revision)
 
-    revoke_revision(revision, author)
+    revoke_revision(revision, author, reason="Revogação para validar a ordem dos bloqueios.")
 
     assert lock_order == ["instrument", "revision"]
 
@@ -567,6 +569,7 @@ def test_normative_revocation_locks_instrument_before_revision(
 @pytest.mark.django_db
 def test_submitted_normative_revision_rejects_stale_mutation_and_delete(unit, user_factory):
     author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     release, control = _catalog(author, "3")
     instrument = NormativeInstrument.objects.create(
         code="POL-IMMUTABLE",
@@ -578,15 +581,42 @@ def test_submitted_normative_revision_rejects_stale_mutation_and_delete(unit, us
     revision = _draft_revision(instrument, release, control, author)
     stale = NormativeRevision.objects.get(pk=revision.pk)
 
-    submit_revision(revision, author)
+    submit_revision(revision, author, reviewer)
 
     stale.title = "Alteração concorrente"
     with pytest.raises(ValidationError, match="submetidas"):
         stale.save()
-    with pytest.raises(ValidationError, match="rascunho"):
+    with pytest.raises(ValidationError, match="editáveis"):
         stale.delete()
     with pytest.raises(ValidationError, match="mapeamento SCF"):
         stale.controls.clear()
+
+
+@pytest.mark.django_db
+def test_returned_normative_revision_remains_in_submitter_tasks(unit, user_factory):
+    creator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    submitter = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    release, control = _catalog(creator, "r")
+    instrument = NormativeInstrument.objects.create(
+        code="POL-RETURN-TASK",
+        kind="POLICY",
+        unit=unit,
+        owner=creator,
+        visibility=NormativeVisibility.INTERNAL,
+    )
+    revision = _draft_revision(instrument, release, control, creator)
+    submit_revision(revision, submitter, reviewer)
+    return_revision(revision, reviewer, reason="Complementar a justificativa normativa.")
+    revision.refresh_from_db()
+    revision.controls.clear()
+    revision.controls.add(control)
+
+    tasks = build_personal_tasks(submitter, raw_domain="normativos")["tasks"]
+
+    assert [(item["url"], item["state"]) for item in tasks] == [
+        (reverse("management:normative-detail", args=[instrument.pk]), "Corrigir e reenviar")
+    ]
 
 
 @pytest.mark.django_db
@@ -602,7 +632,7 @@ def test_normative_approval_rejects_content_hash_mismatch(unit, user_factory):
         visibility=NormativeVisibility.INTERNAL,
     )
     revision = _draft_revision(instrument, release, control, author)
-    submit_revision(revision, author)
+    submit_revision(revision, author, approver)
     NormativeRevision.objects.filter(pk=revision.pk).update(title="Conteúdo adulterado")
 
     with pytest.raises(ValidationError, match="hash registrado"):
@@ -647,7 +677,7 @@ def test_baseline_activation_rejects_revoked_normative_requirement(unit, user_fa
         visibility=NormativeVisibility.INTERNAL,
     )
     revision = _draft_revision(instrument, release, control, author)
-    submit_revision(revision, author)
+    submit_revision(revision, author, approver)
     approve_revision(revision, approver)
     program = ComplianceProgram.objects.create(code="REV", name="Revogada", unit=unit)
     baseline = BaselineRevision.objects.create(
@@ -661,7 +691,7 @@ def test_baseline_activation_rejects_revoked_normative_requirement(unit, user_fa
     item.owner = author
     item.target_maturity = 3
     item.save()
-    revoke_revision(revision, author)
+    revoke_revision(revision, author, reason="Fonte normativa revogada.")
 
     with pytest.raises(ValidationError, match="permanecer aprovadas"):
         activate_baseline(baseline, author)
@@ -683,7 +713,7 @@ def test_baseline_activation_locks_normative_requirements(unit, user_factory, mo
         visibility=NormativeVisibility.INTERNAL,
     )
     revision = _draft_revision(instrument, release, control, author)
-    submit_revision(revision, author)
+    submit_revision(revision, author, approver)
     approve_revision(revision, approver)
     program = ComplianceProgram.objects.create(code="LOCK", name="Lock", unit=unit)
     baseline = BaselineRevision.objects.create(
@@ -825,7 +855,7 @@ def test_baseline_diff_detects_a_new_revision_with_the_same_reference(unit, user
         visibility=NormativeVisibility.INTERNAL,
     )
     first = _draft_revision(instrument, release, control, author, title="Política original")
-    submit_revision(first, author)
+    submit_revision(first, author, approver)
     approve_revision(first, approver)
 
     program = ComplianceProgram.objects.create(code="DIFF", name="Diff", unit=unit)
@@ -850,7 +880,7 @@ def test_baseline_diff_detects_a_new_revision_with_the_same_reference(unit, user
     )
     second.reference = first.reference
     second.save()
-    submit_revision(second, author)
+    submit_revision(second, author, approver)
     approve_revision(second, approver)
     candidate = BaselineRevision.objects.create(
         program=program,
@@ -881,7 +911,7 @@ def test_normative_pdf_validation_and_alerts_are_idempotent(client, unit, user_f
         visibility=NormativeVisibility.INTERNAL,
     )
     revision = _draft_revision(instrument, release, control, author)
-    submit_revision(revision, author)
+    submit_revision(revision, author, approver)
     approve_revision(revision, approver)
 
     valid = SimpleUploadedFile("norma.pdf", _passive_pdf_bytes())
@@ -902,12 +932,17 @@ def test_normative_pdf_validation_and_alerts_are_idempotent(client, unit, user_f
         in rejected_publication.content.decode()
     )
 
+    notification_count = Notification.objects.count()
+    email_job_count = BackgroundJob.objects.filter(job_type="notification.email").count()
     first = schedule_normative_alerts()
     second = schedule_normative_alerts()
     assert first["created"] >= 2
     assert second["created"] == 0
-    assert Notification.objects.count() == first["created"]
-    assert BackgroundJob.objects.filter(job_type="notification.email").count() == first["created"]
+    assert Notification.objects.count() == notification_count + first["created"]
+    assert (
+        BackgroundJob.objects.filter(job_type="notification.email").count()
+        == email_job_count + first["created"]
+    )
 
 
 @pytest.mark.django_db
@@ -989,13 +1024,17 @@ def test_normative_api_enforces_source_and_segregated_approval(
     )
     assert moved.status_code == 400
     assert NormativeRevision.objects.get(pk=revision_id).instrument_id == instrument.pk
-    submitted = client.post(f"/api/v1/governanca/normativos-revisoes/{revision_id}/submeter/")
+    submitted = client.post(
+        f"/api/v1/governanca/normativos-revisoes/{revision_id}/submit/",
+        {"reviewer": approver.pk},
+        content_type="application/json",
+    )
     assert submitted.status_code == 200
     assert submitted.json()["content_hash"]
-    assert client.post(f"/api/v1/governanca/normativos-revisoes/{revision_id}/aprovar/").status_code == 400
+    assert client.post(f"/api/v1/governanca/normativos-revisoes/{revision_id}/approve/").status_code == 400
 
     client.force_login(approver)
-    approved = client.post(f"/api/v1/governanca/normativos-revisoes/{revision_id}/aprovar/")
+    approved = client.post(f"/api/v1/governanca/normativos-revisoes/{revision_id}/approve/")
     assert approved.status_code == 200
     assert approved.json()["approved_by"] == approver.pk
 
@@ -1019,7 +1058,12 @@ def test_normative_api_enforces_source_and_segregated_approval(
         ).status_code
         == 400
     )
-    assert client.post(f"/api/v1/governanca/normativos-revisoes/{revision_id}/revogar/").status_code == 200
+    revoked = client.post(
+        f"/api/v1/governanca/normativos-revisoes/{revision_id}/revoke/",
+        {"reason": "Diretriz substituída."},
+        content_type="application/json",
+    )
+    assert revoked.status_code == 200
 
 
 @pytest.mark.django_db
@@ -1245,7 +1289,7 @@ def test_governance_body_scope_change_validates_normative_revisions(
     revision = _draft_revision(instrument, release, control, author)
     revision.approval_body = body
     revision.save()
-    submit_revision(revision, author)
+    submit_revision(revision, author, approver)
     approve_revision(revision, approver)
     client.force_login(author)
 
@@ -1272,7 +1316,7 @@ def test_only_one_normative_revision_can_be_approved(unit, user_factory):
         visibility=NormativeVisibility.INTERNAL,
     )
     first = _draft_revision(instrument, release, control, author)
-    NormativeRevision.objects.filter(pk=first.pk).update(state=NormativeRevisionState.REVIEW)
+    NormativeRevision.objects.filter(pk=first.pk).update(state=NormativeRevisionState.REVOKED)
     second = _draft_revision(instrument, release, control, author, number=2)
     NormativeRevision.objects.filter(pk=first.pk).update(state=NormativeRevisionState.APPROVED)
 
@@ -1314,10 +1358,12 @@ def test_older_normative_revision_cannot_replace_newer_approval(unit, user_facto
         visibility=NormativeVisibility.INTERNAL,
     )
     first = _draft_revision(instrument, release, control, author)
-    submit_revision(first, author)
+    submit_revision(first, author, approver)
+    NormativeRevision.objects.filter(pk=first.pk).update(state=NormativeRevisionState.SUPERSEDED)
     second = _draft_revision(instrument, release, control, author, number=2)
-    submit_revision(second, author)
+    submit_revision(second, author, approver)
     approve_revision(second, approver)
+    NormativeRevision.objects.filter(pk=first.pk).update(state=NormativeRevisionState.REVIEW)
 
     with pytest.raises(ValidationError, match="mais recente"):
         approve_revision(first, approver)
@@ -1342,9 +1388,12 @@ def test_management_creates_normative_revision(client, unit, user_factory):
         visibility=NormativeVisibility.INTERNAL,
     )
     client.force_login(author)
+    revision_url = reverse("management:normative-revision-create", args=[instrument.pk])
+    form_page = client.get(revision_url).content.decode()
+    assert 'data-multiple="true"' in form_page
 
     response = client.post(
-        reverse("management:normative-revision-create", args=[instrument.pk]),
+        revision_url,
         {
             "title": "Padrão criado pela interface",
             "summary": "Resumo",
@@ -1448,6 +1497,43 @@ def test_normative_list_filters_by_any_revision_state(client, unit, user_factory
 
 
 @pytest.mark.django_db
+def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    release, _ = _catalog(manager, "26")
+    client.force_login(manager)
+
+    response = client.get(reverse("management:normative-list"), {"kind": "FRAMEWORK"})
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert (
+        f'<td><a href="{reverse("compliance:catalog-list")}">SCF</a>'
+        '<small class="d-block text-muted">Catálogo SCF</small></td>'
+        "<td>Framework</td>"
+        f'<td><a href="{reverse("compliance:catalog-detail", args=[release.pk])}">'
+        f"SCF {release.version}</a></td>"
+    ) in content
+    assert "Nenhum normativo encontrado." not in content
+
+    catalog_link = f'href="{reverse("compliance:catalog-list")}"'
+    assert catalog_link in client.get(
+        reverse("management:normative-list"), {"q": "Catálogo SCF"}
+    ).content.decode()
+    assert catalog_link in client.get(
+        reverse("management:normative-list"), {"q": release.version}
+    ).content.decode()
+    assert catalog_link not in client.get(
+        reverse("management:normative-list"), {"kind": "POLICY"}
+    ).content.decode()
+    assert catalog_link not in client.get(
+        reverse("management:normative-list"), {"status": "DRAFT"}
+    ).content.decode()
+    assert catalog_link not in client.get(
+        reverse("management:normative-list"), {"q": "LGPD"}
+    ).content.decode()
+
+
+@pytest.mark.django_db
 def test_normative_api_deletes_draft_pdf_from_storage(
     client,
     unit,
@@ -1511,8 +1597,10 @@ def test_normative_alert_creation_rolls_back_when_queueing_fails(
         visibility=NormativeVisibility.INTERNAL,
     )
     revision = _draft_revision(instrument, release, control, author)
-    submit_revision(revision, author)
+    submit_revision(revision, author, approver)
     approve_revision(revision, approver)
+    notification_count = Notification.objects.count()
+    job_count = BackgroundJob.objects.count()
 
     def fail_enqueue(*args, **kwargs):
         raise RuntimeError("fila indisponível")
@@ -1521,5 +1609,5 @@ def test_normative_alert_creation_rolls_back_when_queueing_fails(
     with pytest.raises(RuntimeError, match="fila indisponível"):
         schedule_normative_alerts()
 
-    assert not Notification.objects.exists()
-    assert not BackgroundJob.objects.exists()
+    assert Notification.objects.count() == notification_count
+    assert BackgroundJob.objects.count() == job_count

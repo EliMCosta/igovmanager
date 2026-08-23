@@ -1,9 +1,14 @@
 {% extends "management/base.html" %}
 {% block title %}Relatórios de auditoria{% endblock %}
 {% block content %}
-{% include "compliance/_nav.html" %}
-<div class="content-heading"><div><h1>Relatórios de auditoria independente</h1><p>Fontes externas imutáveis utilizadas para registrar achados, respostas e providências.</p></div></div>
+
+<div class="content-heading">
+  <div><h1>Relatórios de auditoria independente</h1><p>Fontes externas imutáveis utilizadas para registrar achados, respostas e providências.</p></div>
+  {% include "compliance/_creation_menu.html" with label="Registrar relatório" prompt="Escolha a auditoria externa que recebeu o relatório." options=creation_options only %}
+</div>
+<div class="workflow-hint" role="note"><strong>Registro contextual:</strong> cada relatório pertence a uma auditoria externa. Depois do registro, abra o relatório para cadastrar seus achados.</div>
 <div class="panel table-responsive"><table class="table"><thead><tr><th>Referência</th><th>Auditoria/campanha</th><th>Empresa</th><th>Programa</th><th>Recebido</th><th>Prazo de resposta</th><th>Achados</th></tr></thead><tbody>
 {% for item in reports %}<tr><td><a href="{% url 'compliance:external-report-detail' item.pk %}">{{ item.reference }} — {{ item.title }}</a></td><td><a href="{% url 'compliance:external-audit-engagement-detail' item.engagement_id %}">{{ item.engagement.reference }}</a></td><td>{{ item.issuer }}</td><td>{{ item.program.code }}</td><td>{{ item.received_on|date:"d/m/Y" }}</td><td>{{ item.response_due_date|date:"d/m/Y" }}</td><td>{{ item.findings.count }}</td></tr>{% empty %}<tr><td colspan="7">Nenhum relatório externo registrado.</td></tr>{% endfor %}
 </tbody></table></div>
+{% include "management/_pagination.html" %}
 {% endblock %}

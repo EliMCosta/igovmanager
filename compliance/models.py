@@ -258,6 +258,15 @@ class ComplianceProgram(TimeStampedUUIDModel):
         blank=True,
         related_name="current_for_programs",
     )
+    archived_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="archived_compliance_programs",
+    )
+    archived_at = models.DateTimeField(null=True, blank=True)
+    archive_reason = models.TextField(blank=True)
 
     class Meta:
         ordering = ["code", "unit__code"]
@@ -781,6 +790,15 @@ class AssessmentCampaign(TimeStampedUUIDModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_assessment_campaigns"
     )
     completed_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="cancelled_assessment_campaigns",
+    )
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancellation_reason = models.TextField(blank=True)
 
     class Meta:
         ordering = ["-starts_on", "name"]
@@ -922,23 +940,31 @@ class TestExecution(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.assessment_id:
-            state = ControlAssessment.objects.values_list("state", flat=True).get(pk=self.assessment_id)
+            state, campaign_status = ControlAssessment.objects.values_list(
+                "state", "campaign__status"
+            ).get(pk=self.assessment_id)
             if state not in {
                 AssessmentState.DRAFT,
                 AssessmentState.IN_PROGRESS,
                 AssessmentState.RETURNED,
             }:
                 raise ValidationError("Testes de avaliação submetida ou aprovada são imutáveis.")
+            if campaign_status != CampaignStatus.ACTIVE:
+                raise ValidationError("Testes de campanha encerrada são imutáveis.")
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        state = ControlAssessment.objects.values_list("state", flat=True).get(pk=self.assessment_id)
+        state, campaign_status = ControlAssessment.objects.values_list(
+            "state", "campaign__status"
+        ).get(pk=self.assessment_id)
         if state not in {
             AssessmentState.DRAFT,
             AssessmentState.IN_PROGRESS,
             AssessmentState.RETURNED,
         }:
             raise ValidationError("Testes de avaliação submetida ou aprovada não podem ser excluídos.")
+        if campaign_status != CampaignStatus.ACTIVE:
+            raise ValidationError("Testes de campanha encerrada não podem ser excluídos.")
         return super().delete(*args, **kwargs)
 
 
@@ -1035,7 +1061,9 @@ class EvidenceArtifact(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.assessment_id:
-            state = ControlAssessment.objects.values_list("state", flat=True).get(pk=self.assessment_id)
+            state, campaign_status = ControlAssessment.objects.values_list(
+                "state", "campaign__status"
+            ).get(pk=self.assessment_id)
             if state not in {
                 AssessmentState.DRAFT,
                 AssessmentState.IN_PROGRESS,
@@ -1044,6 +1072,8 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 raise ValidationError(
                     "Evidências de avaliação submetida ou aprovada não podem ser excluídas."
                 )
+            if campaign_status != CampaignStatus.ACTIVE:
+                raise ValidationError("Evidências de campanha encerrada não podem ser excluídas.")
         if self.finding_action_id:
             status = FindingAction.objects.values_list("status", flat=True).get(pk=self.finding_action_id)
             if status == FindingActionStatus.COMPLETED:
@@ -1052,13 +1082,17 @@ class EvidenceArtifact(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self._state.adding and self.assessment_id:
-            state = ControlAssessment.objects.values_list("state", flat=True).get(pk=self.assessment_id)
+            state, campaign_status = ControlAssessment.objects.values_list(
+                "state", "campaign__status"
+            ).get(pk=self.assessment_id)
             if state not in {
                 AssessmentState.DRAFT,
                 AssessmentState.IN_PROGRESS,
                 AssessmentState.RETURNED,
             }:
                 raise ValidationError("Evidências não podem ser anexadas à avaliação submetida ou aprovada.")
+            if campaign_status != CampaignStatus.ACTIVE:
+                raise ValidationError("Evidências não podem ser anexadas a campanha encerrada.")
         if self._state.adding and self.finding_action_id:
             status = FindingAction.objects.values_list("status", flat=True).get(pk=self.finding_action_id)
             if status == FindingActionStatus.COMPLETED:
@@ -1081,6 +1115,12 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 }
             ):
                 raise ValidationError("Evidências de avaliação submetida ou aprovada são imutáveis.")
+            if previous and previous.assessment_id:
+                campaign_status = AssessmentCampaign.objects.values_list("status", flat=True).get(
+                    pk=previous.assessment.campaign_id
+                )
+                if campaign_status != CampaignStatus.ACTIVE:
+                    raise ValidationError("Evidências de campanha encerrada são imutáveis.")
             if (
                 previous
                 and previous.finding_action_id

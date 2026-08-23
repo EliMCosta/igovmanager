@@ -7,24 +7,38 @@
   <div><span class="eyebrow text-primary">{{ eyebrow|default:"Cadastro" }}</span><h1>{{ title }}</h1><p>{{ description|default:"Preencha os dados abaixo." }} Campos marcados com <span aria-hidden="true">*</span><span class="visually-hidden">asterisco</span> são obrigatórios.</p></div>
 </div>
 <div class="panel form-panel">
-  <form method="post" enctype="multipart/form-data" novalidate>
+  <form method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if form_kind == 'glpi' %} data-glpi-form data-version="{{ form_version }}"{% endif %}>
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="alert alert-danger"><strong>Não foi possível salvar.</strong>{{ form.non_field_errors }}</div>{% endif %}
-    {% for field in form %}
-      <div class="mb-3{% if field.field.widget.input_type == 'checkbox' %} form-check{% endif %}">
-        {% if field.field.widget.input_type == 'checkbox' %}
-          {{ field }} <label class="form-check-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}</label>
-        {% else %}
-          <label class="form-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</label>
-          {{ field }}
-        {% endif %}
-        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-        {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
+    {% if form.errors %}
+      <div class="alert alert-danger error-summary" role="alert" tabindex="-1" data-error-summary>
+        <strong>Revise os campos indicados antes de salvar.</strong>
+        <ul class="mb-0 mt-2">
+          {% for field in form %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}: {{ error }}</a></li>{% endfor %}{% endfor %}
+          {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
       </div>
-    {% endfor %}
-    <div class="d-flex gap-2 flex-wrap mt-4 pt-2">
-      <button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ submit_label|default:"Salvar" }}</button>
+    {% endif %}
+    <section class="form-section" aria-labelledby="form-main-title">
+      <h2 id="form-main-title">Dados principais</h2>
+      <div class="form-fields-grid">
+        {% for field in form %}
+          <div class="form-field form-field-{{ field.field.widget.input_type|default:'control' }}{% if field.field.widget.allow_multiple_selected %} form-field-multiple{% endif %}{% if field.field.widget.input_type == 'checkbox' %} form-check{% endif %}" data-field-name="{{ field.name }}">
+            {% if field.field.widget.input_type == 'checkbox' %}
+              {{ field }} <label class="form-check-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}</label>
+            {% else %}
+              <label class="form-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</label>
+              {% if field.name == 'controls' and form.control_picker %}{% include "management/_control_picker.html" with field=field %}{% else %}{{ field }}{% endif %}
+            {% endif %}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+    <div class="form-actions-sticky">
+      <button class="btn btn-primary" type="submit"{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ submit_label|default:"Salvar" }}</button>
       {% if cancel_url %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</a>{% else %}<button class="btn btn-outline-secondary" type="button" data-history-back><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</button>{% endif %}
+      <span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span>
     </div>
   </form>
 </div>

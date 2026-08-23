@@ -4,7 +4,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -12,12 +12,28 @@ from core.models import Role, RoleAssignment
 from governance.models import (
     Contract,
     ContractInstrument,
+    IndicatorDirection,
+    IndicatorMeasurement,
+    IndicatorPeriodicity,
     InstitutionalPage,
     InstrumentType,
+    MeasurementState,
+    PerformanceIndicator,
     PublicationState,
+    ReferenceValue,
+    ReferenceValueKind,
+    Service,
+    ServiceType,
     Supplier,
 )
-from governance.services.publication import approve, prepare_draft, submit_for_review
+from governance.services.oversight import approve_measurement, submit_measurement
+from governance.services.publication import (
+    approve,
+    prepare_draft,
+    publication_unit_ids,
+    return_for_revision,
+    submit_for_review,
+)
 
 
 @pytest.fixture
@@ -45,12 +61,36 @@ def contract(unit):
 
 
 @pytest.mark.django_db
+def test_publication_unit_ids_batches_resources_by_type(
+    unit,
+    user_factory,
+    django_assert_num_queries,
+):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    services = [
+        Service.objects.create(
+            name=f"Serviço publicado {index}",
+            service_type=ServiceType.TECHNICAL,
+            description="Serviço técnico",
+            unit=unit,
+        )
+        for index in range(2)
+    ]
+    publications = [prepare_draft(service, editor) for service in services]
+
+    with django_assert_num_queries(1):
+        resolved = publication_unit_ids(publications)
+
+    assert resolved == {publication.pk: str(unit.pk) for publication in publications}
+
+
+@pytest.mark.django_db
 def test_editor_cannot_approve_own_draft_and_snapshot_is_whitelisted(contract, unit, user_factory):
     editor = user_factory(role=Role.EDITOR, unit=unit)
     RoleAssignment.objects.create(user=editor, role=Role.PUBLISHER, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     publication = prepare_draft(contract, editor)
-    submit_for_review(publication, editor)
+    submit_for_review(publication, editor, publisher)
     with pytest.raises(ValidationError):
         approve(publication, editor)
     snapshot = approve(publication, publisher)
@@ -71,12 +111,14 @@ def test_editor_cannot_approve_own_draft_and_snapshot_is_whitelisted(contract, u
 
 
 @pytest.mark.django_db
-def test_old_snapshot_remains_public_while_new_draft_is_reviewed(client, contract, unit, user_factory):
+def test_old_snapshot_remains_public_and_can_be_withdrawn_during_a_new_draft(
+    client, contract, unit, user_factory
+):
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     publication = prepare_draft(contract, editor)
-    submit_for_review(publication, editor)
-    approve(publication, publisher)
+    submit_for_review(publication, editor, publisher)
+    snapshot = approve(publication, publisher)
     url = publication.get_absolute_url()
     original = client.get(url)
     assert original.status_code == 200
@@ -93,13 +135,27 @@ def test_old_snapshot_remains_public_while_new_draft_is_reviewed(client, contrac
     private = client.get(url)
     assert private["Cache-Control"] == "private, no-store"
 
+    client.force_login(publisher)
+    withdrawal_url = reverse("management:publication-withdraw", args=[publication.pk])
+    management_page = client.get(
+        reverse("management:publication-detail", args=[publication.pk])
+    ).content.decode()
+    assert withdrawal_url in management_page
+    response = client.post(withdrawal_url, {"reason": "Retirada preventiva urgente."})
+    assert response.status_code == 302
+    publication.refresh_from_db()
+    snapshot.refresh_from_db()
+    assert publication.state == PublicationState.WITHDRAWN
+    assert snapshot.withdrawn_at is not None
+    assert client.get(url).status_code == 404
+
 
 @pytest.mark.django_db
 def test_public_contract_csv_contains_only_snapshot_data(client, contract, unit, user_factory):
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     publication = prepare_draft(contract, editor)
-    submit_for_review(publication, editor)
+    submit_for_review(publication, editor, publisher)
     approve(publication, publisher)
     response = client.get(reverse("public:contracts-csv"))
     text = response.content.decode("utf-8-sig")
@@ -120,7 +176,7 @@ def test_institutional_page_uses_same_approval_flow(client, user_factory):
         body="Conteúdo institucional aprovado.",
     )
     publication = prepare_draft(page, editor)
-    submit_for_review(publication, editor)
+    submit_for_review(publication, editor, publisher)
     approve(publication, publisher)
     response = client.get("/governanca/estrutura/")
     assert response.status_code == 200
@@ -130,8 +186,230 @@ def test_institutional_page_uses_same_approval_flow(client, user_factory):
 @pytest.mark.django_db
 def test_publisher_from_another_unit_cannot_approve(contract, unit, other_unit, user_factory):
     editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     wrong_publisher = user_factory(role=Role.PUBLISHER, unit=other_unit)
     publication = prepare_draft(contract, editor)
-    submit_for_review(publication, editor)
-    with pytest.raises(PermissionDenied):
+    submit_for_review(publication, editor, publisher)
+    with pytest.raises(ValidationError, match="revisor designado"):
         approve(publication, wrong_publisher)
+
+
+@pytest.mark.django_db
+def test_preparing_existing_resource_does_not_cancel_assigned_publication_review(
+    contract,
+    unit,
+    user_factory,
+):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    other_editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    publication = prepare_draft(contract, editor)
+    submit_for_review(publication, editor, publisher)
+
+    with pytest.raises(ValidationError, match="está em revisão"):
+        prepare_draft(contract, other_editor)
+
+    publication.refresh_from_db()
+    assert publication.state == PublicationState.REVIEW
+    assert publication.updated_by == editor
+    assert publication.reviewer == publisher
+    assert publication.submitted_by == editor
+
+
+@pytest.mark.django_db
+def test_only_current_editor_or_scoped_admin_can_edit_returned_publication(
+    client,
+    contract,
+    unit,
+    user_factory,
+):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    other_editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    administrator = user_factory(role=Role.ADMIN, unit=unit)
+    publication = prepare_draft(contract, editor)
+    submit_for_review(publication, editor, publisher)
+    return_for_revision(publication, publisher, reason="Ajustar o título editorial.")
+    detail_url = reverse("management:publication-detail", args=[publication.pk])
+
+    client.force_login(other_editor)
+    rejected = client.post(detail_url, {"title": "Título tomado por outro editor"})
+
+    assert rejected.status_code == 403
+    publication.refresh_from_db()
+    assert publication.title != "Título tomado por outro editor"
+    assert publication.updated_by == editor
+
+    client.force_login(administrator)
+    accepted = client.post(detail_url, {"title": "Título corrigido pelo administrador"})
+
+    assert accepted.status_code == 302
+    publication.refresh_from_db()
+    assert publication.title == "Título corrigido pelo administrador"
+    assert publication.updated_by == administrator
+
+
+@pytest.mark.django_db
+def test_public_indicator_uses_only_the_approved_editorial_snapshot(
+    client, unit, user_factory
+):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    measurement_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    service = Service.objects.create(
+        name="Portal de serviços",
+        service_type=ServiceType.BUSINESS,
+        description="Serviço público digital",
+        unit=unit,
+    )
+    indicator = PerformanceIndicator.objects.create(
+        code="SAT-PORTAL",
+        name="Satisfação do portal",
+        description="Percentual de usuários satisfeitos.",
+        unit=unit,
+        owner=owner,
+        service=service,
+        unit_of_measure=ReferenceValue.objects.get(
+            kind=ReferenceValueKind.INDICATOR_UNIT,
+            code="PERCENT",
+        ),
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("90"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Pesquisa amostral interna.",
+    )
+    first_measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate() - timedelta(days=60),
+        period_end=timezone.localdate() - timedelta(days=31),
+        actual_value=Decimal("91.25"),
+        source_reference="PROCESSO-INTERNO-123",
+        evidence_url="https://restrito.example.gov.br/evidencia/123",
+        notes="Responsável interno: equipe confidencial.",
+        measured_by=owner,
+    )
+    submit_measurement(first_measurement, owner, measurement_reviewer)
+    approve_measurement(first_measurement, measurement_reviewer)
+
+    publication = prepare_draft(indicator, editor)
+    client.force_login(editor)
+    dashboard = client.get(reverse("management:dashboard"))
+    publication_section = next(
+        section
+        for section in dashboard.context["domain_overview"]
+        if section["title"] == "Topologia e publicação"
+    )
+    draft_count = next(
+        item["value"]
+        for item in publication_section["items"]
+        if item["label"] == "Rascunhos editoriais"
+    )
+    assert draft_count == 1
+    client.logout()
+    submit_for_review(publication, editor, publisher)
+    first_snapshot = approve(publication, publisher)
+    assert first_snapshot.payload["last_measurement"]["value"] == "91.2500"
+    assert set(first_snapshot.payload) == {
+        "code",
+        "name",
+        "description",
+        "scope",
+        "unit",
+        "unit_of_measure",
+        "direction",
+        "target",
+        "periodicity",
+        "last_measurement",
+    }
+    assert {
+        "period_start",
+        "period_end",
+        "value",
+        "result",
+    } == set(first_snapshot.payload["last_measurement"])
+    assert "PROCESSO-INTERNO-123" not in str(first_snapshot.payload)
+    assert "restrito.example" not in str(first_snapshot.payload)
+    assert "equipe confidencial" not in str(first_snapshot.payload)
+
+    url = reverse("public:indicator-detail", args=[publication.slug])
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.context["snapshot"].payload["last_measurement"]["value"] == "91.2500"
+
+    second_measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate() - timedelta(days=30),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("96.50"),
+        measured_by=owner,
+    )
+    submit_measurement(second_measurement, owner, measurement_reviewer)
+    approve_measurement(second_measurement, measurement_reviewer)
+    second_measurement.refresh_from_db()
+    assert second_measurement.state == MeasurementState.APPROVED
+
+    unchanged = client.get(url)
+    assert unchanged.context["snapshot"].payload["last_measurement"]["value"] == "91.2500"
+    publication = prepare_draft(indicator, editor)
+    still_unchanged = client.get(url)
+    assert still_unchanged.context["snapshot"].payload["last_measurement"]["value"] == "91.2500"
+
+    submit_for_review(publication, editor, publisher)
+    second_snapshot = approve(publication, publisher)
+    assert second_snapshot.revision == 2
+    updated = client.get(url)
+    assert updated.context["snapshot"].payload["last_measurement"]["value"] == "96.5000"
+
+
+@pytest.mark.django_db
+def test_indicator_publication_slugs_are_unique_across_units(
+    unit,
+    other_unit,
+    user_factory,
+):
+    unit_of_measure = ReferenceValue.objects.get(
+        kind=ReferenceValueKind.INDICATOR_UNIT,
+        code="PERCENT",
+    )
+
+    def prepare_indicator(target_unit, service_name):
+        owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=target_unit)
+        reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=target_unit)
+        editor = user_factory(role=Role.EDITOR, unit=target_unit)
+        service = Service.objects.create(
+            name=service_name,
+            service_type=ServiceType.BUSINESS,
+            description="Serviço monitorado.",
+            unit=target_unit,
+        )
+        indicator = PerformanceIndicator.objects.create(
+            code="DISP-01",
+            name="Disponibilidade mensal",
+            description="Disponibilidade consolidada do serviço.",
+            unit=target_unit,
+            owner=owner,
+            service=service,
+            unit_of_measure=unit_of_measure,
+            direction=IndicatorDirection.AT_LEAST,
+            target_value=Decimal("99"),
+            periodicity=IndicatorPeriodicity.MONTHLY,
+            calculation_method="Média das sondas de disponibilidade.",
+        )
+        measurement = IndicatorMeasurement.objects.create(
+            indicator=indicator,
+            period_start=timezone.localdate() - timedelta(days=30),
+            period_end=timezone.localdate(),
+            actual_value=Decimal("99.5"),
+            measured_by=owner,
+        )
+        submit_measurement(measurement, owner, reviewer)
+        approve_measurement(measurement, reviewer)
+        return indicator, prepare_draft(indicator, editor)
+
+    first_indicator, first_publication = prepare_indicator(unit, "Portal corporativo")
+    second_indicator, second_publication = prepare_indicator(other_unit, "Portal administrativo")
+
+    assert first_publication.slug != second_publication.slug
+    assert str(first_indicator.pk) in first_publication.slug
+    assert str(second_indicator.pk) in second_publication.slug

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
+from uuid import uuid4
 
 import pytest
 from django.db import connection
@@ -387,3 +388,220 @@ def test_pending_external_response_is_released_from_legacy_auditor():
     NewFinding = new_apps.get_model("compliance", "ComplianceFinding")
 
     assert NewFinding.objects.get(pk=finding.pk).owner_id is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_explicit_review_migration_returns_unassigned_decisions_and_preserves_terminal_history():
+    old_targets = [
+        ("governance", "0012_alter_publication_resource_type_and_more"),
+        ("compliance", "0009_compliancefinding_remediation_summary"),
+    ]
+    latest_targets = [
+        ("governance", "0014_complete_business_cycles"),
+        ("compliance", "0010_program_campaign_closure"),
+    ]
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_targets)
+    old_apps = executor.loader.project_state(old_targets).apps
+
+    User = old_apps.get_model("auth", "User")
+    Unit = old_apps.get_model("core", "OrganizationUnit")
+    AuditEvent = old_apps.get_model("core", "AuditEvent")
+    ReferenceValue = old_apps.get_model("governance", "ReferenceValue")
+    Instrument = old_apps.get_model("governance", "NormativeInstrument")
+    Revision = old_apps.get_model("governance", "NormativeRevision")
+    Publication = old_apps.get_model("governance", "Publication")
+    Snapshot = old_apps.get_model("governance", "PublishedSnapshot")
+    Change = old_apps.get_model("governance", "ChangeAssessment")
+    Release = old_apps.get_model("compliance", "SCFCatalogRelease")
+    Domain = old_apps.get_model("compliance", "SCFDomain")
+    Control = old_apps.get_model("compliance", "SCFControl")
+
+    actor = User.objects.create(username="legacy-workflow-actor", is_active=True)
+    reviewer = User.objects.create(username="legacy-workflow-reviewer", is_active=True)
+    unit = Unit.objects.create(code="WF-MIG", name="Unidade de workflow")
+    release = Release.objects.create(
+        version="workflow-migration",
+        source_hash="a" * 64,
+        source_name="scf.csv",
+        imported_by=actor,
+        summary={},
+    )
+    domain = Domain.objects.create(release=release, code="GOV", name="Governança")
+    control = Control.objects.create(
+        release=release,
+        domain=domain,
+        code="GOV-WF-01",
+        source_domain_name="Governance",
+        title="Controle de workflow",
+        description="Controle usado para validar a migração.",
+        cadence="ANNUAL",
+        source_cadence="Annual",
+        weight=5,
+        content_hash="b" * 64,
+    )
+
+    review_instrument = Instrument.objects.create(
+        code="POL-WF-REVIEW",
+        kind="POLICY",
+        slug="pol-wf-review",
+        unit=unit,
+        owner=actor,
+        visibility="INTERNAL",
+    )
+    review_revision = Revision.objects.create(
+        instrument=review_instrument,
+        revision=1,
+        state="REVIEW",
+        title="Revisão aguardando decisão",
+        summary="Conteúdo legado",
+        issuer="GovTIC",
+        reference="POL-WF-REVIEW-1",
+        catalog_release=release,
+        source_kind="LINK",
+        url="https://example.gov/review",
+        mime_type="text/uri-list",
+        source_sha256="c" * 64,
+        content_hash="d" * 64,
+        created_by=actor,
+        submitted_by=actor,
+        submitted_at=timezone.now(),
+    )
+    review_revision.controls.add(control)
+
+    approved_instrument = Instrument.objects.create(
+        code="POL-WF-APPROVED",
+        kind="POLICY",
+        slug="pol-wf-approved",
+        unit=unit,
+        owner=actor,
+        visibility="INTERNAL",
+    )
+    approved_revision = Revision.objects.create(
+        instrument=approved_instrument,
+        revision=1,
+        state="APPROVED",
+        title="Revisão aprovada",
+        summary="Histórico terminal",
+        issuer="GovTIC",
+        reference="POL-WF-APPROVED-1",
+        catalog_release=release,
+        source_kind="LINK",
+        url="https://example.gov/approved",
+        mime_type="text/uri-list",
+        source_sha256="e" * 64,
+        content_hash="f" * 64,
+        created_by=actor,
+        submitted_by=actor,
+        submitted_at=timezone.now(),
+        approved_by=reviewer,
+        approved_at=timezone.now(),
+    )
+    approved_revision.controls.add(control)
+    Instrument.objects.filter(pk=approved_instrument.pk).update(
+        current_revision_id=approved_revision.pk
+    )
+
+    review_publication = Publication.objects.create(
+        resource_type="PAGE",
+        resource_id=uuid4(),
+        slug="workflow-em-revisao",
+        title="Publicação em revisão",
+        state="REVIEW",
+        draft_payload={"title": "Em revisão"},
+        created_by=actor,
+        updated_by=actor,
+        submitted_by=actor,
+        submitted_at=timezone.now(),
+    )
+    published_publication = Publication.objects.create(
+        resource_type="PAGE",
+        resource_id=uuid4(),
+        slug="workflow-publicado",
+        title="Publicação vigente",
+        state="PUBLISHED",
+        draft_payload={"title": "Vigente"},
+        created_by=actor,
+        updated_by=actor,
+        submitted_by=actor,
+        submitted_at=timezone.now(),
+    )
+    snapshot = Snapshot.objects.create(
+        id=uuid4(),
+        publication=published_publication,
+        revision=1,
+        payload={"title": "Snapshot preservado"},
+        checksum="1" * 64,
+        approved_by=reviewer,
+    )
+
+    change_type = ReferenceValue.objects.create(
+        kind="CHANGE_TYPE",
+        code="NORMAL-WF",
+        label="Normal",
+    )
+    change_data = {
+        "title": "Mudança legada",
+        "description": "Mudança usada na migração.",
+        "unit": unit,
+        "change_type": change_type,
+        "owner": actor,
+        "requester": actor,
+        "planned_start": timezone.now() + timedelta(days=1),
+        "planned_end": timezone.now() + timedelta(days=1, hours=1),
+        "likelihood": 2,
+        "impact_score": 2,
+        "impact_snapshot": {"captured": True},
+        "assessed_by": actor,
+        "assessed_at": timezone.now(),
+    }
+    assessed_change = Change.objects.create(
+        external_reference="CHG-WF-REVIEW",
+        status="ASSESSED",
+        **change_data,
+    )
+    approved_change = Change.objects.create(
+        external_reference="CHG-WF-APPROVED",
+        status="APPROVED",
+        decision_by=reviewer,
+        decision_at=timezone.now(),
+        decision_notes="Decisão terminal preservada.",
+        **change_data,
+    )
+    audit = AuditEvent.objects.create(
+        actor=actor,
+        actor_identifier=actor.username,
+        action="LEGACY_WORKFLOW_EVENT",
+        object_type="governance.normativerevision",
+        object_id=str(review_revision.pk),
+        entry_hash="2" * 64,
+    )
+
+    executor = MigrationExecutor(connection)
+    executor.migrate(latest_targets)
+    new_apps = executor.loader.project_state(latest_targets).apps
+    NewRevision = new_apps.get_model("governance", "NormativeRevision")
+    NewPublication = new_apps.get_model("governance", "Publication")
+    NewSnapshot = new_apps.get_model("governance", "PublishedSnapshot")
+    NewChange = new_apps.get_model("governance", "ChangeAssessment")
+    NewAuditEvent = new_apps.get_model("core", "AuditEvent")
+
+    migrated_revision = NewRevision.objects.get(pk=review_revision.pk)
+    assert migrated_revision.state == "RETURNED"
+    assert migrated_revision.reviewer_id is None
+    assert "revisor nominal" in migrated_revision.return_reason
+    assert NewRevision.objects.get(pk=approved_revision.pk).state == "APPROVED"
+
+    migrated_publication = NewPublication.objects.get(pk=review_publication.pk)
+    assert migrated_publication.state == "RETURNED"
+    assert migrated_publication.reviewer_id is None
+    assert "revisor nominal" in migrated_publication.return_reason
+    assert NewPublication.objects.get(pk=published_publication.pk).state == "PUBLISHED"
+    assert NewSnapshot.objects.get(pk=snapshot.pk).payload == {"title": "Snapshot preservado"}
+
+    migrated_change = NewChange.objects.get(pk=assessed_change.pk)
+    assert migrated_change.status == "RETURNED"
+    assert migrated_change.decision_reviewer_id is None
+    assert "revisor nominal" in migrated_change.return_reason
+    assert NewChange.objects.get(pk=approved_change.pk).status == "APPROVED"
+    assert NewAuditEvent.objects.get(pk=audit.pk).entry_hash == "2" * 64

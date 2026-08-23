@@ -22,26 +22,36 @@ def is_audit_user(user) -> bool:
 
 class ComplianceAccessPermission(BasePermission):
     def has_permission(self, request, view) -> bool:
-        user = request.user
-        if not user or not user.is_authenticated:
-            return False
-        if is_audit_user(user):
-            return False
-        if has_role(user, *COMPLIANCE_ROLES):
-            return True
-        from compliance.models import (
-            ComplianceFinding,
-            ControlAssessment,
-            ExternalAuditDiligence,
-            FindingAction,
-        )
+        return can_access_compliance(request.user)
 
-        return (
-            ControlAssessment.objects.filter(Q(executor=user) | Q(reviewer=user)).exists()
-            or ExternalAuditDiligence.objects.filter(owner=user).exists()
-            or ComplianceFinding.objects.filter(owner=user).exists()
-            or FindingAction.objects.filter(owner=user).exists()
-        )
+
+def can_access_compliance(user, *, known_roles=None) -> bool:
+    """Apply the same coarse access policy used by compliance web and API views."""
+    if not user or not user.is_authenticated:
+        return False
+    if known_roles is not None:
+        known_roles = set(known_roles)
+        if Role.AUDITOR in known_roles and not user.is_superuser:
+            return False
+        if user.is_superuser or known_roles.intersection(COMPLIANCE_ROLES):
+            return True
+    elif is_audit_user(user):
+        return False
+    elif has_role(user, *COMPLIANCE_ROLES):
+        return True
+    from compliance.models import (
+        ComplianceFinding,
+        ControlAssessment,
+        ExternalAuditDiligence,
+        FindingAction,
+    )
+
+    return (
+        ControlAssessment.objects.filter(Q(executor=user) | Q(reviewer=user)).exists()
+        or ExternalAuditDiligence.objects.filter(owner=user).exists()
+        or ComplianceFinding.objects.filter(owner=user).exists()
+        or FindingAction.objects.filter(owner=user).exists()
+    )
 
 
 def scoped_programs(user, roles=None) -> QuerySet:
@@ -108,17 +118,13 @@ def can_manage_external_audit(user, program) -> bool:
 def can_handle_diligence(user, diligence) -> bool:
     if is_audit_user(user):
         return False
-    return diligence.owner_id == user.pk or can_coordinate_findings(
-        user, diligence.engagement.program
-    )
+    return diligence.owner_id == user.pk or can_coordinate_findings(user, diligence.engagement.program)
 
 
 def can_prepare_diligence_response(user, diligence) -> bool:
     if is_audit_user(user):
         return False
-    return diligence.owner_id == user.pk or can_manage_external_audit(
-        user, diligence.engagement.program
-    )
+    return diligence.owner_id == user.pk or can_manage_external_audit(user, diligence.engagement.program)
 
 
 def can_create_finding_action(user, finding) -> bool:
@@ -143,9 +149,8 @@ def can_edit_finding(user, finding) -> bool:
 def can_handle_finding_action(user, action) -> bool:
     if is_audit_user(user):
         return False
-    return (
-        user.pk in {action.owner_id, action.finding.owner_id}
-        or can_coordinate_findings(user, action.finding.program)
+    return user.pk in {action.owner_id, action.finding.owner_id} or can_coordinate_findings(
+        user, action.finding.program
     )
 
 

@@ -1,0 +1,16 @@
+{% extends "management/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="content-heading"><div><span class="eyebrow">Confirmação necessária</span><h1>{{ title }}</h1><p>{{ description }}</p></div></div>
+<form class="panel form-panel" method="post" data-track-unsaved>
+  {% csrf_token %}
+  <div class="alert alert-warning" role="alert">{{ warning }}</div>
+  <label class="form-label" for="action-reason">Justificativa *</label>
+  <textarea class="form-control" id="action-reason" name="reason" rows="4" required>{{ request.POST.reason }}</textarea>
+  <div class="form-actions-sticky">
+    <button class="btn btn-danger" data-confirm="Confirma esta ação?">{{ submit_label|default:"Confirmar" }}</button>
+    <a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancelar</a>
+    <span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span>
+  </div>
+</form>
+{% endblock %}

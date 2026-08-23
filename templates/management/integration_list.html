@@ -2,22 +2,26 @@
 {% load govtic %}
 {% block title %}Integrações{% endblock %}
 {% block content %}
-<div class="content-heading"><div><h1>Integrações GLPI</h1><p>Conexões versionadas, reconciliação e conflitos sem sobrescrita silenciosa.</p></div><a class="btn btn-primary" href="{% url 'management:integration-create' %}">Nova conexão</a></div>
+<div class="content-heading"><div><h1>Integrações GLPI</h1><p>Conexões versionadas, acompanhamento da sincronização e conflitos sem sobrescrita silenciosa.</p></div><a class="btn btn-primary" href="{% url 'management:integration-create' %}">Nova conexão</a></div>
 <div class="row g-4">
-  {% for item in connections %}<div class="col-lg-6"><article class="panel h-100">
+  {% for item in connections %}<div class="col-lg-6"><article class="panel h-100" id="connection-{{ item.pk }}"{% if item.latest_job.status == 'PENDING' or item.latest_job.status == 'RUNNING' or item.latest_job.status == 'RETRY' %} hx-get="{% url 'management:integration-list' %}" hx-trigger="every 3s" hx-select="#connection-{{ item.pk }}" hx-swap="outerHTML"{% endif %}>
     <div class="panel-heading"><div><h2>{{ item.name }}</h2><span class="badge text-bg-{% if item.enabled %}success{% else %}secondary{% endif %}">{{ item.get_version_display }}</span></div><a href="{% url 'management:integration-edit' item.pk %}">Configurar</a></div>
     <dl><dt>URL</dt><dd>{{ item.base_url }}</dd><dt>Direção</dt><dd>{{ item.get_direction_display }}</dd><dt>Última sincronização</dt><dd>{{ item.last_sync_at|date:"d/m/Y H:i"|default:"Nunca" }}</dd></dl>
     {% if item.last_error %}<div class="alert alert-danger">{{ item.last_error }}</div>{% endif %}
-    <form method="post" action="{% url 'management:integration-sync' item.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" {% if not item.enabled %}disabled{% endif %}>Sincronizar agora</button></form>
-    <p class="small text-muted mt-3 mb-0">Webhook: /api/v1/integracoes/glpi/{{ item.pk }}/webhook</p>
+    {% if item.latest_job %}<div class="integration-job mb-3"><div class="d-flex justify-content-between gap-2"><strong>Última execução</strong><a href="{% url 'management:job-detail' item.latest_job.pk %}">Ver trabalho</a></div><p class="mb-1"><span class="badge text-bg-{{ item.latest_job.status|status_class }}">{{ item.latest_job.get_status_display }}</span> · {{ item.latest_job.updated_at|date:"d/m/Y H:i:s" }}</p>{% if item.latest_job.result %}<pre class="payload-preview compact-json">{{ item.latest_job.result|pretty_json }}</pre>{% endif %}</div>{% endif %}
+    <div class="d-flex gap-2 flex-wrap"><form method="post" action="{% url 'management:integration-test' item.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary" data-confirm="Testar autenticação e leitura no GLPI agora?">Testar conexão</button></form><form method="post" action="{% url 'management:integration-sync' item.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" {% if not item.enabled %}disabled{% endif %}>Sincronizar agora</button></form></div>
+    {% if item.direction == 'READ_ONLY' %}<p class="small text-muted mt-3 mb-0">Somente leitura: nenhum dado da plataforma será enviado ao GLPI.</p>{% endif %}
+    <p class="small text-muted mt-2 mb-0">Webhook: /api/v1/integracoes/glpi/{{ item.pk }}/webhook</p>
   </article></div>{% empty %}<div class="col-12"><div class="empty-state">Nenhuma conexão GLPI configurada.</div></div>{% endfor %}
 </div>
 
 <section class="panel mt-4">
-  <div class="panel-heading"><div><h2>Conflitos pendentes</h2><p class="mb-0 text-muted">Escolher “plataforma” escreve no GLPI apenas em conexões bidirecionais.</p></div><span class="badge text-bg-warning">{{ conflicts|length }}</span></div>
-  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Conexão</th><th>Tipo</th><th>Identificador</th><th>Motivo</th><th>Ação</th></tr></thead><tbody>
-    {% for mapping in conflicts %}<tr><td>{{ mapping.connection.name }}</td><td>{{ mapping.get_entity_type_display }} · {{ mapping.external_type }}</td><td>{{ mapping.external_id }}</td><td>{{ mapping.conflict.reason }}</td><td><div class="d-flex gap-2"><form method="post" action="{% url 'management:integration-reconcile' mapping.pk 'external' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Usar GLPI</button></form><form method="post" action="{% url 'management:integration-reconcile' mapping.pk 'local' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" {% if mapping.connection.direction != 'BIDIRECTIONAL' %}disabled title="Conexão somente leitura"{% endif %}>Usar plataforma</button></form></div></td></tr>
-    {% empty %}<tr><td colspan="5">Nenhum conflito pendente.</td></tr>{% endfor %}
+  <div class="panel-heading"><div><h2>Conflitos pendentes</h2><p class="mb-0 text-muted">Abra o detalhe para comparar os campos antes de escolher uma versão.</p></div><span class="badge text-bg-warning">{{ conflict_page.paginator.count }}</span></div>
+  <form class="search-bar mb-3" method="get"><div class="search-input-wrap"><label class="visually-hidden" for="conflict-query">Pesquisar conflito</label><input class="form-control" id="conflict-query" name="q" value="{{ query }}" placeholder="Identificador, tipo ou conexão"></div><label class="visually-hidden" for="conflict-connection">Conexão</label><select class="form-select" id="conflict-connection" name="connection"><option value="">Todas as conexões</option>{% for item in connections %}<option value="{{ item.pk }}"{% if connection_filter == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select><button class="btn btn-outline-primary">Filtrar</button></form>
+  <div class="table-responsive operational-table"><table class="table align-middle"><thead><tr><th>Conexão</th><th>Tipo</th><th>Identificador</th><th>Motivo</th><th>Ação</th></tr></thead><tbody>
+    {% for mapping in conflict_page %}<tr><td data-label="Conexão">{{ mapping.connection.name }}</td><td data-label="Tipo">{{ mapping.get_entity_type_display }} · {{ mapping.external_type }}</td><td data-label="Identificador">{{ mapping.external_id }}</td><td data-label="Motivo">{{ mapping.conflict.reason }}</td><td data-label="Ação"><a class="btn btn-sm btn-primary" href="{% url 'management:integration-mapping-detail' mapping.pk %}">Comparar e conciliar</a></td></tr>
+    {% empty %}<tr><td colspan="5">Nenhum conflito corresponde aos filtros.</td></tr>{% endfor %}
   </tbody></table></div>
+  {% include "management/_pagination.html" with page=conflict_page %}
 </section>
 {% endblock %}

@@ -5,6 +5,14 @@ from integrations.models import ExternalMapping, GLPIConnection
 
 
 class GLPIConnectionSerializer(serializers.ModelSerializer):
+    secret_fields = {
+        "app_token",
+        "user_token",
+        "client_secret",
+        "oauth_password",
+        "webhook_secret",
+    }
+
     class Meta:
         model = GLPIConnection
         fields = "__all__"
@@ -28,6 +36,10 @@ class GLPIConnectionSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         instance = self.instance or GLPIConnection()
+        if self.instance:
+            for key in self.secret_fields:
+                if key in attrs and not attrs[key]:
+                    attrs.pop(key)
         for key, value in attrs.items():
             setattr(instance, key, value)
         try:

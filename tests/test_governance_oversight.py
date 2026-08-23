@@ -9,7 +9,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import OrganizationUnit, Role
+from core.models import AuditEvent, BackgroundJob, Notification, OrganizationUnit, Role
 from governance.forms import ServiceForm
 from governance.models import (
     AcceptanceRecommendation,
@@ -41,18 +41,90 @@ from governance.models import (
     SupplierEvaluation,
     TopologyEdge,
 )
+from governance.services.dashboard import build_personal_tasks
 from governance.services.oversight import (
     approve_continuity_plan,
     approve_contract_review,
     approve_measurement,
     approve_supplier_evaluation,
     assess_change,
+    cancel_continuity_exercise,
+    complete_continuity_exercise,
+    complete_supplier_action,
     decide_change,
+    reassign_measurement,
+    retire_continuity_plan,
+    return_change,
+    return_continuity_plan,
+    return_measurement,
+    submit_continuity_plan,
+    submit_contract_review,
+    submit_measurement,
+    submit_supplier_evaluation,
 )
+from governance.services.review_support import notify
 
 
 def reference(kind: str, code: str) -> ReferenceValue:
     return ReferenceValue.objects.get(kind=kind, code=code)
+
+
+@pytest.mark.django_db
+def test_change_workflow_appears_once_in_personal_tasks(unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    start = timezone.now() + timedelta(days=1)
+    change = ChangeAssessment.objects.create(
+        external_reference="CHG-INBOX",
+        title="Mudança na caixa de entrada",
+        description="Mudança em preparação.",
+        unit=unit,
+        change_type=reference(ReferenceValueKind.CHANGE_TYPE, "NORMAL"),
+        owner=owner,
+        requester=owner,
+        planned_start=start,
+        planned_end=start + timedelta(hours=1),
+        likelihood=2,
+    )
+
+    tasks = build_personal_tasks(owner, raw_domain="mudancas")["tasks"]
+
+    assert [item["url"] for item in tasks] == [
+        reverse("management:change-detail", args=[change.pk])
+    ]
+    assert tasks[0]["state"] == "Avaliar impacto e enviar"
+
+
+@pytest.mark.django_db
+def test_returned_continuity_plan_remains_in_submitter_tasks(unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    submitter = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Serviço com plano devolvido",
+        service_type=ServiceType.TECHNICAL,
+        description="Serviço técnico",
+        unit=unit,
+    )
+    plan = ContinuityPlan.objects.create(
+        code="PC-RETURN",
+        title="Plano devolvido ao submetente",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Interrupção crítica.",
+        recovery_procedure="Restaurar e validar.",
+        communication_plan="Comunicar gestores.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, submitter, reviewer)
+    return_continuity_plan(plan, reviewer, reason="Detalhar o procedimento de recuperação.")
+
+    tasks = build_personal_tasks(submitter, raw_domain="continuidade")["tasks"]
+
+    assert [(item["url"], item["state"]) for item in tasks] == [
+        (reverse("management:continuity-detail", args=[plan.pk]), "Corrigir e reenviar")
+    ]
 
 
 @pytest.mark.django_db
@@ -177,7 +249,14 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
         actual_value=Decimal("99.20"),
         measured_by=measurer,
     )
+    client.force_login(approver)
+    rejected_delete = client.delete(
+        f"/api/v1/governanca/medicoes/{measurement.pk}/"
+    )
+    assert rejected_delete.status_code == 403
+    assert IndicatorMeasurement.objects.filter(pk=measurement.pk).exists()
     assert measurement.result == MeasurementResult.WARNING
+    submit_measurement(measurement, measurer, approver)
     with pytest.raises(ValidationError):
         approve_measurement(measurement, measurer)
     approve_measurement(measurement, approver)
@@ -192,6 +271,116 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
         indicator.save()
     client.force_login(measurer)
     assert client.get(reverse("management:indicator-detail", args=[indicator.pk])).status_code == 200
+
+
+@pytest.mark.django_db
+def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited(
+    unit, user_factory
+):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    first_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    second_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    administrator = user_factory(role=Role.ADMIN, unit=unit)
+    service = Service.objects.create(
+        name="Serviço com ciclo editorial",
+        service_type=ServiceType.BUSINESS,
+        description="Serviço",
+        unit=unit,
+    )
+    indicator = PerformanceIndicator.objects.create(
+        code="CICLO-KPI",
+        name="Indicador com ciclo completo",
+        description="Indicador de teste",
+        unit=unit,
+        owner=author,
+        service=service,
+        unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("95"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Apuração manual.",
+    )
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("94"),
+        measured_by=author,
+    )
+
+    submit_measurement(measurement, author, first_reviewer)
+    with pytest.raises(ValidationError, match="revisor designado"):
+        approve_measurement(measurement, second_reviewer)
+    with pytest.raises(ValidationError, match="administrador"):
+        reassign_measurement(
+            measurement,
+            first_reviewer,
+            second_reviewer,
+            reason="Redistribuição da fila.",
+        )
+    with pytest.raises(ValidationError, match="motivo"):
+        reassign_measurement(measurement, administrator, second_reviewer, reason="")
+
+    reassign_measurement(
+        measurement,
+        administrator,
+        second_reviewer,
+        reason="Cobertura de férias do revisor inicial.",
+    )
+    with pytest.raises(ValidationError, match="revisor designado"):
+        return_measurement(measurement, first_reviewer, reason="Corrigir o período.")
+    return_measurement(measurement, second_reviewer, reason="Detalhar a fonte do valor.")
+    measurement.refresh_from_db()
+    assert measurement.state == MeasurementState.RETURNED
+    assert measurement.return_reason == "Detalhar a fonte do valor."
+
+    measurement.source_reference = "Relatório operacional 08/2026"
+    measurement.save(update_fields=["source_reference", "updated_at"])
+    submit_measurement(measurement, author, first_reviewer)
+    approve_measurement(measurement, first_reviewer)
+    measurement.refresh_from_db()
+    assert measurement.state == MeasurementState.APPROVED
+    assert measurement.approved_by == first_reviewer
+
+    actions = list(
+        AuditEvent.objects.filter(
+            object_type="governance.indicatormeasurement",
+            object_id=str(measurement.pk),
+            action__startswith="WORKFLOW_",
+        )
+        .order_by("id")
+        .values_list("action", flat=True)
+    )
+    assert actions == [
+        "WORKFLOW_SUBMIT",
+        "WORKFLOW_REASSIGN",
+        "WORKFLOW_RETURN",
+        "WORKFLOW_SUBMIT",
+        "WORKFLOW_APPROVE",
+    ]
+    assert Notification.objects.filter(
+        recipient=second_reviewer,
+        dedup_key__startswith=f"measurement-reassigned:{measurement.pk}:",
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_workflow_notifications_are_idempotent(user_factory):
+    recipient = user_factory(role=Role.VIEWER)
+    kwargs = {
+        "recipient": recipient,
+        "key": "workflow:test:stable-key",
+        "title": "Item atribuído",
+        "message": "Revise o item.",
+        "link": "/gestao/pendencias/",
+    }
+
+    first = notify(**kwargs)
+    second = notify(**kwargs)
+
+    assert first.pk == second.pk
+    assert Notification.objects.filter(dedup_key=kwargs["key"]).count() == 1
+    assert BackgroundJob.objects.filter(unique_key=f"email:{kwargs['key']}").count() == 1
 
 
 @pytest.mark.django_db
@@ -223,6 +412,7 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
         deduction_amount=Decimal("125.50"),
         measured_by=inspector,
     )
+    submit_measurement(measurement, inspector, approver)
     approve_measurement(measurement, approver)
     review = ContractPerformanceReview.objects.create(
         contract=contract,
@@ -233,6 +423,17 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
         recommendation=AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
     )
     review.measurements.add(measurement)
+    client.force_login(approver)
+    rejected_delete = client.delete(
+        f"/api/v1/fiscalizacoes-contratuais/{review.pk}/"
+    )
+    assert rejected_delete.status_code == 403
+    assert ContractPerformanceReview.objects.filter(pk=review.pk).exists()
+    submit_contract_review(review, inspector, approver)
+    rejected_edit = client.get(
+        reverse("management:contract-review-edit", args=[contract.pk, review.pk])
+    )
+    assert rejected_edit.status_code == 403
     with pytest.raises(ValidationError):
         approve_contract_review(review, inspector)
     approve_contract_review(review, approver)
@@ -287,12 +488,17 @@ def test_change_assessment_snapshots_blast_radius_and_requires_independent_decis
         likelihood=3,
     )
     change.target_nodes.add(component.topology_node)
-    assess_change(change, assessor)
+    assess_change(change, assessor, approver)
     change.refresh_from_db()
     assert change.status == ChangeStatus.ASSESSED
     assert change.impact_score == 5
     assert change.risk_score == 15
     assert change.impact_snapshot["services"][0]["label"] == "Atendimento digital"
+    return_change(change, approver, reason="Reavaliar o escopo técnico da mudança.")
+    change.refresh_from_db()
+    change.target_nodes.clear()
+    change.target_nodes.add(component.topology_node)
+    assess_change(change, assessor, approver)
     with pytest.raises(ValidationError):
         decide_change(change, assessor, approve=True, notes="Aprovar")
     decide_change(change, approver, approve=True, notes="Risco aceito pelo comitê.")
@@ -329,6 +535,7 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
         communication_plan="Acionar gestores.",
         next_review=timezone.localdate() + timedelta(days=180),
     )
+    submit_continuity_plan(plan, owner, approver)
     approve_continuity_plan(plan, approver)
     plan.refresh_from_db()
     assert plan.status == "APPROVED"
@@ -364,13 +571,282 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
         compliance_score=4,
         findings="Atendimento adequado.",
     )
+    client.force_login(approver)
+    rejected_delete = client.delete(
+        f"/api/v1/governanca/avaliacoes-fornecedores/{evaluation.pk}/"
+    )
+    assert rejected_delete.status_code == 403
+    assert SupplierEvaluation.objects.filter(pk=evaluation.pk).exists()
     assert evaluation.overall_score == Decimal("4.00")
+    submit_supplier_evaluation(evaluation, owner, approver)
     approve_supplier_evaluation(evaluation, approver)
     evaluation.refresh_from_db()
     assert evaluation.state == EvaluationState.APPROVED
     client.force_login(owner)
     assert client.get(reverse("management:continuity-detail", args=[plan.pk])).status_code == 200
     assert client.get(reverse("management:supplier-evaluation-list")).status_code == 200
+
+
+@pytest.mark.django_db
+def test_supplier_evaluation_rejects_ineligible_evaluator_and_admin_can_repair_legacy_draft(
+    client,
+    unit,
+    user_factory,
+):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    admin = user_factory(role=Role.ADMIN, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Fornecedor com avaliação legada")
+    Contract.objects.create(number="10", year=2026, object="Serviço", supplier=supplier, unit=unit)
+    payload = {
+        "supplier": str(supplier.pk),
+        "unit": str(unit.pk),
+        "period_start": str(timezone.localdate() - timedelta(days=30)),
+        "period_end": str(timezone.localdate()),
+        "evaluator": viewer.pk,
+        "quality_score": 4,
+        "timeliness_score": 4,
+        "support_score": 4,
+        "compliance_score": 4,
+        "findings": "Avaliação em elaboração.",
+    }
+
+    client.force_login(manager)
+    rejected = client.post(
+        "/api/v1/governanca/avaliacoes-fornecedores/",
+        payload,
+        content_type="application/json",
+    )
+
+    assert rejected.status_code == 400
+    assert "evaluator" in rejected.json()["error"]["detail"]
+
+    legacy_draft = SupplierEvaluation.objects.create(
+        supplier=supplier,
+        unit=unit,
+        period_start=timezone.localdate() - timedelta(days=30),
+        period_end=timezone.localdate(),
+        evaluator=viewer,
+        quality_score=4,
+        timeliness_score=4,
+        support_score=4,
+        compliance_score=4,
+        findings="Rascunho anterior à validação de avaliadores.",
+    )
+    client.force_login(admin)
+    repaired = client.patch(
+        f"/api/v1/governanca/avaliacoes-fornecedores/{legacy_draft.pk}/",
+        {"evaluator": manager.pk},
+        content_type="application/json",
+    )
+
+    assert repaired.status_code == 200
+    legacy_draft.refresh_from_db()
+    assert legacy_draft.evaluator == manager
+
+
+@pytest.mark.django_db
+def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
+    client, unit, user_factory
+):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Serviço de recuperação",
+        service_type=ServiceType.TECHNICAL,
+        description="Serviço técnico",
+        unit=unit,
+        rto_hours=4,
+        rpo_hours=2,
+    )
+    plan = ContinuityPlan.objects.create(
+        code="PC-CICLO",
+        title="Plano com encerramento",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Interrupção crítica.",
+        recovery_procedure="Restaurar e validar.",
+        communication_plan="Comunicar gestores.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, owner, reviewer)
+    approve_continuity_plan(plan, reviewer)
+    completed_exercise = ContinuityExercise.objects.create(
+        plan=plan,
+        exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
+        scheduled_for=timezone.localdate(),
+        led_by=owner,
+    )
+    cancelled_exercise = ContinuityExercise.objects.create(
+        plan=plan,
+        exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
+        scheduled_for=timezone.localdate() + timedelta(days=1),
+        led_by=owner,
+    )
+
+    client.force_login(owner)
+    delete_response = client.delete(
+        f"/api/v1/governanca/continuidade/exercicios/{completed_exercise.pk}/"
+    )
+    assert delete_response.status_code == 403
+    assert ContinuityExercise.objects.filter(pk=completed_exercise.pk).exists()
+
+    with pytest.raises(ValidationError, match="data futura"):
+        complete_continuity_exercise(
+            completed_exercise,
+            owner,
+            outcome=ExerciseOutcome.SUCCESS,
+            occurred_on=timezone.localdate() + timedelta(days=1),
+        )
+    with pytest.raises(ValidationError, match="não pode anteceder a execução"):
+        complete_continuity_exercise(
+            completed_exercise,
+            owner,
+            outcome=ExerciseOutcome.PARTIAL,
+            occurred_on=timezone.localdate(),
+            corrective_actions="Executar ajuste complementar.",
+            action_due=timezone.localdate() - timedelta(days=1),
+        )
+    completed_exercise.refresh_from_db()
+    assert completed_exercise.outcome == ExerciseOutcome.PLANNED
+
+    complete_continuity_exercise(
+        completed_exercise,
+        owner,
+        outcome=ExerciseOutcome.PARTIAL,
+        occurred_on=timezone.localdate(),
+        achieved_rto_hours=Decimal("4.50"),
+        achieved_rpo_hours=Decimal("2.25"),
+        findings="A restauração excedeu os objetivos.",
+        corrective_actions="Ajustar o procedimento.",
+        action_due=timezone.localdate() + timedelta(days=15),
+    )
+    completed_exercise.refresh_from_db()
+    assert completed_exercise.closed_at == timezone.localdate()
+    assert completed_exercise.outcome == ExerciseOutcome.PARTIAL
+    with pytest.raises(ValidationError, match="planejados"):
+        retire_continuity_plan(plan, owner, reason="Plano substituído.")
+    with pytest.raises(ValidationError, match="motivo"):
+        cancel_continuity_exercise(cancelled_exercise, owner, reason="")
+    cancel_continuity_exercise(
+        cancelled_exercise,
+        owner,
+        reason="Exercício substituído por simulação conjunta.",
+    )
+    cancelled_exercise.refresh_from_db()
+    assert cancelled_exercise.closed_at == timezone.localdate()
+    assert cancelled_exercise.cancellation_reason
+    with pytest.raises(ValidationError, match="motivo"):
+        retire_continuity_plan(plan, owner, reason="")
+    retire_continuity_plan(plan, owner, reason="Plano substituído por nova estratégia.")
+    plan.refresh_from_db()
+    assert plan.status == "RETIRED"
+    assert plan.retired_by == owner
+    delete_plan_response = client.delete(
+        f"/api/v1/governanca/continuidade/planos/{plan.pk}/"
+    )
+    assert delete_plan_response.status_code == 403
+    assert ContinuityPlan.objects.filter(pk=plan.pk).exists()
+    assert plan.exercises.count() == 2
+
+    supplier = Supplier.objects.create(legal_name="Fornecedor com ação corretiva")
+    Contract.objects.create(
+        number="31",
+        year=2026,
+        object="Serviço gerenciado",
+        supplier=supplier,
+        unit=unit,
+    )
+    evaluation = SupplierEvaluation.objects.create(
+        supplier=supplier,
+        unit=unit,
+        period_start=timezone.localdate() - timedelta(days=30),
+        period_end=timezone.localdate(),
+        evaluator=owner,
+        quality_score=3,
+        timeliness_score=2,
+        support_score=3,
+        compliance_score=4,
+        findings="Prazo de atendimento inconsistente.",
+        action_plan="Rever escalonamento do suporte.",
+        action_due=timezone.localdate(),
+    )
+    submit_supplier_evaluation(evaluation, owner, reviewer)
+    approve_supplier_evaluation(evaluation, reviewer)
+    before = build_personal_tasks(owner, raw_domain="fornecedores")["tasks"]
+    assert any(item["title"].startswith("Plano de ação") for item in before)
+
+    with pytest.raises(ValidationError, match="observação e a evidência"):
+        complete_supplier_action(
+            evaluation,
+            owner,
+            responsible=owner,
+            notes="",
+            evidence_url="",
+        )
+    completed = client.post(
+        reverse("management:supplier-evaluation-complete-action", args=[evaluation.pk]),
+        {
+            "action_responsible": str(owner.pk),
+            "action_completion_notes": "Fluxo de escalonamento atualizado e validado.",
+            "action_evidence_url": "https://evidencias.example.gov.br/acao-31",
+        },
+    )
+    assert completed.status_code == 302
+    evaluation.refresh_from_db()
+    assert evaluation.action_responsible == owner
+    assert evaluation.action_completed_by == owner
+    assert evaluation.action_completed_at is not None
+    after = build_personal_tasks(owner, raw_domain="fornecedores")["tasks"]
+    assert not any(item["title"].startswith("Plano de ação") for item in after)
+
+
+@pytest.mark.django_db
+def test_supplier_action_can_close_after_historical_evaluator_is_deactivated(
+    unit,
+    user_factory,
+):
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Fornecedor com avaliador histórico")
+    Contract.objects.create(
+        number="32",
+        year=2026,
+        object="Serviço continuado",
+        supplier=supplier,
+        unit=unit,
+    )
+    evaluation = SupplierEvaluation.objects.create(
+        supplier=supplier,
+        unit=unit,
+        period_start=timezone.localdate() - timedelta(days=30),
+        period_end=timezone.localdate(),
+        evaluator=evaluator,
+        quality_score=3,
+        timeliness_score=3,
+        support_score=3,
+        compliance_score=3,
+        findings="Acompanhamento necessário.",
+        action_plan="Revisar o acompanhamento mensal.",
+        action_due=timezone.localdate() + timedelta(days=10),
+    )
+    submit_supplier_evaluation(evaluation, evaluator, reviewer)
+    approve_supplier_evaluation(evaluation, reviewer)
+    evaluator.is_active = False
+    evaluator.save(update_fields=["is_active"])
+
+    completed = complete_supplier_action(
+        evaluation,
+        reviewer,
+        responsible=reviewer,
+        notes="Acompanhamento revisado.",
+        evidence_url="https://evidencias.example.gov.br/acao-32",
+    )
+
+    assert completed.action_completed_by == reviewer
+    assert completed.action_completed_at is not None
 
 
 @pytest.mark.django_db
@@ -452,7 +928,73 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
     measurement_id = response.json()["id"]
     assert IndicatorMeasurement.objects.get(pk=measurement_id).measured_by == measurer
 
+    submitted = client.post(
+        f"/api/v1/governanca/medicoes/{measurement_id}/submit/",
+        {"reviewer": str(approver.pk)},
+        content_type="application/json",
+    )
+    assert submitted.status_code == 200
+
     client.force_login(approver)
     response = client.post(f"/api/v1/governanca/medicoes/{measurement_id}/approve/")
     assert response.status_code == 200
     assert response.json()["state"] == MeasurementState.APPROVED
+
+
+@pytest.mark.django_db
+def test_change_api_uses_submit_and_terminal_decision_actions(client, unit, user_factory):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    target = Service.objects.create(
+        name="Aplicação afetada pela mudança",
+        service_type=ServiceType.APPLICATION,
+        description="Aplicação",
+        unit=unit,
+    )
+    start = timezone.now() + timedelta(days=1)
+    change = ChangeAssessment.objects.create(
+        external_reference="CHG-API-1",
+        title="Atualização pela API",
+        description="Mudança com decisão explícita.",
+        unit=unit,
+        change_type=reference(ReferenceValueKind.CHANGE_TYPE, "NORMAL"),
+        owner=author,
+        requester=author,
+        planned_start=start,
+        planned_end=start + timedelta(hours=1),
+        likelihood=2,
+    )
+    change.target_nodes.add(target.topology_node)
+    client.force_login(author)
+
+    direct_state = client.patch(
+        f"/api/v1/governanca/mudancas/{change.pk}/",
+        {"status": ChangeStatus.APPROVED},
+        content_type="application/json",
+    )
+    assert direct_state.status_code == 200
+    change.refresh_from_db()
+    assert change.status == ChangeStatus.DRAFT
+
+    submitted = client.post(
+        f"/api/v1/governanca/mudancas/{change.pk}/submit/",
+        {"reviewer": str(reviewer.pk)},
+        content_type="application/json",
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == ChangeStatus.ASSESSED
+
+    client.force_login(reviewer)
+    missing_reason = client.post(
+        f"/api/v1/governanca/mudancas/{change.pk}/reject/",
+        {"notes": ""},
+        content_type="application/json",
+    )
+    assert missing_reason.status_code == 400
+    rejected = client.post(
+        f"/api/v1/governanca/mudancas/{change.pk}/reject/",
+        {"notes": "Janela incompatível com o período crítico."},
+        content_type="application/json",
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == ChangeStatus.REJECTED

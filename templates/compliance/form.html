@@ -1,13 +1,15 @@
 {% extends "management/base.html" %}{% load static %}{% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }}{% endblock %}
-{% block content %}{% include "compliance/_nav.html" %}
+{% block content %}
 <div class="content-heading"><div><span class="eyebrow text-primary">Conformidade</span><h1>{{ title }}</h1><p>Campos marcados com asterisco são obrigatórios.</p></div></div>
-<div class="panel form-panel"><form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
-  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-  {% for field in form %}<div class="mb-3{% if field.field.widget.input_type == 'checkbox' %} form-check{% endif %}">
+<div class="panel form-panel"><form method="post" enctype="multipart/form-data" novalidate data-track-unsaved>{% csrf_token %}
+  {% if form.errors %}<div class="alert alert-danger error-summary" role="alert" tabindex="-1" data-error-summary><strong>Revise os campos indicados antes de salvar.</strong><ul class="mb-0 mt-2">{% for field in form %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}: {{ error }}</a></li>{% endfor %}{% endfor %}{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+  <section class="form-section" aria-labelledby="compliance-form-main-title"><h2 id="compliance-form-main-title">Dados principais</h2><div class="form-fields-grid">
+  {% for field in form %}<div class="form-field form-field-{{ field.field.widget.input_type|default:'control' }}{% if field.field.widget.allow_multiple_selected %} form-field-multiple{% endif %}{% if field.field.widget.input_type == 'checkbox' %} form-check{% endif %}">
     {% if field.field.widget.input_type == 'checkbox' %}{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-    {% else %}<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}{% endif %}
+    {% else %}<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</label>{% if field.name == 'controls' and form.control_picker %}{% include "management/_control_picker.html" with field=field %}{% else %}{{ field }}{% endif %}{% endif %}
     {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
   </div>{% endfor %}
-  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">Salvar</button><a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancelar</a></div>
+  </div></section>
+  <div class="form-actions-sticky"><button class="btn btn-primary" type="submit">Salvar</button><a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancelar</a><span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span></div>
 </form></div>{% include "compliance/_attribution.html" %}{% endblock %}

@@ -2,7 +2,8 @@
   "use strict";
   const container = document.getElementById("topology-graph");
   if (!container || typeof cytoscape === "undefined") return;
-  const fallback = document.getElementById("graph-fallback");
+  const status = document.getElementById("graph-status");
+  const loading = document.querySelector("[data-graph-loading]");
   fetch(container.dataset.graphUrl, { headers: { Accept: "application/json" } })
     .then((response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -23,12 +24,18 @@
           { selector: ":selected", style: { "border-width": 4, "border-color": "#d9a441" } }
         ]
       });
-      if (data.truncated && fallback) {
-        fallback.classList.remove("visually-hidden");
-        fallback.textContent = "O subgrafo foi limitado a 500 nós. Reduza a profundidade para ver os detalhes.";
+      container.setAttribute("aria-busy", "false");
+      if (loading) loading.hidden = true;
+      if (status) {
+        status.textContent = data.truncated
+          ? "O subgrafo foi limitado a 500 nós. Reduza a profundidade para ver os detalhes."
+          : `${data.nodes.length} nós e ${data.edges.length} relações carregados.`;
       }
     })
     .catch(() => {
       container.textContent = "Não foi possível carregar o grafo.";
+      container.setAttribute("aria-busy", "false");
+      if (loading) loading.hidden = true;
+      if (status) status.textContent = "Falha ao carregar a representação visual. Use a representação textual abaixo.";
     });
 })();

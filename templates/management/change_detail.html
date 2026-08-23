@@ -1,10 +1,107 @@
-{% extends "management/base.html" %}{% load govtic %}{% block title %}{{ change.external_reference }}{% endblock %}{% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{{ change.external_reference }} · {{ change.change_type.label }}</span><h1>{{ change.title }}</h1><p>{{ change.unit }} · {{ change.get_status_display }}</p></div><div class="d-flex gap-2 flex-wrap">{% if change.glpi_url %}<a class="btn btn-outline-secondary" href="{{ change.glpi_url }}" rel="noopener">Abrir no GLPI ↗</a>{% endif %}{% if change.status == 'DRAFT' and 'GOVERNANCE_MANAGER' in current_roles or change.status == 'DRAFT' and 'SERVICE_ARCHITECT' in current_roles or change.status == 'DRAFT' and 'ADMIN' in current_roles or change.status == 'DRAFT' and request.user.is_superuser %}<a class="btn btn-outline-primary" href="{% url 'management:change-edit' change.pk %}">Editar</a><form method="post" action="{% url 'management:change-assess' change.pk %}">{% csrf_token %}<button class="btn btn-primary">Avaliar impacto</button></form>{% endif %}</div></div>
-<div class="row g-3 mb-4"><div class="col-md-3"><article class="metric-card compact"><span>Risco</span><strong>{{ change.risk_score|default:"—" }}</strong><small>{{ change.risk_level }}</small></article></div><div class="col-md-3"><article class="metric-card compact"><span>Processos impactados</span><strong>{{ change.impact_snapshot.processes|length }}</strong></article></div><div class="col-md-3"><article class="metric-card compact"><span>Serviços impactados</span><strong>{{ change.impact_snapshot.services|length }}</strong></article></div><div class="col-md-3"><article class="metric-card compact metric-attention"><span>Conflitos de janela</span><strong>{{ change.impact_snapshot.concurrent_changes|length }}</strong></article></div></div>
-<section class="panel mb-4"><p class="lead">{{ change.description }}</p><dl class="detail-grid"><div><dt>Janela planejada</dt><dd>{{ change.planned_start|date:"d/m/Y H:i" }} a {{ change.planned_end|date:"d/m/Y H:i" }}</dd></div><div><dt>Responsável</dt><dd>{{ change.owner.get_full_name|default:change.owner.username }}</dd></div><div><dt>Solicitante</dt><dd>{% if change.requester %}{{ change.requester.get_full_name|default:change.requester.username }}{% else %}—{% endif %}</dd></div><div><dt>Avaliador</dt><dd>{% if change.assessed_by %}{{ change.assessed_by.get_full_name|default:change.assessed_by.username }}{% else %}—{% endif %}{% if change.assessed_at %} em {{ change.assessed_at|date:"d/m/Y H:i" }}{% endif %}</dd></div></dl></section>
-{% if change.impact_snapshot %}<div class="row g-4 mb-4"><div class="col-xl-4"><section class="panel h-100"><h2>Processos impactados</h2>{% for item in change.impact_snapshot.processes %}<div class="person-row"><strong>{{ item.label }}</strong><span>Criticidade: {{ item.criticality }}</span></div>{% empty %}<p>Nenhum processo alcançado.</p>{% endfor %}</section></div><div class="col-xl-4"><section class="panel h-100"><h2>Serviços impactados</h2>{% for item in change.impact_snapshot.services %}<div class="person-row"><strong>{{ item.label }}</strong><span>Criticidade: {{ item.criticality }}</span></div>{% empty %}<p>Nenhum serviço de negócio alcançado.</p>{% endfor %}</section></div><div class="col-xl-4"><section class="panel h-100"><h2>Suporte e contratos</h2>{% for item in change.impact_snapshot.contracts %}<div class="person-row"><strong>{{ item.label }}</strong><span>{{ item.supplier }} · {{ item.support_contact|default:"sem contato" }}</span></div>{% empty %}<p>Nenhum contrato alcançado.</p>{% endfor %}{% for item in change.impact_snapshot.suppliers %}<div class="person-row"><strong>{{ item.label }}</strong><span>{{ item.support_contact|default:"sem contato" }}</span></div>{% endfor %}</section></div></div>
-<section class="panel mb-4"><h2>Mudanças concorrentes</h2>{% for item in change.impact_snapshot.concurrent_changes %}<div class="person-row"><strong>{{ item.reference }} · {{ item.title }}</strong><span>{{ item.planned_start }} a {{ item.planned_end }}</span></div>{% empty %}<p>Nenhum conflito de janela detectado no momento da avaliação.</p>{% endfor %}</section>{% endif %}
-{% if change.status == 'ASSESSED' and 'GOVERNANCE_MANAGER' in current_roles or change.status == 'ASSESSED' and 'ADMIN' in current_roles or change.status == 'ASSESSED' and request.user.is_superuser %}<section class="panel mb-4"><h2>Decisão</h2><form method="post">{% csrf_token %}<label class="form-label field-label-help" for="decision-notes" tabindex="0" title="Explique os motivos e critérios para aprovar ou rejeitar a mudança." data-bs-toggle="tooltip" data-bs-placement="top">Justificativa</label><textarea class="form-control mb-3" id="decision-notes" name="notes" rows="3" required></textarea><div class="d-flex gap-2"><button class="btn btn-primary" formaction="{% url 'management:change-decide' change.pk 'approve' %}">Aprovar</button><button class="btn btn-outline-danger" formaction="{% url 'management:change-decide' change.pk 'reject' %}">Rejeitar</button></div></form></section>{% endif %}
+{% extends "management/base.html" %}
+{% load govtic %}
+{% block title %}{{ change.external_reference }}{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div>
+    <span class="eyebrow text-primary">{{ change.external_reference }} · {{ change.change_type.label }}</span>
+    <h1>{{ change.title }}</h1>
+    <p>{{ change.unit }} · {{ change.get_status_display }}</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    {% if change.glpi_url %}<a class="btn btn-outline-secondary" href="{{ change.glpi_url }}" rel="noopener">Abrir no GLPI ↗</a>{% endif %}
+    {% if workflow.can_edit %}<a class="btn btn-outline-primary" href="{% url 'management:change-edit' change.pk %}">Editar</a>{% endif %}
+    {% if workflow.can_submit %}
+      <details class="workflow-action">
+        <summary class="btn btn-primary">Avaliar impacto</summary>
+        <form method="post" action="{% url 'management:change-assess' change.pk %}" class="workflow-popover">
+          {% csrf_token %}
+          <label class="form-label">Responsável pela decisão
+            <select class="form-select" name="reviewer" required>
+              <option value="">Selecione</option>
+              {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
+            </select>
+          </label>
+          <button class="btn btn-primary">Capturar impacto e enviar</button>
+        </form>
+      </details>
+    {% endif %}
+    {% if workflow.is_in_review and workflow.reviewer %}<span class="workflow-assignee">Aguardando {{ workflow.reviewer.get_full_name|default:workflow.reviewer.username }}</span>{% endif %}
+  </div>
+</div>
+
+{% if change.return_reason %}
+  <div class="alert alert-warning"><strong>Última devolução:</strong> {{ change.return_reason }}{% if change.returned_by %} · {{ change.returned_by.get_full_name|default:change.returned_by.username }}{% endif %}</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><article class="metric-card compact"><span>Risco</span><strong>{{ change.risk_score|default:"—" }}</strong><small>{{ change.risk_level }}</small></article></div>
+  <div class="col-md-3"><article class="metric-card compact"><span>Processos impactados</span><strong>{{ change.impact_snapshot.processes|length }}</strong></article></div>
+  <div class="col-md-3"><article class="metric-card compact"><span>Serviços impactados</span><strong>{{ change.impact_snapshot.services|length }}</strong></article></div>
+  <div class="col-md-3"><article class="metric-card compact metric-attention"><span>Conflitos de janela</span><strong>{{ change.impact_snapshot.concurrent_changes|length }}</strong></article></div>
+</div>
+
+<section class="panel mb-4">
+  <p class="lead">{{ change.description }}</p>
+  <dl class="detail-grid">
+    <div><dt>Janela planejada</dt><dd>{{ change.planned_start|date:"d/m/Y H:i" }} a {{ change.planned_end|date:"d/m/Y H:i" }}</dd></div>
+    <div><dt>Responsável</dt><dd>{{ change.owner.get_full_name|default:change.owner.username }}</dd></div>
+    <div><dt>Solicitante</dt><dd>{% if change.requester %}{{ change.requester.get_full_name|default:change.requester.username }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Avaliador</dt><dd>{% if change.assessed_by %}{{ change.assessed_by.get_full_name|default:change.assessed_by.username }}{% else %}—{% endif %}{% if change.assessed_at %} em {{ change.assessed_at|date:"d/m/Y H:i" }}{% endif %}</dd></div>
+    <div><dt>Revisor da decisão</dt><dd>{% if change.decision_reviewer %}{{ change.decision_reviewer.get_full_name|default:change.decision_reviewer.username }}{% else %}—{% endif %}</dd></div>
+  </dl>
+</section>
+
+{% if change.impact_snapshot %}
+  <div class="row g-4 mb-4">
+    <div class="col-xl-4"><section class="panel h-100"><h2>Processos impactados</h2>{% for item in change.impact_snapshot.processes %}<div class="person-row"><strong>{{ item.label }}</strong><span>Criticidade: {{ item.criticality }}</span></div>{% empty %}<p>Nenhum processo alcançado.</p>{% endfor %}</section></div>
+    <div class="col-xl-4"><section class="panel h-100"><h2>Serviços impactados</h2>{% for item in change.impact_snapshot.services %}<div class="person-row"><strong>{{ item.label }}</strong><span>Criticidade: {{ item.criticality }}</span></div>{% empty %}<p>Nenhum serviço de negócio alcançado.</p>{% endfor %}</section></div>
+    <div class="col-xl-4"><section class="panel h-100"><h2>Suporte e contratos</h2>{% for item in change.impact_snapshot.contracts %}<div class="person-row"><strong>{{ item.label }}</strong><span>{{ item.supplier }} · {{ item.support_contact|default:"sem contato" }}</span></div>{% empty %}<p>Nenhum contrato alcançado.</p>{% endfor %}{% for item in change.impact_snapshot.suppliers %}<div class="person-row"><strong>{{ item.label }}</strong><span>{{ item.support_contact|default:"sem contato" }}</span></div>{% endfor %}</section></div>
+  </div>
+  <section class="panel mb-4"><h2>Mudanças concorrentes</h2>{% for item in change.impact_snapshot.concurrent_changes %}<div class="person-row"><strong>{{ item.reference }} · {{ item.title }}</strong><span>{{ item.planned_start }} a {{ item.planned_end }}</span></div>{% empty %}<p>Nenhum conflito de janela detectado no momento da avaliação.</p>{% endfor %}</section>
+{% endif %}
+
+{% if workflow.can_decide %}
+  <section class="panel mb-4">
+    <h2>Decisão</h2>
+    <form method="post">
+      {% csrf_token %}
+      <label class="form-label field-label-help" for="decision-notes" tabindex="0" title="Explique os motivos e critérios para aprovar ou rejeitar a mudança.">Justificativa</label>
+      <textarea class="form-control mb-3" id="decision-notes" name="notes" rows="3" required></textarea>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn btn-primary" formaction="{% url 'management:change-decide' change.pk 'approve' %}" data-confirm="Confirma a aprovação desta mudança?">Aprovar</button>
+        <button class="btn btn-outline-danger" formaction="{% url 'management:change-decide' change.pk 'reject' %}" data-confirm="Confirma a rejeição desta mudança?">Rejeitar</button>
+      </div>
+    </form>
+    <details class="workflow-action mt-3">
+      <summary class="btn btn-outline-warning">Devolver para correção</summary>
+      <form method="post" action="{% url 'management:change-return' change.pk %}" class="workflow-popover">
+        {% csrf_token %}
+        <label class="form-label">Motivo da devolução<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label>
+        <button class="btn btn-warning">Confirmar devolução</button>
+      </form>
+    </details>
+  </section>
+{% endif %}
+
+{% if workflow.can_reassign %}
+  <section class="panel mb-4">
+    <h2>Reatribuir decisão</h2>
+    <form method="post" action="{% url 'management:change-reassign' change.pk %}" class="row g-3 align-items-end">
+      {% csrf_token %}
+      <div class="col-lg-4"><label class="form-label">Novo revisor<select class="form-select" name="reviewer" required><option value="">Selecione</option>{% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}</select></label></div>
+      <div class="col-lg-6"><label class="form-label">Motivo<textarea class="form-control" name="reason" rows="2" minlength="3" required></textarea></label></div>
+      <div class="col-lg-2"><button class="btn btn-outline-secondary">Reatribuir</button></div>
+    </form>
+  </section>
+{% endif %}
+
 {% if change.decision_at %}<section class="panel mb-4"><h2>Decisão registrada</h2><p class="preline">{{ change.decision_notes }}</p><small>{{ change.decision_by.get_full_name|default:change.decision_by.username }} · {{ change.decision_at|date:"d/m/Y H:i" }}</small></section>{% endif %}
-{% if change.status == 'APPROVED' and 'GOVERNANCE_MANAGER' in current_roles or change.status == 'APPROVED' and 'SERVICE_ARCHITECT' in current_roles or change.status == 'APPROVED' and 'ADMIN' in current_roles or change.status == 'APPROVED' and request.user.is_superuser %}<section class="panel"><h2>Resultado da implementação</h2><form method="post">{% csrf_token %}<label class="form-label field-label-help" for="implementation-notes" tabindex="0" title="Registre o resultado da mudança, as ocorrências e as conclusões da revisão pós-implementação." data-bs-toggle="tooltip" data-bs-placement="top">Resultado e revisão pós-implementação</label><textarea class="form-control mb-3" id="implementation-notes" name="notes" rows="3" required></textarea><div class="d-flex gap-2"><button class="btn btn-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}">Concluída</button><button class="btn btn-outline-danger" formaction="{% url 'management:change-close' change.pk 'failed' %}">Falhou</button></div></form></section>{% elif change.implementation_notes %}<section class="panel"><h2>Revisão pós-implementação</h2><p class="preline">{{ change.implementation_notes }}</p></section>{% endif %}
+
+{% if change.status == 'APPROVED' and 'GOVERNANCE_MANAGER' in current_roles or change.status == 'APPROVED' and 'SERVICE_ARCHITECT' in current_roles or change.status == 'APPROVED' and 'ADMIN' in current_roles or change.status == 'APPROVED' and request.user.is_superuser %}
+  <section class="panel">
+    <h2>Resultado da implementação</h2>
+    <form method="post">{% csrf_token %}<label class="form-label" for="implementation-notes">Resultado e revisão pós-implementação</label><textarea class="form-control mb-3" id="implementation-notes" name="notes" rows="3" required></textarea><div class="d-flex gap-2"><button class="btn btn-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}" data-confirm="Confirma a conclusão da mudança?">Concluída</button><button class="btn btn-outline-danger" formaction="{% url 'management:change-close' change.pk 'failed' %}" data-confirm="Confirma o registro de falha da mudança?">Falhou</button></div></form>
+  </section>
+{% elif change.implementation_notes %}<section class="panel"><h2>Revisão pós-implementação</h2><p class="preline">{{ change.implementation_notes }}</p></section>{% endif %}
 {% endblock %}

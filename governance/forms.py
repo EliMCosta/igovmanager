@@ -5,6 +5,7 @@ from uuid import UUID
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.urls import reverse
 
 from core.models import OrganizationUnit, RoleAssignment
 from governance.models import (
@@ -16,6 +17,7 @@ from governance.models import (
     ContractInstrument,
     ContractObligation,
     ContractPerformanceReview,
+    ExerciseOutcome,
     FinancialEntry,
     GovernanceBody,
     GovernanceDecision,
@@ -54,6 +56,9 @@ FIELD_LABELS = {
     "achieved_rpo_hours": "RPO alcançado (horas)",
     "achieved_rto_hours": "RTO alcançado (horas)",
     "action_due": "Prazo das ações",
+    "action_responsible": "Responsável pela conclusão",
+    "action_completion_notes": "Observação da conclusão",
+    "action_evidence_url": "Endereço da evidência",
     "action_plan": "Plano de melhoria",
     "activation_criteria": "Critérios de ativação",
     "active": "Ativo",
@@ -226,6 +231,9 @@ FIELD_DESCRIPTIONS = {
     "achieved_rpo_hours": "Informe a perda máxima de dados observada no exercício, em horas.",
     "achieved_rto_hours": "Informe o tempo necessário para restabelecer o serviço no exercício, em horas.",
     "action_due": "Informe a data-limite para concluir as ações corretivas ou de melhoria.",
+    "action_responsible": "Selecione a pessoa que executou ou validou a conclusão do plano de ação.",
+    "action_completion_notes": "Descreva o resultado alcançado e eventuais pendências remanescentes.",
+    "action_evidence_url": "Informe o endereço da evidência que comprova a conclusão do plano de ação.",
     "action_plan": "Descreva as medidas definidas para melhorar o desempenho do fornecedor.",
     "activation_criteria": "Descreva as condições que determinam quando o plano deve ser acionado.",
     "active": "Indique se o registro deve permanecer disponível para uso.",
@@ -432,6 +440,38 @@ class StyledModelForm(forms.ModelForm):
                     "first_name", "last_name", "username"
                 )
                 field.label_from_instance = lambda item: item.get_full_name() or item.username
+
+
+class ReviewerAssignmentForm(forms.Form):
+    reviewer = forms.ModelChoiceField(
+        label="Revisor responsável",
+        queryset=get_user_model().objects.none(),
+        empty_label="Selecione uma pessoa",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    def __init__(self, *args, reviewer_queryset, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["reviewer"].queryset = reviewer_queryset
+        self.fields["reviewer"].label_from_instance = lambda item: item.get_full_name() or item.username
+
+
+class WorkflowReasonForm(forms.Form):
+    reason = forms.CharField(
+        label="Justificativa",
+        min_length=3,
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 3,
+                "placeholder": "Registre o motivo para manter a trilha de auditoria.",
+            }
+        ),
+    )
+
+
+class WorkflowReassignForm(ReviewerAssignmentForm):
+    reason = WorkflowReasonForm.base_fields["reason"]
 
 
 class ServiceForm(StyledModelForm):
@@ -660,6 +700,12 @@ class ContractPerformanceReviewForm(StyledModelForm):
             "prepared_by",
             "deduction_amount",
             "state",
+            "reviewer",
+            "submitted_by",
+            "submitted_at",
+            "returned_by",
+            "returned_at",
+            "return_reason",
             "evidence_snapshot",
             "approved_by",
             "approved_at",
@@ -800,6 +846,56 @@ class NormativeRevisionForm(StyledModelForm):
             if release_id
             else SCFControl.objects.none()
         )
+        if self.is_bound:
+            field_name = self.add_prefix("controls")
+            if hasattr(self.data, "getlist"):
+                selected_values = self.data.getlist(field_name)
+            else:
+                selected_values = self.data.get(field_name, [])
+                if not isinstance(selected_values, (list, tuple)):
+                    selected_values = [selected_values]
+        elif self.instance.pk and not self.instance._state.adding:
+            selected_values = self.instance.controls.all()
+        else:
+            selected_values = self.initial.get("controls", [])
+        selected_ids = [str(getattr(item, "pk", item)) for item in selected_values]
+        selected_items = (
+            list(
+                SCFControl.objects.filter(
+                    pk__in=selected_ids,
+                    release_id=release_id,
+                    deprecated=False,
+                )
+                .select_related("domain")
+                .order_by("source_order", "code")
+            )
+            if release_id and selected_ids
+            else []
+        )
+        self.control_picker = {
+            "search_url": reverse("management:control-search"),
+            "selected_items": [
+                {
+                    "id": str(item.pk),
+                    "code": item.code,
+                    "title": item.title,
+                    "domain": item.domain.name,
+                }
+                for item in selected_items
+            ],
+            "release_field_id": self["catalog_release"].id_for_label,
+            "multiple": True,
+            "help": "Pesquise por código, título ou domínio para adicionar controles.",
+        }
+        self.fields["catalog_release"].widget.attrs.update(
+            {
+                "hx-get": reverse("management:control-search"),
+                "hx-target": "#control-picker-results",
+                "hx-trigger": "change",
+                "hx-include": "#control-picker-selected input",
+                "data-control-catalog": "true",
+            }
+        )
 
     def clean(self):
         data = super().clean()
@@ -818,6 +914,8 @@ class NormativeRevisionForm(StyledModelForm):
         controls = data.get("controls")
         if release and controls and controls.exclude(release=release).exists():
             self.add_error("controls", "Todos os controles devem pertencer ao catálogo selecionado.")
+        if not controls:
+            self.add_error("controls", "Selecione ao menos um controle SCF.")
         return data
 
 
@@ -847,7 +945,19 @@ class PerformanceIndicatorForm(StyledModelForm):
 class IndicatorMeasurementForm(StyledModelForm):
     class Meta:
         model = IndicatorMeasurement
-        exclude = ["indicator", "measured_by", "state", "approved_by", "approved_at"]
+        exclude = [
+            "indicator",
+            "measured_by",
+            "state",
+            "reviewer",
+            "submitted_by",
+            "submitted_at",
+            "returned_by",
+            "returned_at",
+            "return_reason",
+            "approved_by",
+            "approved_at",
+        ]
         widgets = {
             "period_start": forms.DateInput(attrs={"type": "date"}),
             "period_end": forms.DateInput(attrs={"type": "date"}),
@@ -864,6 +974,10 @@ class ChangeAssessmentForm(StyledModelForm):
             "impact_snapshot",
             "assessed_by",
             "assessed_at",
+            "decision_reviewer",
+            "returned_by",
+            "returned_at",
+            "return_reason",
             "decision_by",
             "decision_at",
             "decision_notes",
@@ -891,7 +1005,22 @@ class ContinuityPlanForm(StyledModelForm):
 
     class Meta:
         model = ContinuityPlan
-        exclude = ["unit", "status", "last_review", "approved_by", "approved_at"]
+        exclude = [
+            "unit",
+            "status",
+            "last_review",
+            "reviewer",
+            "submitted_by",
+            "submitted_at",
+            "returned_by",
+            "returned_at",
+            "return_reason",
+            "approved_by",
+            "approved_at",
+            "retired_by",
+            "retired_at",
+            "retire_reason",
+        ]
         widgets = {
             "activation_criteria": forms.Textarea(attrs={"rows": 3}),
             "recovery_procedure": forms.Textarea(attrs={"rows": 5}),
@@ -902,26 +1031,64 @@ class ContinuityPlanForm(StyledModelForm):
 
 
 class ContinuityExerciseForm(StyledModelForm):
+    class Meta:
+        model = ContinuityExercise
+        fields = ["exercise_type", "scheduled_for", "led_by"]
+        widgets = {
+            "scheduled_for": forms.DateInput(attrs={"type": "date"}),
+        }
+
+
+class ContinuityExerciseCompletionForm(StyledModelForm):
     field_labels = {"occurred_on": "Data de execução"}
     field_descriptions = {"occurred_on": "Informe a data em que o exercício foi efetivamente realizado."}
 
     class Meta:
         model = ContinuityExercise
-        exclude = ["plan"]
+        fields = [
+            "outcome",
+            "occurred_on",
+            "achieved_rto_hours",
+            "achieved_rpo_hours",
+            "findings",
+            "corrective_actions",
+            "action_due",
+        ]
         widgets = {
-            "scheduled_for": forms.DateInput(attrs={"type": "date"}),
             "occurred_on": forms.DateInput(attrs={"type": "date"}),
             "action_due": forms.DateInput(attrs={"type": "date"}),
-            "closed_at": forms.DateInput(attrs={"type": "date"}),
             "findings": forms.Textarea(attrs={"rows": 3}),
             "corrective_actions": forms.Textarea(attrs={"rows": 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["outcome"].choices = [
+            choice
+            for choice in ExerciseOutcome.choices
+            if choice[0] not in {ExerciseOutcome.PLANNED, ExerciseOutcome.CANCELLED}
+        ]
 
 
 class SupplierEvaluationForm(StyledModelForm):
     class Meta:
         model = SupplierEvaluation
-        exclude = ["state", "approved_by", "approved_at"]
+        exclude = [
+            "state",
+            "reviewer",
+            "submitted_by",
+            "submitted_at",
+            "returned_by",
+            "returned_at",
+            "return_reason",
+            "approved_by",
+            "approved_at",
+            "action_responsible",
+            "action_completed_by",
+            "action_completed_at",
+            "action_completion_notes",
+            "action_evidence_url",
+        ]
         widgets = {
             "period_start": forms.DateInput(attrs={"type": "date"}),
             "period_end": forms.DateInput(attrs={"type": "date"}),
@@ -929,6 +1096,29 @@ class SupplierEvaluationForm(StyledModelForm):
             "findings": forms.Textarea(attrs={"rows": 4}),
             "action_plan": forms.Textarea(attrs={"rows": 3}),
         }
+
+
+class SupplierActionCompletionForm(forms.Form):
+    action_responsible = forms.ModelChoiceField(
+        label="Responsável pela conclusão",
+        queryset=get_user_model().objects.none(),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    action_completion_notes = forms.CharField(
+        label="Observação da conclusão",
+        widget=forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
+    )
+    action_evidence_url = forms.URLField(
+        label="Endereço da evidência",
+        widget=forms.URLInput(attrs={"class": "form-control"}),
+    )
+
+    def __init__(self, *args, responsible_queryset, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["action_responsible"].queryset = responsible_queryset
+        self.fields["action_responsible"].label_from_instance = (
+            lambda item: item.get_full_name() or item.username
+        )
 
 
 class TopologyEdgeForm(StyledModelForm):
@@ -989,6 +1179,15 @@ class GLPIConnectionForm(StyledModelForm):
                 if not cleaned.get(field):
                     cleaned[field] = getattr(self.instance, field)
         return cleaned
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.secret_fields:
+            if self.instance and self.instance.pk and getattr(self.instance, field):
+                self.fields[field].widget.attrs["placeholder"] = (
+                    "Já configurado — deixe em branco para manter"
+                )
+        self.fields["version"].widget.attrs["data-glpi-version"] = ""
 
     class Meta:
         model = GLPIConnection

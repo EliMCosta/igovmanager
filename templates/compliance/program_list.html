@@ -1,1 +1,40 @@
-{% extends "management/base.html" %}{% block title %}Programas de conformidade{% endblock %}{% block content %}{% include "compliance/_nav.html" %}<div class="content-heading"><div><h1>Programas de conformidade</h1><p>Escopo institucional e de unidade, fixado a revisões imutáveis.</p></div>{% if can_manage %}<a class="btn btn-primary" href="{% url 'compliance:program-create' %}">Novo programa</a>{% endif %}</div><div class="panel table-responsive"><table class="table"><thead><tr><th>Código</th><th>Programa</th><th>Escopo</th><th>Baseline</th><th>Situação</th></tr></thead><tbody>{% for item in programs %}<tr><td>{{ item.code }}</td><td><a href="{% url 'compliance:program-detail' item.pk %}">{{ item.name }}</a></td><td>{{ item.unit|default:"Institucional" }}</td><td>{% if item.current_baseline %}r{{ item.current_baseline.revision }} · SCF {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="badge text-bg-warning">Adoção pendente</span>{% endif %}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="5">Nenhum programa visível.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}
+{% extends "management/base.html" %}
+{% block title %}Programas de conformidade{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div>
+    <h1>Programas de conformidade</h1>
+    <p>Escopo institucional e de unidade, fixado a revisões imutáveis.</p>
+  </div>
+  {% if can_manage %}<a class="btn btn-primary" href="{% url 'compliance:program-create' %}">Novo programa</a>{% endif %}
+</div>
+<div class="workflow-hint" role="note">
+  <strong>Para iniciar avaliações:</strong>
+  crie o programa, configure e ative uma revisão do baseline e então inicie uma campanha.
+</div>
+<div class="panel table-responsive">
+  <table class="table">
+    <thead><tr><th>Código</th><th>Programa</th><th>Escopo</th><th>Baseline</th><th>Situação</th><th>Ações</th></tr></thead>
+    <tbody>
+      {% for item in programs %}
+        <tr>
+          <td>{{ item.code }}</td>
+          <td><a href="{% url 'compliance:program-detail' item.pk %}">{{ item.name }}</a></td>
+          <td>{{ item.unit|default:"Institucional" }}</td>
+          <td>{% if item.current_baseline %}r{{ item.current_baseline.revision }} · SCF {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="badge text-bg-warning">Adoção pendente</span>{% endif %}</td>
+          <td>{{ item.get_status_display }}</td>
+          <td>
+            {% if item.user_can_manage %}
+              <div class="table-actions">
+                <a href="{% url 'compliance:baseline-create' item.pk %}">{% if item.current_baseline %}Nova revisão{% else %}Criar baseline{% endif %}</a>
+                {% if item.user_can_start_campaign %}<a href="{% url 'compliance:campaign-create' item.pk %}">Nova campanha</a>{% endif %}
+              </div>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="6">Nenhum programa visível.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
+{% endblock %}

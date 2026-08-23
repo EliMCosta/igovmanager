@@ -19,12 +19,14 @@ from governance.models import (
     ChangeStatus,
     ContinuityExercise,
     ContinuityPlan,
+    ContinuityPlanStatus,
     Contract,
     ContractAssignment,
     ContractInstrument,
     ContractObligation,
     ContractPerformanceReview,
     EvaluationState,
+    ExerciseOutcome,
     FinancialEntry,
     GovernanceBody,
     GovernanceDecision,
@@ -84,6 +86,8 @@ from governance.services.imports import create_import_upload
 from governance.services.normatives import (
     approve_revision,
     inspect_normative_pdf,
+    reassign_revision,
+    return_revision,
     revoke_revision,
     submit_revision,
 )
@@ -93,15 +97,37 @@ from governance.services.oversight import (
     approve_measurement,
     approve_supplier_evaluation,
     assess_change,
+    cancel_continuity_exercise,
+    complete_continuity_exercise,
+    complete_supplier_action,
     decide_change,
+    reassign_change,
+    reassign_continuity_plan,
+    reassign_contract_review,
+    reassign_measurement,
+    reassign_supplier_evaluation,
+    retire_continuity_plan,
+    return_change,
+    return_continuity_plan,
+    return_contract_review,
+    return_measurement,
+    return_supplier_evaluation,
+    submit_continuity_plan,
+    submit_contract_review,
+    submit_measurement,
+    submit_supplier_evaluation,
 )
 from governance.services.publication import (
     approve,
     prepare_draft,
+    publication_unit_id,
+    reassign_publication,
+    return_for_revision,
     scoped_publications,
     submit_for_review,
     withdraw,
 )
+from governance.services.review_support import reviewer_queryset
 from governance.services.topology import (
     dependency_matrix,
     graph_payload,
@@ -119,6 +145,53 @@ class RolePermission(permissions.BasePermission):
             return request.user.is_authenticated
         roles = getattr(view, "write_roles", self.write_roles)
         return has_role(request.user, Role.ADMIN, *roles)
+
+
+def _request_reviewer(request, *, roles, unit_id=None, exclude_user_ids=()):
+    reviewer_id = request.data.get("reviewer")
+    if not reviewer_id:
+        raise serializers.ValidationError({"reviewer": "Selecione um revisor responsável."})
+    reviewer = reviewer_queryset(
+        roles=roles,
+        unit_id=unit_id,
+        exclude_user_ids=exclude_user_ids,
+    ).filter(pk=reviewer_id).first()
+    if reviewer is None:
+        raise serializers.ValidationError({"reviewer": "O revisor não é elegível neste escopo."})
+    return reviewer
+
+
+def _request_reason(request, field="reason") -> str:
+    reason = str(request.data.get(field) or "").strip()
+    if not reason:
+        raise serializers.ValidationError({field: "Informe uma justificativa."})
+    return reason
+
+
+class ContinuityExerciseCompletionInputSerializer(serializers.Serializer):
+    outcome = serializers.ChoiceField(
+        choices=[
+            ExerciseOutcome.SUCCESS,
+            ExerciseOutcome.PARTIAL,
+            ExerciseOutcome.FAILED,
+        ]
+    )
+    occurred_on = serializers.DateField()
+    achieved_rto_hours = serializers.DecimalField(
+        max_digits=8, decimal_places=2, required=False, allow_null=True
+    )
+    achieved_rpo_hours = serializers.DecimalField(
+        max_digits=8, decimal_places=2, required=False, allow_null=True
+    )
+    findings = serializers.CharField(required=False, allow_blank=True)
+    corrective_actions = serializers.CharField(required=False, allow_blank=True)
+    action_due = serializers.DateField(required=False, allow_null=True)
+
+
+class SupplierActionCompletionInputSerializer(serializers.Serializer):
+    responsible = serializers.IntegerField(min_value=1)
+    notes = serializers.CharField(trim_whitespace=True)
+    evidence_url = serializers.URLField()
 
 
 class ScopedModelViewSet(viewsets.ModelViewSet):
@@ -273,7 +346,7 @@ class ContractObligationViewSet(ContractChildViewSet):
 
 class ContractPerformanceReviewViewSet(ContractChildViewSet):
     queryset = ContractPerformanceReview.objects.select_related(
-        "contract", "prepared_by", "approved_by"
+        "contract", "prepared_by", "reviewer", "approved_by"
     ).prefetch_related("measurements")
     serializer_class = ContractPerformanceReviewSerializer
     write_roles = (
@@ -287,14 +360,43 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
         serializer.save(prepared_by=self.request.user)
 
     def perform_update(self, serializer):
-        if serializer.instance.state == MeasurementState.APPROVED:
-            raise PermissionDenied("Fiscalizações aprovadas são imutáveis.")
+        if serializer.instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+            raise PermissionDenied("Somente fiscalizações editáveis podem ser alteradas.")
+        if serializer.instance.prepared_by_id != self.request.user.pk:
+            raise PermissionDenied("Somente quem preparou a fiscalização pode alterá-la.")
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
-        if instance.state == MeasurementState.APPROVED:
-            raise PermissionDenied("Fiscalizações aprovadas são imutáveis.")
+        if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+            raise PermissionDenied("Somente fiscalizações editáveis podem ser excluídas.")
+        if instance.prepared_by_id != self.request.user.pk:
+            raise PermissionDenied("Somente quem preparou a fiscalização pode excluí-la.")
         instance.delete()
+
+    @decorators.action(detail=True, methods=["post"])
+    def submit(self, request, pk=None):
+        review = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=self.write_roles,
+            unit_id=review.contract.unit_id,
+            exclude_user_ids={review.prepared_by_id},
+        )
+        try:
+            review = submit_contract_review(review, request.user, reviewer)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(review).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
+        try:
+            review = return_contract_review(
+                self.get_object(), request.user, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(review).data)
 
     @decorators.action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
@@ -303,6 +405,23 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
             review = approve_contract_review(review, request.user)
         except DjangoValidationError as exc:
             return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+        return response.Response(self.get_serializer(review).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def reassign(self, request, pk=None):
+        review = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=self.write_roles,
+            unit_id=review.contract.unit_id,
+            exclude_user_ids={review.prepared_by_id},
+        )
+        try:
+            review = reassign_contract_review(
+                review, request.user, reviewer, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(review).data)
 
 
@@ -403,6 +522,8 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
         "approval_body",
         "created_by",
         "submitted_by",
+        "reviewer",
+        "returned_by",
         "approved_by",
     ).prefetch_related("controls")
     serializer_class = NormativeRevisionSerializer
@@ -437,8 +558,14 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
         self._ensure_manageable(instrument)
         with transaction.atomic():
             instrument = NormativeInstrument.objects.select_for_update().get(pk=instrument.pk)
-            if instrument.revisions.filter(state=NormativeRevisionState.DRAFT).exists():
-                raise serializers.ValidationError("O normativo já possui uma revisão em rascunho.")
+            if instrument.revisions.filter(
+                state__in=[
+                    NormativeRevisionState.DRAFT,
+                    NormativeRevisionState.REVIEW,
+                    NormativeRevisionState.RETURNED,
+                ]
+            ).exists():
+                raise serializers.ValidationError("O normativo já possui uma revisão em andamento.")
             revision = NormativeRevision(
                 instrument=instrument,
                 revision=(
@@ -492,8 +619,11 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
             )
             serializer.instance = revision
             self._ensure_manageable(revision.instrument)
-            if revision.state != NormativeRevisionState.DRAFT:
-                raise serializers.ValidationError("Somente rascunhos podem ser alterados.")
+            if revision.state not in {
+                NormativeRevisionState.DRAFT,
+                NormativeRevisionState.RETURNED,
+            }:
+                raise serializers.ValidationError("Somente revisões editáveis podem ser alteradas.")
             data = dict(serializer.validated_data)
             instrument = data.pop("instrument", revision.instrument)
             if instrument.pk != revision.instrument_id:
@@ -561,8 +691,11 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
                 .get(pk=instance.pk)
             )
             self._ensure_manageable(revision.instrument)
-            if revision.state != NormativeRevisionState.DRAFT:
-                raise serializers.ValidationError("Somente rascunhos podem ser excluídos.")
+            if revision.state not in {
+                NormativeRevisionState.DRAFT,
+                NormativeRevisionState.RETURNED,
+            }:
+                raise serializers.ValidationError("Somente revisões editáveis podem ser excluídas.")
             file_name = revision.file.name if revision.file else ""
             storage = revision.file.storage if file_name else None
             revision.delete()
@@ -570,25 +703,63 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
                 transaction.on_commit(lambda: storage.delete(file_name))
 
     @decorators.action(detail=True, methods=["post"])
-    def submeter(self, request, pk=None):
+    def submit(self, request, pk=None):
+        revision = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=(Role.GOVERNANCE_MANAGER,),
+            unit_id=revision.instrument.unit_id,
+            exclude_user_ids={request.user.pk, revision.created_by_id},
+        )
         try:
-            item = submit_revision(self.get_object(), request.user)
+            item = submit_revision(revision, request.user, reviewer)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"])
-    def aprovar(self, request, pk=None):
+    def approve(self, request, pk=None):
         try:
             item = approve_revision(self.get_object(), request.user)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"])
-    def revogar(self, request, pk=None):
+    @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
         try:
-            item = revoke_revision(self.get_object(), request.user)
+            item = return_revision(
+                self.get_object(), request.user, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def reassign(self, request, pk=None):
+        revision = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=(Role.GOVERNANCE_MANAGER,),
+            unit_id=revision.instrument.unit_id,
+            exclude_user_ids={revision.created_by_id, revision.submitted_by_id},
+        )
+        try:
+            item = reassign_revision(
+                revision, request.user, reviewer, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def revoke(self, request, pk=None):
+        try:
+            item = revoke_revision(
+                self.get_object(),
+                request.user,
+                reason=_request_reason(request),
+            )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(item).data)
@@ -664,7 +835,9 @@ class PerformanceIndicatorViewSet(ScopedModelViewSet):
 
 
 class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
-    queryset = IndicatorMeasurement.objects.select_related("indicator", "measured_by", "approved_by")
+    queryset = IndicatorMeasurement.objects.select_related(
+        "indicator", "measured_by", "reviewer", "approved_by"
+    )
     serializer_class = IndicatorMeasurementSerializer
     permission_classes = [RolePermission]
     write_roles = PerformanceIndicatorViewSet.write_roles
@@ -689,15 +862,44 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         serializer.save(measured_by=self.request.user)
 
     def perform_update(self, serializer):
-        if serializer.instance.state == MeasurementState.APPROVED:
-            raise PermissionDenied("Medições aprovadas são imutáveis.")
+        if serializer.instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+            raise PermissionDenied("Somente medições editáveis podem ser alteradas.")
+        if serializer.instance.measured_by_id != self.request.user.pk:
+            raise PermissionDenied("Somente quem registrou a medição pode alterá-la.")
         self._check_indicator(serializer)
         serializer.save()
 
     def perform_destroy(self, instance):
-        if instance.state == MeasurementState.APPROVED:
-            raise PermissionDenied("Medições aprovadas são imutáveis.")
+        if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+            raise PermissionDenied("Somente medições editáveis podem ser excluídas.")
+        if instance.measured_by_id != self.request.user.pk:
+            raise PermissionDenied("Somente quem registrou a medição pode excluí-la.")
         instance.delete()
+
+    @decorators.action(detail=True, methods=["post"])
+    def submit(self, request, pk=None):
+        measurement = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=self.write_roles,
+            unit_id=measurement.indicator.unit_id,
+            exclude_user_ids={measurement.measured_by_id},
+        )
+        try:
+            measurement = submit_measurement(measurement, request.user, reviewer)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(measurement).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
+        try:
+            measurement = return_measurement(
+                self.get_object(), request.user, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(measurement).data)
 
     @decorators.action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
@@ -708,10 +910,33 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
             return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
         return response.Response(self.get_serializer(measurement).data)
 
+    @decorators.action(detail=True, methods=["post"])
+    def reassign(self, request, pk=None):
+        measurement = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=self.write_roles,
+            unit_id=measurement.indicator.unit_id,
+            exclude_user_ids={measurement.measured_by_id},
+        )
+        try:
+            measurement = reassign_measurement(
+                measurement, request.user, reviewer, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(measurement).data)
+
 
 class ChangeAssessmentViewSet(ScopedModelViewSet):
     queryset = ChangeAssessment.objects.select_related(
-        "unit", "owner", "requester", "change_type", "assessed_by", "decision_by"
+        "unit",
+        "owner",
+        "requester",
+        "change_type",
+        "assessed_by",
+        "decision_reviewer",
+        "decision_by",
     ).prefetch_related("target_nodes")
     serializer_class = ChangeAssessmentSerializer
     write_roles = (Role.GOVERNANCE_MANAGER, Role.SERVICE_ARCHITECT)
@@ -729,55 +954,136 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
         super().perform_create(serializer)
 
     def perform_update(self, serializer):
-        if serializer.instance.status != ChangeStatus.DRAFT:
+        if serializer.instance.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
             raise PermissionDenied("A mudança avaliada não pode ter seu escopo alterado.")
         self._check_targets(serializer)
         super().perform_update(serializer)
 
     @decorators.action(detail=True, methods=["post"])
-    def assess(self, request, pk=None):
+    def submit(self, request, pk=None):
         change = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=(Role.GOVERNANCE_MANAGER,),
+            unit_id=change.unit_id,
+            exclude_user_ids={request.user.pk, change.requester_id, change.owner_id},
+        )
         try:
-            change = assess_change(change, request.user)
+            change = assess_change(change, request.user, reviewer)
         except DjangoValidationError as exc:
             return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
         return response.Response(self.get_serializer(change).data)
 
-    @decorators.action(detail=True, methods=["post"])
-    def decide(self, request, pk=None):
+    @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
+        try:
+            change = return_change(
+                self.get_object(), request.user, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(change).data)
+
+    def _decide(self, request, *, approve: bool):
         change = self.get_object()
         if not has_role(request.user, Role.ADMIN, Role.GOVERNANCE_MANAGER, unit_id=str(change.unit_id)):
             raise PermissionDenied("A decisão exige o papel de gestor de governança.")
-        choice = request.data.get("decision")
-        if choice not in {"approve", "reject"}:
-            return response.Response(
-                {"detail": "Informe decision como approve ou reject."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
         try:
             change = decide_change(
                 change,
                 request.user,
-                approve=choice == "approve",
+                approve=approve,
                 notes=str(request.data.get("notes") or ""),
             )
         except DjangoValidationError as exc:
             return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
         return response.Response(self.get_serializer(change).data)
 
+    @decorators.action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        return self._decide(request, approve=True)
+
+    @decorators.action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        return self._decide(request, approve=False)
+
+    @decorators.action(detail=True, methods=["post"])
+    def reassign(self, request, pk=None):
+        change = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=(Role.GOVERNANCE_MANAGER,),
+            unit_id=change.unit_id,
+            exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
+        )
+        try:
+            change = reassign_change(
+                change, request.user, reviewer, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(change).data)
+
 
 class ContinuityPlanViewSet(ScopedModelViewSet):
     queryset = ContinuityPlan.objects.select_related(
-        "unit", "service", "process", "owner", "strategy", "approved_by"
+        "unit", "service", "process", "owner", "strategy", "reviewer", "approved_by"
     )
     serializer_class = ContinuityPlanSerializer
     write_roles = (Role.GOVERNANCE_MANAGER, Role.SERVICE_ARCHITECT)
 
     def perform_update(self, serializer):
+        if serializer.instance.status not in {
+            ContinuityPlanStatus.DRAFT,
+            ContinuityPlanStatus.RETURNED,
+            ContinuityPlanStatus.REVIEW_REQUIRED,
+            ContinuityPlanStatus.APPROVED,
+        }:
+            raise PermissionDenied("O plano não está disponível para alteração.")
         if serializer.instance.status == "APPROVED" and serializer.validated_data:
             serializer.save(status="REVIEW_REQUIRED", approved_by=None, approved_at=None)
             return
         super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        raise PermissionDenied("Retire o plano para preservar seu histórico.")
+
+    @decorators.action(detail=True, methods=["post"])
+    def submit(self, request, pk=None):
+        plan = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=(Role.GOVERNANCE_MANAGER,),
+            unit_id=plan.unit_id,
+            exclude_user_ids={request.user.pk, plan.owner_id},
+        )
+        try:
+            plan = submit_continuity_plan(plan, request.user, reviewer)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(plan).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def retire(self, request, pk=None):
+        try:
+            plan = retire_continuity_plan(
+                self.get_object(),
+                request.user,
+                reason=_request_reason(request),
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(plan).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
+        try:
+            plan = return_continuity_plan(
+                self.get_object(), request.user, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(plan).data)
 
     @decorators.action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
@@ -788,6 +1094,23 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
             plan = approve_continuity_plan(plan, request.user)
         except DjangoValidationError as exc:
             return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+        return response.Response(self.get_serializer(plan).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def reassign(self, request, pk=None):
+        plan = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=(Role.GOVERNANCE_MANAGER,),
+            unit_id=plan.unit_id,
+            exclude_user_ids={plan.owner_id, plan.submitted_by_id},
+        )
+        try:
+            plan = reassign_continuity_plan(
+                plan, request.user, reviewer, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(plan).data)
 
 
@@ -811,18 +1134,59 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
             self.request.user, Role.ADMIN, *self.write_roles, unit_id=str(plan.unit_id)
         ):
             raise PermissionDenied("O plano está fora do seu escopo.")
+        if plan.status == ContinuityPlanStatus.RETIRED:
+            raise PermissionDenied("Planos retirados não recebem exercícios.")
+        if (
+            serializer.instance is not None
+            and "plan" in serializer.validated_data
+            and serializer.instance.plan_id != plan.pk
+        ):
+            raise PermissionDenied("Um exercício não pode ser movido para outro plano.")
 
     def perform_create(self, serializer):
         self._check_plan(serializer)
         serializer.save()
 
     def perform_update(self, serializer):
+        if serializer.instance.outcome != ExerciseOutcome.PLANNED:
+            raise PermissionDenied("Somente exercícios planejados podem ser alterados.")
         self._check_plan(serializer)
         serializer.save()
 
+    def perform_destroy(self, instance):
+        raise PermissionDenied("Conclua ou cancele o exercício para preservar seu histórico.")
+
+    @decorators.action(detail=True, methods=["post"])
+    def complete(self, request, pk=None):
+        input_serializer = ContinuityExerciseCompletionInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        try:
+            exercise = complete_continuity_exercise(
+                self.get_object(),
+                request.user,
+                **input_serializer.validated_data,
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(exercise).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        try:
+            exercise = cancel_continuity_exercise(
+                self.get_object(),
+                request.user,
+                reason=_request_reason(request),
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(exercise).data)
+
 
 class SupplierEvaluationViewSet(ScopedModelViewSet):
-    queryset = SupplierEvaluation.objects.select_related("unit", "supplier", "evaluator", "approved_by")
+    queryset = SupplierEvaluation.objects.select_related(
+        "unit", "supplier", "evaluator", "reviewer", "approved_by"
+    )
     serializer_class = SupplierEvaluationSerializer
     write_roles = (Role.GOVERNANCE_MANAGER, Role.CONTRACT_MANAGER)
 
@@ -836,10 +1200,52 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
         super().perform_create(serializer)
 
     def perform_update(self, serializer):
-        if serializer.instance.state == EvaluationState.APPROVED:
-            raise PermissionDenied("Avaliações aprovadas são imutáveis.")
+        if serializer.instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
+            raise PermissionDenied("Somente avaliações editáveis podem ser alteradas.")
+        if serializer.instance.evaluator_id != self.request.user.pk and not has_role(
+            self.request.user,
+            Role.ADMIN,
+            unit_id=str(serializer.instance.unit_id),
+        ):
+            raise PermissionDenied("Somente o avaliador responsável pode alterar a avaliação.")
         self._check_supplier(serializer)
         super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        if instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
+            raise PermissionDenied("Somente avaliações editáveis podem ser excluídas.")
+        if instance.evaluator_id != self.request.user.pk and not has_role(
+            self.request.user,
+            Role.ADMIN,
+            unit_id=str(instance.unit_id),
+        ):
+            raise PermissionDenied("Somente o avaliador responsável pode excluir a avaliação.")
+        instance.delete()
+
+    @decorators.action(detail=True, methods=["post"])
+    def submit(self, request, pk=None):
+        evaluation = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=self.write_roles,
+            unit_id=evaluation.unit_id,
+            exclude_user_ids={evaluation.evaluator_id},
+        )
+        try:
+            evaluation = submit_supplier_evaluation(evaluation, request.user, reviewer)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(evaluation).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
+        try:
+            evaluation = return_supplier_evaluation(
+                self.get_object(), request.user, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(evaluation).data)
 
     @decorators.action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
@@ -848,6 +1254,48 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
             evaluation = approve_supplier_evaluation(evaluation, request.user)
         except DjangoValidationError as exc:
             return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+        return response.Response(self.get_serializer(evaluation).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def reassign(self, request, pk=None):
+        evaluation = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=self.write_roles,
+            unit_id=evaluation.unit_id,
+            exclude_user_ids={evaluation.evaluator_id},
+        )
+        try:
+            evaluation = reassign_supplier_evaluation(
+                evaluation, request.user, reviewer, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(evaluation).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def complete(self, request, pk=None):
+        input_serializer = SupplierActionCompletionInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        evaluation = self.get_object()
+        responsible = reviewer_queryset(
+            roles=self.write_roles,
+            unit_id=evaluation.unit_id,
+        ).filter(pk=input_serializer.validated_data["responsible"]).first()
+        if responsible is None:
+            raise serializers.ValidationError(
+                {"responsible": "O responsável não é elegível neste escopo."}
+            )
+        try:
+            evaluation = complete_supplier_action(
+                evaluation,
+                request.user,
+                responsible=responsible,
+                notes=input_serializer.validated_data["notes"],
+                evidence_url=input_serializer.validated_data["evidence_url"],
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(evaluation).data)
 
 
@@ -1033,7 +1481,7 @@ class TopologyEdgeViewSet(viewsets.ModelViewSet):
 
 class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Publication.objects.select_related(
-        "created_by", "updated_by", "submitted_by"
+        "created_by", "updated_by", "submitted_by", "reviewer", "returned_by"
     ).prefetch_related("snapshots")
     serializer_class = PublicationSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -1041,7 +1489,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return (
             scoped_publications(self.request.user)
-            .select_related("created_by", "updated_by", "submitted_by")
+            .select_related("created_by", "updated_by", "submitted_by", "reviewer", "returned_by")
             .prefetch_related("snapshots")
         )
 
@@ -1056,6 +1504,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
             "CONTRACT": Contract,
             "PAGE": InstitutionalPage,
             "NORMATIVE": NormativeInstrument,
+            "INDICATOR": PerformanceIndicator,
         }
         model = models.get(resource_type)
         if not model:
@@ -1070,10 +1519,27 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
+        publication = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=(Role.PUBLISHER,),
+            unit_id=publication_unit_id(publication),
+            exclude_user_ids={request.user.pk},
+        )
         try:
-            publication = submit_for_review(self.get_object(), request.user)
+            publication = submit_for_review(publication, request.user, reviewer)
         except DjangoValidationError as exc:
             return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+        return response.Response(self.get_serializer(publication).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
+        try:
+            publication = return_for_revision(
+                self.get_object(), request.user, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(publication).data)
 
     @decorators.action(detail=True, methods=["post"])
@@ -1087,9 +1553,30 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def withdraw(self, request, pk=None):
         try:
-            publication = withdraw(self.get_object(), request.user)
+            publication = withdraw(
+                self.get_object(),
+                request.user,
+                reason=_request_reason(request),
+            )
         except DjangoValidationError as exc:
             return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+        return response.Response(self.get_serializer(publication).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def reassign(self, request, pk=None):
+        publication = self.get_object()
+        reviewer = _request_reviewer(
+            request,
+            roles=(Role.PUBLISHER,),
+            unit_id=publication_unit_id(publication),
+            exclude_user_ids={publication.submitted_by_id},
+        )
+        try:
+            publication = reassign_publication(
+                publication, request.user, reviewer, reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(publication).data)
 
 

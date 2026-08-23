@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 from django.urls import reverse
@@ -22,12 +23,19 @@ from compliance.models import (
 from core.models import Notification, Role, RoleAssignment
 from governance.models import (
     GovernanceObjective,
+    IndicatorDirection,
+    IndicatorMeasurement,
+    IndicatorPeriodicity,
     ITProcess,
     Lifecycle,
     ObjectiveStatus,
+    PerformanceIndicator,
     ReferenceValue,
     ReferenceValueKind,
+    Service,
+    ServiceType,
 )
+from governance.services.oversight import return_measurement, submit_measurement
 
 
 def _objective(*, code, unit, owner, due_date, status=ObjectiveStatus.AT_RISK):
@@ -186,6 +194,83 @@ def test_reading_notification_does_not_change_personal_tasks(client, unit, user_
 
     after = client.get(reverse("management:task-list"))
     assert after.context["page"].paginator.count == 1
+
+
+@pytest.mark.django_db
+def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notifications(
+    client, unit, user_factory
+):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Serviço acompanhado pela caixa de entrada",
+        service_type=ServiceType.BUSINESS,
+        description="Serviço",
+        unit=unit,
+    )
+    indicator = PerformanceIndicator.objects.create(
+        code="INBOX-KPI",
+        name="Indicador da caixa de entrada",
+        description="Indicador",
+        unit=unit,
+        owner=author,
+        service=service,
+        unit_of_measure=ReferenceValue.objects.get(
+            kind=ReferenceValueKind.INDICATOR_UNIT,
+            code="PERCENT",
+        ),
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("95"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Apuração manual.",
+    )
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("96"),
+        measured_by=author,
+    )
+
+    client.force_login(author)
+    draft = client.get(
+        reverse("management:task-list"),
+        {"domain": "indicadores", "group": "execute"},
+    )
+    assert [item["state"] for item in draft.context["page"]] == ["Completar e enviar"]
+
+    submit_measurement(measurement, author, reviewer)
+    Notification.objects.all().delete()
+    following = client.get(
+        reverse("management:task-list"),
+        {"domain": "indicadores", "group": "follow"},
+    )
+    assert following.context["page"].paginator.count == 1
+    assert following.context["page"][0]["state"] == f"Aguardando {reviewer}"
+    assert next(
+        item for item in following.context["task_groups"] if item["key"] == "follow"
+    )["count"] == 1
+
+    client.force_login(reviewer)
+    review = client.get(
+        reverse("management:task-list"),
+        {"domain": "indicadores", "group": "review"},
+    )
+    assert review.context["page"].paginator.count == 1
+    assert review.context["page"][0]["state"] == "Revisar e decidir"
+
+    return_measurement(measurement, reviewer, reason="Documentar a fonte do indicador.")
+    reviewer_after_return = client.get(
+        reverse("management:task-list"),
+        {"domain": "indicadores", "group": "review"},
+    )
+    assert reviewer_after_return.context["page"].paginator.count == 0
+    client.force_login(author)
+    returned = client.get(
+        reverse("management:task-list"),
+        {"domain": "indicadores", "group": "execute"},
+    )
+    assert returned.context["page"][0]["state"] == "Corrigir e reenviar"
 
 
 @pytest.mark.django_db

@@ -329,22 +329,35 @@ def set_process_services(
         )
 
 
-def dependency_matrix(visible_nodes: QuerySet | None = None, *, limit: int = 50) -> dict:
+def dependency_matrix(
+    visible_nodes: QuerySet | None = None,
+    *,
+    consumer_query: str = "",
+    dependency_query: str = "",
+    dependency_kind: str = "",
+    limit: int = 50,
+) -> dict:
     """Build a bounded, accessible service-by-dependency traceability matrix."""
     nodes_queryset = visible_nodes if visible_nodes is not None else TopologyNode.objects.all()
-    services = list(nodes_queryset.filter(kind=NodeKind.BUSINESS_SERVICE).order_by("label")[:limit])
-    processes = list(nodes_queryset.filter(kind=NodeKind.IT_PROCESS).order_by("label")[:limit])
+    consumers = nodes_queryset
+    if consumer_query:
+        consumers = consumers.filter(label__icontains=consumer_query)
+    services = list(consumers.filter(kind=NodeKind.BUSINESS_SERVICE).order_by("label")[:limit])
+    processes = list(consumers.filter(kind=NodeKind.IT_PROCESS).order_by("label")[:limit])
     service_ids = [item.pk for item in services]
     process_ids = [item.pk for item in processes]
     dependency_ids = TopologyReachability.objects.filter(
         ancestor_id__in=[*service_ids, *process_ids],
         descendant__kind__in=[NodeKind.CI, NodeKind.CONTRACT],
     ).values("descendant_id")
-    dependencies = list(
-        nodes_queryset.filter(id__in=dependency_ids)
-        .filter(kind__in=[NodeKind.CI, NodeKind.CONTRACT])
-        .order_by("kind", "label")[:limit]
+    dependencies_queryset = nodes_queryset.filter(id__in=dependency_ids).filter(
+        kind__in=[NodeKind.CI, NodeKind.CONTRACT]
     )
+    if dependency_query:
+        dependencies_queryset = dependencies_queryset.filter(label__icontains=dependency_query)
+    if dependency_kind in {NodeKind.CI, NodeKind.CONTRACT}:
+        dependencies_queryset = dependencies_queryset.filter(kind=dependency_kind)
+    dependencies = list(dependencies_queryset.order_by("kind", "label")[:limit])
     pairs = set(
         TopologyReachability.objects.filter(
             ancestor_id__in=[*service_ids, *process_ids],

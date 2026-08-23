@@ -8,11 +8,28 @@ from django.core.exceptions import ValidationError
 
 
 class TotpAuthenticationForm(AuthenticationForm):
-    totp = forms.CharField(
-        label="Código TOTP",
+    totp = forms.RegexField(
+        regex=r"^\d{6}$",
+        label="Código TOTP — conta local de contingência",
+        help_text=(
+            "Informe os 6 dígitos do autenticador somente para a conta administrativa local; "
+            "deixe em branco no acesso institucional."
+        ),
         required=False,
-        max_length=8,
-        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}),
+        min_length=6,
+        max_length=6,
+        error_messages={
+            "invalid": "Informe exatamente os 6 dígitos do autenticador.",
+            "min_length": "Informe exatamente os 6 dígitos do autenticador.",
+            "max_length": "Informe exatamente os 6 dígitos do autenticador.",
+        },
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "one-time-code",
+                "inputmode": "numeric",
+                "pattern": "[0-9]{6}",
+            }
+        ),
     )
 
     def __init__(self, *args, **kwargs):

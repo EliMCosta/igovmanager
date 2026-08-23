@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.jobs import job_handler
-from integrations.glpi import client_for
+from integrations.glpi import client_for, close_client
 from integrations.models import (
     ExternalMapping,
     GLPIConnection,
@@ -20,12 +20,6 @@ from integrations.sync import (
     sync_external_item,
     webhook_entity,
 )
-
-
-def _close(client) -> None:
-    close = getattr(client, "close", None)
-    if close:
-        close()
 
 
 @job_handler("glpi.sync_connection")
@@ -68,7 +62,7 @@ def sync_connection(payload: dict) -> dict:
         connection.save(update_fields=["last_error", "updated_at"])
         raise
     finally:
-        _close(client)
+        close_client(client)
     return {"processed": processed, "pushed": pushed}
 
 
@@ -106,7 +100,7 @@ def process_webhook(payload: dict) -> dict:
         event.save(update_fields=["state", "error", "processed_at"])
         raise
     finally:
-        _close(client)
+        close_client(client)
     with transaction.atomic():
         event.state = WebhookState.PROCESSED
         event.processed_at = timezone.now()
@@ -124,5 +118,5 @@ def reconcile_mapping_job(payload: dict) -> dict:
     except ValidationError:
         raise
     finally:
-        _close(client)
+        close_client(client)
     return {"mapping_id": str(mapping.pk), "state": mapping.state}

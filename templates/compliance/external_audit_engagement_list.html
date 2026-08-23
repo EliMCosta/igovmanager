@@ -1,10 +1,12 @@
 {% extends "management/base.html" %}
 {% block title %}Auditorias externas{% endblock %}
 {% block content %}
-{% include "compliance/_nav.html" %}
+
 <div class="content-heading">
   <div><h1>Auditorias externas</h1><p>Campanhas de auditoria independente, suas diligências prévias e os relatórios posteriormente recebidos.</p></div>
+  {% include "compliance/_creation_menu.html" with label="Nova auditoria externa" prompt="Escolha o programa auditado." options=creation_options only %}
 </div>
+<div class="workflow-hint" role="note"><strong>Próximos passos:</strong> abra a auditoria criada para registrar diligências e, posteriormente, os relatórios recebidos.</div>
 <div class="panel table-responsive">
   <table class="table">
     <thead><tr><th>Referência</th><th>Empresa</th><th>Programa</th><th>Início</th><th>Diligências</th><th>Relatórios</th><th>Situação</th></tr></thead>
@@ -19,4 +21,5 @@
     </tbody>
   </table>
 </div>
+{% include "management/_pagination.html" %}
 {% endblock %}

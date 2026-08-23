@@ -14,7 +14,7 @@
   <form action="{{ app_path }}" method="post" id="login-form">{% csrf_token %}
     <div class="form-row">{{ form.username.errors }}{{ form.username.label_tag }} {{ form.username }}</div>
     <div class="form-row">{{ form.password.errors }}{{ form.password.label_tag }} {{ form.password }}</div>
-    <div class="form-row">{{ form.totp.errors }}{{ form.totp.label_tag }} {{ form.totp }}</div>
+    <div class="form-row">{{ form.totp.errors }}{{ form.totp.label_tag }} {{ form.totp }}{% if form.totp.help_text %}<div class="help">{{ form.totp.help_text }}</div>{% endif %}</div>
     <input type="hidden" name="next" value="{{ next }}">
     <div class="submit-row"><input type="submit" value="{% translate 'Log in' %}"></div>
   </form>

@@ -1,7 +1,7 @@
 {% extends "management/base.html" %}
 {% block title %}{{ finding.title }}{% endblock %}
 {% block content %}
-{% include "compliance/_nav.html" %}
+
 <div class="content-heading">
   <div>
     <span class="eyebrow">{{ finding.source_label }}</span>
@@ -14,10 +14,12 @@
   </div>
 </div>
 
+<section class="panel workflow-next-action mb-3" aria-labelledby="finding-next-action"><div><span class="eyebrow">Próxima ação</span><h2 class="h5" id="finding-next-action">{{ next_action.action }}</h2><p class="mb-0">Próximo responsável: <strong>{{ next_action.responsible }}</strong></p></div><ol class="workflow-stepper" aria-label="Etapas do tratamento">{% for label in workflow_steps %}<li{% if forloop.counter == next_action.step %} class="is-current" aria-current="step"{% elif forloop.counter < next_action.step %} class="is-complete"{% endif %}><span>{{ forloop.counter }}</span>{{ label }}</li>{% endfor %}</ol></section>
+
 <div class="row g-3">
   <div class="col-xl-7">
     <section class="panel mb-3">
-      <h2 class="h5">Tratamento do achado</h2>
+      <h2 class="h5">1. Contexto e decisão do tratamento</h2>
       <dl>
         <dt>Situação das providências</dt><dd>{{ finding.get_status_display }}</dd>
         <dt>Severidade</dt><dd>{{ finding.get_severity_display }}</dd>
@@ -36,7 +38,7 @@
     </section>
 
     <section class="panel mb-3">
-      <div class="panel-heading"><h2 class="h5">Providências</h2>{% if can_add_action %}<a href="{% url 'compliance:finding-action-create' finding.pk %}">Adicionar</a>{% endif %}</div>
+      <div class="panel-heading"><h2 class="h5">2. Providências e evidências</h2>{% if can_add_action %}<a href="{% url 'compliance:finding-action-create' finding.pk %}">Adicionar</a>{% endif %}</div>
       {% for action in finding.actions.all %}
       <article class="border rounded p-3 mb-3">
         <div class="d-flex justify-content-between gap-2"><strong>{{ action.title }}</strong><span>{{ action.get_status_display }}</span></div>
@@ -51,7 +53,7 @@
       {% empty %}<p>Nenhuma providência cadastrada.</p>{% endfor %}
     </section>
 
-    {% if finding.external_report %}<section class="panel"><h2 class="h5">Resposta à auditoria</h2><p>O envio da resposta e a conclusão das providências são controlados separadamente.</p>
+    {% if finding.external_report %}<section class="panel"><h2 class="h5">3. Resposta e encerramento externo</h2><p>O envio da resposta e a conclusão das providências são controlados separadamente.</p>
       {% if can_submit_response %}<form method="post" action="{% url 'compliance:finding-response-submit' finding.pk %}">{% csrf_token %}{{ response_form.as_p }}<button class="btn btn-primary">Submeter nova versão</button></form><hr>{% endif %}
       {% for response in finding.responses.all %}<article class="border rounded p-3 mb-3"><div class="d-flex justify-content-between"><strong>Versão {{ response.revision }}</strong><span>{{ response.get_status_display }}</span></div><p class="mt-2">{{ response.response_text }}</p><p class="small">Preparada por {{ response.prepared_by }} em {{ response.created_at|date:"d/m/Y H:i" }}</p>{% if response.review_notes %}<p><strong>Revisão:</strong> {{ response.review_notes }}</p>{% endif %}{% if response.status == 'SUBMITTED' and can_review and finding.status != 'ENCERRADO' %}<form method="post" action="{% url 'compliance:finding-response-review' response.pk 'aprovar' %}">{% csrf_token %}{{ response_review_form.as_p }}<button class="btn btn-sm btn-success">Aprovar resposta</button></form><form class="mt-2" method="post" action="{% url 'compliance:finding-response-review' response.pk 'devolver' %}">{% csrf_token %}<textarea class="form-control mb-2" name="notes" required placeholder="Motivo da devolução"></textarea><button class="btn btn-sm btn-outline-danger">Devolver</button></form>{% elif response.status == 'APPROVED' and can_review and finding.status != 'ENCERRADO' %}<form method="post" action="{% url 'compliance:finding-response-send' response.pk %}">{% csrf_token %}{{ response_send_form.as_p }}<button class="btn btn-sm btn-success">Registrar envio</button></form>{% elif response.status == 'SENT' %}<p><strong>Enviada em:</strong> {{ response.sent_at|date:"d/m/Y H:i" }} · {{ response.delivery_reference }}</p>{% endif %}</article>{% empty %}<p>Nenhuma resposta submetida.</p>{% endfor %}
     </section>{% endif %}

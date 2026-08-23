@@ -1,18 +1,19 @@
 {% extends "management/base.html" %}
 {% block title %}{{ diligence.reference }}{% endblock %}
 {% block content %}
-{% include "compliance/_nav.html" %}
+
 <div class="content-heading">
   <div><span class="eyebrow"><a href="{% url 'compliance:external-audit-engagement-detail' diligence.engagement_id %}">{{ diligence.engagement.reference }}</a> · diligência externa</span><h1>{{ diligence.reference }} — {{ diligence.title }}</h1><p>Recebida em {{ diligence.received_on|date:"d/m/Y" }} · responsável: {{ diligence.owner }} · {{ diligence.get_status_display }}</p></div>
   {% if can_handle and diligence.status != 'RESPONDED' and diligence.status != 'CLOSED' %}<a class="btn btn-outline-primary" href="{% url 'compliance:external-audit-diligence-extension-request' diligence.pk %}">Solicitar prorrogação</a>{% endif %}
 </div>
+<section class="panel workflow-next-action mb-3" aria-labelledby="diligence-next-action"><div><span class="eyebrow">Próxima ação</span><h2 class="h5" id="diligence-next-action">{{ next_action.action }}</h2><p class="mb-0">Próximo responsável: <strong>{{ next_action.responsible }}</strong></p></div><ol class="workflow-stepper" aria-label="Etapas da diligência">{% for label in workflow_steps %}<li{% if forloop.counter == next_action.step %} class="is-current" aria-current="step"{% elif forloop.counter < next_action.step %} class="is-complete"{% endif %}><span>{{ forloop.counter }}</span>{{ label }}</li>{% endfor %}</ol></section>
 {% if diligence.overdue %}<div class="alert alert-danger"><strong>Prazo vencido.</strong> A resposta deveria ter sido enviada até {{ diligence.response_due_date|date:"d/m/Y" }}.</div>{% endif %}
 <div class="row g-3 mb-3">
-  <div class="col-lg-7"><section class="panel h-100"><h2 class="h5">Solicitação original</h2><p>{{ diligence.request_text|linebreaksbr }}</p></section></div>
+  <div class="col-lg-7"><section class="panel h-100"><h2 class="h5">1. Solicitação original</h2><p>{{ diligence.request_text|linebreaksbr }}</p></section></div>
   <div class="col-lg-5"><section class="panel h-100"><dl><dt>Prazo vigente</dt><dd>{{ diligence.response_due_date|date:"d/m/Y" }}</dd><dt>Auditoria/campanha</dt><dd><a href="{% url 'compliance:external-audit-engagement-detail' diligence.engagement_id %}">{{ diligence.engagement }}</a></dd>{% if diligence.closed_at %}<dt>Encerramento</dt><dd>{{ diligence.closed_at|date:"d/m/Y H:i" }} por {{ diligence.closed_by }}<br>{{ diligence.closure_notes }}</dd>{% endif %}</dl></section></div>
 </div>
 <div class="row g-3 mb-3">
-  <div class="col-xl-7"><section class="panel h-100"><h2 class="h5">Documentos e evidências</h2>
+  <div class="col-xl-7"><section class="panel h-100"><h2 class="h5">2. Documentos e evidências</h2>
     {% for item in diligence.artifacts.all %}<article class="border rounded p-3 mb-2"><strong>{{ item.title }}</strong> · {{ item.get_direction_display }}<p class="mb-1">{{ item.description|default:"Sem descrição." }}</p>{% if item.file %}<a href="{% url 'compliance:external-audit-diligence-artifact-download' item.pk %}">Baixar {{ item.original_name }}</a> · {{ item.size|filesizeformat }}<br><small class="text-break">SHA-256: {{ item.sha256 }}</small>{% else %}<a href="{{ item.url }}" rel="noopener noreferrer" target="_blank">Abrir link registrado</a><br><small class="text-break">SHA-256 do endereço: {{ item.sha256 }}</small>{% endif %}<br><small>Registrado por {{ item.uploaded_by }} em {{ item.created_at|date:"d/m/Y H:i" }}</small></article>{% empty %}<p>Nenhum documento registrado.</p>{% endfor %}
     {% if can_handle and diligence.status != 'CLOSED' %}<hr><form method="post" enctype="multipart/form-data" action="{% url 'compliance:external-audit-diligence-artifact-upload' diligence.pk %}">{% csrf_token %}{{ artifact_form.as_p }}<button class="btn btn-sm btn-outline-primary">Registrar documento</button></form>{% endif %}
   </section></div>
@@ -21,7 +22,7 @@
   </section></div>
 </div>
 <section class="panel">
-  <h2 class="h5">Resposta da administração</h2>
+  <h2 class="h5">3. Resposta, revisão e envio</h2>
   {% for response in diligence.responses.all %}<article class="border rounded p-3 mb-3"><strong>Versão {{ response.revision }} · {{ response.get_status_display }}</strong><p>{{ response.response_text|linebreaksbr }}</p><small>Preparada por {{ response.prepared_by }} em {{ response.created_at|date:"d/m/Y H:i" }}</small>{% if response.reviewed_by %}<p class="mb-1 mt-2"><strong>Revisão por {{ response.reviewed_by }}:</strong> {{ response.review_notes|default:"Aprovada sem observações." }}</p>{% endif %}{% if response.sent_at %}<p class="mb-0"><strong>Envio:</strong> {{ response.delivery_reference }} · {{ response.sent_at|date:"d/m/Y H:i" }} por {{ response.sent_by }}</p>{% endif %}
     {% if can_review and response.status == 'SUBMITTED' and response.prepared_by_id != request.user.pk %}<div class="mt-3"><form class="d-inline" method="post" action="{% url 'compliance:external-audit-diligence-response-review' response.pk 'aprovar' %}">{% csrf_token %}<button class="btn btn-sm btn-success">Aprovar</button></form><form class="mt-2" method="post" action="{% url 'compliance:external-audit-diligence-response-review' response.pk 'devolver' %}">{% csrf_token %}{{ response_review_form.as_p }}<button class="btn btn-sm btn-outline-danger">Devolver</button></form></div>{% endif %}
     {% if can_review and response.status == 'APPROVED' %}<form class="mt-3" method="post" action="{% url 'compliance:external-audit-diligence-response-send' response.pk %}">{% csrf_token %}{{ response_send_form.as_p }}<button class="btn btn-sm btn-primary">Registrar envio externo</button></form>{% endif %}

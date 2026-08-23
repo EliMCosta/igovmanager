@@ -2,10 +2,22 @@ from __future__ import annotations
 
 import pyotp
 import pytest
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 
 from core.auth import LDAPBackend
+from core.forms import TotpAuthenticationForm
 from core.models import AuditEvent, Role, RoleAssignment
+
+
+def test_totp_field_accepts_exactly_six_digits():
+    field = TotpAuthenticationForm().fields["totp"]
+
+    assert field.clean("123456") == "123456"
+    assert field.widget.attrs["pattern"] == "[0-9]{6}"
+    with pytest.raises(ValidationError, match="6 dígitos"):
+        field.clean("12345678")
+    with pytest.raises(ValidationError, match="6 dígitos"):
+        field.clean("abcdef")
 
 
 @pytest.mark.django_db

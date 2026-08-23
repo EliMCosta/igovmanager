@@ -1,0 +1,22 @@
+{% if options %}
+  {% if options|length == 1 %}
+    <a class="btn btn-primary" href="{{ options.0.url }}">{{ label }}</a>
+  {% else %}
+    <details class="creation-menu">
+      <summary class="btn btn-primary">{{ label }}</summary>
+      <div class="creation-menu-popover">
+        <p>{{ prompt }}</p>
+        <ul>
+          {% for option in options %}
+            <li>
+              <a href="{{ option.url }}">
+                <strong>{{ option.label }}</strong>
+                {% if option.description %}<span>{{ option.description }}</span>{% endif %}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </details>
+  {% endif %}
+{% endif %}

@@ -1,4 +1,37 @@
-{% extends "management/base.html" %}{% load govtic %}{% block title %}{{ publication.title }}{% endblock %}{% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{{ publication.get_resource_type_display }}</span><h1>{{ publication.title }}</h1><p><span class="badge text-bg-{{ publication.state|status_class }}">{{ publication.get_state_display }}</span> · último editor: {{ publication.updated_by }}</p></div><div class="d-flex gap-2 flex-wrap">{% if publication.state == 'DRAFT' and 'EDITOR' in current_roles or publication.state == 'DRAFT' and request.user.is_superuser %}<form method="post" action="{% url 'management:publication-submit' publication.pk %}">{% csrf_token %}<button class="btn btn-primary">Enviar para revisão</button></form>{% endif %}{% if publication.state == 'REVIEW' and 'PUBLISHER' in current_roles or publication.state == 'REVIEW' and request.user.is_superuser %}<form method="post" action="{% url 'management:publication-approve' publication.pk %}">{% csrf_token %}<button class="btn btn-success">Aprovar e publicar</button></form>{% endif %}{% if publication.state == 'PUBLISHED' and 'PUBLISHER' in current_roles or publication.state == 'PUBLISHED' and request.user.is_superuser %}<form method="post" action="{% url 'management:publication-withdraw' publication.pk %}">{% csrf_token %}<button class="btn btn-outline-danger">Retirar</button></form>{% endif %}</div></div>
-<div class="row g-4"><div class="col-xl-7"><section class="panel"><h2>Prévia dos campos públicos</h2><pre class="payload-preview">{{ publication.draft_payload|pretty_json }}</pre>{% if publication.state == 'DRAFT' %}<form method="post" class="mt-4">{% csrf_token %}{% for field in form %}<div class="mb-3"><label class="form-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</label>{{ field }}{% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}</div>{% endfor %}<button class="btn btn-outline-primary mt-3">Salvar título</button></form>{% endif %}</section></div><div class="col-xl-5"><section class="panel"><h2>Histórico imutável</h2>{% for snapshot in publication.snapshots.all %}<div class="version-row"><strong>Versão {{ snapshot.revision }}</strong><span>{{ snapshot.published_at|date:"d/m/Y H:i" }} · {{ snapshot.approved_by }}</span>{% if snapshot.withdrawn_at %}<small>Retirada em {{ snapshot.withdrawn_at|date:"d/m/Y H:i" }}</small>{% else %}<small class="text-success">Versão pública atual</small>{% endif %}</div>{% empty %}<p>Nenhuma versão publicada.</p>{% endfor %}</section></div></div>
+{% extends "management/base.html" %}
+{% load govtic %}
+{% block title %}{{ publication.title }}{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">{{ publication.get_resource_type_display }}</span><h1>{{ publication.title }}</h1><p><span class="badge text-bg-{{ publication.state|status_class }}">{{ publication.get_state_display }}</span> · último editor: {{ publication.updated_by }}</p></div>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    {% url 'management:publication-submit' publication.pk as submit_url %}
+    {% url 'management:publication-return' publication.pk as return_url %}
+    {% url 'management:publication-approve' publication.pk as approve_url %}
+    {% url 'management:publication-reassign' publication.pk as reassign_url %}
+    {% include "management/_workflow_controls.html" with workflow=workflow submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label="Aprovar e publicar" only %}
+    {% if current_snapshot %}
+      {% if 'PUBLISHER' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}
+        <form method="post" action="{% url 'management:publication-withdraw' publication.pk %}" class="sensitive-action-form">{% csrf_token %}<input class="form-control form-control-sm" name="reason" placeholder="Justificativa da retirada" required><button class="btn btn-outline-danger" data-confirm="Confirma a retirada desta publicação do portal?">Retirar</button></form>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% if publication.return_reason %}<div class="alert alert-warning"><strong>Última devolução:</strong> {{ publication.return_reason }}{% if publication.returned_by %} · {{ publication.returned_by.get_full_name|default:publication.returned_by.username }}{% endif %}</div>{% endif %}
+{% if publication.withdraw_reason %}<div class="alert alert-secondary"><strong>Motivo da retirada:</strong> {{ publication.withdraw_reason }}</div>{% endif %}
+<div class="row g-4">
+  <div class="col-xl-7">
+    <section class="panel">
+      <h2>Prévia pública</h2>
+      {% include "management/_publication_preview.html" %}
+      {% if workflow.can_edit %}
+        <form method="post" class="mt-4 form-track-unsaved">{% csrf_token %}{% for field in form %}<div class="mb-3"><label class="form-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</label>{{ field }}{% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}</div>{% endfor %}<div class="form-actions-sticky"><button class="btn btn-outline-primary">Salvar título</button></div></form>
+      {% endif %}
+    </section>
+  </div>
+  <div class="col-xl-5">
+    <section class="panel mb-4"><h2>Diferenças para a versão vigente</h2>{% if payload_diff %}<div class="table-responsive comparison-matrix"><table class="table table-sm"><thead><tr><th>Campo</th><th>Vigente</th><th>Rascunho</th></tr></thead><tbody>{% for item in payload_diff %}<tr><th>{{ item.field }}</th><td>{{ item.before|default:"—" }}</td><td>{{ item.after|default:"—" }}</td></tr>{% endfor %}</tbody></table></div>{% elif current_snapshot %}<p class="text-muted">Nenhuma diferença nos campos públicos.</p>{% else %}<p class="text-muted">Esta será a primeira versão pública.</p>{% endif %}</section>
+    <section class="panel"><h2>Histórico imutável</h2>{% for snapshot in publication.snapshots.all %}<div class="version-row"><strong>Versão {{ snapshot.revision }}</strong><span>{{ snapshot.published_at|date:"d/m/Y H:i" }} · {{ snapshot.approved_by }}</span>{% if snapshot.withdrawn_at %}<small>Retirada em {{ snapshot.withdrawn_at|date:"d/m/Y H:i" }}</small>{% else %}<small class="text-success">Versão pública atual</small>{% endif %}</div>{% empty %}<p>Nenhuma versão publicada.</p>{% endfor %}</section>
+  </div>
+</div>
 {% endblock %}

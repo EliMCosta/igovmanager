@@ -1,1 +1,24 @@
-{% extends "management/base.html" %}{% block title %}Campanhas{% endblock %}{% block content %}{% include "compliance/_nav.html" %}<div class="content-heading"><div><h1>Campanhas</h1><p>Avaliações do baseline completo ou de subconjuntos.</p></div></div><div class="panel table-responsive"><table class="table"><thead><tr><th>Campanha</th><th>Programa</th><th>Baseline</th><th>Prazo</th><th>Avaliações</th><th>Situação</th></tr></thead><tbody>{% for item in campaigns %}<tr><td><a href="{% url 'compliance:campaign-detail' item.pk %}">{{ item.name }}</a></td><td>{{ item.program.code }}</td><td>r{{ item.baseline.revision }}</td><td>{{ item.due_date|date:"d/m/Y" }}</td><td>{{ item.assessments.count }}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="6">Nenhuma campanha.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}
+{% extends "management/base.html" %}
+{% block title %}Campanhas{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><h1>Campanhas</h1><p>Avaliações do baseline completo ou de subconjuntos.</p></div>
+  {% include "compliance/_creation_menu.html" with label="Nova campanha" prompt="Escolha o programa que será avaliado." options=creation_options only %}
+</div>
+<div class="workflow-hint" role="note">
+  <strong>Como funciona:</strong>
+  cada campanha gera automaticamente uma avaliação para cada controle selecionado e notifica os executores.
+  {% if not creation_options and has_manageable_programs %}
+    <a href="{% url 'compliance:program-list' %}">Ative o baseline de um programa para continuar.</a>
+  {% elif not creation_options and can_create_program %}
+    <a href="{% url 'compliance:program-create' %}">Crie o primeiro programa para continuar.</a>
+  {% endif %}
+</div>
+<div class="panel table-responsive">
+  <table class="table">
+    <thead><tr><th>Campanha</th><th>Programa</th><th>Baseline</th><th>Prazo</th><th>Avaliações</th><th>Situação</th></tr></thead>
+    <tbody>{% for item in campaigns %}<tr><td><a href="{% url 'compliance:campaign-detail' item.pk %}">{{ item.name }}</a></td><td>{{ item.program.code }}</td><td>r{{ item.baseline.revision }}</td><td>{{ item.due_date|date:"d/m/Y" }}</td><td>{{ item.assessments.count }}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="6">Nenhuma campanha.</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
+{% endblock %}

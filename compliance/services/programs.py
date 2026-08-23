@@ -6,13 +6,16 @@ from collections import OrderedDict
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from compliance.models import (
+    AssessmentCampaign,
     BaselineDirectControl,
     BaselineRequirementSnapshot,
     BaselineRevision,
     BaselineState,
+    CampaignStatus,
     ComplianceProgram,
     ControlCadence,
     ControlResponsibility,
@@ -26,7 +29,7 @@ from compliance.models import (
     SCFControl,
 )
 from compliance.permissions import can_manage_program
-from core.models import AuditEvent
+from core.models import AuditEvent, Role, RoleAssignment
 from governance.models import NormativeRevision, NormativeRevisionState
 
 
@@ -255,6 +258,119 @@ def _snapshot_hash(items: list[ProgramControl]) -> str:
     ).hexdigest()
 
 
+def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
+    baseline = BaselineRevision.objects.select_related(
+        "program", "parent_revision"
+    ).get(pk=baseline.pk)
+    items = list(
+        baseline.controls.select_related("control", "owner")
+        .prefetch_related(
+            "responsibilities__user",
+            "services",
+            "processes",
+            "contracts",
+        )
+    )
+    assignee_ids = {
+        assignment.user_id
+        for item in items
+        for assignment in item.responsibilities.all()
+    }
+    auditor_ids = set(
+        RoleAssignment.objects.filter(
+            user_id__in=assignee_ids,
+            role=Role.AUDITOR,
+        ).values_list("user_id", flat=True)
+    )
+    assignment_scope = Q(unit__isnull=True)
+    if baseline.program.unit_id:
+        assignment_scope |= Q(unit_id=baseline.program.unit_id)
+    scoped_assignee_ids = set(
+        RoleAssignment.objects.filter(assignment_scope, user_id__in=assignee_ids)
+        .values_list("user_id", flat=True)
+        .distinct()
+    )
+    normative_ids = list(
+        baseline.requirements.filter(source_type="NORMATIVE").values_list(
+            "source_revision_id", flat=True
+        )
+    )
+    approved_normatives = NormativeRevision.objects.filter(
+        pk__in=[value for value in normative_ids if value],
+        state=NormativeRevisionState.APPROVED,
+    ).count()
+    invalid_sources = len(normative_ids) - approved_normatives
+    owner_issues = sum(not item.owner_id or not item.owner.is_active for item in items)
+    rasci_issues = 0
+    for item in items:
+        responsibilities = list(item.responsibilities.all())
+        responsible_ids = {
+            assignment.user_id
+            for assignment in responsibilities
+            if assignment.responsibility == ResponsibilityKind.RESPONSIBLE
+        }
+        accountable_count = sum(
+            assignment.responsibility == ResponsibilityKind.ACCOUNTABLE
+            for assignment in responsibilities
+        )
+        invalid_rasci = item.owner_id not in responsible_ids or accountable_count != 1
+        for assignment in responsibilities:
+            if (
+                assignment.responsibility not in ResponsibilityKind.values
+                or not assignment.user.is_active
+                or assignment.user_id in auditor_ids
+                or (
+                    not assignment.user.is_superuser
+                    and assignment.user_id not in scoped_assignee_ids
+                )
+            ):
+                invalid_rasci = True
+        rasci_issues += int(invalid_rasci)
+    maturity_issues = sum(item.target_maturity is None for item in items)
+    cadence_issues = sum(item.cadence == ControlCadence.UNSPECIFIED for item in items)
+    link_scope_issues = 0
+    if baseline.program.unit_id:
+        for item in items:
+            linked_resources = (
+                *item.services.all(),
+                *item.processes.all(),
+                *item.contracts.all(),
+            )
+            link_scope_issues += int(
+                any(
+                    resource.unit_id != baseline.program.unit_id
+                    for resource in linked_resources
+                )
+            )
+    pending_exceptions = baseline.controls.filter(
+        exceptions__status=ExceptionStatus.REQUESTED
+    ).distinct().count()
+    parent_issue = int(
+        bool(baseline.parent_revision_id)
+        and baseline.parent_revision.state != BaselineState.ACTIVE
+    )
+    definitions = [
+        ("Fontes normativas aprovadas", invalid_sources, "Revise fontes revogadas ou indisponíveis."),
+        ("Ao menos um controle", int(not items), "Adicione um requisito ou controle DSR."),
+        ("Revisão institucional ativa", parent_issue, "Adote uma revisão institucional ativa."),
+        ("Exceções decididas", pending_exceptions, "Decida solicitações de exceção pendentes."),
+        ("Responsáveis ativos", owner_issues, "Defina um responsável ativo em cada controle."),
+        ("Matriz RASCI válida", rasci_issues, "Cada controle exige seu responsável como R e exatamente um A."),
+        ("Vínculos no escopo", link_scope_issues, "Revise serviços, processos e contratos relacionados."),
+        ("Maturidade-alvo definida", maturity_issues, "Defina a maturidade-alvo de cada controle."),
+        ("Cadência definida", cadence_issues, "Resolva as cadências ainda não definidas."),
+    ]
+    return [
+        {
+            "label": label,
+            "ready": issue_count == 0,
+            "issue_count": issue_count,
+            "guidance": guidance,
+        }
+        for label, issue_count, guidance in definitions
+    ]
+
+
 @transaction.atomic
 def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     baseline = (
@@ -264,6 +380,8 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     )
     if not can_manage_program(actor, baseline.program):
         raise ValidationError("O usuário não pode ativar baselines neste escopo.")
+    if baseline.program.status == ProgramStatus.ARCHIVED:
+        raise ValidationError("Programas arquivados não podem ativar revisões.")
     normative_revision_ids = list(
         baseline.requirements.select_for_update()
         .filter(source_type="NORMATIVE")
@@ -359,7 +477,59 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     program.current_baseline = baseline
     program.status = ProgramStatus.ACTIVE
     program.save(update_fields=["current_baseline", "status", "updated_at"])
+    AuditEvent.append(
+        action="BASELINE_ACTIVATED",
+        object_type="compliance.baselinerevision",
+        object_id=str(baseline.pk),
+        actor=actor,
+        before={"state": BaselineState.DRAFT},
+        after={"state": BaselineState.ACTIVE, "snapshot_hash": baseline.snapshot_hash},
+    )
     return baseline
+
+
+@transaction.atomic
+def archive_program(
+    program: ComplianceProgram,
+    actor,
+    *,
+    reason: str,
+) -> ComplianceProgram:
+    program = ComplianceProgram.objects.select_for_update().get(pk=program.pk)
+    if not can_manage_program(actor, program):
+        raise ValidationError("O usuário não pode arquivar este programa.")
+    if program.status == ProgramStatus.ARCHIVED:
+        raise ValidationError("O programa já está arquivado.")
+    active_campaigns = AssessmentCampaign.objects.select_for_update().filter(
+        program=program,
+        status=CampaignStatus.ACTIVE,
+    )
+    if active_campaigns.exists():
+        raise ValidationError("Cancele ou conclua as campanhas ativas antes de arquivar o programa.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo do arquivamento.")
+    program.status = ProgramStatus.ARCHIVED
+    program.archived_by = actor
+    program.archived_at = timezone.now()
+    program.archive_reason = reason
+    program.save(
+        update_fields=[
+            "status",
+            "archived_by",
+            "archived_at",
+            "archive_reason",
+            "updated_at",
+        ]
+    )
+    AuditEvent.append(
+        action="COMPLIANCE_PROGRAM_ARCHIVED",
+        object_type="compliance.complianceprogram",
+        object_id=str(program.pk),
+        actor=actor,
+        after={"status": ProgramStatus.ARCHIVED, "reason": reason},
+    )
+    return program
 
 
 def _mapped_control(release, code: str):
@@ -378,6 +548,8 @@ def create_next_baseline(
     program = ComplianceProgram.objects.select_for_update().get(pk=program.pk)
     if not can_manage_program(actor, program):
         raise ValidationError("O usuário não pode criar revisões neste escopo.")
+    if program.status == ProgramStatus.ARCHIVED:
+        raise ValidationError("Programas arquivados não recebem novas revisões.")
     if program.baselines.filter(state=BaselineState.DRAFT).exists():
         raise ValidationError("O programa já possui uma revisão em rascunho.")
     if program.parent_id:

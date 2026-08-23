@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from typing import Any
 from urllib.parse import urljoin
@@ -8,6 +9,8 @@ import httpx
 from django.utils import timezone
 
 from integrations.models import GLPIConnection, GLPIVersion
+
+logger = logging.getLogger(__name__)
 
 
 class GLPIError(RuntimeError):
@@ -192,3 +195,13 @@ def client_for(connection: GLPIConnection) -> BaseGLPIClient:
     if connection.version == GLPIVersion.V10:
         return LegacyGLPIClient(connection)
     return V11GLPIClient(connection)
+
+
+def close_client(client: BaseGLPIClient) -> None:
+    close = getattr(client, "close", None)
+    if not close:
+        return
+    try:
+        close()
+    except Exception:
+        logger.warning("Falha ao encerrar a sessão do cliente GLPI.", exc_info=True)

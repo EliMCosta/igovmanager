@@ -23,8 +23,8 @@
       <div><dt>Finalidade</dt><dd>{{ snapshot.payload.purpose }}</dd></div>
       <div><dt>Criticidade</dt><dd>{{ snapshot.payload.criticality }}</dd></div>
       <div><dt>Ciclo de vida</dt><dd>{{ snapshot.payload.lifecycle }}</dd></div>
-      <div><dt>Última revisão</dt><dd>{{ snapshot.payload.last_review|default:"Não informada" }}</dd></div>
-      <div><dt>Próxima revisão</dt><dd>{{ snapshot.payload.next_review }}</dd></div>
+      <div><dt>Última revisão</dt><dd>{{ snapshot.payload.last_review|ptbr_date }}</dd></div>
+      <div><dt>Próxima revisão</dt><dd>{{ snapshot.payload.next_review|ptbr_date }}</dd></div>
       <div><dt>RTO / RPO</dt><dd>{{ snapshot.payload.rto_hours|default:"—" }} h / {{ snapshot.payload.rpo_hours|default:"—" }} h</dd></div>
       <div><dt>Entradas</dt><dd class="preline">{{ snapshot.payload.inputs }}</dd></div>
       <div><dt>Saídas</dt><dd class="preline">{{ snapshot.payload.outputs }}</dd></div>
@@ -36,7 +36,7 @@
     <dl class="detail-grid"><div><dt>Razão social</dt><dd>{{ snapshot.payload.legal_name }}</dd></div><div><dt>Nome fantasia</dt><dd>{{ snapshot.payload.trade_name|default:"—" }}</dd></div><div><dt>CNPJ</dt><dd>{{ snapshot.payload.cnpj }}</dd></div><div><dt>Situação</dt><dd>{{ snapshot.payload.status }}</dd></div></dl>
   {% else %}
     <p class="lead">{{ snapshot.payload.object }}</p>
-    <dl class="detail-grid"><div><dt>Número</dt><dd>{{ snapshot.payload.number }}</dd></div><div><dt>Fornecedor</dt><dd>{{ snapshot.payload.supplier }}<br><small>{{ snapshot.payload.supplier_cnpj }}</small></dd></div><div><dt>Vigência</dt><dd>{{ snapshot.payload.start_date|default:"—" }} a {{ snapshot.payload.end_date|default:"—" }}</dd></div><div><dt>Valor vigente</dt><dd>{{ snapshot.payload.current_value|brl }}</dd></div><div><dt>Situação</dt><dd>{{ snapshot.payload.status }}</dd></div><div><dt>Renovação</dt><dd>{{ snapshot.payload.renewal_state }}</dd></div></dl>
+    <dl class="detail-grid"><div><dt>Número</dt><dd>{{ snapshot.payload.number }}</dd></div><div><dt>Fornecedor</dt><dd>{{ snapshot.payload.supplier }}<br><small>{{ snapshot.payload.supplier_cnpj }}</small></dd></div><div><dt>Vigência</dt><dd>{{ snapshot.payload.start_date|ptbr_date }} a {{ snapshot.payload.end_date|ptbr_date }}</dd></div><div><dt>Valor vigente</dt><dd>{{ snapshot.payload.current_value|brl }}</dd></div><div><dt>Situação</dt><dd>{{ snapshot.payload.status }}</dd></div><div><dt>Renovação</dt><dd>{{ snapshot.payload.renewal_state }}</dd></div></dl>
   {% endif %}
   </div>
   {% if resource_type == 'SERVICE' %}

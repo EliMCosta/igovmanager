@@ -3,7 +3,7 @@
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}Conformidade{% endblock %}
 {% block content %}
-{% include "compliance/_nav.html" %}
+
 <div class="content-heading"><div><span class="eyebrow text-primary">GRC · PDCA</span><h1>Conformidade</h1><p>Controles, testes, evidências, achados, riscos e melhoria contínua.</p></div></div>
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-xxl-3"><article class="metric-card compact h-100"><div class="metric-card-top"><span>Programas</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#check-circle"></use></svg></span></div><strong>{{ program_count }}</strong><small>{{ control_count }} controles efetivos</small></article></div>

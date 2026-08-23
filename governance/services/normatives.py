@@ -26,8 +26,15 @@ from governance.models import (
     PublicationResource,
     PublicationState,
 )
+from governance.services.review_support import (
+    notify,
+    record_transition,
+    require_assigned_reviewer,
+    validate_reviewer,
+)
 
 MAX_NORMATIVE_SIZE = 20 * 1024 * 1024
+NORMATIVE_REVIEW_ROLES = (Role.GOVERNANCE_MANAGER,)
 
 _ACTIVE_PDF_KEYS = {
     "/AA",
@@ -206,17 +213,81 @@ def validate_revision_controls(revision: NormativeRevision) -> None:
 
 
 @transaction.atomic
-def submit_revision(revision: NormativeRevision, actor) -> NormativeRevision:
-    revision = NormativeRevision.objects.select_for_update().select_related("instrument").get(pk=revision.pk)
+def submit_revision(revision: NormativeRevision, actor, reviewer) -> NormativeRevision:
+    revision = (
+        NormativeRevision.objects.select_for_update()
+        .select_related("instrument", "created_by")
+        .get(pk=revision.pk)
+    )
     _ensure_manager(actor, revision.instrument)
-    if revision.state != NormativeRevisionState.DRAFT:
-        raise ValidationError("Somente rascunhos podem ser enviados para revisão.")
+    if revision.state not in {NormativeRevisionState.DRAFT, NormativeRevisionState.RETURNED}:
+        raise ValidationError("Somente revisões editáveis podem ser enviadas para revisão.")
+    validate_reviewer(
+        reviewer,
+        roles=NORMATIVE_REVIEW_ROLES,
+        unit_id=revision.instrument.unit_id,
+        exclude_user_ids={actor.pk, revision.created_by_id},
+    )
     validate_revision_controls(revision)
     revision.content_hash = revision_content_hash(revision)
     revision.state = NormativeRevisionState.REVIEW
+    revision.reviewer = reviewer
     revision.submitted_by = actor
     revision.submitted_at = timezone.now()
-    revision.save(update_fields=["content_hash", "state", "submitted_by", "submitted_at", "updated_at"])
+    revision.save(
+        update_fields=[
+            "content_hash",
+            "state",
+            "reviewer",
+            "submitted_by",
+            "submitted_at",
+            "updated_at",
+        ]
+    )
+    notify(
+        reviewer,
+        key=f"normative-submitted:{revision.pk}:{revision.submitted_at.isoformat()}",
+        title=f"Revisão normativa aguardando decisão: {revision.instrument.code}",
+        message=f"{actor.get_username()} submeteu a revisão {revision.revision}.",
+        link=f"/gestao/governanca/normativos/{revision.instrument_id}/",
+    )
+    record_transition(revision, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
+    return revision
+
+
+@transaction.atomic
+def return_revision(revision: NormativeRevision, actor, *, reason: str) -> NormativeRevision:
+    revision = (
+        NormativeRevision.objects.select_for_update()
+        .select_related("instrument", "reviewer", "submitted_by")
+        .get(pk=revision.pk)
+    )
+    if revision.state != NormativeRevisionState.REVIEW:
+        raise ValidationError("Somente uma revisão em análise pode ser devolvida.")
+    require_assigned_reviewer(
+        revision.reviewer,
+        actor,
+        roles=NORMATIVE_REVIEW_ROLES,
+        unit_id=revision.instrument.unit_id,
+        exclude_user_ids={revision.submitted_by_id, revision.created_by_id},
+    )
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da devolução.")
+    revision.state = NormativeRevisionState.RETURNED
+    revision.returned_by = actor
+    revision.returned_at = timezone.now()
+    revision.return_reason = reason
+    revision.save(update_fields=["state", "returned_by", "returned_at", "return_reason", "updated_at"])
+    notify(
+        revision.submitted_by,
+        key=f"normative-returned:{revision.pk}:{revision.returned_at.isoformat()}",
+        title=f"Revisão normativa devolvida: {revision.instrument.code}",
+        message=reason,
+        link=f"/gestao/governanca/normativos/{revision.instrument_id}/",
+        severity=NotificationSeverity.WARNING,
+    )
+    record_transition(revision, actor, "RETURN", metadata={"reason": reason})
     return revision
 
 
@@ -227,8 +298,13 @@ def approve_revision(revision: NormativeRevision, actor) -> NormativeRevision:
     _ensure_manager(actor, revision.instrument)
     if revision.state != NormativeRevisionState.REVIEW:
         raise ValidationError("A revisão normativa não está aguardando aprovação.")
-    if revision.submitted_by_id == actor.pk:
-        raise ValidationError("O aprovador deve ser diferente de quem submeteu a revisão.")
+    require_assigned_reviewer(
+        revision.reviewer,
+        actor,
+        roles=NORMATIVE_REVIEW_ROLES,
+        unit_id=revision.instrument.unit_id,
+        exclude_user_ids={revision.submitted_by_id, revision.created_by_id},
+    )
     if NormativeRevision.objects.filter(
         instrument=revision.instrument,
         state=NormativeRevisionState.APPROVED,
@@ -249,21 +325,75 @@ def approve_revision(revision: NormativeRevision, actor) -> NormativeRevision:
     revision.save(update_fields=["state", "approved_by", "approved_at", "updated_at"])
     instrument.current_revision = revision
     instrument.save(update_fields=["current_revision", "updated_at"])
+    notify(
+        revision.submitted_by,
+        key=f"normative-approved:{revision.pk}",
+        title=f"Revisão normativa aprovada: {revision.instrument.code}",
+        message=f"A revisão {revision.revision} foi aprovada e tornou-se imutável.",
+        link=f"/gestao/governanca/normativos/{revision.instrument_id}/",
+    )
+    record_transition(revision, actor, "APPROVE")
     return revision
 
 
 @transaction.atomic
-def revoke_revision(revision: NormativeRevision, actor) -> NormativeRevision:
+def reassign_revision(revision: NormativeRevision, actor, reviewer, *, reason: str) -> NormativeRevision:
+    revision = (
+        NormativeRevision.objects.select_for_update()
+        .select_related("instrument", "reviewer")
+        .get(pk=revision.pk)
+    )
+    if revision.state != NormativeRevisionState.REVIEW:
+        raise ValidationError("Somente uma revisão em análise pode ser reatribuída.")
+    unit_id = "" if revision.instrument.unit_id is None else str(revision.instrument.unit_id)
+    if not has_role(actor, Role.ADMIN, unit_id=unit_id):
+        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da reatribuição.")
+    validate_reviewer(
+        reviewer,
+        roles=NORMATIVE_REVIEW_ROLES,
+        unit_id=revision.instrument.unit_id,
+        exclude_user_ids={revision.submitted_by_id, revision.created_by_id},
+    )
+    previous_id = revision.reviewer_id
+    if previous_id == reviewer.pk:
+        raise ValidationError("Selecione um revisor diferente do atual.")
+    revision.reviewer = reviewer
+    revision.save(update_fields=["reviewer", "updated_at"])
+    notify(
+        reviewer,
+        key=f"normative-reassigned:{revision.pk}:{revision.updated_at.isoformat()}:{reviewer.pk}",
+        title=f"Revisão normativa atribuída: {revision.instrument.code}",
+        message=reason,
+        link=f"/gestao/governanca/normativos/{revision.instrument_id}/",
+    )
+    record_transition(
+        revision,
+        actor,
+        "REASSIGN",
+        metadata={"from": previous_id, "to": reviewer.pk, "reason": reason},
+    )
+    return revision
+
+
+@transaction.atomic
+def revoke_revision(revision: NormativeRevision, actor, *, reason: str) -> NormativeRevision:
     instrument = NormativeInstrument.objects.select_for_update().get(pk=revision.instrument_id)
     revision = NormativeRevision.objects.select_for_update(of=("self",)).get(pk=revision.pk)
     _ensure_manager(actor, instrument)
     if revision.state != NormativeRevisionState.APPROVED:
         raise ValidationError("Somente a revisão aprovada atual pode ser revogada.")
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError("Informe o motivo da revogação.")
     now = timezone.now()
     NormativeRevision.objects.filter(pk=revision.pk).update(
         state=NormativeRevisionState.REVOKED,
         revoked_by=actor,
         revoked_at=now,
+        revoke_reason=reason,
         updated_at=now,
     )
     if instrument.current_revision_id == revision.pk:
@@ -276,7 +406,19 @@ def revoke_revision(revision: NormativeRevision, actor) -> NormativeRevision:
     if publication:
         publication.snapshots.filter(withdrawn_at__isnull=True).update(withdrawn_at=now)
         publication.state = PublicationState.WITHDRAWN
-        publication.save(update_fields=["state", "updated_at"])
+        publication.withdrawn_by = actor
+        publication.withdrawn_at = now
+        publication.withdraw_reason = f"Revogação normativa: {reason}"
+        publication.save(
+            update_fields=[
+                "state",
+                "withdrawn_by",
+                "withdrawn_at",
+                "withdraw_reason",
+                "updated_at",
+            ]
+        )
+    record_transition(revision, actor, "REVOKE", metadata={"reason": reason})
     revision.refresh_from_db()
     return revision
 

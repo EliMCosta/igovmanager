@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }} · Governança de TIC{% endblock %}
 {% block content %}
@@ -29,7 +29,7 @@
   </div>
 
   {% if query %}
-    <p class="catalog-meta"><strong>{{ snapshots|length }}</strong> resultado{{ snapshots|length|pluralize }} para “{{ query }}”. <a href="?">Limpar pesquisa</a></p>
+    <p class="catalog-meta"><strong>{{ page.paginator.count }}</strong> resultado{{ page.paginator.count|pluralize }} para “{{ query }}”. <a href="?">Limpar pesquisa</a></p>
   {% endif %}
 
   <div class="row g-4">
@@ -53,7 +53,7 @@
           <span class="service-type">Contrato {{ snapshot.payload.number }}</span>
           <h2>{{ snapshot.payload.supplier }}</h2>
           <p>{{ snapshot.payload.object|truncatewords:24 }}</p>
-          <p>Vigência até {{ snapshot.payload.end_date|default:"não informada" }}</p>
+          <p>Vigência até {{ snapshot.payload.end_date|ptbr_date }}</p>
         {% endif %}
         <span class="card-link">Ver detalhes <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
       </a>
@@ -69,5 +69,6 @@
     </div>
     {% endfor %}
   </div>
+  {% include "management/_pagination.html" %}
 </section>
 {% endblock %}

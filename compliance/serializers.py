@@ -16,6 +16,7 @@ from compliance.models import (
     ControlResponsibility,
     ControlTest,
     EvidenceArtifact,
+    ExecutionMode,
     ExternalAuditDiligence,
     ExternalAuditDiligenceArtifact,
     ExternalAuditDiligenceExtension,
@@ -134,10 +135,19 @@ class ProgramSerializer(serializers.ModelSerializer):
             "status",
             "current_baseline",
             "baseline_outdated",
+            "archived_by",
+            "archived_at",
+            "archive_reason",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["status", "current_baseline"]
+        read_only_fields = [
+            "status",
+            "current_baseline",
+            "archived_by",
+            "archived_at",
+            "archive_reason",
+        ]
 
 
 class BaselineSerializer(serializers.ModelSerializer):
@@ -281,11 +291,30 @@ class ControlTestSerializer(serializers.ModelSerializer):
 
 class CampaignSerializer(serializers.ModelSerializer):
     controls = serializers.PrimaryKeyRelatedField(
-        queryset=ProgramControl.objects.all(), many=True, required=False, write_only=True
+        queryset=ProgramControl.objects.all(), many=True, required=True, write_only=True
     )
     reviewer = serializers.PrimaryKeyRelatedField(
         queryset=get_user_model().objects.all(), required=False, allow_null=True, write_only=True
     )
+
+    def validate(self, attrs):
+        controls = attrs.get("controls") or []
+        if not controls:
+            raise serializers.ValidationError(
+                {"controls": "Selecione ao menos um controle para a campanha."}
+            )
+        program = attrs.get("program")
+        if program and any(item.baseline_id != program.current_baseline_id for item in controls):
+            raise serializers.ValidationError(
+                {"controls": "Todos os controles devem pertencer ao baseline ativo do programa."}
+            )
+        if program and program.unit_id and any(
+            item.execution_mode != ExecutionMode.LOCAL for item in controls
+        ):
+            raise serializers.ValidationError(
+                {"controls": "Programas de unidade aceitam somente controles de execução local."}
+            )
+        return attrs
 
     class Meta:
         model = AssessmentCampaign
@@ -299,11 +328,22 @@ class CampaignSerializer(serializers.ModelSerializer):
             "status",
             "created_by",
             "completed_at",
+            "cancelled_by",
+            "cancelled_at",
+            "cancellation_reason",
             "controls",
             "reviewer",
             "created_at",
         ]
-        read_only_fields = ["baseline", "status", "created_by", "completed_at"]
+        read_only_fields = [
+            "baseline",
+            "status",
+            "created_by",
+            "completed_at",
+            "cancelled_by",
+            "cancelled_at",
+            "cancellation_reason",
+        ]
 
 
 class TestExecutionSerializer(serializers.ModelSerializer):

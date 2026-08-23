@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from compliance.models import (
+    CampaignStatus,
     ControlAssessment,
     EvidenceArtifact,
     EvidenceKind,
@@ -152,6 +153,8 @@ def create_evidence(
         supersedes=supersedes,
     )
     item.full_clean()
+    if assessment.campaign.status != CampaignStatus.ACTIVE:
+        raise ValidationError("A campanha não está em execução.")
     item.save()
     return item
 
@@ -215,9 +218,15 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
         .get(pk=evidence.pk)
     )
     if evidence.assessment_id:
-        assessment = ControlAssessment.objects.select_for_update().get(pk=evidence.assessment_id)
+        assessment = (
+            ControlAssessment.objects.select_for_update()
+            .select_related("campaign")
+            .get(pk=evidence.assessment_id)
+        )
         if assessment.executor_id != actor.pk:
             raise ValidationError("Somente o executor designado pode excluir a evidência.")
+        if assessment.campaign.status != CampaignStatus.ACTIVE:
+            raise ValidationError("Evidências de campanha encerrada não podem ser excluídas.")
     elif evidence.finding_action_id:
         action = FindingAction.objects.select_for_update().get(pk=evidence.finding_action_id)
         if action.status == FindingActionStatus.COMPLETED:
