@@ -16,6 +16,15 @@ from compliance.models import (
     ControlResponsibility,
     ControlTest,
     EvidenceArtifact,
+    ExternalAuditDiligence,
+    ExternalAuditDiligenceArtifact,
+    ExternalAuditDiligenceExtension,
+    ExternalAuditDiligenceResponse,
+    ExternalAuditEngagement,
+    ExternalAuditReport,
+    FindingAction,
+    FindingDeadlineExtension,
+    FindingResponse,
     ProgramControl,
     SCFCatalogImport,
     SCFCatalogRelease,
@@ -347,7 +356,12 @@ class AssessmentSerializer(serializers.ModelSerializer):
 
 
 class EvidenceSerializer(serializers.ModelSerializer):
-    assessment = serializers.PrimaryKeyRelatedField(queryset=ControlAssessment.objects.all(), required=True)
+    assessment = serializers.PrimaryKeyRelatedField(
+        queryset=ControlAssessment.objects.all(), required=False, allow_null=True
+    )
+    finding_action = serializers.PrimaryKeyRelatedField(
+        queryset=FindingAction.objects.all(), required=False, allow_null=True
+    )
     file = serializers.FileField(write_only=True, required=False)
 
     class Meta:
@@ -356,6 +370,7 @@ class EvidenceSerializer(serializers.ModelSerializer):
             "id",
             "program",
             "assessment",
+            "finding_action",
             "test_execution",
             "kind",
             "title",
@@ -380,29 +395,300 @@ class FindingSerializer(serializers.ModelSerializer):
         model = ComplianceFinding
         fields = [
             "id",
+            "program",
             "assessment",
+            "external_report",
+            "reference",
             "title",
             "description",
+            "recommendation",
             "severity",
             "owner",
-            "due_date",
-            "remediation_plan",
+            "response_due_date",
+            "remediation_due_date",
             "status",
-            "verification_notes",
-            "verified_by",
-            "verified_at",
+            "remediation_summary",
+            "completion_notes",
+            "completed_by",
+            "completed_at",
+            "external_closure_notes",
+            "externally_closed_by",
+            "externally_closed_at",
+            "risk_disposition",
+            "risk_justification",
             "risks",
             "created_at",
             "updated_at",
         ]
         read_only_fields = [
+            "program",
             "assessment",
+            "external_report",
+            "reference",
             "title",
             "description",
+            "recommendation",
             "status",
-            "verification_notes",
-            "verified_by",
-            "verified_at",
+            "remediation_summary",
+            "completion_notes",
+            "completed_by",
+            "completed_at",
+            "external_closure_notes",
+            "externally_closed_by",
+            "externally_closed_at",
+        ]
+
+
+class ExternalAuditReportSerializer(serializers.ModelSerializer):
+    file = serializers.FileField(write_only=True)
+
+    class Meta:
+        model = ExternalAuditReport
+        fields = [
+            "id",
+            "engagement",
+            "program",
+            "reference",
+            "title",
+            "issuer",
+            "issued_on",
+            "received_on",
+            "response_due_date",
+            "file",
+            "original_name",
+            "mime_type",
+            "size",
+            "sha256",
+            "notes",
+            "registered_by",
+            "created_at",
+        ]
+        read_only_fields = [
+            "program",
+            "issuer",
+            "original_name",
+            "mime_type",
+            "size",
+            "sha256",
+            "registered_by",
+            "created_at",
+        ]
+
+
+class ExternalAuditEngagementSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExternalAuditEngagement
+        fields = [
+            "id",
+            "program",
+            "reference",
+            "title",
+            "audit_firm",
+            "scope",
+            "starts_on",
+            "expected_report_on",
+            "status",
+            "notes",
+            "registered_by",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["status", "registered_by", "created_at", "updated_at"]
+
+
+class ExternalAuditDiligenceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExternalAuditDiligence
+        fields = [
+            "id",
+            "engagement",
+            "reference",
+            "title",
+            "request_text",
+            "received_on",
+            "response_due_date",
+            "owner",
+            "status",
+            "closure_notes",
+            "closed_by",
+            "closed_at",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "status",
+            "closure_notes",
+            "closed_by",
+            "closed_at",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class ExternalAuditDiligenceArtifactSerializer(serializers.ModelSerializer):
+    file = serializers.FileField(write_only=True, required=False)
+
+    class Meta:
+        model = ExternalAuditDiligenceArtifact
+        fields = [
+            "id",
+            "diligence",
+            "direction",
+            "title",
+            "description",
+            "file",
+            "url",
+            "original_name",
+            "mime_type",
+            "size",
+            "sha256",
+            "uploaded_by",
+            "created_at",
+        ]
+        read_only_fields = [
+            "original_name",
+            "mime_type",
+            "size",
+            "sha256",
+            "uploaded_by",
+            "created_at",
+        ]
+
+
+class ExternalAuditDiligenceResponseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExternalAuditDiligenceResponse
+        fields = [
+            "id",
+            "diligence",
+            "revision",
+            "response_text",
+            "status",
+            "prepared_by",
+            "review_notes",
+            "reviewed_by",
+            "reviewed_at",
+            "sent_by",
+            "sent_at",
+            "delivery_reference",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class ExternalAuditDiligenceExtensionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExternalAuditDiligenceExtension
+        fields = [
+            "id",
+            "diligence",
+            "previous_due_date",
+            "requested_due_date",
+            "justification",
+            "status",
+            "requested_by",
+            "decided_by",
+            "decided_at",
+            "decision_notes",
+            "created_at",
+        ]
+        read_only_fields = [
+            "previous_due_date",
+            "status",
+            "requested_by",
+            "decided_by",
+            "decided_at",
+            "decision_notes",
+            "created_at",
+        ]
+
+
+class ExternalFindingInputSerializer(serializers.Serializer):
+    reference = serializers.CharField(max_length=120)
+    title = serializers.CharField(max_length=240)
+    description = serializers.CharField()
+    recommendation = serializers.CharField(required=False, allow_blank=True)
+    severity = serializers.ChoiceField(choices=ComplianceFinding._meta.get_field("severity").choices)
+    owner = serializers.PrimaryKeyRelatedField(
+        queryset=get_user_model().objects.filter(is_active=True), required=False, allow_null=True
+    )
+    response_due_date = serializers.DateField(required=False, allow_null=True)
+    remediation_due_date = serializers.DateField(required=False, allow_null=True)
+
+
+class FindingActionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FindingAction
+        fields = [
+            "id",
+            "finding",
+            "title",
+            "description",
+            "owner",
+            "due_date",
+            "status",
+            "completion_notes",
+            "completed_by",
+            "completed_at",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "status",
+            "completion_notes",
+            "completed_by",
+            "completed_at",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class FindingResponseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FindingResponse
+        fields = [
+            "id",
+            "finding",
+            "revision",
+            "response_text",
+            "status",
+            "prepared_by",
+            "review_notes",
+            "reviewed_by",
+            "reviewed_at",
+            "sent_by",
+            "sent_at",
+            "delivery_reference",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class FindingDeadlineExtensionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FindingDeadlineExtension
+        fields = [
+            "id",
+            "finding",
+            "kind",
+            "previous_due_date",
+            "requested_due_date",
+            "justification",
+            "status",
+            "requested_by",
+            "decided_by",
+            "decided_at",
+            "decision_notes",
+            "created_at",
+        ]
+        read_only_fields = [
+            "previous_due_date",
+            "status",
+            "requested_by",
+            "decided_by",
+            "decided_at",
+            "decision_notes",
+            "created_at",
         ]
 
 
@@ -492,3 +778,15 @@ class ReviewSerializer(serializers.Serializer):
 
 class FindingTransitionSerializer(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True)
+
+
+class FindingResponseInputSerializer(serializers.Serializer):
+    response_text = serializers.CharField()
+
+
+class FindingResponseSendSerializer(serializers.Serializer):
+    delivery_reference = serializers.CharField(max_length=240)
+
+
+class FindingActionTransitionSerializer(serializers.Serializer):
+    completion_notes = serializers.CharField(required=False, allow_blank=True)

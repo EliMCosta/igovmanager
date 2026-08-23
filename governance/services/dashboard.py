@@ -34,6 +34,12 @@ from compliance.models import (
     ComplianceProgram,
     ControlAssessment,
     ControlResponsibility,
+    ExternalAuditDiligence,
+    ExternalAuditDiligenceStatus,
+    FindingAction,
+    FindingActionStatus,
+    FindingResponse,
+    FindingResponseStatus,
     FindingSeverity,
     FindingStatus,
     ProgramControl,
@@ -102,6 +108,7 @@ PERSONAL_TASK_DOMAIN_KEYS = {label: key for key, label in PERSONAL_TASK_DOMAINS}
 GOVERNANCE_READ_ROLES = (
     Role.ADMIN,
     Role.GOVERNANCE_MANAGER,
+    Role.COMPLIANCE_MANAGER,
     Role.AUDITOR,
     Role.VIEWER,
     Role.EDITOR,
@@ -115,6 +122,11 @@ CHART_COLORS = {
     "info": "var(--dashboard-info)",
     "neutral": "var(--dashboard-neutral)",
 }
+
+FINAL_FINDING_STATUSES = (
+    FindingStatus.INTERNALLY_COMPLETED,
+    FindingStatus.CLOSED,
+)
 
 
 class _DashboardAccess:
@@ -264,6 +276,44 @@ def _priority_item(
         "due_date": due_date,
         "_assignees": {str(value) for value in assignees if value},
     }
+
+
+def _dashboard_findings(queryset):
+    sent_responses = FindingResponse.objects.filter(
+        finding_id=OuterRef("pk"),
+        status=FindingResponseStatus.SENT,
+    )
+    queryset = queryset.annotate(_dashboard_response_sent=Exists(sent_responses))
+    return queryset.annotate(
+        _dashboard_due_date=Case(
+            When(
+                response_due_date__isnull=False,
+                _dashboard_response_sent=False,
+                condition=(
+                    Q(status__in=FINAL_FINDING_STATUSES)
+                    | Q(remediation_due_date__isnull=True)
+                    | Q(response_due_date__lte=F("remediation_due_date"))
+                ),
+                then=F("response_due_date"),
+            ),
+            default=F("remediation_due_date"),
+            output_field=DateField(),
+        ),
+    )
+
+
+def _finding_priority_details(item, *, today: date) -> tuple[str, int, date | None]:
+    deadlines = []
+    if item.response_due_date and not item._dashboard_response_sent:
+        deadlines.append((item.response_due_date, "Resposta"))
+    if item.remediation_due_date and item.status not in FINAL_FINDING_STATUSES:
+        deadlines.append((item.remediation_due_date, "Remediação"))
+    if deadlines:
+        due_date, kind = min(deadlines)
+        if due_date < today:
+            return f"{kind} vencida", 0, due_date
+        return item.get_severity_display(), 1, due_date
+    return item.get_severity_display(), 1, None
 
 
 def _priority_sort(item: dict):
@@ -690,6 +740,42 @@ def _personal_task_candidates(
             )
         )
     if compliance_access:
+        for item in records.get("diligences", []):
+            if item.owner_id != user.pk or item.status not in {
+                ExternalAuditDiligenceStatus.RECEIVED,
+                ExternalAuditDiligenceStatus.IN_PROGRESS,
+                ExternalAuditDiligenceStatus.UNDER_REVIEW,
+            }:
+                continue
+            candidates.append(
+                _priority_item(
+                    identity=item.pk,
+                    domain="Conformidade",
+                    title=f"Diligência · {item.reference} — {item.title}",
+                    unit=item.engagement.program.unit,
+                    state="Prazo vencido" if item.overdue else item.get_status_display(),
+                    url=reverse("compliance:external-audit-diligence-detail", args=[item.pk]),
+                    urgency=0 if item.overdue else 1 if item.response_due_date <= horizon else 2,
+                    due_date=item.response_due_date,
+                    assignees=[user.pk],
+                )
+            )
+        for item in records.get("actions", []):
+            if item.owner_id != user.pk or item.status == FindingActionStatus.COMPLETED:
+                continue
+            candidates.append(
+                _priority_item(
+                    identity=item.pk,
+                    domain="Conformidade",
+                    title=f"Providência · {item.title}",
+                    unit=item.finding.program.unit,
+                    state="Prazo vencido" if item.overdue else item.get_status_display(),
+                    url=reverse("compliance:finding-detail", args=[item.finding_id]),
+                    urgency=0 if item.overdue else 1 if item.due_date <= horizon else 2,
+                    due_date=item.due_date,
+                    assignees=[user.pk],
+                )
+            )
         for item in records.get("assessments", []):
             if user.pk not in {item.executor_id, item.reviewer_id}:
                 continue
@@ -708,8 +794,10 @@ def _personal_task_candidates(
             )
         for item in records.get("findings", []):
             severe = item.severity in {FindingSeverity.HIGH, FindingSeverity.CRITICAL}
-            if item.owner_id != user.pk or item.status == FindingStatus.CLOSED or (
-                not item.overdue and not severe
+            state, urgency, due_date = _finding_priority_details(item, today=today)
+            if (
+                item.owner_id != user.pk
+                or (urgency != 0 and not severe)
             ):
                 continue
             candidates.append(
@@ -717,11 +805,11 @@ def _personal_task_candidates(
                     identity=item.pk,
                     domain="Conformidade",
                     title=f"Achado · {item.title}",
-                    unit=item.assessment.campaign.program.unit,
-                    state="Remediação vencida" if item.overdue else item.get_severity_display(),
+                    unit=item.program.unit,
+                    state=state,
                     url=reverse("compliance:finding-detail", args=[item.pk]),
-                    urgency=0 if item.overdue else 1,
-                    due_date=item.due_date,
+                    urgency=urgency,
+                    due_date=due_date,
                     assignees=[user.pk],
                 )
             )
@@ -898,12 +986,17 @@ def build_personal_tasks(user, raw_unit: str = "", raw_domain: str = "") -> dict
             ).distinct()
         if selected_unit is not None:
             scoped_assessments = scoped_assessments.filter(campaign__program__unit=selected_unit)
-        compliance_access = (
+        compliance_access = not (
+            not access.is_superuser and access.has_role(Role.AUDITOR)
+        ) and (
             access.has_role(
                 *COMPLIANCE_ROLES,
                 unit_id=str(selected_unit.pk) if selected_unit is not None else None,
             )
             or scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
+            or ExternalAuditDiligence.objects.filter(owner=user).exists()
+            or ComplianceFinding.objects.filter(owner=user).exists()
+            or FindingAction.objects.filter(owner=user).exists()
         )
         if compliance_access:
             programs = ComplianceProgram.objects.all()
@@ -911,17 +1004,52 @@ def build_personal_tasks(user, raw_unit: str = "", raw_domain: str = "") -> dict
                 programs = programs.filter(unit_id__in=compliance_unit_ids)
             if selected_unit is not None:
                 programs = programs.filter(unit=selected_unit)
+            personal_findings = ComplianceFinding.objects.filter(owner=user)
+            if selected_unit is not None:
+                personal_findings = personal_findings.filter(program__unit=selected_unit)
             records["findings"] = list(
-                ComplianceFinding.objects.filter(
-                    assessment__campaign__program__in=programs,
-                    owner=user,
-                )
-                .exclude(status=FindingStatus.CLOSED)
+                _dashboard_findings(personal_findings)
                 .filter(
-                    Q(due_date__lt=today)
-                    | Q(severity__in=[FindingSeverity.HIGH, FindingSeverity.CRITICAL])
+                    Q(response_due_date__lt=today, _dashboard_response_sent=False)
+                    | (
+                        ~Q(status__in=FINAL_FINDING_STATUSES)
+                        & (
+                            Q(remediation_due_date__lt=today)
+                            | Q(
+                                severity__in=[
+                                    FindingSeverity.HIGH,
+                                    FindingSeverity.CRITICAL,
+                                ]
+                            )
+                        )
+                    )
                 )
-                .select_related("assessment__campaign__program__unit")
+                .select_related("program__unit")
+            )
+            personal_diligences = ExternalAuditDiligence.objects.filter(
+                owner=user,
+                status__in=[
+                    ExternalAuditDiligenceStatus.RECEIVED,
+                    ExternalAuditDiligenceStatus.IN_PROGRESS,
+                    ExternalAuditDiligenceStatus.UNDER_REVIEW,
+                ],
+            )
+            if selected_unit is not None:
+                personal_diligences = personal_diligences.filter(
+                    engagement__program__unit=selected_unit
+                )
+            records["diligences"] = list(
+                personal_diligences.select_related("engagement__program__unit")
+            )
+            personal_actions = FindingAction.objects.filter(owner=user).exclude(
+                status=FindingActionStatus.COMPLETED
+            )
+            if selected_unit is not None:
+                personal_actions = personal_actions.filter(
+                    finding__program__unit=selected_unit
+                )
+            records["actions"] = list(
+                personal_actions.select_related("finding__program__unit")
             )
             records["assessments"] = list(
                 scoped_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
@@ -1381,12 +1509,17 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         ).distinct()
     if selected_unit is not None:
         all_scoped_assessments = all_scoped_assessments.filter(campaign__program__unit=selected_unit)
-    compliance_access = (
+    compliance_access = not (
+        not access.is_superuser and access.has_role(Role.AUDITOR)
+    ) and (
         access.has_role(
             *COMPLIANCE_ROLES,
             unit_id=str(selected_unit.pk) if selected_unit is not None else None,
         )
         or all_scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
+        or ExternalAuditDiligence.objects.filter(owner=user).exists()
+        or ComplianceFinding.objects.filter(owner=user).exists()
+        or FindingAction.objects.filter(owner=user).exists()
     )
     programs = ComplianceProgram.objects.select_related(
         "unit", "parent", "current_baseline", "current_baseline__release"
@@ -1400,22 +1533,34 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         compliance_results = Counter()
         for row in posture["classification_rows"]:
             compliance_results.update(row["results"])
-        finding_priority_filter = ~Q(status=FindingStatus.CLOSED) & (
-            Q(due_date__lt=today)
-            | Q(severity__in=[FindingSeverity.HIGH, FindingSeverity.CRITICAL])
+        finding_priority_filter = Q(
+            response_due_date__lt=today,
+            _dashboard_response_sent=False,
+        ) | (
+            ~Q(status__in=FINAL_FINDING_STATUSES)
+            & (
+                Q(remediation_due_date__lt=today)
+                | Q(severity__in=[FindingSeverity.HIGH, FindingSeverity.CRITICAL])
+            )
         )
+        personal_finding_scope = Q(owner=user)
+        if selected_unit is not None:
+            personal_finding_scope &= Q(program__unit=selected_unit)
         findings = _bounded_records(
-            ComplianceFinding.objects.filter(
-                assessment__campaign__program__in=programs
+            _dashboard_findings(
+                ComplianceFinding.objects.filter(
+                    Q(program__in=programs) | personal_finding_scope
+                ).distinct()
             ).select_related(
-                "assessment__campaign__program__unit",
+                "program__unit",
                 "assessment__program_control__control",
+                "external_report",
                 "owner",
             ),
             finding_priority_filter,
             personal_filter=finding_priority_filter & Q(owner=user),
             personal_is_subset=True,
-            ordering=(F("due_date").asc(nulls_last=True), "title"),
+            ordering=(F("_dashboard_due_date").asc(nulls_last=True), "title"),
         )
         assessment_candidates = _bounded_records(
             all_scoped_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
@@ -1424,6 +1569,30 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             Q(due_date__lte=horizon),
             personal_filter=Q(executor=user) | Q(reviewer=user),
             ordering=("due_date", "program_control__control__code"),
+        )
+        personal_diligences = ExternalAuditDiligence.objects.filter(
+            owner=user,
+            status__in=[
+                ExternalAuditDiligenceStatus.RECEIVED,
+                ExternalAuditDiligenceStatus.IN_PROGRESS,
+                ExternalAuditDiligenceStatus.UNDER_REVIEW,
+            ],
+        )
+        personal_actions = FindingAction.objects.filter(owner=user).exclude(
+            status=FindingActionStatus.COMPLETED
+        )
+        if selected_unit is not None:
+            personal_diligences = personal_diligences.filter(
+                engagement__program__unit=selected_unit
+            )
+            personal_actions = personal_actions.filter(
+                finding__program__unit=selected_unit
+            )
+        personal_diligences = list(
+            personal_diligences.select_related("engagement__program__unit")
+        )
+        personal_actions = list(
+            personal_actions.select_related("finding__program__unit")
         )
         compliance_state = "ready" if posture["control_count"] else "empty"
         rasci_gaps = rasci_gap_count(programs)
@@ -1437,6 +1606,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         compliance_results = Counter()
         findings = []
         assessment_candidates = []
+        personal_diligences = []
+        personal_actions = []
         compliance_state = "restricted"
         rasci_gaps = None
     compliance_segments = _segments(
@@ -1753,21 +1924,20 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 )
             )
         for item in findings:
-            if item.status == FindingStatus.CLOSED:
-                continue
             severe = item.severity in {FindingSeverity.HIGH, FindingSeverity.CRITICAL}
-            if not item.overdue and not severe:
+            state, urgency, due_date = _finding_priority_details(item, today=today)
+            if urgency != 0 and not severe:
                 continue
             priorities.append(
                 _priority_item(
                     identity=item.pk,
                     domain="Conformidade",
                     title=f"Achado · {item.title}",
-                    unit=item.assessment.campaign.program.unit,
-                    state="Remediação vencida" if item.overdue else item.get_severity_display(),
+                    unit=item.program.unit,
+                    state=state,
                     url=reverse("compliance:finding-detail", args=[item.pk]),
-                    urgency=0 if item.overdue else 1,
-                    due_date=item.due_date,
+                    urgency=urgency,
+                    due_date=due_date,
                     assignees=[item.owner_id],
                 )
             )
@@ -1788,6 +1958,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "normatives": normatives,
             "changes": changes,
             "evaluations": evaluations,
+            "diligences": personal_diligences,
+            "actions": personal_actions,
             "assessments": assessment_candidates,
             "findings": findings,
         },

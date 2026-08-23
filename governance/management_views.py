@@ -706,6 +706,7 @@ def _scoped_governance_records(queryset, user, *, roles=None):
     selected_roles = roles or [
         Role.ADMIN,
         Role.GOVERNANCE_MANAGER,
+        Role.COMPLIANCE_MANAGER,
         Role.AUDITOR,
         Role.VIEWER,
         Role.EDITOR,

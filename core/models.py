@@ -59,6 +59,7 @@ class OrganizationUnit(TimeStampedUUIDModel):
 class Role(models.TextChoices):
     ADMIN = "ADMIN", "Administrador"
     GOVERNANCE_MANAGER = "GOVERNANCE_MANAGER", "Gestor de governança"
+    COMPLIANCE_MANAGER = "COMPLIANCE_MANAGER", "Gestor de conformidade"
     SERVICE_ARCHITECT = "SERVICE_ARCHITECT", "Arquiteto de serviços"
     CONTRACT_MANAGER = "CONTRACT_MANAGER", "Gestor de contrato"
     CONTRACT_INSPECTOR = "CONTRACT_INSPECTOR", "Fiscal de contrato"
@@ -106,6 +107,84 @@ class RoleAssignment(TimeStampedUUIDModel):
     def __str__(self) -> str:
         scope = self.unit.code if self.unit else "global"
         return f"{self.user.username}: {self.role} ({scope})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        if not self.user_id:
+            return
+
+        compliance_roles = {
+            Role.ADMIN,
+            Role.GOVERNANCE_MANAGER,
+            Role.COMPLIANCE_MANAGER,
+            Role.VIEWER,
+        }
+        other_assignments = type(self).objects.filter(user_id=self.user_id).exclude(pk=self.pk)
+        if self.role == Role.AUDITOR and other_assignments.filter(
+            role__in=compliance_roles
+        ).exists():
+            raise ValidationError(
+                {"role": "O papel Auditor não pode coexistir com papéis de gestão de conformidade."}
+            )
+        if self.role in compliance_roles and other_assignments.filter(role=Role.AUDITOR).exists():
+            raise ValidationError(
+                {"role": "Papéis de gestão de conformidade não podem ser atribuídos a um Auditor."}
+            )
+        if self.role != Role.AUDITOR:
+            return
+
+        from compliance.models import (
+            ComplianceFinding,
+            ControlAssessment,
+            ControlResponsibility,
+            ControlTest,
+            ExternalAuditDiligence,
+            FindingAction,
+            ProgramControl,
+        )
+
+        active_responsibilities = (
+            ControlAssessment.objects.exclude(state="APROVADA")
+            .filter(Q(executor_id=self.user_id) | Q(reviewer_id=self.user_id))
+            .exists()
+            or ProgramControl.objects.filter(
+                owner_id=self.user_id,
+                baseline__state__in=["DRAFT", "ACTIVE"],
+            ).exists()
+            or ControlResponsibility.objects.filter(
+                user_id=self.user_id,
+                program_control__baseline__state__in=["DRAFT", "ACTIVE"],
+            ).exists()
+            or ControlTest.objects.filter(
+                default_executor_id=self.user_id,
+                program_control__baseline__state__in=["DRAFT", "ACTIVE"],
+            ).exists()
+            or ComplianceFinding.objects.exclude(
+                status__in=["CONCLUIDO_INTERNAMENTE", "ENCERRADO"]
+            )
+            .filter(owner_id=self.user_id)
+            .exists()
+            or ComplianceFinding.objects.filter(
+                owner_id=self.user_id,
+                status="CONCLUIDO_INTERNAMENTE",
+                external_report__isnull=False,
+            )
+            .exclude(responses__status="SENT")
+            .exists()
+            or FindingAction.objects.exclude(status="COMPLETED")
+            .filter(owner_id=self.user_id)
+            .exists()
+            or ExternalAuditDiligence.objects.exclude(status="CLOSED")
+            .filter(owner_id=self.user_id)
+            .exists()
+        )
+        if active_responsibilities:
+            raise ValidationError(
+                {"role": "Reatribua as responsabilidades de conformidade antes de conceder o papel Auditor."}
+            )
 
 
 class AuditEvent(models.Model):
@@ -223,6 +302,11 @@ class Notification(TimeStampedUUIDModel):
 
     class Meta:
         ordering = ["-created_at"]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        max_length = self._meta.get_field("title").max_length
+        self.title = self.title[:max_length]
+        super().save(*args, **kwargs)
 
 
 class JobStatus(models.TextChoices):

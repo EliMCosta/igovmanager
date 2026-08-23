@@ -1,0 +1,22 @@
+{% extends "management/base.html" %}
+{% block title %}Auditorias externas{% endblock %}
+{% block content %}
+{% include "compliance/_nav.html" %}
+<div class="content-heading">
+  <div><h1>Auditorias externas</h1><p>Campanhas de auditoria independente, suas diligências prévias e os relatórios posteriormente recebidos.</p></div>
+</div>
+<div class="panel table-responsive">
+  <table class="table">
+    <thead><tr><th>Referência</th><th>Empresa</th><th>Programa</th><th>Início</th><th>Diligências</th><th>Relatórios</th><th>Situação</th></tr></thead>
+    <tbody>
+      {% for item in engagements %}
+        <tr>
+          <td><a href="{% url 'compliance:external-audit-engagement-detail' item.pk %}">{{ item.reference }} — {{ item.title }}</a></td>
+          <td>{{ item.audit_firm }}</td><td>{{ item.program.code }}</td><td>{{ item.starts_on|date:"d/m/Y" }}</td>
+          <td>{{ item.diligences.count }}</td><td>{{ item.reports.count }}</td><td>{{ item.get_status_display }}</td>
+        </tr>
+      {% empty %}<tr><td colspan="7">Nenhuma auditoria externa registrada.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

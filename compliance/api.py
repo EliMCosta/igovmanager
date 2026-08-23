@@ -28,6 +28,16 @@ from compliance.models import (
     ControlResponsibility,
     ControlTest,
     EvidenceArtifact,
+    ExternalAuditDiligence,
+    ExternalAuditDiligenceArtifact,
+    ExternalAuditDiligenceExtension,
+    ExternalAuditDiligenceResponse,
+    ExternalAuditEngagement,
+    ExternalAuditReport,
+    FindingAction,
+    FindingActionStatus,
+    FindingDeadlineExtension,
+    FindingResponse,
     FindingStatus,
     ProgramControl,
     SCFCatalogImport,
@@ -40,12 +50,20 @@ from compliance.models import (
 from compliance.permissions import (
     ComplianceAccessPermission,
     can_download_evidence,
+    can_edit_finding,
+    can_handle_diligence,
+    can_handle_finding_action,
     can_import_catalog,
+    can_manage_external_audit,
     can_manage_program,
+    can_register_external_report,
     can_review_program,
     can_view_program,
     scoped_assessments,
     scoped_evidence,
+    scoped_external_audit_diligences,
+    scoped_external_audit_engagements,
+    scoped_findings,
     scoped_programs,
 )
 from compliance.serializers import (
@@ -63,6 +81,19 @@ from compliance.serializers import (
     DomainSerializer,
     EvidenceSerializer,
     ExceptionSerializer,
+    ExternalAuditDiligenceArtifactSerializer,
+    ExternalAuditDiligenceExtensionSerializer,
+    ExternalAuditDiligenceResponseSerializer,
+    ExternalAuditDiligenceSerializer,
+    ExternalAuditEngagementSerializer,
+    ExternalAuditReportSerializer,
+    ExternalFindingInputSerializer,
+    FindingActionSerializer,
+    FindingActionTransitionSerializer,
+    FindingDeadlineExtensionSerializer,
+    FindingResponseInputSerializer,
+    FindingResponseSendSerializer,
+    FindingResponseSerializer,
     FindingSerializer,
     FindingTransitionSerializer,
     ProgramControlSerializer,
@@ -73,7 +104,31 @@ from compliance.serializers import (
     TestExecutionSerializer,
 )
 from compliance.services.catalog import create_catalog_import
-from compliance.services.evidence import create_evidence, delete_evidence
+from compliance.services.diligences import (
+    close_diligence,
+    close_external_audit_engagement,
+    create_diligence_artifact,
+    create_external_audit_diligence,
+    create_external_audit_engagement,
+    decide_diligence_extension,
+    request_diligence_extension,
+    review_diligence_response,
+    send_diligence_response,
+    submit_diligence_response,
+)
+from compliance.services.evidence import create_action_evidence, create_evidence, delete_evidence
+from compliance.services.findings import (
+    create_external_audit_report,
+    create_external_finding,
+    create_finding_action,
+    decide_deadline_extension,
+    request_deadline_extension,
+    review_finding_response,
+    send_finding_response,
+    submit_finding_response,
+    transition_finding,
+    transition_finding_action,
+)
 from compliance.services.programs import (
     activate_baseline,
     add_normative_requirement,
@@ -84,12 +139,11 @@ from compliance.services.programs import (
 from compliance.services.workflow import (
     approve_assessment,
     decide_exception,
-    move_finding,
     return_assessment,
     start_campaign,
     submit_assessment,
 )
-from core.models import BackgroundJob, Role
+from core.models import AuditEvent, BackgroundJob, Role
 from core.permissions import has_role
 
 
@@ -574,33 +628,52 @@ class EvidenceViewSet(
         return scoped_evidence(self.request.user)
 
     def perform_create(self, serializer):
-        assessment = serializer.validated_data["assessment"]
-        if assessment.executor_id != self.request.user.pk or assessment.state not in {
-            AssessmentState.DRAFT,
-            AssessmentState.IN_PROGRESS,
-            AssessmentState.RETURNED,
-        }:
-            raise PermissionDenied
+        assessment = serializer.validated_data.get("assessment")
+        action_item = serializer.validated_data.get("finding_action")
+        if bool(assessment) == bool(action_item):
+            raise ValidationError("Informe exatamente uma avaliação ou uma providência.")
         try:
-            item = create_evidence(
-                actor=self.request.user,
-                program=assessment.campaign.program,
-                assessment=assessment,
-                title=serializer.validated_data["title"],
-                description=serializer.validated_data.get("description", ""),
-                upload=serializer.validated_data.get("file"),
-                url=serializer.validated_data.get("url", ""),
-                erl_code=serializer.validated_data.get("erl_code", ""),
-                shared=serializer.validated_data.get("shared_with_descendants", False),
-                test_execution=serializer.validated_data.get("test_execution"),
-                supersedes=serializer.validated_data.get("supersedes"),
-            )
+            if assessment:
+                if assessment.executor_id != self.request.user.pk or assessment.state not in {
+                    AssessmentState.DRAFT,
+                    AssessmentState.IN_PROGRESS,
+                    AssessmentState.RETURNED,
+                }:
+                    raise PermissionDenied
+                item = create_evidence(
+                    actor=self.request.user,
+                    program=assessment.campaign.program,
+                    assessment=assessment,
+                    title=serializer.validated_data["title"],
+                    description=serializer.validated_data.get("description", ""),
+                    upload=serializer.validated_data.get("file"),
+                    url=serializer.validated_data.get("url", ""),
+                    erl_code=serializer.validated_data.get("erl_code", ""),
+                    shared=serializer.validated_data.get("shared_with_descendants", False),
+                    test_execution=serializer.validated_data.get("test_execution"),
+                    supersedes=serializer.validated_data.get("supersedes"),
+                )
+            else:
+                item = create_action_evidence(
+                    actor=self.request.user,
+                    action=action_item,
+                    title=serializer.validated_data["title"],
+                    description=serializer.validated_data.get("description", ""),
+                    upload=serializer.validated_data.get("file"),
+                    url=serializer.validated_data.get("url", ""),
+                )
         except DjangoValidationError as exc:
             _translate_validation(exc)
         serializer.instance = item
 
     def perform_destroy(self, instance):
-        if not instance.assessment_id or instance.assessment.executor_id != self.request.user.pk:
+        if instance.assessment_id and instance.assessment.executor_id != self.request.user.pk:
+            raise PermissionDenied
+        if instance.finding_action_id and not can_handle_finding_action(
+            self.request.user, instance.finding_action
+        ):
+            raise PermissionDenied
+        if not instance.assessment_id and not instance.finding_action_id:
             raise PermissionDenied
         try:
             delete_evidence(actor=self.request.user, evidence=instance)
@@ -611,17 +684,360 @@ class EvidenceViewSet(
     def download(self, request, pk=None):
         evidence = get_object_or_404(
             EvidenceArtifact.objects.select_related(
-                "program", "assessment__executor", "assessment__reviewer"
+                "program",
+                "assessment__executor",
+                "assessment__reviewer",
+                "finding_action__finding__owner",
+                "finding_action__owner",
             ),
             pk=pk,
         )
         if not can_download_evidence(request.user, evidence) or not evidence.file:
             raise PermissionDenied
+        AuditEvent.append(
+            action="DOWNLOAD",
+            object_type="compliance.evidenceartifact",
+            object_id=str(evidence.pk),
+            actor=request.user,
+            source="API",
+            metadata={"filename": evidence.original_name, "sha256": evidence.sha256},
+        )
         response = FileResponse(
             evidence.file.open("rb"),
             content_type=evidence.mime_type or "application/octet-stream",
         )
         response["Content-Disposition"] = content_disposition_header(True, evidence.original_name)
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+class ExternalAuditEngagementViewSet(
+    ComplianceViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = ExternalAuditEngagement.objects.all()
+    serializer_class = ExternalAuditEngagementSerializer
+
+    def get_queryset(self):
+        return scoped_external_audit_engagements(self.request.user)
+
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        program = serializer.validated_data["program"]
+        if not can_manage_external_audit(request.user, program):
+            raise PermissionDenied
+        try:
+            engagement = create_external_audit_engagement(
+                actor=request.user,
+                **serializer.validated_data,
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(engagement).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"])
+    def encerrar(self, request, pk=None):
+        try:
+            engagement = close_external_audit_engagement(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(engagement).data)
+
+
+class ExternalAuditDiligenceViewSet(
+    ComplianceViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = ExternalAuditDiligence.objects.all()
+    serializer_class = ExternalAuditDiligenceSerializer
+
+    def get_queryset(self):
+        return scoped_external_audit_diligences(self.request.user)
+
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        engagement = serializer.validated_data["engagement"]
+        if not can_manage_external_audit(request.user, engagement.program):
+            raise PermissionDenied
+        try:
+            diligence = create_external_audit_diligence(
+                actor=request.user,
+                **serializer.validated_data,
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(diligence).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"])
+    def responder(self, request, pk=None):
+        serializer = FindingResponseInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            response = submit_diligence_response(
+                self.get_object(),
+                request.user,
+                response_text=serializer.validated_data["response_text"],
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(
+            ExternalAuditDiligenceResponseSerializer(response).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=["post"])
+    def encerrar(self, request, pk=None):
+        serializer = ReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            diligence = close_diligence(
+                self.get_object(),
+                request.user,
+                notes=serializer.validated_data.get("notes", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(diligence).data)
+
+
+class ExternalAuditDiligenceArtifactViewSet(
+    ComplianceViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = ExternalAuditDiligenceArtifact.objects.all()
+    serializer_class = ExternalAuditDiligenceArtifactSerializer
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        return ExternalAuditDiligenceArtifact.objects.filter(
+            diligence__in=scoped_external_audit_diligences(self.request.user)
+        ).select_related("diligence__engagement__program", "uploaded_by")
+
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        diligence = serializer.validated_data["diligence"]
+        if not can_handle_diligence(request.user, diligence):
+            raise PermissionDenied
+        try:
+            artifact = create_diligence_artifact(
+                actor=request.user,
+                diligence=diligence,
+                direction=serializer.validated_data["direction"],
+                title=serializer.validated_data["title"],
+                description=serializer.validated_data.get("description", ""),
+                upload=serializer.validated_data.get("file"),
+                url=serializer.validated_data.get("url", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(artifact).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        artifact = self.get_object()
+        if not artifact.file:
+            raise PermissionDenied
+        AuditEvent.append(
+            action="DOWNLOAD",
+            object_type="compliance.externalauditdiligenceartifact",
+            object_id=str(artifact.pk),
+            actor=request.user,
+            source="API",
+            metadata={"filename": artifact.original_name, "sha256": artifact.sha256},
+        )
+        response = FileResponse(
+            artifact.file.open("rb"),
+            content_type=artifact.mime_type or "application/octet-stream",
+        )
+        response["Content-Disposition"] = content_disposition_header(True, artifact.original_name)
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+class ExternalAuditDiligenceResponseViewSet(
+    ComplianceViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = ExternalAuditDiligenceResponse.objects.all()
+    serializer_class = ExternalAuditDiligenceResponseSerializer
+
+    def get_queryset(self):
+        return ExternalAuditDiligenceResponse.objects.filter(
+            diligence__in=scoped_external_audit_diligences(self.request.user)
+        ).select_related(
+            "diligence__engagement__program", "prepared_by", "reviewed_by", "sent_by"
+        )
+
+    def _review(self, request, approve):
+        serializer = ReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            response = review_diligence_response(
+                self.get_object(),
+                request.user,
+                approve=approve,
+                notes=serializer.validated_data.get("notes", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(response).data)
+
+    @action(detail=True, methods=["post"])
+    def aprovar(self, request, pk=None):
+        return self._review(request, True)
+
+    @action(detail=True, methods=["post"])
+    def devolver(self, request, pk=None):
+        return self._review(request, False)
+
+    @action(detail=True, methods=["post"])
+    def enviar(self, request, pk=None):
+        serializer = FindingResponseSendSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            response = send_diligence_response(
+                self.get_object(),
+                request.user,
+                delivery_reference=serializer.validated_data["delivery_reference"],
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(response).data)
+
+
+class ExternalAuditDiligenceExtensionViewSet(
+    ComplianceViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = ExternalAuditDiligenceExtension.objects.all()
+    serializer_class = ExternalAuditDiligenceExtensionSerializer
+
+    def get_queryset(self):
+        return ExternalAuditDiligenceExtension.objects.filter(
+            diligence__in=scoped_external_audit_diligences(self.request.user)
+        ).select_related("diligence__engagement__program", "requested_by", "decided_by")
+
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            extension = request_diligence_extension(
+                actor=request.user,
+                **serializer.validated_data,
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(extension).data, status=status.HTTP_201_CREATED)
+
+    def _decide(self, request, approve):
+        serializer = ReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            extension = decide_diligence_extension(
+                self.get_object(),
+                request.user,
+                approve=approve,
+                notes=serializer.validated_data.get("notes", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(extension).data)
+
+    @action(detail=True, methods=["post"])
+    def aprovar(self, request, pk=None):
+        return self._decide(request, True)
+
+    @action(detail=True, methods=["post"])
+    def rejeitar(self, request, pk=None):
+        return self._decide(request, False)
+
+
+class ExternalAuditReportViewSet(
+    ComplianceViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = ExternalAuditReport.objects.all()
+    serializer_class = ExternalAuditReportSerializer
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        return ExternalAuditReport.objects.filter(
+            Q(program__in=scoped_programs(self.request.user))
+            | Q(findings__in=scoped_findings(self.request.user))
+        ).select_related("engagement", "program", "registered_by").distinct()
+
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        engagement = serializer.validated_data["engagement"]
+        if not can_register_external_report(request.user, engagement.program):
+            raise PermissionDenied
+        try:
+            report = create_external_audit_report(
+                engagement=engagement,
+                actor=request.user,
+                reference=serializer.validated_data["reference"],
+                title=serializer.validated_data["title"],
+                issued_on=serializer.validated_data["issued_on"],
+                received_on=serializer.validated_data["received_on"],
+                response_due_date=serializer.validated_data["response_due_date"],
+                upload=serializer.validated_data["file"],
+                notes=serializer.validated_data.get("notes", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(report).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get", "post"])
+    def achados(self, request, pk=None):
+        report = self.get_object()
+        if request.method == "GET":
+            visible_findings = report.findings.filter(
+                pk__in=scoped_findings(request.user).values("pk")
+            )
+            return Response(FindingSerializer(visible_findings, many=True).data)
+        if not can_register_external_report(request.user, report.program):
+            raise PermissionDenied
+        serializer = ExternalFindingInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            finding = create_external_finding(
+                report=report,
+                actor=request.user,
+                **serializer.validated_data,
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(FindingSerializer(finding).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        report = self.get_object()
+        AuditEvent.append(
+            action="DOWNLOAD",
+            object_type="compliance.externalauditreport",
+            object_id=str(report.pk),
+            actor=request.user,
+            source="API",
+            metadata={"filename": report.original_name, "sha256": report.sha256},
+        )
+        response = FileResponse(report.file.open("rb"), content_type=report.mime_type)
+        response["Content-Disposition"] = content_disposition_header(True, report.original_name)
         response["X-Content-Type-Options"] = "nosniff"
         return response
 
@@ -637,43 +1053,236 @@ class FindingViewSet(
     serializer_class = FindingSerializer
 
     def get_queryset(self):
-        return ComplianceFinding.objects.filter(
-            assessment__campaign__program__in=scoped_programs(self.request.user)
-        ).select_related("assessment__campaign__program")
+        return scoped_findings(self.request.user)
 
     def perform_update(self, serializer):
         item = self.get_object()
-        if not can_manage_program(self.request.user, item.assessment.campaign.program):
+        if not can_edit_finding(self.request.user, item):
             raise PermissionDenied
+        for field in ("response_due_date", "remediation_due_date"):
+            current = getattr(item, field)
+            requested = serializer.validated_data.get(field, current)
+            if current and requested != current:
+                raise ValidationError(
+                    {field: "Use uma solicitação de prorrogação para alterar este prazo."}
+                )
         risks = serializer.validated_data.get("risks")
-        unit_id = item.assessment.campaign.program.unit_id
+        unit_id = item.program.unit_id
         if unit_id is not None and risks is not None and any(risk.unit_id != unit_id for risk in risks):
             raise ValidationError({"risks": "Os riscos devem pertencer ao mesmo escopo do programa."})
+        disposition = serializer.validated_data.get("risk_disposition", item.risk_disposition)
+        has_risks = bool(risks) if risks is not None else item.risks.exists()
+        justification = serializer.validated_data.get("risk_justification", item.risk_justification)
+        if disposition == "LINKED" and not has_risks:
+            raise ValidationError({"risks": "Vincule ao menos um risco ao achado."})
+        if disposition != "LINKED" and has_risks:
+            raise ValidationError(
+                {"risk_disposition": "Achados com riscos vinculados devem usar a disposição LINKED."}
+            )
+        if disposition == "NOT_APPLICABLE" and not justification.strip():
+            raise ValidationError(
+                {"risk_justification": "Justifique por que o achado não requer vínculo com risco."}
+            )
+        for field, value in serializer.validated_data.items():
+            if field != "risks":
+                setattr(item, field, value)
+        try:
+            item.full_clean(exclude=["risks"])
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
         serializer.save()
 
     def _transition(self, request, target):
         item = self.get_object()
-        program = item.assessment.campaign.program
-        if target == FindingStatus.CLOSED:
-            if not can_review_program(request.user, program):
-                raise PermissionDenied
-        elif not can_manage_program(request.user, program):
-            raise PermissionDenied
         serializer = FindingTransitionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            item = move_finding(item, request.user, target, notes=serializer.validated_data.get("notes", ""))
+            item = transition_finding(
+                item,
+                request.user,
+                target,
+                notes=serializer.validated_data.get("notes", ""),
+            )
         except DjangoValidationError as exc:
             _translate_validation(exc)
         return Response(self.get_serializer(item).data)
 
     @action(detail=True, methods=["post"])
-    def verificar(self, request, pk=None):
+    def iniciar(self, request, pk=None):
+        return self._transition(request, FindingStatus.REMEDIATING)
+
+    @action(detail=True, methods=["post"])
+    def submeter_conclusao(self, request, pk=None):
         return self._transition(request, FindingStatus.VERIFYING)
 
     @action(detail=True, methods=["post"])
-    def encerrar(self, request, pk=None):
+    def validar_conclusao(self, request, pk=None):
+        return self._transition(request, FindingStatus.INTERNALLY_COMPLETED)
+
+    @action(detail=True, methods=["post"])
+    def reabrir(self, request, pk=None):
+        return self._transition(request, FindingStatus.REMEDIATING)
+
+    @action(detail=True, methods=["post"])
+    def encerrar_externamente(self, request, pk=None):
         return self._transition(request, FindingStatus.CLOSED)
+
+    @action(detail=True, methods=["post"])
+    def responder(self, request, pk=None):
+        serializer = FindingResponseInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            response = submit_finding_response(
+                self.get_object(),
+                request.user,
+                response_text=serializer.validated_data["response_text"],
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(FindingResponseSerializer(response).data, status=status.HTTP_201_CREATED)
+
+
+class FindingActionViewSet(
+    ComplianceViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = FindingAction.objects.all()
+    serializer_class = FindingActionSerializer
+
+    def get_queryset(self):
+        return FindingAction.objects.filter(
+            finding__in=scoped_findings(self.request.user)
+        ).select_related("finding__program", "owner")
+
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = create_finding_action(actor=request.user, **serializer.validated_data)
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(item).data, status=status.HTTP_201_CREATED)
+
+    def _transition(self, request, target):
+        serializer = FindingActionTransitionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = transition_finding_action(
+                self.get_object(),
+                request.user,
+                target,
+                completion_notes=serializer.validated_data.get("completion_notes", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(item).data)
+
+    @action(detail=True, methods=["post"])
+    def iniciar(self, request, pk=None):
+        return self._transition(request, FindingActionStatus.IN_PROGRESS)
+
+    @action(detail=True, methods=["post"])
+    def concluir(self, request, pk=None):
+        return self._transition(request, FindingActionStatus.COMPLETED)
+
+
+class FindingResponseViewSet(
+    ComplianceViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = FindingResponse.objects.all()
+    serializer_class = FindingResponseSerializer
+
+    def get_queryset(self):
+        return FindingResponse.objects.filter(
+            finding__in=scoped_findings(self.request.user)
+        ).select_related("finding__program", "prepared_by", "reviewed_by", "sent_by")
+
+    def _review(self, request, approve):
+        serializer = ReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = review_finding_response(
+                self.get_object(),
+                request.user,
+                approve=approve,
+                notes=serializer.validated_data.get("notes", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(item).data)
+
+    @action(detail=True, methods=["post"])
+    def aprovar(self, request, pk=None):
+        return self._review(request, True)
+
+    @action(detail=True, methods=["post"])
+    def devolver(self, request, pk=None):
+        return self._review(request, False)
+
+    @action(detail=True, methods=["post"])
+    def enviar(self, request, pk=None):
+        serializer = FindingResponseSendSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = send_finding_response(
+                self.get_object(),
+                request.user,
+                delivery_reference=serializer.validated_data["delivery_reference"],
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(item).data)
+
+
+class FindingDeadlineExtensionViewSet(
+    ComplianceViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = FindingDeadlineExtension.objects.all()
+    serializer_class = FindingDeadlineExtensionSerializer
+
+    def get_queryset(self):
+        return FindingDeadlineExtension.objects.filter(
+            finding__in=scoped_findings(self.request.user)
+        ).select_related("finding__program", "requested_by", "decided_by")
+
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = request_deadline_extension(actor=request.user, **serializer.validated_data)
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(item).data, status=status.HTTP_201_CREATED)
+
+    def _decide(self, request, approve):
+        serializer = ReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = decide_deadline_extension(
+                self.get_object(),
+                request.user,
+                approve=approve,
+                notes=serializer.validated_data.get("notes", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(item).data)
+
+    @action(detail=True, methods=["post"])
+    def aprovar(self, request, pk=None):
+        return self._decide(request, True)
+
+    @action(detail=True, methods=["post"])
+    def rejeitar(self, request, pk=None):
+        return self._decide(request, False)
 
 
 class ExceptionViewSet(

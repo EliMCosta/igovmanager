@@ -16,7 +16,18 @@ from compliance.models import (
     ControlException,
     ControlResponsibility,
     ControlTest,
+    DiligenceArtifactDirection,
     EvidenceArtifact,
+    ExternalAuditDiligence,
+    ExternalAuditDiligenceArtifact,
+    ExternalAuditDiligenceExtension,
+    ExternalAuditEngagement,
+    ExternalAuditReport,
+    FindingAction,
+    FindingDeadlineExtension,
+    FindingDeadlineKind,
+    FindingResponseStatus,
+    FindingStatus,
     ProgramControl,
     ReportFormat,
     RequirementClass,
@@ -40,6 +51,7 @@ def _active_users_for_program(program):
             | Q(role_assignments__unit__isnull=True)
             | Q(role_assignments__unit_id=unit_id)
         )
+        .exclude(role_assignments__role=Role.AUDITOR)
         .distinct()
         .order_by("first_name", "last_name", "username")
     )
@@ -78,9 +90,8 @@ class ComplianceStyledForm(forms.ModelForm):
         "rationale": "Justificativa da inclusão",
         "reference": "Referência",
         "release": "Versão do catálogo SCF",
-        "remediation_plan": "Plano de remediação",
         "result": "Resultado",
-        "reviewer": "Auditor responsável",
+        "reviewer": "Revisor da 2ª linha",
         "services": "Serviços relacionados",
         "severity": "Severidade",
         "shared_with_descendants": "Compartilhar com unidades descendentes",
@@ -291,7 +302,7 @@ class ControlTestForm(ComplianceStyledForm):
 
 class CampaignForm(ComplianceStyledForm):
     reviewer = forms.ModelChoiceField(
-        label="Auditor responsável", queryset=get_user_model().objects.none(), required=False
+        label="Revisor da 2ª linha", queryset=get_user_model().objects.none(), required=False
     )
     domains = forms.ModelMultipleChoiceField(
         label="Domínios", queryset=SCFDomain.objects.none(), required=False
@@ -323,10 +334,11 @@ class CampaignForm(ComplianceStyledForm):
             .filter(
                 Q(is_superuser=True)
                 | Q(
-                    role_assignments__role__in=[Role.ADMIN, Role.AUDITOR],
+                    role_assignments__role__in=[Role.ADMIN, Role.COMPLIANCE_MANAGER],
                 )
                 & reviewer_scope
             )
+            .exclude(role_assignments__role=Role.AUDITOR)
             .distinct()
             .order_by("username")
         )
@@ -430,22 +442,319 @@ class ExceptionForm(ComplianceStyledForm):
 class FindingForm(ComplianceStyledForm):
     class Meta:
         model = ComplianceFinding
-        fields = ["severity", "owner", "due_date", "remediation_plan"]
+        fields = ["severity", "owner", "response_due_date", "remediation_due_date"]
+        widgets = {
+            "response_due_date": forms.DateInput(attrs={"type": "date"}),
+            "remediation_due_date": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, program=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if program:
+            self.fields["owner"].queryset = _active_users_for_program(program)
+        if self.instance.assessment_id:
+            self.fields.pop("response_due_date")
+        else:
+            self.fields["response_due_date"].label = "Prazo para resposta"
+        self.fields["remediation_due_date"].label = "Prazo das providências"
+        for name in ("response_due_date", "remediation_due_date"):
+            if name not in self.fields:
+                continue
+            if getattr(self.instance, name):
+                self.fields[name].disabled = True
+                self.fields[name].help_text = "Use uma solicitação de prorrogação para alterar este prazo."
+
+
+class ExternalAuditReportForm(ComplianceStyledForm):
+    class Meta:
+        model = ExternalAuditReport
+        fields = [
+            "reference",
+            "title",
+            "issued_on",
+            "received_on",
+            "response_due_date",
+            "file",
+            "notes",
+        ]
+        widgets = {
+            "issued_on": forms.DateInput(attrs={"type": "date"}),
+            "received_on": forms.DateInput(attrs={"type": "date"}),
+            "response_due_date": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, engagement=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.engagement = engagement
+        self.instance.program = engagement.program
+        self.fields["reference"].label = "Número ou referência do relatório"
+        self.fields["issued_on"].label = "Data de emissão"
+        self.fields["received_on"].label = "Data de recebimento"
+        self.fields["response_due_date"].label = "Prazo padrão para resposta"
+        self.fields["file"].label = "Relatório original"
+
+
+class ExternalAuditEngagementForm(ComplianceStyledForm):
+    class Meta:
+        model = ExternalAuditEngagement
+        fields = [
+            "reference",
+            "title",
+            "audit_firm",
+            "scope",
+            "starts_on",
+            "expected_report_on",
+            "notes",
+        ]
+        widgets = {
+            "starts_on": forms.DateInput(attrs={"type": "date"}),
+            "expected_report_on": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, program=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.program = program
+        self.fields["reference"].label = "Referência da auditoria ou campanha"
+        self.fields["audit_firm"].label = "Empresa de auditoria"
+        self.fields["scope"].label = "Escopo"
+        self.fields["starts_on"].label = "Data de início"
+        self.fields["expected_report_on"].label = "Previsão do relatório"
+
+
+class ExternalAuditDiligenceForm(ComplianceStyledForm):
+    class Meta:
+        model = ExternalAuditDiligence
+        fields = [
+            "reference",
+            "title",
+            "request_text",
+            "received_on",
+            "response_due_date",
+            "owner",
+        ]
+        widgets = {
+            "received_on": forms.DateInput(attrs={"type": "date"}),
+            "response_due_date": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, engagement=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.engagement = engagement
+        self.fields["reference"].label = "Referência da diligência"
+        self.fields["request_text"].label = "Solicitação recebida"
+        self.fields["received_on"].label = "Data de recebimento"
+        self.fields["response_due_date"].label = "Prazo para resposta"
+        self.fields["owner"].label = "Responsável da 1ª linha"
+        self.fields["owner"].queryset = _active_users_for_program(engagement.program)
+
+
+class ExternalAuditDiligenceArtifactForm(ComplianceStyledForm):
+    class Meta:
+        model = ExternalAuditDiligenceArtifact
+        fields = ["direction", "title", "description", "file", "url"]
+
+    def __init__(self, *args, can_manage=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not can_manage:
+            self.fields["direction"].choices = [
+                (
+                    DiligenceArtifactDirection.RESPONSE,
+                    DiligenceArtifactDirection.RESPONSE.label,
+                )
+            ]
+
+    def clean(self):
+        data = super().clean()
+        if bool(data.get("file")) == bool(data.get("url")):
+            raise ValidationError("Informe exatamente um arquivo ou um link.")
+        return data
+
+
+class ExternalAuditDiligenceExtensionForm(ComplianceStyledForm):
+    class Meta:
+        model = ExternalAuditDiligenceExtension
+        fields = ["requested_due_date", "justification"]
+        widgets = {"requested_due_date": forms.DateInput(attrs={"type": "date"})}
+
+    def __init__(self, *args, diligence=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.diligence = diligence
+        self.fields["requested_due_date"].label = "Novo prazo solicitado"
+
+    def clean_requested_due_date(self):
+        value = self.cleaned_data["requested_due_date"]
+        if self.diligence and value <= self.diligence.response_due_date:
+            raise ValidationError("O novo prazo deve ser posterior ao prazo vigente.")
+        return value
+
+
+class ExternalFindingForm(ComplianceStyledForm):
+    class Meta:
+        model = ComplianceFinding
+        fields = [
+            "reference",
+            "title",
+            "description",
+            "recommendation",
+            "severity",
+            "owner",
+            "response_due_date",
+            "remediation_due_date",
+        ]
+        widgets = {
+            "response_due_date": forms.DateInput(attrs={"type": "date"}),
+            "remediation_due_date": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, report=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.report = report
+        self.instance.program = report.program
+        self.instance.external_report = report
+        self.fields["reference"].label = "Referência do achado no relatório"
+        self.fields["description"].label = "Texto original do achado"
+        self.fields["recommendation"].label = "Recomendação da auditoria"
+        self.fields["owner"].queryset = _active_users_for_program(report.program)
+        self.fields["response_due_date"].label = "Prazo para resposta"
+        self.fields["response_due_date"].initial = report.response_due_date
+        self.fields["remediation_due_date"].label = "Prazo inicial das providências"
+
+
+class FindingActionForm(ComplianceStyledForm):
+    class Meta:
+        model = FindingAction
+        fields = ["title", "description", "owner", "due_date"]
         widgets = {"due_date": forms.DateInput(attrs={"type": "date"})}
+
+    def __init__(self, *args, finding=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if finding:
+            self.fields["owner"].queryset = _active_users_for_program(finding.program)
+        self.fields["due_date"].label = "Prazo da providência"
+
+
+class FindingDeadlineExtensionForm(ComplianceStyledForm):
+    class Meta:
+        model = FindingDeadlineExtension
+        fields = ["kind", "requested_due_date", "justification"]
+        widgets = {"requested_due_date": forms.DateInput(attrs={"type": "date"})}
+
+    def __init__(self, *args, finding=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.finding = finding
+        choices = []
+        if finding and finding.status not in {
+            FindingStatus.INTERNALLY_COMPLETED,
+            FindingStatus.CLOSED,
+        }:
+            choices.append((FindingDeadlineKind.REMEDIATION, "Prazo das providências"))
+        if (
+            finding
+            and finding.external_report_id
+            and finding.status != FindingStatus.CLOSED
+            and not finding.responses.filter(status=FindingResponseStatus.SENT).exists()
+        ):
+            choices.insert(0, (FindingDeadlineKind.RESPONSE, "Prazo de resposta"))
+        self.fields["kind"].choices = choices
+        self.fields["requested_due_date"].label = "Novo prazo solicitado"
+        self.fields["justification"].label = "Justificativa da prorrogação"
+
+    def clean(self):
+        data = super().clean()
+        if not self.finding or not data.get("kind"):
+            return data
+        current = (
+            self.finding.response_due_date
+            if data["kind"] == FindingDeadlineKind.RESPONSE
+            else self.finding.remediation_due_date
+        )
+        if not current:
+            raise ValidationError("Defina o prazo inicial antes de solicitar prorrogação.")
+        if data.get("requested_due_date") and data["requested_due_date"] <= current:
+            raise ValidationError("O novo prazo deve ser posterior ao prazo vigente.")
+        return data
+
+
+class FindingResponseForm(forms.Form):
+    response_text = forms.CharField(label="Resposta da administração", widget=forms.Textarea)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["response_text"].widget.attrs["class"] = "form-control"
+
+
+class FindingResponseReviewForm(forms.Form):
+    notes = forms.CharField(label="Observações da revisão", widget=forms.Textarea, required=False)
+
+    def __init__(self, *args, required=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["notes"].required = required
+        self.fields["notes"].widget.attrs["class"] = "form-control"
+
+
+class FindingResponseSendForm(forms.Form):
+    delivery_reference = forms.CharField(
+        label="Protocolo, mensagem ou referência de envio", max_length=240
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["delivery_reference"].widget.attrs["class"] = "form-control"
+
+
+class FindingActionCompletionForm(forms.Form):
+    completion_notes = forms.CharField(label="Conclusão da providência", widget=forms.Textarea)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["completion_notes"].widget.attrs["class"] = "form-control"
+
+
+class FindingActionEvidenceForm(forms.Form):
+    title = forms.CharField(label="Título", max_length=240)
+    description = forms.CharField(label="Descrição", widget=forms.Textarea, required=False)
+    file = forms.FileField(label="Arquivo privado", required=False)
+    url = forms.URLField(label="Link", required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "form-control"
+
+    def clean(self):
+        data = super().clean()
+        if bool(data.get("file")) == bool(data.get("url")):
+            raise ValidationError("Informe exatamente um arquivo ou um link.")
+        return data
 
 
 class RiskLinkForm(forms.Form):
     risks = forms.ModelMultipleChoiceField(
         label="Riscos existentes", queryset=GovernanceRisk.objects.none(), required=False
     )
+    no_link_justification = forms.CharField(
+        label="Justificativa quando não houver vínculo",
+        widget=forms.Textarea,
+        required=False,
+    )
 
-    def __init__(self, *args, program=None, **kwargs):
+    def __init__(self, *args, program=None, finding=None, **kwargs):
         super().__init__(*args, **kwargs)
         queryset = GovernanceRisk.objects.all()
         if program and program.unit_id:
             queryset = queryset.filter(unit_id=program.unit_id)
         self.fields["risks"].queryset = queryset
         self.fields["risks"].widget.attrs["class"] = "form-select"
+        self.fields["no_link_justification"].widget.attrs["class"] = "form-control"
+        if finding and not self.is_bound:
+            self.fields["risks"].initial = finding.risks.all()
+            self.fields["no_link_justification"].initial = finding.risk_justification
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("risks") and not data.get("no_link_justification", "").strip():
+            raise ValidationError("Vincule ao menos um risco ou registre a justificativa de não vinculação.")
+        return data
 
 
 class ReportRequestForm(forms.ModelForm):

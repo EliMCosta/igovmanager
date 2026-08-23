@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.utils import timezone
 
 
 @pytest.mark.django_db(transaction=True)
@@ -15,7 +16,10 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
     ]
     latest_targets = [
         ("governance", "0012_alter_publication_resource_type_and_more"),
-        ("compliance", "0004_controlresponsibility_uniq_control_accountable"),
+        (
+            "compliance",
+            "0009_compliancefinding_remediation_summary",
+        ),
     ]
     executor = MigrationExecutor(connection)
     executor.migrate(old_targets)
@@ -37,8 +41,15 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
         BaselineSource = old_apps.get_model("compliance", "BaselineSource")
         LocalObligation = old_apps.get_model("compliance", "LocalObligation")
         ProgramControl = old_apps.get_model("compliance", "ProgramControl")
+        ControlTest = old_apps.get_model("compliance", "ControlTest")
+        Campaign = old_apps.get_model("compliance", "AssessmentCampaign")
+        Assessment = old_apps.get_model("compliance", "ControlAssessment")
+        Finding = old_apps.get_model("compliance", "ComplianceFinding")
+        RoleAssignment = old_apps.get_model("core", "RoleAssignment")
 
         manager = User.objects.create(username="migration-manager", is_active=True)
+        legacy_auditor = User.objects.create(username="legacy-auditor", is_active=True)
+        RoleAssignment.objects.create(user=legacy_auditor, role="AUDITOR")
         unit = Unit.objects.create(code="MIG", name="Unidade migrada")
         body = ReferenceValue.objects.create(
             kind="DECISION_BODY",
@@ -76,6 +87,18 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
             weight=5,
             content_hash="b" * 64,
         )
+        audit_owned_control = Control.objects.create(
+            release=release,
+            domain=domain,
+            code="GOV-02",
+            source_domain_name="Governance",
+            title="Controle atribuído à auditoria",
+            description="Responsabilidade operacional legada inválida.",
+            cadence="ANNUAL",
+            source_cadence="Annual",
+            weight=5,
+            content_hash="d" * 64,
+        )
         source = Source.objects.create(
             release=release,
             key="legacy-source",
@@ -86,6 +109,7 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
         )
         reference = Reference.objects.create(source=source, reference="Art. 1")
         Mapping.objects.create(control=control, reference=reference)
+        Mapping.objects.create(control=audit_owned_control, reference=reference)
         program = Program.objects.create(code="MIG", name="Programa migrado")
         baseline = Baseline.objects.create(
             program=program,
@@ -115,13 +139,63 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
             origins=[],
             owner=manager,
         )
+        audit_program_control = ProgramControl.objects.create(
+            baseline=baseline,
+            control=audit_owned_control,
+            classification="MCR",
+            origins=[],
+            owner=legacy_auditor,
+        )
+        control_test = ControlTest.objects.create(
+            program_control=program_control,
+            name="Teste legado",
+            objective="Validar o controle legado.",
+            procedure="Executar a verificação.",
+            expected_result="Controle evidenciado.",
+            default_executor=legacy_auditor,
+        )
         Baseline.objects.filter(pk=baseline.pk).update(state="ACTIVE")
+        campaign = Campaign.objects.create(
+            program=program,
+            baseline=baseline,
+            name="Campanha legada",
+            starts_on=date(2026, 1, 1),
+            due_date=date(2026, 1, 31),
+            created_by=manager,
+        )
+        assessment = Assessment.objects.create(
+            campaign=campaign,
+            program_control=program_control,
+            executor=manager,
+            reviewer=legacy_auditor,
+            due_date=date(2026, 1, 31),
+            state="SUBMETIDA",
+            snapshot={},
+        )
+        finding = Finding.objects.create(
+            assessment=assessment,
+            title="Achado legado",
+            description="Descrição legada",
+            severity="HIGH",
+            owner=manager,
+            due_date=date(2026, 2, 28),
+            remediation_plan="Executar a providência legada",
+            status="ENCERRADO",
+            verification_notes="Conclusão já validada",
+            verified_by=manager,
+            verified_at=timezone.now(),
+        )
         ids = {
             "decision": decision.pk,
             "body": body.pk,
             "baseline": baseline.pk,
             "control": program_control.pk,
+            "audit_control": audit_program_control.pk,
             "owner": manager.pk,
+            "finding": finding.pk,
+            "program": program.pk,
+            "assessment": assessment.pk,
+            "control_test": control_test.pk,
         }
         with connection.cursor() as cursor:
             cursor.execute("ALTER TABLE compliance_scfreferencesource DROP COLUMN raw_header")
@@ -152,6 +226,11 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
     Snapshot = new_apps.get_model("compliance", "BaselineRequirementSnapshot")
     NewBaseline = new_apps.get_model("compliance", "BaselineRevision")
     Responsibility = new_apps.get_model("compliance", "ControlResponsibility")
+    NewFinding = new_apps.get_model("compliance", "ComplianceFinding")
+    NewAssessment = new_apps.get_model("compliance", "ControlAssessment")
+    FindingAction = new_apps.get_model("compliance", "FindingAction")
+    NewControlTest = new_apps.get_model("compliance", "ControlTest")
+    NewProgramControl = new_apps.get_model("compliance", "ProgramControl")
 
     with connection.cursor() as cursor:
         source_columns = {
@@ -173,9 +252,22 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
             "user_id", "responsibility"
         )
     ) == {(ids["owner"], "R"), (ids["owner"], "A")}
+    assert NewProgramControl.objects.get(pk=ids["audit_control"]).owner_id is None
+    assert not Responsibility.objects.filter(
+        program_control_id=ids["audit_control"]
+    ).exists()
     migrated_hash = NewBaseline.objects.get(pk=ids["baseline"]).snapshot_hash
     assert migrated_hash != "legacy-snapshot-hash"
     assert len(migrated_hash) == 64
+    migrated_finding = NewFinding.objects.get(pk=ids["finding"])
+    assert migrated_finding.program_id == ids["program"]
+    assert migrated_finding.status == "CONCLUIDO_INTERNAMENTE"
+    assert migrated_finding.completed_by_id == ids["owner"]
+    assert NewAssessment.objects.get(pk=ids["assessment"]).reviewer_id is None
+    assert NewControlTest.objects.get(pk=ids["control_test"]).default_executor_id is None
+    migrated_action = FindingAction.objects.get(finding_id=ids["finding"])
+    assert migrated_action.description == "Executar a providência legada"
+    assert migrated_action.status == "COMPLETED"
 
     from compliance.models import ProgramControl as CurrentProgramControl
     from compliance.services.programs import _snapshot_hash
@@ -186,3 +278,112 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
         .prefetch_related("responsibilities", "services", "processes", "contracts")
     )
     assert migrated_hash == _snapshot_hash(migrated_controls)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_existing_external_reports_are_linked_to_a_migrated_audit_engagement():
+    old_targets = [("compliance", "0006_findingdeadlineextension")]
+    latest_targets = [("compliance", "0009_compliancefinding_remediation_summary")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_targets)
+    old_apps = executor.loader.project_state(old_targets).apps
+
+    User = old_apps.get_model("auth", "User")
+    Program = old_apps.get_model("compliance", "ComplianceProgram")
+    Report = old_apps.get_model("compliance", "ExternalAuditReport")
+    manager = User.objects.create(username="legacy-report-manager", is_active=True)
+    program = Program.objects.create(code="LEG-EXT", name="Programa legado")
+    report = Report(
+        program=program,
+        reference="RAI-LEG-01",
+        title="Relatório externo legado",
+        issuer="Auditoria Contratada Ltda.",
+        issued_on=date(2026, 1, 15),
+        received_on=date(2026, 1, 20),
+        response_due_date=date(2026, 2, 20),
+        file="compliance/external-audit-reports/legacy.pdf",
+        original_name="legacy.pdf",
+        mime_type="application/pdf",
+        size=123,
+        sha256="c" * 64,
+        registered_by=manager,
+    )
+    Report.objects.bulk_create([report])
+
+    executor = MigrationExecutor(connection)
+    executor.migrate(latest_targets)
+    new_apps = executor.loader.project_state(latest_targets).apps
+    NewReport = new_apps.get_model("compliance", "ExternalAuditReport")
+    Engagement = new_apps.get_model("compliance", "ExternalAuditEngagement")
+    migrated_report = NewReport.objects.get(pk=report.pk)
+    engagement = Engagement.objects.get(pk=migrated_report.engagement_id)
+    assert engagement.program_id == program.pk
+    assert engagement.audit_firm == "Auditoria Contratada Ltda."
+    assert engagement.status == "REPORT_RECEIVED"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_pending_external_response_is_released_from_legacy_auditor():
+    old_targets = [
+        ("compliance", "0007_externalauditdiligence_and_more"),
+        ("core", "0005_alter_roleassignment_role"),
+    ]
+    latest_targets = [("compliance", "0009_compliancefinding_remediation_summary")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_targets)
+    old_apps = executor.loader.project_state(old_targets).apps
+
+    User = old_apps.get_model("auth", "User")
+    RoleAssignment = old_apps.get_model("core", "RoleAssignment")
+    Program = old_apps.get_model("compliance", "ComplianceProgram")
+    Engagement = old_apps.get_model("compliance", "ExternalAuditEngagement")
+    Report = old_apps.get_model("compliance", "ExternalAuditReport")
+    Finding = old_apps.get_model("compliance", "ComplianceFinding")
+
+    auditor = User.objects.create(username="legacy-response-auditor", is_active=True)
+    RoleAssignment.objects.create(user=auditor, role="AUDITOR")
+    program = Program.objects.create(code="LEG-RESP", name="Programa com resposta pendente")
+    engagement = Engagement.objects.create(
+        program=program,
+        reference="AUD-LEG-RESP",
+        title="Auditoria legada",
+        audit_firm="Auditoria Contratada Ltda.",
+        scope="Escopo legado",
+        starts_on=date(2026, 1, 1),
+        status="REPORT_RECEIVED",
+        registered_by=auditor,
+    )
+    report = Report(
+        engagement=engagement,
+        program=program,
+        reference="RAI-LEG-RESP",
+        title="Relatório com resposta pendente",
+        issuer="Auditoria Contratada Ltda.",
+        issued_on=date(2026, 1, 15),
+        received_on=date(2026, 1, 20),
+        response_due_date=date(2026, 2, 20),
+        file="compliance/external-audit-reports/legacy-response.pdf",
+        original_name="legacy-response.pdf",
+        mime_type="application/pdf",
+        size=123,
+        sha256="e" * 64,
+        registered_by=auditor,
+    )
+    Report.objects.bulk_create([report])
+    finding = Finding.objects.create(
+        program=program,
+        external_report=report,
+        reference="ACH-LEG-RESP",
+        title="Achado com resposta pendente",
+        description="Providências concluídas, mas resposta formal ainda não enviada.",
+        owner=auditor,
+        response_due_date=date(2026, 2, 20),
+        status="CONCLUIDO_INTERNAMENTE",
+    )
+
+    executor = MigrationExecutor(connection)
+    executor.migrate(latest_targets)
+    new_apps = executor.loader.project_state(latest_targets).apps
+    NewFinding = new_apps.get_model("compliance", "ComplianceFinding")
+
+    assert NewFinding.objects.get(pk=finding.pk).owner_id is None

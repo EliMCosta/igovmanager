@@ -4,7 +4,9 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
+from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -15,9 +17,15 @@ from compliance.models import (
     BaselineRevision,
     BaselineState,
     CampaignStatus,
+    ComplianceFinding,
     ComplianceProgram,
     ConformityResult,
     ControlAssessment,
+    ExternalAuditEngagement,
+    ExternalAuditEngagementStatus,
+    ExternalAuditReport,
+    FindingAction,
+    FindingSeverity,
     ProgramControl,
     RequirementClass,
     SCFCatalogRelease,
@@ -107,7 +115,7 @@ def test_management_dashboard_keeps_empty_scope_query_budget(client, unit, user_
 
 @pytest.mark.django_db
 def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_blocks(
-    client, unit, other_unit, user_factory
+    tmp_path, client, unit, other_unit, user_factory
 ):
     viewer = user_factory(role=Role.VIEWER, unit=unit)
     RoleAssignment.objects.create(user=viewer, role=Role.VIEWER, unit=other_unit)
@@ -134,6 +142,72 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
         description="Serviço da unidade inativa",
         unit=inactive_unit,
     )
+    institutional_program = ComplianceProgram.objects.create(
+        code="INST-FILTRO",
+        name="Programa institucional para filtro",
+    )
+    unit_program = ComplianceProgram.objects.create(
+        code="FILTRO-TIC",
+        name="Programa TIC",
+        unit=unit,
+        parent=institutional_program,
+    )
+    other_unit_program = ComplianceProgram.objects.create(
+        code="FILTRO-ADM",
+        name="Programa ADM",
+        unit=other_unit,
+        parent=institutional_program,
+    )
+
+    def create_priority_finding(program, reference, title):
+        engagement = ExternalAuditEngagement.objects.create(
+            program=program,
+            reference=f"AUD-{reference}",
+            title=f"Auditoria {reference}",
+            audit_firm="Auditoria Independente",
+            scope="Escopo do teste de filtro.",
+            starts_on=timezone.localdate(),
+            registered_by=viewer,
+        )
+        report = ExternalAuditReport.objects.create(
+            engagement=engagement,
+            program=program,
+            reference=f"REL-{reference}",
+            title=f"Relatório {reference}",
+            issuer="Auditoria Independente",
+            issued_on=timezone.localdate(),
+            received_on=timezone.localdate(),
+            response_due_date=timezone.localdate() + timedelta(days=10),
+            file=SimpleUploadedFile(
+                f"{reference}.pdf",
+                b"%PDF-1.4\n%%EOF",
+                content_type="application/pdf",
+            ),
+            original_name=f"{reference}.pdf",
+            mime_type="application/pdf",
+            size=1,
+            sha256="a" * 64,
+            registered_by=viewer,
+        )
+        return ComplianceFinding.objects.create(
+            program=program,
+            external_report=report,
+            reference=f"ACH-{reference}",
+            title=title,
+            description="Achado usado para validar o filtro por unidade.",
+            severity=FindingSeverity.HIGH,
+            owner=viewer,
+            response_due_date=report.response_due_date,
+            remediation_due_date=timezone.localdate() + timedelta(days=20),
+        )
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        unit_finding = create_priority_finding(unit_program, "TIC", "Achado da TIC")
+        other_unit_finding = create_priority_finding(
+            other_unit_program,
+            "ADM",
+            "Achado da Administração",
+        )
     client.force_login(viewer)
 
     aggregate = client.get(reverse("management:dashboard"))
@@ -151,6 +225,12 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
     assert inactive_unit in list(aggregate.context["filters"]["units"])
     assert selected.context["filters"]["selected_unit"] == unit
     assert selected.context["charts"]["compliance"]["state"] == "empty"
+    selected_priority_urls = {item["url"] for item in selected.context["priorities"]}
+    assert reverse("compliance:finding-detail", args=[unit_finding.pk]) in selected_priority_urls
+    assert (
+        reverse("compliance:finding-detail", args=[other_unit_finding.pk])
+        not in selected_priority_urls
+    )
     assert client.get(reverse("management:dashboard"), {"unit": forbidden_unit.pk}).status_code == 404
     assert client.get(reverse("management:dashboard"), {"unit": "invalid"}).status_code == 404
 
@@ -334,6 +414,84 @@ def test_dashboard_marks_compliance_as_restricted_for_unrelated_role(client, uni
     assert response.status_code == 200
     assert response.context["charts"]["compliance"]["state"] == "restricted"
     assert "Módulo não autorizado" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_finding_action_owner_sees_compliance_task_without_compliance_role(
+    tmp_path, client, unit, user_factory
+):
+    coordinator = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
+    action_owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    today = timezone.localdate()
+    program = ComplianceProgram.objects.create(
+        code="ACTION-TASK",
+        name="Providência atribuída",
+        unit=unit,
+    )
+    engagement = ExternalAuditEngagement.objects.create(
+        program=program,
+        reference="AUD-ACTION-TASK",
+        title="Auditoria para providência",
+        audit_firm="Auditoria Independente",
+        scope="Visibilidade das providências atribuídas.",
+        starts_on=today,
+        registered_by=coordinator,
+    )
+    with override_settings(MEDIA_ROOT=tmp_path):
+        report = ExternalAuditReport.objects.create(
+            engagement=engagement,
+            program=program,
+            reference="REL-ACTION-TASK",
+            title="Relatório para providência",
+            issuer=engagement.audit_firm,
+            issued_on=today,
+            received_on=today,
+            response_due_date=today + timedelta(days=10),
+            file=SimpleUploadedFile(
+                "action-task.pdf",
+                b"%PDF-1.4\n%%EOF",
+                content_type="application/pdf",
+            ),
+            original_name="action-task.pdf",
+            mime_type="application/pdf",
+            size=1,
+            sha256="f" * 64,
+            registered_by=coordinator,
+        )
+    finding = ComplianceFinding.objects.create(
+        program=program,
+        external_report=report,
+        reference="ACH-ACTION-TASK",
+        title="Achado com providência atribuída",
+        description="O responsável atua somente na providência.",
+        severity=FindingSeverity.LOW,
+        owner=coordinator,
+        response_due_date=report.response_due_date,
+        remediation_due_date=today + timedelta(days=10),
+    )
+    action = FindingAction.objects.create(
+        finding=finding,
+        title="Executar correção atribuída",
+        description="Corrigir a situação identificada.",
+        owner=action_owner,
+        due_date=today + timedelta(days=5),
+    )
+    finding_url = reverse("compliance:finding-detail", args=[finding.pk])
+    client.force_login(action_owner)
+
+    task_response = client.get(
+        reverse("management:task-list"),
+        {"domain": "conformidade"},
+    )
+    dashboard_response = client.get(reverse("management:dashboard"))
+
+    assert task_response.status_code == 200
+    assert [item["url"] for item in task_response.context["page"]] == [finding_url]
+    assert [item["title"] for item in task_response.context["page"]] == [
+        f"Providência · {action.title}"
+    ]
+    assert finding_url in {item["url"] for item in dashboard_response.context["my_tasks"]}
+    assert dashboard_response.context["charts"]["compliance"]["state"] != "restricted"
 
 
 @pytest.mark.django_db
@@ -722,3 +880,82 @@ def test_dashboard_bounds_loaded_priority_records(client, unit, user_factory, mo
     assert _kpi(response, "Objetivos em atenção")["value"] == SCOPE_PRIORITY_LIMIT * 3
     assert loaded_records <= SCOPE_PRIORITY_LIMIT
     assert len(response.context["priorities"]) == SCOPE_PRIORITY_LIMIT
+
+
+@pytest.mark.django_db
+def test_dashboard_prioritizes_the_earliest_finding_deadline_before_bounding(
+    tmp_path, client, unit, user_factory
+):
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    today = timezone.localdate()
+    program = ComplianceProgram.objects.create(
+        code="DASH-DUE",
+        name="Prazos de achados",
+        unit=unit,
+    )
+    engagement = ExternalAuditEngagement.objects.create(
+        program=program,
+        reference="AUD-DASH-DUE",
+        title="Auditoria para o painel",
+        audit_firm="Auditoria Independente Ltda.",
+        scope="Ordenação dos prazos.",
+        starts_on=today,
+        status=ExternalAuditEngagementStatus.REPORT_RECEIVED,
+        registered_by=viewer,
+    )
+    with override_settings(MEDIA_ROOT=tmp_path):
+        report = ExternalAuditReport.objects.create(
+            engagement=engagement,
+            program=program,
+            reference="RAI-DASH-DUE",
+            title="Relatório para o painel",
+            issuer=engagement.audit_firm,
+            issued_on=today,
+            received_on=today,
+            response_due_date=today + timedelta(days=100),
+            file=SimpleUploadedFile(
+                "dashboard-due.pdf",
+                b"%PDF-1.4\n%%EOF",
+                content_type="application/pdf",
+            ),
+            original_name="dashboard-due.pdf",
+            mime_type="application/pdf",
+            size=1,
+            sha256="d" * 64,
+            registered_by=viewer,
+        )
+    target = ComplianceFinding.objects.create(
+        program=program,
+        external_report=report,
+        reference="ACH-REMEDIACAO-MAIS-URGENTE",
+        title="Remediação mais urgente",
+        description="A remediação venceu antes do prazo de resposta.",
+        severity=FindingSeverity.LOW,
+        owner=viewer,
+        response_due_date=today + timedelta(days=100),
+        remediation_due_date=today - timedelta(days=100),
+    )
+    ComplianceFinding.objects.bulk_create(
+        [
+            ComplianceFinding(
+                program=program,
+                external_report=report,
+                reference=f"ACH-RESPOSTA-{index:02d}",
+                title=f"Resposta vencida {index:02d}",
+                description="Achado que preencheria o limite antes da remediação urgente.",
+                severity=FindingSeverity.LOW,
+                owner=viewer,
+                response_due_date=today - timedelta(days=index + 1),
+                remediation_due_date=today + timedelta(days=100),
+            )
+            for index in range(SCOPE_PRIORITY_LIMIT)
+        ]
+    )
+    client.force_login(viewer)
+
+    response = client.get(reverse("management:dashboard"), {"unit": str(unit.pk)})
+
+    assert response.status_code == 200
+    assert reverse("compliance:finding-detail", args=[target.pk]) in {
+        item["url"] for item in response.context["priorities"]
+    }

@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -27,7 +27,20 @@ from compliance.forms import (
     DirectControlForm,
     EvidenceForm,
     ExceptionForm,
+    ExternalAuditDiligenceArtifactForm,
+    ExternalAuditDiligenceExtensionForm,
+    ExternalAuditDiligenceForm,
+    ExternalAuditEngagementForm,
+    ExternalAuditReportForm,
+    ExternalFindingForm,
+    FindingActionCompletionForm,
+    FindingActionEvidenceForm,
+    FindingActionForm,
+    FindingDeadlineExtensionForm,
     FindingForm,
+    FindingResponseForm,
+    FindingResponseReviewForm,
+    FindingResponseSendForm,
     ProgramControlForm,
     ProgramForm,
     ReportRequestForm,
@@ -43,13 +56,23 @@ from compliance.models import (
     BaselineRevision,
     BaselineState,
     CatalogImportStatus,
-    ComplianceFinding,
     ComplianceProgram,
     ComplianceReport,
     ControlAssessment,
     ControlException,
     ControlResponsibility,
     EvidenceArtifact,
+    ExternalAuditDiligenceArtifact,
+    ExternalAuditDiligenceExtension,
+    ExternalAuditDiligenceResponse,
+    ExternalAuditDiligenceStatus,
+    ExternalAuditEngagementStatus,
+    ExternalAuditReport,
+    FindingAction,
+    FindingActionStatus,
+    FindingDeadlineExtension,
+    FindingResponse,
+    FindingResponseStatus,
     FindingStatus,
     ProgramControl,
     ReportStatus,
@@ -60,18 +83,58 @@ from compliance.models import (
 )
 from compliance.permissions import (
     COMPLIANCE_ROLES,
+    can_coordinate_findings,
+    can_create_finding_action,
     can_download_evidence,
+    can_edit_finding,
+    can_handle_diligence,
+    can_handle_finding_action,
     can_import_catalog,
+    can_manage_external_audit,
     can_manage_program,
+    can_prepare_diligence_response,
+    can_register_external_report,
     can_review_program,
     ensure_program_access,
+    is_audit_user,
     scoped_assessments,
     scoped_evidence,
+    scoped_external_audit_diligences,
+    scoped_external_audit_engagements,
+    scoped_findings,
     scoped_programs,
 )
 from compliance.services.catalog import create_catalog_import
 from compliance.services.dashboard import compliance_posture
-from compliance.services.evidence import create_evidence, delete_evidence
+from compliance.services.diligences import (
+    close_diligence,
+    close_external_audit_engagement,
+    create_diligence_artifact,
+    create_external_audit_diligence,
+    create_external_audit_engagement,
+    decide_diligence_extension,
+    request_diligence_extension,
+    review_diligence_response,
+    send_diligence_response,
+    submit_diligence_response,
+)
+from compliance.services.evidence import (
+    create_action_evidence,
+    create_evidence,
+    delete_evidence,
+)
+from compliance.services.findings import (
+    create_external_audit_report,
+    create_external_finding,
+    create_finding_action,
+    decide_deadline_extension,
+    request_deadline_extension,
+    review_finding_response,
+    send_finding_response,
+    submit_finding_response,
+    transition_finding,
+    transition_finding_action,
+)
 from compliance.services.programs import (
     activate_baseline,
     add_normative_requirement,
@@ -83,7 +146,6 @@ from compliance.services.workflow import (
     approve_assessment,
     decide_exception,
     inherited_result,
-    move_finding,
     return_assessment,
     start_campaign,
     submit_assessment,
@@ -100,9 +162,15 @@ def compliance_access(view):
     @login_required
     @wraps(view)
     def wrapped(request, *args, **kwargs):
+        if is_audit_user(request.user):
+            raise PermissionDenied
         if has_role(request.user, *COMPLIANCE_ROLES):
             return view(request, *args, **kwargs)
         if ControlAssessment.objects.filter(Q(executor=request.user) | Q(reviewer=request.user)).exists():
+            return view(request, *args, **kwargs)
+        if scoped_external_audit_diligences(request.user).exists():
+            return view(request, *args, **kwargs)
+        if scoped_findings(request.user).exists():
             return view(request, *args, **kwargs)
         raise PermissionDenied
 
@@ -124,10 +192,77 @@ def _assessment_for_user(request, pk):
     return get_object_or_404(scoped_assessments(request.user), pk=pk)
 
 
+def _finding_for_user(request, pk):
+    return get_object_or_404(
+        scoped_findings(request.user)
+        .select_related(
+            "program",
+            "assessment__campaign",
+            "assessment__program_control__control",
+            "external_report",
+            "owner",
+            "completed_by",
+            "externally_closed_by",
+        )
+        .prefetch_related(
+            "risks",
+            "actions__owner",
+            "actions__evidence",
+            "responses__prepared_by",
+            "deadline_extensions__requested_by",
+            "deadline_extensions__decided_by",
+        ),
+        pk=pk,
+    )
+
+
+def _external_audit_engagement_for_user(request, pk):
+    visible_findings = scoped_findings(request.user)
+    visible_reports = (
+        ExternalAuditReport.objects.filter(
+            Q(program__in=scoped_programs(request.user))
+            | Q(findings__in=visible_findings)
+        )
+        .prefetch_related(Prefetch("findings", queryset=visible_findings))
+        .distinct()
+    )
+    return get_object_or_404(
+        scoped_external_audit_engagements(request.user).prefetch_related(
+            Prefetch(
+                "diligences",
+                queryset=scoped_external_audit_diligences(request.user).select_related("owner"),
+            ),
+            Prefetch("reports", queryset=visible_reports),
+        ),
+        pk=pk,
+    )
+
+
+def _external_audit_diligence_for_user(request, pk):
+    return get_object_or_404(
+        scoped_external_audit_diligences(request.user).prefetch_related(
+            "artifacts__uploaded_by",
+            "responses__prepared_by",
+            "responses__reviewed_by",
+            "responses__sent_by",
+            "deadline_extensions__requested_by",
+            "deadline_extensions__decided_by",
+        ),
+        pk=pk,
+    )
+
+
 @compliance_access
 def dashboard(request: HttpRequest) -> HttpResponse:
     programs = scoped_programs(request.user)
     assessments = scoped_assessments(request.user)
+    findings = scoped_findings(request.user)
+    diligences = scoped_external_audit_diligences(request.user)
+    open_diligence_statuses = {
+        ExternalAuditDiligenceStatus.RECEIVED,
+        ExternalAuditDiligenceStatus.IN_PROGRESS,
+        ExternalAuditDiligenceStatus.UNDER_REVIEW,
+    }
     posture = compliance_posture(programs)
     current_controls = ProgramControl.objects.filter(baseline__current_for_programs__in=programs)
     context = {
@@ -147,18 +282,36 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             program_control__baseline__program__in=programs,
             status__in=["REQUESTED", "APPROVED"],
         ).count(),
-        "open_findings": ComplianceFinding.objects.filter(assessment__campaign__program__in=programs)
-        .exclude(status=FindingStatus.CLOSED)
-        .count(),
-        "late_remediations": ComplianceFinding.objects.filter(
-            assessment__campaign__program__in=programs,
-            due_date__lt=timezone.localdate(),
+        "open_findings": findings.exclude(
+            status__in={FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED}
         )
-        .exclude(status=FindingStatus.CLOSED)
         .count(),
+        "late_remediations": findings.filter(remediation_due_date__lt=timezone.localdate())
+        .exclude(status__in={FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED})
+        .count(),
+        "late_responses": findings.filter(
+            external_report__isnull=False,
+            response_due_date__lt=timezone.localdate(),
+        )
+        .exclude(responses__status=FindingResponseStatus.SENT)
+        .distinct()
+        .count(),
+        "open_diligences": diligences.filter(status__in=open_diligence_statuses).count(),
+        "late_diligences": diligences.filter(
+            status__in=open_diligence_statuses,
+            response_due_date__lt=timezone.localdate(),
+        ).count(),
+        "my_diligences": diligences.filter(
+            owner=request.user,
+            status__in=open_diligence_statuses,
+        ).order_by("response_due_date", "reference")[:8],
         "my_assessments": assessments.filter(executor=request.user)
         .exclude(state=AssessmentState.APPROVED)
         .order_by("-program_control__control__weight", "due_date")[:8],
+        "my_actions": FindingAction.objects.filter(finding__in=findings, owner=request.user)
+        .exclude(status=FindingActionStatus.COMPLETED)
+        .select_related("finding__program")
+        .order_by("due_date", "title")[:8],
         "programs": programs[:8],
     }
     return render(request, "compliance/dashboard.html", context)
@@ -352,6 +505,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
             "program": program,
             "baselines": baselines,
             "can_manage": can_manage_program(request.user, program),
+            "can_register_external_report": can_register_external_report(request.user, program),
             "can_decide_exceptions": has_role(request.user, Role.ADMIN, Role.GOVERNANCE_MANAGER, unit_id=""),
             "exceptions": exceptions,
             "draft": baselines.filter(state=BaselineState.DRAFT).first(),
@@ -834,7 +988,7 @@ def assessment_submit(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Avaliação submetida para revisão independente.")
+        messages.success(request, "Avaliação submetida para revisão de conformidade da 2ª linha.")
     return redirect("compliance:assessment-detail", pk=assessment.pk)
 
 
@@ -912,9 +1066,25 @@ def evidence_remove(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def evidence_download(request: HttpRequest, pk) -> HttpResponse:
-    evidence = get_object_or_404(EvidenceArtifact.objects.select_related("program", "assessment"), pk=pk)
+    evidence = get_object_or_404(
+        EvidenceArtifact.objects.select_related(
+            "program",
+            "assessment",
+            "finding_action__finding__owner",
+            "finding_action__owner",
+        ),
+        pk=pk,
+    )
     if not can_download_evidence(request.user, evidence) or not evidence.file:
         raise Http404
+    AuditEvent.append(
+        action="DOWNLOAD",
+        object_type="compliance.evidenceartifact",
+        object_id=str(evidence.pk),
+        actor=request.user,
+        source="WEB",
+        metadata={"filename": evidence.original_name, "sha256": evidence.sha256},
+    )
     response = FileResponse(
         evidence.file.open("rb"), content_type=evidence.mime_type or "application/octet-stream"
     )
@@ -924,52 +1094,561 @@ def evidence_download(request: HttpRequest, pk) -> HttpResponse:
 
 
 @compliance_access
-def finding_list(request: HttpRequest) -> HttpResponse:
-    programs = scoped_programs(request.user)
-    findings = ComplianceFinding.objects.filter(assessment__campaign__program__in=programs).select_related(
-        "assessment__program_control__control", "owner"
+def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
+    visible_findings = scoped_findings(request.user)
+    visible_reports = ExternalAuditReport.objects.filter(
+        Q(program__in=scoped_programs(request.user)) | Q(findings__in=visible_findings)
+    ).distinct()
+    engagements = scoped_external_audit_engagements(request.user).prefetch_related(
+        Prefetch(
+            "diligences",
+            queryset=scoped_external_audit_diligences(request.user),
+        ),
+        Prefetch("reports", queryset=visible_reports),
     )
-    return render(request, "compliance/finding_list.html", {"findings": findings})
+    return render(
+        request,
+        "compliance/external_audit_engagement_list.html",
+        {"engagements": engagements},
+    )
+
+
+@login_required
+def external_audit_engagement_create(request: HttpRequest, program_pk) -> HttpResponse:
+    program = _program_for_user(request, program_pk, review=True)
+    if not can_manage_external_audit(request.user, program):
+        raise PermissionDenied
+    form = ExternalAuditEngagementForm(request.POST or None, program=program)
+    if request.method == "POST" and form.is_valid():
+        try:
+            engagement = create_external_audit_engagement(
+                program=program,
+                actor=request.user,
+                reference=form.cleaned_data["reference"],
+                title=form.cleaned_data["title"],
+                audit_firm=form.cleaned_data["audit_firm"],
+                scope=form.cleaned_data["scope"],
+                starts_on=form.cleaned_data["starts_on"],
+                expected_report_on=form.cleaned_data["expected_report_on"],
+                notes=form.cleaned_data["notes"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Auditoria externa registrada.")
+            return redirect("compliance:external-audit-engagement-detail", pk=engagement.pk)
+    return render(
+        request,
+        "compliance/form.html",
+        {
+            "form": form,
+            "title": "Registrar auditoria ou campanha externa",
+            "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
+        },
+    )
+
+
+@compliance_access
+def external_audit_engagement_detail(request: HttpRequest, pk) -> HttpResponse:
+    engagement = _external_audit_engagement_for_user(request, pk)
+    return render(
+        request,
+        "compliance/external_audit_engagement_detail.html",
+        {
+            "engagement": engagement,
+            "can_manage": can_manage_external_audit(request.user, engagement.program),
+        },
+    )
+
+
+@login_required
+@require_POST
+def external_audit_engagement_close(request: HttpRequest, pk) -> HttpResponse:
+    engagement = _external_audit_engagement_for_user(request, pk)
+    try:
+        close_external_audit_engagement(engagement, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, "Auditoria externa encerrada.")
+    return redirect("compliance:external-audit-engagement-detail", pk=engagement.pk)
+
+
+@login_required
+def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> HttpResponse:
+    engagement = _external_audit_engagement_for_user(request, engagement_pk)
+    if not can_manage_external_audit(request.user, engagement.program):
+        raise PermissionDenied
+    form = ExternalAuditDiligenceForm(request.POST or None, engagement=engagement)
+    if request.method == "POST" and form.is_valid():
+        try:
+            diligence = create_external_audit_diligence(
+                engagement=engagement,
+                actor=request.user,
+                reference=form.cleaned_data["reference"],
+                title=form.cleaned_data["title"],
+                request_text=form.cleaned_data["request_text"],
+                received_on=form.cleaned_data["received_on"],
+                response_due_date=form.cleaned_data["response_due_date"],
+                owner=form.cleaned_data["owner"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Diligência registrada e responsável notificado.")
+            return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
+    return render(
+        request,
+        "compliance/form.html",
+        {
+            "form": form,
+            "title": f"Nova diligência · {engagement.reference}",
+            "cancel_url": reverse(
+                "compliance:external-audit-engagement-detail", args=[engagement.pk]
+            ),
+        },
+    )
+
+
+@compliance_access
+def external_audit_diligence_detail(request: HttpRequest, pk) -> HttpResponse:
+    diligence = _external_audit_diligence_for_user(request, pk)
+    can_manage = can_manage_external_audit(request.user, diligence.engagement.program)
+    return render(
+        request,
+        "compliance/external_audit_diligence_detail.html",
+        {
+            "diligence": diligence,
+            "can_handle": can_handle_diligence(request.user, diligence),
+            "can_respond": can_prepare_diligence_response(request.user, diligence),
+            "can_manage": can_manage,
+            "can_review": can_review_program(request.user, diligence.engagement.program),
+            "artifact_form": ExternalAuditDiligenceArtifactForm(can_manage=can_manage),
+            "response_form": FindingResponseForm(),
+            "response_review_form": FindingResponseReviewForm(),
+            "response_send_form": FindingResponseSendForm(),
+        },
+    )
+
+
+@login_required
+@require_POST
+def external_audit_diligence_artifact_upload(request: HttpRequest, pk) -> HttpResponse:
+    diligence = _external_audit_diligence_for_user(request, pk)
+    if not can_handle_diligence(request.user, diligence):
+        raise PermissionDenied
+    form = ExternalAuditDiligenceArtifactForm(
+        request.POST,
+        request.FILES,
+        can_manage=can_manage_external_audit(request.user, diligence.engagement.program),
+    )
+    if form.is_valid():
+        try:
+            create_diligence_artifact(
+                diligence=diligence,
+                actor=request.user,
+                direction=form.cleaned_data["direction"],
+                title=form.cleaned_data["title"],
+                description=form.cleaned_data["description"],
+                upload=form.cleaned_data["file"],
+                url=form.cleaned_data["url"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Documento da diligência registrado.")
+    else:
+        messages.error(request, "Informe exatamente um arquivo ou link válido.")
+    return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
+
+
+@login_required
+def external_audit_diligence_artifact_download(request: HttpRequest, pk) -> HttpResponse:
+    artifact = get_object_or_404(
+        ExternalAuditDiligenceArtifact.objects.select_related("diligence"),
+        pk=pk,
+        diligence__in=scoped_external_audit_diligences(request.user),
+    )
+    if not artifact.file:
+        raise Http404
+    AuditEvent.append(
+        action="DOWNLOAD",
+        object_type="compliance.externalauditdiligenceartifact",
+        object_id=str(artifact.pk),
+        actor=request.user,
+        source="WEB",
+        metadata={"filename": artifact.original_name, "sha256": artifact.sha256},
+    )
+    response = FileResponse(
+        artifact.file.open("rb"),
+        content_type=artifact.mime_type or "application/octet-stream",
+    )
+    response["Content-Disposition"] = content_disposition_header(True, artifact.original_name)
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@login_required
+@require_POST
+def external_audit_diligence_response_submit(request: HttpRequest, pk) -> HttpResponse:
+    diligence = _external_audit_diligence_for_user(request, pk)
+    form = FindingResponseForm(request.POST)
+    if form.is_valid():
+        try:
+            submit_diligence_response(
+                diligence,
+                request.user,
+                response_text=form.cleaned_data["response_text"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Resposta submetida à revisão da 2ª linha.")
+    return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
+
+
+@login_required
+@require_POST
+def external_audit_diligence_response_review(
+    request: HttpRequest, pk, decision: str
+) -> HttpResponse:
+    response = get_object_or_404(
+        ExternalAuditDiligenceResponse.objects.select_related(
+            "diligence__engagement__program"
+        ),
+        pk=pk,
+        diligence__in=scoped_external_audit_diligences(request.user),
+    )
+    form = FindingResponseReviewForm(request.POST, required=decision == "devolver")
+    if form.is_valid():
+        try:
+            review_diligence_response(
+                response,
+                request.user,
+                approve=decision == "aprovar",
+                notes=form.cleaned_data["notes"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Revisão da resposta registrada.")
+    return redirect(
+        "compliance:external-audit-diligence-detail", pk=response.diligence_id
+    )
+
+
+@login_required
+@require_POST
+def external_audit_diligence_response_send(request: HttpRequest, pk) -> HttpResponse:
+    response = get_object_or_404(
+        ExternalAuditDiligenceResponse.objects.select_related(
+            "diligence__engagement__program"
+        ),
+        pk=pk,
+        diligence__in=scoped_external_audit_diligences(request.user),
+    )
+    form = FindingResponseSendForm(request.POST)
+    if form.is_valid():
+        try:
+            send_diligence_response(
+                response,
+                request.user,
+                delivery_reference=form.cleaned_data["delivery_reference"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Envio da resposta à diligência registrado.")
+    return redirect(
+        "compliance:external-audit-diligence-detail", pk=response.diligence_id
+    )
+
+
+@login_required
+def external_audit_diligence_extension_request(request: HttpRequest, pk) -> HttpResponse:
+    diligence = _external_audit_diligence_for_user(request, pk)
+    if not can_handle_diligence(request.user, diligence):
+        raise PermissionDenied
+    form = ExternalAuditDiligenceExtensionForm(
+        request.POST or None,
+        diligence=diligence,
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            request_diligence_extension(
+                diligence,
+                request.user,
+                requested_due_date=form.cleaned_data["requested_due_date"],
+                justification=form.cleaned_data["justification"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Solicitação de prorrogação registrada.")
+            return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
+    return render(
+        request,
+        "compliance/form.html",
+        {
+            "form": form,
+            "title": "Solicitar prorrogação da diligência",
+            "cancel_url": reverse(
+                "compliance:external-audit-diligence-detail", args=[diligence.pk]
+            ),
+        },
+    )
+
+
+@login_required
+@require_POST
+def external_audit_diligence_extension_decide(
+    request: HttpRequest, pk, decision: str
+) -> HttpResponse:
+    extension = get_object_or_404(
+        ExternalAuditDiligenceExtension.objects.select_related(
+            "diligence__engagement__program"
+        ),
+        pk=pk,
+        diligence__in=scoped_external_audit_diligences(request.user),
+    )
+    try:
+        decide_diligence_extension(
+            extension,
+            request.user,
+            approve=decision == "aprovar",
+            notes=request.POST.get("notes", ""),
+        )
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, "Decisão sobre a prorrogação registrada.")
+    return redirect(
+        "compliance:external-audit-diligence-detail", pk=extension.diligence_id
+    )
+
+
+@login_required
+@require_POST
+def external_audit_diligence_close(request: HttpRequest, pk) -> HttpResponse:
+    diligence = _external_audit_diligence_for_user(request, pk)
+    try:
+        close_diligence(diligence, request.user, notes=request.POST.get("notes", ""))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, "Diligência encerrada.")
+    return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
+
+
+@compliance_access
+def external_report_list(request: HttpRequest) -> HttpResponse:
+    visible_findings = scoped_findings(request.user)
+    reports = (
+        ExternalAuditReport.objects.filter(
+            Q(program__in=scoped_programs(request.user)) | Q(findings__in=visible_findings)
+        )
+        .select_related("engagement", "program", "registered_by")
+        .prefetch_related(Prefetch("findings", queryset=visible_findings))
+        .distinct()
+    )
+    return render(request, "compliance/external_report_list.html", {"reports": reports})
+
+
+@login_required
+def external_report_create(request: HttpRequest, engagement_pk) -> HttpResponse:
+    engagement = _external_audit_engagement_for_user(request, engagement_pk)
+    if not can_register_external_report(request.user, engagement.program):
+        raise PermissionDenied
+    form = ExternalAuditReportForm(
+        request.POST or None,
+        request.FILES or None,
+        engagement=engagement,
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            report = create_external_audit_report(
+                engagement=engagement,
+                actor=request.user,
+                reference=form.cleaned_data["reference"],
+                title=form.cleaned_data["title"],
+                issued_on=form.cleaned_data["issued_on"],
+                received_on=form.cleaned_data["received_on"],
+                response_due_date=form.cleaned_data["response_due_date"],
+                upload=form.cleaned_data["file"],
+                notes=form.cleaned_data["notes"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Relatório externo registrado com hash de integridade.")
+            return redirect("compliance:external-report-detail", pk=report.pk)
+    return render(
+        request,
+        "compliance/form.html",
+        {
+            "form": form,
+            "title": "Registrar relatório de auditoria independente",
+            "cancel_url": reverse(
+                "compliance:external-audit-engagement-detail", args=[engagement.pk]
+            ),
+        },
+    )
+
+
+def _external_report_for_user(request, pk):
+    visible_findings = scoped_findings(request.user).select_related("owner")
+    return get_object_or_404(
+        ExternalAuditReport.objects.filter(
+            Q(program__in=scoped_programs(request.user))
+            | Q(findings__in=visible_findings)
+        )
+        .select_related("engagement", "program", "registered_by")
+        .prefetch_related(Prefetch("findings", queryset=visible_findings))
+        .distinct(),
+        pk=pk,
+    )
+
+
+@compliance_access
+def external_report_detail(request: HttpRequest, pk) -> HttpResponse:
+    report = _external_report_for_user(request, pk)
+    return render(
+        request,
+        "compliance/external_report_detail.html",
+        {
+            "report": report,
+            "can_register": can_register_external_report(request.user, report.program)
+            and report.engagement.status != ExternalAuditEngagementStatus.CLOSED,
+        },
+    )
+
+
+@login_required
+def external_report_download(request: HttpRequest, pk) -> HttpResponse:
+    report = _external_report_for_user(request, pk)
+    AuditEvent.append(
+        action="DOWNLOAD",
+        object_type="compliance.externalauditreport",
+        object_id=str(report.pk),
+        actor=request.user,
+        source="WEB",
+        metadata={"filename": report.original_name, "sha256": report.sha256},
+    )
+    response = FileResponse(report.file.open("rb"), content_type=report.mime_type)
+    response["Content-Disposition"] = content_disposition_header(True, report.original_name)
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@login_required
+def external_finding_create(request: HttpRequest, report_pk) -> HttpResponse:
+    report = _external_report_for_user(request, report_pk)
+    if not can_register_external_report(request.user, report.program):
+        raise PermissionDenied
+    form = ExternalFindingForm(request.POST or None, report=report)
+    if request.method == "POST" and form.is_valid():
+        try:
+            finding = create_external_finding(
+                report=report,
+                actor=request.user,
+                reference=form.cleaned_data["reference"],
+                title=form.cleaned_data["title"],
+                description=form.cleaned_data["description"],
+                recommendation=form.cleaned_data["recommendation"],
+                severity=form.cleaned_data["severity"],
+                owner=form.cleaned_data["owner"],
+                response_due_date=form.cleaned_data["response_due_date"],
+                remediation_due_date=form.cleaned_data["remediation_due_date"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Achado externo registrado e atribuído.")
+            return redirect("compliance:finding-detail", pk=finding.pk)
+    return render(
+        request,
+        "compliance/form.html",
+        {
+            "form": form,
+            "title": f"Novo achado · {report.reference}",
+            "cancel_url": reverse("compliance:external-report-detail", args=[report.pk]),
+        },
+    )
+
+
+@compliance_access
+def finding_list(request: HttpRequest) -> HttpResponse:
+    return render(
+        request,
+        "compliance/finding_list.html",
+        {"findings": scoped_findings(request.user).prefetch_related("responses")},
+    )
 
 
 @compliance_access
 def finding_detail(request: HttpRequest, pk) -> HttpResponse:
-    finding = get_object_or_404(
-        ComplianceFinding.objects.select_related(
-            "assessment__campaign__program", "assessment__program_control__control", "owner", "verified_by"
-        ).prefetch_related("risks"),
-        pk=pk,
+    finding = _finding_for_user(request, pk)
+    for action in finding.actions.all():
+        action.user_can_handle = can_handle_finding_action(request.user, action)
+    can_respond = finding.owner_id == request.user.pk or can_coordinate_findings(
+        request.user, finding.program
     )
-    ensure_program_access(request.user, finding.assessment.campaign.program)
+    can_submit_conclusion = finding.owner_id == request.user.pk
+    response_statuses = {response.status for response in finding.responses.all()}
+    has_open_or_sent_response = bool(
+        response_statuses
+        & {
+            FindingResponseStatus.SUBMITTED,
+            FindingResponseStatus.APPROVED,
+            FindingResponseStatus.SENT,
+        }
+    )
+    deadline_extension_form = FindingDeadlineExtensionForm(finding=finding)
+    can_edit = can_edit_finding(request.user, finding)
     return render(
         request,
         "compliance/finding_detail.html",
         {
             "finding": finding,
-            "can_manage": can_manage_program(request.user, finding.assessment.campaign.program),
-            "can_verify": can_review_program(request.user, finding.assessment.campaign.program),
-            "risk_form": RiskLinkForm(program=finding.assessment.campaign.program),
+            "can_coordinate": can_coordinate_findings(request.user, finding.program),
+            "can_edit": can_edit,
+            "can_add_action": can_create_finding_action(request.user, finding),
+            "can_respond": can_respond,
+            "can_submit_conclusion": can_submit_conclusion,
+            "can_submit_response": can_respond
+            and finding.external_report_id is not None
+            and finding.status != FindingStatus.CLOSED
+            and not has_open_or_sent_response,
+            "can_request_extension": can_respond
+            and bool(deadline_extension_form.fields["kind"].choices),
+            "can_review": can_review_program(request.user, finding.program),
+            "has_sent_response": FindingResponseStatus.SENT in response_statuses,
+            "risk_form": RiskLinkForm(program=finding.program, finding=finding),
+            "response_form": FindingResponseForm(),
+            "response_review_form": FindingResponseReviewForm(),
+            "response_send_form": FindingResponseSendForm(),
+            "action_evidence_form": FindingActionEvidenceForm(),
+            "deadline_extension_form": deadline_extension_form,
         },
     )
 
 
 @login_required
 def finding_edit(request: HttpRequest, pk) -> HttpResponse:
-    finding = get_object_or_404(
-        ComplianceFinding.objects.select_related("assessment__campaign__program"), pk=pk
-    )
-    ensure_program_access(request.user, finding.assessment.campaign.program, manage=True)
-    form = FindingForm(request.POST or None, instance=finding)
+    finding = _finding_for_user(request, pk)
+    if not can_edit_finding(request.user, finding):
+        raise PermissionDenied
+    form = FindingForm(request.POST or None, instance=finding, program=finding.program)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Triagem e plano de remediação salvos.")
+        messages.success(request, "Responsável e prazos do achado atualizados.")
         return redirect("compliance:finding-detail", pk=finding.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Tratar achado",
+            "title": "Triar achado e definir prazos",
             "cancel_url": reverse("compliance:finding-detail", args=[finding.pk]),
         },
     )
@@ -978,16 +1657,9 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def finding_move(request: HttpRequest, pk, target: str) -> HttpResponse:
-    finding = get_object_or_404(
-        ComplianceFinding.objects.select_related("assessment__campaign__program"), pk=pk
-    )
-    program = finding.assessment.campaign.program
-    if target == FindingStatus.CLOSED:
-        ensure_program_access(request.user, program, review=True)
-    else:
-        ensure_program_access(request.user, program, manage=True)
+    finding = _finding_for_user(request, pk)
     try:
-        move_finding(finding, request.user, target, notes=request.POST.get("notes", ""))
+        transition_finding(finding, request.user, target, notes=request.POST.get("notes", ""))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
@@ -998,18 +1670,244 @@ def finding_move(request: HttpRequest, pk, target: str) -> HttpResponse:
 @login_required
 @require_POST
 def finding_link_risks(request: HttpRequest, pk) -> HttpResponse:
-    finding = get_object_or_404(
-        ComplianceFinding.objects.select_related("assessment__campaign__program"), pk=pk
-    )
-    program = finding.assessment.campaign.program
-    ensure_program_access(request.user, program, manage=True)
-    form = RiskLinkForm(request.POST, program=program)
+    finding = _finding_for_user(request, pk)
+    if not can_edit_finding(request.user, finding):
+        raise PermissionDenied
+    form = RiskLinkForm(request.POST, program=finding.program, finding=finding)
     if form.is_valid():
-        finding.risks.set(form.cleaned_data["risks"])
-        messages.success(request, "Vínculos explícitos com riscos atualizados.")
+        risks = form.cleaned_data["risks"]
+        finding.risks.set(risks)
+        finding.risk_disposition = "LINKED" if risks else "NOT_APPLICABLE"
+        finding.risk_justification = form.cleaned_data["no_link_justification"].strip()
+        finding.full_clean()
+        finding.save(update_fields=["risk_disposition", "risk_justification", "updated_at"])
+        messages.success(request, "Triagem de risco registrada.")
     else:
-        messages.error(request, "Selecione riscos do mesmo escopo.")
+        messages.error(request, _error_message(ValidationError(form.errors.as_text())))
     return redirect("compliance:finding-detail", pk=finding.pk)
+
+
+@login_required
+def finding_action_create(request: HttpRequest, finding_pk) -> HttpResponse:
+    finding = _finding_for_user(request, finding_pk)
+    if not can_create_finding_action(request.user, finding):
+        raise PermissionDenied
+    form = FindingActionForm(request.POST or None, finding=finding)
+    if request.method == "POST" and form.is_valid():
+        try:
+            create_finding_action(
+                finding=finding,
+                actor=request.user,
+                title=form.cleaned_data["title"],
+                description=form.cleaned_data["description"],
+                owner=form.cleaned_data["owner"],
+                due_date=form.cleaned_data["due_date"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Providência adicionada ao achado.")
+            return redirect("compliance:finding-detail", pk=finding.pk)
+    return render(
+        request,
+        "compliance/form.html",
+        {
+            "form": form,
+            "title": "Adicionar providência",
+            "cancel_url": reverse("compliance:finding-detail", args=[finding.pk]),
+        },
+    )
+
+
+@login_required
+@require_POST
+def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
+    action = get_object_or_404(
+        FindingAction.objects.select_related("finding__program", "finding__owner", "owner"), pk=pk
+    )
+    if not can_handle_finding_action(request.user, action):
+        raise PermissionDenied
+    form = FindingActionCompletionForm(request.POST) if target == FindingActionStatus.COMPLETED else None
+    if form is not None and not form.is_valid():
+        messages.error(request, "Registre a conclusão da providência.")
+    else:
+        try:
+            transition_finding_action(
+                action,
+                request.user,
+                target,
+                completion_notes=form.cleaned_data["completion_notes"] if form else "",
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Situação da providência atualizada.")
+    return redirect("compliance:finding-detail", pk=action.finding_id)
+
+
+@login_required
+@require_POST
+def finding_action_evidence_upload(request: HttpRequest, pk) -> HttpResponse:
+    action = get_object_or_404(
+        FindingAction.objects.select_related("finding__program", "finding__owner", "owner"), pk=pk
+    )
+    if not can_handle_finding_action(request.user, action):
+        raise PermissionDenied
+    form = FindingActionEvidenceForm(request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            create_action_evidence(
+                actor=request.user,
+                action=action,
+                title=form.cleaned_data["title"],
+                description=form.cleaned_data["description"],
+                upload=form.cleaned_data["file"],
+                url=form.cleaned_data["url"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Evidência da providência adicionada.")
+    else:
+        messages.error(request, "Informe exatamente um arquivo ou link válido.")
+    return redirect("compliance:finding-detail", pk=action.finding_id)
+
+
+@login_required
+@require_POST
+def finding_action_evidence_remove(request: HttpRequest, pk) -> HttpResponse:
+    evidence = get_object_or_404(
+        EvidenceArtifact.objects.select_related("finding_action__finding"), pk=pk
+    )
+    if not evidence.finding_action_id:
+        raise PermissionDenied
+    finding_id = evidence.finding_action.finding_id
+    try:
+        delete_evidence(actor=request.user, evidence=evidence)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, "Evidência da providência excluída.")
+    return redirect("compliance:finding-detail", pk=finding_id)
+
+
+@login_required
+@require_POST
+def finding_response_submit(request: HttpRequest, pk) -> HttpResponse:
+    finding = _finding_for_user(request, pk)
+    form = FindingResponseForm(request.POST)
+    if form.is_valid():
+        try:
+            submit_finding_response(
+                finding, request.user, response_text=form.cleaned_data["response_text"]
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Nova versão da resposta submetida à 2ª linha.")
+    return redirect("compliance:finding-detail", pk=finding.pk)
+
+
+@login_required
+@require_POST
+def finding_response_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
+    response = get_object_or_404(FindingResponse.objects.select_related("finding__program"), pk=pk)
+    if not can_review_program(request.user, response.finding.program):
+        raise PermissionDenied
+    form = FindingResponseReviewForm(request.POST, required=decision == "devolver")
+    if form.is_valid():
+        try:
+            review_finding_response(
+                response,
+                request.user,
+                approve=decision == "aprovar",
+                notes=form.cleaned_data["notes"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Revisão da resposta registrada.")
+    else:
+        messages.error(request, "Informe o motivo da devolução.")
+    return redirect("compliance:finding-detail", pk=response.finding_id)
+
+
+@login_required
+@require_POST
+def finding_response_send(request: HttpRequest, pk) -> HttpResponse:
+    response = get_object_or_404(FindingResponse.objects.select_related("finding__program"), pk=pk)
+    if not can_review_program(request.user, response.finding.program):
+        raise PermissionDenied
+    form = FindingResponseSendForm(request.POST)
+    if form.is_valid():
+        try:
+            send_finding_response(
+                response,
+                request.user,
+                delivery_reference=form.cleaned_data["delivery_reference"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Envio da resposta registrado.")
+    else:
+        messages.error(request, "Informe a referência de envio.")
+    return redirect("compliance:finding-detail", pk=response.finding_id)
+
+
+@login_required
+def finding_deadline_extension_request(request: HttpRequest, finding_pk) -> HttpResponse:
+    finding = _finding_for_user(request, finding_pk)
+    if finding.owner_id != request.user.pk and not can_coordinate_findings(
+        request.user, finding.program
+    ):
+        raise PermissionDenied
+    form = FindingDeadlineExtensionForm(request.POST or None, finding=finding)
+    if request.method == "POST" and form.is_valid():
+        try:
+            request_deadline_extension(
+                finding,
+                request.user,
+                kind=form.cleaned_data["kind"],
+                requested_due_date=form.cleaned_data["requested_due_date"],
+                justification=form.cleaned_data["justification"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Solicitação de prorrogação registrada.")
+            return redirect("compliance:finding-detail", pk=finding.pk)
+    return render(
+        request,
+        "compliance/form.html",
+        {
+            "form": form,
+            "title": "Solicitar prorrogação de prazo",
+            "cancel_url": reverse("compliance:finding-detail", args=[finding.pk]),
+        },
+    )
+
+
+@login_required
+@require_POST
+def finding_deadline_extension_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
+    extension = get_object_or_404(
+        FindingDeadlineExtension.objects.select_related("finding__program"), pk=pk
+    )
+    if not can_review_program(request.user, extension.finding.program):
+        raise PermissionDenied
+    try:
+        decide_deadline_extension(
+            extension,
+            request.user,
+            approve=decision == "aprovar",
+            notes=request.POST.get("notes", ""),
+        )
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, "Decisão sobre a prorrogação registrada.")
+    return redirect("compliance:finding-detail", pk=extension.finding_id)
 
 
 @compliance_access

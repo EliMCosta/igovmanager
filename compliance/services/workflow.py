@@ -22,6 +22,11 @@ from compliance.models import (
     ControlException,
     ExceptionStatus,
     ExecutionMode,
+    ExternalAuditDiligence,
+    ExternalAuditDiligenceStatus,
+    FindingAction,
+    FindingActionStatus,
+    FindingResponseStatus,
     FindingStatus,
     ProgramControl,
     TestExecution,
@@ -60,7 +65,11 @@ def _program_reviewers(program):
     return (
         get_user_model()
         .objects.filter(is_active=True)
-        .filter(Q(is_superuser=True) | (Q(role_assignments__role__in=[Role.ADMIN, Role.AUDITOR]) & scope))
+        .filter(
+            Q(is_superuser=True)
+            | (Q(role_assignments__role__in=[Role.ADMIN, Role.COMPLIANCE_MANAGER]) & scope)
+        )
+        .exclude(role_assignments__role=Role.AUDITOR)
         .distinct()
     )
 
@@ -140,7 +149,7 @@ def start_campaign(
     if not items:
         raise ValidationError("Nenhum controle local foi selecionado para a campanha.")
     if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
-        raise ValidationError("O revisor deve possuir papel de Auditor no escopo do programa.")
+        raise ValidationError("O revisor deve possuir papel de Gestor de conformidade no escopo do programa.")
     if reviewer and any(item.owner_id == reviewer.pk for item in items):
         raise ValidationError("O revisor não pode ser executor de um controle da campanha.")
     campaign = AssessmentCampaign.objects.create(
@@ -286,6 +295,7 @@ def approve_assessment(assessment: ControlAssessment, actor, notes: str = "") ->
         ComplianceFinding.objects.get_or_create(
             assessment=assessment,
             defaults={
+                "program": assessment.campaign.program,
                 "title": f"{assessment.program_control.control.code} — {assessment.get_result_display()}",
                 "description": assessment.justification or assessment.program_control.control.title,
             },
@@ -373,49 +383,6 @@ def decide_exception(
 
 
 @transaction.atomic
-def move_finding(finding: ComplianceFinding, actor, target: str, *, notes: str = "") -> ComplianceFinding:
-    finding = (
-        ComplianceFinding.objects.select_for_update()
-        .select_related("assessment__executor", "owner")
-        .get(pk=finding.pk)
-    )
-    program = finding.assessment.campaign.program
-    if target == FindingStatus.CLOSED:
-        if actor.pk in {finding.owner_id, finding.assessment.executor_id}:
-            raise ValidationError("A verificação final deve ser independente da execução e remediação.")
-        if not can_review_program(actor, program):
-            raise ValidationError("Somente Auditor do escopo pode encerrar o achado.")
-    elif not can_manage_program(actor, program):
-        raise ValidationError("Somente Gestor de governança do escopo pode tratar o achado.")
-    allowed = {
-        FindingStatus.OPEN: {FindingStatus.REMEDIATING},
-        FindingStatus.REMEDIATING: {FindingStatus.VERIFYING},
-        FindingStatus.VERIFYING: {FindingStatus.REMEDIATING, FindingStatus.CLOSED},
-    }
-    if target not in allowed.get(finding.status, set()):
-        raise ValidationError("Transição de achado inválida.")
-    if target == FindingStatus.REMEDIATING:
-        if (
-            finding.severity == "UNTRIAGED"
-            or not finding.owner_id
-            or not finding.due_date
-            or not finding.remediation_plan.strip()
-        ):
-            raise ValidationError("Defina severidade, responsável, prazo e plano de remediação.")
-    if target == FindingStatus.CLOSED:
-        if not notes.strip():
-            raise ValidationError("Registre a conclusão da verificação independente.")
-        finding.verified_by = actor
-        finding.verified_at = timezone.now()
-        finding.verification_notes = notes
-    elif target == FindingStatus.REMEDIATING and finding.status == FindingStatus.VERIFYING:
-        finding.verification_notes = notes
-    finding.status = target
-    finding.save()
-    return finding
-
-
-@transaction.atomic
 def schedule_compliance_work() -> dict:
     today = timezone.localdate()
     created = 0
@@ -437,21 +404,120 @@ def schedule_compliance_work() -> dict:
             link="/gestao/conformidade/avaliacoes/",
             severity=NotificationSeverity.WARNING,
         )
-    for finding in (
-        ComplianceFinding.objects.select_related("owner", "assessment__program_control__control")
-        .filter(
-            due_date__lt=today,
-            owner__isnull=False,
+    open_diligence_statuses = {
+        ExternalAuditDiligenceStatus.RECEIVED,
+        ExternalAuditDiligenceStatus.IN_PROGRESS,
+        ExternalAuditDiligenceStatus.UNDER_REVIEW,
+    }
+    for diligence in ExternalAuditDiligence.objects.select_related(
+        "owner", "engagement__program"
+    ).filter(status__in=open_diligence_statuses):
+        days = (diligence.response_due_date - today).days
+        if days not in {7, 3, 1, 0} and days >= 0:
+            continue
+        overdue = days < 0
+        _notify(
+            diligence.owner,
+            key=f"external-audit-diligence-due:{diligence.pk}:{today.isoformat()}",
+            title=("Diligência atrasada" if overdue else "Prazo de diligência próximo")
+            + f": {diligence.reference}",
+            message=(
+                f"O prazo venceu em {diligence.response_due_date:%d/%m/%Y}."
+                if overdue
+                else f"A resposta vence em {diligence.response_due_date:%d/%m/%Y}."
+            ),
+            link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
+            severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
         )
-        .exclude(status=FindingStatus.CLOSED)
+        if overdue:
+            for reviewer in _program_reviewers(diligence.engagement.program):
+                _notify(
+                    reviewer,
+                    key=(
+                        "external-audit-diligence-escalation:"
+                        f"{diligence.pk}:{today.isoformat()}:{reviewer.pk}"
+                    ),
+                    title=f"Escalonamento de diligência atrasada: {diligence.reference}",
+                    message=f"O prazo venceu em {diligence.response_due_date:%d/%m/%Y}.",
+                    link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
+                    severity=NotificationSeverity.CRITICAL,
+                )
+    active_finding_statuses = {
+        FindingStatus.OPEN,
+        FindingStatus.REMEDIATING,
+        FindingStatus.VERIFYING,
+    }
+    for finding in ComplianceFinding.objects.select_related(
+        "owner", "assessment__program_control__control", "external_report"
+    ).filter(
+        remediation_due_date__lt=today,
+        owner__isnull=False,
+        status__in=active_finding_statuses,
     ):
         _notify(
             finding.owner,
             key=f"compliance-finding-overdue:{finding.pk}:{today.isoformat()}",
-            title=f"Remediação atrasada: {finding.assessment.program_control.control.code}",
-            message=f"O prazo do achado venceu em {finding.due_date:%d/%m/%Y}.",
+            title=f"Providências atrasadas: {finding.source_label}",
+            message=f"O prazo das providências venceu em {finding.remediation_due_date:%d/%m/%Y}.",
             link=f"/gestao/conformidade/achados/{finding.pk}/",
             severity=NotificationSeverity.CRITICAL,
+        )
+    response_findings = (
+        ComplianceFinding.objects.select_related("owner", "external_report")
+        .filter(
+            external_report__isnull=False,
+            response_due_date__isnull=False,
+            owner__isnull=False,
+        )
+        .exclude(responses__status=FindingResponseStatus.SENT)
+        .distinct()
+    )
+    for finding in response_findings:
+        days = (finding.response_due_date - today).days
+        if days not in {7, 3, 1, 0} and days >= 0:
+            continue
+        overdue = days < 0
+        _notify(
+            finding.owner,
+            key=f"compliance-finding-response:{finding.pk}:{today.isoformat()}",
+            title=("Resposta atrasada" if overdue else "Prazo de resposta próximo")
+            + f": {finding.source_label}",
+            message=(
+                f"O prazo de resposta venceu em {finding.response_due_date:%d/%m/%Y}."
+                if overdue
+                else f"A resposta vence em {finding.response_due_date:%d/%m/%Y}."
+            ),
+            link=f"/gestao/conformidade/achados/{finding.pk}/",
+            severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
+        )
+        if overdue:
+            for reviewer in _program_reviewers(finding.program):
+                _notify(
+                    reviewer,
+                    key=f"compliance-finding-response-escalation:{finding.pk}:{today.isoformat()}:{reviewer.pk}",
+                    title=f"Escalonamento de resposta atrasada: {finding.source_label}",
+                    message=f"O prazo de resposta venceu em {finding.response_due_date:%d/%m/%Y}.",
+                    link=f"/gestao/conformidade/achados/{finding.pk}/",
+                    severity=NotificationSeverity.CRITICAL,
+                )
+    for action in FindingAction.objects.select_related(
+        "owner", "finding__external_report", "finding__assessment__program_control__control"
+    ).exclude(status=FindingActionStatus.COMPLETED):
+        days = (action.due_date - today).days
+        if days not in {7, 3, 1, 0} and days >= 0:
+            continue
+        _notify(
+            action.owner,
+            key=f"compliance-finding-action:{action.pk}:{today.isoformat()}",
+            title=("Providência atrasada" if days < 0 else "Prazo de providência próximo")
+            + f": {action.finding.source_label}",
+            message=(
+                f"A providência {action.title} venceu em {action.due_date:%d/%m/%Y}."
+                if days < 0
+                else f"A providência {action.title} vence em {action.due_date:%d/%m/%Y}."
+            ),
+            link=f"/gestao/conformidade/achados/{action.finding_id}/",
+            severity=NotificationSeverity.CRITICAL if days < 0 else NotificationSeverity.WARNING,
         )
     due_items = (
         ProgramControl.objects.select_for_update(of=("self",))

@@ -127,40 +127,75 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                 }
             )
     finding_queryset = (
-        ComplianceFinding.objects.filter(assessment__campaign__program=program)
+        ComplianceFinding.objects.filter(program=program)
         .select_related(
             "assessment__campaign",
             "assessment__program_control__baseline",
             "assessment__program_control__control",
+            "external_report",
             "owner",
-            "verified_by",
+            "completed_by",
+            "externally_closed_by",
         )
-        .prefetch_related("risks")
+        .prefetch_related("risks", "actions__evidence", "responses")
     )
     if report.campaign_id:
         finding_queryset = finding_queryset.filter(assessment__campaign=report.campaign)
     findings = [
         {
             "id": str(finding.pk),
-            "assessment_id": str(finding.assessment_id),
-            "campaign": finding.assessment.campaign.name,
-            "baseline_revision": finding.assessment.program_control.baseline.revision,
-            "control": finding.assessment.program_control.control.code,
+            "assessment_id": str(finding.assessment_id or ""),
+            "campaign": finding.assessment.campaign.name if finding.assessment_id else "",
+            "baseline_revision": (
+                finding.assessment.program_control.baseline.revision if finding.assessment_id else ""
+            ),
+            "control": finding.source_label,
+            "origin": "Relatório externo" if finding.external_report_id else "Avaliação de controle",
+            "external_report": finding.external_report.reference if finding.external_report_id else "",
+            "reference": finding.reference,
             "title": finding.title,
             "severity": finding.severity,
             "severity_label": finding.get_severity_display(),
             "status": finding.status,
             "status_label": finding.get_status_display(),
             "owner": finding.owner.get_username() if finding.owner else "",
-            "due_date": finding.due_date.isoformat() if finding.due_date else "",
-            "remediation_plan": finding.remediation_plan,
+            "response_due_date": (
+                finding.response_due_date.isoformat() if finding.response_due_date else ""
+            ),
+            "remediation_due_date": (
+                finding.remediation_due_date.isoformat() if finding.remediation_due_date else ""
+            ),
+            "remediation_plan": "; ".join(action.title for action in finding.actions.all()),
+            "remediation_summary": finding.remediation_summary,
+            "latest_response_status": (
+                finding.responses.all()[0].get_status_display() if finding.responses.all() else ""
+            ),
             "risks": [risk.code for risk in finding.risks.all()],
-            "verified_by": finding.verified_by.get_username() if finding.verified_by else "",
-            "verified_at": finding.verified_at.isoformat() if finding.verified_at else "",
-            "verification_notes": finding.verification_notes,
+            "verified_by": finding.completed_by.get_username() if finding.completed_by else "",
+            "verified_at": finding.completed_at.isoformat() if finding.completed_at else "",
+            "verification_notes": finding.completion_notes,
+            "external_closure": finding.external_closure_notes,
         }
         for finding in finding_queryset
     ]
+    for finding in finding_queryset:
+        for action in finding.actions.all():
+            for evidence in action.evidence.all():
+                evidence_manifest.append(
+                    {
+                        "assessment_id": str(finding.assessment_id or ""),
+                        "control": finding.source_label,
+                        "title": evidence.title,
+                        "kind": evidence.kind,
+                        "original_name": evidence.original_name,
+                        "mime_type": evidence.mime_type,
+                        "size": evidence.size,
+                        "sha256": evidence.sha256,
+                        "erl_code": "",
+                        "supersedes": str(evidence.supersedes_id or ""),
+                        "url": evidence.url if evidence.kind == "LINK" else "",
+                    }
+                )
     return {
         "generated_at": timezone.now().isoformat(),
         "program": {"id": str(program.pk), "code": program.code, "name": program.name},
@@ -225,24 +260,29 @@ def _csv_content(snapshot: dict) -> bytes:
     writer.writerow(["ACHADOS"])
     writer.writerow(
         [
-            "Controle",
+            "Origem",
+            "Referência",
             "Campanha",
             "Baseline",
             "Título",
             "Severidade",
             "Situação",
             "Responsável",
-            "Prazo",
-            "Plano de remediação",
+            "Prazo da resposta",
+            "Situação da resposta",
+            "Prazo das providências",
+            "Providências",
             "Riscos vinculados",
-            "Verificado por",
-            "Verificado em",
-            "Conclusão da verificação",
+            "Validado por",
+            "Validado em",
+            "Conclusão interna",
+            "Encerramento externo",
         ]
     )
     for item in snapshot["findings"]:
         writer.writerow(
             [
+                item["origin"],
                 item["control"],
                 item["campaign"],
                 item["baseline_revision"],
@@ -250,12 +290,15 @@ def _csv_content(snapshot: dict) -> bytes:
                 item["severity_label"],
                 item["status_label"],
                 item["owner"],
-                item["due_date"],
+                item["response_due_date"],
+                item["latest_response_status"],
+                item["remediation_due_date"],
                 item["remediation_plan"],
                 ", ".join(item["risks"]),
                 item["verified_by"],
                 item["verified_at"],
                 item["verification_notes"],
+                item["external_closure"],
             ]
         )
     writer.writerow([])
@@ -318,14 +361,16 @@ def _pdf_content(snapshot: dict) -> bytes:
     )
     finding_rows = "".join(
         "<tr>"
-        f"<td>{escape(item['control'])}</td>"
+        f"<td>{escape(item['origin'])}</td>"
         f"<td>{escape(item['campaign'])}</td>"
         f"<td>{item['baseline_revision']}</td>"
         f"<td>{escape(item['title'])}</td>"
         f"<td>{escape(item['severity_label'])}</td>"
         f"<td>{escape(item['status_label'])}</td>"
         f"<td>{escape(item['owner'])}</td>"
-        f"<td>{escape(item['due_date'])}</td>"
+        f"<td>{escape(item['response_due_date'])}</td>"
+        f"<td>{escape(item['latest_response_status'])}</td>"
+        f"<td>{escape(item['remediation_due_date'])}</td>"
         f"<td>{escape(item['remediation_plan'])}</td>"
         f"<td>{escape(', '.join(item['risks']))}</td>"
         f"<td>{escape(item['verified_by'])}</td>"
@@ -348,10 +393,11 @@ def _pdf_content(snapshot: dict) -> bytes:
     <h2>Resultados aprovados</h2><table><thead><tr><th>Controle</th><th>Título</th>
     <th>Classe</th><th>Execução</th><th>Resultado</th><th>Maturidade</th><th>Aprovador</th></tr></thead>
     <tbody>{rows}</tbody></table>
-    <h2>Achados</h2><table><thead><tr><th>Controle</th><th>Campanha</th><th>Baseline</th>
+    <h2>Achados</h2><table><thead><tr><th>Origem</th><th>Campanha</th><th>Baseline</th>
     <th>Título</th><th>Severidade</th>
-    <th>Situação</th><th>Responsável</th><th>Prazo</th><th>Plano</th><th>Riscos</th>
-    <th>Verificado por</th></tr></thead><tbody>{finding_rows}</tbody></table>
+    <th>Situação</th><th>Responsável</th><th>Prazo da resposta</th><th>Resposta</th>
+    <th>Prazo das providências</th><th>Providências</th><th>Riscos</th>
+    <th>Validado por</th></tr></thead><tbody>{finding_rows}</tbody></table>
     <h2>Manifesto de evidências</h2><p>Os arquivos não integram este relatório.</p>
     <table><thead><tr><th>Controle</th><th>Título</th><th>Referência</th><th>ERL</th>
     <th>Sucede</th><th>SHA-256</th></tr></thead>

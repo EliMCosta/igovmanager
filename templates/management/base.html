@@ -57,10 +57,12 @@
         </a>
 
         <span class="nav-section">Gestão</span>
-        <a {% nav_attrs 'compliance-dashboard' 'catalog-list' 'catalog-detail' 'control-detail' 'program-list' 'program-create' 'program-detail' 'program-edit' 'baseline-create' 'baseline-detail' 'program-control-edit' 'campaign-list' 'campaign-create' 'campaign-detail' 'assessment-list' 'assessment-detail' 'assessment-execute' 'evidence-list' 'evidence-download' 'finding-list' 'finding-detail' 'finding-edit' 'report-list' 'report-request' 'report-download' %} href="{% url 'compliance:compliance-dashboard' %}">
-          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg>
-          <span>Conformidade</span>
-        </a>
+        {% if show_compliance_navigation %}
+          <a {% nav_attrs 'compliance-dashboard' 'catalog-list' 'catalog-detail' 'control-detail' 'program-list' 'program-create' 'program-detail' 'program-edit' 'baseline-create' 'baseline-detail' 'program-control-edit' 'campaign-list' 'campaign-create' 'campaign-detail' 'assessment-list' 'assessment-detail' 'assessment-execute' 'evidence-list' 'evidence-download' 'external-audit-engagement-list' 'external-audit-engagement-create' 'external-audit-engagement-detail' 'external-audit-diligence-create' 'external-audit-diligence-detail' 'external-audit-diligence-extension-request' 'external-report-list' 'external-report-create' 'external-report-detail' 'external-report-download' 'external-finding-create' 'finding-list' 'finding-detail' 'finding-edit' 'finding-action-create' 'report-list' 'report-request' 'report-download' %} href="{% url 'compliance:compliance-dashboard' %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg>
+            <span>Conformidade</span>
+          </a>
+        {% endif %}
         <a {% nav_attrs 'risk-list' 'risk-create' 'risk-detail' 'risk-edit' %} href="{% url 'management:risk-list' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#risk"></use></svg>
           <span>Riscos</span>

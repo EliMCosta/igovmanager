@@ -8,7 +8,14 @@ from pathlib import Path
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from compliance.models import ControlAssessment, EvidenceArtifact, EvidenceKind
+from compliance.models import (
+    ControlAssessment,
+    EvidenceArtifact,
+    EvidenceKind,
+    FindingAction,
+    FindingActionStatus,
+)
+from compliance.permissions import can_handle_finding_action
 
 MAX_EVIDENCE_SIZE = 20 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".csv", ".xlsx", ".docx"}
@@ -150,13 +157,75 @@ def create_evidence(
 
 
 @transaction.atomic
+def create_action_evidence(
+    *,
+    actor,
+    action: FindingAction,
+    title: str,
+    description: str = "",
+    upload=None,
+    url: str = "",
+) -> EvidenceArtifact:
+    action = (
+        FindingAction.objects.select_for_update(of=("self",))
+        .select_related("finding__program", "finding__owner", "owner")
+        .get(pk=action.pk)
+    )
+    if not can_handle_finding_action(actor, action):
+        raise ValidationError("O usuário não pode adicionar evidências a esta providência.")
+    if action.status == FindingActionStatus.COMPLETED:
+        raise ValidationError("Não é possível alterar evidências de providência concluída.")
+    if upload:
+        original_name, size, mime_type, digest = inspect_evidence_file(upload)
+        kind = EvidenceKind.FILE
+    elif url:
+        original_name, size, mime_type, digest = (
+            "",
+            0,
+            "text/uri-list",
+            hashlib.sha256(url.encode()).hexdigest(),
+        )
+        kind = EvidenceKind.LINK
+    else:
+        raise ValidationError("Informe um arquivo ou link para a evidência.")
+    item = EvidenceArtifact(
+        program=action.finding.program,
+        finding_action=action,
+        kind=kind,
+        title=title,
+        description=description,
+        url=url,
+        file=upload,
+        original_name=original_name,
+        mime_type=mime_type,
+        size=size,
+        sha256=digest,
+        uploaded_by=actor,
+    )
+    item.full_clean()
+    item.save()
+    return item
+
+
+@transaction.atomic
 def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
-    evidence = EvidenceArtifact.objects.select_for_update().get(pk=evidence.pk)
-    if not evidence.assessment_id:
-        raise ValidationError("Somente o executor designado pode excluir a evidência.")
-    assessment = ControlAssessment.objects.select_for_update().get(pk=evidence.assessment_id)
-    if assessment.executor_id != actor.pk:
-        raise ValidationError("Somente o executor designado pode excluir a evidência.")
+    evidence = (
+        EvidenceArtifact.objects.select_for_update(of=("self",))
+        .select_related("finding_action__finding__program", "finding_action__finding__owner")
+        .get(pk=evidence.pk)
+    )
+    if evidence.assessment_id:
+        assessment = ControlAssessment.objects.select_for_update().get(pk=evidence.assessment_id)
+        if assessment.executor_id != actor.pk:
+            raise ValidationError("Somente o executor designado pode excluir a evidência.")
+    elif evidence.finding_action_id:
+        action = FindingAction.objects.select_for_update().get(pk=evidence.finding_action_id)
+        if action.status == FindingActionStatus.COMPLETED:
+            raise ValidationError("Evidências de providência concluída não podem ser excluídas.")
+        if not can_handle_finding_action(actor, action):
+            raise ValidationError("O usuário não pode excluir esta evidência.")
+    else:
+        raise ValidationError("Esta evidência não possui uma origem editável.")
     if evidence.successors.exists():
         raise ValidationError("A evidência possui uma sucessora e deve permanecer no histórico.")
     storage = evidence.file.storage if evidence.file else None

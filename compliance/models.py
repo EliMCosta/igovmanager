@@ -11,7 +11,7 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from core.models import OrganizationUnit, RoleAssignment, TimeStampedUUIDModel
+from core.models import OrganizationUnit, Role, RoleAssignment, TimeStampedUUIDModel
 from governance.models import Contract, GovernanceRisk, ITProcess, NormativeRevision, Service
 
 
@@ -518,6 +518,10 @@ class ProgramControl(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável operacional deve estar ativo."})
+            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR).exists():
+                raise ValidationError(
+                    {"owner": "A unidade AUDIT não atua na gestão de conformidade."}
+                )
             unit_id = self.baseline.program.unit_id
             if (
                 not self.owner.is_superuser
@@ -641,6 +645,8 @@ class ControlResponsibility(TimeStampedUUIDModel):
                 raise ValidationError("O responsável operacional deve permanecer com o papel R.")
         if not self.user.is_active:
             raise ValidationError({"user": "A responsabilidade deve ser atribuída a uma pessoa ativa."})
+        if RoleAssignment.objects.filter(user=self.user, role=Role.AUDITOR).exists():
+            raise ValidationError({"user": "A unidade AUDIT não atua na gestão de conformidade."})
         unit_id = self.program_control.baseline.program.unit_id
         if (
             not self.user.is_superuser
@@ -954,6 +960,9 @@ class EvidenceArtifact(TimeStampedUUIDModel):
     test_execution = models.ForeignKey(
         TestExecution, on_delete=models.PROTECT, related_name="evidence", null=True, blank=True
     )
+    finding_action = models.ForeignKey(
+        "FindingAction", on_delete=models.PROTECT, related_name="evidence", null=True, blank=True
+    )
     kind = models.CharField(max_length=8, choices=EvidenceKind.choices)
     title = models.CharField(max_length=240)
     description = models.TextField(blank=True)
@@ -988,6 +997,12 @@ class EvidenceArtifact(TimeStampedUUIDModel):
             raise ValidationError({"assessment": "A avaliação deve pertencer ao mesmo programa."})
         if self.test_execution_id and self.test_execution.assessment_id != self.assessment_id:
             raise ValidationError({"test_execution": "O teste deve pertencer à avaliação informada."})
+        if self.assessment_id and self.finding_action_id:
+            raise ValidationError("A evidência deve pertencer a uma avaliação ou a uma providência, não a ambas.")
+        if self.finding_action_id and self.finding_action.finding.program_id != self.program_id:
+            raise ValidationError({"finding_action": "A providência deve pertencer ao mesmo programa."})
+        if self.finding_action_id and self.erl_code:
+            raise ValidationError({"erl_code": "Evidência de providência não utiliza referência ERL."})
         if (
             self.erl_code
             and self.assessment_id
@@ -998,16 +1013,25 @@ class EvidenceArtifact(TimeStampedUUIDModel):
             raise ValidationError({"erl_code": "O ERL deve estar relacionado ao controle SCF avaliado."})
         if self.supersedes_id and self.supersedes.program_id != self.program_id:
             raise ValidationError({"supersedes": "A evidência sucedida deve pertencer ao mesmo programa."})
+        if self.supersedes_id and bool(self.assessment_id) != bool(self.supersedes.assessment_id):
+            raise ValidationError(
+                {"supersedes": ("Evidências de avaliação e de providência não podem suceder umas às outras.")}
+            )
         if (
             self.supersedes_id
             and self.assessment_id
-            and self.supersedes.assessment_id
             and self.supersedes.assessment.program_control.control_id
             != self.assessment.program_control.control_id
         ):
             raise ValidationError(
                 {"supersedes": "A evidência sucedida deve estar relacionada ao mesmo controle SCF."}
             )
+        if (
+            self.supersedes_id
+            and self.finding_action_id
+            and self.supersedes.finding_action_id != self.finding_action_id
+        ):
+            raise ValidationError({"supersedes": "A evidência sucedida deve pertencer à mesma providência."})
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.assessment_id:
@@ -1020,6 +1044,10 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 raise ValidationError(
                     "Evidências de avaliação submetida ou aprovada não podem ser excluídas."
                 )
+        if self.finding_action_id:
+            status = FindingAction.objects.values_list("status", flat=True).get(pk=self.finding_action_id)
+            if status == FindingActionStatus.COMPLETED:
+                raise ValidationError("Evidências de providência concluída não podem ser excluídas.")
         return super().delete(*args, **kwargs)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1031,8 +1059,17 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 AssessmentState.RETURNED,
             }:
                 raise ValidationError("Evidências não podem ser anexadas à avaliação submetida ou aprovada.")
+        if self._state.adding and self.finding_action_id:
+            status = FindingAction.objects.values_list("status", flat=True).get(pk=self.finding_action_id)
+            if status == FindingActionStatus.COMPLETED:
+                raise ValidationError("Evidências não podem ser anexadas a providência concluída.")
         if self.pk:
-            previous = type(self).objects.select_related("assessment").filter(pk=self.pk).first()
+            previous = (
+                type(self)
+                .objects.select_related("assessment", "finding_action")
+                .filter(pk=self.pk)
+                .first()
+            )
             if (
                 previous
                 and previous.assessment_id
@@ -1044,6 +1081,12 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 }
             ):
                 raise ValidationError("Evidências de avaliação submetida ou aprovada são imutáveis.")
+            if (
+                previous
+                and previous.finding_action_id
+                and previous.finding_action.status == FindingActionStatus.COMPLETED
+            ):
+                raise ValidationError("Evidências de providência concluída são imutáveis.")
         super().save(*args, **kwargs)
 
 
@@ -1055,17 +1098,485 @@ class FindingSeverity(models.TextChoices):
     CRITICAL = "CRITICAL", "Crítica"
 
 
+class ExternalAuditEngagementStatus(models.TextChoices):
+    PLANNED = "PLANNED", "Planejada"
+    IN_PROGRESS = "IN_PROGRESS", "Em andamento"
+    REPORT_RECEIVED = "REPORT_RECEIVED", "Relatório recebido"
+    CLOSED = "CLOSED", "Encerrada"
+
+
+class ExternalAuditEngagement(TimeStampedUUIDModel):
+    program = models.ForeignKey(
+        ComplianceProgram,
+        on_delete=models.PROTECT,
+        related_name="external_audit_engagements",
+    )
+    reference = models.CharField(max_length=120)
+    title = models.CharField(max_length=240)
+    audit_firm = models.CharField(max_length=240)
+    scope = models.TextField()
+    starts_on = models.DateField()
+    expected_report_on = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=ExternalAuditEngagementStatus.choices,
+        default=ExternalAuditEngagementStatus.PLANNED,
+    )
+    notes = models.TextField(blank=True)
+    registered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="registered_external_audit_engagements",
+    )
+
+    class Meta:
+        ordering = ["-starts_on", "reference"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["program", "reference"],
+                name="uniq_external_audit_engagement_reference",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.reference} — {self.title}"
+
+    def clean(self) -> None:
+        if self.expected_report_on and self.expected_report_on < self.starts_on:
+            raise ValidationError(
+                {"expected_report_on": "A previsão do relatório não pode anteceder o início."}
+            )
+
+
+class ExternalAuditDiligenceStatus(models.TextChoices):
+    RECEIVED = "RECEIVED", "Recebida"
+    IN_PROGRESS = "IN_PROGRESS", "Em atendimento"
+    UNDER_REVIEW = "UNDER_REVIEW", "Em revisão pela 2ª linha"
+    RESPONDED = "RESPONDED", "Respondida"
+    CLOSED = "CLOSED", "Encerrada"
+
+
+class ExternalAuditDiligence(TimeStampedUUIDModel):
+    engagement = models.ForeignKey(
+        ExternalAuditEngagement,
+        on_delete=models.PROTECT,
+        related_name="diligences",
+    )
+    reference = models.CharField(max_length=120)
+    title = models.CharField(max_length=240)
+    request_text = models.TextField()
+    received_on = models.DateField()
+    response_due_date = models.DateField()
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_external_audit_diligences",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=ExternalAuditDiligenceStatus.choices,
+        default=ExternalAuditDiligenceStatus.RECEIVED,
+    )
+    closure_notes = models.TextField(blank=True)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="closed_external_audit_diligences",
+    )
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["status", "response_due_date", "reference"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["engagement", "reference"],
+                name="uniq_external_audit_diligence_reference",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["status", "response_due_date"],
+                name="audit_diligence_due_idx",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.engagement.reference} · {self.reference}"
+
+    def clean(self) -> None:
+        if self.received_on and self.engagement_id:
+            if self.received_on < self.engagement.starts_on:
+                raise ValidationError(
+                    {"received_on": "A diligência não pode anteceder o início da auditoria."}
+                )
+        if self.response_due_date and self.received_on:
+            if self.response_due_date < self.received_on:
+                raise ValidationError(
+                    {"response_due_date": "O prazo de resposta não pode anteceder o recebimento."}
+                )
+        if self.owner_id:
+            if not self.owner.is_active:
+                raise ValidationError({"owner": "O responsável pela diligência deve estar ativo."})
+            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR).exists():
+                raise ValidationError(
+                    {"owner": "A unidade AUDIT não atua no atendimento de diligências."}
+                )
+            if (
+                not self.owner.is_superuser
+                and not RoleAssignment.objects.filter(user=self.owner)
+                .filter(Q(unit__isnull=True) | Q(unit_id=self.engagement.program.unit_id))
+                .exists()
+            ):
+                raise ValidationError(
+                    {"owner": "O responsável pela diligência não atua no escopo do programa."}
+                )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).first()
+            immutable_fields = (
+                "engagement_id",
+                "reference",
+                "title",
+                "request_text",
+                "received_on",
+            )
+            if previous and any(
+                getattr(previous, field) != getattr(self, field) for field in immutable_fields
+            ):
+                raise ValidationError("A solicitação original da diligência é imutável.")
+        super().save(*args, **kwargs)
+
+    @property
+    def program(self):
+        return self.engagement.program
+
+    @property
+    def overdue(self) -> bool:
+        return bool(
+            self.status not in {
+                ExternalAuditDiligenceStatus.RESPONDED,
+                ExternalAuditDiligenceStatus.CLOSED,
+            }
+            and self.response_due_date < timezone.localdate()
+        )
+
+
+class DiligenceArtifactDirection(models.TextChoices):
+    RECEIVED = "RECEIVED", "Recebido com a diligência"
+    RESPONSE = "RESPONSE", "Documento ou evidência da resposta"
+    DELIVERY = "DELIVERY", "Comprovante de envio"
+
+
+def diligence_artifact_upload_path(instance: ExternalAuditDiligenceArtifact, filename: str) -> str:
+    suffix = Path(filename).suffix.lower()
+    return f"compliance/external-audit-diligences/{instance.diligence_id}/{uuid.uuid4()}{suffix}"
+
+
+class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
+    diligence = models.ForeignKey(
+        ExternalAuditDiligence,
+        on_delete=models.PROTECT,
+        related_name="artifacts",
+    )
+    direction = models.CharField(max_length=12, choices=DiligenceArtifactDirection.choices)
+    title = models.CharField(max_length=240)
+    description = models.TextField(blank=True)
+    url = models.URLField(blank=True)
+    file = models.FileField(upload_to=diligence_artifact_upload_path, max_length=500, blank=True)
+    original_name = models.CharField(max_length=255, blank=True, editable=False)
+    mime_type = models.CharField(max_length=120, blank=True, editable=False)
+    size = models.PositiveBigIntegerField(default=0, editable=False)
+    sha256 = models.CharField(max_length=64, editable=False)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="uploaded_external_audit_diligence_artifacts",
+    )
+
+    class Meta:
+        ordering = ["direction", "created_at"]
+
+    def clean(self) -> None:
+        if bool(self.file) == bool(self.url):
+            raise ValidationError("Informe exatamente um arquivo ou um link.")
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise ValidationError("Documentos de diligência são imutáveis.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        raise ValidationError("Documentos de diligência não podem ser excluídos.")
+
+
+class DiligenceResponseStatus(models.TextChoices):
+    SUBMITTED = "SUBMITTED", "Submetida"
+    APPROVED = "APPROVED", "Aprovada"
+    REJECTED = "REJECTED", "Devolvida"
+    SENT = "SENT", "Enviada"
+
+
+class ExternalAuditDiligenceResponse(TimeStampedUUIDModel):
+    diligence = models.ForeignKey(
+        ExternalAuditDiligence,
+        on_delete=models.PROTECT,
+        related_name="responses",
+    )
+    revision = models.PositiveIntegerField()
+    response_text = models.TextField()
+    status = models.CharField(max_length=12, choices=DiligenceResponseStatus.choices)
+    prepared_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="prepared_external_audit_diligence_responses",
+    )
+    review_notes = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reviewed_external_audit_diligence_responses",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="sent_external_audit_diligence_responses",
+    )
+    sent_at = models.DateTimeField(null=True, blank=True)
+    delivery_reference = models.CharField(max_length=240, blank=True)
+
+    class Meta:
+        ordering = ["-revision"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["diligence", "revision"],
+                name="uniq_audit_diligence_response_revision",
+            )
+        ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).first()
+            immutable_fields = ("diligence_id", "revision", "response_text", "prepared_by_id")
+            if previous and any(
+                getattr(previous, field) != getattr(self, field) for field in immutable_fields
+            ):
+                raise ValidationError("O conteúdo original da resposta é imutável.")
+            if previous and previous.status == DiligenceResponseStatus.SENT:
+                raise ValidationError("Respostas enviadas são imutáveis.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        raise ValidationError("O histórico de respostas não pode ser excluído.")
+
+
+class DiligenceExtensionStatus(models.TextChoices):
+    REQUESTED = "REQUESTED", "Solicitada"
+    APPROVED = "APPROVED", "Aprovada"
+    REJECTED = "REJECTED", "Rejeitada"
+
+
+class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
+    diligence = models.ForeignKey(
+        ExternalAuditDiligence,
+        on_delete=models.PROTECT,
+        related_name="deadline_extensions",
+    )
+    previous_due_date = models.DateField()
+    requested_due_date = models.DateField()
+    justification = models.TextField()
+    status = models.CharField(
+        max_length=12,
+        choices=DiligenceExtensionStatus.choices,
+        default=DiligenceExtensionStatus.REQUESTED,
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="requested_external_audit_diligence_extensions",
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="decided_external_audit_diligence_extensions",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["diligence"],
+                condition=Q(status=DiligenceExtensionStatus.REQUESTED),
+                name="uniq_pending_audit_diligence_extension",
+            )
+        ]
+
+    def clean(self) -> None:
+        if self.requested_due_date and self.previous_due_date:
+            if self.requested_due_date <= self.previous_due_date:
+                raise ValidationError(
+                    {"requested_due_date": "O novo prazo deve ser posterior ao prazo vigente."}
+                )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).first()
+            immutable_fields = (
+                "diligence_id",
+                "previous_due_date",
+                "requested_due_date",
+                "justification",
+                "requested_by_id",
+            )
+            if previous and any(
+                getattr(previous, field) != getattr(self, field) for field in immutable_fields
+            ):
+                raise ValidationError("A solicitação original de prorrogação é imutável.")
+            if previous and previous.status != DiligenceExtensionStatus.REQUESTED:
+                raise ValidationError("Prorrogações decididas são imutáveis.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        raise ValidationError("O histórico de prorrogações não pode ser excluído.")
+
+
+def external_audit_report_upload_path(instance: ExternalAuditReport, filename: str) -> str:
+    suffix = Path(filename).suffix.lower()
+    return f"compliance/external-audit-reports/{instance.program_id}/{uuid.uuid4()}{suffix}"
+
+
+class ExternalAuditReport(TimeStampedUUIDModel):
+    engagement = models.ForeignKey(
+        ExternalAuditEngagement,
+        on_delete=models.PROTECT,
+        related_name="reports",
+    )
+    program = models.ForeignKey(
+        ComplianceProgram, on_delete=models.PROTECT, related_name="external_audit_reports"
+    )
+    reference = models.CharField(max_length=120)
+    title = models.CharField(max_length=240)
+    issuer = models.CharField(max_length=240)
+    issued_on = models.DateField()
+    received_on = models.DateField()
+    response_due_date = models.DateField()
+    file = models.FileField(upload_to=external_audit_report_upload_path, max_length=500)
+    original_name = models.CharField(max_length=255, editable=False)
+    mime_type = models.CharField(max_length=120, editable=False)
+    size = models.PositiveBigIntegerField(default=0, editable=False)
+    sha256 = models.CharField(max_length=64, editable=False)
+    notes = models.TextField(blank=True)
+    registered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="registered_external_audit_reports",
+    )
+
+    class Meta:
+        ordering = ["-received_on", "reference"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["program", "issuer", "reference"],
+                name="uniq_external_audit_report_reference",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.reference} — {self.title}"
+
+    def clean(self) -> None:
+        if self.engagement_id and self.engagement.program_id != self.program_id:
+            raise ValidationError(
+                {"engagement": "A auditoria externa deve pertencer ao mesmo programa."}
+            )
+        if self.engagement_id and self.issued_on:
+            if self.issued_on < self.engagement.starts_on:
+                raise ValidationError(
+                    {"issued_on": "O relatório não pode anteceder o início da auditoria."}
+                )
+        if self.issued_on and self.received_on and self.received_on < self.issued_on:
+            raise ValidationError({"received_on": "O recebimento não pode anteceder a emissão."})
+        if self.received_on and self.response_due_date and self.response_due_date < self.received_on:
+            raise ValidationError({"response_due_date": "O prazo de resposta não pode anteceder o recebimento."})
+        if self.sha256 and len(self.sha256) != 64:
+            raise ValidationError({"sha256": "O hash SHA-256 do relatório é inválido."})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).first()
+            immutable_fields = (
+                "engagement_id",
+                "program_id",
+                "reference",
+                "title",
+                "issuer",
+                "issued_on",
+                "received_on",
+                "response_due_date",
+                "file",
+                "original_name",
+                "mime_type",
+                "size",
+                "sha256",
+                "registered_by_id",
+            )
+            if previous and any(
+                getattr(previous, field) != getattr(self, field) for field in immutable_fields
+            ):
+                raise ValidationError("A fonte do relatório de auditoria é imutável.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        raise ValidationError("Relatórios de auditoria registrados não podem ser excluídos.")
+
+
 class FindingStatus(models.TextChoices):
     OPEN = "ABERTO", "Aberto"
-    REMEDIATING = "EM_REMEDIACAO", "Em remediação"
-    VERIFYING = "AGUARDANDO_VERIFICACAO", "Aguardando verificação"
-    CLOSED = "ENCERRADO", "Encerrado"
+    REMEDIATING = "EM_REMEDIACAO", "Providências em andamento"
+    VERIFYING = "AGUARDANDO_VERIFICACAO", "Aguardando validação da 2ª linha"
+    INTERNALLY_COMPLETED = "CONCLUIDO_INTERNAMENTE", "Concluído internamente"
+    CLOSED = "ENCERRADO", "Encerrado externamente"
+
+
+class RiskDisposition(models.TextChoices):
+    PENDING = "PENDING", "Triagem pendente"
+    LINKED = "LINKED", "Vinculado a risco"
+    NOT_APPLICABLE = "NOT_APPLICABLE", "Não requer vínculo"
 
 
 class ComplianceFinding(TimeStampedUUIDModel):
-    assessment = models.OneToOneField(ControlAssessment, on_delete=models.PROTECT, related_name="finding")
+    program = models.ForeignKey(
+        ComplianceProgram, on_delete=models.PROTECT, related_name="findings"
+    )
+    assessment = models.ForeignKey(
+        ControlAssessment,
+        on_delete=models.PROTECT,
+        related_name="findings",
+        null=True,
+        blank=True,
+    )
+    external_report = models.ForeignKey(
+        ExternalAuditReport,
+        on_delete=models.PROTECT,
+        related_name="findings",
+        null=True,
+        blank=True,
+    )
+    reference = models.CharField(max_length=120, blank=True)
     title = models.CharField(max_length=240)
     description = models.TextField()
+    recommendation = models.TextField(blank=True)
     severity = models.CharField(
         max_length=12, choices=FindingSeverity.choices, default=FindingSeverity.UNTRIAGED
     )
@@ -1076,29 +1587,390 @@ class ComplianceFinding(TimeStampedUUIDModel):
         blank=True,
         related_name="owned_compliance_findings",
     )
-    due_date = models.DateField(null=True, blank=True)
-    remediation_plan = models.TextField(blank=True)
+    response_due_date = models.DateField(null=True, blank=True)
+    remediation_due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=24, choices=FindingStatus.choices, default=FindingStatus.OPEN)
-    verification_notes = models.TextField(blank=True)
-    verified_by = models.ForeignKey(
+    remediation_summary = models.TextField(blank=True)
+    completion_notes = models.TextField(blank=True)
+    completed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        related_name="verified_compliance_findings",
+        related_name="completed_compliance_findings",
     )
-    verified_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    external_closure_notes = models.TextField(blank=True)
+    externally_closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="externally_closed_compliance_findings",
+    )
+    externally_closed_at = models.DateTimeField(null=True, blank=True)
+    risk_disposition = models.CharField(
+        max_length=20, choices=RiskDisposition.choices, default=RiskDisposition.PENDING
+    )
+    risk_justification = models.TextField(blank=True)
     risks = models.ManyToManyField(GovernanceRisk, blank=True, related_name="compliance_findings")
 
     class Meta:
-        ordering = ["status", "-severity", "due_date"]
-        indexes = [models.Index(fields=["status", "due_date"], name="compliance_finding_due_idx")]
+        ordering = ["status", "-severity", "response_due_date", "remediation_due_date"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(assessment__isnull=False, external_report__isnull=True)
+                    | Q(assessment__isnull=True, external_report__isnull=False)
+                ),
+                name="finding_exactly_one_source",
+            ),
+            models.UniqueConstraint(
+                fields=["assessment"],
+                condition=Q(assessment__isnull=False),
+                name="uniq_assessment_finding",
+            ),
+            models.UniqueConstraint(
+                fields=["external_report", "reference"],
+                condition=Q(external_report__isnull=False),
+                name="uniq_external_report_finding_reference",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["status", "remediation_due_date"], name="finding_remediation_due_idx"),
+            models.Index(fields=["response_due_date"], name="finding_response_due_idx"),
+        ]
+
+    def clean(self) -> None:
+        if bool(self.assessment_id) == bool(self.external_report_id):
+            raise ValidationError("Informe exatamente uma origem para o achado.")
+        if self.assessment_id:
+            if self.assessment.campaign.program_id != self.program_id:
+                raise ValidationError({"assessment": "A avaliação deve pertencer ao mesmo programa."})
+            if self.response_due_date:
+                raise ValidationError(
+                    {
+                        "response_due_date": (
+                            "Prazo de resposta só se aplica a achado de relatório externo."
+                        )
+                    }
+                )
+        if self.external_report_id:
+            if self.external_report.program_id != self.program_id:
+                raise ValidationError({"external_report": "O relatório deve pertencer ao mesmo programa."})
+            if not self.reference.strip():
+                raise ValidationError({"reference": "Informe a referência do achado no relatório."})
+            if not self.response_due_date:
+                raise ValidationError({"response_due_date": "Informe o prazo de resposta do achado."})
+            if (
+                self.response_due_date
+                and self.response_due_date < self.external_report.received_on
+            ):
+                raise ValidationError(
+                    {
+                        "response_due_date": (
+                            "O prazo de resposta não pode anteceder o recebimento do relatório."
+                        )
+                    }
+                )
+        if self.risk_disposition == RiskDisposition.NOT_APPLICABLE and not self.risk_justification.strip():
+            raise ValidationError({"risk_justification": "Justifique por que o achado não requer vínculo com risco."})
+        if self.owner_id:
+            if not self.owner.is_active:
+                raise ValidationError({"owner": "O responsável pelo achado deve estar ativo."})
+            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR).exists():
+                raise ValidationError(
+                    {"owner": "A unidade AUDIT não atua na gestão de conformidade."}
+                )
+            if (
+                not self.owner.is_superuser
+                and not RoleAssignment.objects.filter(user=self.owner)
+                .filter(Q(unit__isnull=True) | Q(unit_id=self.program.unit_id))
+                .exists()
+            ):
+                raise ValidationError(
+                    {"owner": "O responsável pelo achado não atua no escopo do programa."}
+                )
+        if (
+            self.pk
+            and self.remediation_due_date
+            and self.actions.filter(due_date__gt=self.remediation_due_date).exists()
+        ):
+            raise ValidationError(
+                {
+                    "remediation_due_date": (
+                        "O prazo do achado não pode anteceder o prazo de uma providência existente."
+                    )
+                }
+            )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).first()
+            source_fields = (
+                "program_id",
+                "assessment_id",
+                "external_report_id",
+                "reference",
+                "title",
+                "description",
+                "recommendation",
+            )
+            if previous and any(
+                getattr(previous, field) != getattr(self, field) for field in source_fields
+            ):
+                raise ValidationError("A origem e o conteúdo original do achado são imutáveis.")
+            finalized_fields = (
+                "severity",
+                "owner_id",
+                "risk_disposition",
+                "risk_justification",
+            )
+            if (
+                previous
+                and previous.status
+                in {FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED}
+                and any(
+                    getattr(previous, field) != getattr(self, field)
+                    for field in finalized_fields
+                )
+            ):
+                raise ValidationError("Achados finalizados devem ser reabertos antes da edição.")
+        super().save(*args, **kwargs)
+
+    @property
+    def source_label(self) -> str:
+        if self.external_report_id:
+            return f"{self.external_report.reference} · {self.reference}"
+        return self.assessment.program_control.control.code
 
     @property
     def overdue(self) -> bool:
         return bool(
-            self.due_date and self.status != FindingStatus.CLOSED and self.due_date < timezone.localdate()
+            self.remediation_due_date
+            and self.status not in {FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED}
+            and self.remediation_due_date < timezone.localdate()
         )
+
+    @property
+    def response_overdue(self) -> bool:
+        return bool(
+            self.response_due_date
+            and not self.responses.filter(status=FindingResponseStatus.SENT).exists()
+            and self.response_due_date < timezone.localdate()
+        )
+
+
+class FindingActionStatus(models.TextChoices):
+    OPEN = "OPEN", "Não iniciada"
+    IN_PROGRESS = "IN_PROGRESS", "Em andamento"
+    COMPLETED = "COMPLETED", "Concluída"
+
+
+class FindingAction(TimeStampedUUIDModel):
+    finding = models.ForeignKey(ComplianceFinding, on_delete=models.PROTECT, related_name="actions")
+    title = models.CharField(max_length=240)
+    description = models.TextField()
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="assigned_finding_actions",
+    )
+    due_date = models.DateField()
+    status = models.CharField(
+        max_length=16, choices=FindingActionStatus.choices, default=FindingActionStatus.OPEN
+    )
+    completion_notes = models.TextField(blank=True)
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="completed_finding_actions",
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["status", "due_date", "title"]
+        indexes = [models.Index(fields=["status", "due_date"], name="finding_action_due_idx")]
+
+    @property
+    def overdue(self) -> bool:
+        return self.status != FindingActionStatus.COMPLETED and self.due_date < timezone.localdate()
+
+    def clean(self) -> None:
+        if not self.finding_id or not self.owner_id:
+            return
+        if not self.owner.is_active:
+            raise ValidationError({"owner": "O responsável pela providência deve estar ativo."})
+        if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR).exists():
+            raise ValidationError(
+                {"owner": "A unidade AUDIT não atua na gestão de conformidade."}
+            )
+        if (
+            not self.owner.is_superuser
+            and not RoleAssignment.objects.filter(user=self.owner)
+            .filter(Q(unit__isnull=True) | Q(unit_id=self.finding.program.unit_id))
+            .exists()
+        ):
+            raise ValidationError(
+                {"owner": "O responsável pela providência não atua no escopo do programa."}
+            )
+        if self.finding.remediation_due_date and self.due_date > self.finding.remediation_due_date:
+            raise ValidationError(
+                {"due_date": "O prazo da providência não pode ultrapassar o prazo do achado."}
+            )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).only("status").first()
+            if previous and previous.status == FindingActionStatus.COMPLETED:
+                raise ValidationError("Providências concluídas são imutáveis.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        if self.status == FindingActionStatus.COMPLETED:
+            raise ValidationError("Providências concluídas não podem ser excluídas.")
+        return super().delete(*args, **kwargs)
+
+
+class FindingResponseStatus(models.TextChoices):
+    SUBMITTED = "SUBMITTED", "Submetida"
+    APPROVED = "APPROVED", "Aprovada"
+    REJECTED = "REJECTED", "Devolvida"
+    SENT = "SENT", "Enviada"
+
+
+class FindingResponse(TimeStampedUUIDModel):
+    finding = models.ForeignKey(ComplianceFinding, on_delete=models.PROTECT, related_name="responses")
+    revision = models.PositiveIntegerField()
+    response_text = models.TextField()
+    status = models.CharField(max_length=12, choices=FindingResponseStatus.choices)
+    prepared_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="prepared_finding_responses",
+    )
+    review_notes = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reviewed_finding_responses",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="sent_finding_responses",
+    )
+    sent_at = models.DateTimeField(null=True, blank=True)
+    delivery_reference = models.CharField(max_length=240, blank=True)
+
+    class Meta:
+        ordering = ["-revision"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["finding", "revision"], name="uniq_finding_response_revision"
+            )
+        ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).first()
+            immutable_fields = ("finding_id", "revision", "response_text", "prepared_by_id")
+            if previous and any(
+                getattr(previous, field) != getattr(self, field) for field in immutable_fields
+            ):
+                raise ValidationError("O conteúdo original da resposta é imutável.")
+            if previous and previous.status == FindingResponseStatus.SENT:
+                raise ValidationError("Respostas enviadas são imutáveis.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        raise ValidationError("O histórico de respostas não pode ser excluído.")
+
+
+class FindingDeadlineKind(models.TextChoices):
+    RESPONSE = "RESPONSE", "Prazo de resposta"
+    REMEDIATION = "REMEDIATION", "Prazo das providências"
+
+
+class DeadlineExtensionStatus(models.TextChoices):
+    REQUESTED = "REQUESTED", "Solicitada"
+    APPROVED = "APPROVED", "Aprovada"
+    REJECTED = "REJECTED", "Rejeitada"
+
+
+class FindingDeadlineExtension(TimeStampedUUIDModel):
+    finding = models.ForeignKey(
+        ComplianceFinding, on_delete=models.PROTECT, related_name="deadline_extensions"
+    )
+    kind = models.CharField(max_length=12, choices=FindingDeadlineKind.choices)
+    previous_due_date = models.DateField()
+    requested_due_date = models.DateField()
+    justification = models.TextField()
+    status = models.CharField(
+        max_length=12,
+        choices=DeadlineExtensionStatus.choices,
+        default=DeadlineExtensionStatus.REQUESTED,
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="requested_finding_deadline_extensions",
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="decided_finding_deadline_extensions",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["finding", "kind"],
+                condition=Q(status=DeadlineExtensionStatus.REQUESTED),
+                name="uniq_pending_finding_deadline_extension",
+            )
+        ]
+
+    def clean(self) -> None:
+        if self.requested_due_date and self.previous_due_date:
+            if self.requested_due_date <= self.previous_due_date:
+                raise ValidationError(
+                    {"requested_due_date": "O novo prazo deve ser posterior ao prazo vigente."}
+                )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).first()
+            immutable_fields = (
+                "finding_id",
+                "kind",
+                "previous_due_date",
+                "requested_due_date",
+                "justification",
+                "requested_by_id",
+            )
+            if previous and any(
+                getattr(previous, field) != getattr(self, field) for field in immutable_fields
+            ):
+                raise ValidationError("A solicitação original de prorrogação é imutável.")
+            if previous and previous.status != DeadlineExtensionStatus.REQUESTED:
+                raise ValidationError("Prorrogações decididas são imutáveis.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        raise ValidationError("O histórico de prorrogações não pode ser excluído.")
 
 
 class ReportFormat(models.TextChoices):
