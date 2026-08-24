@@ -15,7 +15,14 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
 
-from core.models import BackgroundJob, Notification, NotificationSeverity, Role, RoleAssignment
+from core.models import (
+    BackgroundJob,
+    CapabilityCode,
+    Notification,
+    NotificationSeverity,
+    Role,
+    RoleAssignment,
+)
 from core.permissions import has_role
 from governance.models import (
     NormativeInstrument,
@@ -34,7 +41,7 @@ from governance.services.review_support import (
 )
 
 MAX_NORMATIVE_SIZE = 20 * 1024 * 1024
-NORMATIVE_REVIEW_ROLES = (Role.GOVERNANCE_MANAGER,)
+NORMATIVE_REVIEW_ROLES = (CapabilityCode.NORMATIVES_REVIEW,)
 
 _ACTIVE_PDF_KEYS = {
     "/AA",
@@ -138,7 +145,7 @@ def inspect_normative_pdf(upload) -> tuple[str, int, str, str]:
 
 def can_manage_normative(user, instrument: NormativeInstrument) -> bool:
     unit_id = "" if instrument.unit_id is None else str(instrument.unit_id)
-    return has_role(user, Role.ADMIN, Role.GOVERNANCE_MANAGER, unit_id=unit_id)
+    return has_role(user, CapabilityCode.NORMATIVES_MANAGE, unit_id=unit_id)
 
 
 def _ensure_manager(user, instrument: NormativeInstrument) -> None:
@@ -424,13 +431,16 @@ def revoke_revision(revision: NormativeRevision, actor, *, reason: str) -> Norma
 
 
 def _notification_recipients(instrument: NormativeInstrument):
-    assignments = RoleAssignment.objects.filter(role__in=[Role.ADMIN, Role.GOVERNANCE_MANAGER]).filter(
-        unit__isnull=True
+    assignments = RoleAssignment.objects.filter(
+        role__active=True,
+        role__capabilities__code=CapabilityCode.NORMATIVES_REVIEW,
+        unit__isnull=True,
     )
     if instrument.unit_id:
-        assignments = RoleAssignment.objects.filter(role__in=[Role.ADMIN, Role.GOVERNANCE_MANAGER]).filter(
-            Q(unit__isnull=True) | Q(unit_id=instrument.unit_id)
-        )
+        assignments = RoleAssignment.objects.filter(
+            role__active=True,
+            role__capabilities__code=CapabilityCode.NORMATIVES_REVIEW,
+        ).filter(Q(unit__isnull=True) | Q(unit_id=instrument.unit_id))
     user_ids = set(assignments.values_list("user_id", flat=True))
     user_ids.add(instrument.owner_id)
     return instrument.owner.__class__.objects.filter(pk__in=user_ids, is_active=True)

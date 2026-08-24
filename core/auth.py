@@ -9,11 +9,20 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import BaseBackend
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 from ldap3 import ALL, AUTO_BIND_TLS_BEFORE_BIND, SUBTREE, Connection, Server, Tls
 from ldap3.core.exceptions import LDAPException
 from ldap3.utils.conv import escape_filter_chars
 
-from .models import AssignmentSource, OrganizationUnit, Role, RoleAssignment
+from .models import (
+    AccessRole,
+    AssignmentSource,
+    OrganizationUnit,
+    RoleAssignment,
+    UserIdentity,
+    UserIdentitySource,
+)
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -56,15 +65,27 @@ class LDAPBackend(BaseBackend):
             logger.exception("LDAP authentication failed for %s", username)
             return None
 
-        with transaction.atomic():
-            user, _ = User.objects.get_or_create(username=username.strip())
-            user.first_name = self._first(attributes, "givenName")[:150]
-            user.last_name = self._first(attributes, "sn")[:150]
-            user.email = self._first(attributes, "mail")[:254]
-            user.is_active = True
-            user.set_unusable_password()
-            user.save()
-            self._sync_roles(user, groups)
+        try:
+            with transaction.atomic():
+                user, created = self._resolve_directory_user(attributes, username=username.strip())
+                if not created and not user.is_active:
+                    return None
+                user.first_name = self._first(attributes, "givenName")[:150]
+                user.last_name = self._first(attributes, "sn")[:150]
+                user.email = self._first(attributes, "mail")[:254]
+                user.set_unusable_password()
+                user.save()
+                UserIdentity.objects.update_or_create(
+                    user=user,
+                    defaults={
+                        "source": UserIdentitySource.LDAP,
+                        "last_directory_sync_at": timezone.now(),
+                    },
+                )
+                self._sync_roles(user, groups)
+        except ImproperlyConfigured:
+            logger.exception("LDAP identity could not be resolved for %s", username)
+            return None
         return user
 
     def _groups(self, connection: Connection, user_dn: str) -> list[str]:
@@ -87,8 +108,48 @@ class LDAPBackend(BaseBackend):
         return str(value or "")
 
     @staticmethod
+    @transaction.atomic
+    def _resolve_directory_user(attributes: dict[str, Any], username: str | None = None):
+        create_candidates = []
+        lookup_values = []
+        normalized = set()
+
+        def remember(value: str, *, for_create: bool = False) -> None:
+            value = value.strip()
+            folded = value.casefold()
+            if not value or folded in normalized:
+                return
+            lookup_values.append(value)
+            normalized.add(folded)
+            if for_create:
+                create_candidates.append(value)
+
+        for attribute in ("sAMAccountName", "uid"):
+            remember(LDAPBackend._first(attributes, attribute), for_create=True)
+        remember(username or "")
+        remember(LDAPBackend._first(attributes, "mail"))
+        if not create_candidates:
+            raise ImproperlyConfigured(
+                "A entrada LDAP autenticada não informa uid nem sAMAccountName."
+            )
+
+        identity_query = Q()
+        for candidate in lookup_values:
+            identity_query |= Q(username__iexact=candidate)
+        matches = list(
+            User.objects.select_for_update().filter(identity_query).order_by("pk")[:2]
+        )
+        if len(matches) > 1:
+            raise ImproperlyConfigured(
+                "Mais de uma conta local corresponde à mesma identidade LDAP."
+            )
+        if matches:
+            return matches[0], False
+        return User.objects.get_or_create(username=create_candidates[0])
+
+    @staticmethod
     def _sync_roles(user: User, groups: list[str]) -> None:
-        RoleAssignment.objects.filter(user=user, source=AssignmentSource.LDAP).delete()
+        desired_assignments = []
         for group in groups:
             mapping = settings.LDAP_GROUP_ROLE_MAP.get(group)
             if not mapping:
@@ -105,9 +166,11 @@ class LDAPBackend(BaseBackend):
                     raise ImproperlyConfigured(
                         f"Mapeamento LDAP inválido para o grupo {group!r}: informe um papel ou objeto."
                     )
-                if role not in Role.values:
+                access_role = AccessRole.objects.filter(pk=role, active=True).first()
+                if access_role is None:
                     raise ImproperlyConfigured(
-                        f"Mapeamento LDAP inválido para o grupo {group!r}: papel {role!r} desconhecido."
+                        f"Mapeamento LDAP inválido para o grupo {group!r}: "
+                        f"papel {role!r} inexistente ou inativo."
                     )
                 unit = None
                 if unit_code:
@@ -117,9 +180,16 @@ class LDAPBackend(BaseBackend):
                             f"Mapeamento LDAP inválido para o grupo {group!r}: "
                             f"unidade {unit_code!r} inexistente."
                         )
+                desired_assignments.append((access_role.pk, unit))
+        with transaction.atomic():
+            RoleAssignment.objects.filter(user=user, source=AssignmentSource.LDAP).delete()
+            for role_code, unit in desired_assignments:
                 RoleAssignment.objects.get_or_create(
-                    user=user, role=role, unit=unit, defaults={"source": AssignmentSource.LDAP}
+                    user=user,
+                    role_id=role_code,
+                    unit=unit,
+                    defaults={"source": AssignmentSource.LDAP},
                 )
 
     def get_user(self, user_id: int):
-        return User.objects.filter(pk=user_id).first()
+        return User.objects.filter(pk=user_id, is_active=True).first()

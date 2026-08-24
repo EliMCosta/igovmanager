@@ -4,7 +4,7 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">Portfólio</span><h1>Processos</h1><p>Catálogo governado de processos de tecnologia da informação.</p></div>
-  {% if 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:process-create' %}">Novo processo</a>{% endif %}
+  {% if 'portfolio.processes.manage' in capabilities %}<a class="btn btn-primary" href="{% url 'management:process-create' %}">Novo processo</a>{% endif %}
 </div>
 <form class="search-bar mb-4" method="get">
   <label class="visually-hidden" for="process-search">Pesquisar processos</label>

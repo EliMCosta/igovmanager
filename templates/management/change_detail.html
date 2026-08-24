@@ -98,7 +98,7 @@
 
 {% if change.decision_at %}<section class="panel mb-4"><h2>Decisão registrada</h2><p class="preline">{{ change.decision_notes }}</p><small>{{ change.decision_by.get_full_name|default:change.decision_by.username }} · {{ change.decision_at|date:"d/m/Y H:i" }}</small></section>{% endif %}
 
-{% if change.status == 'APPROVED' and 'GOVERNANCE_MANAGER' in current_roles or change.status == 'APPROVED' and 'SERVICE_ARCHITECT' in current_roles or change.status == 'APPROVED' and 'ADMIN' in current_roles or change.status == 'APPROVED' and request.user.is_superuser %}
+{% if change.status == 'APPROVED' and 'governance.changes.manage' in capabilities %}
   <section class="panel">
     <h2>Resultado da implementação</h2>
     <form method="post">{% csrf_token %}<label class="form-label" for="implementation-notes">Resultado e revisão pós-implementação</label><textarea class="form-control mb-3" id="implementation-notes" name="notes" rows="3" required></textarea><div class="d-flex gap-2"><button class="btn btn-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}" data-confirm="Confirma a conclusão da mudança?">Concluída</button><button class="btn btn-outline-danger" formaction="{% url 'management:change-close' change.pk 'failed' %}" data-confirm="Confirma o registro de falha da mudança?">Falhou</button></div></form>

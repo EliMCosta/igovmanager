@@ -1,7 +1,9 @@
 from rest_framework.routers import DefaultRouter
 
 from governance.api import (
+    AccessRoleViewSet,
     AssignmentViewSet,
+    CapabilityViewSet,
     ChangeAssessmentViewSet,
     ContinuityExerciseViewSet,
     ContinuityPlanViewSet,
@@ -54,10 +56,12 @@ router.register("governanca/mudancas", ChangeAssessmentViewSet)
 router.register("governanca/continuidade/planos", ContinuityPlanViewSet)
 router.register("governanca/continuidade/exercicios", ContinuityExerciseViewSet)
 router.register("governanca/avaliacoes-fornecedores", SupplierEvaluationViewSet)
-router.register("cadastros/unidades", OrganizationUnitViewSet)
-router.register("cadastros/responsaveis", ResponsibleViewSet, basename="responsible")
-router.register("cadastros/papeis", RoleAssignmentViewSet)
-router.register("cadastros/valores", ReferenceValueViewSet)
+router.register("configuracoes/capacidades", CapabilityViewSet)
+router.register("configuracoes/papeis", AccessRoleViewSet)
+router.register("configuracoes/atribuicoes", RoleAssignmentViewSet)
+router.register("configuracoes/usuarios", ResponsibleViewSet, basename="responsible")
+router.register("configuracoes/unidades", OrganizationUnitViewSet)
+router.register("configuracoes/listas", ReferenceValueViewSet)
 router.register("topologia/nos", TopologyNodeViewSet)
 router.register("topologia/relacoes", TopologyEdgeViewSet)
 router.register("publicacoes", PublicationViewSet)

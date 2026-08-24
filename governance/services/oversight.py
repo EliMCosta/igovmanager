@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from core.models import NotificationSeverity, Role
+from core.models import CapabilityCode, NotificationSeverity, Role
 from core.permissions import has_role, scope_queryset
 from governance.models import (
     AcceptanceRecommendation,
@@ -31,22 +31,15 @@ from governance.services.review_support import (
 )
 from governance.services.topology import impacted_business_services, impacted_it_processes
 
-INDICATOR_REVIEW_ROLES = (
-    Role.GOVERNANCE_MANAGER,
-    Role.SERVICE_ARCHITECT,
-    Role.CONTRACT_MANAGER,
-    Role.CONTRACT_INSPECTOR,
-)
-CONTRACT_REVIEW_ROLES = (
-    Role.GOVERNANCE_MANAGER,
-    Role.CONTRACT_MANAGER,
-    Role.CONTRACT_INSPECTOR,
-)
-CONTINUITY_WRITE_ROLES = (Role.GOVERNANCE_MANAGER, Role.SERVICE_ARCHITECT)
-CONTINUITY_REVIEW_ROLES = (Role.GOVERNANCE_MANAGER,)
-SUPPLIER_REVIEW_ROLES = (Role.GOVERNANCE_MANAGER, Role.CONTRACT_MANAGER)
-CHANGE_WRITE_ROLES = (Role.GOVERNANCE_MANAGER, Role.SERVICE_ARCHITECT)
-CHANGE_REVIEW_ROLES = (Role.GOVERNANCE_MANAGER,)
+INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
+INDICATOR_REVIEW_ROLES = (CapabilityCode.INDICATORS_REVIEW,)
+CONTRACT_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT,)
+CONTRACT_REVIEW_ROLES = (CapabilityCode.CONTRACTS_INSPECT_REVIEW,)
+CONTINUITY_WRITE_ROLES = (CapabilityCode.CONTINUITY_MANAGE,)
+CONTINUITY_REVIEW_ROLES = (CapabilityCode.CONTINUITY_REVIEW,)
+SUPPLIER_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
+CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
+CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
 
 CRITICALITY_SCORE = {
     Criticality.LOW: 1,
@@ -112,7 +105,7 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
     change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
     if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
         raise ValidationError("Somente uma mudança editável pode ser avaliada.")
-    if not has_role(actor, Role.ADMIN, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id)):
+    if not has_role(actor, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id)):
         raise ValidationError("O usuário não pode avaliar mudanças neste escopo.")
     validate_reviewer(
         reviewer,
@@ -358,7 +351,7 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
         raise ValidationError("Somente uma medição editável pode ser submetida.")
     if measurement.measured_by_id != actor.pk:
         raise ValidationError("Somente quem registrou a medição pode submetê-la.")
-    if not has_role(actor, Role.ADMIN, *INDICATOR_REVIEW_ROLES, unit_id=str(measurement.indicator.unit_id)):
+    if not has_role(actor, *INDICATOR_WRITE_ROLES, unit_id=str(measurement.indicator.unit_id)):
         raise ValidationError("O usuário não pode submeter medições neste escopo.")
     validate_reviewer(
         reviewer,
@@ -503,6 +496,8 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
         raise ValidationError("Somente uma fiscalização editável pode ser submetida.")
     if review.prepared_by_id != actor.pk:
         raise ValidationError("Somente quem preparou a fiscalização pode submetê-la.")
+    if not has_role(actor, *CONTRACT_WRITE_ROLES, unit_id=str(review.contract.unit_id)):
+        raise ValidationError("O usuário não pode submeter fiscalizações neste escopo.")
     validate_reviewer(
         reviewer,
         roles=CONTRACT_REVIEW_ROLES,
@@ -686,7 +681,7 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
         ContinuityPlanStatus.REVIEW_REQUIRED,
     }:
         raise ValidationError("Somente um plano editável pode ser submetido.")
-    if not has_role(actor, Role.ADMIN, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id)):
+    if not has_role(actor, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id)):
         raise ValidationError("O usuário não pode submeter planos neste escopo.")
     validate_reviewer(
         reviewer,
@@ -974,7 +969,6 @@ def complete_continuity_exercise(
         raise ValidationError("Somente um exercício planejado pode ser concluído.")
     if not has_role(
         actor,
-        Role.ADMIN,
         *CONTINUITY_WRITE_ROLES,
         unit_id=str(exercise.plan.unit_id),
     ):
@@ -1027,7 +1021,6 @@ def cancel_continuity_exercise(
         raise ValidationError("Somente um exercício planejado pode ser cancelado.")
     if not has_role(
         actor,
-        Role.ADMIN,
         *CONTINUITY_WRITE_ROLES,
         unit_id=str(exercise.plan.unit_id),
     ):
@@ -1068,7 +1061,6 @@ def retire_continuity_plan(
         raise ValidationError("O plano já está retirado.")
     if not has_role(
         actor,
-        Role.ADMIN,
         *CONTINUITY_WRITE_ROLES,
         unit_id=str(plan.unit_id),
     ):
@@ -1117,7 +1109,6 @@ def complete_supplier_action(
         raise ValidationError("O plano de ação já foi concluído.")
     if not has_role(
         actor,
-        Role.ADMIN,
         *SUPPLIER_REVIEW_ROLES,
         unit_id=str(evaluation.unit_id),
     ) and evaluation.evaluator_id != actor.pk:

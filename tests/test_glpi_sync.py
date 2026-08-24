@@ -5,7 +5,14 @@ from unittest.mock import Mock, patch
 import pytest
 from django.urls import reverse
 
-from core.models import BackgroundJob, Role
+from core.models import (
+    AccessRole,
+    BackgroundJob,
+    Capability,
+    CapabilityCode,
+    Role,
+    RoleAssignment,
+)
 from governance.models import Contract, RelationKind, Supplier, TopologyEdge, TopologyNode
 from integrations.models import (
     ExternalEntityType,
@@ -211,6 +218,33 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
         job_type="glpi.reconcile_mapping",
         payload={"mapping_id": str(mapping.pk), "choice": "external"},
     ).exists()
+
+
+@pytest.mark.django_db
+def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_factory):
+    glpi_connection.access_token = "live-access-token"
+    glpi_connection.refresh_token = "live-refresh-token"
+    glpi_connection.save(update_fields=["access_token", "refresh_token", "updated_at"])
+    role = AccessRole.objects.create(
+        code="INTEGRATION_VIEWER",
+        name="Leitor de integrações",
+        description="Consulta integrações sem alterar configurações.",
+    )
+    role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.SETTINGS_INTEGRATIONS_VIEW)
+    )
+    user = user_factory(role=None)
+    RoleAssignment.objects.create(user=user, role=role, unit=None)
+    client.force_login(user)
+
+    response = client.get("/api/v1/integracoes/conexoes/")
+
+    assert response.status_code == 200
+    connection_payload = response.json()["results"][0]
+    assert "access_token" not in connection_payload
+    assert "refresh_token" not in connection_payload
+    assert "app_token" not in connection_payload
+    assert "user_token" not in connection_payload
 
 
 @pytest.mark.django_db

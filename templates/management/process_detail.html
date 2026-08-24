@@ -5,8 +5,8 @@
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ process.code }} · {{ process.category.label }}</span><h1>{{ process.name }}</h1><p>{{ process.unit }}</p></div>
   <div class="d-flex gap-2 flex-wrap">
-    {% if 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-outline-primary" href="{% url 'management:process-edit' process.pk %}">Editar</a>{% endif %}
-    {% if 'EDITOR' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<form method="post" action="{% url 'management:publication-prepare' 'PROCESS' process.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endif %}
+    {% if 'portfolio.processes.manage' in capabilities %}<a class="btn btn-outline-primary" href="{% url 'management:process-edit' process.pk %}">Editar</a>{% endif %}
+    {% if 'publication.content.prepare' in capabilities %}<form method="post" action="{% url 'management:publication-prepare' 'PROCESS' process.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endif %}
   </div>
 </div>
 <section class="panel mb-4">

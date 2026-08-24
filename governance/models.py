@@ -17,7 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
-from core.models import OrganizationUnit, Role, RoleAssignment, TimeStampedUUIDModel
+from core.models import CapabilityCode, OrganizationUnit, RoleAssignment, TimeStampedUUIDModel
 
 
 def default_alert_days() -> list[int]:
@@ -736,7 +736,9 @@ class GovernanceBody(TimeStampedUUIDModel):
             scope = models.Q(unit__isnull=True)
             if self.unit_id:
                 scope |= models.Q(unit_id=self.unit_id)
-            if not RoleAssignment.objects.filter(scope, user=self.chair).exists():
+            if not RoleAssignment.objects.filter(
+                scope, user=self.chair, role__active=True
+            ).exists():
                 raise ValidationError({"chair": "A presidência deve atuar no escopo da instância."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -981,7 +983,9 @@ class NormativeInstrument(TimeStampedUUIDModel):
                 scope = models.Q(unit__isnull=True)
                 if self.unit_id:
                     scope |= models.Q(unit_id=self.unit_id)
-                if not RoleAssignment.objects.filter(scope, user=self.owner).exists():
+                if not RoleAssignment.objects.filter(
+                    scope, user=self.owner, role__active=True
+                ).exists():
                     raise ValidationError({"owner": "O responsável deve atuar no escopo do normativo."})
         if self.current_revision_id and self.current_revision.instrument_id != self.pk:
             raise ValidationError({"current_revision": "A revisão atual deve pertencer ao normativo."})
@@ -2234,7 +2238,8 @@ class SupplierEvaluation(TimeStampedUUIDModel):
             if not self.evaluator.is_superuser and not RoleAssignment.objects.filter(
                 assignment_scope,
                 user_id=self.evaluator_id,
-                role__in=(Role.ADMIN, Role.GOVERNANCE_MANAGER, Role.CONTRACT_MANAGER),
+                role__active=True,
+                role__capabilities__code=CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
             ).exists():
                 raise ValidationError(
                     {"evaluator": "O avaliador não possui papel de gestão no escopo desta unidade."}

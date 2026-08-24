@@ -11,7 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from compliance.models import SCFCatalogImport
-from core.models import Role
+from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
 from governance.forms import ImportUploadForm
 from governance.models import Contract, ExportFormat, ExportRequest, ImportBatch, ImportRowStatus
 from governance.services.exports import generate_export
@@ -146,6 +146,34 @@ def test_contract_import_api_accepts_csv_and_rejects_xlsx(client, user_factory, 
     assert rejected.json()["detail"] == "Envie o campo file com um arquivo CSV."
     assert accepted.status_code == 202
     assert accepted.json()["batch"]["original_name"] == filename
+
+
+@pytest.mark.django_db
+def test_contract_import_manager_can_read_batches_without_separate_view_capability(
+    client, user_factory
+):
+    role = AccessRole.objects.create(
+        code="CONTRACT_IMPORT_OPERATOR",
+        name="Operador de importações contratuais",
+    )
+    role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.CONTRACT_IMPORT_MANAGE)
+    )
+    user = user_factory(role=None)
+    RoleAssignment.objects.create(user=user, role=role, unit=None)
+    batch = ImportBatch.objects.create(
+        original_name="contratos-operador.csv",
+        source_hash="3" * 64,
+        source_content=b"contract upload",
+        uploaded_by=user,
+        summary={"rows": 1},
+    )
+    client.force_login(user)
+
+    assert client.get(reverse("management:import-list")).status_code == 200
+    assert client.get(reverse("management:import-detail", args=[batch.pk])).status_code == 200
+    assert client.get("/api/v1/importacoes/").status_code == 200
+    assert client.get(f"/api/v1/importacoes/{batch.pk}/").status_code == 200
 
 
 @pytest.mark.django_db

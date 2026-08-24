@@ -4,8 +4,8 @@
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }}</p></div>
   <div class="d-flex gap-2">
-    {% if 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}">Editar</a>{% endif %}
-    {% if 'EDITOR' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endif %}
+    {% if 'portfolio.services.manage' in capabilities %}<a class="btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}">Editar</a>{% endif %}
+    {% if 'publication.content.prepare' in capabilities %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endif %}
   </div>
 </div>
 <div class="panel">

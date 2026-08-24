@@ -16,6 +16,7 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
         ("compliance", "0001_initial"),
     ]
     latest_targets = [
+        ("core", "0007_access_roles_and_capabilities"),
         ("governance", "0012_alter_publication_resource_type_and_more"),
         (
             "compliance",
@@ -284,7 +285,10 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
 @pytest.mark.django_db(transaction=True)
 def test_existing_external_reports_are_linked_to_a_migrated_audit_engagement():
     old_targets = [("compliance", "0006_findingdeadlineextension")]
-    latest_targets = [("compliance", "0009_compliancefinding_remediation_summary")]
+    latest_targets = [
+        ("core", "0007_access_roles_and_capabilities"),
+        ("compliance", "0009_compliancefinding_remediation_summary"),
+    ]
     executor = MigrationExecutor(connection)
     executor.migrate(old_targets)
     old_apps = executor.loader.project_state(old_targets).apps
@@ -329,7 +333,10 @@ def test_pending_external_response_is_released_from_legacy_auditor():
         ("compliance", "0007_externalauditdiligence_and_more"),
         ("core", "0005_alter_roleassignment_role"),
     ]
-    latest_targets = [("compliance", "0009_compliancefinding_remediation_summary")]
+    latest_targets = [
+        ("core", "0007_access_roles_and_capabilities"),
+        ("compliance", "0009_compliancefinding_remediation_summary"),
+    ]
     executor = MigrationExecutor(connection)
     executor.migrate(old_targets)
     old_apps = executor.loader.project_state(old_targets).apps
@@ -397,6 +404,7 @@ def test_explicit_review_migration_returns_unassigned_decisions_and_preserves_te
         ("compliance", "0009_compliancefinding_remediation_summary"),
     ]
     latest_targets = [
+        ("core", "0007_access_roles_and_capabilities"),
         ("governance", "0014_complete_business_cycles"),
         ("compliance", "0010_program_campaign_closure"),
     ]

@@ -6,7 +6,13 @@ from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from core.models import OrganizationUnit, RoleAssignment
+from core.models import (
+    AUDITOR_INCOMPATIBLE_CAPABILITIES,
+    AccessRole,
+    Capability,
+    OrganizationUnit,
+    RoleAssignment,
+)
 from core.permissions import scope_queryset
 from governance.models import (
     ChangeAssessment,
@@ -304,12 +310,26 @@ class OrganizationUnitSerializer(ValidatedModelSerializer):
 
 class ResponsibleSerializer(serializers.ModelSerializer):
     display_name = serializers.SerializerMethodField()
+    identity_source = serializers.CharField(source="identity_metadata.source", read_only=True)
+    identity_last_synced_at = serializers.DateTimeField(
+        source="identity_metadata.last_directory_sync_at", read_only=True
+    )
 
     class Meta:
         from django.contrib.auth import get_user_model
 
         model = get_user_model()
-        fields = ["id", "username", "first_name", "last_name", "email", "is_active", "display_name"]
+        fields = [
+            "id",
+            "username",
+            "first_name",
+            "last_name",
+            "email",
+            "is_active",
+            "display_name",
+            "identity_source",
+            "identity_last_synced_at",
+        ]
         read_only_fields = ["id", "display_name"]
 
     def get_display_name(self, obj) -> str:
@@ -322,6 +342,13 @@ class ResponsibleSerializer(serializers.ModelSerializer):
         return user
 
     def update(self, instance, validated_data):
+        identity = getattr(instance, "identity_metadata", None)
+        if identity and identity.source == "LDAP":
+            synchronized = {"username", "first_name", "last_name", "email"}
+            if synchronized & set(validated_data):
+                raise serializers.ValidationError(
+                    "Campos de identidade sincronizados pelo LDAP são somente leitura."
+                )
         for key, value in validated_data.items():
             setattr(instance, key, value)
         instance.save()
@@ -329,10 +356,91 @@ class ResponsibleSerializer(serializers.ModelSerializer):
 
 
 class RoleAssignmentSerializer(ValidatedModelSerializer):
+    role = serializers.SlugRelatedField(
+        slug_field="code", queryset=AccessRole.objects.filter(active=True)
+    )
     class Meta:
         model = RoleAssignment
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at", "source"]
+
+
+class CapabilitySerializer(serializers.ModelSerializer):
+    category_label = serializers.CharField(source="get_category_display", read_only=True)
+
+    class Meta:
+        model = Capability
+        fields = ["code", "name", "description", "category", "category_label"]
+        read_only_fields = fields
+
+
+class AccessRoleSerializer(ValidatedModelSerializer):
+    capabilities = serializers.SlugRelatedField(
+        many=True,
+        slug_field="code",
+        queryset=Capability.objects.all(),
+        required=False,
+    )
+    assignment_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = AccessRole
+        fields = [
+            "code",
+            "name",
+            "description",
+            "active",
+            "protected",
+            "capabilities",
+            "assignment_count",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["protected", "assignment_count", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        if "code" in attrs:
+            code = attrs["code"].strip().upper()
+            if not code.replace("_", "").isalnum():
+                raise serializers.ValidationError(
+                    {"code": "Use somente letras, números e sublinhado."}
+                )
+            existing = AccessRole.objects.filter(code__iexact=code)
+            if self.instance is not None:
+                existing = existing.exclude(pk=self.instance.pk)
+            if existing.exists():
+                raise serializers.ValidationError(
+                    {"code": "Já existe um papel com este código."}
+                )
+            attrs["code"] = code
+        if self.instance:
+            if self.instance.protected and attrs:
+                raise serializers.ValidationError("Papéis padrão protegidos não podem ser alterados.")
+            supplied_code = self.initial_data.get("code")
+            if supplied_code is not None and str(supplied_code).strip().upper() != self.instance.code:
+                raise serializers.ValidationError({"code": "O código do papel é imutável."})
+            effective_active = attrs.get("active", self.instance.active)
+            capabilities = attrs.get("capabilities")
+            if capabilities is None:
+                capabilities = self.instance.capabilities.all()
+            if (
+                effective_active
+                and self.instance.has_assigned_auditors()
+                and any(
+                    capability.code in AUDITOR_INCOMPATIBLE_CAPABILITIES
+                    for capability in capabilities
+                )
+            ):
+                field = "capabilities" if "capabilities" in attrs else "active"
+                raise serializers.ValidationError(
+                    {
+                        field: (
+                            "Papéis de gestão de conformidade não podem ser atribuídos "
+                            "a um Auditor."
+                        )
+                    }
+                )
+        return super().validate(attrs)
 
 
 class ReferenceValueSerializer(ValidatedModelSerializer):
@@ -374,6 +482,7 @@ class GovernanceBodySerializer(ValidatedModelSerializer):
         scope = Q(role_assignments__unit__isnull=True)
         if unit:
             scope |= Q(role_assignments__unit=unit)
+        scope &= Q(role_assignments__role__active=True)
         invalid = [
             person
             for person in people
@@ -406,6 +515,7 @@ class NormativeInstrumentSerializer(ValidatedModelSerializer):
         scope = Q(role_assignments__unit__isnull=True)
         if unit:
             scope |= Q(role_assignments__unit=unit)
+        scope &= Q(role_assignments__role__active=True)
         if (
             owner
             and not owner.is_superuser

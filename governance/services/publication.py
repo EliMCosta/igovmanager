@@ -12,8 +12,8 @@ from django.db.models import Max, Q
 from django.utils import timezone
 from django.utils.text import slugify
 
-from core.models import NotificationSeverity, Role, RoleAssignment
-from core.permissions import has_role, permitted_unit_ids
+from core.models import CapabilityCode, NotificationSeverity, Role
+from core.permissions import globally_scoped, has_role, permitted_unit_ids
 from governance.models import (
     Contract,
     InstitutionalPage,
@@ -39,7 +39,7 @@ from governance.services.review_support import (
 )
 from governance.services.topology import process_services
 
-PUBLICATION_REVIEW_ROLES = (Role.PUBLISHER,)
+PUBLICATION_REVIEW_ROLES = (CapabilityCode.PUBLICATIONS_REVIEW,)
 
 _PUBLICATION_UNIT_MODELS = {
     PublicationResource.SERVICE: Service,
@@ -85,7 +85,7 @@ def publication_unit_id(publication: Publication) -> str:
 
 def scoped_publications(user):
     queryset = Publication.objects.all()
-    if user.is_superuser or RoleAssignment.objects.filter(user=user, unit=None).exists():
+    if globally_scoped(user):
         return queryset
     unit_ids = permitted_unit_ids(user)
     service_ids = Service.objects.filter(unit_id__in=unit_ids).values("id")
@@ -283,7 +283,11 @@ def prepare_draft(
     | PerformanceIndicator,
     editor,
 ) -> Publication:
-    if not has_role(editor, Role.EDITOR, Role.ADMIN, unit_id=str(getattr(resource, "unit_id", "") or "")):
+    if not has_role(
+        editor,
+        CapabilityCode.PUBLICATIONS_PREPARE,
+        unit_id=str(getattr(resource, "unit_id", "") or ""),
+    ):
         raise PermissionDenied("Você não possui papel de editor neste escopo.")
     resource_type, slug, payload = resource_payload(resource)
     publication, created = Publication.objects.select_for_update().get_or_create(
@@ -320,7 +324,7 @@ def prepare_draft(
 @transaction.atomic
 def submit_for_review(publication: Publication, editor, reviewer) -> Publication:
     publication = Publication.objects.select_for_update().get(pk=publication.pk)
-    if not has_role(editor, Role.EDITOR, Role.ADMIN, unit_id=publication_unit_id(publication)):
+    if not has_role(editor, CapabilityCode.PUBLICATIONS_PREPARE, unit_id=publication_unit_id(publication)):
         raise PermissionDenied("Você não possui papel de editor neste escopo.")
     if publication.updated_by_id != editor.pk and not has_role(editor, Role.ADMIN):
         raise PermissionDenied("Somente o editor atual pode enviar este rascunho para revisão.")
@@ -494,8 +498,7 @@ def withdraw(publication: Publication, publisher, *, reason: str) -> Publication
     publication = Publication.objects.select_for_update().get(pk=publication.pk)
     if not has_role(
         publisher,
-        Role.PUBLISHER,
-        Role.ADMIN,
+        CapabilityCode.PUBLICATIONS_REVIEW,
         unit_id=publication_unit_id(publication),
     ):
         raise PermissionDenied("Você não possui papel de publicador.")

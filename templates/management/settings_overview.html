@@ -1,0 +1,14 @@
+{% extends "management/base.html" %}
+{% block title %}Configurações{% endblock %}
+{% block content %}
+<div class="content-heading"><div><span class="eyebrow text-primary">Administração</span><h1>Configurações</h1><p>Identidades, responsabilidades, estrutura organizacional, integrações e listas da aplicação.</p></div></div>
+<div class="row g-4">
+  {% if can_administer_access %}
+    <div class="col-md-6 col-xl-4"><a class="panel h-100 d-block text-decoration-none" href="{% url 'management:user-list' %}"><h2>Usuários</h2><p class="display-6 mb-2">{{ user_count }}</p><span>Identidades e atribuições locais ou LDAP</span></a></div>
+    <div class="col-md-6 col-xl-4"><a class="panel h-100 d-block text-decoration-none" href="{% url 'management:access-role-list' %}"><h2>Papéis e permissões</h2><p class="display-6 mb-2">{{ role_count }}</p><span>Papéis ativos e capacidades de negócio</span></a></div>
+  {% endif %}
+  {% if 'settings.units.manage' in global_capabilities %}<div class="col-md-6 col-xl-4"><a class="panel h-100 d-block text-decoration-none" href="{% url 'management:unit-list' %}"><h2>Unidades organizacionais</h2><p class="display-6 mb-2">{{ unit_count }}</p><span>Unidades ativas na estrutura</span></a></div>{% endif %}
+  {% if 'settings.integrations.view' in global_capabilities or 'settings.integrations.manage' in global_capabilities %}<div class="col-md-6 col-xl-4"><a class="panel h-100 d-block text-decoration-none" href="{% url 'management:integration-list' %}"><h2>Integrações</h2><p class="display-6 mb-2">{{ integration_count }}</p><span>Conexões habilitadas e sincronizações</span></a></div>{% endif %}
+  {% if 'settings.reference-data.manage' in global_capabilities %}<div class="col-md-6 col-xl-4"><a class="panel h-100 d-block text-decoration-none" href="{% url 'management:reference-value-list' %}"><h2>Listas auxiliares</h2><p class="display-6 mb-2">{{ reference_count }}</p><span>Valores ativos usados nos formulários</span></a></div>{% endif %}
+</div>
+{% endblock %}

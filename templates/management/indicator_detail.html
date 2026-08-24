@@ -9,7 +9,7 @@
     <p>{{ indicator.unit }} · {{ indicator.get_periodicity_display }}</p>
   </div>
   <div class="d-flex gap-2 flex-wrap">
-    {% if 'GOVERNANCE_MANAGER' in current_roles or 'SERVICE_ARCHITECT' in current_roles or 'CONTRACT_MANAGER' in current_roles or 'CONTRACT_INSPECTOR' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}
+    {% if 'governance.indicators.manage' in capabilities %}
       <a class="btn btn-outline-primary" href="{% url 'management:indicator-edit' indicator.pk %}">Editar indicador</a>
       <a class="btn btn-primary" href="{% url 'management:measurement-create' indicator.pk %}">Nova medição</a>
     {% endif %}

@@ -14,7 +14,7 @@
         <li><form method="post" action="{% url 'management:export-create' 'PDF' %}">{% csrf_token %}<button class="dropdown-item" type="submit">PDF completo</button></form></li>
       </ul>
     </div>
-    {% if 'CONTRACT_MANAGER' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:contract-create' %}">Novo contrato</a>{% endif %}
+    {% if 'contracts.records.manage' in capabilities %}<a class="btn btn-primary" href="{% url 'management:contract-create' %}">Novo contrato</a>{% endif %}
   </div>
 </div>
 <form class="search-bar mb-4" role="search">

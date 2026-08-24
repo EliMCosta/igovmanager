@@ -1,0 +1,17 @@
+{% extends "management/base.html" %}
+{% block title %}Usuários{% endblock %}
+{% block content %}
+<div class="content-heading"><div><span class="eyebrow text-primary">Configurações</span><h1>Usuários</h1><p>Identidades de referência e atribuições de acesso locais ou sincronizadas.</p></div><a class="btn btn-primary" href="{% url 'management:responsible-create' %}">Novo usuário</a></div>
+<section class="panel">
+  <form class="row g-2 mb-4" method="get">
+    <div class="col-lg-4"><label class="visually-hidden" for="user-q">Pesquisar</label><input class="form-control" id="user-q" name="q" value="{{ query }}" placeholder="Nome, identificador ou e-mail"></div>
+    <div class="col"><select class="form-select" name="state" aria-label="Estado"><option value="">Todos os estados</option><option value="active"{% if state_filter == 'active' %} selected{% endif %}>Ativos</option><option value="inactive"{% if state_filter == 'inactive' %} selected{% endif %}>Inativos</option></select></div>
+    <div class="col"><select class="form-select" name="source" aria-label="Origem"><option value="">Todas as origens</option>{% for value,label in identity_sources %}<option value="{{ value }}"{% if source_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col"><select class="form-select" name="role" aria-label="Papel"><option value="">Todos os papéis</option>{% for item in roles %}<option value="{{ item.code }}"{% if role_filter == item.code %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>
+    <div class="col"><select class="form-select" name="unit" aria-label="Unidade"><option value="">Todas as unidades</option><option value="global"{% if unit_filter == 'global' %} selected{% endif %}>Escopo global</option>{% for item in units %}<option value="{{ item.pk }}"{% if unit_filter == item.pk|stringformat:'s' %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select></div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Filtrar</button></div>
+  </form>
+  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Usuário</th><th>Origem</th><th>Papéis</th><th>Estado</th><th></th></tr></thead><tbody>{% for item in page %}<tr><td><strong>{{ item.get_full_name|default:item.username }}</strong><br><span class="text-muted">{{ item.username }} · {{ item.email|default:'sem e-mail' }}</span></td><td>{{ item.identity_metadata.get_source_display|default:'Referência local' }}</td><td>{% for assignment in item.role_assignments.all %}<span class="badge text-bg-light">{{ assignment.role.name }} · {{ assignment.unit.code|default:'Global' }}</span> {% empty %}—{% endfor %}</td><td>{{ item.is_active|yesno:'Ativo,Inativo' }}</td><td><a href="{% url 'management:user-detail' item.pk %}">Ver detalhe</a></td></tr>{% empty %}<tr><td colspan="5">Nenhum usuário corresponde aos filtros.</td></tr>{% endfor %}</tbody></table></div>
+  {% include "management/_pagination.html" with page=page %}
+</section>
+{% endblock %}

@@ -29,7 +29,7 @@ from compliance.permissions import (
     can_review_program,
 )
 from compliance.services.evidence import inspect_evidence_file
-from core.models import BackgroundJob, Notification, NotificationSeverity, Role
+from core.models import BackgroundJob, CapabilityCode, Notification, NotificationSeverity, Role
 
 
 def _notify(*, recipient, key: str, title: str, message: str, link: str) -> None:
@@ -60,7 +60,13 @@ def _reviewers(program):
         .objects.filter(is_active=True)
         .filter(
             Q(is_superuser=True)
-            | (Q(role_assignments__role__in=[Role.ADMIN, Role.COMPLIANCE_MANAGER]) & scope)
+            | (
+                Q(
+                    role_assignments__role__active=True,
+                    role_assignments__role__capabilities__code=CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
+                )
+                & scope
+            )
         )
         .exclude(role_assignments__role=Role.AUDITOR)
         .distinct()

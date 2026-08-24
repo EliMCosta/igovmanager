@@ -69,16 +69,280 @@ class Role(models.TextChoices):
     VIEWER = "VIEWER", "Leitor"
 
 
+class CapabilityCategory(models.TextChoices):
+    PORTFOLIO = "PORTFOLIO", "Portfólio e arquitetura"
+    CONTRACTS = "CONTRACTS", "Contratos e fornecedores"
+    GOVERNANCE = "GOVERNANCE", "Governança"
+    PUBLICATION = "PUBLICATION", "Publicação"
+    COMPLIANCE = "COMPLIANCE", "Conformidade"
+    OPERATION = "OPERATION", "Operação"
+    SETTINGS = "SETTINGS", "Configurações"
+
+
+class CapabilityCode(models.TextChoices):
+    SERVICES_MANAGE = "portfolio.services.manage", "Gerenciar serviços"
+    PROCESSES_MANAGE = "portfolio.processes.manage", "Gerenciar processos"
+    TOPOLOGY_MANAGE = "portfolio.topology.manage", "Gerenciar topologia"
+    SUPPLIERS_MANAGE = "contracts.suppliers.manage", "Gerenciar fornecedores"
+    CONTRACTS_MANAGE = "contracts.records.manage", "Gerenciar contratos"
+    CONTRACTS_INSPECT = "contracts.inspection.manage", "Fiscalizar contratos"
+    CONTRACTS_INSPECT_REVIEW = "contracts.inspection.review", "Revisar fiscalizações contratuais"
+    GOVERNANCE_MANAGE = "governance.strategy.manage", "Gerenciar estratégia e governança"
+    NORMATIVES_MANAGE = "governance.normatives.manage", "Gerenciar normativos"
+    NORMATIVES_REVIEW = "governance.normatives.review", "Revisar normativos"
+    INDICATORS_MANAGE = "governance.indicators.manage", "Gerenciar indicadores"
+    INDICATORS_REVIEW = "governance.indicators.review", "Revisar indicadores"
+    CHANGES_MANAGE = "governance.changes.manage", "Gerenciar mudanças"
+    CHANGES_REVIEW = "governance.changes.review", "Revisar mudanças"
+    CONTINUITY_MANAGE = "governance.continuity.manage", "Gerenciar continuidade"
+    CONTINUITY_REVIEW = "governance.continuity.review", "Revisar continuidade"
+    SUPPLIER_EVALUATIONS_MANAGE = (
+        "governance.supplier-evaluations.manage",
+        "Gerenciar avaliações de fornecedores",
+    )
+    SUPPLIER_EVALUATIONS_REVIEW = (
+        "governance.supplier-evaluations.review",
+        "Revisar avaliações de fornecedores",
+    )
+    PAGES_MANAGE = "publication.pages.manage", "Gerenciar páginas institucionais"
+    PUBLICATIONS_PREPARE = "publication.content.prepare", "Preparar publicações"
+    PUBLICATIONS_REVIEW = "publication.content.review", "Revisar e publicar conteúdo"
+    COMPLIANCE_VIEW = "compliance.access", "Acessar conformidade"
+    COMPLIANCE_PROGRAMS_MANAGE = "compliance.programs.manage", "Gerenciar programas e baselines"
+    COMPLIANCE_PROGRAMS_REVIEW = "compliance.programs.review", "Revisar programas e avaliações"
+    COMPLIANCE_EXTERNAL_AUDIT_MANAGE = (
+        "compliance.external-audits.manage",
+        "Gerenciar auditorias externas",
+    )
+    COMPLIANCE_FINDINGS_MANAGE = "compliance.findings.manage", "Coordenar achados e providências"
+    SCF_CATALOG_IMPORT = "compliance.catalog.import", "Importar catálogo SCF"
+    CONTRACT_IMPORT_VIEW = "operation.contract-imports.view", "Consultar importações contratuais"
+    CONTRACT_IMPORT_MANAGE = "operation.contract-imports.manage", "Executar importações contratuais"
+    JOBS_VIEW = "operation.jobs.view", "Consultar fila de processamento"
+    JOBS_RETRY = "operation.jobs.retry", "Repetir trabalhos com erro"
+    AUDIT_VIEW = "operation.audit.view", "Consultar trilha de auditoria"
+    SETTINGS_UNITS_MANAGE = "settings.units.manage", "Gerenciar unidades organizacionais"
+    SETTINGS_REFERENCE_DATA_MANAGE = (
+        "settings.reference-data.manage",
+        "Gerenciar listas auxiliares",
+    )
+    SETTINGS_INTEGRATIONS_VIEW = "settings.integrations.view", "Consultar integrações"
+    SETTINGS_INTEGRATIONS_MANAGE = "settings.integrations.manage", "Gerenciar integrações"
+
+
+AUDITOR_INCOMPATIBLE_CAPABILITIES = frozenset(
+    {
+        CapabilityCode.COMPLIANCE_VIEW,
+        CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+        CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
+        CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
+        CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+        CapabilityCode.SCF_CATALOG_IMPORT,
+    }
+)
+
+
+CAPABILITY_METADATA = {
+    CapabilityCode.SERVICES_MANAGE: (CapabilityCategory.PORTFOLIO, "Criar e alterar serviços."),
+    CapabilityCode.PROCESSES_MANAGE: (CapabilityCategory.PORTFOLIO, "Criar e alterar processos."),
+    CapabilityCode.TOPOLOGY_MANAGE: (CapabilityCategory.PORTFOLIO, "Alterar nós, escopos e relações."),
+    CapabilityCode.SUPPLIERS_MANAGE: (CapabilityCategory.CONTRACTS, "Criar e alterar fornecedores."),
+    CapabilityCode.CONTRACTS_MANAGE: (CapabilityCategory.CONTRACTS, "Criar e alterar contratos."),
+    CapabilityCode.CONTRACTS_INSPECT: (
+        CapabilityCategory.CONTRACTS,
+        "Registrar instrumentos, responsáveis, medições e fiscalização.",
+    ),
+    CapabilityCode.CONTRACTS_INSPECT_REVIEW: (
+        CapabilityCategory.CONTRACTS,
+        "Revisar e aprovar fiscalizações contratuais.",
+    ),
+    CapabilityCode.GOVERNANCE_MANAGE: (
+        CapabilityCategory.GOVERNANCE,
+        "Gerenciar objetivos, decisões, riscos e instâncias de governança.",
+    ),
+    CapabilityCode.NORMATIVES_MANAGE: (CapabilityCategory.GOVERNANCE, "Elaborar normativos e revisões."),
+    CapabilityCode.NORMATIVES_REVIEW: (CapabilityCategory.GOVERNANCE, "Revisar e aprovar normativos."),
+    CapabilityCode.INDICATORS_MANAGE: (CapabilityCategory.GOVERNANCE, "Criar indicadores e medições."),
+    CapabilityCode.INDICATORS_REVIEW: (CapabilityCategory.GOVERNANCE, "Revisar medições."),
+    CapabilityCode.CHANGES_MANAGE: (CapabilityCategory.GOVERNANCE, "Registrar e avaliar mudanças."),
+    CapabilityCode.CHANGES_REVIEW: (CapabilityCategory.GOVERNANCE, "Decidir avaliações de mudança."),
+    CapabilityCode.CONTINUITY_MANAGE: (CapabilityCategory.GOVERNANCE, "Elaborar planos e exercícios."),
+    CapabilityCode.CONTINUITY_REVIEW: (CapabilityCategory.GOVERNANCE, "Revisar planos de continuidade."),
+    CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE: (
+        CapabilityCategory.GOVERNANCE,
+        "Elaborar avaliações de fornecedores.",
+    ),
+    CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW: (
+        CapabilityCategory.GOVERNANCE,
+        "Revisar avaliações de fornecedores.",
+    ),
+    CapabilityCode.PAGES_MANAGE: (CapabilityCategory.PUBLICATION, "Gerenciar páginas institucionais."),
+    CapabilityCode.PUBLICATIONS_PREPARE: (CapabilityCategory.PUBLICATION, "Preparar conteúdo público."),
+    CapabilityCode.PUBLICATIONS_REVIEW: (CapabilityCategory.PUBLICATION, "Aprovar e retirar publicações."),
+    CapabilityCode.COMPLIANCE_VIEW: (CapabilityCategory.COMPLIANCE, "Consultar o módulo de conformidade."),
+    CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE: (
+        CapabilityCategory.COMPLIANCE,
+        "Configurar programas, baselines, campanhas e controles.",
+    ),
+    CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW: (
+        CapabilityCategory.COMPLIANCE,
+        "Executar a segunda linha e decidir revisões.",
+    ),
+    CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE: (
+        CapabilityCategory.COMPLIANCE,
+        "Registrar auditorias, diligências e relatórios externos.",
+    ),
+    CapabilityCode.COMPLIANCE_FINDINGS_MANAGE: (
+        CapabilityCategory.COMPLIANCE,
+        "Coordenar achados, respostas e prorrogações.",
+    ),
+    CapabilityCode.SCF_CATALOG_IMPORT: (CapabilityCategory.COMPLIANCE, "Importar versões do catálogo SCF."),
+    CapabilityCode.CONTRACT_IMPORT_VIEW: (CapabilityCategory.OPERATION, "Consultar lotes de contratos."),
+    CapabilityCode.CONTRACT_IMPORT_MANAGE: (CapabilityCategory.OPERATION, "Importar dados contratuais."),
+    CapabilityCode.JOBS_VIEW: (CapabilityCategory.OPERATION, "Consultar trabalhos e erros."),
+    CapabilityCode.JOBS_RETRY: (CapabilityCategory.OPERATION, "Reenfileirar trabalhos mortos."),
+    CapabilityCode.AUDIT_VIEW: (CapabilityCategory.OPERATION, "Consultar a trilha de auditoria."),
+    CapabilityCode.SETTINGS_UNITS_MANAGE: (CapabilityCategory.SETTINGS, "Manter a estrutura de unidades."),
+    CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE: (
+        CapabilityCategory.SETTINGS,
+        "Manter valores utilizados em campos de seleção.",
+    ),
+    CapabilityCode.SETTINGS_INTEGRATIONS_VIEW: (
+        CapabilityCategory.SETTINGS,
+        "Consultar conexões, sincronizações e conflitos.",
+    ),
+    CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE: (
+        CapabilityCategory.SETTINGS,
+        "Configurar e operar conexões externas.",
+    ),
+}
+
+
+class Capability(models.Model):
+    code = models.CharField(primary_key=True, max_length=80, choices=CapabilityCode.choices)
+    name = models.CharField(max_length=160)
+    description = models.TextField()
+    category = models.CharField(max_length=20, choices=CapabilityCategory.choices)
+
+    class Meta:
+        ordering = ["category", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise ValidationError("O catálogo de capacidades é imutável.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        raise ValidationError("O catálogo de capacidades é imutável.")
+
+
+class AccessRole(models.Model):
+    code = models.CharField(primary_key=True, max_length=32)
+    name = models.CharField(max_length=120)
+    description = models.TextField(blank=True)
+    active = models.BooleanField(default=True)
+    protected = models.BooleanField(default=False)
+    capabilities = models.ManyToManyField(Capability, blank=True, related_name="roles")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name", "code"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.code = self.code.strip().upper()
+        original_code = getattr(self, "_original_code", self.code)
+        if not self._state.adding and self.code != original_code:
+            raise ValidationError({"code": "O código do papel é imutável."})
+        if not self._state.adding and type(self).objects.filter(pk=original_code, protected=True).exists():
+            previous = type(self).objects.get(pk=original_code)
+            if (
+                self.code != previous.code
+                or self.name != previous.name
+                or self.description != previous.description
+                or self.active != previous.active
+                or not self.protected
+            ):
+                raise ValidationError("Papéis padrão protegidos não podem ser alterados.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+        self._original_code = self.code
+
+    def delete(self, *args: Any, **kwargs: Any):
+        if self.protected:
+            raise ValidationError("Papéis padrão protegidos não podem ser excluídos.")
+        raise ValidationError("Desative o papel para preservar o histórico.")
+
+    def clean(self) -> None:
+        if (
+            self.active
+            and not self._state.adding
+            and self.capabilities.filter(code__in=AUDITOR_INCOMPATIBLE_CAPABILITIES).exists()
+            and self.has_assigned_auditors()
+        ):
+            raise ValidationError(
+                "Papéis de gestão de conformidade não podem ser ativados para um Auditor."
+            )
+
+    def has_assigned_auditors(self) -> bool:
+        if self._state.adding:
+            return False
+        return self.assignments.filter(
+            user__role_assignments__role_id=Role.AUDITOR,
+            user__role_assignments__role__active=True,
+        ).exists()
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._original_code = instance.code
+        return instance
+
+
 class AssignmentSource(models.TextChoices):
     LOCAL = "LOCAL", "Local"
     LDAP = "LDAP", "LDAP"
+
+
+class RoleAssignmentManager(models.Manager):
+    @staticmethod
+    def _normalize_role(kwargs: dict[str, Any]) -> dict[str, Any]:
+        role = kwargs.get("role")
+        if isinstance(role, str):
+            kwargs = dict(kwargs)
+            kwargs["role_id"] = kwargs.pop("role")
+        return kwargs
+
+    def create(self, **kwargs):
+        return super().create(**self._normalize_role(kwargs))
+
+    def get_or_create(self, defaults=None, **kwargs):
+        return super().get_or_create(defaults=defaults, **self._normalize_role(kwargs))
+
+    def update_or_create(self, defaults=None, create_defaults=None, **kwargs):
+        return super().update_or_create(
+            defaults=defaults,
+            create_defaults=create_defaults,
+            **self._normalize_role(kwargs),
+        )
 
 
 class RoleAssignment(TimeStampedUUIDModel):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="role_assignments"
     )
-    role = models.CharField(max_length=32, choices=Role.choices)
+    role = models.ForeignKey(
+        AccessRole,
+        on_delete=models.PROTECT,
+        related_name="assignments",
+        db_column="role",
+    )
     unit = models.ForeignKey(
         OrganizationUnit,
         on_delete=models.CASCADE,
@@ -88,6 +352,8 @@ class RoleAssignment(TimeStampedUUIDModel):
         help_text="Vazio indica escopo global para o papel.",
     )
     source = models.CharField(max_length=12, choices=AssignmentSource.choices, default=AssignmentSource.LOCAL)
+
+    objects = RoleAssignmentManager()
 
     class Meta:
         constraints = [
@@ -106,34 +372,41 @@ class RoleAssignment(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         scope = self.unit.code if self.unit else "global"
-        return f"{self.user.username}: {self.role} ({scope})"
+        return f"{self.user.username}: {self.role_id} ({scope})"
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
         super().save(*args, **kwargs)
 
+    def get_role_display(self) -> str:
+        return self.role.name
+
     def clean(self) -> None:
         if not self.user_id:
             return
 
-        compliance_roles = {
-            Role.ADMIN,
-            Role.GOVERNANCE_MANAGER,
-            Role.COMPLIANCE_MANAGER,
-            Role.VIEWER,
-        }
         other_assignments = type(self).objects.filter(user_id=self.user_id).exclude(pk=self.pk)
-        if self.role == Role.AUDITOR and other_assignments.filter(
-            role__in=compliance_roles
+        role_id = self.role_id or ""
+        if role_id == Role.AUDITOR and other_assignments.filter(
+            role__active=True,
+            role__capabilities__code__in=AUDITOR_INCOMPATIBLE_CAPABILITIES,
         ).exists():
             raise ValidationError(
                 {"role": "O papel Auditor não pode coexistir com papéis de gestão de conformidade."}
             )
-        if self.role in compliance_roles and other_assignments.filter(role=Role.AUDITOR).exists():
+        selected_role_has_compliance = bool(
+            self.role_id
+            and AccessRole.objects.filter(
+                pk=self.role_id,
+                active=True,
+                capabilities__code__in=AUDITOR_INCOMPATIBLE_CAPABILITIES,
+            ).exists()
+        )
+        if selected_role_has_compliance and other_assignments.filter(role_id=Role.AUDITOR).exists():
             raise ValidationError(
                 {"role": "Papéis de gestão de conformidade não podem ser atribuídos a um Auditor."}
             )
-        if self.role != Role.AUDITOR:
+        if role_id != Role.AUDITOR:
             return
 
         from compliance.models import (
@@ -185,6 +458,28 @@ class RoleAssignment(TimeStampedUUIDModel):
             raise ValidationError(
                 {"role": "Reatribua as responsabilidades de conformidade antes de conceder o papel Auditor."}
             )
+
+
+class UserIdentitySource(models.TextChoices):
+    REFERENCE = "REFERENCE", "Referência local"
+    LDAP = "LDAP", "Diretório LDAP"
+
+
+class UserIdentity(TimeStampedUUIDModel):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="identity_metadata",
+    )
+    source = models.CharField(
+        max_length=12,
+        choices=UserIdentitySource.choices,
+        default=UserIdentitySource.REFERENCE,
+    )
+    last_directory_sync_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self) -> str:
+        return f"{self.user.username} ({self.get_source_display()})"
 
 
 class TotpCredential(TimeStampedUUIDModel):

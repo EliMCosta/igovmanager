@@ -33,7 +33,14 @@ from compliance.models import (
     TestExecution,
 )
 from compliance.permissions import can_manage_program, can_review_program
-from core.models import AuditEvent, BackgroundJob, Notification, NotificationSeverity, Role
+from core.models import (
+    AuditEvent,
+    BackgroundJob,
+    CapabilityCode,
+    Notification,
+    NotificationSeverity,
+    Role,
+)
 from core.permissions import has_role
 
 
@@ -68,7 +75,13 @@ def _program_reviewers(program):
         .objects.filter(is_active=True)
         .filter(
             Q(is_superuser=True)
-            | (Q(role_assignments__role__in=[Role.ADMIN, Role.COMPLIANCE_MANAGER]) & scope)
+            | (
+                Q(
+                    role_assignments__role__active=True,
+                    role_assignments__role__capabilities__code=CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
+                )
+                & scope
+            )
         )
         .exclude(role_assignments__role=Role.AUDITOR)
         .distinct()
@@ -420,7 +433,7 @@ def decide_exception(
         .select_related("requested_by", "program_control__baseline__program")
         .get(pk=exception.pk)
     )
-    if not has_role(actor, Role.ADMIN, Role.GOVERNANCE_MANAGER, unit_id=""):
+    if not has_role(actor, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
         raise ValidationError("Somente outro Gestor de governança global pode decidir a exceção.")
     if exception.status != ExceptionStatus.REQUESTED:
         raise ValidationError("A exceção já foi decidida.")

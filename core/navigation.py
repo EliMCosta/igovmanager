@@ -29,6 +29,7 @@ SECTIONS = {
     "management": "Gestão",
     "portfolio": "Portfólio",
     "operation": "Operação",
+    "settings": "Configurações",
 }
 
 AREAS = {
@@ -156,11 +157,25 @@ ITEMS = {
     "imports": NavigationItem("imports", "Importações", "management:import-list", "operation"),
     "exports": NavigationItem("exports", "Exportações", "management:export-list", "operation"),
     "jobs": NavigationItem("jobs", "Fila de erros", "management:job-list", "operation"),
-    "integrations": NavigationItem("integrations", "Integrações", "management:integration-list", "operation"),
-    "reference-data": NavigationItem(
-        "reference-data", "Cadastros auxiliares", "management:reference-data", "operation"
-    ),
     "audit": NavigationItem("audit", "Auditoria", "management:audit-list", "operation"),
+    "settings-overview": NavigationItem(
+        "settings-overview", "Visão geral", "management:settings-overview", "settings"
+    ),
+    "settings-users": NavigationItem(
+        "settings-users", "Usuários", "management:user-list", "settings"
+    ),
+    "settings-roles": NavigationItem(
+        "settings-roles", "Papéis e permissões", "management:access-role-list", "settings"
+    ),
+    "settings-units": NavigationItem(
+        "settings-units", "Unidades organizacionais", "management:unit-list", "settings"
+    ),
+    "integrations": NavigationItem(
+        "integrations", "Integrações", "management:integration-list", "settings"
+    ),
+    "reference-values": NavigationItem(
+        "reference-values", "Listas auxiliares", "management:reference-value-list", "settings"
+    ),
 }
 
 ROUTES: dict[tuple[str, str], RouteOwner] = {}
@@ -404,6 +419,24 @@ _route("management", "scf-import-confirm", "imports")
 _route("management", "job-list", "jobs")
 _route("management", "job-detail", "jobs", "Detalhe do trabalho")
 _route("management", "job-retry", "jobs")
+_route("management", "settings-overview", "settings-overview")
+_route("management", "user-list", "settings-users")
+_route("management", "user-detail", "settings-users", "Usuário", label_source="managed_user.username")
+_route("management", "responsible-create", "settings-users", "Novo usuário")
+_route("management", "responsible-edit", "settings-users", "Editar usuário")
+_route("management", "access-role-list", "settings-roles")
+_route("management", "access-role-create", "settings-roles", "Novo papel")
+_route("management", "access-role-detail", "settings-roles", "Papel", label_source="access_role.name")
+_route("management", "access-role-edit", "settings-roles", "Editar papel")
+_route("management", "access-role-clone", "settings-roles", "Clonar papel")
+_route("management", "access-role-deactivate", "settings-roles")
+_route("management", "role-assignment-create", "settings-users", "Nova atribuição de papel")
+_route("management", "role-assignment-edit", "settings-users", "Editar atribuição de papel")
+_route("management", "role-assignment-delete", "settings-users")
+_route("management", "unit-list", "settings-units")
+_route("management", "reference-data", "settings-units")
+_route("management", "unit-create", "settings-units", "Nova unidade")
+_route("management", "unit-edit", "settings-units", "Editar unidade")
 _route("management", "integration-list", "integrations")
 _route("management", "integration-create", "integrations", "Nova integração")
 _route("management", "integration-edit", "integrations", "Editar integração")
@@ -417,18 +450,12 @@ _routes(
         "integration-reconcile",
     ),
 )
-_route("management", "reference-data", "reference-data")
+_route("management", "reference-value-list", "reference-values")
 for _route_name, _label in (
-    ("unit-create", "Nova unidade"),
-    ("unit-edit", "Editar unidade"),
-    ("responsible-create", "Novo responsável"),
-    ("responsible-edit", "Editar responsável"),
-    ("role-assignment-create", "Nova atribuição de papel"),
-    ("role-assignment-edit", "Editar atribuição de papel"),
     ("reference-value-create", "Novo valor de seleção"),
     ("reference-value-edit", "Editar valor de seleção"),
 ):
-    _route("management", _route_name, "reference-data", _label)
+    _route("management", _route_name, "reference-values", _label)
 _route("management", "audit-list", "audit")
 
 _route("compliance", "catalog-list", "normatives", "Catálogo SCF")

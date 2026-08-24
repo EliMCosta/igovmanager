@@ -527,14 +527,16 @@ class ProgramControl(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável operacional deve estar ativo."})
-            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR).exists():
+            if RoleAssignment.objects.filter(
+                user=self.owner, role=Role.AUDITOR, role__active=True
+            ).exists():
                 raise ValidationError(
                     {"owner": "A unidade AUDIT não atua na gestão de conformidade."}
                 )
             unit_id = self.baseline.program.unit_id
             if (
                 not self.owner.is_superuser
-                and not RoleAssignment.objects.filter(user=self.owner)
+                and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
                 .filter(Q(unit__isnull=True) | Q(unit_id=unit_id))
                 .exists()
             ):
@@ -654,12 +656,14 @@ class ControlResponsibility(TimeStampedUUIDModel):
                 raise ValidationError("O responsável operacional deve permanecer com o papel R.")
         if not self.user.is_active:
             raise ValidationError({"user": "A responsabilidade deve ser atribuída a uma pessoa ativa."})
-        if RoleAssignment.objects.filter(user=self.user, role=Role.AUDITOR).exists():
+        if RoleAssignment.objects.filter(
+            user=self.user, role=Role.AUDITOR, role__active=True
+        ).exists():
             raise ValidationError({"user": "A unidade AUDIT não atua na gestão de conformidade."})
         unit_id = self.program_control.baseline.program.unit_id
         if (
             not self.user.is_superuser
-            and not RoleAssignment.objects.filter(user=self.user)
+            and not RoleAssignment.objects.filter(user=self.user, role__active=True)
             .filter(Q(unit__isnull=True) | Q(unit_id=unit_id))
             .exists()
         ):
@@ -1259,13 +1263,15 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável pela diligência deve estar ativo."})
-            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR).exists():
+            if RoleAssignment.objects.filter(
+                user=self.owner, role=Role.AUDITOR, role__active=True
+            ).exists():
                 raise ValidationError(
                     {"owner": "A unidade AUDIT não atua no atendimento de diligências."}
                 )
             if (
                 not self.owner.is_superuser
-                and not RoleAssignment.objects.filter(user=self.owner)
+                and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
                 .filter(Q(unit__isnull=True) | Q(unit_id=self.engagement.program.unit_id))
                 .exists()
             ):
@@ -1718,13 +1724,15 @@ class ComplianceFinding(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável pelo achado deve estar ativo."})
-            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR).exists():
+            if RoleAssignment.objects.filter(
+                user=self.owner, role=Role.AUDITOR, role__active=True
+            ).exists():
                 raise ValidationError(
                     {"owner": "A unidade AUDIT não atua na gestão de conformidade."}
                 )
             if (
                 not self.owner.is_superuser
-                and not RoleAssignment.objects.filter(user=self.owner)
+                and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
                 .filter(Q(unit__isnull=True) | Q(unit_id=self.program.unit_id))
                 .exists()
             ):
@@ -1843,13 +1851,15 @@ class FindingAction(TimeStampedUUIDModel):
             return
         if not self.owner.is_active:
             raise ValidationError({"owner": "O responsável pela providência deve estar ativo."})
-        if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR).exists():
+        if RoleAssignment.objects.filter(
+            user=self.owner, role=Role.AUDITOR, role__active=True
+        ).exists():
             raise ValidationError(
                 {"owner": "A unidade AUDIT não atua na gestão de conformidade."}
             )
         if (
             not self.owner.is_superuser
-            and not RoleAssignment.objects.filter(user=self.owner)
+            and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
             .filter(Q(unit__isnull=True) | Q(unit_id=self.finding.program.unit_id))
             .exists()
         ):

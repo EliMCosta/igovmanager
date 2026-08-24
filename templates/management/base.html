@@ -151,13 +151,13 @@
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#publication"></use></svg>
               <span>Publicações</span>
             </a>
-            {% if 'EDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}
+            {% if 'publication.pages.manage' in global_capabilities %}
               <a {% management_nav_attrs 'pages' %} href="{% url 'management:page-list' %}">
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#pages"></use></svg>
                 <span>Páginas institucionais</span>
               </a>
             {% endif %}
-            {% if 'CONTRACT_MANAGER' in global_roles or 'GOVERNANCE_MANAGER' in global_roles or 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}
+            {% if 'operation.contract-imports.view' in global_capabilities or 'operation.contract-imports.manage' in global_capabilities or 'compliance.catalog.import' in global_capabilities %}
               <a {% management_nav_attrs 'imports' %} href="{% url 'management:import-list' %}">
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#import"></use></svg>
                 <span>Importações</span>
@@ -167,23 +167,13 @@
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#contracts"></use></svg>
               <span>Exportações</span>
             </a>
-            {% if 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}
+            {% if 'operation.jobs.view' in global_capabilities %}
               <a {% management_nav_attrs 'jobs' %} href="{% url 'management:job-list' %}">
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#queue"></use></svg>
                 <span>Fila de erros</span>
               </a>
             {% endif %}
-            {% if 'ADMIN' in global_roles or request.user.is_superuser %}
-              <a {% management_nav_attrs 'integrations' %} href="{% url 'management:integration-list' %}">
-                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#integration"></use></svg>
-                <span>Integrações</span>
-              </a>
-              <a {% management_nav_attrs 'reference-data' %} href="{% url 'management:reference-data' %}">
-                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
-                <span>Cadastros auxiliares</span>
-              </a>
-            {% endif %}
-            {% if 'AUDITOR' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}
+            {% if 'operation.audit.view' in global_capabilities %}
               <a {% management_nav_attrs 'audit' %} href="{% url 'management:audit-list' %}">
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#audit"></use></svg>
                 <span>Auditoria</span>
@@ -191,6 +181,24 @@
             {% endif %}
           </div>
         </details>
+
+        {% if show_settings_navigation %}
+        <details class="sidebar-section{% if management_navigation.section == 'settings' %} current-branch{% endif %}" name="management-sections"{% if management_navigation.section == 'settings' %} open{% endif %}>
+          <summary>Configurações</summary>
+          <div class="sidebar-section-items">
+            <a {% management_nav_attrs 'settings-overview' %} href="{% url 'management:settings-overview' %}">
+              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg><span>Visão geral</span>
+            </a>
+            {% if can_administer_access %}
+              <a {% management_nav_attrs 'settings-users' %} href="{% url 'management:user-list' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg><span>Usuários</span></a>
+              <a {% management_nav_attrs 'settings-roles' %} href="{% url 'management:access-role-list' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#governance"></use></svg><span>Papéis e permissões</span></a>
+            {% endif %}
+            {% if 'settings.units.manage' in global_capabilities %}<a {% management_nav_attrs 'settings-units' %} href="{% url 'management:unit-list' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg><span>Unidades organizacionais</span></a>{% endif %}
+            {% if 'settings.integrations.view' in global_capabilities or 'settings.integrations.manage' in global_capabilities %}<a {% management_nav_attrs 'integrations' %} href="{% url 'management:integration-list' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#integration"></use></svg><span>Integrações</span></a>{% endif %}
+            {% if 'settings.reference-data.manage' in global_capabilities %}<a {% management_nav_attrs 'reference-values' %} href="{% url 'management:reference-value-list' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg><span>Listas auxiliares</span></a>{% endif %}
+          </div>
+        </details>
+        {% endif %}
       </nav>
 
       <div class="sidebar-footer">

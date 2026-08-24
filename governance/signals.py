@@ -145,7 +145,7 @@ def validate_governance_body_members(
     scope = Q(unit__isnull=True)
     if instance.unit_id:
         scope |= Q(unit_id=instance.unit_id)
-    scoped_user_ids = RoleAssignment.objects.filter(scope).values("user_id")
+    scoped_user_ids = RoleAssignment.objects.filter(scope, role__active=True).values("user_id")
     invalid = (
         get_user_model()
         .objects.filter(pk__in=pk_set)

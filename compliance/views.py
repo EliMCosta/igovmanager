@@ -154,7 +154,7 @@ from compliance.services.workflow import (
     start_campaign,
     submit_assessment,
 )
-from core.models import AuditEvent, BackgroundJob, JobStatus, Role
+from core.models import AuditEvent, BackgroundJob, CapabilityCode, JobStatus
 from core.permissions import has_role
 
 
@@ -479,7 +479,7 @@ def program_list(request: HttpRequest) -> HttpResponse:
     manageable_program_ids = set(
         scoped_programs(
             request.user,
-            roles=[Role.ADMIN, Role.GOVERNANCE_MANAGER],
+            capability=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
         )
         .filter(pk__in=[program.pk for program in page.object_list])
         .values_list("pk", flat=True)
@@ -499,7 +499,7 @@ def program_list(request: HttpRequest) -> HttpResponse:
         {
             "programs": page,
             "page": page,
-            "can_manage": has_role(request.user, Role.ADMIN, Role.GOVERNANCE_MANAGER),
+            "can_manage": has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
         },
     )
 
@@ -509,13 +509,13 @@ def program_edit(request: HttpRequest, pk=None) -> HttpResponse:
     instance = get_object_or_404(ComplianceProgram, pk=pk) if pk else None
     if instance:
         ensure_program_access(request.user, instance, manage=True)
-    elif not has_role(request.user, Role.ADMIN, Role.GOVERNANCE_MANAGER):
+    elif not has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE):
         raise PermissionDenied
     form = ProgramForm(request.POST or None, instance=instance)
     if request.method == "POST" and form.is_valid():
         candidate = form.save(commit=False)
         unit_id = "" if candidate.unit_id is None else str(candidate.unit_id)
-        if not has_role(request.user, Role.ADMIN, Role.GOVERNANCE_MANAGER, unit_id=unit_id):
+        if not has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=unit_id):
             raise PermissionDenied
         candidate.full_clean()
         candidate.save()
@@ -543,7 +543,11 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
             "baselines": baselines,
             "can_manage": can_manage_program(request.user, program),
             "can_register_external_report": can_register_external_report(request.user, program),
-            "can_decide_exceptions": has_role(request.user, Role.ADMIN, Role.GOVERNANCE_MANAGER, unit_id=""),
+            "can_decide_exceptions": has_role(
+                request.user,
+                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                unit_id="",
+            ),
             "exceptions": exceptions,
             "draft": baselines.filter(state=BaselineState.DRAFT).first(),
             "active_campaign_count": program.campaigns.filter(
@@ -887,7 +891,7 @@ def exception_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
     exception = get_object_or_404(
         ControlException.objects.select_related("program_control__baseline__program"), pk=pk
     )
-    if not has_role(request.user, Role.ADMIN, Role.GOVERNANCE_MANAGER, unit_id=""):
+    if not has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
         raise PermissionDenied
     try:
         decide_exception(
@@ -908,7 +912,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
     manageable_programs = list(
         scoped_programs(
             request.user,
-            roles=[Role.ADMIN, Role.GOVERNANCE_MANAGER],
+            capability=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
         ).exclude(status=ProgramStatus.ARCHIVED)
     )
     eligible_programs = [
@@ -931,8 +935,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
             "has_manageable_programs": bool(manageable_programs),
             "can_create_program": has_role(
                 request.user,
-                Role.ADMIN,
-                Role.GOVERNANCE_MANAGER,
+                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
             ),
         },
     )
@@ -1079,7 +1082,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         program
         for program in scoped_programs(
             request.user,
-            roles=[Role.ADMIN, Role.GOVERNANCE_MANAGER],
+            capability=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
         )
         if program.current_baseline_id
         and program.status != ProgramStatus.ARCHIVED
@@ -1321,7 +1324,7 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
     )
     eligible_programs = scoped_programs(
         request.user,
-        roles=[Role.ADMIN, Role.COMPLIANCE_MANAGER],
+        capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
     )
     page = _page(request, engagements)
     return render(
@@ -1340,7 +1343,13 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def external_audit_engagement_create(request: HttpRequest, program_pk) -> HttpResponse:
-    program = _program_for_user(request, program_pk, review=True)
+    program = get_object_or_404(
+        scoped_programs(
+            request.user,
+            capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
+        ),
+        pk=program_pk,
+    )
     if not can_manage_external_audit(request.user, program):
         raise PermissionDenied
     form = ExternalAuditEngagementForm(request.POST or None, program=program)
@@ -1714,7 +1723,7 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
     eligible_engagements = ExternalAuditEngagement.objects.filter(
         program__in=scoped_programs(
             request.user,
-            roles=[Role.ADMIN, Role.COMPLIANCE_MANAGER],
+            capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
         )
     ).exclude(status=ExternalAuditEngagementStatus.CLOSED).select_related("program")
     creation_options = [
@@ -1860,7 +1869,7 @@ def finding_list(request: HttpRequest) -> HttpResponse:
     eligible_reports = ExternalAuditReport.objects.filter(
         program__in=scoped_programs(
             request.user,
-            roles=[Role.ADMIN, Role.COMPLIANCE_MANAGER],
+            capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
         ),
     ).exclude(
         engagement__status=ExternalAuditEngagementStatus.CLOSED,

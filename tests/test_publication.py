@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Role, RoleAssignment
+from core.models import AccessRole, Role, RoleAssignment
 from governance.models import (
     Contract,
     ContractInstrument,
@@ -19,6 +19,8 @@ from governance.models import (
     InstrumentType,
     MeasurementState,
     PerformanceIndicator,
+    Publication,
+    PublicationResource,
     PublicationState,
     ReferenceValue,
     ReferenceValueKind,
@@ -32,6 +34,7 @@ from governance.services.publication import (
     prepare_draft,
     publication_unit_ids,
     return_for_revision,
+    scoped_publications,
     submit_for_review,
 )
 
@@ -82,6 +85,26 @@ def test_publication_unit_ids_batches_resources_by_type(
         resolved = publication_unit_ids(publications)
 
     assert resolved == {publication.pk: str(unit.pk) for publication in publications}
+
+
+@pytest.mark.django_db
+def test_deactivated_global_role_does_not_expose_publication_drafts(user_factory):
+    user = user_factory(role=None)
+    role = AccessRole.objects.create(code="DISABLED_GLOBAL", name="Papel global desativado")
+    RoleAssignment.objects.create(user=user, role=role, unit=None)
+    publication = Publication.objects.create(
+        resource_type=PublicationResource.SERVICE,
+        slug="private-draft",
+        title="Rascunho restrito",
+        draft_payload={"internal": "conteúdo ainda não publicado"},
+        created_by=user,
+        updated_by=user,
+    )
+
+    role.active = False
+    role.save(update_fields=["active", "updated_at"])
+
+    assert not scoped_publications(user).filter(pk=publication.pk).exists()
 
 
 @pytest.mark.django_db

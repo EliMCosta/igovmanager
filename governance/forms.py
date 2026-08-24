@@ -7,7 +7,17 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.urls import reverse
 
-from core.models import OrganizationUnit, RoleAssignment
+from core.models import (
+    AUDITOR_INCOMPATIBLE_CAPABILITIES,
+    CAPABILITY_METADATA,
+    AccessRole,
+    Capability,
+    CapabilityCategory,
+    CapabilityCode,
+    OrganizationUnit,
+    RoleAssignment,
+    UserIdentity,
+)
 from governance.models import (
     ChangeAssessment,
     ContinuityExercise,
@@ -49,7 +59,7 @@ def _user_acts_in_unit(user, unit) -> bool:
     scope = Q(unit__isnull=True)
     if unit is not None:
         scope |= Q(unit=unit)
-    return RoleAssignment.objects.filter(scope, user=user).exists()
+    return RoleAssignment.objects.filter(scope, user=user, role__active=True).exists()
 
 
 FIELD_LABELS = {
@@ -607,13 +617,83 @@ class ResponsibleForm(StyledModelForm):
             )
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        identity = getattr(self.instance, "identity_metadata", None) if self.instance.pk else None
+        if identity and identity.source == "LDAP":
+            for name in ("username", "first_name", "last_name", "email"):
+                self.fields[name].disabled = True
+
     def save(self, commit=True):
         user = super().save(commit=False)
         if not user.pk:
             user.set_unusable_password()
         if commit:
             user.save()
+            UserIdentity.objects.get_or_create(user=user)
         return user
+
+
+class AccessRoleForm(StyledModelForm):
+    field_descriptions = {
+        "capabilities": "Selecione somente as capacidades de negócio necessárias às responsabilidades do papel."
+    }
+    capabilities = forms.ModelMultipleChoiceField(
+        queryset=Capability.objects.all(),
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        label="Capacidades",
+    )
+
+    class Meta:
+        model = AccessRole
+        fields = ["code", "name", "description", "active", "capabilities"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 4})}
+        help_texts = {
+            "code": "Código estável em letras, números e sublinhado; não poderá ser alterado.",
+            "description": "Descreva as responsabilidades assumidas por quem receber este papel.",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        capability_queryset = Capability.objects.order_by("category", "name")
+        self.fields["capabilities"].queryset = capability_queryset
+        grouped_choices = {}
+        category_labels = dict(CapabilityCategory.choices)
+        for capability in CapabilityCode:
+            category = CAPABILITY_METADATA[capability][0]
+            grouped_choices.setdefault(category_labels[category], []).append(
+                (capability.value, capability.label)
+            )
+        self.fields["capabilities"].choices = list(grouped_choices.items())
+        if self.instance.pk:
+            self.fields["code"].disabled = True
+        if self.instance.pk and self.instance.protected:
+            for field in self.fields.values():
+                field.disabled = True
+
+    def clean_code(self):
+        code = self.cleaned_data["code"].strip().upper()
+        if not code.replace("_", "").isalnum():
+            raise forms.ValidationError("Use somente letras, números e sublinhado.")
+        return code
+
+    def clean(self):
+        cleaned_data = super().clean()
+        capabilities = cleaned_data.get("capabilities")
+        if (
+            cleaned_data.get("active")
+            and capabilities is not None
+            and self.instance.has_assigned_auditors()
+            and AUDITOR_INCOMPATIBLE_CAPABILITIES.intersection(
+                capabilities.values_list("code", flat=True)
+            )
+        ):
+            self.add_error(
+                "capabilities",
+                "Papéis de gestão de conformidade não podem ser atribuídos a um Auditor.",
+            )
+        return cleaned_data
 
 
 class RoleAssignmentForm(StyledModelForm):
@@ -628,8 +708,9 @@ class RoleAssignmentForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["role"].queryset = AccessRole.objects.filter(active=True)
         self.fields["user"].queryset = (
-            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
+            get_user_model().objects.order_by("first_name", "last_name", "username")
         )
 
 

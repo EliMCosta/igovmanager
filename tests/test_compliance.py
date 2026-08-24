@@ -112,7 +112,17 @@ from compliance.services.workflow import (
     start_campaign,
     submit_assessment,
 )
-from core.models import AuditEvent, BackgroundJob, JobStatus, Notification, Role, RoleAssignment
+from core.models import (
+    AccessRole,
+    AuditEvent,
+    BackgroundJob,
+    Capability,
+    CapabilityCode,
+    JobStatus,
+    Notification,
+    Role,
+    RoleAssignment,
+)
 from governance.models import (
     GovernanceRisk,
     ReferenceValue,
@@ -1207,6 +1217,34 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
     assert "Nova auditoria externa" not in engagements_page
     assert "Registrar relatório" not in reports_page
     assert "Registrar achado externo" not in findings_page
+
+
+@pytest.mark.django_db
+def test_external_audit_manager_can_open_creation_without_program_review_capability(
+    client,
+    user_factory,
+):
+    role = AccessRole.objects.create(
+        code="EXTERNAL_AUDIT_MANAGER",
+        name="Gestor de auditorias externas",
+    )
+    role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.COMPLIANCE_VIEW),
+        Capability.objects.get(pk=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE),
+    )
+    manager = user_factory(role=None)
+    RoleAssignment.objects.create(user=manager, role=role, unit=None)
+    program = ComplianceProgram.objects.create(
+        code="EXT-CAPABILITY",
+        name="Auditoria por capacidade",
+    )
+    client.force_login(manager)
+
+    response = client.get(
+        reverse("compliance:external-audit-engagement-create", args=[program.pk])
+    )
+
+    assert response.status_code == 200
 
 
 @pytest.mark.django_db

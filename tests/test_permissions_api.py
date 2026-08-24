@@ -3,8 +3,21 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
-from core.models import Role, RoleAssignment
-from governance.models import Contract, RelationKind, Service, ServiceType, Supplier, TopologyEdge
+from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
+from governance.models import (
+    Contract,
+    ContractInstrument,
+    GovernanceBody,
+    InstrumentType,
+    NormativeInstrument,
+    NormativeVisibility,
+    RelationKind,
+    Service,
+    ServiceType,
+    Supplier,
+    TopologyEdge,
+)
+from governance.services.dashboard import _DashboardAccess, _scoped_normatives
 
 
 @pytest.mark.django_db
@@ -160,3 +173,128 @@ def test_read_scope_does_not_expand_write_scope(client, unit, other_unit, user_f
     assert service.unit == other_unit
     assert create_response.status_code == 200
     assert not Service.objects.filter(name="Criação indevida").exists()
+
+
+@pytest.mark.django_db
+def test_contract_record_and_inspection_capabilities_remain_separate(
+    client, unit, user_factory
+):
+    manager_role = AccessRole.objects.create(
+        code="CONTRACT_RECORD_EDITOR",
+        name="Editor de contratos",
+    )
+    manager_role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.CONTRACTS_MANAGE)
+    )
+    inspector_role = AccessRole.objects.create(
+        code="CONTRACT_INSPECTION_EDITOR",
+        name="Fiscal de contratos",
+    )
+    inspector_role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT)
+    )
+    manager = user_factory(role=None)
+    inspector = user_factory(role=None)
+    RoleAssignment.objects.create(user=manager, role=manager_role, unit=unit)
+    RoleAssignment.objects.create(user=inspector, role=inspector_role, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Fornecedor segregado")
+    contract = Contract.objects.create(
+        number="71",
+        year=2026,
+        object="Contrato com permissões segregadas",
+        supplier=supplier,
+        unit=unit,
+    )
+    instrument = ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+    )
+
+    client.force_login(inspector)
+    denied_contract_update = client.patch(
+        f"/api/v1/contratos/{contract.pk}/",
+        {"notes": "Alteração indevida pelo fiscal."},
+        content_type="application/json",
+    )
+
+    client.force_login(manager)
+    allowed_contract_update = client.patch(
+        f"/api/v1/contratos/{contract.pk}/",
+        {"notes": "Alteração autorizada pelo gestor."},
+        content_type="application/json",
+    )
+    denied_instrument_delete = client.delete(f"/api/v1/instrumentos/{instrument.pk}/")
+
+    client.force_login(inspector)
+    allowed_instrument_delete = client.delete(f"/api/v1/instrumentos/{instrument.pk}/")
+
+    assert denied_contract_update.status_code == 403
+    assert allowed_contract_update.status_code == 200
+    assert denied_instrument_delete.status_code == 403
+    assert allowed_instrument_delete.status_code == 204
+
+
+def _unit_draft_governance(owner, unit):
+    instrument = NormativeInstrument.objects.create(
+        code="POL-DRAFT-UNIT",
+        kind="POLICY",
+        unit=unit,
+        owner=owner,
+        visibility=NormativeVisibility.INTERNAL,
+    )
+    body = GovernanceBody.objects.create(
+        code="CGTIC-DRAFT",
+        name="Comitê restrito da unidade",
+        unit=unit,
+        mandate="Delibera apenas no escopo da unidade.",
+    )
+    return instrument, body
+
+
+def _assert_cannot_read_unit_drafts(client, user, instrument, body):
+    client.force_login(user)
+    listed = client.get(reverse("management:normative-list"))
+    assert listed.status_code == 200
+    assert "POL-DRAFT-UNIT" not in listed.content.decode()
+    api_ids = {item["id"] for item in client.get("/api/v1/governanca/normativos/").json()["results"]}
+    assert str(instrument.pk) not in api_ids
+    org = client.get(reverse("management:organization"))
+    assert org.status_code == 200
+    assert "CGTIC-DRAFT" not in org.content.decode()
+    body_ids = {item["id"] for item in client.get("/api/v1/governanca/instancias/").json()["results"]}
+    assert str(body.pk) not in body_ids
+    dashboard_codes = set(
+        _scoped_normatives(user, None, _DashboardAccess(user)).values_list("code", flat=True)
+    )
+    assert "POL-DRAFT-UNIT" not in dashboard_codes
+
+
+@pytest.mark.django_db
+def test_contract_inspector_cannot_read_unit_draft_normatives(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    instrument, body = _unit_draft_governance(owner, unit)
+
+    client.force_login(viewer)
+    listed = client.get(reverse("management:normative-list"))
+    assert "POL-DRAFT-UNIT" in listed.content.decode()
+    api_ids = {item["id"] for item in client.get("/api/v1/governanca/normativos/").json()["results"]}
+    assert str(instrument.pk) in api_ids
+
+    _assert_cannot_read_unit_drafts(client, inspector, instrument, body)
+
+
+@pytest.mark.django_db
+def test_empty_custom_role_cannot_read_unit_draft_normatives(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    empty_role = AccessRole.objects.create(
+        code="EMPTY_CUSTOM",
+        name="Papel sem capacidades",
+        description="Atribuição sem permissões de leitura de governança.",
+    )
+    holder = user_factory(role=None)
+    RoleAssignment.objects.create(user=holder, role=empty_role, unit=None)
+    instrument, body = _unit_draft_governance(owner, unit)
+
+    _assert_cannot_read_unit_drafts(client, holder, instrument, body)

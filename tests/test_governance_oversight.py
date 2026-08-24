@@ -9,7 +9,17 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AuditEvent, BackgroundJob, Notification, OrganizationUnit, Role
+from core.models import (
+    AccessRole,
+    AuditEvent,
+    BackgroundJob,
+    Capability,
+    CapabilityCode,
+    Notification,
+    OrganizationUnit,
+    Role,
+    RoleAssignment,
+)
 from governance.forms import ServiceForm
 from governance.models import (
     AcceptanceRecommendation,
@@ -274,6 +284,69 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
 
 
 @pytest.mark.django_db
+def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(
+    client, unit, user_factory
+):
+    author_role = AccessRole.objects.create(
+        code="INDICATOR_AUTHOR_ONLY",
+        name="Autor de indicadores",
+        description="Registra e submete medições.",
+    )
+    author_role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.INDICATORS_MANAGE)
+    )
+    reviewer_role = AccessRole.objects.create(
+        code="INDICATOR_REVIEWER_ONLY",
+        name="Revisor de indicadores",
+        description="Revisa medições submetidas.",
+    )
+    reviewer_role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.INDICATORS_REVIEW)
+    )
+    author = user_factory(role=None)
+    reviewer = user_factory(role=None)
+    RoleAssignment.objects.create(user=author, role=author_role, unit=unit)
+    RoleAssignment.objects.create(user=reviewer, role=reviewer_role, unit=unit)
+    service = Service.objects.create(
+        name="Serviço com papéis segregados",
+        service_type=ServiceType.BUSINESS,
+        description="Serviço",
+        unit=unit,
+    )
+    indicator = PerformanceIndicator.objects.create(
+        code="SEGREGATED-KPI",
+        name="Indicador com papéis segregados",
+        description="Indicador de teste",
+        unit=unit,
+        owner=author,
+        service=service,
+        unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("95"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Apuração manual.",
+    )
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("96"),
+        measured_by=author,
+    )
+
+    submit_measurement(measurement, author, reviewer)
+    client.force_login(reviewer)
+    approved = client.post(
+        f"/api/v1/governanca/medicoes/{measurement.pk}/approve/"
+    )
+
+    assert approved.status_code == 200
+    measurement.refresh_from_db()
+    assert measurement.state == MeasurementState.APPROVED
+    assert measurement.approved_by == reviewer
+
+
+@pytest.mark.django_db
 def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited(
     unit, user_factory
 ):
@@ -448,6 +521,121 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
         review.measurements.clear()
     client.force_login(inspector)
     assert client.get(reverse("management:contract-detail", args=[contract.pk])).status_code == 200
+
+
+@pytest.mark.django_db
+def test_contract_review_authoring_requires_inspection_capability(
+    client, unit, user_factory
+):
+    inspector_role = AccessRole.objects.create(
+        code="CONTRACT_INSPECTOR_ONLY",
+        name="Fiscal de contratos",
+        description="Elabora fiscalizações mensais.",
+    )
+    inspector_role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT)
+    )
+    reviewer_role = AccessRole.objects.create(
+        code="CONTRACT_REVIEWER_ONLY",
+        name="Revisor de contratos",
+        description="Revisa fiscalizações mensais.",
+    )
+    reviewer_role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT_REVIEW)
+    )
+    inspector = user_factory(role=None)
+    reviewer = user_factory(role=None)
+    RoleAssignment.objects.create(user=inspector, role=inspector_role, unit=unit)
+    RoleAssignment.objects.create(user=reviewer, role=reviewer_role, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Fornecedor segregado")
+    contract = Contract.objects.create(
+        number="41",
+        year=2026,
+        object="Serviço segregado",
+        supplier=supplier,
+        unit=unit,
+    )
+
+    client.force_login(reviewer)
+    denied = client.get(
+        reverse("management:contract-review-create", args=[contract.pk])
+    )
+    client.force_login(inspector)
+    allowed = client.get(
+        reverse("management:contract-review-create", args=[contract.pk])
+    )
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=timezone.localdate().replace(day=1),
+        prepared_by=inspector,
+        summary="Fiscalização elaborada pelo fiscal segregado.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    submit_contract_review(review, inspector, reviewer)
+
+    assert denied.status_code == 403
+    assert allowed.status_code == 200
+    review.refresh_from_db()
+    assert review.state == MeasurementState.REVIEW
+    assert review.reviewer == reviewer
+
+
+@pytest.mark.django_db
+def test_supplier_review_capability_can_complete_action_through_api(
+    client, unit, user_factory
+):
+    author_role = AccessRole.objects.create(
+        code="SUPPLIER_EVALUATION_AUTHOR",
+        name="Avaliador de fornecedores",
+    )
+    author_role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE)
+    )
+    reviewer_role = AccessRole.objects.create(
+        code="SUPPLIER_EVALUATION_REVIEWER",
+        name="Revisor de fornecedores",
+    )
+    reviewer_role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW)
+    )
+    author = user_factory(role=None)
+    reviewer = user_factory(role=None)
+    RoleAssignment.objects.create(user=author, role=author_role, unit=unit)
+    RoleAssignment.objects.create(user=reviewer, role=reviewer_role, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Fornecedor com revisão segregada")
+    evaluation = SupplierEvaluation.objects.create(
+        supplier=supplier,
+        unit=unit,
+        period_start=timezone.localdate() - timedelta(days=30),
+        period_end=timezone.localdate(),
+        evaluator=author,
+        quality_score=3,
+        timeliness_score=3,
+        support_score=3,
+        compliance_score=3,
+        findings="Acompanhamento necessário.",
+        action_plan="Revisar o acompanhamento mensal.",
+        action_due=timezone.localdate() + timedelta(days=10),
+    )
+    submit_supplier_evaluation(evaluation, author, reviewer)
+    approve_supplier_evaluation(evaluation, reviewer)
+    client.force_login(reviewer)
+
+    completed = client.post(
+        f"/api/v1/governanca/avaliacoes-fornecedores/{evaluation.pk}/complete/",
+        {
+            "responsible": reviewer.pk,
+            "notes": "Acompanhamento revisado pelo revisor segregado.",
+            "evidence_url": "https://evidencias.example.gov.br/acao-segregada",
+        },
+        content_type="application/json",
+    )
+
+    assert completed.status_code == 200
+    evaluation.refresh_from_db()
+    assert evaluation.action_responsible == reviewer
+    assert evaluation.action_completed_by == reviewer
 
 
 @pytest.mark.django_db

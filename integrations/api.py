@@ -1,6 +1,6 @@
 from rest_framework import decorators, permissions, response, status, viewsets
 
-from core.models import BackgroundJob, Role
+from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_role
 from integrations.glpi import client_for, close_client
 from integrations.models import ExternalMapping, GLPIConnection, SyncDirection, SyncState
@@ -11,8 +11,13 @@ from integrations.sync import SYNC_RESOURCES
 class AdminIntegrationPermission(permissions.BasePermission):
     def has_permission(self, request, view):
         if request.method in permissions.SAFE_METHODS:
-            return has_role(request.user, Role.ADMIN, Role.AUDITOR, unit_id="")
-        return has_role(request.user, Role.ADMIN, unit_id="")
+            return has_role(
+                request.user,
+                CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+                CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+                unit_id="",
+            )
+        return has_role(request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, unit_id="")
 
 
 class GLPIConnectionViewSet(viewsets.ModelViewSet):
@@ -63,7 +68,9 @@ class ExternalMappingViewSet(viewsets.ReadOnlyModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def reconcile(self, request, pk=None):
-        if not has_role(request.user, Role.ADMIN, unit_id=""):
+        if not has_role(
+            request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, unit_id=""
+        ):
             return response.Response({"detail": "Sem permissão."}, status=status.HTTP_403_FORBIDDEN)
         mapping = self.get_object()
         choice = request.data.get("choice")

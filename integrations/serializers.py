@@ -15,13 +15,11 @@ class GLPIConnectionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GLPIConnection
-        fields = "__all__"
+        exclude = ["access_token", "refresh_token"]
         read_only_fields = [
             "id",
             "created_at",
             "updated_at",
-            "access_token",
-            "refresh_token",
             "token_expires_at",
             "last_sync_at",
             "last_error",

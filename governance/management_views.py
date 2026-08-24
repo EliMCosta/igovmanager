@@ -12,7 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import CharField, F, Prefetch, Q, Value
+from django.db.models import CharField, Count, F, Prefetch, Q, Value
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -24,17 +24,29 @@ from django.views.decorators.http import require_POST
 from compliance.models import CatalogImportStatus, SCFCatalogImport, SCFCatalogRelease
 from compliance.permissions import can_import_catalog
 from core.models import (
+    AccessRole,
     AssignmentSource,
     AuditEvent,
     BackgroundJob,
+    CapabilityCode,
     JobStatus,
     Notification,
     OrganizationUnit,
     Role,
     RoleAssignment,
+    UserIdentitySource,
 )
-from core.permissions import globally_scoped, has_role, permitted_unit_ids, scope_queryset
+from core.permissions import (
+    GOVERNANCE_READ_CAPABILITIES,
+    capabilities_for_user,
+    globally_scoped,
+    has_role,
+    is_access_administrator,
+    permitted_unit_ids,
+    scope_queryset,
+)
 from governance.forms import (
+    AccessRoleForm,
     ChangeAssessmentForm,
     ContinuityExerciseCompletionForm,
     ContinuityExerciseForm,
@@ -241,7 +253,7 @@ def _workflow_actions(
         state == review_state
         and reviewer
         and reviewer.pk == user.pk
-        and has_role(user, Role.ADMIN, *roles, unit_id=scope)
+        and has_role(user, *roles, unit_id=scope)
     )
     can_reassign = bool(state == review_state and has_role(user, Role.ADMIN, unit_id=scope))
     choices = reviewer_queryset(
@@ -265,7 +277,8 @@ def roles_required(*roles: str):
         @login_required
         @wraps(view)
         def wrapped(request, *args, **kwargs):
-            if not has_role(request.user, Role.ADMIN, *roles):
+            required = roles if all(role in CapabilityCode.values for role in roles) else (Role.ADMIN, *roles)
+            if not has_role(request.user, *required):
                 raise PermissionDenied
             return view(request, *args, **kwargs)
 
@@ -279,7 +292,8 @@ def global_roles_required(*roles: str):
         @login_required
         @wraps(view)
         def wrapped(request, *args, **kwargs):
-            if not has_role(request.user, Role.ADMIN, *roles, unit_id=""):
+            required = roles if all(role in CapabilityCode.values for role in roles) else (Role.ADMIN, *roles)
+            if not has_role(request.user, *required, unit_id=""):
                 raise PermissionDenied
             return view(request, *args, **kwargs)
 
@@ -293,7 +307,7 @@ def _page(request: HttpRequest, queryset, per_page: int = 30):
 
 
 def _limit_form_units(form, user, *roles: str) -> None:
-    write_roles = (Role.ADMIN, *roles)
+    write_roles = roles if all(role in CapabilityCode.values for role in roles) else (Role.ADMIN, *roles)
     if "unit" not in form.fields or globally_scoped(user, write_roles):
         return
     form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
@@ -302,7 +316,8 @@ def _limit_form_units(form, user, *roles: str) -> None:
 
 
 def _check_unit(user, unit_id, *roles: str) -> None:
-    if not has_role(user, Role.ADMIN, *roles, unit_id=str(unit_id)):
+    required = roles if all(role in CapabilityCode.values for role in roles) else (Role.ADMIN, *roles)
+    if not has_role(user, *required, unit_id=str(unit_id)):
         raise PermissionDenied
 
 
@@ -353,9 +368,20 @@ def notification_read(request: HttpRequest, pk) -> HttpResponse:
 
 
 def _can_view_job(user, job: BackgroundJob) -> bool:
-    if has_role(user, Role.ADMIN, Role.AUDITOR, unit_id=""):
+    if has_role(user, CapabilityCode.JOBS_VIEW, unit_id=""):
         return True
     payload = job.payload if isinstance(job.payload, dict) else {}
+    integration_job_identifier = {
+        "glpi.sync_connection": "connection_id",
+        "glpi.reconcile_mapping": "mapping_id",
+    }.get(job.job_type)
+    if integration_job_identifier and payload.get(integration_job_identifier):
+        return has_role(
+            user,
+            CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+            CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+            unit_id="",
+        )
     if export_id := payload.get("export_id"):
         return ExportRequest.objects.filter(pk=export_id, requested_by=user).exists()
     if batch_id := payload.get("batch_id"):
@@ -458,7 +484,7 @@ def _job_links(job: BackgroundJob) -> list[dict[str, str]]:
     return links
 
 
-@global_roles_required(Role.ADMIN, Role.AUDITOR)
+@global_roles_required(CapabilityCode.JOBS_VIEW)
 def job_list(request: HttpRequest) -> HttpResponse:
     queryset = BackgroundJob.objects.all().order_by("-created_at")
     query = request.GET.get("q", "").strip()
@@ -501,12 +527,13 @@ def job_detail(request: HttpRequest, pk) -> HttpResponse:
             "sanitized_result": _sanitize_job_value(job.result),
             "sanitized_error": _sanitize_job_error(job),
             "job_links": _job_links(job),
-            "can_retry": job.status == JobStatus.DEAD and has_role(request.user, Role.ADMIN, unit_id=""),
+            "can_retry": job.status == JobStatus.DEAD
+            and has_role(request.user, CapabilityCode.JOBS_RETRY, unit_id=""),
         },
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_roles_required(CapabilityCode.JOBS_RETRY)
 @require_POST
 def job_retry(request: HttpRequest, pk) -> HttpResponse:
     reason = request.POST.get("reason", "").strip()
@@ -553,10 +580,10 @@ def service_list(request: HttpRequest) -> HttpResponse:
     return render(request, "management/service_list.html", {"page": _page(request, queryset), "query": query})
 
 
-@roles_required(Role.SERVICE_ARCHITECT)
+@roles_required(CapabilityCode.SERVICES_MANAGE)
 def service_create(request: HttpRequest) -> HttpResponse:
     form = ServiceForm(request.POST or None)
-    _limit_form_units(form, request.user, Role.SERVICE_ARCHITECT)
+    _limit_form_units(form, request.user, CapabilityCode.SERVICES_MANAGE)
     if request.method == "POST" and form.is_valid():
         service = form.save()
         messages.success(request, "Serviço criado.")
@@ -578,12 +605,12 @@ def service_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@roles_required(Role.SERVICE_ARCHITECT)
+@roles_required(CapabilityCode.SERVICES_MANAGE)
 def service_edit(request: HttpRequest, pk) -> HttpResponse:
     service = get_object_or_404(Service, pk=pk)
-    _check_unit(request.user, service.unit_id, Role.SERVICE_ARCHITECT)
+    _check_unit(request.user, service.unit_id, CapabilityCode.SERVICES_MANAGE)
     form = ServiceForm(request.POST or None, instance=service)
-    _limit_form_units(form, request.user, Role.SERVICE_ARCHITECT)
+    _limit_form_units(form, request.user, CapabilityCode.SERVICES_MANAGE)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Serviço atualizado.")
@@ -592,7 +619,7 @@ def service_edit(request: HttpRequest, pk) -> HttpResponse:
 
 
 def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> ITProcessForm:
-    role_scope = (Role.ADMIN, Role.SERVICE_ARCHITECT)
+    role_scope = (CapabilityCode.PROCESSES_MANAGE,)
     writable_services = scope_queryset(Service.objects.all(), request.user, roles=role_scope)
     writable_processes = scope_queryset(ITProcess.objects.all(), request.user, roles=role_scope)
     form = ITProcessForm(
@@ -601,7 +628,7 @@ def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> IT
         services_queryset=writable_services,
         processes_queryset=writable_processes,
     )
-    _limit_form_units(form, request.user, Role.SERVICE_ARCHITECT)
+    _limit_form_units(form, request.user, CapabilityCode.PROCESSES_MANAGE)
     return form
 
 
@@ -626,7 +653,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@roles_required(Role.SERVICE_ARCHITECT)
+@roles_required(CapabilityCode.PROCESSES_MANAGE)
 def process_create(request: HttpRequest) -> HttpResponse:
     form = _process_form(request)
     if request.method == "POST" and form.is_valid():
@@ -667,10 +694,10 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@roles_required(Role.SERVICE_ARCHITECT)
+@roles_required(CapabilityCode.PROCESSES_MANAGE)
 def process_edit(request: HttpRequest, pk) -> HttpResponse:
     process = get_object_or_404(ITProcess, pk=pk)
-    _check_unit(request.user, process.unit_id, Role.SERVICE_ARCHITECT)
+    _check_unit(request.user, process.unit_id, CapabilityCode.PROCESSES_MANAGE)
     form = _process_form(request, process)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -684,8 +711,14 @@ def process_edit(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.EDITOR, Role.PUBLISHER, Role.AUDITOR)
+@login_required
 def page_list(request: HttpRequest) -> HttpResponse:
+    if not (
+        has_role(request.user, CapabilityCode.PAGES_MANAGE, unit_id="")
+        or has_role(request.user, CapabilityCode.PUBLICATIONS_REVIEW, unit_id="")
+        or has_role(request.user, Role.AUDITOR, unit_id="")
+    ):
+        raise PermissionDenied
     page = _page(request, InstitutionalPage.objects.all())
     return render(
         request,
@@ -696,7 +729,7 @@ def page_list(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
-    if not has_role(request.user, Role.ADMIN, Role.EDITOR, unit_id=""):
+    if not has_role(request.user, CapabilityCode.PAGES_MANAGE, unit_id=""):
         raise PermissionDenied
     page = get_object_or_404(InstitutionalPage, pk=pk) if pk else None
     form = InstitutionalPageForm(request.POST or None, instance=page)
@@ -720,7 +753,7 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.CONTRACT_MANAGER)
+@global_roles_required(CapabilityCode.SUPPLIERS_MANAGE)
 def supplier_create(request: HttpRequest) -> HttpResponse:
     form = SupplierForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -742,7 +775,7 @@ def supplier_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.CONTRACT_MANAGER)
+@global_roles_required(CapabilityCode.SUPPLIERS_MANAGE)
 def supplier_edit(request: HttpRequest, pk) -> HttpResponse:
     supplier = get_object_or_404(Supplier, pk=pk)
     form = SupplierForm(request.POST or None, instance=supplier)
@@ -810,7 +843,7 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
 @login_required
 def export_list(request: HttpRequest) -> HttpResponse:
     queryset = ExportRequest.objects.select_related("requested_by").order_by("-created_at")
-    if not has_role(request.user, Role.ADMIN, Role.AUDITOR, unit_id=""):
+    if not has_role(request.user, CapabilityCode.AUDIT_VIEW, unit_id=""):
         queryset = queryset.filter(requested_by=request.user)
     query = request.GET.get("q", "").strip()
     selected_status = request.GET.get("status", "").strip()
@@ -844,7 +877,7 @@ def export_list(request: HttpRequest) -> HttpResponse:
 def export_detail(request: HttpRequest, pk) -> HttpResponse:
     export = get_object_or_404(ExportRequest, pk=pk)
     if export.requested_by_id != request.user.pk and not has_role(
-        request.user, Role.ADMIN, Role.AUDITOR, unit_id=""
+        request.user, CapabilityCode.AUDIT_VIEW, unit_id=""
     ):
         raise PermissionDenied
     return render(request, "management/export_detail.html", {"export": export})
@@ -854,7 +887,7 @@ def export_detail(request: HttpRequest, pk) -> HttpResponse:
 def export_download(request: HttpRequest, pk) -> HttpResponse:
     export = get_object_or_404(ExportRequest, pk=pk)
     if export.requested_by_id != request.user.pk and not has_role(
-        request.user, Role.ADMIN, Role.AUDITOR, unit_id=""
+        request.user, CapabilityCode.AUDIT_VIEW, unit_id=""
     ):
         raise PermissionDenied
     if export.status != ExportStatus.READY or not export.content:
@@ -869,10 +902,10 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
     return response
 
 
-@roles_required(Role.CONTRACT_MANAGER)
+@roles_required(CapabilityCode.CONTRACTS_MANAGE)
 def contract_create(request: HttpRequest) -> HttpResponse:
     form = ContractForm(request.POST or None)
-    _limit_form_units(form, request.user, Role.CONTRACT_MANAGER)
+    _limit_form_units(form, request.user, CapabilityCode.CONTRACTS_MANAGE)
     if request.method == "POST" and form.is_valid():
         contract = form.save()
         messages.success(request, "Contrato criado.")
@@ -902,6 +935,11 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
         pk=pk,
     )
     performance_reviews = list(contract.performance_reviews.all())
+    can_write_review = has_role(
+        request.user,
+        *CONTRACT_WRITE_ROLES,
+        unit_id=str(contract.unit_id),
+    )
     for review in performance_reviews:
         review.workflow = _workflow_actions(
             request.user,
@@ -913,10 +951,12 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             can_edit=(
                 review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
                 and review.prepared_by_id == request.user.pk
+                and can_write_review
             ),
             can_submit=(
                 review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
                 and review.prepared_by_id == request.user.pk
+                and can_write_review
             ),
             exclude_user_ids={review.prepared_by_id},
         )
@@ -931,12 +971,12 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@roles_required(Role.CONTRACT_MANAGER)
+@roles_required(CapabilityCode.CONTRACTS_MANAGE)
 def contract_edit(request: HttpRequest, pk) -> HttpResponse:
     contract = get_object_or_404(Contract, pk=pk)
-    _check_unit(request.user, contract.unit_id, Role.CONTRACT_MANAGER)
+    _check_unit(request.user, contract.unit_id, CapabilityCode.CONTRACTS_MANAGE)
     form = ContractForm(request.POST or None, instance=contract)
-    _limit_form_units(form, request.user, Role.CONTRACT_MANAGER)
+    _limit_form_units(form, request.user, CapabilityCode.CONTRACTS_MANAGE)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Contrato atualizado.")
@@ -948,7 +988,7 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
 
 def _contract_child(request, pk, form_class, success_message: str):
     contract = get_object_or_404(Contract, pk=pk)
-    _check_unit(request.user, contract.unit_id, Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR)
+    _check_unit(request.user, contract.unit_id, CapabilityCode.CONTRACTS_INSPECT)
     form = form_class(request.POST or None)
     if request.method == "POST" and form.is_valid():
         child = form.save(commit=False)
@@ -960,37 +1000,34 @@ def _contract_child(request, pk, form_class, success_message: str):
     return render(request, "management/form.html", {"form": form, "title": success_message})
 
 
-@roles_required(Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR)
+@roles_required(CapabilityCode.CONTRACTS_INSPECT)
 def instrument_create(request: HttpRequest, pk) -> HttpResponse:
     return _contract_child(request, pk, ContractInstrumentForm, "Instrumento adicionado")
 
 
-@roles_required(Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR)
+@roles_required(CapabilityCode.CONTRACTS_INSPECT)
 def assignment_create(request: HttpRequest, pk) -> HttpResponse:
     return _contract_child(request, pk, ContractAssignmentForm, "Responsável adicionado")
 
 
-@roles_required(Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR)
+@roles_required(CapabilityCode.CONTRACTS_INSPECT)
 def financial_create(request: HttpRequest, pk) -> HttpResponse:
     return _contract_child(request, pk, FinancialEntryForm, "Lançamento adicionado")
 
 
-@roles_required(Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR)
+@roles_required(CapabilityCode.CONTRACTS_INSPECT)
 def obligation_create(request: HttpRequest, pk) -> HttpResponse:
     return _contract_child(request, pk, ContractObligationForm, "Obrigação adicionada")
 
 
-CONTRACT_REVIEW_ROLES = (
-    Role.GOVERNANCE_MANAGER,
-    Role.CONTRACT_MANAGER,
-    Role.CONTRACT_INSPECTOR,
-)
+CONTRACT_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT,)
+CONTRACT_REVIEW_ROLES = (CapabilityCode.CONTRACTS_INSPECT_REVIEW,)
 
 
-@roles_required(*CONTRACT_REVIEW_ROLES)
+@roles_required(*CONTRACT_WRITE_ROLES)
 def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpResponse:
     contract = get_object_or_404(Contract, pk=pk)
-    _check_unit(request.user, contract.unit_id, *CONTRACT_REVIEW_ROLES)
+    _check_unit(request.user, contract.unit_id, *CONTRACT_WRITE_ROLES)
     review = (
         get_object_or_404(ContractPerformanceReview, pk=review_pk, contract=contract) if review_pk else None
     )
@@ -1017,11 +1054,11 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
     return render(request, "management/form.html", {"form": form, "title": "Fiscalização mensal"})
 
 
-@roles_required(*CONTRACT_REVIEW_ROLES)
+@roles_required(*CONTRACT_WRITE_ROLES)
 @require_POST
 def contract_review_submit(request: HttpRequest, pk) -> HttpResponse:
     review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
-    _check_unit(request.user, review.contract.unit_id, *CONTRACT_REVIEW_ROLES)
+    _check_unit(request.user, review.contract.unit_id, *CONTRACT_WRITE_ROLES)
     try:
         reviewer = _posted_reviewer(
             request,
@@ -1081,16 +1118,15 @@ def contract_review_reassign(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:contract-detail", pk=review.contract_id)
 
 
-GOVERNANCE_WRITE_ROLES = (Role.GOVERNANCE_MANAGER,)
-INDICATOR_WRITE_ROLES = (
-    Role.GOVERNANCE_MANAGER,
-    Role.SERVICE_ARCHITECT,
-    Role.CONTRACT_MANAGER,
-    Role.CONTRACT_INSPECTOR,
-)
-CHANGE_WRITE_ROLES = (Role.GOVERNANCE_MANAGER, Role.SERVICE_ARCHITECT)
-CONTINUITY_WRITE_ROLES = (Role.GOVERNANCE_MANAGER, Role.SERVICE_ARCHITECT)
-SUPPLIER_EVALUATION_ROLES = (Role.GOVERNANCE_MANAGER, Role.CONTRACT_MANAGER)
+GOVERNANCE_WRITE_ROLES = (CapabilityCode.GOVERNANCE_MANAGE,)
+INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
+INDICATOR_REVIEW_ROLES = (CapabilityCode.INDICATORS_REVIEW,)
+CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
+CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
+CONTINUITY_WRITE_ROLES = (CapabilityCode.CONTINUITY_MANAGE,)
+CONTINUITY_REVIEW_ROLES = (CapabilityCode.CONTINUITY_REVIEW,)
+SUPPLIER_EVALUATION_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,)
+SUPPLIER_EVALUATION_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
 
 
 def _scoped(queryset, request: HttpRequest, unit_field: str = "unit_id"):
@@ -1098,15 +1134,7 @@ def _scoped(queryset, request: HttpRequest, unit_field: str = "unit_id"):
 
 
 def _scoped_governance_records(queryset, user, *, roles=None):
-    selected_roles = roles or [
-        Role.ADMIN,
-        Role.GOVERNANCE_MANAGER,
-        Role.COMPLIANCE_MANAGER,
-        Role.AUDITOR,
-        Role.VIEWER,
-        Role.EDITOR,
-        Role.PUBLISHER,
-    ]
+    selected_roles = roles or GOVERNANCE_READ_CAPABILITIES
     if globally_scoped(user, selected_roles):
         return queryset
     unit_ids = permitted_unit_ids(user, selected_roles)
@@ -1119,7 +1147,7 @@ def _scoped_normative_records(queryset, user):
 
 
 def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
-    role_scope = (Role.ADMIN, *roles)
+    role_scope = roles if all(role in CapabilityCode.values for role in roles) else (Role.ADMIN, *roles)
     if "services" in form.fields:
         form.fields["services"].queryset = scope_queryset(
             Service.objects.all(), request.user, roles=role_scope
@@ -1312,24 +1340,22 @@ def governance_profile_edit(request: HttpRequest) -> HttpResponse:
     return render(request, "management/form.html", {"form": form, "title": "Perfil institucional"})
 
 
-@roles_required(Role.GOVERNANCE_MANAGER)
+@roles_required(CapabilityCode.GOVERNANCE_MANAGE)
 def governance_body_edit(request: HttpRequest, pk=None) -> HttpResponse:
     body = get_object_or_404(GovernanceBody, pk=pk) if pk else None
     if body and not has_role(
         request.user,
-        Role.ADMIN,
-        Role.GOVERNANCE_MANAGER,
+        CapabilityCode.GOVERNANCE_MANAGE,
         unit_id=str(body.unit_id or ""),
     ):
         raise PermissionDenied
     form = GovernanceBodyForm(request.POST or None, instance=body)
-    _limit_form_units(form, request.user, Role.GOVERNANCE_MANAGER)
+    _limit_form_units(form, request.user, CapabilityCode.GOVERNANCE_MANAGE)
     if request.method == "POST" and form.is_valid():
         unit = form.cleaned_data["unit"]
         if not has_role(
             request.user,
-            Role.ADMIN,
-            Role.GOVERNANCE_MANAGER,
+            CapabilityCode.GOVERNANCE_MANAGE,
             unit_id=str(unit.pk) if unit else "",
         ):
             raise PermissionDenied
@@ -1479,8 +1505,7 @@ def _normative_for_user(request, pk, *, manage=False):
         item = get_object_or_404(queryset, pk=pk)
         if not has_role(
             request.user,
-            Role.ADMIN,
-            Role.GOVERNANCE_MANAGER,
+            CapabilityCode.NORMATIVES_MANAGE,
             unit_id=str(item.unit_id or ""),
         ):
             raise PermissionDenied
@@ -1528,7 +1553,7 @@ def control_search(request: HttpRequest) -> HttpResponse:
     )
 
 
-@roles_required(Role.GOVERNANCE_MANAGER)
+@roles_required(CapabilityCode.NORMATIVES_MANAGE)
 def normative_edit(request: HttpRequest, pk=None) -> HttpResponse:
     item = _normative_for_user(request, pk, manage=True) if pk else None
     initial = None
@@ -1543,13 +1568,12 @@ def normative_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "owner": request.user,
         }
     form = NormativeInstrumentForm(request.POST or None, instance=item, initial=initial)
-    _limit_form_units(form, request.user, Role.GOVERNANCE_MANAGER)
+    _limit_form_units(form, request.user, CapabilityCode.NORMATIVES_MANAGE)
     if request.method == "POST" and form.is_valid():
         unit = form.cleaned_data["unit"]
         if not has_role(
             request.user,
-            Role.ADMIN,
-            Role.GOVERNANCE_MANAGER,
+            CapabilityCode.NORMATIVES_MANAGE,
             unit_id=str(unit.pk) if unit else "",
         ):
             raise PermissionDenied
@@ -1586,7 +1610,7 @@ def normative_detail(request: HttpRequest, pk) -> HttpResponse:
             state=revision.state,
             reviewer=revision.reviewer,
             review_state=NormativeRevisionState.REVIEW,
-            roles=(Role.GOVERNANCE_MANAGER,),
+            roles=(CapabilityCode.NORMATIVES_REVIEW,),
             unit_id=item.unit_id,
             can_edit=(
                 revision.state
@@ -1596,8 +1620,7 @@ def normative_detail(request: HttpRequest, pk) -> HttpResponse:
                 }
                 and has_role(
                     request.user,
-                    Role.ADMIN,
-                    Role.GOVERNANCE_MANAGER,
+                    CapabilityCode.NORMATIVES_MANAGE,
                     unit_id=str(item.unit_id or ""),
                 )
             ),
@@ -1609,8 +1632,7 @@ def normative_detail(request: HttpRequest, pk) -> HttpResponse:
                 }
                 and has_role(
                     request.user,
-                    Role.ADMIN,
-                    Role.GOVERNANCE_MANAGER,
+                    CapabilityCode.NORMATIVES_MANAGE,
                     unit_id=str(item.unit_id or ""),
                 )
             ),
@@ -1624,21 +1646,19 @@ def normative_detail(request: HttpRequest, pk) -> HttpResponse:
             "revisions": revisions,
             "can_manage": has_role(
                 request.user,
-                Role.ADMIN,
-                Role.GOVERNANCE_MANAGER,
+                CapabilityCode.NORMATIVES_MANAGE,
                 unit_id=str(item.unit_id or ""),
             ),
             "can_publish": has_role(
                 request.user,
-                Role.ADMIN,
-                Role.EDITOR,
+                CapabilityCode.PUBLICATIONS_PREPARE,
                 unit_id=str(item.unit_id or ""),
             ),
         },
     )
 
 
-@roles_required(Role.GOVERNANCE_MANAGER)
+@roles_required(CapabilityCode.NORMATIVES_MANAGE)
 def normative_revision_edit(request: HttpRequest, instrument_pk, pk=None) -> HttpResponse:
     instrument = _normative_for_user(request, instrument_pk, manage=True)
     creating = pk is None
@@ -1777,7 +1797,7 @@ def normative_revision_submit(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer = _posted_reviewer(
             request,
-            roles=(Role.GOVERNANCE_MANAGER,),
+            roles=(CapabilityCode.NORMATIVES_REVIEW,),
             unit_id=revision.instrument.unit_id,
             exclude_user_ids={request.user.pk, revision.created_by_id},
         )
@@ -1823,7 +1843,7 @@ def normative_revision_reassign(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer, reason = _posted_reassignment(
             request,
-            roles=(Role.GOVERNANCE_MANAGER,),
+            roles=(CapabilityCode.NORMATIVES_REVIEW,),
             unit_id=revision.instrument.unit_id,
             exclude_user_ids={revision.created_by_id, revision.submitted_by_id},
         )
@@ -1976,7 +1996,7 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
             state=measurement.state,
             reviewer=measurement.reviewer,
             review_state=MeasurementState.REVIEW,
-            roles=INDICATOR_WRITE_ROLES,
+            roles=INDICATOR_REVIEW_ROLES,
             unit_id=indicator.unit_id,
             can_edit=(
                 measurement.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
@@ -1996,8 +2016,7 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
             "measurements": measurements,
             "can_publish": has_role(
                 request.user,
-                Role.ADMIN,
-                Role.EDITOR,
+                CapabilityCode.PUBLICATIONS_PREPARE,
                 unit_id=str(indicator.unit_id),
             ),
         },
@@ -2047,7 +2066,7 @@ def measurement_submit(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer = _posted_reviewer(
             request,
-            roles=INDICATOR_WRITE_ROLES,
+            roles=INDICATOR_REVIEW_ROLES,
             unit_id=measurement.indicator.unit_id,
             exclude_user_ids={measurement.measured_by_id},
         )
@@ -2058,11 +2077,11 @@ def measurement_submit(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:indicator-detail", pk=measurement.indicator_id)
 
 
-@roles_required(*INDICATOR_WRITE_ROLES)
+@roles_required(*INDICATOR_REVIEW_ROLES)
 @require_POST
 def measurement_return(request: HttpRequest, pk) -> HttpResponse:
     measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
-    _check_unit(request.user, measurement.indicator.unit_id, *INDICATOR_WRITE_ROLES)
+    _check_unit(request.user, measurement.indicator.unit_id, *INDICATOR_REVIEW_ROLES)
     try:
         return_measurement(measurement, request.user, reason=_posted_reason(request))
         messages.success(request, "Medição devolvida para correção.")
@@ -2071,11 +2090,11 @@ def measurement_return(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:indicator-detail", pk=measurement.indicator_id)
 
 
-@roles_required(*INDICATOR_WRITE_ROLES)
+@roles_required(*INDICATOR_REVIEW_ROLES)
 @require_POST
 def measurement_approve(request: HttpRequest, pk) -> HttpResponse:
     measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
-    _check_unit(request.user, measurement.indicator.unit_id, *INDICATOR_WRITE_ROLES)
+    _check_unit(request.user, measurement.indicator.unit_id, *INDICATOR_REVIEW_ROLES)
     try:
         approve_measurement(measurement, request.user)
         messages.success(request, "Medição aprovada e bloqueada para edição.")
@@ -2092,7 +2111,7 @@ def measurement_reassign(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer, reason = _posted_reassignment(
             request,
-            roles=INDICATOR_WRITE_ROLES,
+            roles=INDICATOR_REVIEW_ROLES,
             unit_id=measurement.indicator.unit_id,
             exclude_user_ids={measurement.measured_by_id},
         )
@@ -2124,7 +2143,7 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
     form = ChangeAssessmentForm(request.POST or None, instance=change)
     _limit_form_units(form, request.user, *CHANGE_WRITE_ROLES)
     form.fields["target_nodes"].queryset = scoped_topology_nodes(
-        request.user, roles=(Role.ADMIN, *CHANGE_WRITE_ROLES)
+        request.user, roles=CHANGE_WRITE_ROLES
     )
     if request.method == "POST" and form.is_valid():
         item = form.save()
@@ -2156,15 +2175,15 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         state=change.status,
         reviewer=change.decision_reviewer,
         review_state=ChangeStatus.ASSESSED,
-        roles=(Role.GOVERNANCE_MANAGER,),
+        roles=CHANGE_REVIEW_ROLES,
         unit_id=change.unit_id,
         can_edit=(
             change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
-            and has_role(request.user, Role.ADMIN, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id))
+            and has_role(request.user, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id))
         ),
         can_submit=(
             change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
-            and has_role(request.user, Role.ADMIN, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id))
+            and has_role(request.user, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id))
         ),
         exclude_user_ids={change.requester_id, change.owner_id, request.user.pk},
     )
@@ -2183,7 +2202,7 @@ def change_assess(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer = _posted_reviewer(
             request,
-            roles=(Role.GOVERNANCE_MANAGER,),
+            roles=CHANGE_REVIEW_ROLES,
             unit_id=change.unit_id,
             exclude_user_ids={request.user.pk, change.requester_id, change.owner_id},
         )
@@ -2194,11 +2213,11 @@ def change_assess(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:change-detail", pk=pk)
 
 
-@roles_required(Role.GOVERNANCE_MANAGER)
+@roles_required(CapabilityCode.CHANGES_REVIEW)
 @require_POST
 def change_return(request: HttpRequest, pk) -> HttpResponse:
     change = get_object_or_404(ChangeAssessment, pk=pk)
-    _check_unit(request.user, change.unit_id, Role.GOVERNANCE_MANAGER)
+    _check_unit(request.user, change.unit_id, *CHANGE_REVIEW_ROLES)
     try:
         return_change(change, request.user, reason=_posted_reason(request))
         messages.success(request, "Mudança devolvida para correção da avaliação.")
@@ -2207,13 +2226,13 @@ def change_return(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:change-detail", pk=pk)
 
 
-@roles_required(Role.GOVERNANCE_MANAGER)
+@roles_required(CapabilityCode.CHANGES_REVIEW)
 @require_POST
 def change_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
     if decision not in {"approve", "reject"}:
         raise Http404
     change = get_object_or_404(ChangeAssessment, pk=pk)
-    _check_unit(request.user, change.unit_id, Role.GOVERNANCE_MANAGER)
+    _check_unit(request.user, change.unit_id, *CHANGE_REVIEW_ROLES)
     try:
         decide_change(
             change,
@@ -2235,7 +2254,7 @@ def change_reassign(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer, reason = _posted_reassignment(
             request,
-            roles=(Role.GOVERNANCE_MANAGER,),
+            roles=CHANGE_REVIEW_ROLES,
             unit_id=change.unit_id,
             exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
         )
@@ -2327,7 +2346,7 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
         state=plan.status,
         reviewer=plan.reviewer,
         review_state=ContinuityPlanStatus.REVIEW,
-        roles=(Role.GOVERNANCE_MANAGER,),
+        roles=CONTINUITY_REVIEW_ROLES,
         unit_id=plan.unit_id,
         can_edit=(
             plan.status
@@ -2337,7 +2356,7 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
                 ContinuityPlanStatus.REVIEW_REQUIRED,
                 ContinuityPlanStatus.APPROVED,
             }
-            and has_role(request.user, Role.ADMIN, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id))
+            and has_role(request.user, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id))
         ),
         can_submit=(
             plan.status
@@ -2346,7 +2365,7 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
                 ContinuityPlanStatus.RETURNED,
                 ContinuityPlanStatus.REVIEW_REQUIRED,
             }
-            and has_role(request.user, Role.ADMIN, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id))
+            and has_role(request.user, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id))
         ),
         exclude_user_ids={request.user.pk, plan.owner_id},
     )
@@ -2360,7 +2379,6 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
                 plan.status != ContinuityPlanStatus.RETIRED
                 and has_role(
                     request.user,
-                    Role.ADMIN,
                     *CONTINUITY_WRITE_ROLES,
                     unit_id=str(plan.unit_id),
                 )
@@ -2486,7 +2504,7 @@ def continuity_submit(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer = _posted_reviewer(
             request,
-            roles=(Role.GOVERNANCE_MANAGER,),
+            roles=CONTINUITY_REVIEW_ROLES,
             unit_id=plan.unit_id,
             exclude_user_ids={request.user.pk, plan.owner_id},
         )
@@ -2497,11 +2515,11 @@ def continuity_submit(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:continuity-detail", pk=pk)
 
 
-@roles_required(Role.GOVERNANCE_MANAGER)
+@roles_required(CapabilityCode.CONTINUITY_REVIEW)
 @require_POST
 def continuity_return(request: HttpRequest, pk) -> HttpResponse:
     plan = get_object_or_404(ContinuityPlan, pk=pk)
-    _check_unit(request.user, plan.unit_id, Role.GOVERNANCE_MANAGER)
+    _check_unit(request.user, plan.unit_id, *CONTINUITY_REVIEW_ROLES)
     try:
         return_continuity_plan(plan, request.user, reason=_posted_reason(request))
         messages.success(request, "Plano devolvido para correção.")
@@ -2510,11 +2528,11 @@ def continuity_return(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:continuity-detail", pk=pk)
 
 
-@roles_required(Role.GOVERNANCE_MANAGER)
+@roles_required(CapabilityCode.CONTINUITY_REVIEW)
 @require_POST
 def continuity_approve(request: HttpRequest, pk) -> HttpResponse:
     plan = get_object_or_404(ContinuityPlan, pk=pk)
-    _check_unit(request.user, plan.unit_id, Role.GOVERNANCE_MANAGER)
+    _check_unit(request.user, plan.unit_id, *CONTINUITY_REVIEW_ROLES)
     try:
         approve_continuity_plan(plan, request.user)
         messages.success(request, "Plano aprovado.")
@@ -2531,7 +2549,7 @@ def continuity_reassign(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer, reason = _posted_reassignment(
             request,
-            roles=(Role.GOVERNANCE_MANAGER,),
+            roles=CONTINUITY_REVIEW_ROLES,
             unit_id=plan.unit_id,
             exclude_user_ids={plan.owner_id, plan.submitted_by_id},
         )
@@ -2575,7 +2593,7 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
         state=evaluation.state,
         reviewer=evaluation.reviewer,
         review_state=EvaluationState.REVIEW,
-        roles=SUPPLIER_EVALUATION_ROLES,
+        roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
         unit_id=evaluation.unit_id,
         can_edit=(
             evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}
@@ -2598,8 +2616,7 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
             evaluation.evaluator_id == request.user.pk
             or has_role(
                 request.user,
-                Role.ADMIN,
-                *SUPPLIER_EVALUATION_ROLES,
+                *SUPPLIER_EVALUATION_REVIEW_ROLES,
                 unit_id=str(evaluation.unit_id),
             )
         )
@@ -2613,7 +2630,7 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_complete_action": can_complete_action,
             "action_form": SupplierActionCompletionForm(
                 responsible_queryset=reviewer_queryset(
-                    roles=SUPPLIER_EVALUATION_ROLES,
+                    roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
                     unit_id=evaluation.unit_id,
                 )
             ),
@@ -2652,7 +2669,7 @@ def supplier_evaluation_submit(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer = _posted_reviewer(
             request,
-            roles=SUPPLIER_EVALUATION_ROLES,
+            roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
             unit_id=evaluation.unit_id,
             exclude_user_ids={evaluation.evaluator_id},
         )
@@ -2663,11 +2680,11 @@ def supplier_evaluation_submit(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:supplier-evaluation-detail", pk=pk)
 
 
-@roles_required(*SUPPLIER_EVALUATION_ROLES)
+@roles_required(*SUPPLIER_EVALUATION_REVIEW_ROLES)
 @require_POST
 def supplier_evaluation_return(request: HttpRequest, pk) -> HttpResponse:
     evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
-    _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_ROLES)
+    _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_REVIEW_ROLES)
     try:
         return_supplier_evaluation(evaluation, request.user, reason=_posted_reason(request))
         messages.success(request, "Avaliação devolvida para correção.")
@@ -2676,11 +2693,11 @@ def supplier_evaluation_return(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:supplier-evaluation-detail", pk=pk)
 
 
-@roles_required(*SUPPLIER_EVALUATION_ROLES)
+@roles_required(*SUPPLIER_EVALUATION_REVIEW_ROLES)
 @require_POST
 def supplier_evaluation_approve(request: HttpRequest, pk) -> HttpResponse:
     evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
-    _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_ROLES)
+    _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_REVIEW_ROLES)
     try:
         approve_supplier_evaluation(evaluation, request.user)
         messages.success(request, "Avaliação aprovada.")
@@ -2697,7 +2714,7 @@ def supplier_evaluation_reassign(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer, reason = _posted_reassignment(
             request,
-            roles=SUPPLIER_EVALUATION_ROLES,
+            roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
             unit_id=evaluation.unit_id,
             exclude_user_ids={evaluation.evaluator_id},
         )
@@ -2715,7 +2732,7 @@ def supplier_evaluation_complete_action(request: HttpRequest, pk) -> HttpRespons
     form = SupplierActionCompletionForm(
         request.POST,
         responsible_queryset=reviewer_queryset(
-            roles=SUPPLIER_EVALUATION_ROLES,
+            roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
             unit_id=evaluation.unit_id,
         ),
     )
@@ -2737,29 +2754,116 @@ def supplier_evaluation_complete_action(request: HttpRequest, pk) -> HttpRespons
     return redirect("management:supplier-evaluation-detail", pk=pk)
 
 
-@global_roles_required(Role.ADMIN)
-def reference_data(request: HttpRequest) -> HttpResponse:
+@login_required
+def settings_overview(request: HttpRequest) -> HttpResponse:
+    available = capabilities_for_user(request.user, global_only=True)
+    settings_capabilities = {
+        CapabilityCode.SETTINGS_UNITS_MANAGE,
+        CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
+        CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+        CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+    }
+    if not (is_access_administrator(request.user) or available & settings_capabilities):
+        raise PermissionDenied
     return render(
         request,
-        "management/reference_data.html",
+        "management/settings_overview.html",
         {
-            "units": OrganizationUnit.objects.select_related("parent"),
-            "responsibles": get_user_model().objects.order_by("first_name", "last_name", "username"),
-            "assignments": RoleAssignment.objects.select_related("user", "unit"),
-            "values": ReferenceValue.objects.all(),
+            "user_count": get_user_model().objects.count(),
+            "role_count": AccessRole.objects.filter(active=True).count(),
+            "unit_count": OrganizationUnit.objects.filter(active=True).count(),
+            "integration_count": GLPIConnection.objects.filter(enabled=True).count(),
+            "reference_count": ReferenceValue.objects.filter(active=True).count(),
+        },
+    )
+
+
+@global_roles_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
+def unit_list(request: HttpRequest) -> HttpResponse:
+    return render(
+        request,
+        "management/unit_list.html",
+        {"units": OrganizationUnit.objects.select_related("parent")},
+    )
+
+
+@global_roles_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
+def unit_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    unit = get_object_or_404(OrganizationUnit, pk=pk) if pk else None
+    form = OrganizationUnitForm(request.POST or None, instance=unit)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            form.save()
+            AuditEvent.append(
+                action="settings.unit.saved",
+                object_type="OrganizationUnit",
+                object_id=str(form.instance.pk),
+                actor=request.user,
+                after={"code": form.instance.code, "active": form.instance.active},
+            )
+        messages.success(request, "Unidade salva.")
+        return redirect("management:unit-list")
+    return render(request, "management/form.html", {"form": form, "title": "Unidade organizacional"})
+
+
+@global_roles_required(Role.ADMIN)
+def user_list(request: HttpRequest) -> HttpResponse:
+    queryset = (
+        get_user_model()
+        .objects.select_related("identity_metadata")
+        .prefetch_related("role_assignments__role", "role_assignments__unit")
+        .order_by("first_name", "last_name", "username")
+    )
+    query = request.GET.get("q", "").strip()
+    state = request.GET.get("state", "").strip()
+    source = request.GET.get("source", "").strip()
+    role = request.GET.get("role", "").strip()
+    unit = request.GET.get("unit", "").strip()
+    if query:
+        queryset = queryset.filter(
+            Q(username__icontains=query)
+            | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
+            | Q(email__icontains=query)
+        )
+    if state in {"active", "inactive"}:
+        queryset = queryset.filter(is_active=state == "active")
+    if source in UserIdentitySource.values:
+        queryset = queryset.filter(identity_metadata__source=source)
+    if role:
+        queryset = queryset.filter(role_assignments__role_id=role)
+    if unit == "global":
+        queryset = queryset.filter(role_assignments__unit__isnull=True)
+    elif unit:
+        queryset = queryset.filter(role_assignments__unit_id=unit)
+    return render(
+        request,
+        "management/user_list.html",
+        {
+            "page": _page(request, queryset.distinct()),
+            "query": query,
+            "state_filter": state,
+            "source_filter": source,
+            "role_filter": role,
+            "unit_filter": unit,
+            "roles": AccessRole.objects.all(),
+            "units": OrganizationUnit.objects.all(),
+            "identity_sources": UserIdentitySource.choices,
         },
     )
 
 
 @global_roles_required(Role.ADMIN)
-def unit_edit(request: HttpRequest, pk=None) -> HttpResponse:
-    unit = get_object_or_404(OrganizationUnit, pk=pk) if pk else None
-    form = OrganizationUnitForm(request.POST or None, instance=unit)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Unidade salva.")
-        return redirect("management:reference-data")
-    return render(request, "management/form.html", {"form": form, "title": "Unidade organizacional"})
+def user_detail(request: HttpRequest, pk) -> HttpResponse:
+    user = get_object_or_404(
+        get_user_model().objects.select_related("identity_metadata"), pk=pk
+    )
+    assignments = user.role_assignments.select_related("role", "unit")
+    return render(
+        request,
+        "management/user_detail.html",
+        {"managed_user": user, "assignments": assignments},
+    )
 
 
 @global_roles_required(Role.ADMIN)
@@ -2769,10 +2873,116 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
         raise PermissionDenied("A conta administrativa de contingência não pode ser alterada aqui.")
     form = ResponsibleForm(request.POST or None, instance=responsible)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        with transaction.atomic():
+            form.save()
+            AuditEvent.append(
+                action="settings.user.saved",
+                object_type="User",
+                object_id=str(form.instance.pk),
+                actor=request.user,
+                after={"username": form.instance.username, "active": form.instance.is_active},
+            )
         messages.success(request, "Responsável salvo e disponível nos campos de seleção.")
-        return redirect("management:reference-data")
-    return render(request, "management/form.html", {"form": form, "title": "Responsável"})
+        return redirect("management:user-detail", pk=form.instance.pk)
+    return render(request, "management/form.html", {"form": form, "title": "Usuário"})
+
+
+@global_roles_required(Role.ADMIN)
+def access_role_list(request: HttpRequest) -> HttpResponse:
+    roles = AccessRole.objects.annotate(assignment_count=Count("assignments")).prefetch_related(
+        "capabilities"
+    )
+    return render(request, "management/access_role_list.html", {"roles": roles})
+
+
+@global_roles_required(Role.ADMIN)
+def access_role_detail(request: HttpRequest, code: str) -> HttpResponse:
+    role = get_object_or_404(
+        AccessRole.objects.prefetch_related("capabilities", "assignments__user", "assignments__unit"),
+        pk=code,
+    )
+    grouped = {}
+    for capability in role.capabilities.all():
+        grouped.setdefault(capability.get_category_display(), []).append(capability)
+    return render(
+        request,
+        "management/access_role_detail.html",
+        {"access_role": role, "grouped_capabilities": grouped.items()},
+    )
+
+
+@global_roles_required(Role.ADMIN)
+def access_role_edit(request: HttpRequest, code: str | None = None) -> HttpResponse:
+    role = get_object_or_404(AccessRole, pk=code) if code else None
+    if role and role.protected:
+        raise PermissionDenied("Papéis padrão protegidos não podem ser editados.")
+    form = AccessRoleForm(request.POST or None, instance=role)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            saved = form.save()
+            AuditEvent.append(
+                action="settings.role.saved",
+                object_type="AccessRole",
+                object_id=saved.code,
+                actor=request.user,
+                after={
+                    "name": saved.name,
+                    "active": saved.active,
+                    "capabilities": list(saved.capabilities.values_list("code", flat=True)),
+                },
+            )
+        messages.success(request, "Papel salvo.")
+        return redirect("management:access-role-detail", code=saved.code)
+    return render(
+        request,
+        "management/form.html",
+        {"form": form, "title": "Papel de acesso", "description": "Combine capacidades de negócio e aplique o papel por escopo."},
+    )
+
+
+@global_roles_required(Role.ADMIN)
+def access_role_clone(request: HttpRequest, code: str) -> HttpResponse:
+    source = get_object_or_404(AccessRole.objects.prefetch_related("capabilities"), pk=code)
+    initial = {
+        "code": f"{source.code}_COPY",
+        "name": f"Cópia de {source.name}",
+        "description": source.description,
+        "active": True,
+        "capabilities": source.capabilities.all(),
+    }
+    form = AccessRoleForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            saved = form.save()
+            AuditEvent.append(
+                action="settings.role.cloned",
+                object_type="AccessRole",
+                object_id=saved.code,
+                actor=request.user,
+                metadata={"source_role": source.code},
+            )
+        messages.success(request, "Papel clonado.")
+        return redirect("management:access-role-detail", code=saved.code)
+    return render(request, "management/form.html", {"form": form, "title": "Clonar papel"})
+
+
+@global_roles_required(Role.ADMIN)
+@require_POST
+def access_role_deactivate(request: HttpRequest, code: str) -> HttpResponse:
+    role = get_object_or_404(AccessRole, pk=code)
+    if role.protected:
+        raise PermissionDenied("Papéis padrão protegidos não podem ser desativados.")
+    with transaction.atomic():
+        role.active = False
+        role.save(update_fields=["active", "updated_at"])
+        AuditEvent.append(
+            action="settings.role.deactivated",
+            object_type="AccessRole",
+            object_id=role.code,
+            actor=request.user,
+        )
+    messages.success(request, "Papel desativado; atribuições e histórico foram preservados.")
+    return redirect("management:access-role-detail", code=role.code)
 
 
 @global_roles_required(Role.ADMIN)
@@ -2782,23 +2992,81 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
         raise PermissionDenied("Papéis sincronizados pelo LDAP devem ser alterados no diretório.")
     form = RoleAssignmentForm(request.POST or None, instance=assignment)
     if request.method == "POST" and form.is_valid():
-        item = form.save(commit=False)
-        item.source = AssignmentSource.LOCAL
-        item.full_clean()
-        item.save()
+        with transaction.atomic():
+            item = form.save(commit=False)
+            item.source = AssignmentSource.LOCAL
+            item.full_clean()
+            item.save()
+            AuditEvent.append(
+                action="settings.role-assignment.saved",
+                object_type="RoleAssignment",
+                object_id=str(item.pk),
+                actor=request.user,
+                after={
+                    "user": item.user_id,
+                    "role": item.role_id,
+                    "unit": str(item.unit_id) if item.unit_id else None,
+                },
+            )
         messages.success(request, "Papel atribuído.")
-        return redirect("management:reference-data")
+        return redirect("management:user-detail", pk=item.user_id)
     return render(request, "management/form.html", {"form": form, "title": "Atribuição de papel"})
 
 
 @global_roles_required(Role.ADMIN)
+@require_POST
+def role_assignment_delete(request: HttpRequest, pk) -> HttpResponse:
+    assignment = get_object_or_404(RoleAssignment, pk=pk)
+    if assignment.source == AssignmentSource.LDAP:
+        raise PermissionDenied("Papéis sincronizados pelo LDAP devem ser alterados no diretório.")
+    user_id = assignment.user_id
+    before = {
+        "user": user_id,
+        "role": assignment.role_id,
+        "unit": str(assignment.unit_id) if assignment.unit_id else None,
+    }
+    with transaction.atomic():
+        assignment.delete()
+        AuditEvent.append(
+            action="settings.role-assignment.removed",
+            object_type="RoleAssignment",
+            object_id=str(pk),
+            actor=request.user,
+            before=before,
+        )
+    messages.success(request, "Atribuição local removida.")
+    return redirect("management:user-detail", pk=user_id)
+
+
+@global_roles_required(CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE)
+def reference_value_list(request: HttpRequest) -> HttpResponse:
+    query = request.GET.get("q", "").strip()
+    queryset = ReferenceValue.objects.all()
+    if query:
+        queryset = queryset.filter(Q(code__icontains=query) | Q(label__icontains=query))
+    return render(
+        request,
+        "management/reference_value_list.html",
+        {"page": _page(request, queryset), "query": query},
+    )
+
+
+@global_roles_required(CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE)
 def reference_value_edit(request: HttpRequest, pk=None) -> HttpResponse:
     value = get_object_or_404(ReferenceValue, pk=pk) if pk else None
     form = ReferenceValueForm(request.POST or None, instance=value)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        with transaction.atomic():
+            form.save()
+            AuditEvent.append(
+                action="settings.reference-value.saved",
+                object_type="ReferenceValue",
+                object_id=str(form.instance.pk),
+                actor=request.user,
+                after={"code": form.instance.code, "active": form.instance.active},
+            )
         messages.success(request, "Valor de seleção salvo.")
-        return redirect("management:reference-data")
+        return redirect("management:reference-value-list")
     return render(request, "management/form.html", {"form": form, "title": "Valor de seleção"})
 
 
@@ -2853,7 +3121,7 @@ def topology(request: HttpRequest) -> HttpResponse:
             "impacted_services": impacted_services,
             "impacted_processes": impacted_processes,
             "can_scope_node": bool(root and root.kind == NodeKind.CI and root.external_source),
-            "can_edit_edges": has_role(request.user, Role.ADMIN, Role.SERVICE_ARCHITECT),
+            "can_edit_edges": has_role(request.user, CapabilityCode.TOPOLOGY_MANAGE),
         },
     )
 
@@ -2948,25 +3216,24 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
     return response
 
 
-@roles_required(Role.SERVICE_ARCHITECT)
+@roles_required(CapabilityCode.TOPOLOGY_MANAGE)
 def topology_node_scope(request: HttpRequest, pk) -> HttpResponse:
     node = get_object_or_404(
         scoped_topology_nodes(
             request.user,
-            roles=(Role.ADMIN, Role.SERVICE_ARCHITECT),
+            roles=(CapabilityCode.TOPOLOGY_MANAGE,),
         )
         .filter(kind=NodeKind.CI)
         .exclude(external_source=""),
         pk=pk,
     )
     form = TopologyNodeScopeForm(request.POST or None, instance=node)
-    _limit_form_units(form, request.user, Role.SERVICE_ARCHITECT)
+    _limit_form_units(form, request.user, CapabilityCode.TOPOLOGY_MANAGE)
     if request.method == "POST" and form.is_valid():
         unit = form.cleaned_data["unit"]
         if unit and not has_role(
             request.user,
-            Role.ADMIN,
-            Role.SERVICE_ARCHITECT,
+            CapabilityCode.TOPOLOGY_MANAGE,
             unit_id=str(unit.pk),
         ):
             raise PermissionDenied
@@ -2980,11 +3247,11 @@ def topology_node_scope(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@roles_required(Role.SERVICE_ARCHITECT)
+@roles_required(CapabilityCode.TOPOLOGY_MANAGE)
 def edge_edit(request: HttpRequest, pk=None) -> HttpResponse:
     allowed_nodes = scoped_topology_nodes(
         request.user,
-        roles=(Role.ADMIN, Role.SERVICE_ARCHITECT),
+        roles=(CapabilityCode.TOPOLOGY_MANAGE,),
     )
     edge = (
         get_object_or_404(
@@ -3017,11 +3284,11 @@ def edge_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@roles_required(Role.SERVICE_ARCHITECT)
+@roles_required(CapabilityCode.TOPOLOGY_MANAGE)
 def edge_delete(request: HttpRequest, pk) -> HttpResponse:
     allowed_nodes = scoped_topology_nodes(
         request.user,
-        roles=(Role.ADMIN, Role.SERVICE_ARCHITECT),
+        roles=(CapabilityCode.TOPOLOGY_MANAGE,),
     )
     edge = get_object_or_404(
         TopologyEdge.objects.select_related("source", "target").filter(
@@ -3092,7 +3359,7 @@ def publication_list(request: HttpRequest) -> HttpResponse:
     return render(request, "management/publication_list.html", {"page": _page(request, queryset)})
 
 
-@roles_required(Role.EDITOR)
+@roles_required(CapabilityCode.PUBLICATIONS_PREPARE)
 @require_POST
 def publication_prepare(request: HttpRequest, resource_type: str, pk) -> HttpResponse:
     model = RESOURCE_MODELS.get(resource_type)
@@ -3128,8 +3395,7 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     if request.method == "POST":
         if publication.state not in {PublicationState.DRAFT, PublicationState.RETURNED} or not has_role(
             request.user,
-            Role.EDITOR,
-            Role.ADMIN,
+            CapabilityCode.PUBLICATIONS_PREPARE,
             unit_id=unit_id,
         ):
             raise PermissionDenied
@@ -3146,7 +3412,7 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
         state=publication.state,
         reviewer=publication.reviewer,
         review_state=PublicationState.REVIEW,
-        roles=(Role.PUBLISHER,),
+        roles=(CapabilityCode.PUBLICATIONS_REVIEW,),
         unit_id=unit_id,
         can_edit=(
             publication.state in {PublicationState.DRAFT, PublicationState.RETURNED}
@@ -3182,14 +3448,14 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@roles_required(Role.EDITOR)
+@roles_required(CapabilityCode.PUBLICATIONS_PREPARE)
 @require_POST
 def publication_submit(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(Publication, pk=pk)
     try:
         reviewer = _posted_reviewer(
             request,
-            roles=(Role.PUBLISHER,),
+            roles=(CapabilityCode.PUBLICATIONS_REVIEW,),
             unit_id=publication_unit_id(publication),
             exclude_user_ids={request.user.pk},
         )
@@ -3200,7 +3466,7 @@ def publication_submit(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:publication-detail", pk=pk)
 
 
-@roles_required(Role.PUBLISHER)
+@roles_required(CapabilityCode.PUBLICATIONS_REVIEW)
 @require_POST
 def publication_return(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(Publication, pk=pk)
@@ -3212,7 +3478,7 @@ def publication_return(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:publication-detail", pk=pk)
 
 
-@roles_required(Role.PUBLISHER)
+@roles_required(CapabilityCode.PUBLICATIONS_REVIEW)
 @require_POST
 def publication_approve(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(Publication, pk=pk)
@@ -3232,7 +3498,7 @@ def publication_reassign(request: HttpRequest, pk) -> HttpResponse:
     try:
         reviewer, reason = _posted_reassignment(
             request,
-            roles=(Role.PUBLISHER,),
+            roles=(CapabilityCode.PUBLICATIONS_REVIEW,),
             unit_id=publication_unit_id(publication),
             exclude_user_ids={publication.submitted_by_id},
         )
@@ -3243,7 +3509,7 @@ def publication_reassign(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:publication-detail", pk=pk)
 
 
-@roles_required(Role.PUBLISHER)
+@roles_required(CapabilityCode.PUBLICATIONS_REVIEW)
 @require_POST
 def publication_withdraw(request: HttpRequest, pk) -> HttpResponse:
     try:
@@ -3258,7 +3524,7 @@ def publication_withdraw(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:publication-detail", pk=pk)
 
 
-@global_roles_required(Role.CONTRACT_MANAGER)
+@global_roles_required(CapabilityCode.CONTRACT_IMPORT_MANAGE)
 def import_upload(request: HttpRequest) -> HttpResponse:
     form = ImportUploadForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
@@ -3300,7 +3566,10 @@ def import_upload(request: HttpRequest) -> HttpResponse:
 @login_required
 def import_list(request: HttpRequest) -> HttpResponse:
     can_view_contract_imports = has_role(
-        request.user, Role.ADMIN, Role.CONTRACT_MANAGER, Role.AUDITOR, unit_id=""
+        request.user,
+        CapabilityCode.CONTRACT_IMPORT_VIEW,
+        CapabilityCode.CONTRACT_IMPORT_MANAGE,
+        unit_id="",
     )
     can_view_scf_imports = can_import_catalog(request.user)
     if not can_view_contract_imports and not can_view_scf_imports:
@@ -3370,14 +3639,21 @@ def import_list(request: HttpRequest) -> HttpResponse:
         request,
         "management/import_list.html",
         {
-            "can_import_contracts": has_role(request.user, Role.ADMIN, Role.CONTRACT_MANAGER, unit_id=""),
+            "can_import_contracts": has_role(
+                request.user,
+                CapabilityCode.CONTRACT_IMPORT_MANAGE,
+                unit_id="",
+            ),
             "can_import_scf": can_view_scf_imports,
             "page": page,
         },
     )
 
 
-@global_roles_required(Role.CONTRACT_MANAGER, Role.AUDITOR)
+@global_roles_required(
+    CapabilityCode.CONTRACT_IMPORT_VIEW,
+    CapabilityCode.CONTRACT_IMPORT_MANAGE,
+)
 def import_detail(request: HttpRequest, pk) -> HttpResponse:
     batch = get_object_or_404(ImportBatch, pk=pk)
     row_status = request.GET.get("row_status", "").strip()
@@ -3397,7 +3673,7 @@ def import_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.CONTRACT_MANAGER)
+@global_roles_required(CapabilityCode.CONTRACT_IMPORT_MANAGE)
 @require_POST
 def import_confirm(request: HttpRequest, pk) -> HttpResponse:
     batch = get_object_or_404(ImportBatch, pk=pk)
@@ -3420,7 +3696,7 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:import-detail", pk=pk)
 
 
-@global_roles_required(Role.AUDITOR)
+@global_roles_required(CapabilityCode.AUDIT_VIEW)
 def audit_list(request: HttpRequest) -> HttpResponse:
     queryset = AuditEvent.objects.select_related("actor")
     query = request.GET.get("q", "").strip()
@@ -3433,7 +3709,10 @@ def audit_list(request: HttpRequest) -> HttpResponse:
     return render(request, "management/audit_list.html", {"page": _page(request, queryset), "query": query})
 
 
-@global_roles_required(Role.ADMIN)
+@global_roles_required(
+    CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+    CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+)
 def integration_list(request: HttpRequest) -> HttpResponse:
     connections = list(GLPIConnection.objects.all())
     latest_by_connection = {}
@@ -3473,7 +3752,7 @@ def integration_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_roles_required(CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE)
 def integration_edit(request: HttpRequest, pk=None) -> HttpResponse:
     connection = get_object_or_404(GLPIConnection, pk=pk) if pk else None
     form = GLPIConnectionForm(request.POST or None, instance=connection)
@@ -3495,7 +3774,7 @@ def integration_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_roles_required(CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE)
 @require_POST
 def integration_test(request: HttpRequest, pk) -> HttpResponse:
     connection = get_object_or_404(GLPIConnection, pk=pk)
@@ -3523,7 +3802,7 @@ def integration_test(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:integration-list")
 
 
-@global_roles_required(Role.ADMIN)
+@global_roles_required(CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE)
 @require_POST
 def integration_sync(request: HttpRequest, pk) -> HttpResponse:
     connection = get_object_or_404(GLPIConnection, pk=pk)
@@ -3546,7 +3825,10 @@ def integration_sync(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:integration-list")
 
 
-@global_roles_required(Role.ADMIN)
+@global_roles_required(
+    CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+    CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+)
 def integration_mapping_detail(request: HttpRequest, pk) -> HttpResponse:
     mapping = get_object_or_404(ExternalMapping.objects.select_related("connection"), pk=pk)
     conflict = mapping.conflict if isinstance(mapping.conflict, dict) else {}
@@ -3568,7 +3850,7 @@ def integration_mapping_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_roles_required(CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE)
 @require_POST
 def integration_reconcile(request: HttpRequest, pk, choice: str) -> HttpResponse:
     mapping = get_object_or_404(

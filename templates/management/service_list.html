@@ -5,7 +5,7 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">Portfólio</span><h1>Serviços</h1><p>Catálogo de serviços de negócio, técnicos, aplicações e componentes.</p></div>
-  {% if 'SERVICE_ARCHITECT' in current_roles or 'ADMIN' in current_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:service-create' %}">Novo serviço</a>{% endif %}
+  {% if 'portfolio.services.manage' in capabilities %}<a class="btn btn-primary" href="{% url 'management:service-create' %}">Novo serviço</a>{% endif %}
 </div>
 <form class="search-bar mb-4" role="search">
   <label class="visually-hidden" for="service-search">Pesquisar serviços</label>

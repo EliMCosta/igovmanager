@@ -45,9 +45,9 @@ from compliance.models import (
     ProgramControl,
     ResponsibilityKind,
 )
-from compliance.permissions import COMPLIANCE_ROLES
 from compliance.services.dashboard import compliance_posture
-from core.models import BackgroundJob, OrganizationUnit, Role, RoleAssignment
+from core.models import BackgroundJob, CapabilityCode, OrganizationUnit, Role, RoleAssignment
+from core.permissions import GOVERNANCE_READ_CAPABILITIES
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
@@ -114,16 +114,6 @@ PERSONAL_TASK_GROUPS = (
     ("follow", "Acompanhando"),
 )
 PERSONAL_TASK_GROUP_LABELS = dict(PERSONAL_TASK_GROUPS)
-GOVERNANCE_READ_ROLES = (
-    Role.ADMIN,
-    Role.GOVERNANCE_MANAGER,
-    Role.COMPLIANCE_MANAGER,
-    Role.AUDITOR,
-    Role.VIEWER,
-    Role.EDITOR,
-    Role.PUBLISHER,
-)
-
 CHART_COLORS = {
     "success": "var(--dashboard-success)",
     "warning": "var(--dashboard-warning)",
@@ -146,7 +136,19 @@ class _DashboardAccess:
             if self.is_superuser
             else [
                 (role, str(unit_id) if unit_id else None)
-                for role, unit_id in RoleAssignment.objects.filter(user=user).values_list("role", "unit_id")
+                for role, unit_id in RoleAssignment.objects.filter(
+                    user=user, role__active=True
+                ).values_list("role_id", "unit_id")
+            ]
+        )
+        self.capability_assignments = (
+            []
+            if self.is_superuser
+            else [
+                (capability, str(unit_id) if unit_id else None)
+                for capability, unit_id in RoleAssignment.objects.filter(
+                    user=user, role__active=True
+                ).values_list("role__capabilities__code", "unit_id")
             ]
         )
 
@@ -185,6 +187,34 @@ class _DashboardAccess:
             for role, assigned_unit_id in self.assignments
         )
 
+    def has_capability(self, capability: str, unit_id: str | None = None) -> bool:
+        if self.is_superuser:
+            return True
+        if unit_id is None:
+            return any(value == capability for value, _ in self.capability_assignments)
+        if unit_id == "":
+            return any(
+                value == capability and assigned_unit_id is None
+                for value, assigned_unit_id in self.capability_assignments
+            )
+        return any(
+            value == capability and assigned_unit_id in {None, unit_id}
+            for value, assigned_unit_id in self.capability_assignments
+        )
+
+    def capability_unit_ids(self, capability: str, *extra: str) -> set[str] | None:
+        selected = {capability, *extra}
+        if self.is_superuser or any(
+            value in selected and unit_id is None
+            for value, unit_id in self.capability_assignments
+        ):
+            return None
+        return {
+            unit_id
+            for value, unit_id in self.capability_assignments
+            if value in selected and unit_id is not None
+        }
+
 
 def _allowed_units(unit_ids: set[str] | None):
     queryset = OrganizationUnit.objects.all()
@@ -216,7 +246,7 @@ def _scoped(queryset, selected_unit, unit_ids: set[str] | None, field: str = "un
 
 def _scoped_normatives(user, selected_unit, access: _DashboardAccess):
     queryset = NormativeInstrument.objects.select_related("unit", "owner", "current_revision")
-    unit_ids = access.unit_ids(GOVERNANCE_READ_ROLES)
+    unit_ids = access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES)
     if unit_ids is not None:
         queryset = queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids) | Q(owner=user)).distinct()
     if selected_unit is not None:
@@ -407,9 +437,9 @@ def _bounded_records(
 
 def rasci_gap_count(programs) -> int:
     current_baseline_ids = programs.exclude(current_baseline=None).values("current_baseline_id")
-    scoped_role_assignments = RoleAssignment.objects.filter(user_id=OuterRef("user_id")).filter(
-        Q(unit__isnull=True) | Q(unit_id=OuterRef("program_control__baseline__program__unit_id"))
-    )
+    scoped_role_assignments = RoleAssignment.objects.filter(
+        user_id=OuterRef("user_id"), role__active=True
+    ).filter(Q(unit__isnull=True) | Q(unit_id=OuterRef("program_control__baseline__program__unit_id")))
     valid_responsibilities = (
         ControlResponsibility.objects.filter(
             program_control_id=OuterRef("pk"),
@@ -1315,7 +1345,7 @@ def build_personal_tasks(
 
     compliance_access = False
     if enabled("conformidade"):
-        compliance_unit_ids = access.unit_ids(COMPLIANCE_ROLES)
+        compliance_unit_ids = access.capability_unit_ids(CapabilityCode.COMPLIANCE_VIEW)
         scoped_assessments = ControlAssessment.objects.select_related(
             "campaign__program__unit",
             "program_control__control",
@@ -1327,8 +1357,8 @@ def build_personal_tasks(
         if selected_unit is not None:
             scoped_assessments = scoped_assessments.filter(campaign__program__unit=selected_unit)
         compliance_access = not (not access.is_superuser and access.has_role(Role.AUDITOR)) and (
-            access.has_role(
-                *COMPLIANCE_ROLES,
+            access.has_capability(
+                CapabilityCode.COMPLIANCE_VIEW,
                 unit_id=str(selected_unit.pk) if selected_unit is not None else None,
             )
             or scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
@@ -1831,7 +1861,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             ("NO_DATA", "Sem medição aprovada", indicators_without_data, "neutral"),
         ]
     )
-    compliance_unit_ids = access.unit_ids(COMPLIANCE_ROLES)
+    compliance_unit_ids = access.capability_unit_ids(CapabilityCode.COMPLIANCE_VIEW)
     all_scoped_assessments = ControlAssessment.objects.select_related(
         "campaign__program__unit",
         "program_control__control",
@@ -1845,8 +1875,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     if selected_unit is not None:
         all_scoped_assessments = all_scoped_assessments.filter(campaign__program__unit=selected_unit)
     compliance_access = not (not access.is_superuser and access.has_role(Role.AUDITOR)) and (
-        access.has_role(
-            *COMPLIANCE_ROLES,
+        access.has_capability(
+            CapabilityCode.COMPLIANCE_VIEW,
             unit_id=str(selected_unit.pk) if selected_unit is not None else None,
         )
         or all_scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
@@ -2300,7 +2330,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         compliance_access=compliance_access,
     )
 
-    can_view_jobs = access.has_role(Role.ADMIN, Role.AUDITOR, unit_id="")
+    can_view_jobs = access.has_capability(CapabilityCode.JOBS_VIEW, unit_id="")
     jobs_dead = BackgroundJob.objects.filter(status="DEAD").count() if can_view_jobs else 0
 
     kpis = [

@@ -2,18 +2,62 @@ from __future__ import annotations
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
-from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
+from django.core.exceptions import ValidationError
+from django.db import connections
+from django.db.models.signals import m2m_changed, post_delete, post_migrate, post_save, pre_save
 from django.dispatch import receiver
 
+from .access_control import ensure_access_catalog
 from .audit import audit_actor_id, audit_request_id, audit_source, serialize_instance
 from .mfa import apply_deferred_totp_verification
 from .models import (
+    AUDITOR_INCOMPATIBLE_CAPABILITIES,
+    AccessRole,
     AuditEvent,
     BackgroundJob,
+    Capability,
     Notification,
+    Role,
     TotpCredential,
     TotpEnrollmentAuthorization,
+    UserIdentity,
 )
+
+
+@receiver(post_save, sender=get_user_model())
+def ensure_user_identity_metadata(sender, instance, created=False, raw=False, **kwargs):
+    if created and not raw:
+        UserIdentity.objects.get_or_create(user=instance)
+
+
+@receiver(post_migrate)
+def restore_immutable_access_catalog(sender, app_config, using="default", **kwargs):
+    if (
+        app_config.label == "core"
+        and Capability._meta.db_table in connections[using].introspection.table_names()
+    ):
+        ensure_access_catalog()
+
+
+@receiver(m2m_changed, sender=AccessRole.capabilities.through)
+def preserve_auditor_independence(sender, instance, action, reverse, pk_set, **kwargs):
+    if action != "pre_add" or not pk_set:
+        return
+    if reverse:
+        if instance.pk not in AUDITOR_INCOMPATIBLE_CAPABILITIES:
+            return
+        roles = AccessRole.objects.filter(pk__in=pk_set, active=True)
+    else:
+        if not instance.active or not AUDITOR_INCOMPATIBLE_CAPABILITIES.intersection(pk_set):
+            return
+        roles = AccessRole.objects.filter(pk=instance.pk)
+    if roles.filter(
+        assignments__user__role_assignments__role_id=Role.AUDITOR,
+        assignments__user__role_assignments__role__active=True,
+    ).exists():
+        raise ValidationError(
+            "Papéis de gestão de conformidade não podem ser atribuídos a um Auditor."
+        )
 
 
 def _request_metadata(request) -> dict[str, str]:

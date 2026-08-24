@@ -39,7 +39,7 @@ from compliance.models import (
     TestExecution,
 )
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
-from core.models import OrganizationUnit, Role
+from core.models import CapabilityCode, OrganizationUnit, Role
 from governance.models import GovernanceRisk, NormativeRevision, NormativeRevisionState
 
 
@@ -50,8 +50,13 @@ def _active_users_for_program(program):
         .objects.filter(is_active=True)
         .filter(
             Q(is_superuser=True)
-            | Q(role_assignments__unit__isnull=True)
-            | Q(role_assignments__unit_id=unit_id)
+            | (
+                Q(role_assignments__role__active=True)
+                & (
+                    Q(role_assignments__unit__isnull=True)
+                    | Q(role_assignments__unit_id=unit_id)
+                )
+            )
         )
         .exclude(role_assignments__role=Role.AUDITOR)
         .distinct()
@@ -355,7 +360,8 @@ class CampaignForm(ComplianceStyledForm):
             .filter(
                 Q(is_superuser=True)
                 | Q(
-                    role_assignments__role__in=[Role.ADMIN, Role.COMPLIANCE_MANAGER],
+                    role_assignments__role__active=True,
+                    role_assignments__role__capabilities__code=CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
                 )
                 & reviewer_scope
             )

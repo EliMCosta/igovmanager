@@ -5,7 +5,7 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">Portfólio</span><h1>Fornecedores</h1><p>Empresas que participam da entrega dos serviços de TIC.</p></div>
-  {% if 'CONTRACT_MANAGER' in global_roles or 'ADMIN' in global_roles or request.user.is_superuser %}<a class="btn btn-primary" href="{% url 'management:supplier-create' %}">Novo fornecedor</a>{% endif %}
+  {% if 'contracts.suppliers.manage' in global_capabilities %}<a class="btn btn-primary" href="{% url 'management:supplier-create' %}">Novo fornecedor</a>{% endif %}
 </div>
 <form class="search-bar mb-4" role="search">
   <label class="visually-hidden" for="supplier-search">Pesquisar fornecedores</label>

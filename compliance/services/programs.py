@@ -280,13 +280,16 @@ def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
         RoleAssignment.objects.filter(
             user_id__in=assignee_ids,
             role=Role.AUDITOR,
+            role__active=True,
         ).values_list("user_id", flat=True)
     )
     assignment_scope = Q(unit__isnull=True)
     if baseline.program.unit_id:
         assignment_scope |= Q(unit_id=baseline.program.unit_id)
     scoped_assignee_ids = set(
-        RoleAssignment.objects.filter(assignment_scope, user_id__in=assignee_ids)
+        RoleAssignment.objects.filter(
+            assignment_scope, user_id__in=assignee_ids, role__active=True
+        )
         .values_list("user_id", flat=True)
         .distinct()
     )

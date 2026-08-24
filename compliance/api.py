@@ -147,7 +147,7 @@ from compliance.services.workflow import (
     start_campaign,
     submit_assessment,
 )
-from core.models import AuditEvent, BackgroundJob, Role
+from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import has_role
 
 
@@ -218,7 +218,11 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         unit = serializer.validated_data.get("unit")
         unit_id = str(unit.pk) if unit else ""
-        if not has_role(self.request.user, Role.ADMIN, Role.GOVERNANCE_MANAGER, unit_id=unit_id):
+        if not has_role(
+            self.request.user,
+            CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+            unit_id=unit_id,
+        ):
             raise PermissionDenied
         item = ComplianceProgram(**serializer.validated_data)
         try:
@@ -1356,7 +1360,7 @@ class ExceptionViewSet(
         serializer.save(requested_by=self.request.user)
 
     def _decide(self, request, approve):
-        if not has_role(request.user, Role.ADMIN, Role.GOVERNANCE_MANAGER, unit_id=""):
+        if not has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
             raise PermissionDenied
         serializer = ReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

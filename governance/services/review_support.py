@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet
 
 from core.audit import audit_request_id, audit_source
-from core.models import AuditEvent, BackgroundJob, Notification, NotificationSeverity, Role
+from core.models import AuditEvent, BackgroundJob, CapabilityCode, Notification, NotificationSeverity
 from core.permissions import has_role
 
 
@@ -18,7 +18,7 @@ def _unit_scope(unit_id) -> str:
 def reviewer_queryset(
     *, roles: Iterable[str], unit_id=None, exclude_user_ids: Iterable[int] = ()
 ) -> QuerySet:
-    role_values = list(dict.fromkeys([Role.ADMIN, *roles]))
+    capability_values = list(dict.fromkeys(roles))
     assignment_scope = Q(role_assignments__unit__isnull=True)
     if unit_id:
         assignment_scope |= Q(role_assignments__unit_id=unit_id)
@@ -27,7 +27,13 @@ def reviewer_queryset(
         .objects.filter(is_active=True)
         .filter(
             Q(is_superuser=True)
-            | (Q(role_assignments__role__in=role_values) & assignment_scope)
+            | (
+                Q(
+                    role_assignments__role__active=True,
+                    role_assignments__role__capabilities__code__in=capability_values,
+                )
+                & assignment_scope
+            )
         )
         .exclude(pk__in=set(exclude_user_ids))
         .distinct()
@@ -49,8 +55,10 @@ def validate_reviewer(
         raise ValidationError("O revisor selecionado não está ativo.")
     if reviewer.pk in set(exclude_user_ids):
         raise ValidationError("O revisor deve ser diferente de quem elaborou ou submeteu o item.")
-    if not has_role(reviewer, Role.ADMIN, *roles, unit_id=_unit_scope(unit_id)):
-        raise ValidationError("O revisor não possui papel no escopo deste item.")
+    if not all(role in CapabilityCode.values for role in roles):
+        raise ValidationError("A elegibilidade do revisor deve usar capacidades de negócio.")
+    if not has_role(reviewer, *roles, unit_id=_unit_scope(unit_id)):
+        raise ValidationError("O revisor não possui a capacidade no escopo deste item.")
 
 
 def require_assigned_reviewer(
