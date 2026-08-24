@@ -1,0 +1,241 @@
+dn: ou=users,dc=govtic,dc=local
+objectClass: organizationalUnit
+ou: users
+
+dn: ou=groups,dc=govtic,dc=local
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=ana.admin,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: ana.admin
+cn: Ana Admin
+sn: Admin
+givenName: Ana
+mail: ana.admin@govtic.local
+uidNumber: 10001
+gidNumber: 500
+homeDirectory: /home/ana.admin
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=bruno.governanca,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: bruno.governanca
+cn: Bruno Governanca
+sn: Governanca
+givenName: Bruno
+mail: bruno.governanca@govtic.local
+uidNumber: 10002
+gidNumber: 500
+homeDirectory: /home/bruno.governanca
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=carla.conformidade,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: carla.conformidade
+cn: Carla Conformidade
+sn: Conformidade
+givenName: Carla
+mail: carla.conformidade@govtic.local
+uidNumber: 10003
+gidNumber: 500
+homeDirectory: /home/carla.conformidade
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=diego.arquiteto,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: diego.arquiteto
+cn: Diego Arquiteto
+sn: Arquiteto
+givenName: Diego
+mail: diego.arquiteto@govtic.local
+uidNumber: 10004
+gidNumber: 500
+homeDirectory: /home/diego.arquiteto
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=elena.contratos,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: elena.contratos
+cn: Elena Contratos
+sn: Contratos
+givenName: Elena
+mail: elena.contratos@govtic.local
+uidNumber: 10005
+gidNumber: 500
+homeDirectory: /home/elena.contratos
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=fabio.fiscal,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: fabio.fiscal
+cn: Fabio Fiscal
+sn: Fiscal
+givenName: Fabio
+mail: fabio.fiscal@govtic.local
+uidNumber: 10006
+gidNumber: 500
+homeDirectory: /home/fabio.fiscal
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=gina.editorial,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: gina.editorial
+cn: Gina Editorial
+sn: Editorial
+givenName: Gina
+mail: gina.editorial@govtic.local
+uidNumber: 10007
+gidNumber: 500
+homeDirectory: /home/gina.editorial
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=hugo.auditor,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: hugo.auditor
+cn: Hugo Auditor
+sn: Auditor
+givenName: Hugo
+mail: hugo.auditor@govtic.local
+uidNumber: 10008
+gidNumber: 500
+homeDirectory: /home/hugo.auditor
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=iris.leitora,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: iris.leitora
+cn: Iris Leitora
+sn: Leitora
+givenName: Iris
+mail: iris.leitora@govtic.local
+uidNumber: 10009
+gidNumber: 500
+homeDirectory: /home/iris.leitora
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=joao.multifuncao,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: joao.multifuncao
+cn: Joao Multifuncao
+sn: Multifuncao
+givenName: Joao
+mail: joao.multifuncao@govtic.local
+uidNumber: 10010
+gidNumber: 500
+homeDirectory: /home/joao.multifuncao
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=katia.tic,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: katia.tic
+cn: Katia TIC
+sn: TIC
+givenName: Katia
+mail: katia.tic@govtic.local
+uidNumber: 10011
+gidNumber: 500
+homeDirectory: /home/katia.tic
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: uid=lucia.inconsistente,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: lucia.inconsistente
+cn: Lucia Inconsistente
+sn: Inconsistente
+givenName: Lucia
+mail: lucia.inconsistente@govtic.local
+uidNumber: 10012
+gidNumber: 500
+homeDirectory: /home/lucia.inconsistente
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
+dn: cn=govtic-admins,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-admins
+member: uid=ana.admin,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-gestores-governanca,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-gestores-governanca
+member: uid=bruno.governanca,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-gestores-conformidade,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-gestores-conformidade
+member: uid=carla.conformidade,ou=users,dc=govtic,dc=local
+member: uid=lucia.inconsistente,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-arquitetos,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-arquitetos
+member: uid=diego.arquiteto,ou=users,dc=govtic,dc=local
+member: uid=hugo.auditor,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-arquitetos-tic,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-arquitetos-tic
+member: uid=diego.arquiteto,ou=users,dc=govtic,dc=local
+member: uid=katia.tic,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-gestores-contrato,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-gestores-contrato
+member: uid=elena.contratos,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-gestores-contrato-tic,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-gestores-contrato-tic
+member: uid=katia.tic,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-fiscais,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-fiscais
+member: uid=elena.contratos,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-fiscais-adm,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-fiscais-adm
+member: uid=fabio.fiscal,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-editores,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-editores
+member: uid=gina.editorial,ou=users,dc=govtic,dc=local
+member: uid=katia.tic,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-publicadores,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-publicadores
+member: uid=gina.editorial,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-auditores,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-auditores
+member: uid=hugo.auditor,ou=users,dc=govtic,dc=local
+member: uid=lucia.inconsistente,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-leitores,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-leitores
+member: uid=bruno.governanca,ou=users,dc=govtic,dc=local
+member: uid=carla.conformidade,ou=users,dc=govtic,dc=local
+member: uid=fabio.fiscal,ou=users,dc=govtic,dc=local
+member: uid=iris.leitora,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-multifuncao,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-multifuncao
+member: uid=joao.multifuncao,ou=users,dc=govtic,dc=local

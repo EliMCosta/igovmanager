@@ -87,9 +87,7 @@ def test_settings_navigation_uses_only_new_web_paths(client, user_factory):
 
 
 @pytest.mark.django_db
-def test_custom_role_grants_only_its_capability_and_unit_scope(
-    client, unit, other_unit, user_factory
-):
+def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, other_unit, user_factory):
     role = AccessRole.objects.create(
         code="SERVICE_EDITOR_LOCAL",
         name="Editor local de serviços",
@@ -188,9 +186,7 @@ def test_access_administration_is_global_admin_only_and_protected_roles_are_read
         name="Operador de configurações",
         description="Administra unidades, sem administrar acessos.",
     )
-    delegated_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.SETTINGS_UNITS_MANAGE)
-    )
+    delegated_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SETTINGS_UNITS_MANAGE))
     delegated = user_factory(role=None)
     RoleAssignment.objects.create(user=delegated, role=delegated_role, unit=None)
     client.force_login(delegated)
@@ -203,17 +199,18 @@ def test_access_administration_is_global_admin_only_and_protected_roles_are_read
     client.force_login(admin)
     roles = client.get("/api/v1/configuracoes/papeis/")
     assert roles.status_code == 200
-    assert client.patch(
-        f"/api/v1/configuracoes/papeis/{Role.ADMIN}/",
-        {"name": "Alterado"},
-        content_type="application/json",
-    ).status_code == 400
+    assert (
+        client.patch(
+            f"/api/v1/configuracoes/papeis/{Role.ADMIN}/",
+            {"name": "Alterado"},
+            content_type="application/json",
+        ).status_code
+        == 400
+    )
 
 
 @pytest.mark.django_db
-def test_access_role_api_normalizes_code_before_uniqueness_validation(
-    client, user_factory
-):
+def test_access_role_api_normalizes_code_before_uniqueness_validation(client, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     client.force_login(admin)
     payload = {
@@ -224,9 +221,7 @@ def test_access_role_api_normalizes_code_before_uniqueness_validation(
         "capabilities": [],
     }
 
-    created = client.post(
-        "/api/v1/configuracoes/papeis/", payload, content_type="application/json"
-    )
+    created = client.post("/api/v1/configuracoes/papeis/", payload, content_type="application/json")
     duplicate = client.post(
         "/api/v1/configuracoes/papeis/",
         {**payload, "code": " custom_reviewer "},
@@ -255,9 +250,7 @@ def test_access_role_code_is_immutable_on_the_instance_that_created_it():
 
 
 @pytest.mark.django_db
-def test_inactive_custom_role_does_not_qualify_a_governance_body_chair(
-    unit, user_factory
-):
+def test_inactive_custom_role_does_not_qualify_a_governance_body_chair(unit, user_factory):
     role = AccessRole.objects.create(
         code="BODY_MEMBER",
         name="Membro de instância",
@@ -282,9 +275,7 @@ def test_inactive_custom_role_does_not_qualify_a_governance_body_chair(
 
 
 @pytest.mark.django_db
-def test_scoped_role_assignment_web_audit_serializes_unit(
-    client, unit, user_factory
-):
+def test_scoped_role_assignment_web_audit_serializes_unit(client, unit, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     target = user_factory(role=None)
     client.force_login(admin)
@@ -307,9 +298,7 @@ def test_scoped_role_assignment_web_audit_serializes_unit(
     )
     assert saved_event.after["unit"] == str(unit.pk)
 
-    removed = client.post(
-        reverse("management:role-assignment-delete", args=[assignment.pk])
-    )
+    removed = client.post(reverse("management:role-assignment-delete", args=[assignment.pk]))
 
     assert removed.status_code == 302
     assert not RoleAssignment.objects.filter(pk=assignment.pk).exists()
@@ -327,9 +316,7 @@ def test_integration_manager_can_open_mapping_details(client, user_factory):
         name="Gestor de integrações",
         description="Configura e opera integrações sem outras permissões.",
     )
-    role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE)
-    )
+    role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE))
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     connection = GLPIConnection.objects.create(
@@ -346,25 +333,17 @@ def test_integration_manager_can_open_mapping_details(client, user_factory):
     client.force_login(user)
 
     assert client.get(reverse("management:integration-list")).status_code == 200
-    assert client.get(
-        reverse("management:integration-mapping-detail", args=[mapping.pk])
-    ).status_code == 200
+    assert client.get(reverse("management:integration-mapping-detail", args=[mapping.pk])).status_code == 200
 
-    sync_response = client.post(
-        reverse("management:integration-sync", args=[connection.pk])
-    )
+    sync_response = client.post(reverse("management:integration-sync", args=[connection.pk]))
     sync_job = BackgroundJob.objects.get(job_type="glpi.sync_connection")
 
     assert sync_response.status_code == 302
-    assert client.get(
-        reverse("management:job-detail", args=[sync_job.pk])
-    ).status_code == 200
+    assert client.get(reverse("management:job-detail", args=[sync_job.pk])).status_code == 200
 
 
 @pytest.mark.django_db
-def test_role_assignment_api_uses_stable_code_and_ldap_assignment_is_read_only(
-    client, unit, user_factory
-):
+def test_role_assignment_api_uses_stable_code_and_ldap_assignment_is_read_only(client, unit, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     ldap_user = user_factory(role=None)
     assignment = RoleAssignment.objects.create(
@@ -377,16 +356,12 @@ def test_role_assignment_api_uses_stable_code_and_ldap_assignment_is_read_only(
 
     payload = client.get(f"/api/v1/configuracoes/atribuicoes/{assignment.pk}/").json()
     assert payload["role"] == Role.VIEWER
-    assert client.delete(
-        f"/api/v1/configuracoes/atribuicoes/{assignment.pk}/"
-    ).status_code == 403
+    assert client.delete(f"/api/v1/configuracoes/atribuicoes/{assignment.pk}/").status_code == 403
     assert RoleAssignment.objects.filter(pk=assignment.pk).exists()
 
 
 @pytest.mark.django_db
-def test_ldap_map_accepts_active_custom_role_and_fails_without_partial_update(
-    settings, unit, user_factory
-):
+def test_ldap_map_accepts_active_custom_role_and_fails_without_partial_update(settings, unit, user_factory):
     role = AccessRole.objects.create(
         code="LDAP_CUSTOM",
         name="Papel LDAP personalizado",
@@ -394,9 +369,7 @@ def test_ldap_map_accepts_active_custom_role_and_fails_without_partial_update(
     )
     role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SERVICES_MANAGE))
     user = user_factory(role=None)
-    settings.LDAP_GROUP_ROLE_MAP = {
-        "govtic-custom": {"role": role.code, "unit": unit.code}
-    }
+    settings.LDAP_GROUP_ROLE_MAP = {"govtic-custom": {"role": role.code, "unit": unit.code}}
 
     LDAPBackend._sync_roles(user, ["govtic-custom"])
     assignment = RoleAssignment.objects.get(user=user, source=AssignmentSource.LDAP)
@@ -451,6 +424,48 @@ def _authenticate_directory_user(settings, *, username: str, attributes: dict):
             username=username,
             password="valid-directory-password",
         )
+
+
+@pytest.mark.django_db
+def test_ldap_connections_skip_schema_attribute_name_checks(settings):
+    settings.LDAP_URI = "ldap://directory.example.test"
+    settings.LDAP_USER_BASE_DN = "ou=users,dc=example,dc=test"
+    settings.LDAP_GROUP_BASE_DN = ""
+    service_connection = MagicMock()
+    service_connection.search.return_value = True
+    service_connection.server = SimpleNamespace(
+        schema=SimpleNamespace(
+            attribute_types={
+                "uid": object(),
+                "givenName": object(),
+                "sn": object(),
+                "mail": object(),
+                "cn": object(),
+            }
+        )
+    )
+    service_connection.entries = [
+        SimpleNamespace(
+            entry_dn="uid=ana,ou=users,dc=example,dc=test",
+            entry_attributes_as_dict={"uid": ["ana"], "givenName": ["Ana"], "sn": ["Admin"]},
+        )
+    ]
+    service_context = MagicMock()
+    service_context.__enter__.return_value = service_connection
+    bind_context = MagicMock()
+
+    with (
+        patch("core.auth.Server"),
+        patch("core.auth.Connection", side_effect=[service_context, bind_context]) as connection_cls,
+    ):
+        user = LDAPBackend().authenticate(None, username="ana", password="valid-directory-password")
+
+    assert user is not None
+    assert connection_cls.call_count == 2
+    assert all(call.kwargs.get("check_names") is False for call in connection_cls.call_args_list)
+    requested = service_connection.search.call_args.kwargs["attributes"]
+    assert "uid" in requested
+    assert "sAMAccountName" not in requested
 
 
 @pytest.mark.django_db
@@ -514,9 +529,7 @@ def test_ldap_login_denies_when_directory_identity_matches_multiple_users(settin
 
 
 @pytest.mark.django_db
-def test_role_assignment_api_rolls_back_when_semantic_audit_fails(
-    client, unit, user_factory
-):
+def test_role_assignment_api_rolls_back_when_semantic_audit_fails(client, unit, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     target = user_factory(role=None)
     client.force_login(admin)
@@ -566,9 +579,7 @@ def test_access_role_web_rolls_back_when_semantic_audit_fails(client, user_facto
 
 
 @pytest.mark.django_db
-def test_compliance_capability_cannot_be_added_to_role_assigned_to_auditor(
-    client, user_factory
-):
+def test_compliance_capability_cannot_be_added_to_role_assigned_to_auditor(client, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     auditor = user_factory(role=Role.AUDITOR, unit=None)
     role = AccessRole.objects.create(
@@ -579,9 +590,7 @@ def test_compliance_capability_cannot_be_added_to_role_assigned_to_auditor(
     RoleAssignment.objects.create(user=auditor, role=role, unit=None)
     capability = Capability.objects.get(pk=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE)
 
-    with transaction.atomic(), pytest.raises(
-        ValidationError, match="não podem ser atribuídos"
-    ):
+    with transaction.atomic(), pytest.raises(ValidationError, match="não podem ser atribuídos"):
         role.capabilities.add(capability)
 
     client.force_login(admin)
@@ -602,9 +611,7 @@ def test_compliance_capability_cannot_be_added_to_role_assigned_to_auditor(
 
 
 @pytest.mark.django_db
-def test_compliance_role_assigned_to_auditor_cannot_be_reactivated_through_api(
-    client, user_factory
-):
+def test_compliance_role_assigned_to_auditor_cannot_be_reactivated_through_api(client, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     auditor = user_factory(role=Role.AUDITOR, unit=None)
     role = AccessRole.objects.create(
@@ -612,9 +619,7 @@ def test_compliance_role_assigned_to_auditor_cannot_be_reactivated_through_api(
         name="Papel de conformidade inativo",
         active=False,
     )
-    role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE)
-    )
+    role.capabilities.add(Capability.objects.get(pk=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE))
     RoleAssignment.objects.create(user=auditor, role=role, unit=None)
     client.force_login(admin)
 
@@ -631,9 +636,7 @@ def test_compliance_role_assigned_to_auditor_cannot_be_reactivated_through_api(
 
 
 @pytest.mark.django_db
-def test_auditor_compliance_capability_is_ineffective_even_if_database_is_inconsistent(
-    client, user_factory
-):
+def test_auditor_compliance_capability_is_ineffective_even_if_database_is_inconsistent(client, user_factory):
     auditor = user_factory(role=Role.AUDITOR, unit=None)
     role = AccessRole.objects.create(
         code="CORRUPTED_COMPLIANCE_ROLE",

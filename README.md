@@ -112,6 +112,33 @@ DJANGO_TEST_SQLITE=1 ./.venv/bin/python manage.py runserver 127.0.0.1:8000
 
 O arquivo `.test.sqlite3` é ignorado pelo Git. Esse modo é adequado apenas para desenvolvimento e demonstração; produção, fila concorrente, travas e garantias específicas usam PostgreSQL.
 
+## OpenLDAP local
+
+Sobe o diretório de demonstração e o `runserver` em <http://127.0.0.1:8000/conta/entrar/>. Sem TLS; só para desenvolvimento.
+
+```bash
+./deploy/ldap-demo/start.sh
+```
+
+Senha das contas: `GovTicDemo!2026`. Bind do diretório: `cn=admin,dc=govtic,dc=local` / `govtic-ldap-admin`.
+
+| Usuário | Papéis |
+| --- | --- |
+| `ana.admin` | `ADMIN` |
+| `bruno.governanca` | `GOVERNANCE_MANAGER`, `VIEWER` |
+| `carla.conformidade` | `COMPLIANCE_MANAGER`, `VIEWER` |
+| `diego.arquiteto` | `SERVICE_ARCHITECT` (global e `TIC`) |
+| `elena.contratos` | `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR` |
+| `fabio.fiscal` | `CONTRACT_INSPECTOR` (`ADM`), `VIEWER` |
+| `gina.editorial` | `EDITOR`, `PUBLISHER` |
+| `hugo.auditor` | `AUDITOR`, `SERVICE_ARCHITECT` |
+| `iris.leitora` | `VIEWER` |
+| `joao.multifuncao` | `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR`, `EDITOR`, `PUBLISHER`, `AUDITOR` |
+| `katia.tic` | `SERVICE_ARCHITECT` e `CONTRACT_MANAGER` (`TIC`), `EDITOR` |
+| `lucia.inconsistente` | `AUDITOR` + `COMPLIANCE_MANAGER` — login recusado |
+
+Papéis por unidade pedem `TIC` e `ADM` já cadastradas: entre como `ana.admin` e crie-as em Configurações → Unidades. Encerrar o diretório: `podman rm -f govtic-ldap`.
+
 ## Conta administrativa local
 
 A conta de contingência exige senha com pelo menos 14 caracteres. Crie ou atualize a conta informando a senha somente ao comando:
@@ -192,7 +219,7 @@ npm run build
 | `governance/` | Processos, serviços, governança, contratos, topologia e publicação. |
 | `integrations/` | GLPI, webhooks, sincronização e conciliação. |
 | `templates/` e `static/` | Interfaces pública e autenticada. |
-| `deploy/` e `nginx/` | Inicialização, backup, restauração e proxy. |
+| `deploy/` e `nginx/` | Inicialização, backup, restauração, proxy e diretório LDAP de demonstração. |
 | `tests/` | Testes automatizados. |
 | `docs/` | Arquitetura, desenvolvimento, operação e ADRs. |
 

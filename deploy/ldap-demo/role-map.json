@@ -1,0 +1,32 @@
+{
+  "govtic-admins": "ADMIN",
+  "govtic-gestores-governanca": "GOVERNANCE_MANAGER",
+  "govtic-gestores-conformidade": "COMPLIANCE_MANAGER",
+  "govtic-arquitetos": "SERVICE_ARCHITECT",
+  "govtic-arquitetos-tic": {
+    "role": "SERVICE_ARCHITECT",
+    "unit": "TIC"
+  },
+  "govtic-gestores-contrato": "CONTRACT_MANAGER",
+  "govtic-gestores-contrato-tic": {
+    "role": "CONTRACT_MANAGER",
+    "unit": "TIC"
+  },
+  "govtic-fiscais": "CONTRACT_INSPECTOR",
+  "govtic-fiscais-adm": {
+    "role": "CONTRACT_INSPECTOR",
+    "unit": "ADM"
+  },
+  "govtic-editores": "EDITOR",
+  "govtic-publicadores": "PUBLISHER",
+  "govtic-auditores": "AUDITOR",
+  "govtic-leitores": "VIEWER",
+  "govtic-multifuncao": [
+    "SERVICE_ARCHITECT",
+    "CONTRACT_MANAGER",
+    "CONTRACT_INSPECTOR",
+    "EDITOR",
+    "PUBLISHER",
+    "AUDITOR"
+  ]
+}

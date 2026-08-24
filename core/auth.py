@@ -7,7 +7,7 @@ from typing import Any
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import BaseBackend
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -26,6 +26,7 @@ from .models import (
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
+DIRECTORY_USER_ATTRIBUTES = ("uid", "sAMAccountName", "givenName", "sn", "mail", "cn")
 
 
 class LDAPBackend(BaseBackend):
@@ -45,12 +46,13 @@ class LDAPBackend(BaseBackend):
                 password=settings.LDAP_BIND_PASSWORD or None,
                 auto_bind=AUTO_BIND_TLS_BEFORE_BIND if settings.LDAP_START_TLS else True,
                 receive_timeout=8,
+                check_names=False,
             ) as service_connection:
                 found = service_connection.search(
                     settings.LDAP_USER_BASE_DN,
                     user_filter,
                     search_scope=SUBTREE,
-                    attributes=["uid", "sAMAccountName", "givenName", "sn", "mail", "cn"],
+                    attributes=self._search_attributes(service_connection),
                     size_limit=2,
                 )
                 if not found or len(service_connection.entries) != 1:
@@ -59,7 +61,14 @@ class LDAPBackend(BaseBackend):
                 user_dn = entry.entry_dn
                 attributes = entry.entry_attributes_as_dict
                 groups = self._groups(service_connection, user_dn)
-            with Connection(server, user=user_dn, password=password, auto_bind=True, receive_timeout=8):
+            with Connection(
+                server,
+                user=user_dn,
+                password=password,
+                auto_bind=True,
+                receive_timeout=8,
+                check_names=False,
+            ):
                 pass
         except LDAPException:
             logger.exception("LDAP authentication failed for %s", username)
@@ -87,6 +96,17 @@ class LDAPBackend(BaseBackend):
             logger.exception("LDAP identity could not be resolved for %s", username)
             return None
         return user
+
+    @staticmethod
+    def _search_attributes(
+        connection: Connection, wanted: tuple[str, ...] = DIRECTORY_USER_ATTRIBUTES
+    ) -> list[str]:
+        schema = connection.server.schema if connection.server else None
+        attribute_types = getattr(schema, "attribute_types", None) or {}
+        if attribute_types:
+            selected = [name for name in wanted if name in attribute_types]
+            return selected or ["*"]
+        return list(wanted)
 
     def _groups(self, connection: Connection, user_dn: str) -> list[str]:
         if not settings.LDAP_GROUP_BASE_DN:
@@ -129,20 +149,14 @@ class LDAPBackend(BaseBackend):
         remember(username or "")
         remember(LDAPBackend._first(attributes, "mail"))
         if not create_candidates:
-            raise ImproperlyConfigured(
-                "A entrada LDAP autenticada não informa uid nem sAMAccountName."
-            )
+            raise ImproperlyConfigured("A entrada LDAP autenticada não informa uid nem sAMAccountName.")
 
         identity_query = Q()
         for candidate in lookup_values:
             identity_query |= Q(username__iexact=candidate)
-        matches = list(
-            User.objects.select_for_update().filter(identity_query).order_by("pk")[:2]
-        )
+        matches = list(User.objects.select_for_update().filter(identity_query).order_by("pk")[:2])
         if len(matches) > 1:
-            raise ImproperlyConfigured(
-                "Mais de uma conta local corresponde à mesma identidade LDAP."
-            )
+            raise ImproperlyConfigured("Mais de uma conta local corresponde à mesma identidade LDAP.")
         if matches:
             return matches[0], False
         return User.objects.get_or_create(username=create_candidates[0])
@@ -183,13 +197,18 @@ class LDAPBackend(BaseBackend):
                 desired_assignments.append((access_role.pk, unit))
         with transaction.atomic():
             RoleAssignment.objects.filter(user=user, source=AssignmentSource.LDAP).delete()
-            for role_code, unit in desired_assignments:
-                RoleAssignment.objects.get_or_create(
-                    user=user,
-                    role_id=role_code,
-                    unit=unit,
-                    defaults={"source": AssignmentSource.LDAP},
-                )
+            try:
+                for role_code, unit in desired_assignments:
+                    RoleAssignment.objects.get_or_create(
+                        user=user,
+                        role_id=role_code,
+                        unit=unit,
+                        defaults={"source": AssignmentSource.LDAP},
+                    )
+            except ValidationError as exc:
+                raise ImproperlyConfigured(
+                    "Mapeamento LDAP inválido: os papéis sincronizados são incompatíveis."
+                ) from exc
 
     def get_user(self, user_id: int):
         return User.objects.filter(pk=user_id, is_active=True).first()

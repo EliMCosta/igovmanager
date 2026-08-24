@@ -21,6 +21,7 @@ from core.mfa import (
     totp_provisioning_uri,
 )
 from core.models import (
+    AssignmentSource,
     AuditEvent,
     Role,
     RoleAssignment,
@@ -376,3 +377,18 @@ def test_invalid_ldap_unit_mapping_never_becomes_a_global_role(settings, user_fa
         LDAPBackend._sync_roles(user, ["govtic-arquitetos"])
 
     assert not RoleAssignment.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
+def test_ldap_conflicting_auditor_and_compliance_roles_are_rejected(settings, user_factory):
+    user = user_factory(role=Role.SERVICE_ARCHITECT)
+    settings.LDAP_GROUP_ROLE_MAP = {
+        "govtic-auditores": Role.AUDITOR,
+        "govtic-leitores": Role.VIEWER,
+    }
+
+    with pytest.raises(ImproperlyConfigured, match="incompatíveis"):
+        LDAPBackend._sync_roles(user, ["govtic-auditores", "govtic-leitores"])
+
+    assignments = list(RoleAssignment.objects.filter(user=user).values_list("role_id", "source"))
+    assert assignments == [(Role.SERVICE_ARCHITECT, AssignmentSource.LOCAL)]
