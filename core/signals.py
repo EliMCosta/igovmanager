@@ -6,7 +6,14 @@ from django.db.models.signals import m2m_changed, post_delete, post_save, pre_sa
 from django.dispatch import receiver
 
 from .audit import audit_actor_id, audit_request_id, audit_source, serialize_instance
-from .models import AuditEvent, BackgroundJob, Notification
+from .mfa import apply_deferred_totp_verification
+from .models import (
+    AuditEvent,
+    BackgroundJob,
+    Notification,
+    TotpCredential,
+    TotpEnrollmentAuthorization,
+)
 
 
 def _request_metadata(request) -> dict[str, str]:
@@ -20,6 +27,7 @@ def _request_metadata(request) -> dict[str, str]:
 
 @receiver(user_logged_in)
 def audit_login(sender, request, user, **kwargs) -> None:
+    apply_deferred_totp_verification(request, user)
     AuditEvent.append(
         action="AUTH_LOGIN",
         object_type="auth.user",
@@ -59,7 +67,10 @@ def audit_login_failure(sender, credentials, request, **kwargs) -> None:
 
 
 def should_audit(instance) -> bool:
-    if isinstance(instance, (AuditEvent, BackgroundJob, Notification)):
+    if isinstance(
+        instance,
+        (AuditEvent, BackgroundJob, Notification, TotpCredential, TotpEnrollmentAuthorization),
+    ):
         return False
     if instance._meta.model_name in {"topologyreachability", "importrow"}:
         return False

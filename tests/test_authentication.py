@@ -1,12 +1,59 @@
 from __future__ import annotations
 
+from io import StringIO
+from unittest.mock import patch
+
 import pyotp
 import pytest
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.utils import timezone
 
+from core.audit import serialize_instance
 from core.auth import LDAPBackend
 from core.forms import TotpAuthenticationForm
-from core.models import AuditEvent, Role, RoleAssignment
+from core.mfa import (
+    MFA_ENROLLMENT_NEXT_SESSION_KEY,
+    MFA_ENROLLMENT_SECRET_SESSION_KEY,
+    MFA_VERIFIED_USER_SESSION_KEY,
+    totp_provisioning_uri,
+)
+from core.models import (
+    AuditEvent,
+    Role,
+    RoleAssignment,
+    TotpCredential,
+    TotpEnrollmentAuthorization,
+)
+
+PASSWORD = "correct-horse-battery-staple"
+
+
+def _admin_credentials(admin, *, totp: str = "") -> dict[str, str]:
+    return {"username": admin.username, "password": PASSWORD, "totp": totp}
+
+
+def _start_enrollment(client, admin, *, next_url: str = "/gestao/") -> str:
+    TotpEnrollmentAuthorization.objects.get_or_create(user=admin)
+    response = client.post(
+        f"/conta/entrar/?next={next_url}",
+        {**_admin_credentials(admin), "next": next_url},
+    )
+    assert response.status_code == 302
+    assert response.url == "/conta/mfa/configurar/"
+    setup = client.get(response.url)
+    assert setup.status_code == 200
+    return client.session[MFA_ENROLLMENT_SECRET_SESSION_KEY]
+
+
+def _different_totp(secret: str) -> str:
+    totp = pyotp.TOTP(secret)
+    candidate = "000000"
+    while totp.verify(candidate, valid_window=1):
+        candidate = f"{(int(candidate) + 1) % 1_000_000:06d}"
+    return candidate
 
 
 def test_totp_field_accepts_exactly_six_digits():
@@ -21,22 +68,293 @@ def test_totp_field_accepts_exactly_six_digits():
 
 
 @pytest.mark.django_db
-def test_local_superuser_requires_totp_on_management_and_admin_login(client, settings, user_factory):
-    settings.LOCAL_ADMIN_TOTP_SECRET = pyotp.random_base32()
+def test_first_local_superuser_login_is_restricted_until_enrollment(client, user_factory):
     admin = user_factory(superuser=True, username="contingencia")
-    credentials = {"username": admin.username, "password": "correct-horse-battery-staple"}
+    TotpEnrollmentAuthorization.objects.create(user=admin)
 
-    denied = client.post("/conta/entrar/", credentials)
+    response = client.post("/conta/entrar/", _admin_credentials(admin))
+
+    assert response.status_code == 302
+    assert response.url == "/conta/mfa/configurar/"
+    assert client.session[MFA_ENROLLMENT_NEXT_SESSION_KEY] == "/gestao/"
+    assert client.get("/gestao/").url == "/conta/mfa/configurar/"
+    assert client.get("/admin/").url == "/conta/mfa/configurar/"
+
+    api_response = client.get("/api/v1/schema/")
+    assert api_response.status_code == 403
+    assert api_response.json() == {"detail": "Configuração do MFA obrigatória."}
+    assert client.get("/conta/saude/").status_code == 200
+
+    logout = client.post("/conta/sair/")
+    assert logout.status_code == 302
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_admin_login_also_redirects_first_access_to_enrollment(client, user_factory):
+    admin = user_factory(superuser=True, username="contingencia")
+    TotpEnrollmentAuthorization.objects.create(user=admin)
+
+    response = client.post(
+        "/admin/login/?next=/admin/",
+        {**_admin_credentials(admin), "next": "/admin/"},
+    )
+
+    assert response.status_code == 302
+    assert response.url == "/conta/mfa/configurar/"
+    assert client.session[MFA_ENROLLMENT_NEXT_SESSION_KEY] == "/admin/"
+
+
+@pytest.mark.django_db
+def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(client, user_factory):
+    admin = user_factory(superuser=True, username="contingencia")
+    secret = _start_enrollment(client, admin, next_url="/admin/")
+    grouped_secret = " ".join(secret[index : index + 4] for index in range(0, len(secret), 4))
+
+    setup = client.get("/conta/mfa/configurar/")
+    assert grouped_secret.encode() in setup.content
+    assert b"GovTIC" in setup.content
+    provisioning_uri = totp_provisioning_uri(admin, secret)
+    parsed_totp = pyotp.parse_uri(provisioning_uri)
+    assert parsed_totp.secret == secret
+    assert parsed_totp.issuer == "GovTIC"
+    assert parsed_totp.name == admin.username
+
+    with patch("core.views.qrcode.make", wraps=__import__("qrcode").make) as make_qr:
+        qr_response = client.get("/conta/mfa/configurar/qr.svg")
+    assert qr_response.status_code == 200
+    assert qr_response["Content-Type"] == "image/svg+xml"
+    assert "no-store" in qr_response["Cache-Control"]
+    assert make_qr.call_args.args[0] == provisioning_uri
+
+    invalid = client.post(
+        "/conta/mfa/configurar/",
+        {"totp": _different_totp(secret)},
+    )
+    assert invalid.status_code == 200
+    assert b"C\xc3\xb3digo TOTP inv\xc3\xa1lido" in invalid.content
+    assert not TotpCredential.objects.filter(user=admin).exists()
+
+    code = pyotp.TOTP(secret).now()
+    accepted = client.post("/conta/mfa/configurar/", {"totp": code})
+    assert accepted.status_code == 302
+    assert accepted.url == "/admin/"
+
+    credential = TotpCredential.objects.get(user=admin)
+    assert credential.secret == secret
+    assert credential.confirmed_at is not None
+    assert not TotpEnrollmentAuthorization.objects.filter(user=admin).exists()
+    assert client.session[MFA_VERIFIED_USER_SESSION_KEY] == str(admin.pk)
+    assert MFA_ENROLLMENT_SECRET_SESSION_KEY not in client.session
+    assert client.get("/admin/").status_code == 200
+
+    event = AuditEvent.objects.get(action="MFA_TOTP_ENROLLED", actor=admin)
+    serialized = serialize_instance(credential)
+    assert serialized["secret"].startswith("<protegido:")
+    assert secret not in str(event.metadata)
+    assert code not in str(event.metadata)
+
+
+@pytest.mark.django_db
+def test_expired_or_concurrent_enrollment_never_overwrites_a_credential(client, user_factory):
+    admin = user_factory(superuser=True, username="contingencia")
+    secret = _start_enrollment(client, admin)
+
+    session = client.session
+    session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY)
+    session.save()
+    expired = client.post("/conta/mfa/configurar/", {"totp": pyotp.TOTP(secret).now()})
+    assert expired.status_code == 302
+    assert expired.url == "/conta/mfa/configurar/"
+    assert not TotpCredential.objects.filter(user=admin).exists()
+
+    replacement = client.get("/conta/mfa/configurar/")
+    assert replacement.status_code == 200
+    replacement_secret = client.session[MFA_ENROLLMENT_SECRET_SESSION_KEY]
+    TotpCredential.objects.create(
+        user=admin,
+        secret=pyotp.random_base32(),
+        confirmed_at=timezone.now(),
+    )
+    concurrent = client.post(
+        "/conta/mfa/configurar/",
+        {"totp": pyotp.TOTP(replacement_secret).now()},
+    )
+    assert concurrent.status_code == 302
+    assert concurrent.url == "/conta/entrar/"
+    assert TotpCredential.objects.get(user=admin).secret != replacement_secret
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_configured_local_superuser_requires_totp_on_both_login_pages(client, user_factory):
+    admin = user_factory(superuser=True, username="contingencia")
+    secret = pyotp.random_base32()
+    TotpCredential.objects.create(user=admin, secret=secret, confirmed_at=timezone.now())
+
+    denied = client.post("/conta/entrar/", _admin_credentials(admin))
     assert denied.status_code == 200
     assert not denied.wsgi_request.user.is_authenticated
 
+    wrong = client.post(
+        "/admin/login/?next=/admin/",
+        {**_admin_credentials(admin, totp=_different_totp(secret)), "next": "/admin/"},
+    )
+    assert wrong.status_code == 200
+    assert not wrong.wsgi_request.user.is_authenticated
+
     accepted = client.post(
         "/admin/login/?next=/admin/",
-        {**credentials, "totp": pyotp.TOTP(settings.LOCAL_ADMIN_TOTP_SECRET).now(), "next": "/admin/"},
+        {**_admin_credentials(admin, totp=pyotp.TOTP(secret).now()), "next": "/admin/"},
     )
     assert accepted.status_code == 302
     assert accepted.url == "/admin/"
+    assert client.session[MFA_VERIFIED_USER_SESSION_KEY] == str(admin.pk)
     assert AuditEvent.objects.filter(action="AUTH_LOGIN", actor=admin).exists()
+
+    client.post("/conta/sair/")
+    management_login = client.post(
+        "/conta/entrar/",
+        _admin_credentials(admin, totp=pyotp.TOTP(secret).now()),
+    )
+    assert management_login.status_code == 302
+    assert management_login.url == "/gestao/"
+
+
+@pytest.mark.django_db
+def test_configured_superuser_session_without_totp_verification_must_login_again(client, user_factory):
+    admin = user_factory(superuser=True, username="contingencia")
+    TotpCredential.objects.create(
+        user=admin,
+        secret=pyotp.random_base32(),
+        confirmed_at=timezone.now(),
+    )
+    client.force_login(admin)
+
+    response = client.get("/gestao/")
+
+    assert response.status_code == 302
+    assert response.url == "/conta/entrar/?next=%2Fgestao%2F"
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_existing_superuser_without_enrollment_authorization_fails_closed(client, user_factory):
+    admin = user_factory(superuser=True, username="contingencia")
+
+    response = client.post("/conta/entrar/", _admin_credentials(admin))
+
+    assert response.status_code == 200
+    assert b"redefini\xc3\xa7\xc3\xa3o administrativa expl\xc3\xadcita" in response.content
+    assert not response.wsgi_request.user.is_authenticated
+    assert not TotpCredential.objects.filter(user=admin).exists()
+
+    client.force_login(admin)
+    blocked = client.get("/gestao/")
+    assert blocked.status_code == 302
+    assert blocked.url == "/conta/entrar/"
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_totp_verification_survives_switching_from_an_authenticated_user(client, user_factory):
+    current_user = user_factory(username="gestor")
+    admin = user_factory(superuser=True, username="contingencia")
+    secret = pyotp.random_base32()
+    TotpCredential.objects.create(user=admin, secret=secret, confirmed_at=timezone.now())
+    client.force_login(current_user)
+
+    response = client.post(
+        "/conta/entrar/",
+        _admin_credentials(admin, totp=pyotp.TOTP(secret).now()),
+    )
+
+    assert response.status_code == 302
+    assert response.url == "/gestao/"
+    assert client.session["_auth_user_id"] == str(admin.pk)
+    assert client.session[MFA_VERIFIED_USER_SESSION_KEY] == str(admin.pk)
+    assert client.get("/admin/").status_code == 200
+
+
+@pytest.mark.django_db
+def test_role_admin_and_ldap_style_superuser_are_not_in_totp_scope(client, user_factory):
+    role_admin = user_factory(role=Role.ADMIN, username="gestor")
+    response = client.post(
+        "/conta/entrar/",
+        {"username": role_admin.username, "password": PASSWORD},
+    )
+    assert response.status_code == 302
+    assert response.url == "/gestao/"
+
+    client.post("/conta/sair/")
+    ldap_superuser = user_factory(superuser=True, username="ldap-admin")
+    ldap_superuser.set_unusable_password()
+    ldap_superuser.save(update_fields=["password"])
+    client.force_login(ldap_superuser)
+    assert client.get("/gestao/").status_code == 200
+
+
+@pytest.mark.django_db
+def test_bootstrap_preserves_mfa_unless_reset_is_explicit(monkeypatch):
+    monkeypatch.setenv("LOCAL_ADMIN_USERNAME", "contingencia")
+    monkeypatch.setenv("LOCAL_ADMIN_PASSWORD", PASSWORD)
+    monkeypatch.delenv("LOCAL_ADMIN_TOTP_SECRET", raising=False)
+    output = StringIO()
+
+    call_command("bootstrap_admin", stdout=output)
+
+    admin = get_user_model().objects.get(username="contingencia")
+    assert admin.is_superuser and admin.is_staff and admin.check_password(PASSWORD)
+    assert not TotpCredential.objects.filter(user=admin).exists()
+    assert TotpEnrollmentAuthorization.objects.filter(user=admin).exists()
+    assert "primeiro acesso" in output.getvalue()
+
+    credential = TotpCredential.objects.create(
+        user=admin,
+        secret=pyotp.random_base32(),
+        confirmed_at=timezone.now(),
+    )
+    call_command("bootstrap_admin", stdout=StringIO())
+    assert TotpCredential.objects.filter(pk=credential.pk).exists()
+    assert not TotpEnrollmentAuthorization.objects.filter(user=admin).exists()
+
+    call_command("bootstrap_admin", "--reset-mfa", stdout=StringIO())
+    assert not TotpCredential.objects.filter(user=admin).exists()
+    assert TotpEnrollmentAuthorization.objects.filter(user=admin).exists()
+    reset_event = AuditEvent.objects.filter(action="MFA_TOTP_RESET").latest("id")
+    assert reset_event.source == "SYSTEM"
+    assert reset_event.metadata == {
+        "username": "contingencia",
+        "credential_existed": True,
+    }
+
+
+@pytest.mark.django_db
+def test_bootstrap_requires_explicit_reset_for_existing_account_without_mfa(monkeypatch):
+    admin = get_user_model().objects.create_user(
+        username="contingencia",
+        password="senha-anterior-com-mais-de-14-caracteres",
+        is_staff=True,
+        is_superuser=True,
+    )
+    monkeypatch.setenv("LOCAL_ADMIN_USERNAME", admin.username)
+    monkeypatch.setenv("LOCAL_ADMIN_PASSWORD", PASSWORD)
+
+    with pytest.raises(CommandError, match="--reset-mfa"):
+        call_command("bootstrap_admin", stdout=StringIO())
+
+    admin.refresh_from_db()
+    assert admin.check_password("senha-anterior-com-mais-de-14-caracteres")
+    assert not TotpEnrollmentAuthorization.objects.filter(user=admin).exists()
+    assert not AuditEvent.objects.filter(
+        action="EMERGENCY_ADMIN_CONFIGURED",
+        object_id=str(admin.pk),
+    ).exists()
+
+    call_command("bootstrap_admin", "--reset-mfa", stdout=StringIO())
+    admin.refresh_from_db()
+    assert admin.check_password(PASSWORD)
+    assert TotpEnrollmentAuthorization.objects.filter(user=admin).exists()
 
 
 @pytest.mark.django_db

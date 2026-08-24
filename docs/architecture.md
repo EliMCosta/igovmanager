@@ -115,7 +115,7 @@ Respostas anônimas recebem cache público e validadores HTTP. Respostas com ses
 
 - Produção exige `DJANGO_DEBUG=false`, chave secreta, senha PostgreSQL, hosts permitidos e HTTPS corretamente encaminhado.
 - Cookies de sessão e CSRF são `Secure` fora de debug. O aplicativo adiciona CSP, `Permissions-Policy`, proteção contra framing, HSTS e demais cabeçalhos Django.
-- A conta local superusuária exige senha e TOTP; LDAP deve validar TLS em produção.
-- Credenciais e tokens GLPI são ocultados da API e da auditoria, mas atualmente ficam armazenados em campos comuns do banco. O acesso ao PostgreSQL e aos backups deve ser tratado como acesso a segredos. Cofre externo ou criptografia em nível de aplicação exigem uma decisão arquitetural futura.
+- A conta local superusuária exige senha e TOTP individual cadastrado pela interface no primeiro acesso; o cadastro depende de autorização explícita criada pelo comando administrativo e nenhuma rota protegida é liberada antes da confirmação. LDAP deve validar TLS em produção.
+- O segredo TOTP e as credenciais e tokens GLPI são ocultados da API e da auditoria, mas atualmente ficam armazenados em campos comuns do banco. O acesso ao PostgreSQL e aos backups deve ser tratado como acesso a segredos. Cofre externo ou criptografia em nível de aplicação exigem uma decisão arquitetural futura.
 - A suíte automatizada usa SQLite. Travas consultivas, `SKIP LOCKED`, triggers de imutabilidade, extensões e CTEs do PostgreSQL precisam de validação adicional em um ambiente de integração antes de uma liberação de produção.
 - A fila no banco atende à escala atual, mas não oferece isolamento e recursos de um broker dedicado.

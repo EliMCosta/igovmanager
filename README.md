@@ -114,18 +114,15 @@ O arquivo `.test.sqlite3` é ignorado pelo Git. Esse modo é adequado apenas par
 
 ## Conta administrativa local
 
-A conta de contingência exige senha com pelo menos 14 caracteres e um segredo TOTP. Gere um segredo, registre-o em um aplicativo autenticador e mantenha o mesmo valor no ambiente da aplicação:
+A conta de contingência exige senha com pelo menos 14 caracteres. Crie ou atualize a conta informando a senha somente ao comando:
 
 ```bash
-./.venv/bin/python -c "import pyotp; print(pyotp.random_base32())"
-
 export LOCAL_ADMIN_USERNAME=admin
 export LOCAL_ADMIN_PASSWORD='uma-senha-com-14-ou-mais-caracteres'
-export LOCAL_ADMIN_TOTP_SECRET='SEGREDO_BASE32_GERADO'
 ./.venv/bin/python manage.py bootstrap_admin
 ```
 
-Ao usar a pilha em contêineres, configure `LOCAL_ADMIN_TOTP_SECRET` em `.env`, recrie o serviço e forneça a senha somente ao comando:
+Ao usar a pilha em contêineres, forneça a senha somente ao comando:
 
 ```bash
 podman compose -f compose.yml -f compose.tls.yml up -d --build
@@ -134,7 +131,14 @@ podman compose -f compose.yml -f compose.tls.yml exec \
   web python manage.py bootstrap_admin
 ```
 
-Não mantenha `LOCAL_ADMIN_PASSWORD` em `.env`.
+O comando autoriza um único cadastro de MFA. No primeiro acesso com usuário e senha, a interface obriga o cadastro do autenticador TOTP por QR Code ou chave manual antes de liberar qualquer funcionalidade protegida. Não mantenha `LOCAL_ADMIN_PASSWORD` em `.env`.
+
+Se o autenticador for perdido, redefina a senha e remova explicitamente a credencial MFA; o próximo acesso repetirá o cadastro:
+
+```bash
+export LOCAL_ADMIN_PASSWORD='uma-nova-senha-com-14-ou-mais-caracteres'
+./.venv/bin/python manage.py bootstrap_admin --reset-mfa
+```
 
 ## Pilha completa com Podman
 

@@ -53,6 +53,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "core.middleware.RequestContextMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "core.middleware.TotpEnforcementMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.http.ConditionalGetMiddleware",
     "core.middleware.SecurityHeadersMiddleware",
@@ -158,7 +159,6 @@ LDAP_GROUP_FILTER = os.getenv("LDAP_GROUP_FILTER") or "(member={user_dn})"
 LDAP_GROUP_ROLE_MAP = json.loads(os.getenv("LDAP_GROUP_ROLE_MAP") or "{}")
 LDAP_START_TLS = env_bool("LDAP_START_TLS")
 LDAP_TLS_VALIDATE = env_bool("LDAP_TLS_VALIDATE", True)
-LOCAL_ADMIN_TOTP_SECRET = os.getenv("LOCAL_ADMIN_TOTP_SECRET", "")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],

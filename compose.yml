@@ -38,7 +38,6 @@ services:
       LDAP_GROUP_ROLE_MAP: ${LDAP_GROUP_ROLE_MAP:-}
       LDAP_START_TLS: ${LDAP_START_TLS:-false}
       LDAP_TLS_VALIDATE: ${LDAP_TLS_VALIDATE:-true}
-      LOCAL_ADMIN_TOTP_SECRET: ${LOCAL_ADMIN_TOTP_SECRET:-}
       EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
       SMTP_HOST: ${SMTP_HOST:-localhost}
       SMTP_PORT: ${SMTP_PORT:-587}

@@ -40,6 +40,7 @@ def serialize_instance(instance: models.Model) -> dict[str, Any]:
             "oauth_password",
             "access_token",
             "refresh_token",
+            "secret",
             "webhook_secret",
             "content",
             "source_content",

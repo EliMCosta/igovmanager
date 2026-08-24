@@ -187,6 +187,36 @@ class RoleAssignment(TimeStampedUUIDModel):
             )
 
 
+class TotpCredential(TimeStampedUUIDModel):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="totp_credential",
+    )
+    secret = models.CharField(max_length=64, editable=False)
+    confirmed_at = models.DateTimeField(editable=False)
+
+    class Meta:
+        ordering = ["user__username"]
+
+    def __str__(self) -> str:
+        return f"TOTP de {self.user.get_username()}"
+
+
+class TotpEnrollmentAuthorization(TimeStampedUUIDModel):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="totp_enrollment_authorization",
+    )
+
+    class Meta:
+        ordering = ["user__username"]
+
+    def __str__(self) -> str:
+        return f"Cadastro TOTP autorizado para {self.user.get_username()}"
+
+
 class AuditEvent(models.Model):
     id = models.BigAutoField(primary_key=True)
     occurred_at = models.DateTimeField(default=timezone.now, editable=False, db_index=True)

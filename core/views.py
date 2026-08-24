@@ -1,19 +1,139 @@
 from __future__ import annotations
 
+import pyotp
+import qrcode
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import views as auth_views
-from django.db import connection
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import connection, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render, resolve_url
 from django.template.loader import get_template
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_http_methods
+from qrcode.image.svg import SvgPathFillImage
 
-from .forms import TotpAuthenticationForm
+from .forms import TotpAuthenticationForm, TotpSetupForm
+from .mfa import (
+    MFA_ENROLLMENT_NEXT_SESSION_KEY,
+    MFA_ENROLLMENT_SECRET_SESSION_KEY,
+    is_totp_verified,
+    mark_totp_verified,
+    requires_totp,
+    totp_provisioning_uri,
+)
+from .models import AuditEvent, TotpCredential, TotpEnrollmentAuthorization
 
 
 class LoginView(auth_views.LoginView):
     authentication_form = TotpAuthenticationForm
     template_name = "registration/login.html"
+
+
+def _totp_enrollment_success_url(request: HttpRequest) -> str:
+    target = request.session.pop(MFA_ENROLLMENT_NEXT_SESSION_KEY, "")
+    if target and url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return target
+    return resolve_url(settings.LOGIN_REDIRECT_URL)
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def totp_setup(request: HttpRequest) -> HttpResponse:
+    if not requires_totp(request.user):
+        raise PermissionDenied
+    if TotpCredential.objects.filter(user=request.user).exists():
+        if is_totp_verified(request, request.user):
+            return redirect(_totp_enrollment_success_url(request))
+        auth_logout(request)
+        messages.warning(request, "Entre novamente e confirme o código TOTP.")
+        return redirect("login")
+    if not TotpEnrollmentAuthorization.objects.filter(user=request.user).exists():
+        auth_logout(request)
+        messages.error(request, "Redefina a conta administrativa antes de cadastrar o MFA.")
+        return redirect("login")
+
+    secret = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
+    if request.method == "POST" and not secret:
+        messages.error(request, "A sessão de configuração expirou. Leia o novo QR Code.")
+        return redirect("totp-setup")
+    if not secret:
+        secret = pyotp.random_base32()
+        request.session[MFA_ENROLLMENT_SECRET_SESSION_KEY] = secret
+
+    form = TotpSetupForm(request.POST or None, secret=secret)
+    if request.method == "POST" and form.is_valid():
+        user_model = get_user_model()
+        with transaction.atomic():
+            user = user_model.objects.select_for_update().get(pk=request.user.pk)
+            _credential, created = TotpCredential.objects.get_or_create(
+                user=user,
+                defaults={"secret": secret, "confirmed_at": timezone.now()},
+            )
+            if created:
+                TotpEnrollmentAuthorization.objects.filter(user=user).delete()
+                AuditEvent.append(
+                    action="MFA_TOTP_ENROLLED",
+                    object_type="auth.user",
+                    object_id=str(user.pk),
+                    actor=user,
+                    source="WEB",
+                    request_id=getattr(request, "request_id", None),
+                    metadata={"username": user.get_username()},
+                )
+        if not created:
+            request.session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY, None)
+            auth_logout(request)
+            messages.error(request, "O MFA foi configurado em outra sessão. Entre novamente.")
+            return redirect("login")
+
+        mark_totp_verified(request, request.user)
+        request.session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY, None)
+        messages.success(request, "Autenticador configurado com sucesso.")
+        return redirect(_totp_enrollment_success_url(request))
+
+    grouped_secret = " ".join(secret[index : index + 4] for index in range(0, len(secret), 4))
+    return render(
+        request,
+        "registration/totp_setup.html",
+        {"form": form, "grouped_secret": grouped_secret},
+    )
+
+
+@login_required
+@require_GET
+@never_cache
+def totp_setup_qr(request: HttpRequest) -> HttpResponse:
+    if (
+        not requires_totp(request.user)
+        or TotpCredential.objects.filter(user=request.user).exists()
+        or not TotpEnrollmentAuthorization.objects.filter(user=request.user).exists()
+    ):
+        raise PermissionDenied
+    secret = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
+    if not secret:
+        return HttpResponse(
+            "Sessão de configuração expirada.",
+            status=410,
+            content_type="text/plain; charset=utf-8",
+        )
+    provisioning_uri = totp_provisioning_uri(request.user, secret)
+    image = qrcode.make(provisioning_uri, image_factory=SvgPathFillImage)
+    response = HttpResponse(image.to_string(), content_type="image/svg+xml")
+    response["Cache-Control"] = "private, no-store"
+    response["Pragma"] = "no-cache"
+    return response
 
 
 @require_GET

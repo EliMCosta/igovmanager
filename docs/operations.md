@@ -33,7 +33,6 @@ O `compose.yml` sem a sobreposição TLS só deve ser usado atrás de um termina
 | `DJANGO_SECURE_SSL_REDIRECT` | Deve ser `true` quando o aplicativo recebe indicação HTTPS correta. |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Banco principal. |
 | `LDAP_*` | Conexão, busca, grupos, TLS e mapeamento de papéis. |
-| `LOCAL_ADMIN_TOTP_SECRET` | Segredo TOTP da conta local de contingência. |
 | `SMTP_*`, `DEFAULT_FROM_EMAIL` | Entrega de notificações. |
 | `JOB_*` | Polling, expiração de trava e número máximo de tentativas. |
 | `PUBLIC_CACHE_SECONDS` | TTL das respostas públicas. |
@@ -58,13 +57,23 @@ Também é possível associar uma lista de papéis ao mesmo grupo. Papéis desco
 
 ## Conta administrativa de contingência
 
-Crie uma conta local somente após definir `LOCAL_ADMIN_USERNAME`, uma senha de pelo menos 14 caracteres e o mesmo `LOCAL_ADMIN_TOTP_SECRET` usado pelo serviço:
+Crie a conta local após definir `LOCAL_ADMIN_USERNAME` e uma senha de pelo menos 14 caracteres:
 
 ```bash
 ./.venv/bin/python manage.py bootstrap_admin
 ```
 
-Em contêiner, forneça `LOCAL_ADMIN_PASSWORD` apenas para a execução do comando; não a mantenha no ambiente permanente. Cadastre o segredo TOTP em um autenticador antes de depender da conta. O procedimento cria um evento de auditoria.
+Em contêiner, forneça `LOCAL_ADMIN_PASSWORD` apenas para a execução do comando; não a mantenha no ambiente permanente. O comando autoriza um único cadastro de MFA. No primeiro acesso, a conta permanece restrita à tela de configuração até que o QR Code ou a chave manual sejam cadastrados e o primeiro código TOTP seja confirmado.
+
+Executar novamente o comando preserva a credencial MFA existente. Em caso de perda do autenticador, redefina a senha e force um novo cadastro explicitamente:
+
+```bash
+./.venv/bin/python manage.py bootstrap_admin --reset-mfa
+```
+
+O cadastro e o reset do MFA geram eventos de auditoria sem registrar segredo, URI ou códigos. O reset de senha invalida as sessões existentes.
+
+Na atualização de uma instalação anterior, remova `LOCAL_ADMIN_TOTP_SECRET`. Contas existentes sem uma credencial individual falham de forma fechada: redefina a senha e autorize um novo cadastro explicitamente com `bootstrap_admin --reset-mfa`. Até a execução do comando, conhecer somente a senha antiga não permite substituir o segundo fator.
 
 ## Observabilidade
 

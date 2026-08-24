@@ -17,6 +17,7 @@ dependencies = [
   "psycopg[binary]>=3.2.10,<4",
   "pyotp>=2.9,<3",
   "pypdf>=6.0,<7",
+  "qrcode>=8.2,<9",
   "weasyprint>=66.0,<67",
 ]
 
