@@ -18,6 +18,8 @@ flowchart LR
 
 Não há broker externo. Trabalhos, tentativas, travas e resultados são persistidos no PostgreSQL.
 
+Os fluxos de negócio implementados estão em [Fluxos da plataforma](fluxos.md).
+
 ## Módulos
 
 | Módulo | Responsabilidade |

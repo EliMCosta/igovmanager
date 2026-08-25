@@ -183,7 +183,6 @@
     if (!version) return;
     const updateCredentials = () => {
       form.dataset.version = version.value;
-      const legacy = new Set(["app_token", "user_token"]);
       const modern = new Set([
         "api_version",
         "client_id",
@@ -192,9 +191,7 @@
         "oauth_password",
       ]);
       form.querySelectorAll("[data-field-name]").forEach((wrapper) => {
-        const hidden = version.value === "10"
-          ? modern.has(wrapper.dataset.fieldName)
-          : legacy.has(wrapper.dataset.fieldName);
+        const hidden = version.value === "10" && modern.has(wrapper.dataset.fieldName);
         wrapper.hidden = hidden;
         wrapper.querySelectorAll("input, select, textarea").forEach((input) => {
           input.disabled = hidden;

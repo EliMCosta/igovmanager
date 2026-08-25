@@ -5,6 +5,7 @@ O GovTIC é uma aplicação Django para governança de serviços, contratos, for
 ## Guias
 
 - [Arquitetura](architecture.md): componentes, domínios, fluxos, segurança e limites atuais.
+- [Fluxos da plataforma](fluxos.md): diagramas Mermaid dos fluxos principais 01–12.
 - [Desenvolvimento e testes](development.md): preparação do ambiente, execução local e verificações de qualidade.
 - [Operação](operations.md): implantação, configuração, autenticação, monitoramento, backup e restauração.
 - [Decisões arquiteturais](adr/README.md): índice dos ADRs aceitos.

@@ -12,7 +12,14 @@ from django.urls import reverse
 
 from core.models import BackgroundJob
 from integrations.glpi import LegacyGLPIClient, V11GLPIClient
-from integrations.models import GLPIConnection, GLPIVersion, WebhookEvent
+from integrations.jobs import process_webhook
+from integrations.models import (
+    ExternalMapping,
+    GLPIConnection,
+    GLPIVersion,
+    WebhookEvent,
+    WebhookState,
+)
 
 
 @pytest.fixture
@@ -25,6 +32,8 @@ def connection():
         client_secret="secret",
         oauth_username="robot",
         oauth_password="password",
+        app_token="app",
+        user_token="user",
         webhook_secret="webhook-secret",
     )
 
@@ -44,11 +53,75 @@ def test_webhook_requires_signature_and_is_idempotent(client, connection):
 
 
 @pytest.mark.django_db
+def test_glpi_11_webhook_crc_challenge(client, connection):
+    url = reverse("integrations:glpi-webhook", args=[connection.pk])
+    response = client.get(url, {"crc_token": "challenge-token"})
+    expected = hmac.new(
+        connection.webhook_secret.encode(),
+        b"challenge-token",
+        hashlib.sha256,
+    ).hexdigest()
+
+    assert response.status_code == 200
+    assert response.content.decode() == expected
+
+
+@pytest.mark.django_db
+def test_native_glpi_11_signature_and_configured_item_type_are_accepted(client, connection):
+    url = reverse("integrations:glpi-webhook", args=[connection.pk]) + "?itemtype=Computer"
+    body = json.dumps({"event": "item_update", "item": {"id": 10}}).encode()
+    timestamp = str(int(datetime.now(tz=UTC).timestamp()))
+    signature = hmac.new(
+        connection.webhook_secret.encode(),
+        body + timestamp.encode(),
+        hashlib.sha256,
+    ).hexdigest()
+
+    response = client.post(
+        url,
+        body,
+        content_type="application/json",
+        HTTP_X_GLPI_SIGNATURE=signature,
+        HTTP_X_GLPI_TIMESTAMP=timestamp,
+    )
+
+    assert response.status_code == 202
+    assert WebhookEvent.objects.get().payload["itemtype"] == "Computer"
+
+
+@pytest.mark.django_db
+def test_webhook_processing_refetches_canonical_remote_item(connection):
+    event = WebhookEvent.objects.create(
+        connection=connection,
+        delivery_id="event-refetch",
+        payload={
+            "itemtype": "Ticket",
+            "item": {"id": 10, "name": "Conteúdo parcial do webhook"},
+        },
+    )
+    remote = Mock()
+    remote.get.return_value = {"id": 10, "name": "Conteúdo canônico"}
+
+    with patch("integrations.jobs.client_for", return_value=remote):
+        result = process_webhook({"event_id": event.pk})
+
+    remote.get.assert_called_once_with("Ticket", "10")
+    mapping = ExternalMapping.objects.get(pk=result["mapping_id"])
+    assert mapping.baseline_external["name"] == "Conteúdo canônico"
+    event.refresh_from_db()
+    assert event.state == WebhookState.PROCESSED
+
+
+@pytest.mark.django_db
 def test_webhook_rejects_expired_timestamp(client, connection):
     url = reverse("integrations:glpi-webhook", args=[connection.pk])
     body = json.dumps({"itemtype": "Ticket", "id": 10}).encode()
-    signature = hmac.new(connection.webhook_secret.encode(), body, hashlib.sha256).hexdigest()
     timestamp = int((datetime.now(tz=UTC) - timedelta(minutes=6)).timestamp())
+    signature = hmac.new(
+        connection.webhook_secret.encode(),
+        body + str(timestamp).encode(),
+        hashlib.sha256,
+    ).hexdigest()
     response = client.post(
         url,
         body,

@@ -250,7 +250,10 @@ FIELD_DESCRIPTIONS = {
     "actual_value": "Informe o resultado apurado para o indicador no período.",
     "amount": "Informe o valor monetário do lançamento.",
     "api_version": "Informe a versão da API usada na comunicação com o GLPI.",
-    "app_token": "Informe o token da aplicação fornecido pelo GLPI 10.",
+    "app_token": (
+        "Informe o token da aplicação da API legada. Ele é necessário no GLPI 10 e no "
+        "GLPI 11 para fornecedores, contratos e vínculos."
+    ),
     "audience": "Descreva quem utiliza ou é atendido pelo serviço.",
     "availability_target": "Informe o percentual de disponibilidade divulgado para o serviço.",
     "base_url": "Informe o endereço-base da instalação do GLPI, incluindo http ou https.",
@@ -405,7 +408,10 @@ FIELD_DESCRIPTIONS = {
     "unit_of_measure": "Selecione a unidade usada para expressar os valores do indicador.",
     "url": "Informe o endereço completo da fonte oficial quando a revisão utilizar um link.",
     "user": "Selecione a pessoa à qual o vínculo ou papel será atribuído.",
-    "user_token": "Informe o token do usuário fornecido pelo GLPI 10.",
+    "user_token": (
+        "Informe o token de um usuário técnico da API legada. Ele é necessário no GLPI 10 "
+        "e no GLPI 11 para fornecedores, contratos e vínculos."
+    ),
     "username": "Informe o identificador institucional usado para acesso ou integração com o LDAP.",
     "value": "Informe o valor financeiro definido pelo instrumento contratual.",
     "verify_tls": "Indique se o certificado HTTPS do GLPI deve ser validado.",

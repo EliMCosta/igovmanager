@@ -5,7 +5,6 @@ from core.permissions import has_role
 from integrations.glpi import client_for, close_client
 from integrations.models import ExternalMapping, GLPIConnection, SyncDirection, SyncState
 from integrations.serializers import ExternalMappingSerializer, GLPIConnectionSerializer
-from integrations.sync import SYNC_RESOURCES
 
 
 class AdminIntegrationPermission(permissions.BasePermission):
@@ -46,7 +45,7 @@ class GLPIConnectionViewSet(viewsets.ModelViewSet):
         connection = self.get_object()
         client = client_for(connection)
         try:
-            client.list(SYNC_RESOURCES[0][1], start=0, limit=1)
+            client.test_connection()
         except Exception as exc:
             connection.last_error = str(exc)[:8000]
             connection.save(update_fields=["last_error", "updated_at"])

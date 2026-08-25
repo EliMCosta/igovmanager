@@ -143,6 +143,176 @@ def test_shared_changes_on_both_sides_create_conflict_and_require_reconciliation
 
 
 @pytest.mark.django_db
+def test_bidirectional_write_is_read_back_before_baseline_advances(glpi_connection):
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save(update_fields=["direction", "updated_at"])
+    remote = Mock()
+    initial = {
+        "id": 7,
+        "name": "Nome inicial",
+        "comment": "Fantasia inicial",
+        "registration_number": "11222333000181",
+        "is_deleted": False,
+    }
+    mapping = sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.SUPPLIER,
+        "Supplier",
+        initial,
+    )
+    supplier = Supplier.objects.get(pk=mapping.local_id)
+    supplier.trade_name = "Fantasia atualizada"
+    supplier.save()
+    remote.get.return_value = {**initial, "comment": "Fantasia atualizada"}
+
+    mapping = sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.SUPPLIER,
+        "Supplier",
+        initial,
+    )
+
+    assert mapping.state == SyncState.SYNCED
+    assert mapping.baseline_external["trade_name"] == "Fantasia atualizada"
+    remote.update.assert_called_once()
+    remote.get.assert_called_once_with("Supplier", "7")
+
+
+@pytest.mark.django_db
+def test_silent_remote_field_rejection_creates_conflict(glpi_connection):
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save(update_fields=["direction", "updated_at"])
+    remote = Mock()
+    initial = {
+        "id": 7,
+        "name": "Nome inicial",
+        "comment": "Fantasia inicial",
+        "registration_number": "11222333000181",
+        "is_deleted": False,
+    }
+    mapping = sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.SUPPLIER,
+        "Supplier",
+        initial,
+    )
+    supplier = Supplier.objects.get(pk=mapping.local_id)
+    supplier.trade_name = "Valor ignorado pelo remoto"
+    supplier.save()
+    remote.get.return_value = initial
+
+    mapping = sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.SUPPLIER,
+        "Supplier",
+        initial,
+    )
+
+    assert mapping.state == SyncState.CONFLICT
+    assert "não persistiu" in mapping.conflict["reason"]
+    assert mapping.baseline_external["trade_name"] == "Fantasia inicial"
+
+
+@pytest.mark.django_db
+def test_contract_supplier_relation_changes_are_applied(glpi_connection):
+    remote = Mock()
+    first_supplier = sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.SUPPLIER,
+        "Supplier",
+        {"id": 7, "name": "Fornecedor inicial"},
+    )
+    second_supplier = sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.SUPPLIER,
+        "Supplier",
+        {"id": 8, "name": "Fornecedor substituto"},
+    )
+    initial = {
+        "id": 9,
+        "num": "42/2026",
+        "name": "Contrato",
+        "suppliers_id": 7,
+    }
+    mapping = sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.CONTRACT,
+        "Contract",
+        initial,
+    )
+
+    mapping = sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.CONTRACT,
+        "Contract",
+        {**initial, "suppliers_id": 8},
+    )
+
+    contract = Contract.objects.get(pk=mapping.local_id)
+    assert contract.supplier_id == second_supplier.local_id
+    assert contract.supplier_id != first_supplier.local_id
+    assert mapping.baseline_external["supplier_external_id"] == "8"
+
+
+@pytest.mark.django_db
+def test_bidirectional_contract_ci_removal_is_deleted_remotely(glpi_connection):
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save(update_fields=["direction", "updated_at"])
+    remote = Mock()
+    sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.SUPPLIER,
+        "Supplier",
+        {"id": 7, "name": "Fornecedor"},
+    )
+    sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.CI,
+        "Computer",
+        {"id": 3, "name": "Servidor"},
+    )
+    sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.CONTRACT,
+        "Contract",
+        {"id": 9, "num": "42/2026", "name": "Contrato", "suppliers_id": 7},
+    )
+    relation = {"id": 55, "contracts_id": 9, "items_id": 3, "itemtype": "Computer"}
+    mapping = sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.CONTRACT_CI,
+        "Contract_Item",
+        relation,
+    )
+    TopologyEdge.objects.get(pk=mapping.local_id).delete()
+
+    mapping = sync_external_item(
+        glpi_connection,
+        remote,
+        ExternalEntityType.CONTRACT_CI,
+        "Contract_Item",
+        relation,
+    )
+
+    remote.delete.assert_called_once_with("Contract_Item", "55")
+    assert mapping.local_id is None
+    assert mapping.state == SyncState.SYNCED
+    assert mapping.baseline_external["active"] is False
+
+
+@pytest.mark.django_db
 def test_mapping_key_includes_external_item_type(glpi_connection):
     ExternalMapping.objects.create(
         connection=glpi_connection,
@@ -255,7 +425,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
 ):
     administrator = user_factory(role=Role.ADMIN)
     remote = Mock()
-    remote.list.return_value = []
+    remote.test_connection.return_value = None
     remote.close.side_effect = RuntimeError("killSession indisponível")
     client.force_login(administrator)
 
@@ -268,7 +438,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
         web_response = client.post(
             reverse("management:integration-test", args=[glpi_connection.pk])
         )
-    remote.list.side_effect = RuntimeError("credenciais inválidas")
+    remote.test_connection.side_effect = RuntimeError("credenciais inválidas")
     with patch("integrations.api.client_for", return_value=remote):
         failed_response = client.post(
             f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/",

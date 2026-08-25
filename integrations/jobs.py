@@ -70,9 +70,18 @@ def sync_connection(payload: dict) -> dict:
 def process_webhook(payload: dict) -> dict:
     event = WebhookEvent.objects.select_related("connection").get(pk=payload["event_id"])
     data = event.payload
-    item_name = str(data.get("itemtype") or data.get("item_type") or data.get("type") or "")
+    embedded = data.get("item") if isinstance(data.get("item"), dict) else {}
+    item_name = str(
+        data.get("itemtype")
+        or data.get("item_type")
+        or data.get("type")
+        or embedded.get("itemtype")
+        or embedded.get("item_type")
+        or embedded.get("type")
+        or ""
+    )
     resolved = webhook_entity(item_name)
-    external_id = str(data.get("id") or data.get("item_id") or data.get("item", {}).get("id") or "")
+    external_id = str(data.get("id") or data.get("item_id") or embedded.get("id") or "")
     if not resolved or not external_id:
         event.state = WebhookState.FAILED
         event.error = "Payload sem tipo ou identificador externo reconhecido."
@@ -82,9 +91,7 @@ def process_webhook(payload: dict) -> dict:
     entity_type, item_type = resolved
     client = client_for(event.connection)
     try:
-        incoming = data.get("item") if isinstance(data.get("item"), dict) else None
-        if not incoming or len(incoming) <= 1:
-            incoming = client.get(item_type, external_id)
+        incoming = client.get(item_type, external_id)
         incoming = {**incoming, "id": incoming.get("id") or external_id}
         mapping = sync_external_item(
             event.connection,

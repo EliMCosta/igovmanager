@@ -65,11 +65,23 @@ class GLPIConnection(TimeStampedUUIDModel):
         if self.version == GLPIVersion.V10 and (not self.user_token or not self.app_token):
             raise ValidationError("GLPI 10 exige App-Token e User-Token.")
         if self.version == GLPIVersion.V11 and not all(
-            [self.client_id, self.client_secret, self.oauth_username, self.oauth_password]
+            [
+                self.client_id,
+                self.client_secret,
+                self.oauth_username,
+                self.oauth_password,
+                self.app_token,
+                self.user_token,
+            ]
         ):
-            raise ValidationError("GLPI 11 exige cliente OAuth2 e credenciais de um usuário técnico.")
+            raise ValidationError(
+                "GLPI 11 exige OAuth2 e App-Token/User-Token para os recursos ainda "
+                "disponíveis somente na API legada."
+            )
         if self.version == GLPIVersion.V11 and self.api_version != "v2.3":
-            raise ValidationError({"api_version": "O Release 1 fixa a API do GLPI em v2.3."})
+            raise ValidationError(
+                {"api_version": "A integração com GLPI 11 usa a API de alto nível v2.3."}
+            )
 
     def __str__(self) -> str:
         return self.name

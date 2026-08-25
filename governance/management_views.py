@@ -188,7 +188,6 @@ from governance.services.topology import (
 )
 from integrations.glpi import client_for, close_client
 from integrations.models import ExternalMapping, GLPIConnection, SyncDirection, SyncState
-from integrations.sync import SYNC_RESOURCES
 
 
 def _error_message(exc: ValidationError) -> str:
@@ -3766,7 +3765,7 @@ def integration_edit(request: HttpRequest, pk=None) -> HttpResponse:
         {
             "form": form,
             "title": "Conexão GLPI",
-            "description": "Selecione a versão para informar somente as credenciais compatíveis.",
+            "description": "Selecione a versão e informe as credenciais exigidas pelas APIs do GLPI.",
             "form_kind": "glpi",
             "form_version": request.POST.get("version") or (connection.version if connection else "11"),
             "cancel_url": reverse("management:integration-list"),
@@ -3780,7 +3779,7 @@ def integration_test(request: HttpRequest, pk) -> HttpResponse:
     connection = get_object_or_404(GLPIConnection, pk=pk)
     client = client_for(connection)
     try:
-        client.list(SYNC_RESOURCES[0][1], start=0, limit=1)
+        client.test_connection()
     except Exception as exc:
         connection.last_error = str(exc)[:8000]
         connection.save(update_fields=["last_error", "updated_at"])
