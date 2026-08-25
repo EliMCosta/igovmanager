@@ -219,7 +219,7 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
     )
     if evidence.assessment_id:
         assessment = (
-            ControlAssessment.objects.select_for_update()
+            ControlAssessment.objects.select_for_update(of=("self",))
             .select_related("campaign")
             .get(pk=evidence.assessment_id)
         )
@@ -228,7 +228,7 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
         if assessment.campaign.status != CampaignStatus.ACTIVE:
             raise ValidationError("Evidências de campanha encerrada não podem ser excluídas.")
     elif evidence.finding_action_id:
-        action = FindingAction.objects.select_for_update().get(pk=evidence.finding_action_id)
+        action = FindingAction.objects.select_for_update(of=("self",)).get(pk=evidence.finding_action_id)
         if action.status == FindingActionStatus.COMPLETED:
             raise ValidationError("Evidências de providência concluída não podem ser excluídas.")
         if not can_handle_finding_action(actor, action):

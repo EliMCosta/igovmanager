@@ -167,6 +167,83 @@ export LOCAL_ADMIN_PASSWORD='uma-nova-senha-com-14-ou-mais-caracteres'
 ./.venv/bin/python manage.py bootstrap_admin --reset-mfa
 ```
 
+## Ambiente local de aceite com dados realistas
+
+O arquivo `compose.acceptance.yml` é independente da pilha de produção. Ele inicia PostgreSQL 15, OpenLDAP, MariaDB 10.11, GLPI 10.0.26, Mailpit 1.31.0, inicializador, aplicação, worker, Nginx e, sob o perfil `test`, Playwright 1.62.1. Todos os serviços publicados escutam apenas em `127.0.0.1`.
+
+Obtenha externamente o CSV oficial completo do SCF 2026.2 e informe seu caminho absoluto. A carga confere versão, hash e totais estruturais antes de persistir qualquer catálogo:
+
+```bash
+export SCF_CSV_PATH="$(realpath secure-controls-framework-scf-2026-2.csv)"
+export LOAD_SYNTHETIC_DATA=true
+podman compose -f compose.acceptance.yml up -d --build
+podman compose -f compose.acceptance.yml ps
+podman compose -f compose.acceptance.yml logs init glpi-bootstrap
+```
+
+O inicializador só termina depois das migrações, do LDAP, do provisionamento da API GLPI e da carga sintética. Uma base marcada com a mesma versão é verificada e reutilizada. Base parcial, marcador obsoleto, mapa LDAP inválido, token GLPI recusado, flag malformada ou SCF diferente da distribuição esperada interrompem a inicialização com instruções de correção.
+
+Para subir apenas os componentes e as identidades, sem catálogo nem cenário sintético:
+
+```bash
+LOAD_SYNTHETIC_DATA=false podman compose -f compose.acceptance.yml up -d --build
+```
+
+Endereços padrão:
+
+- GovTIC: <http://127.0.0.1:8080/>;
+- GLPI: <http://127.0.0.1:8081/>;
+- Mailpit: <http://127.0.0.1:8025/>;
+- LDAP: `ldap://127.0.0.1:10389`.
+
+As portas podem ser alteradas com `ACCEPTANCE_HTTP_PORT`, `ACCEPTANCE_GLPI_PORT`, `ACCEPTANCE_MAILPIT_PORT` e `ACCEPTANCE_LDAP_PORT`. O runner aceita `ACCEPTANCE_BASE_URL` quando precisar testar outro endereço. `LDAP_GROUP_ROLE_MAP_FILE` aponta, dentro do contêiner, para o JSON de papéis; por padrão usa o arquivo versionado `deploy/ldap-demo/role-map.json` sem duplicá-lo no Compose.
+
+### Credenciais exclusivamente locais
+
+> **Atenção:** todas as senhas, segredos e tokens abaixo são valores públicos de teste, inadequados para qualquer implantação ou dado real.
+
+| Uso | Credencial local |
+| --- | --- |
+| Administrador global por papel, sem MFA | `admin.local` / `GovTicDemo!2026` |
+| Superusuário de contingência | `contingencia` / `GovTicDemo!2026`; exige cadastro TOTP real no primeiro acesso |
+| Personas LDAP da tabela “OpenLDAP local” | usuário indicado / `GovTicDemo!2026` |
+| Identidade LDAP deliberadamente inválida | `lucia.inconsistente` / `GovTicDemo!2026`; o login deve ser recusado |
+| Interface GLPI | `glpi` / `glpi` |
+| App-Token GLPI | `govtic-e2e-app-token` |
+| User-Token GLPI | `govtic-e2e-user-token` |
+
+Os tokens podem ser substituídos por `GLPI10_E2E_APP_TOKEN` e `GLPI10_E2E_USER_TOKEN`; os mesmos valores precisam chegar ao provisionador e aos testes.
+
+### Aceitação no navegador e GLPI oficial
+
+O projeto Chromium é o padrão, executa com um worker e ordem determinística. Traces, capturas, vídeos e relatório HTML de falhas ficam em `test-results/` e `playwright-report/`:
+
+```bash
+podman compose -f compose.acceptance.yml --profile test run --rm --no-deps playwright
+```
+
+Firefox e WebKit permanecem instalados, mas são opt-in:
+
+```bash
+podman compose -f compose.acceptance.yml --profile test run --rm --no-deps \
+  playwright npm run test:acceptance:all
+```
+
+Execute também a suíte de integração existente contra a imagem oficial do GLPI 10:
+
+```bash
+GLPI10_E2E_URL=http://127.0.0.1:8081 \
+GLPI10_E2E_APP_TOKEN=govtic-e2e-app-token \
+GLPI10_E2E_USER_TOKEN=govtic-e2e-user-token \
+./.venv/bin/pytest tests/test_glpi_official_images.py
+```
+
+Os volumes nomeados permanecem após os testes para inspeção. Isso inclui bancos, objetos GLPI, mensagens do Mailpit, mídia privada, estáticos, cache Nginx e a chave TOTP cadastrada pelo runner. O reset determinístico abaixo remove todo esse estado do ambiente de aceite:
+
+```bash
+podman compose -f compose.acceptance.yml down -v
+```
+
 ## Pilha completa com Podman
 
 Para uma implantação com TLS terminado pelo Nginx do projeto, configure `.env`, os caminhos do certificado e da chave e execute:

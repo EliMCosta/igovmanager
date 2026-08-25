@@ -9,7 +9,7 @@
     {% url 'management:publication-return' publication.pk as return_url %}
     {% url 'management:publication-approve' publication.pk as approve_url %}
     {% url 'management:publication-reassign' publication.pk as reassign_url %}
-    {% include "management/_workflow_controls.html" with workflow=workflow submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label="Aprovar e publicar" only %}
+    {% include "management/_workflow_controls.html" with workflow=workflow submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label="Aprovar e publicar" csrf_token=csrf_token only %}
     {% if current_snapshot %}
       {% if 'publication.content.review' in capabilities %}
         <form method="post" action="{% url 'management:publication-withdraw' publication.pk %}" class="sensitive-action-form">{% csrf_token %}<input class="form-control form-control-sm" name="reason" placeholder="Justificativa da retirada" required><button class="btn btn-outline-danger" data-confirm="Confirma a retirada desta publicação do portal?">Retirar</button></form>

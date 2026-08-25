@@ -159,9 +159,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             "status": finding.status,
             "status_label": finding.get_status_display(),
             "owner": finding.owner.get_username() if finding.owner else "",
-            "response_due_date": (
-                finding.response_due_date.isoformat() if finding.response_due_date else ""
-            ),
+            "response_due_date": (finding.response_due_date.isoformat() if finding.response_due_date else ""),
             "remediation_due_date": (
                 finding.remediation_due_date.isoformat() if finding.remediation_due_date else ""
             ),
@@ -409,7 +407,7 @@ def _pdf_content(snapshot: dict) -> bytes:
 def generate_report(report: ComplianceReport) -> ComplianceReport:
     with transaction.atomic():
         report = (
-            ComplianceReport.objects.select_for_update()
+            ComplianceReport.objects.select_for_update(of=("self",))
             .select_related("program__current_baseline__release", "campaign__baseline__release")
             .get(pk=report.pk)
         )
@@ -428,7 +426,7 @@ def generate_report(report: ComplianceReport) -> ComplianceReport:
             extension = "pdf"
         filename = f"conformidade-{report.program.code.casefold()}-{report.pk}.{extension}"
         with transaction.atomic():
-            report = ComplianceReport.objects.select_for_update().get(pk=report.pk)
+            report = ComplianceReport.objects.select_for_update(of=("self",)).get(pk=report.pk)
             if report.status == ReportStatus.READY:
                 return report
             report.snapshot = snapshot
@@ -440,7 +438,7 @@ def generate_report(report: ComplianceReport) -> ComplianceReport:
             report.save()
     except Exception as exc:
         with transaction.atomic():
-            failed_report = ComplianceReport.objects.select_for_update().get(pk=report.pk)
+            failed_report = ComplianceReport.objects.select_for_update(of=("self",)).get(pk=report.pk)
             if failed_report.status != ReportStatus.READY:
                 failed_report.status = ReportStatus.FAILED
                 failed_report.error = str(exc)[:8000]

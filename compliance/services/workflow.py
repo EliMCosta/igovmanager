@@ -144,7 +144,9 @@ def start_campaign(
     reviewer=None,
 ) -> AssessmentCampaign:
     program = (
-        ComplianceProgram.objects.select_for_update().select_related("current_baseline").get(pk=program.pk)
+        ComplianceProgram.objects.select_for_update(of=("self",))
+        .select_related("current_baseline")
+        .get(pk=program.pk)
     )
     if not can_manage_program(actor, program):
         raise ValidationError("O usuário não pode iniciar campanhas neste escopo.")
@@ -161,9 +163,7 @@ def start_campaign(
         queryset = queryset.filter(execution_mode=ExecutionMode.LOCAL)
     if controls is not None:
         selected_ids = {item.pk for item in controls}
-        eligible_ids = set(
-            queryset.filter(pk__in=selected_ids).values_list("pk", flat=True)
-        )
+        eligible_ids = set(queryset.filter(pk__in=selected_ids).values_list("pk", flat=True))
         if eligible_ids != selected_ids:
             raise ValidationError(
                 "Todos os controles selecionados devem estar disponíveis para execução nesta campanha."
@@ -230,7 +230,7 @@ def cancel_campaign(
     reason: str,
 ) -> AssessmentCampaign:
     campaign = (
-        AssessmentCampaign.objects.select_for_update()
+        AssessmentCampaign.objects.select_for_update(of=("self",))
         .select_related("program")
         .get(pk=campaign.pk)
     )
@@ -267,7 +267,7 @@ def cancel_campaign(
 @transaction.atomic
 def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment:
     assessment = (
-        ControlAssessment.objects.select_for_update()
+        ControlAssessment.objects.select_for_update(of=("self",))
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
         .get(pk=assessment.pk)
     )
@@ -310,7 +310,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
 @transaction.atomic
 def return_assessment(assessment: ControlAssessment, actor, notes: str) -> ControlAssessment:
     assessment = (
-        ControlAssessment.objects.select_for_update()
+        ControlAssessment.objects.select_for_update(of=("self",))
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
         .get(pk=assessment.pk)
     )
@@ -343,7 +343,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
 @transaction.atomic
 def approve_assessment(assessment: ControlAssessment, actor, notes: str = "") -> ControlAssessment:
     assessment = (
-        ControlAssessment.objects.select_for_update()
+        ControlAssessment.objects.select_for_update(of=("self",))
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
         .get(pk=assessment.pk)
     )
@@ -429,7 +429,7 @@ def decide_exception(
     exception: ControlException, actor, *, approve: bool, notes: str = ""
 ) -> ControlException:
     exception = (
-        ControlException.objects.select_for_update()
+        ControlException.objects.select_for_update(of=("self",))
         .select_related("requested_by", "program_control__baseline__program")
         .get(pk=exception.pk)
     )
@@ -481,9 +481,9 @@ def schedule_compliance_work() -> dict:
         ExternalAuditDiligenceStatus.IN_PROGRESS,
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }
-    for diligence in ExternalAuditDiligence.objects.select_related(
-        "owner", "engagement__program"
-    ).filter(status__in=open_diligence_statuses):
+    for diligence in ExternalAuditDiligence.objects.select_related("owner", "engagement__program").filter(
+        status__in=open_diligence_statuses
+    ):
         days = (diligence.response_due_date - today).days
         if days not in {7, 3, 1, 0} and days >= 0:
             continue

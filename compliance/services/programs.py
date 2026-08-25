@@ -48,7 +48,9 @@ def add_normative_requirement(
     classification: str,
     rationale: str = "",
 ) -> BaselineRequirementSnapshot:
-    baseline = BaselineRevision.objects.select_for_update().select_related("program").get(pk=baseline.pk)
+    baseline = (
+        BaselineRevision.objects.select_for_update(of=("self",)).select_related("program").get(pk=baseline.pk)
+    )
     revision = (
         NormativeRevision.objects.select_related("instrument")
         .prefetch_related("controls")
@@ -89,7 +91,7 @@ def add_normative_requirement(
 @transaction.atomic
 def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl]:
     baseline = (
-        BaselineRevision.objects.select_for_update()
+        BaselineRevision.objects.select_for_update(of=("self",))
         .select_related("program", "parent_revision")
         .get(pk=baseline.pk)
     )
@@ -259,23 +261,16 @@ def _snapshot_hash(items: list[ProgramControl]) -> str:
 
 
 def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
-    baseline = BaselineRevision.objects.select_related(
-        "program", "parent_revision"
-    ).get(pk=baseline.pk)
+    baseline = BaselineRevision.objects.select_related("program", "parent_revision").get(pk=baseline.pk)
     items = list(
-        baseline.controls.select_related("control", "owner")
-        .prefetch_related(
+        baseline.controls.select_related("control", "owner").prefetch_related(
             "responsibilities__user",
             "services",
             "processes",
             "contracts",
         )
     )
-    assignee_ids = {
-        assignment.user_id
-        for item in items
-        for assignment in item.responsibilities.all()
-    }
+    assignee_ids = {assignment.user_id for item in items for assignment in item.responsibilities.all()}
     auditor_ids = set(
         RoleAssignment.objects.filter(
             user_id__in=assignee_ids,
@@ -287,16 +282,12 @@ def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
     if baseline.program.unit_id:
         assignment_scope |= Q(unit_id=baseline.program.unit_id)
     scoped_assignee_ids = set(
-        RoleAssignment.objects.filter(
-            assignment_scope, user_id__in=assignee_ids, role__active=True
-        )
+        RoleAssignment.objects.filter(assignment_scope, user_id__in=assignee_ids, role__active=True)
         .values_list("user_id", flat=True)
         .distinct()
     )
     normative_ids = list(
-        baseline.requirements.filter(source_type="NORMATIVE").values_list(
-            "source_revision_id", flat=True
-        )
+        baseline.requirements.filter(source_type="NORMATIVE").values_list("source_revision_id", flat=True)
     )
     approved_normatives = NormativeRevision.objects.filter(
         pk__in=[value for value in normative_ids if value],
@@ -313,8 +304,7 @@ def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
             if assignment.responsibility == ResponsibilityKind.RESPONSIBLE
         }
         accountable_count = sum(
-            assignment.responsibility == ResponsibilityKind.ACCOUNTABLE
-            for assignment in responsibilities
+            assignment.responsibility == ResponsibilityKind.ACCOUNTABLE for assignment in responsibilities
         )
         invalid_rasci = item.owner_id not in responsible_ids or accountable_count != 1
         for assignment in responsibilities:
@@ -322,10 +312,7 @@ def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
                 assignment.responsibility not in ResponsibilityKind.values
                 or not assignment.user.is_active
                 or assignment.user_id in auditor_ids
-                or (
-                    not assignment.user.is_superuser
-                    and assignment.user_id not in scoped_assignee_ids
-                )
+                or (not assignment.user.is_superuser and assignment.user_id not in scoped_assignee_ids)
             ):
                 invalid_rasci = True
         rasci_issues += int(invalid_rasci)
@@ -340,17 +327,13 @@ def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
                 *item.contracts.all(),
             )
             link_scope_issues += int(
-                any(
-                    resource.unit_id != baseline.program.unit_id
-                    for resource in linked_resources
-                )
+                any(resource.unit_id != baseline.program.unit_id for resource in linked_resources)
             )
-    pending_exceptions = baseline.controls.filter(
-        exceptions__status=ExceptionStatus.REQUESTED
-    ).distinct().count()
+    pending_exceptions = (
+        baseline.controls.filter(exceptions__status=ExceptionStatus.REQUESTED).distinct().count()
+    )
     parent_issue = int(
-        bool(baseline.parent_revision_id)
-        and baseline.parent_revision.state != BaselineState.ACTIVE
+        bool(baseline.parent_revision_id) and baseline.parent_revision.state != BaselineState.ACTIVE
     )
     definitions = [
         ("Fontes normativas aprovadas", invalid_sources, "Revise fontes revogadas ou indisponíveis."),
@@ -358,7 +341,11 @@ def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
         ("Revisão institucional ativa", parent_issue, "Adote uma revisão institucional ativa."),
         ("Exceções decididas", pending_exceptions, "Decida solicitações de exceção pendentes."),
         ("Responsáveis ativos", owner_issues, "Defina um responsável ativo em cada controle."),
-        ("Matriz RASCI válida", rasci_issues, "Cada controle exige seu responsável como R e exatamente um A."),
+        (
+            "Matriz RASCI válida",
+            rasci_issues,
+            "Cada controle exige seu responsável como R e exatamente um A.",
+        ),
         ("Vínculos no escopo", link_scope_issues, "Revise serviços, processos e contratos relacionados."),
         ("Maturidade-alvo definida", maturity_issues, "Defina a maturidade-alvo de cada controle."),
         ("Cadência definida", cadence_issues, "Resolva as cadências ainda não definidas."),
@@ -377,7 +364,7 @@ def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
 @transaction.atomic
 def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     baseline = (
-        BaselineRevision.objects.select_for_update()
+        BaselineRevision.objects.select_for_update(of=("self",))
         .select_related("program", "parent_revision")
         .get(pk=baseline.pk)
     )
@@ -400,9 +387,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         or len(normative_states) != len(normative_revision_ids)
         or any(state != NormativeRevisionState.APPROVED for state in normative_states)
     ):
-        raise ValidationError(
-            "Revise os requisitos normativos: todas as fontes devem permanecer aprovadas."
-        )
+        raise ValidationError("Revise os requisitos normativos: todas as fontes devem permanecer aprovadas.")
     items = rebuild_baseline_controls(baseline)
     if not items:
         raise ValidationError("Selecione ao menos uma fonte, obrigação ou controle.")
@@ -498,12 +483,12 @@ def archive_program(
     *,
     reason: str,
 ) -> ComplianceProgram:
-    program = ComplianceProgram.objects.select_for_update().get(pk=program.pk)
+    program = ComplianceProgram.objects.select_for_update(of=("self",)).get(pk=program.pk)
     if not can_manage_program(actor, program):
         raise ValidationError("O usuário não pode arquivar este programa.")
     if program.status == ProgramStatus.ARCHIVED:
         raise ValidationError("O programa já está arquivado.")
-    active_campaigns = AssessmentCampaign.objects.select_for_update().filter(
+    active_campaigns = AssessmentCampaign.objects.select_for_update(of=("self",)).filter(
         program=program,
         status=CampaignStatus.ACTIVE,
     )
@@ -548,7 +533,7 @@ def create_next_baseline(
     parent_revision: BaselineRevision | None = None,
     notes: str = "",
 ) -> tuple[BaselineRevision, list[str]]:
-    program = ComplianceProgram.objects.select_for_update().get(pk=program.pk)
+    program = ComplianceProgram.objects.select_for_update(of=("self",)).get(pk=program.pk)
     if not can_manage_program(actor, program):
         raise ValidationError("O usuário não pode criar revisões neste escopo.")
     if program.status == ProgramStatus.ARCHIVED:
@@ -699,12 +684,13 @@ def baseline_diff(baseline: BaselineRevision) -> dict:
         if current and current.pk != baseline.pk
         else {}
     )
+
     def requirements_by_source(revision: BaselineRevision | None) -> dict[str, tuple[str, tuple]]:
         if revision is None:
             return {}
-        requirements = revision.requirements.select_related(
-            "source_revision__instrument"
-        ).prefetch_related("controls")
+        requirements = revision.requirements.select_related("source_revision__instrument").prefetch_related(
+            "controls"
+        )
         indexed = {}
         for requirement in requirements:
             source_key = (
@@ -730,9 +716,7 @@ def baseline_diff(baseline: BaselineRevision) -> dict:
         return indexed
 
     new_sources = requirements_by_source(baseline)
-    old_sources = requirements_by_source(
-        current if current and current.pk != baseline.pk else None
-    )
+    old_sources = requirements_by_source(current if current and current.pk != baseline.pk else None)
     shared_sources = set(new_sources) & set(old_sources)
     return {
         "included": sorted(set(new) - set(old)),
@@ -741,8 +725,6 @@ def baseline_diff(baseline: BaselineRevision) -> dict:
         "sources_included": sorted(new_sources[key][0] for key in set(new_sources) - set(old_sources)),
         "sources_removed": sorted(old_sources[key][0] for key in set(old_sources) - set(new_sources)),
         "sources_changed": sorted(
-            new_sources[key][0]
-            for key in shared_sources
-            if new_sources[key][1] != old_sources[key][1]
+            new_sources[key][0] for key in shared_sources if new_sources[key][1] != old_sources[key][1]
         ),
     }

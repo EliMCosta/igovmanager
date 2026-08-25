@@ -222,7 +222,7 @@ def validate_revision_controls(revision: NormativeRevision) -> None:
 @transaction.atomic
 def submit_revision(revision: NormativeRevision, actor, reviewer) -> NormativeRevision:
     revision = (
-        NormativeRevision.objects.select_for_update()
+        NormativeRevision.objects.select_for_update(of=("self",))
         .select_related("instrument", "created_by")
         .get(pk=revision.pk)
     )
@@ -265,7 +265,7 @@ def submit_revision(revision: NormativeRevision, actor, reviewer) -> NormativeRe
 @transaction.atomic
 def return_revision(revision: NormativeRevision, actor, *, reason: str) -> NormativeRevision:
     revision = (
-        NormativeRevision.objects.select_for_update()
+        NormativeRevision.objects.select_for_update(of=("self",))
         .select_related("instrument", "reviewer", "submitted_by")
         .get(pk=revision.pk)
     )
@@ -301,7 +301,11 @@ def return_revision(revision: NormativeRevision, actor, *, reason: str) -> Norma
 @transaction.atomic
 def approve_revision(revision: NormativeRevision, actor) -> NormativeRevision:
     instrument = NormativeInstrument.objects.select_for_update().get(pk=revision.instrument_id)
-    revision = NormativeRevision.objects.select_for_update().select_related("instrument").get(pk=revision.pk)
+    revision = (
+        NormativeRevision.objects.select_for_update(of=("self",))
+        .select_related("instrument")
+        .get(pk=revision.pk)
+    )
     _ensure_manager(actor, revision.instrument)
     if revision.state != NormativeRevisionState.REVIEW:
         raise ValidationError("A revisão normativa não está aguardando aprovação.")
@@ -346,7 +350,7 @@ def approve_revision(revision: NormativeRevision, actor) -> NormativeRevision:
 @transaction.atomic
 def reassign_revision(revision: NormativeRevision, actor, reviewer, *, reason: str) -> NormativeRevision:
     revision = (
-        NormativeRevision.objects.select_for_update()
+        NormativeRevision.objects.select_for_update(of=("self",))
         .select_related("instrument", "reviewer")
         .get(pk=revision.pk)
     )

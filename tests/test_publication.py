@@ -207,6 +207,25 @@ def test_institutional_page_uses_same_approval_flow(client, user_factory):
 
 
 @pytest.mark.django_db
+def test_publication_workflow_forms_include_csrf_token(client, user_factory):
+    editor = user_factory(role=Role.EDITOR)
+    page = InstitutionalPage.objects.create(
+        title="Página com fluxo protegido",
+        slug="pagina-fluxo-protegido",
+        summary="Valida a proteção do formulário editorial.",
+        body="Conteúdo do formulário editorial.",
+    )
+    publication = prepare_draft(page, editor)
+    client.force_login(editor)
+
+    response = client.get(reverse("management:publication-detail", args=[publication.pk]))
+
+    assert response.status_code == 200
+    assert reverse("management:publication-submit", args=[publication.pk]) in response.content.decode()
+    assert b'name="csrfmiddlewaretoken"' in response.content
+
+
+@pytest.mark.django_db
 def test_publisher_from_another_unit_cannot_approve(contract, unit, other_unit, user_factory):
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
@@ -273,9 +292,7 @@ def test_only_current_editor_or_scoped_admin_can_edit_returned_publication(
 
 
 @pytest.mark.django_db
-def test_public_indicator_uses_only_the_approved_editorial_snapshot(
-    client, unit, user_factory
-):
+def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     measurement_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     editor = user_factory(role=Role.EDITOR, unit=unit)
@@ -324,9 +341,7 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(
         if section["title"] == "Topologia e publicação"
     )
     draft_count = next(
-        item["value"]
-        for item in publication_section["items"]
-        if item["label"] == "Rascunhos editoriais"
+        item["value"] for item in publication_section["items"] if item["label"] == "Rascunhos editoriais"
     )
     assert draft_count == 1
     client.logout()

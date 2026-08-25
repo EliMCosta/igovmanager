@@ -67,7 +67,7 @@ def create_external_audit_report(
     notes: str = "",
 ) -> ExternalAuditReport:
     engagement = (
-        ExternalAuditEngagement.objects.select_for_update()
+        ExternalAuditEngagement.objects.select_for_update(of=("self",))
         .select_related("program")
         .get(pk=engagement.pk)
     )
@@ -118,7 +118,7 @@ def create_external_finding(
     remediation_due_date=None,
 ) -> ComplianceFinding:
     report = (
-        ExternalAuditReport.objects.select_for_update()
+        ExternalAuditReport.objects.select_for_update(of=("self",))
         .select_related("engagement", "program")
         .get(pk=report.pk)
     )
@@ -162,7 +162,9 @@ def create_finding_action(
     owner,
     due_date,
 ) -> FindingAction:
-    finding = ComplianceFinding.objects.select_for_update().select_related("program").get(pk=finding.pk)
+    finding = (
+        ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
+    )
     if not can_create_finding_action(actor, finding):
         raise ValidationError("O usuário não pode cadastrar providências para este achado.")
     if finding.status not in {FindingStatus.OPEN, FindingStatus.REMEDIATING}:
@@ -221,9 +223,7 @@ def transition_finding_action(
 
 
 @transaction.atomic
-def submit_finding_response(
-    finding: ComplianceFinding, actor, *, response_text: str
-) -> FindingResponse:
+def submit_finding_response(finding: ComplianceFinding, actor, *, response_text: str) -> FindingResponse:
     finding = (
         ComplianceFinding.objects.select_for_update(of=("self",))
         .select_related("program", "owner", "external_report")
@@ -285,9 +285,7 @@ def review_finding_response(
 
 
 @transaction.atomic
-def send_finding_response(
-    response: FindingResponse, actor, *, delivery_reference: str
-) -> FindingResponse:
+def send_finding_response(response: FindingResponse, actor, *, delivery_reference: str) -> FindingResponse:
     response = (
         FindingResponse.objects.select_for_update(of=("self", "finding"))
         .select_related("finding__program")
@@ -317,16 +315,12 @@ def send_finding_response(
 def _validate_deadline_extension_allowed(finding: ComplianceFinding, kind: str) -> None:
     if finding.status == FindingStatus.CLOSED:
         raise ValidationError("Achados encerrados não podem ter prazos prorrogados.")
+    if kind == FindingDeadlineKind.REMEDIATION and finding.status == FindingStatus.INTERNALLY_COMPLETED:
+        raise ValidationError("O prazo das providências não pode ser prorrogado após a conclusão interna.")
     if (
-        kind == FindingDeadlineKind.REMEDIATION
-        and finding.status == FindingStatus.INTERNALLY_COMPLETED
+        kind == FindingDeadlineKind.RESPONSE
+        and finding.responses.filter(status=FindingResponseStatus.SENT).exists()
     ):
-        raise ValidationError(
-            "O prazo das providências não pode ser prorrogado após a conclusão interna."
-        )
-    if kind == FindingDeadlineKind.RESPONSE and finding.responses.filter(
-        status=FindingResponseStatus.SENT
-    ).exists():
         raise ValidationError("O prazo de resposta não pode ser prorrogado após o envio.")
 
 
@@ -393,20 +387,14 @@ def decide_deadline_extension(
         raise ValidationError("Informe o motivo da rejeição.")
     if approve:
         _validate_deadline_extension_allowed(extension.finding, extension.kind)
-    field = (
-        "response_due_date"
-        if extension.kind == FindingDeadlineKind.RESPONSE
-        else "remediation_due_date"
-    )
+    field = "response_due_date" if extension.kind == FindingDeadlineKind.RESPONSE else "remediation_due_date"
     current_due_date = getattr(extension.finding, field)
     if current_due_date != extension.previous_due_date:
         raise ValidationError("O prazo vigente mudou após a solicitação; registre uma nova prorrogação.")
     if approve:
         setattr(extension.finding, field, extension.requested_due_date)
         extension.finding.save(update_fields=[field, "updated_at"])
-    extension.status = (
-        DeadlineExtensionStatus.APPROVED if approve else DeadlineExtensionStatus.REJECTED
-    )
+    extension.status = DeadlineExtensionStatus.APPROVED if approve else DeadlineExtensionStatus.REJECTED
     extension.decided_by = actor
     extension.decided_at = timezone.now()
     extension.decision_notes = notes.strip()
@@ -422,10 +410,7 @@ def _validate_risk_triage(finding: ComplianceFinding) -> None:
         raise ValidationError("Conclua a triagem de risco antes de iniciar as providências.")
     if finding.risk_disposition == RiskDisposition.LINKED and not has_risks:
         raise ValidationError("Vincule ao menos um risco ao achado.")
-    if (
-        finding.risk_disposition == RiskDisposition.NOT_APPLICABLE
-        and not finding.risk_justification.strip()
-    ):
+    if finding.risk_disposition == RiskDisposition.NOT_APPLICABLE and not finding.risk_justification.strip():
         raise ValidationError("Justifique por que o achado não requer vínculo com risco.")
 
 
@@ -457,13 +442,9 @@ def transition_finding(
             or not finding.remediation_due_date
             or not finding.actions.exists()
         ):
-            raise ValidationError(
-                "Defina severidade, responsável, prazo e ao menos uma providência."
-            )
+            raise ValidationError("Defina severidade, responsável, prazo e ao menos uma providência.")
         if finding.actions.filter(due_date__gt=finding.remediation_due_date).exists():
-            raise ValidationError(
-                "O prazo de uma providência não pode ultrapassar o prazo do achado."
-            )
+            raise ValidationError("O prazo de uma providência não pode ultrapassar o prazo do achado.")
         _validate_risk_triage(finding)
     elif target == FindingStatus.VERIFYING:
         if actor.pk != finding.owner_id:
@@ -485,8 +466,7 @@ def transition_finding(
         if not can_review_program(actor, finding.program):
             raise ValidationError("Somente a 2ª linha pode validar a conclusão interna.")
         participated_in_remediation = any(
-            actor.pk in {action.owner_id, action.completed_by_id}
-            for action in finding.actions.all()
+            actor.pk in {action.owner_id, action.completed_by_id} for action in finding.actions.all()
         )
         if (
             actor.pk == finding.owner_id
@@ -500,9 +480,7 @@ def transition_finding(
             kind=FindingDeadlineKind.REMEDIATION,
             status=DeadlineExtensionStatus.REQUESTED,
         ).exists():
-            raise ValidationError(
-                "Decida a prorrogação pendente antes de validar a conclusão interna."
-            )
+            raise ValidationError("Decida a prorrogação pendente antes de validar a conclusão interna.")
         if not notes.strip():
             raise ValidationError("Registre a conclusão da validação da 2ª linha.")
         finding.completion_notes = notes.strip()
@@ -514,12 +492,8 @@ def transition_finding(
         if not can_review_program(actor, finding.program):
             raise ValidationError("Somente a 2ª linha pode registrar o encerramento externo.")
         if not finding.responses.filter(status=FindingResponseStatus.SENT).exists():
-            raise ValidationError(
-                "Envie a resposta formal antes de registrar o encerramento externo."
-            )
-        if finding.deadline_extensions.filter(
-            status=DeadlineExtensionStatus.REQUESTED
-        ).exists():
+            raise ValidationError("Envie a resposta formal antes de registrar o encerramento externo.")
+        if finding.deadline_extensions.filter(status=DeadlineExtensionStatus.REQUESTED).exists():
             raise ValidationError(
                 "Decida as prorrogações pendentes antes de registrar o encerramento externo."
             )

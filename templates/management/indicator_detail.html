@@ -53,7 +53,7 @@
               {% url 'management:measurement-return' item.pk as return_url %}
               {% url 'management:measurement-approve' item.pk as approve_url %}
               {% url 'management:measurement-reassign' item.pk as reassign_url %}
-              {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url only %}
+              {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url csrf_token=csrf_token only %}
             </td>
           </tr>
           {% if item.return_reason %}

@@ -102,7 +102,7 @@ def _overlapping_changes(
 
 @transaction.atomic
 def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment:
-    change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
+    change = ChangeAssessment.objects.select_for_update(of=("self",)).get(pk=change.pk)
     if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
         raise ValidationError("Somente uma mudança editável pode ser avaliada.")
     if not has_role(actor, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id)):
@@ -237,7 +237,11 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
 
 @transaction.atomic
 def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str) -> ChangeAssessment:
-    change = ChangeAssessment.objects.select_for_update().select_related("decision_reviewer").get(pk=change.pk)
+    change = (
+        ChangeAssessment.objects.select_for_update(of=("self",))
+        .select_related("decision_reviewer")
+        .get(pk=change.pk)
+    )
     if change.status != ChangeStatus.ASSESSED:
         raise ValidationError("Somente uma mudança avaliada pode receber decisão.")
     require_assigned_reviewer(
@@ -273,7 +277,11 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
 
 @transaction.atomic
 def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAssessment:
-    change = ChangeAssessment.objects.select_for_update().select_related("decision_reviewer").get(pk=change.pk)
+    change = (
+        ChangeAssessment.objects.select_for_update(of=("self",))
+        .select_related("decision_reviewer")
+        .get(pk=change.pk)
+    )
     if change.status != ChangeStatus.ASSESSED:
         raise ValidationError("Somente uma mudança avaliada pode ser devolvida.")
     require_assigned_reviewer(
@@ -305,7 +313,11 @@ def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAsse
 
 @transaction.atomic
 def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -> ChangeAssessment:
-    change = ChangeAssessment.objects.select_for_update().select_related("decision_reviewer").get(pk=change.pk)
+    change = (
+        ChangeAssessment.objects.select_for_update(of=("self",))
+        .select_related("decision_reviewer")
+        .get(pk=change.pk)
+    )
     if change.status != ChangeStatus.ASSESSED:
         raise ValidationError("Somente mudanças aguardando decisão podem ser reatribuídas.")
     if not has_role(actor, Role.ADMIN, unit_id=str(change.unit_id)):
@@ -343,7 +355,7 @@ def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -
 @transaction.atomic
 def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> IndicatorMeasurement:
     measurement = (
-        IndicatorMeasurement.objects.select_for_update()
+        IndicatorMeasurement.objects.select_for_update(of=("self",))
         .select_related("indicator", "measured_by")
         .get(pk=measurement.pk)
     )
@@ -379,7 +391,7 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
 @transaction.atomic
 def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str) -> IndicatorMeasurement:
     measurement = (
-        IndicatorMeasurement.objects.select_for_update()
+        IndicatorMeasurement.objects.select_for_update(of=("self",))
         .select_related("indicator", "measured_by", "reviewer")
         .get(pk=measurement.pk)
     )
@@ -415,7 +427,7 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
 @transaction.atomic
 def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMeasurement:
     measurement = (
-        IndicatorMeasurement.objects.select_for_update()
+        IndicatorMeasurement.objects.select_for_update(of=("self",))
         .select_related("indicator", "measured_by", "reviewer")
         .get(pk=measurement.pk)
     )
@@ -445,9 +457,11 @@ def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMe
 
 
 @transaction.atomic
-def reassign_measurement(measurement: IndicatorMeasurement, actor, reviewer, *, reason: str) -> IndicatorMeasurement:
+def reassign_measurement(
+    measurement: IndicatorMeasurement, actor, reviewer, *, reason: str
+) -> IndicatorMeasurement:
     measurement = (
-        IndicatorMeasurement.objects.select_for_update()
+        IndicatorMeasurement.objects.select_for_update(of=("self",))
         .select_related("indicator", "reviewer")
         .get(pk=measurement.pk)
     )
@@ -488,7 +502,7 @@ def reassign_measurement(measurement: IndicatorMeasurement, actor, reviewer, *, 
 @transaction.atomic
 def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -> ContractPerformanceReview:
     review = (
-        ContractPerformanceReview.objects.select_for_update()
+        ContractPerformanceReview.objects.select_for_update(of=("self",))
         .select_related("contract", "prepared_by")
         .get(pk=review.pk)
     )
@@ -522,9 +536,11 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
 
 
 @transaction.atomic
-def return_contract_review(review: ContractPerformanceReview, actor, *, reason: str) -> ContractPerformanceReview:
+def return_contract_review(
+    review: ContractPerformanceReview, actor, *, reason: str
+) -> ContractPerformanceReview:
     review = (
-        ContractPerformanceReview.objects.select_for_update()
+        ContractPerformanceReview.objects.select_for_update(of=("self",))
         .select_related("contract", "prepared_by", "reviewer")
         .get(pk=review.pk)
     )
@@ -560,7 +576,7 @@ def return_contract_review(review: ContractPerformanceReview, actor, *, reason: 
 @transaction.atomic
 def approve_contract_review(review: ContractPerformanceReview, actor) -> ContractPerformanceReview:
     review = (
-        ContractPerformanceReview.objects.select_for_update()
+        ContractPerformanceReview.objects.select_for_update(of=("self",))
         .select_related("contract", "prepared_by", "reviewer")
         .get(pk=review.pk)
     )
@@ -632,9 +648,11 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
 
 
 @transaction.atomic
-def reassign_contract_review(review: ContractPerformanceReview, actor, reviewer, *, reason: str) -> ContractPerformanceReview:
+def reassign_contract_review(
+    review: ContractPerformanceReview, actor, reviewer, *, reason: str
+) -> ContractPerformanceReview:
     review = (
-        ContractPerformanceReview.objects.select_for_update()
+        ContractPerformanceReview.objects.select_for_update(of=("self",))
         .select_related("contract", "reviewer")
         .get(pk=review.pk)
     )
@@ -674,7 +692,7 @@ def reassign_contract_review(review: ContractPerformanceReview, actor, reviewer,
 
 @transaction.atomic
 def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityPlan:
-    plan = ContinuityPlan.objects.select_for_update().select_related("owner").get(pk=plan.pk)
+    plan = ContinuityPlan.objects.select_for_update(of=("self",)).select_related("owner").get(pk=plan.pk)
     if plan.status not in {
         ContinuityPlanStatus.DRAFT,
         ContinuityPlanStatus.RETURNED,
@@ -708,7 +726,11 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
 
 @transaction.atomic
 def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> ContinuityPlan:
-    plan = ContinuityPlan.objects.select_for_update().select_related("owner", "reviewer").get(pk=plan.pk)
+    plan = (
+        ContinuityPlan.objects.select_for_update(of=("self",))
+        .select_related("owner", "reviewer")
+        .get(pk=plan.pk)
+    )
     if plan.status != ContinuityPlanStatus.REVIEW:
         raise ValidationError("Somente um plano em revisão pode ser devolvido.")
     require_assigned_reviewer(
@@ -740,7 +762,11 @@ def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> Conti
 
 @transaction.atomic
 def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
-    plan = ContinuityPlan.objects.select_for_update().select_related("owner", "reviewer").get(pk=plan.pk)
+    plan = (
+        ContinuityPlan.objects.select_for_update(of=("self",))
+        .select_related("owner", "reviewer")
+        .get(pk=plan.pk)
+    )
     if plan.status != ContinuityPlanStatus.REVIEW:
         raise ValidationError("Somente um plano em revisão pode ser aprovado.")
     require_assigned_reviewer(
@@ -769,7 +795,7 @@ def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
 
 @transaction.atomic
 def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: str) -> ContinuityPlan:
-    plan = ContinuityPlan.objects.select_for_update().select_related("reviewer").get(pk=plan.pk)
+    plan = ContinuityPlan.objects.select_for_update(of=("self",)).select_related("reviewer").get(pk=plan.pk)
     if plan.status != ContinuityPlanStatus.REVIEW:
         raise ValidationError("Somente um plano em revisão pode ser reatribuído.")
     if not has_role(actor, Role.ADMIN, unit_id=str(plan.unit_id)):
@@ -807,7 +833,7 @@ def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: s
 @transaction.atomic
 def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) -> SupplierEvaluation:
     evaluation = (
-        SupplierEvaluation.objects.select_for_update()
+        SupplierEvaluation.objects.select_for_update(of=("self",))
         .select_related("supplier", "evaluator")
         .get(pk=evaluation.pk)
     )
@@ -841,7 +867,7 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
 @transaction.atomic
 def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason: str) -> SupplierEvaluation:
     evaluation = (
-        SupplierEvaluation.objects.select_for_update()
+        SupplierEvaluation.objects.select_for_update(of=("self",))
         .select_related("supplier", "evaluator", "reviewer")
         .get(pk=evaluation.pk)
     )
@@ -877,7 +903,7 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
 @transaction.atomic
 def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> SupplierEvaluation:
     evaluation = (
-        SupplierEvaluation.objects.select_for_update()
+        SupplierEvaluation.objects.select_for_update(of=("self",))
         .select_related("supplier", "evaluator", "reviewer")
         .get(pk=evaluation.pk)
     )
@@ -907,9 +933,11 @@ def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> Suppli
 
 
 @transaction.atomic
-def reassign_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer, *, reason: str) -> SupplierEvaluation:
+def reassign_supplier_evaluation(
+    evaluation: SupplierEvaluation, actor, reviewer, *, reason: str
+) -> SupplierEvaluation:
     evaluation = (
-        SupplierEvaluation.objects.select_for_update()
+        SupplierEvaluation.objects.select_for_update(of=("self",))
         .select_related("supplier", "reviewer")
         .get(pk=evaluation.pk)
     )
@@ -961,9 +989,7 @@ def complete_continuity_exercise(
     action_due=None,
 ) -> ContinuityExercise:
     exercise = (
-        ContinuityExercise.objects.select_for_update()
-        .select_related("plan")
-        .get(pk=exercise.pk)
+        ContinuityExercise.objects.select_for_update(of=("self",)).select_related("plan").get(pk=exercise.pk)
     )
     if exercise.outcome != ExerciseOutcome.PLANNED:
         raise ValidationError("Somente um exercício planejado pode ser concluído.")
@@ -1013,9 +1039,7 @@ def cancel_continuity_exercise(
     reason: str,
 ) -> ContinuityExercise:
     exercise = (
-        ContinuityExercise.objects.select_for_update()
-        .select_related("plan")
-        .get(pk=exercise.pk)
+        ContinuityExercise.objects.select_for_update(of=("self",)).select_related("plan").get(pk=exercise.pk)
     )
     if exercise.outcome != ExerciseOutcome.PLANNED:
         raise ValidationError("Somente um exercício planejado pode ser cancelado.")
@@ -1056,7 +1080,7 @@ def retire_continuity_plan(
     *,
     reason: str,
 ) -> ContinuityPlan:
-    plan = ContinuityPlan.objects.select_for_update().get(pk=plan.pk)
+    plan = ContinuityPlan.objects.select_for_update(of=("self",)).get(pk=plan.pk)
     if plan.status == ContinuityPlanStatus.RETIRED:
         raise ValidationError("O plano já está retirado.")
     if not has_role(
@@ -1097,7 +1121,7 @@ def complete_supplier_action(
     evidence_url: str,
 ) -> SupplierEvaluation:
     evaluation = (
-        SupplierEvaluation.objects.select_for_update()
+        SupplierEvaluation.objects.select_for_update(of=("self",))
         .select_related("supplier")
         .get(pk=evaluation.pk)
     )
@@ -1107,11 +1131,14 @@ def complete_supplier_action(
         raise ValidationError("A avaliação não possui plano de ação.")
     if evaluation.action_completed_at:
         raise ValidationError("O plano de ação já foi concluído.")
-    if not has_role(
-        actor,
-        *SUPPLIER_REVIEW_ROLES,
-        unit_id=str(evaluation.unit_id),
-    ) and evaluation.evaluator_id != actor.pk:
+    if (
+        not has_role(
+            actor,
+            *SUPPLIER_REVIEW_ROLES,
+            unit_id=str(evaluation.unit_id),
+        )
+        and evaluation.evaluator_id != actor.pk
+    ):
         raise ValidationError("O usuário não pode concluir este plano de ação.")
     validate_reviewer(
         responsible,

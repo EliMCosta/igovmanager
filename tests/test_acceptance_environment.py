@@ -1,0 +1,328 @@
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.base import CommandError
+
+import core.synthetic_data as synthetic
+from compliance.models import (
+    AssessmentState,
+    CatalogImportStatus,
+    ControlAssessment,
+    ControlResponsibility,
+    ResponsibilityKind,
+    SCFCatalogImport,
+)
+from config.settings import env_json_object
+from core.acceptance import (
+    ACCEPTANCE_ADMIN_USERNAME,
+    CONTINGENCY_ADMIN_USERNAME,
+    DENIED_DIRECTORY_USERNAME,
+    DIRECTORY_IDENTITIES,
+    _bootstrap_contingency_admin,
+    _bootstrap_units_and_role_admin,
+    _materialize_directory_users,
+    require_acceptance_mode,
+    strict_env_bool,
+)
+from core.models import (
+    AssignmentSource,
+    AuditEvent,
+    JobStatus,
+    Role,
+    RoleAssignment,
+    TotpEnrollmentAuthorization,
+    UserIdentity,
+    UserIdentitySource,
+)
+from governance.models import (
+    Contract,
+    ContractObligation,
+    ObligationStatus,
+    Publication,
+    PublicationState,
+    Supplier,
+)
+
+
+def small_scf_csv(control_count: int = 7) -> bytes:
+    headers = [
+        "SCF Domain",
+        "SCF Control",
+        "SCF #",
+        "Secure Controls Framework (SCF) Control Description",
+        "Conformity Validation Cadence",
+        "Evidence Request List (ERL) #",
+        "SCF Control Question",
+        "Relative Control Weighting",
+        "PPTDF Applicability",
+        "NIST CSF Function Grouping",
+        "Possible Solutions & Considerations - Micro-Small Business",
+        "Possible Solutions & Considerations - Small Business",
+        "Possible Solutions & Considerations - Medium Business",
+        "Possible Solutions & Considerations - Large Business",
+        "Possible Solutions & Considerations - Enterprise",
+        "SCRM Focus - Tier 1 Strategic",
+        "SCRM Focus - Tier 2 Operational",
+        "SCRM Focus - Tier 3 Tactical",
+        "SCR-CMM Level 0",
+        "SCR-CMM Level 1",
+        "SCR-CMM Level 2",
+        "SCR-CMM Level 3",
+        "SCR-CMM Level 4",
+        "SCR-CMM Level 5",
+        "SCF Community Derived",
+        "SCF Profile Example",
+        "ISO 27001\nInternational standard",
+        "Minimum Security Requirements",
+        "Risk Threat Summary",
+        "Control Threat Summary",
+        "Risk R-01",
+        "Threat MT-01",
+        "Errata 2026.2",
+    ]
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=headers)
+    writer.writeheader()
+    for index in range(1, control_count + 1):
+        writer.writerow(
+            {
+                "SCF Domain": "Governance",
+                "SCF Control": f"Controle sintético {index}",
+                "SCF #": f"GOV-{index:02d}",
+                "Secure Controls Framework (SCF) Control Description": "Descrição válida",
+                "Conformity Validation Cadence": "Quarterly",
+                "Evidence Request List (ERL) #": f"ERL-{index:02d}",
+                "SCF Control Question": "O controle está implementado?",
+                "Relative Control Weighting": "5",
+                "PPTDF Applicability": "People",
+                "NIST CSF Function Grouping": "Govern",
+                "Possible Solutions & Considerations - Micro-Small Business": "Solução",
+                "Possible Solutions & Considerations - Small Business": "Solução",
+                "Possible Solutions & Considerations - Medium Business": "Solução",
+                "Possible Solutions & Considerations - Large Business": "Solução",
+                "Possible Solutions & Considerations - Enterprise": "Solução",
+                "SCRM Focus - Tier 1 Strategic": "x",
+                "SCR-CMM Level 0": "Inexistente",
+                "SCR-CMM Level 1": "Inicial",
+                "SCR-CMM Level 2": "Repetível",
+                "SCR-CMM Level 3": "Definido",
+                "SCR-CMM Level 4": "Medido",
+                "SCR-CMM Level 5": "Otimizado",
+                "SCF Community Derived": "SCF-C",
+                "SCF Profile Example": "P-01",
+                "ISO 27001\nInternational standard": "A.5.1",
+                "Risk Threat Summary": "Risk R-01",
+                "Control Threat Summary": "Threat MT-01",
+                "Risk R-01": "x",
+                "Threat MT-01": "x",
+            }
+        )
+    return ("\ufeff" + output.getvalue()).encode()
+
+
+def test_acceptance_guards_reject_unsafe_or_malformed_flags(monkeypatch):
+    monkeypatch.delenv("ACCEPTANCE_MODE", raising=False)
+    with pytest.raises(CommandError, match="ACCEPTANCE_MODE=true"):
+        require_acceptance_mode()
+    monkeypatch.setenv("ACCEPTANCE_MODE", "true")
+    require_acceptance_mode()
+
+    monkeypatch.setenv("LOAD_SYNTHETIC_DATA", "yes")
+    with pytest.raises(CommandError, match="exatamente true ou false"):
+        strict_env_bool("LOAD_SYNTHETIC_DATA", default=True)
+    monkeypatch.setenv("LOAD_SYNTHETIC_DATA", "false")
+    assert strict_env_bool("LOAD_SYNTHETIC_DATA", default=True) is False
+
+
+def test_ldap_role_map_file_is_exclusive_validated_and_required_to_be_an_object(monkeypatch, tmp_path):
+    role_map = tmp_path / "roles.json"
+    role_map.write_text('{"group": "VIEWER"}', encoding="utf-8")
+    monkeypatch.delenv("LDAP_GROUP_ROLE_MAP", raising=False)
+    monkeypatch.setenv("LDAP_GROUP_ROLE_MAP_FILE", str(role_map))
+    assert env_json_object("LDAP_GROUP_ROLE_MAP", file_name="LDAP_GROUP_ROLE_MAP_FILE") == {"group": "VIEWER"}
+
+    monkeypatch.setenv("LDAP_GROUP_ROLE_MAP", '{"inline": "ADMIN"}')
+    with pytest.raises(ImproperlyConfigured, match="somente"):
+        env_json_object("LDAP_GROUP_ROLE_MAP", file_name="LDAP_GROUP_ROLE_MAP_FILE")
+    monkeypatch.delenv("LDAP_GROUP_ROLE_MAP", raising=False)
+    role_map.write_text("[]", encoding="utf-8")
+    with pytest.raises(ImproperlyConfigured, match="objeto JSON"):
+        env_json_object("LDAP_GROUP_ROLE_MAP", file_name="LDAP_GROUP_ROLE_MAP_FILE")
+
+
+@pytest.mark.django_db
+def test_acceptance_creates_password_admin_and_contingency_with_totp_enrollment(monkeypatch):
+    monkeypatch.setenv("ACCEPTANCE_ADMIN_PASSWORD", "GovTicDemo!2026")
+    monkeypatch.setenv("ACCEPTANCE_CONTINGENCY_PASSWORD", "GovTicDemo!2026")
+    units, admin = _bootstrap_units_and_role_admin()
+    _bootstrap_contingency_admin()
+
+    assert set(units) == {"ORG", "TIC", "ADM"}
+    assert admin.username == ACCEPTANCE_ADMIN_USERNAME
+    assert admin.check_password("GovTicDemo!2026")
+    assert not admin.is_superuser
+    assert RoleAssignment.objects.filter(user=admin, role=Role.ADMIN, unit=None).exists()
+    assert UserIdentity.objects.get(user=admin).source == UserIdentitySource.REFERENCE
+
+    contingency = get_user_model().objects.get(username=CONTINGENCY_ADMIN_USERNAME)
+    assert contingency.is_superuser and contingency.is_staff
+    assert contingency.check_password("GovTicDemo!2026")
+    assert TotpEnrollmentAuthorization.objects.filter(user=contingency).exists()
+
+
+@pytest.mark.django_db
+def test_all_directory_personas_materialize_and_inconsistent_identity_is_denied(monkeypatch):
+    units, _admin = _bootstrap_units_and_role_admin()
+    users = {}
+    for identity in DIRECTORY_IDENTITIES:
+        user = get_user_model().objects.create_user(username=identity.username)
+        for role, unit_code in identity.assignments:
+            RoleAssignment.objects.create(
+                user=user,
+                role=role,
+                unit=units.get(unit_code),
+                source=AssignmentSource.LDAP,
+            )
+        users[identity.username] = user
+
+    authenticate = MagicMock(side_effect=lambda _request, username, password: users.get(username))
+    monkeypatch.setattr("core.acceptance.LDAPBackend.authenticate", authenticate)
+    assert set(_materialize_directory_users()) == {item.username for item in DIRECTORY_IDENTITIES}
+    assert authenticate.call_count == len(DIRECTORY_IDENTITIES) + 1
+
+    inconsistent = get_user_model().objects.create_user(username=DENIED_DIRECTORY_USERNAME)
+    authenticate.side_effect = lambda _request, username, password: (
+        inconsistent if username == DENIED_DIRECTORY_USERNAME else users.get(username)
+    )
+    with pytest.raises(CommandError, match="deveria ter sido recusado"):
+        _materialize_directory_users()
+
+
+def test_glpi_named_fixture_is_reused_before_create():
+    client = MagicMock()
+    client.list.return_value = [{"id": 41, "name": "[ACE] Existente"}]
+    assert synthetic._glpi_named(client, "Computer", "[ACE] Existente", {}) == "41"
+    client.create.assert_not_called()
+
+    client.list.return_value = []
+    client.create.return_value = {"id": 42}
+    assert synthetic._glpi_named(client, "Computer", "[ACE] Novo", {}) == "42"
+    client.create.assert_called_once_with("Computer", {"name": "[ACE] Novo"})
+
+
+@pytest.mark.django_db
+def test_matching_dataset_marker_is_reused_and_stale_marker_fails(monkeypatch):
+    admin = get_user_model().objects.create_user(username="admin.local")
+    marker = AuditEvent.append(
+        action=synthetic.DATASET_ACTION,
+        object_type="acceptance.dataset",
+        object_id=synthetic.DATASET_OBJECT_ID,
+        actor=admin,
+        metadata={"dataset_version": synthetic.DATASET_VERSION},
+    )
+    monkeypatch.setenv("ACCEPTANCE_MODE", "true")
+    monkeypatch.setattr(synthetic, "verify_synthetic_data", lambda: {"services": 4})
+    assert synthetic.load_synthetic_data("unused.csv") == {
+        "created": False,
+        "counts": {"services": 4},
+    }
+
+    monkeypatch.setattr(
+        synthetic,
+        "verify_synthetic_data",
+        MagicMock(side_effect=CommandError("faltam registros")),
+    )
+    with pytest.raises(CommandError, match="não está íntegra.*down -v"):
+        synthetic.load_synthetic_data("unused.csv")
+
+    AuditEvent.objects.filter(pk=marker.pk).update(metadata={"dataset_version": "obsolete"})
+    with pytest.raises(CommandError, match="down -v"):
+        synthetic.load_synthetic_data("unused.csv")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_local_seed_failure_rolls_back_all_domain_rows(monkeypatch):
+    get_user_model().objects.create_user(username="admin.local")
+    monkeypatch.setenv("ACCEPTANCE_MODE", "true")
+    monkeypatch.setattr(synthetic, "_validate_scf", lambda _path: b"fixture")
+
+    def import_then_fail(*_args):
+        Supplier.objects.create(legal_name="Should roll back")
+        return SimpleNamespace(version="2026.2", source_hash="hash")
+
+    monkeypatch.setattr(synthetic, "_import_catalog", import_then_fail)
+    monkeypatch.setattr(synthetic, "_seed_domain", MagicMock(side_effect=RuntimeError("induced")))
+    with pytest.raises(RuntimeError, match="induced"):
+        synthetic.load_synthetic_data("fixture.csv")
+    assert not Supplier.objects.filter(legal_name="Should roll back").exists()
+
+
+@pytest.mark.django_db
+def test_small_scf_fixture_seeds_representative_domain_invariants(monkeypatch, tmp_path, settings):
+    settings.MEDIA_ROOT = tmp_path / "media"
+    monkeypatch.setenv("ACCEPTANCE_ADMIN_PASSWORD", "GovTicDemo!2026")
+    _units, admin = _bootstrap_units_and_role_admin()
+    role_sets = {
+        "bruno.governanca": [Role.GOVERNANCE_MANAGER, Role.VIEWER],
+        "carla.conformidade": [Role.COMPLIANCE_MANAGER, Role.VIEWER],
+        "diego.arquiteto": [Role.SERVICE_ARCHITECT],
+        "elena.contratos": [Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR],
+        "gina.editorial": [Role.EDITOR, Role.PUBLISHER],
+        "joao.multifuncao": [
+            Role.SERVICE_ARCHITECT,
+            Role.CONTRACT_MANAGER,
+            Role.CONTRACT_INSPECTOR,
+            Role.EDITOR,
+            Role.PUBLISHER,
+            Role.AUDITOR,
+        ],
+        "katia.tic": [Role.SERVICE_ARCHITECT, Role.CONTRACT_MANAGER, Role.EDITOR],
+    }
+    for username, roles in role_sets.items():
+        user = get_user_model().objects.create_user(username=username)
+        for role in roles:
+            RoleAssignment.objects.create(user=user, role=role)
+
+    source = small_scf_csv()
+    digest = hashlib.sha256(source).hexdigest()
+    parsed = synthetic.parse_scf_csv(source)
+    monkeypatch.setattr(synthetic, "EXPECTED_SCF_SHA256", digest)
+    monkeypatch.setattr(
+        synthetic,
+        "EXPECTED_SCF_SUMMARY",
+        {key: parsed.summary[key] for key in synthetic.EXPECTED_SCF_SUMMARY},
+    )
+    source_path = tmp_path / "scf-2026.2.csv"
+    source_path.write_bytes(source)
+    content = synthetic._validate_scf(source_path)
+    release = synthetic._import_catalog(content, source_path.name, admin)
+    context = synthetic._seed_domain(release)
+
+    assert set(context.services) == {"cidadao", "integracao", "protocolo", "cluster"}
+    assert Contract.objects.count() == 5
+    assert context.processes["parent"].next_review < context.today
+    assert ContractObligation.objects.filter(status=ObligationStatus.NONCOMPLIANT).exists()
+    assert set(ControlAssessment.objects.values_list("state", flat=True)) >= {
+        AssessmentState.APPROVED,
+        AssessmentState.RETURNED,
+    }
+    assert set(ControlResponsibility.objects.values_list("responsibility", flat=True)) >= set(
+        ResponsibilityKind.values
+    )
+    assert set(Publication.objects.values_list("state", flat=True)) >= {
+        PublicationState.DRAFT,
+        PublicationState.REVIEW,
+        PublicationState.RETURNED,
+        PublicationState.PUBLISHED,
+    }
+    assert AuditEvent.objects.filter(action="ACCEPTANCE_DIAGNOSTIC_STATE_CREATED").exists()
+    assert synthetic.BackgroundJob.objects.filter(status=JobStatus.DEAD).exists()
+    assert SCFCatalogImport.objects.get().status == CatalogImportStatus.COMPLETED

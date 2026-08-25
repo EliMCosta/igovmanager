@@ -13,6 +13,32 @@ def env_bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def env_json_object(name: str, *, file_name: str | None = None) -> dict:
+    inline_value = os.getenv(name, "").strip()
+    file_value = os.getenv(file_name, "").strip() if file_name else ""
+    if inline_value and file_value:
+        raise ImproperlyConfigured(f"Defina somente {name} ou {file_name}, não ambos.")
+    if file_value:
+        path = Path(file_value)
+        if not path.is_file():
+            raise ImproperlyConfigured(f"{file_name} não aponta para um arquivo legível: {path}")
+        try:
+            raw_value = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise ImproperlyConfigured(f"Não foi possível ler {file_name}: {path}") from exc
+    else:
+        raw_value = inline_value or "{}"
+    try:
+        parsed = json.loads(raw_value)
+    except json.JSONDecodeError as exc:
+        source = file_name if file_value else name
+        raise ImproperlyConfigured(f"{source} contém JSON inválido: {exc.msg}.") from exc
+    if not isinstance(parsed, dict):
+        source = file_name if file_value else name
+        raise ImproperlyConfigured(f"{source} deve conter um objeto JSON.")
+    return parsed
+
+
 DEBUG = env_bool("DJANGO_DEBUG", True)
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
@@ -156,7 +182,10 @@ LDAP_USER_BASE_DN = os.getenv("LDAP_USER_BASE_DN", "")
 LDAP_USER_FILTER = os.getenv("LDAP_USER_FILTER") or "(uid={username})"
 LDAP_GROUP_BASE_DN = os.getenv("LDAP_GROUP_BASE_DN", "")
 LDAP_GROUP_FILTER = os.getenv("LDAP_GROUP_FILTER") or "(member={user_dn})"
-LDAP_GROUP_ROLE_MAP = json.loads(os.getenv("LDAP_GROUP_ROLE_MAP") or "{}")
+LDAP_GROUP_ROLE_MAP = env_json_object(
+    "LDAP_GROUP_ROLE_MAP",
+    file_name="LDAP_GROUP_ROLE_MAP_FILE",
+)
 LDAP_START_TLS = env_bool("LDAP_START_TLS")
 LDAP_TLS_VALIDATE = env_bool("LDAP_TLS_VALIDATE", True)
 

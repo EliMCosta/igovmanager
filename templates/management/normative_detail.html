@@ -28,7 +28,7 @@
           {% url 'management:normative-revision-return' revision.pk as return_url %}
           {% url 'management:normative-revision-approve' revision.pk as approve_url %}
           {% url 'management:normative-revision-reassign' revision.pk as reassign_url %}
-          {% include "management/_workflow_controls.html" with workflow=revision.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label="Aprovar revisão" only %}
+          {% include "management/_workflow_controls.html" with workflow=revision.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label="Aprovar revisão" csrf_token=csrf_token only %}
           {% if can_manage and revision.state == 'APPROVED' %}<form method="post" action="{% url 'management:normative-revision-revoke' revision.pk %}" class="sensitive-action-form">{% csrf_token %}<label class="visually-hidden" for="revoke-reason-{{ revision.pk }}">Justificativa</label><input id="revoke-reason-{{ revision.pk }}" class="form-control form-control-sm" name="reason" placeholder="Justificativa" required><button class="btn btn-sm btn-outline-danger" data-confirm="Confirma a revogação desta revisão?">Revogar</button></form>{% endif %}
         </div>
       </div>

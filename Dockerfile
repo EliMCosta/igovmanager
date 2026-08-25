@@ -23,7 +23,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
 COPY --from=assets /src/static/vendor ./static/vendor
-RUN chmod +x deploy/start-web.sh \
+RUN chmod +x deploy/start-web.sh deploy/acceptance/init.sh deploy/acceptance/start-web.sh deploy/acceptance/start-worker.sh \
     && mkdir -p /app/staticfiles /app/private-media \
     && chown -R govtic:govtic /app
 USER govtic

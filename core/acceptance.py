@@ -1,0 +1,283 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db import transaction
+
+from core.access_control import ensure_access_catalog
+from core.auth import LDAPBackend
+from core.models import (
+    AssignmentSource,
+    AuditEvent,
+    OrganizationUnit,
+    Role,
+    RoleAssignment,
+    UserIdentity,
+    UserIdentitySource,
+)
+from integrations.glpi import client_for, close_client
+from integrations.models import GLPIConnection, GLPIVersion, SyncDirection
+
+ACCEPTANCE_PASSWORD = "GovTicDemo!2026"
+ACCEPTANCE_ADMIN_USERNAME = "admin.local"
+CONTINGENCY_ADMIN_USERNAME = "contingencia"
+GLPI_CONNECTION_NAME = "GLPI 10 — Aceite local"
+
+
+@dataclass(frozen=True, slots=True)
+class DirectoryIdentity:
+    username: str
+    assignments: frozenset[tuple[str, str | None]]
+
+
+DIRECTORY_IDENTITIES = (
+    DirectoryIdentity("ana.admin", frozenset({(Role.ADMIN, None)})),
+    DirectoryIdentity(
+        "bruno.governanca",
+        frozenset({(Role.GOVERNANCE_MANAGER, None), (Role.VIEWER, None)}),
+    ),
+    DirectoryIdentity(
+        "carla.conformidade",
+        frozenset({(Role.COMPLIANCE_MANAGER, None), (Role.VIEWER, None)}),
+    ),
+    DirectoryIdentity(
+        "diego.arquiteto",
+        frozenset({(Role.SERVICE_ARCHITECT, None), (Role.SERVICE_ARCHITECT, "TIC")}),
+    ),
+    DirectoryIdentity(
+        "elena.contratos",
+        frozenset({(Role.CONTRACT_MANAGER, None), (Role.CONTRACT_INSPECTOR, None)}),
+    ),
+    DirectoryIdentity(
+        "fabio.fiscal",
+        frozenset({(Role.CONTRACT_INSPECTOR, "ADM"), (Role.VIEWER, None)}),
+    ),
+    DirectoryIdentity(
+        "gina.editorial",
+        frozenset({(Role.EDITOR, None), (Role.PUBLISHER, None)}),
+    ),
+    DirectoryIdentity(
+        "hugo.auditor",
+        frozenset(
+            {
+                (Role.AUDITOR, None),
+                (Role.SERVICE_ARCHITECT, None),
+            }
+        ),
+    ),
+    DirectoryIdentity("iris.leitora", frozenset({(Role.VIEWER, None)})),
+    DirectoryIdentity(
+        "joao.multifuncao",
+        frozenset(
+            {
+                (Role.SERVICE_ARCHITECT, None),
+                (Role.CONTRACT_MANAGER, None),
+                (Role.CONTRACT_INSPECTOR, None),
+                (Role.EDITOR, None),
+                (Role.PUBLISHER, None),
+                (Role.AUDITOR, None),
+            }
+        ),
+    ),
+    DirectoryIdentity(
+        "katia.tic",
+        frozenset(
+            {
+                (Role.SERVICE_ARCHITECT, "TIC"),
+                (Role.CONTRACT_MANAGER, "TIC"),
+                (Role.EDITOR, None),
+            }
+        ),
+    ),
+)
+DENIED_DIRECTORY_USERNAME = "lucia.inconsistente"
+
+
+def require_acceptance_mode() -> None:
+    if os.getenv("ACCEPTANCE_MODE", "").strip().lower() != "true":
+        raise CommandError(
+            "Este comando só pode ser executado com ACCEPTANCE_MODE=true. "
+            "Ele não faz parte da inicialização de produção."
+        )
+
+
+def strict_env_bool(name: str, *, default: bool) -> bool:
+    raw = os.getenv(name, "true" if default else "false").strip().lower()
+    if raw not in {"true", "false"}:
+        raise CommandError(f"{name} deve ser exatamente true ou false.")
+    return raw == "true"
+
+
+def _password(name: str, default: str = ACCEPTANCE_PASSWORD) -> str:
+    value = os.getenv(name, default)
+    if len(value) < 14:
+        raise CommandError(f"{name} deve ter ao menos 14 caracteres.")
+    return value
+
+
+@transaction.atomic
+def _bootstrap_units_and_role_admin():
+    ensure_access_catalog()
+    organization, _ = OrganizationUnit.objects.update_or_create(
+        code="ORG",
+        defaults={"name": "Organização Pública de Demonstração", "parent": None, "active": True},
+    )
+    units = {"ORG": organization}
+    for code, name in (
+        ("TIC", "Tecnologia da Informação e Comunicação"),
+        ("ADM", "Administração e Contratos"),
+    ):
+        unit, _ = OrganizationUnit.objects.update_or_create(
+            code=code,
+            defaults={"name": name, "parent": organization, "active": True},
+        )
+        units[code] = unit
+
+    username = os.getenv("ACCEPTANCE_ADMIN_USERNAME", ACCEPTANCE_ADMIN_USERNAME).strip()
+    if not username:
+        raise CommandError("ACCEPTANCE_ADMIN_USERNAME não pode ser vazio.")
+    user_model = get_user_model()
+    admin, _ = user_model.objects.get_or_create(username=username)
+    if UserIdentity.objects.filter(user=admin, source=UserIdentitySource.LDAP).exists():
+        raise CommandError(f"A conta local {username!r} já pertence ao LDAP.")
+    admin.first_name = "Administrador"
+    admin.last_name = "Local"
+    admin.email = "admin.local@govtic.local"
+    admin.is_active = True
+    admin.is_staff = False
+    admin.is_superuser = False
+    admin.set_password(_password("ACCEPTANCE_ADMIN_PASSWORD"))
+    admin.save()
+    UserIdentity.objects.update_or_create(
+        user=admin,
+        defaults={"source": UserIdentitySource.REFERENCE, "last_directory_sync_at": None},
+    )
+    RoleAssignment.objects.filter(user=admin, source=AssignmentSource.LOCAL).exclude(
+        role_id=Role.ADMIN,
+        unit__isnull=True,
+    ).delete()
+    RoleAssignment.objects.get_or_create(
+        user=admin,
+        role=Role.ADMIN,
+        unit=None,
+        defaults={"source": AssignmentSource.LOCAL},
+    )
+    return units, admin
+
+
+def _bootstrap_contingency_admin() -> None:
+    previous_username = os.environ.get("LOCAL_ADMIN_USERNAME")
+    previous_password = os.environ.get("LOCAL_ADMIN_PASSWORD")
+    os.environ["LOCAL_ADMIN_USERNAME"] = os.getenv(
+        "ACCEPTANCE_CONTINGENCY_USERNAME",
+        CONTINGENCY_ADMIN_USERNAME,
+    )
+    os.environ["LOCAL_ADMIN_PASSWORD"] = _password("ACCEPTANCE_CONTINGENCY_PASSWORD")
+    try:
+        call_command("bootstrap_admin")
+    finally:
+        if previous_username is None:
+            os.environ.pop("LOCAL_ADMIN_USERNAME", None)
+        else:
+            os.environ["LOCAL_ADMIN_USERNAME"] = previous_username
+        if previous_password is None:
+            os.environ.pop("LOCAL_ADMIN_PASSWORD", None)
+        else:
+            os.environ["LOCAL_ADMIN_PASSWORD"] = previous_password
+
+
+def _materialize_directory_users() -> dict[str, object]:
+    password = os.getenv("LDAP_DEMO_PASSWORD", ACCEPTANCE_PASSWORD)
+    backend = LDAPBackend()
+    users = {}
+    for identity in DIRECTORY_IDENTITIES:
+        user = backend.authenticate(None, username=identity.username, password=password)
+        if user is None:
+            raise CommandError(
+                f"O usuário LDAP {identity.username!r} não pôde ser autenticado. "
+                "Verifique o diretório, a senha e o mapa de papéis."
+            )
+        assignments = frozenset(
+            RoleAssignment.objects.filter(user=user, source=AssignmentSource.LDAP).values_list(
+                "role_id",
+                "unit__code",
+            )
+        )
+        if assignments != identity.assignments:
+            expected = sorted(identity.assignments, key=repr)
+            received = sorted(assignments, key=repr)
+            raise CommandError(
+                f"Papéis LDAP inesperados para {identity.username!r}: "
+                f"esperado={expected}, recebido={received}."
+            )
+        users[identity.username] = user
+    denied = backend.authenticate(None, username=DENIED_DIRECTORY_USERNAME, password=password)
+    if denied is not None:
+        raise CommandError(
+            f"O usuário LDAP inconsistente {DENIED_DIRECTORY_USERNAME!r} deveria ter sido recusado."
+        )
+    return users
+
+
+def _configure_glpi_connection() -> GLPIConnection:
+    base_url = os.getenv("GLPI10_E2E_URL", "").strip()
+    if not base_url:
+        raise CommandError("GLPI10_E2E_URL é obrigatório no ambiente de aceite.")
+    connection, _ = GLPIConnection.objects.update_or_create(
+        name=GLPI_CONNECTION_NAME,
+        defaults={
+            "base_url": base_url,
+            "version": GLPIVersion.V10,
+            "direction": SyncDirection.BIDIRECTIONAL,
+            "enabled": True,
+            "verify_tls": False,
+            "sync_interval_minutes": 15,
+            "app_token": os.getenv("GLPI10_E2E_APP_TOKEN", "govtic-e2e-app-token"),
+            "user_token": os.getenv("GLPI10_E2E_USER_TOKEN", "govtic-e2e-user-token"),
+            "webhook_secret": os.getenv("GLPI_WEBHOOK_SECRET", "govtic-acceptance-webhook-secret"),
+        },
+    )
+    connection.full_clean()
+    client = client_for(connection)
+    try:
+        client.test_connection()
+    except Exception as exc:
+        raise CommandError(f"A API do GLPI 10 não ficou pronta: {exc}") from exc
+    finally:
+        close_client(client)
+    return connection
+
+
+def bootstrap_acceptance() -> dict[str, object]:
+    require_acceptance_mode()
+    units, admin = _bootstrap_units_and_role_admin()
+    _bootstrap_contingency_admin()
+    directory_users = _materialize_directory_users()
+    connection = _configure_glpi_connection()
+    if not AuditEvent.objects.filter(
+        action="ACCEPTANCE_BOOTSTRAPPED",
+        object_type="acceptance.environment",
+        object_id="local",
+    ).exists():
+        AuditEvent.append(
+            action="ACCEPTANCE_BOOTSTRAPPED",
+            object_type="acceptance.environment",
+            object_id="local",
+            actor=admin,
+            source="SYSTEM",
+            metadata={
+                "directory_users": sorted(directory_users),
+                "denied_directory_user": DENIED_DIRECTORY_USERNAME,
+                "glpi_connection_id": str(connection.pk),
+            },
+        )
+    return {
+        "units": units,
+        "admin": admin,
+        "directory_users": directory_users,
+        "glpi_connection": connection,
+    }

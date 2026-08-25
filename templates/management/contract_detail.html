@@ -32,7 +32,7 @@
               {% url 'management:contract-review-return' item.pk as return_url %}
               {% url 'management:contract-review-approve' item.pk as approve_url %}
               {% url 'management:contract-review-reassign' item.pk as reassign_url %}
-              {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url only %}
+              {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url csrf_token=csrf_token only %}
             </td>
           </tr>
           <tr class="workflow-note-row"><td colspan="8"><strong>Relatório:</strong> {{ item.summary }}{% if item.evidence_url %} · <a href="{{ item.evidence_url }}" rel="noopener">evidência</a>{% endif %}{% if item.return_reason %}<br><strong>Última devolução:</strong> {{ item.return_reason }}{% endif %}</td></tr>

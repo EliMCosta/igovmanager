@@ -1,0 +1,214 @@
+const crypto = require("node:crypto");
+const { expect, test } = require("@playwright/test");
+
+const { csrfToken, login, paginatedResults } = require("./helpers");
+
+const GLPI_URL = process.env.ACCEPTANCE_GLPI_URL || "http://glpi";
+const MAILPIT_URL = process.env.ACCEPTANCE_MAILPIT_URL || "http://mailpit:8025";
+const APP_TOKEN = process.env.GLPI10_E2E_APP_TOKEN || "govtic-e2e-app-token";
+const USER_TOKEN = process.env.GLPI10_E2E_USER_TOKEN || "govtic-e2e-user-token";
+const WEBHOOK_SECRET =
+  process.env.GLPI_WEBHOOK_SECRET || "govtic-acceptance-webhook-secret";
+
+async function glpiContext(playwright) {
+  const bootstrap = await playwright.request.newContext({ baseURL: GLPI_URL });
+  const sessionResponse = await bootstrap.get("/apirest.php/initSession", {
+    headers: {
+      "App-Token": APP_TOKEN,
+      Authorization: `user_token ${USER_TOKEN}`,
+    },
+  });
+  expect(sessionResponse.status()).toBe(200);
+  const { session_token: sessionToken } = await sessionResponse.json();
+  await bootstrap.dispose();
+  return playwright.request.newContext({
+    baseURL: GLPI_URL,
+    extraHTTPHeaders: {
+      "App-Token": APP_TOKEN,
+      "Session-Token": sessionToken,
+      "Content-Type": "application/json",
+    },
+  });
+}
+
+test("GLPI 10 contém ativos, fornecedor, contrato, custo, chamado e mudança sincronizados", async ({
+  page,
+  playwright,
+}) => {
+  const glpi = await glpiContext(playwright);
+  const expected = [
+    ["Computer", "[ACE] Servidor de aplicação 01"],
+    ["NetworkEquipment", "[ACE] Balanceador de rede"],
+    ["Appliance", "[ACE] Cofre de credenciais"],
+    ["Software", "[ACE] Plataforma de Protocolo"],
+    ["Supplier", "[ACE] Nuvem Pública S.A."],
+    ["Ticket", "[ACE] Lentidão intermitente no portal"],
+    ["Change", "[ACE] Atualização do cluster de aplicação"],
+  ];
+  for (const [itemType, name] of expected) {
+    const response = await glpi.get(`/apirest.php/${itemType}?range=0-499`);
+    expect(response.status(), itemType).toBe(200);
+    const items = await response.json();
+    expect(
+      items.some((item) => item.name === name),
+      `${itemType}: ${name}`,
+    ).toBeTruthy();
+  }
+  const contracts = await (
+    await glpi.get("/apirest.php/Contract?range=0-499")
+  ).json();
+  const contract = contracts.find((item) => item.num === "ACE-001/2026");
+  expect(contract).toBeTruthy();
+  expect(contract.name).toContain("[ACE]");
+  for (const relationType of [
+    "ContractCost",
+    "Contract_Item",
+    "Contract_Supplier",
+  ]) {
+    const response = await glpi.get(`/apirest.php/${relationType}?range=0-499`);
+    expect(response.status(), relationType).toBe(200);
+    const relations = await response.json();
+    expect(
+      relations.some(
+        (item) => String(item.contracts_id) === String(contract.id),
+      ),
+      `${relationType}: contrato ACE-001/2026`,
+    ).toBeTruthy();
+  }
+  await glpi.dispose();
+
+  await login(page, "admin.local");
+  await page.goto("/gestao/configuracoes/integracoes/");
+  await expect(
+    page.getByRole("heading", { name: "GLPI 10 — Aceite local" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Conflitos pendentes" }),
+  ).toBeVisible();
+});
+
+test("webhooks de Ticket e Change exigem assinatura, são idempotentes e atualizam mapeamentos", async ({
+  page,
+  playwright,
+}) => {
+  await login(page, "admin.local");
+  const connectionsResponse = await page.request.get(
+    "/api/v1/integracoes/conexoes/",
+  );
+  expect(connectionsResponse.status()).toBe(200);
+  const connection = paginatedResults(await connectionsResponse.json()).find(
+    (item) => item.name === "GLPI 10 — Aceite local",
+  );
+  expect(connection).toBeTruthy();
+
+  const glpi = await glpiContext(playwright);
+  for (const itemType of ["Ticket", "Change"]) {
+    const items = await (
+      await glpi.get(`/apirest.php/${itemType}?range=0-499`)
+    ).json();
+    const item = items.find((candidate) =>
+      String(candidate.name || "").startsWith("[ACE]"),
+    );
+    expect(item, itemType).toBeTruthy();
+    const body = JSON.stringify({ itemtype: itemType, id: item.id });
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const signature = crypto
+      .createHmac("sha256", WEBHOOK_SECRET)
+      .update(body + timestamp)
+      .digest("hex");
+    const headers = {
+      "Content-Type": "application/json",
+      "X-GLPI-Timestamp": timestamp,
+      "X-GLPI-Signature": `sha256=${signature}`,
+      "X-GLPI-Delivery": `playwright-${itemType.toLowerCase()}-${item.id}`,
+    };
+    const url = `/api/v1/integracoes/glpi/${connection.id}/webhook`;
+    const unsigned = await page.request.post(url, {
+      data: body,
+      headers: {
+        "Content-Type": "application/json",
+        "X-GLPI-Timestamp": timestamp,
+        "X-GLPI-Delivery": `unsigned-${itemType.toLowerCase()}-${item.id}`,
+      },
+    });
+    expect(unsigned.status()).toBe(401);
+    const accepted = await page.request.post(url, { data: body, headers });
+    expect(accepted.status()).toBe(202);
+    const duplicate = await page.request.post(url, { data: body, headers });
+    expect(duplicate.status()).toBe(202);
+    expect((await duplicate.json()).duplicate).toBeTruthy();
+  }
+  await glpi.dispose();
+
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(
+        "/api/v1/integracoes/mapeamentos/",
+      );
+      const mappings = paginatedResults(await response.json());
+      return new Set(mappings.map((item) => item.entity_type));
+    })
+    .toEqual(
+      new Set([
+        "CHANGE",
+        "CI",
+        "CONTRACT",
+        "CONTRACT_CI",
+        "SUPPLIER",
+        "TICKET",
+      ]),
+    );
+});
+
+test("conciliação rejeita decisão sem confirmação explícita", async ({
+  page,
+}) => {
+  await login(page, "admin.local");
+  const mappingsResponse = await page.request.get(
+    "/api/v1/integracoes/mapeamentos/?state=CONFLICT",
+  );
+  expect(mappingsResponse.status()).toBe(200);
+  const mappings = paginatedResults(await mappingsResponse.json());
+  const conflict = mappings.find((item) => item.state === "CONFLICT");
+  expect(conflict).toBeTruthy();
+  const csrf = await csrfToken(page);
+  const response = await page.request.post(
+    `/api/v1/integracoes/mapeamentos/${conflict.id}/reconcile/`,
+    {
+      data: { choice: "external", confirmed: false },
+      headers: { "X-CSRFToken": csrf },
+    },
+  );
+  expect(response.status()).toBe(400);
+  expect((await response.json()).detail).toContain("Confirme explicitamente");
+});
+
+test("notificações viram e-mail no Mailpit e trabalhos permanecem auditáveis", async ({
+  page,
+  playwright,
+}) => {
+  const mailpit = await playwright.request.newContext({ baseURL: MAILPIT_URL });
+  await expect
+    .poll(async () => {
+      const response = await mailpit.get("/api/v1/messages");
+      if (!response.ok()) return 0;
+      const payload = await response.json();
+      return payload.total || payload.messages?.length || 0;
+    })
+    .toBeGreaterThan(0);
+  await mailpit.dispose();
+
+  await login(page, "admin.local");
+  await page.goto("/gestao/fila/?q=notification.email");
+  await expect(
+    page.getByText("notification.email", { exact: false }).first(),
+  ).toBeVisible();
+  await page.goto("/gestao/fila/?q=acceptance.intentional_failure");
+  await expect(
+    page.getByText("acceptance.intentional_failure", { exact: false }),
+  ).toBeVisible();
+  await page.goto("/gestao/auditoria/?q=ACCEPTANCE_SYNTHETIC_DATA_LOADED");
+  await expect(
+    page.getByText("ACCEPTANCE_SYNTHETIC_DATA_LOADED"),
+  ).toBeVisible();
+});

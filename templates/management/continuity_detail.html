@@ -15,7 +15,7 @@
     {% url 'management:continuity-return' plan.pk as return_url %}
     {% url 'management:continuity-approve' plan.pk as approve_url %}
     {% url 'management:continuity-reassign' plan.pk as reassign_url %}
-    {% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label="Aprovar plano" only %}
+    {% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label="Aprovar plano" csrf_token=csrf_token only %}
     {% if can_operate %}
       <details class="workflow-action">
         <summary class="btn btn-outline-danger">Retirar plano</summary>

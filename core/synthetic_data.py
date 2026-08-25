@@ -1,0 +1,1752 @@
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+from io import BytesIO
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management.base import CommandError
+from django.db import transaction
+from django.utils import timezone
+from pypdf import PdfWriter
+
+from compliance.models import (
+    AssessmentState,
+    BaselineDirectControl,
+    BaselineRevision,
+    CatalogImportStatus,
+    ComplianceFinding,
+    ComplianceProgram,
+    ComplianceReport,
+    ConformityResult,
+    ControlAssessment,
+    ControlCadence,
+    ControlException,
+    ControlResponsibility,
+    ControlTest,
+    DiligenceArtifactDirection,
+    EvidenceArtifact,
+    ExecutionMode,
+    FindingActionStatus,
+    FindingDeadlineKind,
+    FindingSeverity,
+    FindingStatus,
+    ProgramControl,
+    ReportFormat,
+    ResponsibilityKind,
+    SCFCatalogImport,
+    SCFCatalogRelease,
+    TestResult,
+)
+from compliance.services.catalog import (
+    confirm_catalog_import,
+    create_catalog_import,
+    parse_scf_csv,
+    stage_catalog_import,
+)
+from compliance.services.diligences import (
+    close_diligence,
+    create_diligence_artifact,
+    create_external_audit_diligence,
+    create_external_audit_engagement,
+    decide_diligence_extension,
+    request_diligence_extension,
+    review_diligence_response,
+    send_diligence_response,
+    submit_diligence_response,
+)
+from compliance.services.evidence import create_action_evidence, create_evidence
+from compliance.services.findings import (
+    create_external_audit_report,
+    create_external_finding,
+    create_finding_action,
+    decide_deadline_extension,
+    request_deadline_extension,
+    review_finding_response,
+    send_finding_response,
+    submit_finding_response,
+    transition_finding,
+    transition_finding_action,
+)
+from compliance.services.programs import activate_baseline, rebuild_baseline_controls
+from compliance.services.reports import generate_report
+from compliance.services.workflow import (
+    approve_assessment,
+    decide_exception,
+    return_assessment,
+    start_campaign,
+    submit_assessment,
+)
+from core.acceptance import GLPI_CONNECTION_NAME, require_acceptance_mode
+from core.models import AuditEvent, BackgroundJob, JobStatus, OrganizationUnit
+from governance.models import (
+    AcceptanceRecommendation,
+    ChangeAssessment,
+    ContinuityExercise,
+    ContinuityPlan,
+    Contract,
+    ContractAssignment,
+    ContractAssignmentRole,
+    ContractInstrument,
+    ContractObligation,
+    ContractPerformanceReview,
+    ContractPhase,
+    ContractStatus,
+    Criticality,
+    DecisionStatus,
+    ExerciseOutcome,
+    ExportFormat,
+    ExportRequest,
+    FinancialEntry,
+    FinancialEntryType,
+    GovernanceBody,
+    GovernanceDecision,
+    GovernanceObjective,
+    GovernanceRisk,
+    GovernanceSettings,
+    IndicatorDirection,
+    IndicatorMeasurement,
+    IndicatorPeriodicity,
+    InstitutionalPage,
+    InstrumentType,
+    ITProcess,
+    Lifecycle,
+    MeasurementState,
+    NormativeInstrument,
+    NormativeKind,
+    NormativeRevision,
+    NormativeRevisionState,
+    NormativeSourceKind,
+    NormativeVisibility,
+    ObjectiveStatus,
+    ObligationStatus,
+    PerformanceIndicator,
+    Publication,
+    PublicationState,
+    PublishedSnapshot,
+    ReferenceValue,
+    ReferenceValueKind,
+    RelationKind,
+    RiskResponse,
+    RiskStatus,
+    Service,
+    ServiceType,
+    Supplier,
+    SupplierEvaluation,
+    SupplierStatus,
+    TopologyEdge,
+)
+from governance.services.exports import generate_export
+from governance.services.imports import confirm_import, stage_csv
+from governance.services.normatives import (
+    approve_revision,
+    return_revision,
+    save_revision_source,
+    submit_revision,
+)
+from governance.services.oversight import (
+    approve_continuity_plan,
+    approve_contract_review,
+    approve_measurement,
+    approve_supplier_evaluation,
+    assess_change,
+    complete_continuity_exercise,
+    decide_change,
+    return_change,
+    return_continuity_plan,
+    return_contract_review,
+    return_measurement,
+    return_supplier_evaluation,
+    submit_continuity_plan,
+    submit_contract_review,
+    submit_measurement,
+    submit_supplier_evaluation,
+)
+from governance.services.publication import (
+    approve,
+    prepare_draft,
+    submit_for_review,
+)
+from governance.services.publication import (
+    return_for_revision as return_publication,
+)
+from integrations.glpi import client_for, close_client
+from integrations.jobs import process_webhook, sync_connection
+from integrations.models import (
+    ExternalEntityType,
+    ExternalMapping,
+    GLPIConnection,
+    SyncState,
+    WebhookEvent,
+    WebhookState,
+)
+
+DATASET_VERSION = "2026.2-realistic-v1"
+DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
+DATASET_OBJECT_ID = "local-realistic"
+EXPECTED_SCF_SHA256 = "66516e01145554bbb1a6cf598a6bdd5ca428c6b20516515fcf253fdf239c5ef1"
+EXPECTED_SCF_VERSION = "2026.2"
+EXPECTED_SCF_SUMMARY = {
+    "controls": 1534,
+    "domains": 34,
+    "external_sources": 252,
+    "external_mappings": 69791,
+    "profile_mappings": 2828,
+    "risk_mappings": 44354,
+    "threat_mappings": 33922,
+    "erl_mappings": 796,
+}
+
+
+@dataclass(slots=True)
+class SyntheticContext:
+    today: date
+    now: object
+    units: dict[str, OrganizationUnit]
+    users: dict[str, object]
+    release: SCFCatalogRelease
+    references: dict[tuple[str, str], ReferenceValue]
+    services: dict[str, Service]
+    processes: dict[str, ITProcess]
+    suppliers: dict[str, Supplier]
+    contracts: dict[str, Contract]
+    risk: GovernanceRisk | None = None
+    normative: NormativeInstrument | None = None
+    indicator: PerformanceIndicator | None = None
+    campaign: object | None = None
+
+
+def _checked(model, **values):
+    item = model(**values)
+    item.save()
+    item.full_clean()
+    return item
+
+
+def _cnpj(root: str) -> str:
+    digits = [int(value) for value in root]
+    if len(digits) != 12:
+        raise ValueError("A raiz do CNPJ deve possuir 12 dígitos.")
+    for weights in (
+        (5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2),
+        (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2),
+    ):
+        remainder = sum(value * weight for value, weight in zip(digits, weights, strict=True)) % 11
+        digits.append(0 if remainder < 2 else 11 - remainder)
+    return "".join(str(value) for value in digits)
+
+
+def _pdf_upload(name: str) -> SimpleUploadedFile:
+    output = BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=595, height=842)
+    writer.add_metadata({"/Title": "Evidência sintética GovTIC", "/Author": "Ambiente de aceite"})
+    writer.write(output)
+    return SimpleUploadedFile(name, output.getvalue(), content_type="application/pdf")
+
+
+def _text_upload(name: str, content: str) -> SimpleUploadedFile:
+    return SimpleUploadedFile(name, content.encode("utf-8"), content_type="text/plain")
+
+
+def _dataset_marker():
+    return (
+        AuditEvent.objects.filter(
+            action=DATASET_ACTION,
+            object_type="acceptance.dataset",
+            object_id=DATASET_OBJECT_ID,
+        )
+        .order_by("-id")
+        .first()
+    )
+
+
+def _domain_content_exists() -> bool:
+    checks = (
+        SCFCatalogImport.objects.exists,
+        SCFCatalogRelease.objects.exists,
+        Service.objects.exists,
+        ITProcess.objects.exists,
+        Supplier.objects.exists,
+        Contract.objects.exists,
+        GovernanceObjective.objects.exists,
+        Publication.objects.exists,
+        ComplianceProgram.objects.exists,
+        ExternalMapping.objects.exists,
+        WebhookEvent.objects.exists,
+    )
+    return any(check() for check in checks)
+
+
+def _validate_scf(path: Path) -> bytes:
+    if not path.is_file():
+        raise CommandError(f"SCF_CSV_PATH não aponta para um arquivo regular: {path}")
+    try:
+        content = path.read_bytes()
+    except OSError as exc:
+        raise CommandError(f"Não foi possível ler o catálogo SCF: {path}") from exc
+    digest = hashlib.sha256(content).hexdigest()
+    if digest != EXPECTED_SCF_SHA256:
+        raise CommandError(
+            "O arquivo SCF não corresponde à distribuição 2026.2 esperada: "
+            f"sha256 esperado={EXPECTED_SCF_SHA256}, recebido={digest}."
+        )
+    parsed = parse_scf_csv(content)
+    if parsed.version != EXPECTED_SCF_VERSION:
+        raise CommandError(
+            f"Versão SCF inesperada: esperado={EXPECTED_SCF_VERSION}, recebido={parsed.version}."
+        )
+    mismatches = {
+        key: (expected, parsed.summary.get(key))
+        for key, expected in EXPECTED_SCF_SUMMARY.items()
+        if parsed.summary.get(key) != expected
+    }
+    if mismatches:
+        raise CommandError(f"Totais estruturais inesperados no SCF 2026.2: {mismatches}.")
+    return content
+
+
+def _import_catalog(content: bytes, filename: str, actor) -> SCFCatalogRelease:
+    batch = create_catalog_import(content, filename, actor)
+    batch = stage_catalog_import(batch)
+    if batch.status != CatalogImportStatus.VALIDATED:
+        raise CommandError(f"O catálogo SCF não pôde ser validado: {batch.error}")
+    release = confirm_catalog_import(batch)
+    if release.version != EXPECTED_SCF_VERSION or release.source_hash != EXPECTED_SCF_SHA256:
+        raise CommandError("A versão persistida do SCF não corresponde ao arquivo validado.")
+    return release
+
+
+def _seed_references() -> dict[tuple[str, str], ReferenceValue]:
+    definitions = {
+        (ReferenceValueKind.SERVICE_CATEGORY, "DIGITAL"): "Serviços digitais",
+        (ReferenceValueKind.PROCESS_CATEGORY, "OPERACAO"): "Operação e sustentação",
+        (ReferenceValueKind.BUSINESS_CAPABILITY, "ATENDIMENTO"): "Atendimento ao cidadão",
+        (ReferenceValueKind.SUPPLIER_CATEGORY, "NUVEM"): "Computação em nuvem",
+        (ReferenceValueKind.RISK_CATEGORY, "CIBER"): "Segurança cibernética",
+        (ReferenceValueKind.CHANGE_TYPE, "NORMAL"): "Mudança normal",
+        (ReferenceValueKind.INDICATOR_UNIT, "PERCENTUAL"): "Percentual",
+        (ReferenceValueKind.CONTINUITY_STRATEGY, "ALTA_DISP"): "Alta disponibilidade",
+        (ReferenceValueKind.EXERCISE_TYPE, "MESA"): "Exercício de mesa",
+        (ReferenceValueKind.OBLIGATION_FREQUENCY, "MENSAL"): "Mensal",
+    }
+    result = {}
+    for (kind, code), label in definitions.items():
+        value, _ = ReferenceValue.objects.update_or_create(
+            kind=kind,
+            code=code,
+            defaults={
+                "label": label,
+                "description": "Valor sintético do ambiente de aceite.",
+                "sort_order": 10,
+                "active": True,
+            },
+        )
+        result[(kind, code)] = value
+    return result
+
+
+def _seed_portfolio(context: SyntheticContext) -> None:
+    tic = context.units["TIC"]
+    diego = context.users["diego.arquiteto"]
+    category = context.references[(ReferenceValueKind.SERVICE_CATEGORY, "DIGITAL")]
+    capability = context.references[(ReferenceValueKind.BUSINESS_CAPABILITY, "ATENDIMENTO")]
+    process_category = context.references[(ReferenceValueKind.PROCESS_CATEGORY, "OPERACAO")]
+    service_definitions = (
+        (
+            "cidadao",
+            "Portal de Serviços ao Cidadão",
+            ServiceType.BUSINESS,
+            Criticality.CRITICAL,
+            Lifecycle.ACTIVE,
+            4,
+            1,
+        ),
+        (
+            "integracao",
+            "Barramento de Integração",
+            ServiceType.TECHNICAL,
+            Criticality.HIGH,
+            Lifecycle.ACTIVE,
+            8,
+            2,
+        ),
+        (
+            "protocolo",
+            "Aplicação de Protocolo Digital",
+            ServiceType.APPLICATION,
+            Criticality.HIGH,
+            Lifecycle.ACTIVE,
+            4,
+            1,
+        ),
+        (
+            "cluster",
+            "Cluster de Aplicação",
+            ServiceType.COMPONENT,
+            Criticality.HIGH,
+            Lifecycle.RETIRING,
+            4,
+            1,
+        ),
+    )
+    for key, name, service_type, criticality, lifecycle, rto, rpo in service_definitions:
+        context.services[key] = _checked(
+            Service,
+            name=name,
+            slug=f"ace-{key}",
+            service_type=service_type,
+            description=f"Cenário sintético realista para {name.lower()}.",
+            unit=tic,
+            owner=diego,
+            category=category,
+            business_capability=capability,
+            criticality=criticality,
+            lifecycle=lifecycle,
+            audience="Cidadãos, servidores e unidades administrativas",
+            request_instructions="Solicite pelo catálogo institucional e acompanhe o protocolo.",
+            request_url="https://servicos.example.invalid/solicitar",
+            service_hours="24x7, com suporte assistido em horário comercial",
+            availability_target=Decimal("99.90"),
+            rto_hours=rto,
+            rpo_hours=rpo,
+            support_contact="central.tic@govtic.local",
+        )
+    parent = _checked(
+        ITProcess,
+        code="ACE-OPS",
+        name="Gerenciar Operações de TIC",
+        slug="ace-gerenciar-operacoes-tic",
+        description="Processo ponta a ponta de operação dos serviços digitais.",
+        purpose="Assegurar disponibilidade, capacidade e tratamento de eventos.",
+        category=process_category,
+        unit=tic,
+        owner=diego,
+        criticality=Criticality.CRITICAL,
+        lifecycle=Lifecycle.ACTIVE,
+        inputs="Eventos, incidentes, requisições e mudanças aprovadas",
+        outputs="Serviços restaurados, registros auditáveis e melhorias",
+        document_url="https://processos.example.invalid/ace-ops",
+        last_review=context.today - timedelta(days=400),
+        next_review=context.today - timedelta(days=35),
+        rto_hours=4,
+        rpo_hours=1,
+    )
+    child = _checked(
+        ITProcess,
+        code="ACE-OPS-MON",
+        name="Monitorar Serviços e Componentes",
+        slug="ace-monitorar-servicos-componentes",
+        description="Monitoramento de disponibilidade e desempenho.",
+        purpose="Detectar degradações antes que afetem usuários.",
+        category=process_category,
+        unit=tic,
+        owner=diego,
+        parent=parent,
+        criticality=Criticality.HIGH,
+        lifecycle=Lifecycle.ACTIVE,
+        inputs="Telemetria e alertas",
+        outputs="Eventos qualificados e acionamentos",
+        next_review=context.today + timedelta(days=90),
+        rto_hours=2,
+        rpo_hours=1,
+    )
+    context.processes.update(parent=parent, monitoring=child)
+    TopologyEdge.objects.create(
+        source=parent.topology_node,
+        target=context.services["cidadao"].topology_node,
+        relation=RelationKind.DEPENDS_ON,
+        notes="O processo governa a operação do serviço de negócio.",
+    )
+    TopologyEdge.objects.create(
+        source=context.services["cidadao"].topology_node,
+        target=context.services["protocolo"].topology_node,
+        relation=RelationKind.COMPOSED_OF,
+    )
+    TopologyEdge.objects.create(
+        source=context.services["protocolo"].topology_node,
+        target=context.services["integracao"].topology_node,
+        relation=RelationKind.DEPENDS_ON,
+    )
+    TopologyEdge.objects.create(
+        source=context.services["integracao"].topology_node,
+        target=context.services["cluster"].topology_node,
+        relation=RelationKind.DEPENDS_ON,
+    )
+
+
+def _seed_contracts(context: SyntheticContext) -> None:
+    tic = context.units["TIC"]
+    elena = context.users["elena.contratos"]
+    joao = context.users["joao.multifuncao"]
+    supplier_category = context.references[(ReferenceValueKind.SUPPLIER_CATEGORY, "NUVEM")]
+    supplier_definitions = (
+        ("cloud", "[ACE] Nuvem Pública S.A.", "Nuvem Pública", "123456780001", SupplierStatus.ACTIVE),
+        (
+            "support",
+            "[ACE] Sustentação Digital Ltda.",
+            "Sustentação Digital",
+            "223456780001",
+            SupplierStatus.ACTIVE,
+        ),
+        (
+            "conflict",
+            "[ACE] Fornecedor em conciliação",
+            "Conciliação Externa",
+            "323456780001",
+            SupplierStatus.BLOCKED,
+        ),
+    )
+    for key, legal_name, trade_name, root, status in supplier_definitions:
+        context.suppliers[key] = _checked(
+            Supplier,
+            legal_name=legal_name,
+            trade_name=trade_name,
+            cnpj=_cnpj(root),
+            status=status,
+            category=supplier_category,
+            service_contact=f"atendimento.{key}@example.invalid",
+            escalation_contact=f"gestao.{key}@example.invalid",
+            notes="Registro sintético para navegação e conciliação de integração.",
+        )
+    start = date(context.today.year - 1, 1, 1)
+    end = date(context.today.year + 1, 1, 1)
+    definitions = (
+        (
+            "normal",
+            "ACE-001",
+            context.suppliers["cloud"],
+            ContractStatus.NORMAL,
+            ContractPhase.EXECUTION,
+            Decimal("2400000.00"),
+            start,
+            end,
+        ),
+        (
+            "renewing",
+            "ACE-002",
+            context.suppliers["support"],
+            ContractStatus.RENEWING,
+            ContractPhase.EXECUTION,
+            Decimal("780000.00"),
+            start,
+            context.today + timedelta(days=75),
+        ),
+        (
+            "conflict",
+            "ACE-003",
+            context.suppliers["conflict"],
+            ContractStatus.RENEWING,
+            ContractPhase.EXECUTION,
+            Decimal("350000.00"),
+            start,
+            context.today + timedelta(days=40),
+        ),
+        (
+            "closed",
+            "ACE-004",
+            context.suppliers["cloud"],
+            ContractStatus.CLOSED,
+            ContractPhase.CLOSED,
+            Decimal("180000.00"),
+            date(context.today.year - 2, 1, 1),
+            date(context.today.year - 1, 1, 1),
+        ),
+    )
+    for key, number, supplier, status, phase, value, begins, finishes in definitions:
+        contract = _checked(
+            Contract,
+            number=number,
+            year=context.today.year,
+            object=f"{number}: prestação continuada de serviços de TIC para o cenário de aceite.",
+            supplier=supplier,
+            unit=tic,
+            status=status,
+            phase=phase,
+            procurement_process=f"SEI-ACE-CONTRATACAO-{number}",
+            payment_process=f"SEI-ACE-PAGAMENTO-{number}",
+            sei_url=f"https://sei.example.invalid/{number.lower()}",
+            renewal_started_at=context.today - timedelta(days=20)
+            if status == ContractStatus.RENEWING
+            else None,
+            active=status != ContractStatus.CLOSED,
+            notes="Contrato integralmente sintético e destinado somente a testes.",
+        )
+        _checked(
+            ContractInstrument,
+            contract=contract,
+            instrument_type=InstrumentType.ORIGINAL,
+            sequence=0,
+            identifier=f"ORIGINAL-{number}",
+            start_date=begins,
+            end_date=finishes,
+            value=value,
+            signed_at=begins - timedelta(days=15),
+            sei_url=f"https://sei.example.invalid/{number.lower()}/instrumento",
+        )
+        context.contracts[key] = Contract.objects.get(pk=contract.pk)
+    for contract in context.contracts.values():
+        ContractAssignment.objects.create(
+            contract=contract,
+            role=ContractAssignmentRole.MANAGER,
+            name="Elena Contratos",
+            registration="ACE-1005",
+            user=elena,
+        )
+        ContractAssignment.objects.create(
+            contract=contract,
+            role=ContractAssignmentRole.INSPECTOR,
+            name="João Multifuncão",
+            registration="ACE-1010",
+            user=joao,
+        )
+    normal = context.contracts["normal"]
+    FinancialEntry.objects.create(
+        contract=normal,
+        entry_type=FinancialEntryType.COMMITMENT,
+        reference="ACE-NE-001",
+        occurred_on=context.today - timedelta(days=120),
+        amount=Decimal("1200000.00"),
+        fiscal_year=context.today.year,
+        process_reference="SEI-ACE-FIN-001",
+        notes="Empenho sintético inicial.",
+    )
+    FinancialEntry.objects.create(
+        contract=normal,
+        entry_type=FinancialEntryType.PAYMENT,
+        reference="ACE-OB-001",
+        occurred_on=context.today - timedelta(days=30),
+        amount=Decimal("100000.00"),
+        fiscal_year=context.today.year,
+        process_reference="SEI-ACE-FIN-001",
+        notes="Pagamento sintético de competência mensal.",
+    )
+    frequency = context.references[(ReferenceValueKind.OBLIGATION_FREQUENCY, "MENSAL")]
+    ContractObligation.objects.create(
+        contract=normal,
+        title="Relatório mensal de disponibilidade",
+        description="Apresentar memória de cálculo e indisponibilidades do período.",
+        owner=elena,
+        frequency=frequency,
+        due_date=context.today - timedelta(days=12),
+        status=ObligationStatus.PENDING,
+        penalty_terms="Glosa progressiva conforme nível de indisponibilidade.",
+    )
+    ContractObligation.objects.create(
+        contract=normal,
+        title="Plano de correção de vulnerabilidades",
+        description="Tratar achados críticos no prazo contratual.",
+        owner=elena,
+        frequency=frequency,
+        due_date=context.today - timedelta(days=5),
+        status=ObligationStatus.NONCOMPLIANT,
+        notes="Prazo descumprido para destacar o fluxo de acompanhamento.",
+    )
+    TopologyEdge.objects.create(
+        source=context.services["cluster"].topology_node,
+        target=normal.topology_node,
+        relation=RelationKind.SUPPORTED_BY,
+    )
+    TopologyEdge.objects.create(
+        source=normal.topology_node,
+        target=context.suppliers["cloud"].topology_node,
+        relation=RelationKind.PROVIDED_BY,
+    )
+
+
+def _seed_governance(context: SyntheticContext) -> None:
+    tic = context.units["TIC"]
+    bruno = context.users["bruno.governanca"]
+    diego = context.users["diego.arquiteto"]
+    admin = context.users["admin.local"]
+    elena = context.users["elena.contratos"]
+    joao = context.users["joao.multifuncao"]
+    GovernanceSettings.objects.update_or_create(
+        singleton=1,
+        defaults={
+            "organization_name": "Organização Pública de Demonstração",
+            "institutional_description": "Ambiente sintético completo para testes de aceitação GovTIC.",
+            "start_renewal_days": 180,
+            "urgent_renewal_days": 120,
+            "alert_days": [180, 120, 90, 60, 30],
+        },
+    )
+    body = _checked(
+        GovernanceBody,
+        code="CGTIC-ACE",
+        name="Comitê de Governança de TIC — Aceite",
+        unit=None,
+        mandate="Priorizar investimentos, supervisionar riscos e aprovar diretrizes de TIC.",
+        chair=bruno,
+        active=True,
+    )
+    body.members.add(bruno, diego, admin, elena)
+    objective = _checked(
+        GovernanceObjective,
+        code="ACE-OBJ-01",
+        title="Elevar a confiabilidade dos serviços digitais",
+        description="Reduzir interrupções e melhorar a experiência dos usuários.",
+        unit=tic,
+        owner=bruno,
+        start_date=context.today - timedelta(days=180),
+        target_date=context.today + timedelta(days=185),
+        status=ObjectiveStatus.AT_RISK,
+        target_description="Atingir disponibilidade consolidada de 99,9%.",
+        progress_percent=62,
+    )
+    objective.services.add(context.services["cidadao"])
+    objective.processes.add(context.processes["parent"])
+    GovernanceDecision.objects.create(
+        reference="CGTIC-ACE-2026-01",
+        title="Priorizar recuperação do portal de serviços",
+        unit=tic,
+        decision_body=body,
+        decided_on=context.today - timedelta(days=60),
+        decision="Executar plano de resiliência e acompanhar entregas mensalmente.",
+        rationale="O serviço suporta jornadas críticas ao cidadão.",
+        owner=bruno,
+        due_date=context.today - timedelta(days=10),
+        status=DecisionStatus.IN_PROGRESS,
+        objective=objective,
+        evidence_url="https://sei.example.invalid/decisoes/ace-01",
+    )
+    risk_category = context.references[(ReferenceValueKind.RISK_CATEGORY, "CIBER")]
+    context.risk = _checked(
+        GovernanceRisk,
+        code="ACE-RISK-01",
+        title="Interrupção prolongada do portal digital",
+        description="Falha de infraestrutura ou integração pode indisponibilizar serviços críticos.",
+        category=risk_category,
+        unit=tic,
+        owner=bruno,
+        probability=4,
+        impact=5,
+        residual_probability=3,
+        residual_impact=4,
+        response=RiskResponse.MITIGATE,
+        treatment_plan="Redundância, testes de recuperação e monitoramento de dependências.",
+        due_date=context.today - timedelta(days=15),
+        next_review=context.today + timedelta(days=30),
+        status=RiskStatus.TREATING,
+    )
+    context.risk.services.add(context.services["cidadao"])
+    context.risk.processes.add(context.processes["parent"])
+    context.risk.contracts.add(context.contracts["normal"])
+
+    controls = list(context.release.controls.order_by("source_order")[:4])
+    instrument = _checked(
+        NormativeInstrument,
+        code="POL-SEG-ACE-01",
+        kind=NormativeKind.POLICY,
+        unit=None,
+        owner=bruno,
+        visibility=NormativeVisibility.PUBLISHABLE,
+    )
+    revision = _checked(
+        NormativeRevision,
+        instrument=instrument,
+        revision=1,
+        title="Política de Segurança e Resiliência Digital",
+        summary="Define responsabilidades e requisitos mínimos de proteção e continuidade.",
+        issuer="Comitê de Governança de TIC",
+        reference="RES-CGTIC-ACE-01",
+        jurisdiction="Institucional",
+        approval_body=body,
+        published_on=context.today - timedelta(days=45),
+        effective_from=context.today - timedelta(days=30),
+        next_review=context.today + timedelta(days=335),
+        catalog_release=context.release,
+        source_kind=NormativeSourceKind.LINK,
+        url="https://normativos.example.invalid/pol-seg-ace-01",
+        created_by=bruno,
+    )
+    save_revision_source(revision, url=revision.url)
+    revision.controls.set(controls[:3])
+    submit_revision(revision, bruno, admin)
+    approve_revision(revision, admin)
+    context.normative = instrument
+
+    returned_instrument = _checked(
+        NormativeInstrument,
+        code="PAD-ARQ-ACE-02",
+        kind=NormativeKind.STANDARD,
+        unit=tic,
+        owner=bruno,
+        visibility=NormativeVisibility.INTERNAL,
+    )
+    returned_revision = _checked(
+        NormativeRevision,
+        instrument=returned_instrument,
+        revision=1,
+        title="Padrão de Arquitetura de Integrações",
+        summary="Padroniza APIs e eventos usados por serviços digitais.",
+        issuer="Unidade de TIC",
+        reference="PAD-ARQ-ACE-02",
+        jurisdiction="TIC",
+        approval_body=body,
+        effective_from=context.today + timedelta(days=30),
+        next_review=context.today + timedelta(days=365),
+        catalog_release=context.release,
+        source_kind=NormativeSourceKind.LINK,
+        url="https://normativos.example.invalid/pad-arq-ace-02",
+        created_by=bruno,
+    )
+    save_revision_source(returned_revision, url=returned_revision.url)
+    returned_revision.controls.set(controls[1:3])
+    submit_revision(returned_revision, bruno, admin)
+    return_revision(returned_revision, admin, reason="Detalhar critérios de versionamento e rollback.")
+
+    indicator_unit = context.references[(ReferenceValueKind.INDICATOR_UNIT, "PERCENTUAL")]
+    indicator = _checked(
+        PerformanceIndicator,
+        code="ACE-IND-DISP",
+        name="Disponibilidade mensal do contrato de nuvem",
+        description="Percentual de disponibilidade apurado no período de competência.",
+        unit=tic,
+        owner=diego,
+        contract=context.contracts["normal"],
+        unit_of_measure=indicator_unit,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("99.9000"),
+        warning_value=Decimal("99.5000"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Minutos disponíveis divididos pelos minutos previstos no mês.",
+        deduction_rule="Glosa de R$ 500,00 para resultado na faixa de atenção.",
+        weight=Decimal("100.00"),
+    )
+    context.indicator = indicator
+    month_start = context.today.replace(day=1) - timedelta(days=1)
+    month_start = month_start.replace(day=1)
+    month_end = context.today.replace(day=1) - timedelta(days=1)
+    approved_measurement = _checked(
+        IndicatorMeasurement,
+        indicator=indicator,
+        period_start=month_start,
+        period_end=month_end,
+        actual_value=Decimal("99.7000"),
+        deduction_amount=Decimal("500.00"),
+        source_reference="MON-ACE-001",
+        evidence_url="https://monitoramento.example.invalid/relatorios/ace-001",
+        notes="Faixa de atenção causada por duas interrupções curtas.",
+        measured_by=diego,
+    )
+    submit_measurement(approved_measurement, diego, bruno)
+    approve_measurement(approved_measurement, bruno)
+    older_start = (month_start - timedelta(days=1)).replace(day=1)
+    returned_measurement = _checked(
+        IndicatorMeasurement,
+        indicator=indicator,
+        period_start=older_start,
+        period_end=month_start - timedelta(days=1),
+        actual_value=Decimal("99.1000"),
+        source_reference="MON-ACE-000",
+        evidence_url="https://monitoramento.example.invalid/relatorios/ace-000",
+        notes="Medição aguardando revisão da memória de cálculo.",
+        measured_by=diego,
+    )
+    submit_measurement(returned_measurement, diego, bruno)
+    return_measurement(returned_measurement, bruno, reason="Anexar os intervalos de manutenção autorizada.")
+    review = _checked(
+        ContractPerformanceReview,
+        contract=context.contracts["normal"],
+        reference_month=month_start,
+        prepared_by=elena,
+        summary="Fiscalização mensal com disponibilidade em faixa de atenção.",
+        gross_amount=Decimal("100000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
+        evidence_url="https://sei.example.invalid/fiscalizacao/ace-001",
+    )
+    review.measurements.add(approved_measurement)
+    submit_contract_review(review, elena, joao)
+    approve_contract_review(review, joao)
+    returned_review = _checked(
+        ContractPerformanceReview,
+        contract=context.contracts["normal"],
+        reference_month=(older_start - timedelta(days=1)).replace(day=1),
+        prepared_by=elena,
+        summary="Fiscalização devolvida para complementação documental.",
+        gross_amount=Decimal("100000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    submit_contract_review(returned_review, elena, joao)
+    return_contract_review(returned_review, joao, reason="Incluir aceite formal da área usuária.")
+
+    change_type = context.references[(ReferenceValueKind.CHANGE_TYPE, "NORMAL")]
+    target = context.services["cluster"].topology_node
+    approved_change = _checked(
+        ChangeAssessment,
+        external_reference="CHG-ACE-001",
+        glpi_url="https://glpi.example.invalid/front/change.form.php?id=ace-001",
+        title="Atualizar cluster de aplicação",
+        description="Aplicar atualização de segurança com rolling update.",
+        unit=tic,
+        change_type=change_type,
+        owner=diego,
+        requester=context.users["katia.tic"],
+        planned_start=context.now + timedelta(days=7),
+        planned_end=context.now + timedelta(days=7, hours=3),
+        likelihood=2,
+    )
+    approved_change.target_nodes.add(target)
+    assess_change(approved_change, diego, bruno)
+    decide_change(approved_change, bruno, approve=True, notes="Janela e rollback validados.")
+    returned_change = _checked(
+        ChangeAssessment,
+        external_reference="CHG-ACE-002",
+        title="Alterar rota do barramento",
+        description="Redirecionar tráfego durante manutenção do provedor.",
+        unit=tic,
+        change_type=change_type,
+        owner=diego,
+        requester=context.users["katia.tic"],
+        planned_start=context.now + timedelta(days=7, hours=1),
+        planned_end=context.now + timedelta(days=7, hours=4),
+        likelihood=3,
+    )
+    returned_change.target_nodes.add(target)
+    assess_change(returned_change, diego, bruno)
+    return_change(returned_change, bruno, reason="Detalhar comunicação aos usuários e teste pós-mudança.")
+
+    strategy = context.references[(ReferenceValueKind.CONTINUITY_STRATEGY, "ALTA_DISP")]
+    approved_plan = _checked(
+        ContinuityPlan,
+        code="ACE-PCN-01",
+        title="Recuperação do Portal de Serviços",
+        service=context.services["cidadao"],
+        unit=tic,
+        owner=diego,
+        strategy=strategy,
+        activation_criteria="Indisponibilidade superior a quinze minutos ou perda da região primária.",
+        recovery_procedure="Ativar região secundária, validar integrações e comunicar usuários.",
+        dependencies="DNS, identidade, barramento de integração e banco de dados.",
+        communication_plan="Acionar CGTIC, central de atendimento e comunicação institucional.",
+        document_url="https://continuidade.example.invalid/ace-pcn-01",
+        next_review=context.today + timedelta(days=180),
+    )
+    submit_continuity_plan(approved_plan, diego, bruno)
+    approve_continuity_plan(approved_plan, bruno)
+    exercise = _checked(
+        ContinuityExercise,
+        plan=approved_plan,
+        exercise_type=context.references[(ReferenceValueKind.EXERCISE_TYPE, "MESA")],
+        scheduled_for=context.today - timedelta(days=15),
+        led_by=diego,
+    )
+    complete_continuity_exercise(
+        exercise,
+        diego,
+        outcome=ExerciseOutcome.PARTIAL,
+        occurred_on=context.today - timedelta(days=15),
+        achieved_rto_hours=Decimal("5.50"),
+        achieved_rpo_hours=Decimal("1.00"),
+        findings="O acionamento do fornecedor excedeu o tempo esperado.",
+        corrective_actions="Atualizar a árvore de contatos e repetir o teste.",
+        action_due=context.today + timedelta(days=30),
+    )
+    returned_plan = _checked(
+        ContinuityPlan,
+        code="ACE-PCN-02",
+        title="Recuperação do Barramento de Integração",
+        service=context.services["integracao"],
+        unit=tic,
+        owner=diego,
+        strategy=strategy,
+        activation_criteria="Falha simultânea dos nós de integração.",
+        recovery_procedure="Restaurar configuração assinada e reprocessar filas.",
+        communication_plan="Comunicar donos dos serviços integrados.",
+        next_review=context.today + timedelta(days=120),
+    )
+    submit_continuity_plan(returned_plan, diego, bruno)
+    return_continuity_plan(returned_plan, bruno, reason="Incluir dependências externas e ordem de retomada.")
+
+    evaluation = _checked(
+        SupplierEvaluation,
+        supplier=context.suppliers["cloud"],
+        unit=tic,
+        period_start=month_start,
+        period_end=month_end,
+        evaluator=elena,
+        quality_score=4,
+        timeliness_score=3,
+        support_score=4,
+        compliance_score=3,
+        findings="Atraso pontual no relatório de capacidade.",
+        action_plan="Automatizar a entrega e revisar responsáveis.",
+        action_due=context.today + timedelta(days=45),
+    )
+    submit_supplier_evaluation(evaluation, elena, joao)
+    approve_supplier_evaluation(evaluation, joao)
+    returned_evaluation = _checked(
+        SupplierEvaluation,
+        supplier=context.suppliers["support"],
+        unit=tic,
+        period_start=older_start,
+        period_end=month_start - timedelta(days=1),
+        evaluator=elena,
+        quality_score=3,
+        timeliness_score=2,
+        support_score=3,
+        compliance_score=3,
+        findings="Tempos de atendimento inconsistentes.",
+        action_plan="Revisar escala de suporte.",
+        action_due=context.today + timedelta(days=20),
+    )
+    submit_supplier_evaluation(returned_evaluation, elena, joao)
+    return_supplier_evaluation(returned_evaluation, joao, reason="Quantificar reincidências por prioridade.")
+
+
+def _seed_publications(context: SyntheticContext) -> None:
+    editor = context.users["gina.editorial"]
+    publisher = context.users["joao.multifuncao"]
+    page = InstitutionalPage.objects.create(
+        title="Como a governança de TIC funciona",
+        slug="ace-como-funciona",
+        summary="Visão prática dos papéis, decisões e ciclos de acompanhamento.",
+        body="Este conteúdo sintético apresenta a jornada completa de governança, conformidade e publicação.",
+        navigation_order=10,
+        active=True,
+    )
+    resources = (
+        context.services["cidadao"],
+        context.processes["parent"],
+        context.suppliers["cloud"],
+        context.contracts["normal"],
+        page,
+        context.normative,
+        context.indicator,
+    )
+    for resource in resources:
+        publication = prepare_draft(resource, editor)
+        submit_for_review(publication, editor, publisher)
+        approve(publication, publisher)
+
+    draft_page = InstitutionalPage.objects.create(
+        title="Rascunho da política de dados abertos",
+        slug="ace-rascunho-dados-abertos",
+        summary="Conteúdo em elaboração para demonstrar o estado de rascunho.",
+        body="Este conteúdo sintético ainda está sendo preparado pela equipe editorial.",
+        navigation_order=20,
+        active=True,
+    )
+    prepare_draft(draft_page, editor)
+
+    review_page = InstitutionalPage.objects.create(
+        title="Agenda de governança do próximo trimestre",
+        slug="ace-agenda-em-revisao",
+        summary="Conteúdo aguardando a revisão de um publicador independente.",
+        body="Agenda sintética submetida para revisão e ainda não publicada.",
+        navigation_order=21,
+        active=True,
+    )
+    review_publication = prepare_draft(review_page, editor)
+    submit_for_review(review_publication, editor, publisher)
+
+    returned_page = InstitutionalPage.objects.create(
+        title="Orientações para fornecedores estratégicos",
+        slug="ace-orientacoes-devolvidas",
+        summary="Conteúdo devolvido para ajustes antes da publicação.",
+        body="Orientação sintética que precisa explicitar responsáveis e prazos.",
+        navigation_order=22,
+        active=True,
+    )
+    returned_publication = prepare_draft(returned_page, editor)
+    submit_for_review(returned_publication, editor, publisher)
+    return_publication(
+        returned_publication,
+        publisher,
+        reason="Explicitar responsáveis, prazos de resposta e canal de escalonamento.",
+    )
+
+
+def _configure_program_controls(
+    baseline: BaselineRevision,
+    *,
+    owner,
+    service: Service,
+    process: ITProcess,
+    contract: Contract,
+    central_first: bool,
+) -> list[ProgramControl]:
+    items = rebuild_baseline_controls(baseline)
+    for index, item in enumerate(items):
+        item.owner = owner
+        item.target_maturity = 3 if index else 4
+        item.cadence = ControlCadence.QUARTERLY if index % 2 else ControlCadence.MONTHLY
+        if item.inherited:
+            item.execution_mode = ExecutionMode.CENTRAL
+        elif central_first and index == 0:
+            item.execution_mode = ExecutionMode.CENTRAL
+        else:
+            item.execution_mode = ExecutionMode.LOCAL
+        item.local_title = f"{item.control.code} no cenário de aceite"
+        item.implementation_guidance = "Executar o procedimento, anexar evidências e registrar desvios."
+        item.save()
+        item.services.add(service)
+        item.processes.add(process)
+        item.contracts.add(contract)
+        ControlTest.objects.create(
+            program_control=item,
+            name="Verificar desenho e operação do controle",
+            objective="Confirmar que o controle está definido e funciona no período.",
+            procedure="Inspecionar evidências, entrevistar responsáveis e executar amostra.",
+            expected_result="Evidência íntegra, atual e coerente com o procedimento.",
+            default_executor=owner,
+            sort_order=index,
+        )
+    return items
+
+
+def _seed_compliance(context: SyntheticContext) -> None:
+    bruno = context.users["bruno.governanca"]
+    carla = context.users["carla.conformidade"]
+    diego = context.users["diego.arquiteto"]
+    admin = context.users["admin.local"]
+    controls = list(context.release.controls.order_by("source_order")[:7])
+    institutional = _checked(
+        ComplianceProgram,
+        code="ACE-INSTITUCIONAL",
+        name="Programa Institucional de Segurança e Conformidade",
+        description="Baseline corporativo mínimo adotado pelas unidades.",
+        unit=None,
+    )
+    institutional_baseline = _checked(
+        BaselineRevision,
+        program=institutional,
+        release=context.release,
+        revision=1,
+        notes="Revisão institucional sintética baseada no SCF 2026.2.",
+        created_by=bruno,
+    )
+    for control in controls[:4]:
+        _checked(
+            BaselineDirectControl,
+            baseline=institutional_baseline,
+            control=control,
+            rationale="Requisito institucional mínimo para os serviços críticos.",
+        )
+    _configure_program_controls(
+        institutional_baseline,
+        owner=bruno,
+        service=context.services["cidadao"],
+        process=context.processes["parent"],
+        contract=context.contracts["normal"],
+        central_first=True,
+    )
+    activate_baseline(institutional_baseline, bruno)
+
+    unit_program = _checked(
+        ComplianceProgram,
+        code="ACE-TIC",
+        name="Programa de Conformidade da Unidade de TIC",
+        description="Adoção local do baseline institucional com requisitos adicionais.",
+        unit=context.units["TIC"],
+        parent=institutional,
+    )
+    unit_baseline = _checked(
+        BaselineRevision,
+        program=unit_program,
+        release=context.release,
+        parent_revision=institutional_baseline,
+        revision=1,
+        notes="Adoção TIC com execução local e controle compensatório aprovado.",
+        created_by=bruno,
+    )
+    for control in controls[4:7]:
+        _checked(
+            BaselineDirectControl,
+            baseline=unit_baseline,
+            control=control,
+            rationale="Requisito adicional para o serviço digital crítico.",
+        )
+    unit_items = _configure_program_controls(
+        unit_baseline,
+        owner=diego,
+        service=context.services["cidadao"],
+        process=context.processes["parent"],
+        contract=context.contracts["normal"],
+        central_first=False,
+    )
+    rasci_control = next(item for item in unit_items if not item.inherited)
+    for user, responsibility in (
+        (context.users["katia.tic"], ResponsibilityKind.SUPPORTIVE),
+        (bruno, ResponsibilityKind.CONSULTED),
+        (carla, ResponsibilityKind.INFORMED),
+    ):
+        _checked(
+            ControlResponsibility,
+            program_control=rasci_control,
+            user=user,
+            responsibility=responsibility,
+        )
+    inherited = next(item for item in unit_items if item.inherited)
+    exception = _checked(
+        ControlException,
+        program_control=inherited,
+        justification="Dependência legada impede a implementação integral no ciclo atual.",
+        compensating_controls="Monitoramento reforçado, revisão semanal e restrição de acesso.",
+        valid_until=context.today + timedelta(days=90),
+        requested_by=bruno,
+    )
+    decide_exception(exception, admin, approve=True, notes="Aprovada por prazo limitado com monitoramento.")
+    activate_baseline(unit_baseline, bruno)
+    selected = list(
+        unit_baseline.controls.filter(execution_mode=ExecutionMode.LOCAL).select_related("control", "owner")[
+            :3
+        ]
+    )
+    campaign = start_campaign(
+        program=unit_program,
+        name="Campanha trimestral de controles críticos",
+        starts_on=context.today - timedelta(days=40),
+        due_date=context.today - timedelta(days=7),
+        actor=bruno,
+        controls=selected,
+        reviewer=carla,
+    )
+    context.campaign = campaign
+    assessments = list(
+        campaign.assessments.select_related("program_control__control").order_by(
+            "program_control__control__source_order",
+            "program_control__control__code",
+        )
+    )
+    approved_assessment = assessments[0]
+    approved_assessment.result = ConformityResult.NONCONFORMING
+    approved_assessment.actual_maturity = 1
+    approved_assessment.justification = (
+        "A amostra apresentou execução inconsistente e ausência de revisão formal."
+    )
+    approved_assessment.save()
+    for run in approved_assessment.test_runs.all():
+        run.result = TestResult.FAIL
+        run.notes = "Falha observada em uma das amostras selecionadas."
+        run.save()
+    create_evidence(
+        actor=diego,
+        program=unit_program,
+        assessment=approved_assessment,
+        title="Registro da amostra de controle",
+        description="Arquivo sintético usado para demonstrar armazenamento privado de evidências.",
+        upload=_text_upload("evidencia-controle-ace.txt", "Evidência sintética — não contém dados reais.\n"),
+        erl_code=(
+            approved_assessment.program_control.control.evidence_requests.values_list(
+                "code", flat=True
+            ).first()
+            or ""
+        ),
+    )
+    submit_assessment(approved_assessment, diego)
+    approve_assessment(approved_assessment, carla, notes="Resultado confirmado pela segunda linha.")
+
+    returned_assessment = assessments[1]
+    returned_assessment.result = ConformityResult.PARTIAL
+    returned_assessment.actual_maturity = 2
+    returned_assessment.justification = "Controle definido, porém sem cobertura integral da amostra."
+    returned_assessment.save()
+    for run in returned_assessment.test_runs.all():
+        run.result = TestResult.INCONCLUSIVE
+        run.notes = "Evidência complementar necessária."
+        run.save()
+    create_evidence(
+        actor=diego,
+        program=unit_program,
+        assessment=returned_assessment,
+        title="Checklist parcial do controle",
+        upload=_text_upload(
+            "checklist-parcial-ace.txt", "Checklist sintético incompleto para fluxo de devolução.\n"
+        ),
+    )
+    submit_assessment(returned_assessment, diego)
+    return_assessment(
+        returned_assessment, carla, "Complementar a amostra e justificar as exceções encontradas."
+    )
+
+    engagement = create_external_audit_engagement(
+        program=unit_program,
+        actor=carla,
+        reference="AUD-EXT-ACE-01",
+        title="Auditoria independente dos serviços digitais",
+        audit_firm="Auditoria Externa de Demonstração",
+        scope="Governança, segurança, continuidade e gestão de fornecedores.",
+        starts_on=context.today - timedelta(days=90),
+        expected_report_on=context.today - timedelta(days=20),
+        notes="Registro sintético para exercitar o ciclo de auditoria externa.",
+    )
+    diligence = create_external_audit_diligence(
+        engagement=engagement,
+        actor=carla,
+        reference="DIL-ACE-001",
+        title="Comprovação de testes de continuidade",
+        request_text="Encaminhar evidências e resultados dos exercícios executados.",
+        received_on=context.today - timedelta(days=30),
+        response_due_date=context.today - timedelta(days=10),
+        owner=bruno,
+    )
+    create_diligence_artifact(
+        diligence=diligence,
+        actor=carla,
+        direction=DiligenceArtifactDirection.RECEIVED,
+        title="Ofício de diligência",
+        upload=_pdf_upload("oficio-diligencia-ace.pdf"),
+    )
+    extension = request_diligence_extension(
+        diligence,
+        bruno,
+        requested_due_date=context.today + timedelta(days=10),
+        justification="Consolidar evidências de múltiplos fornecedores.",
+    )
+    decide_diligence_extension(extension, carla, approve=True, notes="Prazo excepcional aprovado.")
+    response = submit_diligence_response(
+        diligence,
+        bruno,
+        response_text="Os exercícios foram executados e as ações corretivas estão em acompanhamento.",
+    )
+    review_diligence_response(response, carla, approve=True, notes="Resposta consistente com as evidências.")
+    send_diligence_response(response, carla, delivery_reference="PROTOCOLO-ACE-DIL-001")
+    close_diligence(diligence, carla, notes="Diligência respondida e aceita pelo auditor.")
+    create_external_audit_diligence(
+        engagement=engagement,
+        actor=carla,
+        reference="DIL-ACE-002",
+        title="Documentação de gestão de acessos",
+        request_text="Apresentar revisão periódica de acessos privilegiados.",
+        received_on=context.today - timedelta(days=20),
+        response_due_date=context.today - timedelta(days=3),
+        owner=bruno,
+    )
+    report = create_external_audit_report(
+        engagement=engagement,
+        actor=carla,
+        reference="REL-EXT-ACE-01",
+        title="Relatório independente de controles de TIC",
+        issued_on=context.today - timedelta(days=25),
+        received_on=context.today - timedelta(days=22),
+        response_due_date=context.today + timedelta(days=15),
+        upload=_pdf_upload("relatorio-auditoria-ace.pdf"),
+        notes="Relatório PDF sintético armazenado na mídia privada.",
+    )
+    finding = create_external_finding(
+        report=report,
+        actor=carla,
+        reference="ACH-ACE-001",
+        title="Revisão de acessos privilegiados incompleta",
+        description="A amostra não demonstrou revisão tempestiva de todas as contas administrativas.",
+        recommendation="Formalizar revisão trimestral e evidenciar aprovações.",
+        severity=FindingSeverity.HIGH,
+        owner=bruno,
+        response_due_date=context.today + timedelta(days=15),
+        remediation_due_date=context.today + timedelta(days=60),
+    )
+    finding.risk_disposition = "LINKED"
+    finding.save(update_fields=["risk_disposition", "updated_at"])
+    finding.risks.add(context.risk)
+    action = create_finding_action(
+        finding=finding,
+        actor=bruno,
+        title="Executar revisão extraordinária de acessos",
+        description="Revisar contas, responsáveis e justificativas de privilégio.",
+        owner=diego,
+        due_date=context.today + timedelta(days=35),
+    )
+    deadline = request_deadline_extension(
+        finding,
+        bruno,
+        kind=FindingDeadlineKind.RESPONSE,
+        requested_due_date=context.today + timedelta(days=25),
+        justification="Aguardar validação do jurídico sobre a resposta formal.",
+    )
+    decide_deadline_extension(deadline, carla, approve=True, notes="Prorrogação aprovada uma única vez.")
+    transition_finding(finding, carla, FindingStatus.REMEDIATING)
+    transition_finding_action(action, diego, FindingActionStatus.IN_PROGRESS)
+    create_action_evidence(
+        actor=diego,
+        action=action,
+        title="Ata da revisão extraordinária de acessos",
+        upload=_pdf_upload("ata-revisao-acessos-ace.pdf"),
+    )
+    transition_finding_action(
+        action,
+        diego,
+        FindingActionStatus.COMPLETED,
+        completion_notes="Todas as contas foram revisadas e os acessos sem justificativa removidos.",
+    )
+    transition_finding(
+        finding, bruno, FindingStatus.VERIFYING, notes="Providências executadas e evidenciadas."
+    )
+    transition_finding(
+        finding,
+        carla,
+        FindingStatus.INTERNALLY_COMPLETED,
+        notes="A segunda linha validou a amostra de remediação.",
+    )
+    formal_response = submit_finding_response(
+        finding,
+        bruno,
+        response_text="A organização concluiu a revisão extraordinária e instituiu controle trimestral.",
+    )
+    review_finding_response(formal_response, carla, approve=True, notes="Resposta formal aprovada.")
+    send_finding_response(formal_response, carla, delivery_reference="PROTOCOLO-ACE-ACH-001")
+    transition_finding(
+        finding,
+        carla,
+        FindingStatus.CLOSED,
+        notes="Encerramento externo confirmado no ambiente de demonstração.",
+    )
+    create_external_finding(
+        report=report,
+        actor=carla,
+        reference="ACH-ACE-002",
+        title="Plano de capacidade sem atualização",
+        description="O plano de capacidade está vencido e aguarda definição de responsável.",
+        recommendation="Atualizar projeções e instituir revisão semestral.",
+        severity=FindingSeverity.MEDIUM,
+        owner=bruno,
+        response_due_date=context.today - timedelta(days=4),
+        remediation_due_date=context.today + timedelta(days=45),
+    )
+    report_request = ComplianceReport.objects.create(
+        program=unit_program,
+        campaign=campaign,
+        format=ReportFormat.CSV,
+        requested_by=carla,
+    )
+    generate_report(report_request)
+
+
+def _seed_operations(context: SyntheticContext) -> None:
+    elena = context.users["elena.contratos"]
+    admin = context.users["admin.local"]
+    content = (
+        "Nº CONTRATO;ANO;EMPRESA;CNPJ;OBJETO;ÁREA DO GESTOR;STATUS;FASE DO CONTRATO;"
+        "GESTOR;MATRÍCULA GESTOR;FISCAL;MATRÍCULA DO FISCAL;INICIAL;FINAL;VALOR ORIGINAL\n"
+        f"ACE-IMP-001;{context.today.year};[ACE] Fornecedor importado;{_cnpj('423456780001')};"
+        "Serviço importado pela planilha de aceite;TIC;ANDAMENTO NORMAL;EXECUÇÃO;"
+        f"Elena Contratos;ACE-1005;João Multifuncão;ACE-1010;"
+        f"{date(context.today.year, 1, 1).isoformat()};"
+        f"{date(context.today.year + 1, 1, 1).isoformat()};125000.00\n"
+    ).encode()
+    batch = stage_csv(content, "contratos-ace.csv", elena)
+    confirm_import(batch)
+    export = ExportRequest.objects.create(
+        requested_by=elena,
+        format=ExportFormat.CSV,
+        resource="CONTRACTS",
+        parameters={"scenario": "acceptance"},
+    )
+    generate_export(export)
+    job = BackgroundJob.objects.create(
+        job_type="acceptance.intentional_failure",
+        payload={"scenario": "diagnostic-state"},
+        status=JobStatus.RUNNING,
+        attempts=1,
+        max_attempts=1,
+        locked_at=context.now,
+        locked_by="acceptance-init",
+    )
+    job.fail(RuntimeError("Falha sintética intencional para demonstrar diagnóstico e repetição."))
+    AuditEvent.append(
+        action="ACCEPTANCE_DIAGNOSTIC_STATE_CREATED",
+        object_type="core.backgroundjob",
+        object_id=str(job.pk),
+        actor=admin,
+        source="SYSTEM",
+        metadata={"expected_status": JobStatus.DEAD},
+    )
+
+
+@transaction.atomic
+def _seed_domain(release: SCFCatalogRelease) -> SyntheticContext:
+    user_model = get_user_model()
+    usernames = (
+        "admin.local",
+        "bruno.governanca",
+        "carla.conformidade",
+        "diego.arquiteto",
+        "elena.contratos",
+        "gina.editorial",
+        "joao.multifuncao",
+        "katia.tic",
+    )
+    users = {item.username: item for item in user_model.objects.filter(username__in=usernames)}
+    missing = sorted(set(usernames) - set(users))
+    if missing:
+        raise CommandError(f"Execute bootstrap_acceptance antes de carregar os dados: ausentes={missing}.")
+    units = {item.code: item for item in OrganizationUnit.objects.filter(code__in=["ORG", "TIC", "ADM"])}
+    if set(units) != {"ORG", "TIC", "ADM"}:
+        raise CommandError("As unidades ORG, TIC e ADM devem existir antes da carga sintética.")
+    context = SyntheticContext(
+        today=timezone.localdate(),
+        now=timezone.now(),
+        units=units,
+        users=users,
+        release=release,
+        references=_seed_references(),
+        services={},
+        processes={},
+        suppliers={},
+        contracts={},
+    )
+    _seed_portfolio(context)
+    _seed_contracts(context)
+    _seed_governance(context)
+    _seed_publications(context)
+    _seed_compliance(context)
+    _seed_operations(context)
+    return context
+
+
+def _created_id(result, item_type: str) -> str:
+    if isinstance(result, dict):
+        value = result.get("id")
+    elif isinstance(result, list) and result and isinstance(result[0], dict):
+        value = result[0].get("id")
+    else:
+        value = None
+    if not value:
+        raise CommandError(f"O GLPI não retornou o ID do registro {item_type} criado: {result!r}")
+    return str(value)
+
+
+def _glpi_named(client, item_type: str, name: str, payload: dict) -> str:
+    for item in client.list(item_type, start=0, limit=500):
+        if str(item.get("name") or "") == name:
+            return str(item["id"])
+    return _created_id(client.create(item_type, {"name": name, **payload}), item_type)
+
+
+def _seed_glpi(context: SyntheticContext) -> None:
+    connection = GLPIConnection.objects.get(name=GLPI_CONNECTION_NAME, enabled=True)
+    client = client_for(connection)
+    ids: dict[str, str] = {}
+    try:
+        for key, supplier in context.suppliers.items():
+            ids[f"supplier:{key}"] = _glpi_named(
+                client,
+                "Supplier",
+                supplier.legal_name,
+                {
+                    "comment": supplier.trade_name,
+                    "registration_number": supplier.cnpj,
+                    "is_deleted": False,
+                },
+            )
+        for key, label, item_type in (
+            ("computer", "[ACE] Servidor de aplicação 01", "Computer"),
+            ("network", "[ACE] Balanceador de rede", "NetworkEquipment"),
+            ("appliance", "[ACE] Cofre de credenciais", "Appliance"),
+            ("software", "[ACE] Plataforma de Protocolo", "Software"),
+        ):
+            ids[f"ci:{key}"] = _glpi_named(client, item_type, label, {})
+        for key, contract in context.contracts.items():
+            instrument = contract.instruments.filter(instrument_type=InstrumentType.ORIGINAL).first()
+            external_name = f"[ACE] {contract.display_number} — {contract.object}"[:255]
+            existing = next(
+                (
+                    item
+                    for item in client.list("Contract", start=0, limit=500)
+                    if str(item.get("num") or "") == contract.display_number
+                ),
+                None,
+            )
+            if existing:
+                ids[f"contract:{key}"] = str(existing["id"])
+                continue
+            ids[f"contract:{key}"] = _created_id(
+                client.create(
+                    "Contract",
+                    {
+                        "name": external_name,
+                        "num": contract.display_number,
+                        "begin_date": instrument.start_date.isoformat()
+                        if instrument and instrument.start_date
+                        else None,
+                        "duration": (
+                            (instrument.end_date.year - instrument.start_date.year) * 12
+                            + instrument.end_date.month
+                            - instrument.start_date.month
+                            if instrument and instrument.start_date and instrument.end_date
+                            else None
+                        ),
+                        "cost": str(contract.current_value or "0"),
+                        "suppliers_id": ids[
+                            "supplier:conflict"
+                            if key == "conflict"
+                            else ("supplier:support" if key == "renewing" else "supplier:cloud")
+                        ],
+                        "is_deleted": contract.status == ContractStatus.CLOSED,
+                    },
+                ),
+                "Contract",
+            )
+        links = client.list("Contract_Item", start=0, limit=500)
+        if not any(
+            str(item.get("contracts_id")) == ids["contract:normal"]
+            and str(item.get("items_id")) == ids["ci:computer"]
+            and str(item.get("itemtype")) == "Computer"
+            for item in links
+        ):
+            client.create(
+                "Contract_Item",
+                {
+                    "contracts_id": ids["contract:normal"],
+                    "items_id": ids["ci:computer"],
+                    "itemtype": "Computer",
+                },
+            )
+        ids["ticket"] = _glpi_named(
+            client,
+            "Ticket",
+            "[ACE] Lentidão intermitente no portal",
+            {"content": "Chamado sintético relacionado ao serviço público de demonstração.", "status": 2},
+        )
+        ids["change"] = _glpi_named(
+            client,
+            "Change",
+            "[ACE] Atualização do cluster de aplicação",
+            {"content": "Mudança sintética com janela e rollback documentados.", "status": 2},
+        )
+    finally:
+        close_client(client)
+    sync_connection({"connection_id": str(connection.pk)})
+    for item_type, external_id in (("Ticket", ids["ticket"]), ("Change", ids["change"])):
+        event = WebhookEvent.objects.create(
+            connection=connection,
+            delivery_id=f"acceptance-{item_type.lower()}-{external_id}",
+            payload={"itemtype": item_type, "id": external_id},
+        )
+        process_webhook({"event_id": event.pk})
+    failed = WebhookEvent.objects.create(
+        connection=connection,
+        delivery_id="acceptance-intentional-invalid-payload",
+        payload={"scenario": "diagnostic-state"},
+    )
+    try:
+        process_webhook({"event_id": failed.pk})
+    except ValueError:
+        pass
+    failed.refresh_from_db()
+    if failed.state != WebhookState.FAILED:
+        raise CommandError("O webhook diagnóstico não foi registrado como falho.")
+
+
+def _dataset_counts() -> dict[str, int]:
+    return {
+        "services": Service.objects.count(),
+        "processes": ITProcess.objects.count(),
+        "suppliers": Supplier.objects.count(),
+        "contracts": Contract.objects.count(),
+        "publications": Publication.objects.count(),
+        "snapshots": PublishedSnapshot.objects.count(),
+        "programs": ComplianceProgram.objects.count(),
+        "assessments": ProgramControl.objects.filter(assessments__isnull=False).distinct().count(),
+        "findings": ComplianceFinding.objects.count(),
+        "evidence": EvidenceArtifact.objects.count(),
+        "glpi_mappings": ExternalMapping.objects.count(),
+    }
+
+
+def verify_synthetic_data() -> dict[str, int]:
+    release = SCFCatalogRelease.objects.filter(
+        version=EXPECTED_SCF_VERSION,
+        source_hash=EXPECTED_SCF_SHA256,
+    ).first()
+    if release is None:
+        raise CommandError("O catálogo SCF 2026.2 validado não está disponível.")
+    if (
+        release.controls.count() != EXPECTED_SCF_SUMMARY["controls"]
+        or release.domains.count() != EXPECTED_SCF_SUMMARY["domains"]
+    ):
+        raise CommandError("Os totais persistidos do catálogo SCF estão inconsistentes.")
+    counts = _dataset_counts()
+    minimums = {
+        "services": 4,
+        "processes": 2,
+        "suppliers": 4,
+        "contracts": 5,
+        "publications": 10,
+        "snapshots": 7,
+        "programs": 2,
+        "assessments": 3,
+        "findings": 3,
+        "evidence": 2,
+        "glpi_mappings": 10,
+    }
+    failures = {key: (minimum, counts[key]) for key, minimum in minimums.items() if counts[key] < minimum}
+    if failures:
+        raise CommandError(f"A carga sintética ficou incompleta: {failures}.")
+    state_checks = {
+        "measurement_returned": IndicatorMeasurement.objects.filter(state=MeasurementState.RETURNED).exists(),
+        "normative_returned": NormativeRevision.objects.filter(
+            state=NormativeRevisionState.RETURNED
+        ).exists(),
+        "assessment_returned": ControlAssessment.objects.filter(state=AssessmentState.RETURNED).exists(),
+        "publication_draft": Publication.objects.filter(state=PublicationState.DRAFT).exists(),
+        "publication_review": Publication.objects.filter(state=PublicationState.REVIEW).exists(),
+        "publication_returned": Publication.objects.filter(state=PublicationState.RETURNED).exists(),
+        "publication_published": Publication.objects.filter(state=PublicationState.PUBLISHED).count() >= 7,
+        "rasci_complete": set(ControlResponsibility.objects.values_list("responsibility", flat=True))
+        >= set(ResponsibilityKind.values),
+        "glpi_conflict": ExternalMapping.objects.filter(state=SyncState.CONFLICT).exists(),
+        "ticket_mapping": ExternalMapping.objects.filter(entity_type=ExternalEntityType.TICKET).exists(),
+        "change_mapping": ExternalMapping.objects.filter(entity_type=ExternalEntityType.CHANGE).exists(),
+        "failed_webhook": WebhookEvent.objects.filter(state=WebhookState.FAILED).exists(),
+        "dead_job": BackgroundJob.objects.filter(status=JobStatus.DEAD).exists(),
+    }
+    missing_states = sorted(key for key, present in state_checks.items() if not present)
+    if missing_states:
+        raise CommandError(f"Estados de diagnóstico ausentes na carga sintética: {missing_states}.")
+    return counts
+
+
+@transaction.atomic
+def load_synthetic_data(scf_path: str | Path) -> dict[str, object]:
+    require_acceptance_mode()
+    marker = _dataset_marker()
+    if marker:
+        marker_version = marker.metadata.get("dataset_version")
+        if marker_version != DATASET_VERSION:
+            raise CommandError(
+                f"A base contém o dataset {marker_version!r}, mas o código exige {DATASET_VERSION!r}. "
+                "Recrie o ambiente com podman compose -f compose.acceptance.yml down -v."
+            )
+        try:
+            counts = verify_synthetic_data()
+        except CommandError as exc:
+            raise CommandError(
+                f"O marcador do dataset existe, mas a carga não está íntegra: {exc} "
+                "Recrie o ambiente com podman compose -f compose.acceptance.yml down -v."
+            ) from exc
+        return {"created": False, "counts": counts}
+    if _domain_content_exists():
+        raise CommandError(
+            "A base contém dados de domínio sem o marcador de conclusão da carga sintética. "
+            "Isso indica uma carga parcial ou uma base reutilizada. Recrie os volumes com "
+            "podman compose -f compose.acceptance.yml down -v."
+        )
+    path = Path(scf_path)
+    content = _validate_scf(path)
+    actor = get_user_model().objects.filter(username="admin.local").first()
+    if actor is None:
+        raise CommandError("Execute bootstrap_acceptance antes de load_synthetic_data.")
+    release = _import_catalog(content, path.name, actor)
+    context = _seed_domain(release)
+    _seed_glpi(context)
+    counts = verify_synthetic_data()
+    AuditEvent.append(
+        action=DATASET_ACTION,
+        object_type="acceptance.dataset",
+        object_id=DATASET_OBJECT_ID,
+        actor=actor,
+        source="SYSTEM",
+        metadata={
+            "dataset_version": DATASET_VERSION,
+            "scf_version": release.version,
+            "scf_sha256": release.source_hash,
+            "counts": counts,
+        },
+    )
+    return {"created": True, "counts": counts}

@@ -111,16 +111,14 @@ def close_external_audit_engagement(
     actor,
 ) -> ExternalAuditEngagement:
     engagement = (
-        ExternalAuditEngagement.objects.select_for_update()
+        ExternalAuditEngagement.objects.select_for_update(of=("self",))
         .select_related("program")
         .get(pk=engagement.pk)
     )
     if not can_manage_external_audit(actor, engagement.program):
         raise ValidationError("Somente a 2ª linha pode encerrar auditorias externas.")
     if engagement.status != ExternalAuditEngagementStatus.REPORT_RECEIVED:
-        raise ValidationError(
-            "A auditoria externa só pode ser encerrada após o recebimento do relatório."
-        )
+        raise ValidationError("A auditoria externa só pode ser encerrada após o recebimento do relatório.")
     if engagement.diligences.exclude(status=ExternalAuditDiligenceStatus.CLOSED).exists():
         raise ValidationError("Encerre todas as diligências antes de encerrar a auditoria externa.")
     if (
@@ -147,7 +145,7 @@ def create_external_audit_diligence(
     owner,
 ) -> ExternalAuditDiligence:
     engagement = (
-        ExternalAuditEngagement.objects.select_for_update()
+        ExternalAuditEngagement.objects.select_for_update(of=("self",))
         .select_related("program")
         .get(pk=engagement.pk)
     )
@@ -188,7 +186,7 @@ def create_diligence_artifact(
     url: str = "",
 ) -> ExternalAuditDiligenceArtifact:
     diligence = (
-        ExternalAuditDiligence.objects.select_for_update()
+        ExternalAuditDiligence.objects.select_for_update(of=("self",))
         .select_related("engagement__program", "owner")
         .get(pk=diligence.pk)
     )
@@ -207,9 +205,7 @@ def create_diligence_artifact(
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
         ExternalAuditDiligenceStatus.RESPONDED,
     }:
-        raise ValidationError(
-            "As evidências da resposta não podem mudar após sua submissão à revisão."
-        )
+        raise ValidationError("As evidências da resposta não podem mudar após sua submissão à revisão.")
     if (
         direction == DiligenceArtifactDirection.DELIVERY
         and diligence.status != ExternalAuditDiligenceStatus.RESPONDED
@@ -256,7 +252,7 @@ def submit_diligence_response(
     response_text: str,
 ) -> ExternalAuditDiligenceResponse:
     diligence = (
-        ExternalAuditDiligence.objects.select_for_update()
+        ExternalAuditDiligence.objects.select_for_update(of=("self",))
         .select_related("engagement__program", "owner")
         .get(pk=diligence.pk)
     )
@@ -303,7 +299,7 @@ def review_diligence_response(
     notes: str = "",
 ) -> ExternalAuditDiligenceResponse:
     response = (
-        ExternalAuditDiligenceResponse.objects.select_for_update()
+        ExternalAuditDiligenceResponse.objects.select_for_update(of=("self",))
         .select_related("diligence__engagement__program", "prepared_by")
         .get(pk=response.pk)
     )
@@ -315,9 +311,7 @@ def review_diligence_response(
         raise ValidationError("Somente respostas submetidas podem ser revisadas.")
     if not approve and not notes.strip():
         raise ValidationError("Informe o motivo da devolução.")
-    response.status = (
-        DiligenceResponseStatus.APPROVED if approve else DiligenceResponseStatus.REJECTED
-    )
+    response.status = DiligenceResponseStatus.APPROVED if approve else DiligenceResponseStatus.REJECTED
     response.review_notes = notes.strip()
     response.reviewed_by = actor
     response.reviewed_at = timezone.now()
@@ -343,7 +337,7 @@ def send_diligence_response(
     delivery_reference: str,
 ) -> ExternalAuditDiligenceResponse:
     response = (
-        ExternalAuditDiligenceResponse.objects.select_for_update()
+        ExternalAuditDiligenceResponse.objects.select_for_update(of=("self",))
         .select_related("diligence__engagement__program")
         .get(pk=response.pk)
     )
@@ -351,9 +345,7 @@ def send_diligence_response(
         raise ValidationError("Somente a 2ª linha pode registrar o envio da resposta.")
     if response.status != DiligenceResponseStatus.APPROVED:
         raise ValidationError("Somente respostas aprovadas podem ser enviadas.")
-    if response.diligence.deadline_extensions.filter(
-        status=DiligenceExtensionStatus.REQUESTED
-    ).exists():
+    if response.diligence.deadline_extensions.filter(status=DiligenceExtensionStatus.REQUESTED).exists():
         raise ValidationError("Decida a prorrogação pendente antes de enviar a resposta.")
     if not delivery_reference.strip():
         raise ValidationError("Informe o protocolo, mensagem ou referência de envio.")
@@ -382,7 +374,7 @@ def close_diligence(
     notes: str,
 ) -> ExternalAuditDiligence:
     diligence = (
-        ExternalAuditDiligence.objects.select_for_update()
+        ExternalAuditDiligence.objects.select_for_update(of=("self",))
         .select_related("engagement__program")
         .get(pk=diligence.pk)
     )
@@ -409,7 +401,7 @@ def request_diligence_extension(
     justification: str,
 ) -> ExternalAuditDiligenceExtension:
     diligence = (
-        ExternalAuditDiligence.objects.select_for_update()
+        ExternalAuditDiligence.objects.select_for_update(of=("self",))
         .select_related("engagement__program", "owner")
         .get(pk=diligence.pk)
     )
@@ -450,7 +442,7 @@ def decide_diligence_extension(
     notes: str = "",
 ) -> ExternalAuditDiligenceExtension:
     extension = (
-        ExternalAuditDiligenceExtension.objects.select_for_update()
+        ExternalAuditDiligenceExtension.objects.select_for_update(of=("self",))
         .select_related("diligence__engagement__program", "requested_by")
         .get(pk=extension.pk)
     )
@@ -473,9 +465,7 @@ def decide_diligence_extension(
     if approve:
         extension.diligence.response_due_date = extension.requested_due_date
         extension.diligence.save(update_fields=["response_due_date", "updated_at"])
-    extension.status = (
-        DiligenceExtensionStatus.APPROVED if approve else DiligenceExtensionStatus.REJECTED
-    )
+    extension.status = DiligenceExtensionStatus.APPROVED if approve else DiligenceExtensionStatus.REJECTED
     extension.decided_by = actor
     extension.decided_at = timezone.now()
     extension.decision_notes = notes.strip()
@@ -484,8 +474,7 @@ def decide_diligence_extension(
         recipient=extension.requested_by,
         key=f"external-audit-diligence-extension-decided:{extension.pk}:{extension.status}",
         title=f"Prorrogação {extension.get_status_display().lower()}: {extension.diligence.reference}",
-        message=notes.strip()
-        or f"Prazo vigente: {extension.diligence.response_due_date:%d/%m/%Y}.",
+        message=notes.strip() or f"Prazo vigente: {extension.diligence.response_due_date:%d/%m/%Y}.",
         link=f"/gestao/conformidade/diligencias/{extension.diligence_id}/",
     )
     return extension

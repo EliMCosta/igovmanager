@@ -157,9 +157,7 @@ def resource_payload(
             .first()
         )
         if latest is None:
-            raise ValidationError(
-                "O indicador precisa de ao menos uma medição aprovada para ser publicado."
-            )
+            raise ValidationError("O indicador precisa de ao menos uma medição aprovada para ser publicado.")
         if resource.service_id:
             scope = f"Serviço: {resource.service.name}"
         elif resource.process_id:
@@ -170,10 +168,7 @@ def resource_payload(
             scope = f"Objetivo: {resource.objective.code} — {resource.objective.title}"
         return (
             PublicationResource.INDICATOR,
-            (
-                f"indicador-{slugify(resource.code)[:40]}-"
-                f"{slugify(resource.name)[:120]}-{resource.pk}"
-            ),
+            (f"indicador-{slugify(resource.code)[:40]}-{slugify(resource.name)[:120]}-{resource.pk}"),
             {
                 "code": resource.code,
                 "name": resource.name,
@@ -290,7 +285,7 @@ def prepare_draft(
     ):
         raise PermissionDenied("Você não possui papel de editor neste escopo.")
     resource_type, slug, payload = resource_payload(resource)
-    publication, created = Publication.objects.select_for_update().get_or_create(
+    publication, created = Publication.objects.select_for_update(of=("self",)).get_or_create(
         resource_type=resource_type,
         resource_id=resource.pk,
         defaults={
@@ -323,7 +318,7 @@ def prepare_draft(
 
 @transaction.atomic
 def submit_for_review(publication: Publication, editor, reviewer) -> Publication:
-    publication = Publication.objects.select_for_update().get(pk=publication.pk)
+    publication = Publication.objects.select_for_update(of=("self",)).get(pk=publication.pk)
     if not has_role(editor, CapabilityCode.PUBLICATIONS_PREPARE, unit_id=publication_unit_id(publication)):
         raise PermissionDenied("Você não possui papel de editor neste escopo.")
     if publication.updated_by_id != editor.pk and not has_role(editor, Role.ADMIN):
@@ -355,7 +350,7 @@ def submit_for_review(publication: Publication, editor, reviewer) -> Publication
 @transaction.atomic
 def return_for_revision(publication: Publication, publisher, *, reason: str) -> Publication:
     publication = (
-        Publication.objects.select_for_update()
+        Publication.objects.select_for_update(of=("self",))
         .select_related("reviewer", "submitted_by")
         .get(pk=publication.pk)
     )
@@ -406,15 +401,13 @@ def _validate_normative_publication(publication: Publication) -> None:
         or revision.instrument.current_revision_id != revision.pk
         or revision.source_sha256 != publication.draft_payload.get("source_sha256")
     ):
-        raise ValidationError(
-            "A revisão normativa deste rascunho foi revogada ou deixou de ser publicável."
-        )
+        raise ValidationError("A revisão normativa deste rascunho foi revogada ou deixou de ser publicável.")
 
 
 @transaction.atomic
 def approve(publication: Publication, publisher) -> PublishedSnapshot:
     publication = (
-        Publication.objects.select_for_update()
+        Publication.objects.select_for_update(of=("self",))
         .select_related("reviewer", "submitted_by")
         .get(pk=publication.pk)
     )
@@ -454,9 +447,7 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
 @transaction.atomic
 def reassign_publication(publication: Publication, actor, reviewer, *, reason: str) -> Publication:
     publication = (
-        Publication.objects.select_for_update()
-        .select_related("reviewer")
-        .get(pk=publication.pk)
+        Publication.objects.select_for_update(of=("self",)).select_related("reviewer").get(pk=publication.pk)
     )
     if publication.state != PublicationState.REVIEW:
         raise ValidationError("Somente uma publicação em revisão pode ser reatribuída.")
@@ -495,7 +486,7 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
 
 @transaction.atomic
 def withdraw(publication: Publication, publisher, *, reason: str) -> Publication:
-    publication = Publication.objects.select_for_update().get(pk=publication.pk)
+    publication = Publication.objects.select_for_update(of=("self",)).get(pk=publication.pk)
     if not has_role(
         publisher,
         CapabilityCode.PUBLICATIONS_REVIEW,

@@ -531,7 +531,7 @@ def create_catalog_import(content: bytes, filename: str, user) -> SCFCatalogImpo
 
 @transaction.atomic
 def stage_catalog_import(batch: SCFCatalogImport) -> SCFCatalogImport:
-    batch = SCFCatalogImport.objects.select_for_update().get(pk=batch.pk)
+    batch = SCFCatalogImport.objects.select_for_update(of=("self",)).get(pk=batch.pk)
     if batch.status == CatalogImportStatus.VALIDATED:
         return batch
     if batch.status != CatalogImportStatus.UPLOADED or not batch.source_content:
@@ -709,7 +709,11 @@ def _bulk_create_catalog(parsed: ParsedCatalog, batch: SCFCatalogImport) -> SCFC
 
 @transaction.atomic
 def confirm_catalog_import(batch: SCFCatalogImport) -> SCFCatalogRelease:
-    batch = SCFCatalogImport.objects.select_for_update().select_related("uploaded_by").get(pk=batch.pk)
+    batch = (
+        SCFCatalogImport.objects.select_for_update(of=("self",))
+        .select_related("uploaded_by")
+        .get(pk=batch.pk)
+    )
     if batch.status == CatalogImportStatus.COMPLETED:
         return SCFCatalogRelease.objects.get(source_hash=batch.source_hash)
     if batch.status != CatalogImportStatus.VALIDATED or not batch.source_content:
