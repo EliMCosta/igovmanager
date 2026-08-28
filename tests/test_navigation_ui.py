@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ast
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -10,7 +12,7 @@ from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import URLResolver, get_resolver, resolve, reverse
 
-from core.navigation import ROUTES, management_navigation_state
+from core.navigation import NAVIGABLE_LIST_DESTINATIONS, ROUTES, management_navigation_state
 from governance.templatetags.govtic import management_nav_attrs, nav_attrs
 
 
@@ -88,6 +90,16 @@ def test_navigation_map_covers_every_management_and_compliance_route():
     assert application_routes == set(ROUTES)
 
 
+def test_every_html_list_route_has_a_registered_navigation_destination():
+    list_routes = {
+        f"{namespace}:{name}"
+        for namespace, name in _namespaced_routes(get_resolver().url_patterns)
+        if namespace in {"management", "compliance"} and name.endswith("-list")
+    }
+
+    assert list_routes == NAVIGABLE_LIST_DESTINATIONS
+
+
 @pytest.mark.parametrize(
     ("route_name", "kwargs"),
     [
@@ -117,6 +129,21 @@ def test_shared_layouts_declare_the_favicon():
 
     assert favicon in render_to_string("base.html", {"request": _request_for("public:home")})
     assert favicon in _render_management_base("management:dashboard")
+
+
+def test_management_scope_selection_submits_without_a_redundant_action_button():
+    body = _render_management_base("management:dashboard")
+    start = body.index('<form class="management-scope-form"')
+    form = body[start : body.index("</form>", start)]
+
+    assert 'id="management-unit-scope" name="unit" data-auto-submit' in form
+    assert "<button" not in form
+
+    app_script = (
+        Path(__file__).resolve().parents[1] / "static/js/app.js"
+    ).read_text(encoding="utf-8")
+    assert 'querySelectorAll("[data-auto-submit]")' in app_script
+    assert "control.form.requestSubmit()" in app_script
 
 
 def test_legacy_favicon_url_redirects_to_the_static_asset():
@@ -166,6 +193,33 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
     assert sidebar.count('name="management-sections" open') == 0
 
 
+@pytest.mark.parametrize(
+    ("route_name", "kwargs"),
+    [
+        ("management:planning-list", None),
+        ("management:planning-cycle-detail", {"pk": uuid4()}),
+        ("management:objective-list", None),
+        ("management:objective-detail", {"pk": uuid4()}),
+    ],
+)
+def test_planning_uses_one_navigation_entry_for_cycles_and_objectives(route_name, kwargs):
+    body = _render_management_base(route_name, kwargs=kwargs)
+    sidebar = _sidebar(body)
+
+    assert sidebar.count('aria-current="page"') == 1
+    assert (
+        f'<a class="active" aria-current="page" href="{reverse("management:planning-list")}">'
+        in sidebar
+    )
+    assert "Ciclos PETI/PDTI" not in sidebar
+    assert "Objetivos Estratégicos de TIC" not in sidebar
+    assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
+    breadcrumbs = _breadcrumbs(body)
+    assert "Planejamento de TIC" in breadcrumbs
+    if route_name.startswith("management:objective"):
+        assert "Objetivos Estratégicos de TIC" in breadcrumbs
+
+
 def test_notification_page_marks_the_topbar_destination_as_current():
     body = _render_management_base("management:notification-list")
 
@@ -177,91 +231,35 @@ def test_notification_page_marks_the_topbar_destination_as_current():
 
 
 @pytest.mark.parametrize(
-    ("route_name", "kwargs", "branch", "target_route", "label"),
+    ("route_name", "kwargs"),
     [
-        (
-            "compliance:compliance-dashboard",
-            None,
-            "",
-            "compliance:compliance-dashboard",
-            "Visão geral",
-        ),
-        (
-            "compliance:program-control-edit",
-            {"pk": uuid4()},
-            "",
-            "compliance:program-list",
-            "Programas e baselines",
-        ),
-        (
-            "compliance:campaign-detail",
-            {"pk": uuid4()},
-            "compliance-assessment",
-            "compliance:campaign-list",
-            "Campanhas",
-        ),
-        (
-            "compliance:assessment-execute",
-            {"pk": uuid4()},
-            "compliance-assessment",
-            "compliance:assessment-list",
-            "Avaliações",
-        ),
-        (
-            "compliance:evidence-list",
-            None,
-            "compliance-assessment",
-            "compliance:evidence-list",
-            "Evidências",
-        ),
-        (
-            "compliance:external-audit-diligence-extension-request",
-            {"pk": uuid4()},
-            "compliance-external-audit",
-            "compliance:external-audit-engagement-list",
-            "Auditorias e diligências",
-        ),
-        (
-            "compliance:external-finding-create",
-            {"report_pk": uuid4()},
-            "compliance-external-audit",
-            "compliance:external-report-list",
-            "Relatórios recebidos",
-        ),
-        (
-            "compliance:finding-deadline-extension-request",
-            {"finding_pk": uuid4()},
-            "compliance-results",
-            "compliance:finding-list",
-            "Achados e providências",
-        ),
-        (
-            "compliance:report-request",
-            {"program_pk": uuid4()},
-            "compliance-results",
-            "compliance:report-list",
-            "Relatórios gerados",
-        ),
+        ("compliance:compliance-dashboard", None),
+        ("compliance:program-control-edit", {"pk": uuid4()}),
+        ("compliance:campaign-detail", {"pk": uuid4()}),
+        ("compliance:assessment-execute", {"pk": uuid4()}),
+        ("compliance:evidence-list", None),
+        ("compliance:external-audit-diligence-extension-request", {"pk": uuid4()}),
+        ("compliance:external-finding-create", {"report_pk": uuid4()}),
+        ("compliance:finding-deadline-extension-request", {"finding_pk": uuid4()}),
+        ("compliance:report-request", {"program_pk": uuid4()}),
     ],
 )
-def test_compliance_navigation_opens_the_current_hierarchy(
-    route_name, kwargs, branch, target_route, label
-):
+def test_compliance_uses_one_navigation_entry(route_name, kwargs):
     body = _render_management_base(route_name, kwargs=kwargs)
     sidebar = _sidebar(body)
 
     assert sidebar.count('aria-current="page"') == 1
     assert (
-        f'<a class="active" aria-current="page" href="{reverse(target_route)}">{label}</a>'
+        '<a class="active" aria-current="page" '
+        f'href="{reverse("compliance:compliance-dashboard")}">'
         in sidebar
     )
     assert sidebar.count('name="management-sections" open') == 1
     assert '<summary>Gestão</summary>' in sidebar
-    assert '<details class="sidebar-subsection current-branch" open>' in sidebar
-    if branch:
-        assert sidebar.count('name="compliance-sections" open') == 1
-    else:
-        assert sidebar.count('name="compliance-sections" open') == 0
+    assert '<span>Conformidade</span>' in sidebar
+    assert 'class="sidebar-subsection' not in sidebar
+    assert 'class="sidebar-nav-branch' not in sidebar
+    assert 'name="compliance-sections"' not in sidebar
 
 
 @pytest.mark.parametrize(
@@ -278,7 +276,7 @@ def test_catalog_navigation_is_owned_by_normatives(route_name, kwargs):
 
     assert sidebar.count('aria-current="page"') == 1
     assert (
-        f'<a class="active" aria-current="page" href="{reverse("management:normative-list")}">'
+        f'<a class="active" aria-current="page" href="{reverse("management:guiding-document-list")}">'
         in sidebar
     )
     assert (
@@ -295,6 +293,88 @@ def test_compliance_horizontal_navigation_is_removed():
 
     assert "compliance-nav" not in body
     assert "Áreas de conformidade" not in body
+
+
+def test_planning_local_navigation_connects_cycles_and_objectives():
+    body = _render_management_base("management:objective-list")
+
+    assert 'aria-label="Navegação de Planejamento"' in body
+    assert f'href="{reverse("management:planning-list")}">Ciclos e planos</a>' in body
+    assert (
+        f'class="active" aria-current="page" href="{reverse("management:objective-list")}">'
+        "Objetivos Estratégicos de TIC</a>"
+    ) in body
+    assert '<details class="module-navigation-mobile">' in body
+
+
+@pytest.mark.parametrize(
+    ("route_name", "expected_links"),
+    [
+        (
+            "compliance:campaign-list",
+            ("compliance:campaign-list", "compliance:assessment-list", "compliance:evidence-list"),
+        ),
+        (
+            "compliance:external-report-list",
+            (
+                "compliance:external-audit-engagement-list",
+                "compliance:external-report-list",
+            ),
+        ),
+        (
+            "compliance:report-list",
+            (
+                "compliance:finding-list",
+                "compliance:report-list",
+            ),
+        ),
+    ],
+)
+def test_compliance_local_navigation_reaches_every_contextual_list(
+    route_name, expected_links
+):
+    body = _render_management_base(route_name)
+
+    assert 'aria-label="Navegação de Conformidade"' in body
+    assert 'aria-label="Seção atual de Conformidade"' in body
+    for destination in expected_links:
+        assert f'href="{reverse(destination)}"' in body
+
+
+def test_compliance_overview_also_exposes_the_persistent_local_navigation():
+    body = _render_management_base("compliance:compliance-dashboard")
+
+    assert 'aria-label="Navegação de Conformidade"' in body
+    assert (
+        f'class="active" aria-current="page" '
+        f'href="{reverse("compliance:compliance-dashboard")}">Visão geral</a>'
+    ) in body
+
+
+def test_compliance_separates_audits_and_results_into_focused_groups():
+    body = _render_management_base("compliance:finding-list")
+    start = body.index('<div class="module-navigation-desktop">')
+    end = body.index('<details class="module-navigation-mobile">', start)
+    desktop = body[start:end]
+
+    assert ">Auditoria</a>" in desktop
+    assert ">Resultados</a>" in desktop
+    assert desktop.count('class="module-navigation-row') == 2
+    for label in ("Achados", "Exportações"):
+        assert f">{label}</a>" in desktop
+    for label in ("Auditorias", "Relatórios recebidos"):
+        assert f">{label}</a>" not in desktop
+
+
+def test_local_navigation_has_one_current_item_per_visible_navigation_row():
+    body = _render_management_base("compliance:evidence-list")
+    start = body.index('<div class="module-navigation-desktop">')
+    end = body.index('<details class="module-navigation-mobile">', start)
+    desktop = body[start:end]
+    rows = desktop.split('<nav class="module-navigation-row')[1:]
+
+    assert len(rows) == 2
+    assert all(row.split("</nav>", 1)[0].count('aria-current="page"') == 1 for row in rows)
 
 
 def test_contextual_creation_menu_uses_native_expansion_only_when_selection_is_needed():
@@ -369,6 +449,277 @@ def test_breadcrumbs_use_dynamic_object_labels_and_link_to_the_parent_list():
     assert '<li aria-current="page">\n        <span>Rede corporativa</span>' in breadcrumbs
 
 
+def test_breadcrumbs_resolve_dynamic_cycle_and_contract_parents():
+    cycle_id = uuid4()
+    cycle = SimpleNamespace(pk=cycle_id, code="PDTI-2027")
+    planning = _render_management_base(
+        "management:planning-cycle-edit",
+        kwargs={"pk": cycle_id},
+        extra={"navigation_cycle": cycle},
+    )
+    planning_breadcrumbs = _breadcrumbs(planning)
+    assert (
+        f'href="{reverse("management:planning-cycle-detail", args=[cycle_id])}">'
+        "PDTI-2027</a>"
+    ) in planning_breadcrumbs
+
+    contract_id = uuid4()
+    contract = SimpleNamespace(pk=contract_id, display_number="42/2026")
+    contract_body = _render_management_base(
+        "management:contract-review-create",
+        kwargs={"pk": contract_id},
+        extra={"contract": contract},
+    )
+    contract_breadcrumbs = _breadcrumbs(contract_body)
+    assert (
+        f'href="{reverse("management:contract-detail", args=[contract_id])}">'
+        "42/2026</a>"
+    ) in contract_breadcrumbs
+
+
+def test_breadcrumbs_resolve_plan_period_indicator_and_continuity_parents():
+    cycle_id = uuid4()
+    plan_id = uuid4()
+    cycle = SimpleNamespace(pk=cycle_id, code="PETI-PDTI-2027")
+    plan = SimpleNamespace(pk=plan_id, code="PDTI-2027", cycle=cycle, cycle_id=cycle_id)
+    plan_form = _render_management_base(
+        "management:planning-plan-revision-edit",
+        kwargs={"plan_pk": plan_id, "pk": uuid4()},
+        extra={"navigation_cycle": cycle, "navigation_plan": plan},
+    )
+    plan_breadcrumbs = _breadcrumbs(plan_form)
+    assert plan_breadcrumbs.index("PETI-PDTI-2027") < plan_breadcrumbs.index("PDTI-2027")
+    assert (
+        f'href="{reverse("management:planning-cycle-detail", args=[cycle_id])}?tab=strategy">'
+        "PDTI-2027</a>"
+    ) in plan_breadcrumbs
+
+    period_id = uuid4()
+    period = SimpleNamespace(
+        pk=period_id,
+        plan_revision=SimpleNamespace(plan=plan),
+    )
+    period_body = _render_management_base(
+        "management:planning-monitoring-detail",
+        kwargs={"pk": period_id},
+        extra={
+            "period": period,
+            "navigation_period_label": "01/2027–03/2027",
+        },
+    )
+    period_breadcrumbs = _breadcrumbs(period_body)
+    assert period_breadcrumbs.index("PETI-PDTI-2027") < period_breadcrumbs.index(
+        "PDTI-2027"
+    ) < period_breadcrumbs.index("01/2027–03/2027")
+
+    indicator_id = uuid4()
+    indicator = SimpleNamespace(pk=indicator_id, name="Disponibilidade")
+    measurement_body = _render_management_base(
+        "management:measurement-create",
+        kwargs={"pk": indicator_id},
+        extra={"indicator": indicator},
+    )
+    assert (
+        f'href="{reverse("management:indicator-detail", args=[indicator_id])}">'
+        "Disponibilidade</a>"
+    ) in _breadcrumbs(measurement_body)
+
+    continuity_id = uuid4()
+    continuity = SimpleNamespace(pk=continuity_id, title="Continuidade do portal")
+    exercise_body = _render_management_base(
+        "management:continuity-exercise-create",
+        kwargs={"pk": continuity_id},
+        extra={"plan": continuity},
+    )
+    assert (
+        f'href="{reverse("management:continuity-detail", args=[continuity_id])}">'
+        "Continuidade do portal</a>"
+    ) in _breadcrumbs(exercise_body)
+
+
+def test_breadcrumbs_name_nested_work_items_in_edit_flows():
+    cycle_id = uuid4()
+    period_id = uuid4()
+    plan = SimpleNamespace(
+        code="PDTI-2027",
+        cycle_id=cycle_id,
+        cycle=SimpleNamespace(pk=cycle_id, code="PETI-PDTI-2027"),
+    )
+    period = SimpleNamespace(
+        pk=period_id,
+        plan_revision=SimpleNamespace(plan=plan),
+    )
+    monitoring = _render_management_base(
+        "management:planning-monitoring-update-edit",
+        kwargs={"period_pk": period_id, "kind": "objective", "pk": uuid4()},
+        extra={
+            "navigation_cycle": plan.cycle,
+            "navigation_period": period,
+            "navigation_period_label": "01/2027–03/2027",
+        },
+    )
+    monitoring_breadcrumbs = _breadcrumbs(monitoring)
+    assert monitoring_breadcrumbs.index("PETI-PDTI-2027") < monitoring_breadcrumbs.index(
+        "PDTI-2027"
+    ) < monitoring_breadcrumbs.index("01/2027–03/2027")
+
+    contract_id = uuid4()
+    contract = SimpleNamespace(pk=contract_id, display_number="42/2026")
+    review_body = _render_management_base(
+        "management:contract-review-edit",
+        kwargs={"pk": contract_id, "review_pk": uuid4()},
+        extra={
+            "contract": contract,
+            "navigation_review_label": "Fiscalização 08/2026",
+        },
+    )
+    review_breadcrumbs = _breadcrumbs(review_body)
+    assert review_breadcrumbs.index("42/2026") < review_breadcrumbs.index(
+        "Fiscalização 08/2026"
+    )
+
+    indicator_id = uuid4()
+    measurement_body = _render_management_base(
+        "management:measurement-edit",
+        kwargs={"pk": indicator_id, "measurement_pk": uuid4()},
+        extra={
+            "indicator": SimpleNamespace(pk=indicator_id, name="Disponibilidade"),
+            "navigation_measurement_label": "Medição 01/08/2026–31/08/2026",
+        },
+    )
+    measurement_breadcrumbs = _breadcrumbs(measurement_body)
+    assert measurement_breadcrumbs.index("Disponibilidade") < measurement_breadcrumbs.index(
+        "Medição 01/08/2026–31/08/2026"
+    )
+
+    continuity_id = uuid4()
+    exercise_body = _render_management_base(
+        "management:continuity-exercise-edit",
+        kwargs={"pk": continuity_id, "exercise_pk": uuid4()},
+        extra={
+            "plan": SimpleNamespace(pk=continuity_id, title="Continuidade do portal"),
+            "navigation_exercise_label": "Exercício 20/08/2026",
+        },
+    )
+    exercise_breadcrumbs = _breadcrumbs(exercise_body)
+    assert exercise_breadcrumbs.index("Continuidade do portal") < exercise_breadcrumbs.index(
+        "Exercício 20/08/2026"
+    )
+
+
+def test_compliance_breadcrumbs_resolve_program_baseline_campaign_and_assessment():
+    program_id = uuid4()
+    baseline_id = uuid4()
+    campaign_id = uuid4()
+    program = SimpleNamespace(pk=program_id, code="PRG-2027")
+    baseline = SimpleNamespace(
+        pk=baseline_id,
+        revision=3,
+        program=program,
+        program_id=program_id,
+    )
+    campaign = SimpleNamespace(
+        pk=campaign_id,
+        name="Campanha anual",
+        program=program,
+        program_id=program_id,
+        baseline=baseline,
+        baseline_id=baseline_id,
+    )
+    assessment = SimpleNamespace(
+        campaign=campaign,
+        campaign_id=campaign_id,
+        program_control=SimpleNamespace(control=SimpleNamespace(code="AC-01")),
+    )
+    body = _render_management_base(
+        "compliance:assessment-detail",
+        kwargs={"pk": uuid4()},
+        extra={"assessment": assessment},
+    )
+    breadcrumbs = _breadcrumbs(body)
+
+    expected = (
+        ("compliance:program-detail", [program_id], "PRG-2027"),
+        ("compliance:baseline-detail", [baseline_id], "Baseline r3"),
+        ("compliance:campaign-detail", [campaign_id], "Campanha anual"),
+    )
+    positions = []
+    for url_name, args, label in expected:
+        fragment = f'href="{reverse(url_name, args=args)}">{label}</a>'
+        assert fragment in breadcrumbs
+        positions.append(breadcrumbs.index(fragment))
+    assert positions == sorted(positions)
+
+
+def test_compliance_breadcrumbs_resolve_audit_diligence_report_and_finding():
+    engagement_id = uuid4()
+    diligence_id = uuid4()
+    report_id = uuid4()
+    finding_id = uuid4()
+    program = SimpleNamespace(pk=uuid4(), code="AUD-PROG")
+    engagement = SimpleNamespace(
+        pk=engagement_id,
+        reference="AUD-01",
+        program=program,
+        program_id=program.pk,
+    )
+    diligence = SimpleNamespace(
+        pk=diligence_id,
+        reference="DIL-01",
+        engagement=engagement,
+        engagement_id=engagement_id,
+    )
+    extension = _render_management_base(
+        "compliance:external-audit-diligence-extension-request",
+        kwargs={"pk": diligence_id},
+        extra={"diligence": diligence},
+    )
+    extension_breadcrumbs = _breadcrumbs(extension)
+    assert extension_breadcrumbs.index("AUD-01") < extension_breadcrumbs.index("DIL-01")
+
+    report = SimpleNamespace(
+        pk=report_id,
+        reference="REL-01",
+        engagement=engagement,
+        engagement_id=engagement_id,
+        program=program,
+        program_id=program.pk,
+    )
+    report_body = _render_management_base(
+        "compliance:external-finding-create",
+        kwargs={"report_pk": report_id},
+        extra={"report": report},
+    )
+    report_breadcrumbs = _breadcrumbs(report_body)
+    assert report_breadcrumbs.index("AUD-PROG") < report_breadcrumbs.index(
+        "AUD-01"
+    ) < report_breadcrumbs.index("REL-01")
+
+    finding = SimpleNamespace(
+        pk=finding_id,
+        title="Controle sem evidência",
+        program=program,
+        program_id=program.pk,
+        external_report=report,
+        external_report_id=report_id,
+    )
+    finding_body = _render_management_base(
+        "compliance:finding-edit",
+        kwargs={"pk": finding_id},
+        extra={"finding": finding},
+    )
+    finding_breadcrumbs = _breadcrumbs(finding_body)
+    assert (
+        f'href="{reverse("compliance:finding-detail", args=[finding_id])}">'
+        "Controle sem evidência</a>"
+    ) in finding_breadcrumbs
+    assert finding_breadcrumbs.index("AUD-PROG") < finding_breadcrumbs.index(
+        "AUD-01"
+    ) < finding_breadcrumbs.index("REL-01") < finding_breadcrumbs.index(
+        "Controle sem evidência"
+    )
+
+
 def test_compliance_breadcrumbs_show_the_full_nested_path():
     assessment = SimpleNamespace(
         program_control=SimpleNamespace(control=SimpleNamespace(code="AC-01"))
@@ -419,3 +770,43 @@ def test_pagination_distinguishes_current_page_from_disabled_controls():
         '<li class="page-item disabled"><a class="page-link" aria-disabled="true">Anterior</a>'
         in first_body
     )
+
+    grouped_request = _request_for(
+        "compliance:finding-list",
+        query={"internos": 2, "externos": 3},
+    )
+    grouped_body = render_to_string(
+        "management/_pagination.html",
+        {"page": page, "page_parameter": "internos"},
+        request=grouped_request,
+    )
+    assert '?internos=1&amp;externos=3' in grouped_body
+    assert '?internos=3&amp;externos=3' in grouped_body
+
+
+def test_every_generic_form_render_declares_a_deterministic_cancel_destination():
+    root = Path(__file__).resolve().parents[1]
+    for relative_path, template_name in (
+        ("governance/management_views.py", "management/form.html"),
+        ("compliance/views.py", "compliance/form.html"),
+    ):
+        tree = ast.parse((root / relative_path).read_text())
+        for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call)):
+            if not (
+                isinstance(call.func, ast.Name)
+                and call.func.id == "render"
+                and len(call.args) >= 3
+                and isinstance(call.args[1], ast.Constant)
+                and call.args[1].value == template_name
+                and isinstance(call.args[2], ast.Dict)
+            ):
+                continue
+            keys = {
+                key.value
+                for key in call.args[2].keys
+                if isinstance(key, ast.Constant)
+            }
+            assert "cancel_url" in keys, f"{relative_path}:{call.lineno}"
+
+    assert "data-history-back" not in (root / "templates/management/form.html").read_text()
+    assert "window.history.back" not in (root / "static/js/app.js").read_text()

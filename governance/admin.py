@@ -11,9 +11,9 @@ from governance.models import (
     ContractPerformanceReview,
     FinancialEntry,
     GovernanceDecision,
-    GovernanceObjective,
     GovernanceRisk,
     GovernanceSettings,
+    ICTStrategicObjective,
     ImportBatch,
     IndicatorMeasurement,
     InstitutionalPage,
@@ -102,7 +102,7 @@ admin.site.register(TopologyNode)
 admin.site.register(TopologyEdge)
 admin.site.register(ImportBatch)
 admin.site.register(ReferenceValue)
-admin.site.register(GovernanceObjective)
+admin.site.register(ICTStrategicObjective)
 admin.site.register(GovernanceDecision)
 admin.site.register(GovernanceRisk)
 admin.site.register(PerformanceIndicator)

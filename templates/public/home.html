@@ -54,7 +54,7 @@
       <h2>{{ institutional.payload.title }}</h2>
       <p>{{ institutional.payload.body|truncatewords:38 }}</p>
     </div>
-    <a class="btn btn-outline-primary" href="{{ institutional.publication.get_absolute_url }}">
+    <a class="btn btn-outline-primary" href="{{ institutional.get_absolute_url }}">
       Conhecer
       <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
     </a>
@@ -110,7 +110,7 @@
     <div class="row g-4">
       {% for snapshot in services %}
       <div class="col-md-6 col-lg-4">
-        <a class="service-card" href="{{ snapshot.publication.get_absolute_url }}">
+        <a class="service-card" href="{{ snapshot.get_absolute_url }}">
           <span class="service-type">{{ snapshot.payload.service_type }}</span>
           <h3>{{ snapshot.payload.name }}</h3>
           <p>{{ snapshot.payload.description|truncatewords:24 }}</p>

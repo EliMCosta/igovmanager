@@ -31,16 +31,36 @@ from governance.models import (
     FinancialEntry,
     GovernanceBody,
     GovernanceDecision,
-    GovernanceObjective,
     GovernanceRisk,
     GovernanceSettings,
+    GuidingDocument,
+    GuidingDocumentKind,
+    GuidingDocumentRevision,
+    GuidingDocumentSourceKind,
+    ICTObjectiveAlignment,
+    ICTPlanRevision,
+    ICTStrategicObjective,
+    ICTStrategicObjectiveVersion,
     IndicatorMeasurement,
+    InstitutionalObjective,
+    InstitutionalObjectiveVersion,
     InstitutionalPage,
     ITProcess,
-    NormativeInstrument,
-    NormativeRevision,
-    NormativeSourceKind,
     PerformanceIndicator,
+    PlanningActionUpdate,
+    PlanningArtifactKind,
+    PlanningBudgetExecution,
+    PlanningCycle,
+    PlanningDecisionOutcome,
+    PlanningFoundationRevision,
+    PlanningGuidingDocument,
+    PlanningIndicatorUpdate,
+    PlanningNeed,
+    PlanningNeedAlignment,
+    PlanningNeedCampaign,
+    PlanningObjectiveUpdate,
+    PlanningRiskUpdate,
+    PlanningTeamMember,
     Publication,
     ReferenceValue,
     Service,
@@ -233,6 +253,42 @@ FIELD_LABELS = {
     "warning_value": "Limite de atenção",
     "webhook_secret": "Segredo do webhook",
     "weight": "Peso no IMR (%)",
+    "action": "Ação do plano",
+    "budget_item": "Item orçamentário",
+    "committed_amount": "Valor comprometido",
+    "covered_units": "Unidades abrangidas",
+    "diagnosis_visibility": "Visibilidade do diagnóstico",
+    "ends_on": "Fim da campanha",
+    "executed_amount": "Valor executado",
+    "execution_capacity": "Capacidade de execução",
+    "expected_outcome": "Resultado esperado",
+    "final_body": "Instância da minuta final",
+    "ict_organization": "Organização e capacidade da TIC",
+    "indicator": "Indicador do plano",
+    "instructions": "Instruções",
+    "introduction": "Introdução",
+    "inventory_body": "Instância do inventário",
+    "justification": "Justificativa",
+    "methodology": "Metodologia",
+    "mode": "Modalidade",
+    "monitoring_cadence": "Periodicidade do monitoramento",
+    "narrative": "Relato do período",
+    "narrative_visibility": "Visibilidade do conteúdo narrativo",
+    "organizational_strategies": "Estratégias institucionais",
+    "preparation_body": "Instância do plano de trabalho",
+    "preparation_visibility": "Visibilidade da preparação",
+    "presentation": "Apresentação",
+    "previous_plan_results": "Resultados do plano anterior",
+    "risk": "Risco do plano",
+    "scope": "Abrangência",
+    "starts_on": "Início da campanha",
+    "alignment_rationale": "Justificativa geral do alinhamento",
+    "strategic_plan_revision": "Revisão aprovada do PETI",
+    "template": "Template",
+    "terms_and_abbreviations": "Termos e abreviações",
+    "work_end": "Fim do plano de trabalho",
+    "work_plan": "Plano de trabalho",
+    "work_start": "Início do plano de trabalho",
     "year": "Ano",
 }
 
@@ -273,7 +329,7 @@ FIELD_DESCRIPTIONS = {
     "compliance_score": "Avalie o cumprimento de normas e obrigações contratuais, de 1 a 5.",
     "contract": "Selecione o contrato relacionado a este registro.",
     "contracts": "Selecione os contratos relacionados ao risco.",
-    "controls": "Selecione os controles SCF atendidos ou referenciados por este normativo.",
+    "controls": "Selecione os controles SCF atendidos ou referenciados por este documento.",
     "corrective_actions": "Descreva as ações necessárias para corrigir os achados do exercício.",
     "criticality": "Selecione o impacto da indisponibilidade do serviço para a organização.",
     "decided_on": "Informe a data em que a decisão foi tomada.",
@@ -416,10 +472,48 @@ FIELD_DESCRIPTIONS = {
     "value": "Informe o valor financeiro definido pelo instrumento contratual.",
     "verify_tls": "Indique se o certificado HTTPS do GLPI deve ser validado.",
     "version": "Selecione a versão instalada do GLPI.",
-    "visibility": "Defina se o normativo é interno ou elegível à publicação editorial.",
+    "visibility": "Defina se o conteúdo é interno ou elegível à publicação editorial.",
     "warning_value": "Informe o valor que sinaliza a faixa de atenção antes do descumprimento da meta.",
     "webhook_secret": "Informe o segredo compartilhado usado para validar chamadas do webhook.",
     "weight": "Informe a participação percentual do indicador no IMR.",
+    "action": "Selecione a ação do plano cuja execução será atualizada neste período.",
+    "budget_item": "Selecione o item orçamentário cuja execução será informada neste período.",
+    "committed_amount": "Informe o valor já comprometido para o item no período.",
+    "covered_units": "Selecione todas as unidades contempladas quando o ciclo tiver abrangência parcial.",
+    "diagnosis_visibility": "Defina a classificação aplicável aos textos estruturantes do diagnóstico.",
+    "ends_on": "Informe o último dia em que as unidades poderão participar da campanha.",
+    "executed_amount": "Informe o valor efetivamente executado para o item no período.",
+    "execution_capacity": "Descreva pessoas, recursos e limitações que condicionam a execução da TIC.",
+    "expected_outcome": "Descreva o benefício ou resultado verificável esperado com o atendimento.",
+    "final_body": "Selecione a instância que deliberará sobre a minuta final do plano.",
+    "ict_organization": "Descreva a estrutura, a governança e as capacidades atuais da área de TIC.",
+    "indicator": "Selecione o indicador do plano cujo resultado será atualizado neste período.",
+    "instructions": "Oriente as unidades sobre escopo, critérios e forma de registrar suas necessidades.",
+    "introduction": "Apresente o contexto, a finalidade e o escopo desta revisão do plano.",
+    "inventory_body": "Selecione a instância que deliberará sobre o inventário consolidado.",
+    "justification": "Explique o problema, a oportunidade ou a obrigação que fundamenta a necessidade.",
+    "methodology": "Descreva o método, as etapas e as técnicas adotadas na elaboração do planejamento.",
+    "mode": "Escolha entre um documento PETI/PDTI consolidado ou dois planos vinculados.",
+    "monitoring_cadence": "Defina a frequência dos períodos formais de acompanhamento do plano.",
+    "narrative": "Registre contexto, resultados, desvios e providências relacionados à atualização.",
+    "narrative_visibility": "Defina a classificação dos textos narrativos desta revisão documental.",
+    "organizational_strategies": "Registre as diretrizes e estratégias institucionais às quais o plano se alinha.",
+    "preparation_body": "Selecione a instância que deliberará sobre o plano de trabalho.",
+    "preparation_visibility": "Defina a classificação aplicável aos textos estruturantes da preparação.",
+    "presentation": "Resuma a natureza, a vigência e o propósito institucional do plano.",
+    "previous_plan_results": "Avalie entregas, metas, pendências e aprendizados do planejamento precedente.",
+    "risk": "Selecione o risco do plano cuja situação será atualizada neste período.",
+    "scope": "Indique se o ciclo abrange toda a instituição ou apenas unidades selecionadas.",
+    "starts_on": "Informe a data a partir da qual as unidades poderão registrar necessidades.",
+    "alignment_rationale": (
+        "Contextualize o alinhamento; os vínculos estruturados com OEIs são cadastrados separadamente."
+    ),
+    "strategic_plan_revision": "No PDTI separado, selecione a revisão aprovada do PETI que fundamenta o desdobramento.",
+    "template": "Selecione a estrutura e os parâmetros institucionais aplicáveis ao ciclo.",
+    "terms_and_abbreviations": "Registre as siglas e expressões necessárias para compreender o documento.",
+    "work_end": "Informe a data prevista para concluir a elaboração e as deliberações do plano.",
+    "work_plan": "Detalhe entregas, responsabilidades, marcos e abordagem de elaboração do plano.",
+    "work_start": "Informe a data prevista para iniciar formalmente a elaboração do plano.",
     "year": "Informe o ano de celebração do contrato.",
 }
 
@@ -433,7 +527,11 @@ class StyledModelForm(forms.ModelForm):
         labels = FIELD_LABELS | self.field_labels
         descriptions = FIELD_DESCRIPTIONS | self.field_descriptions
         for field in self.fields.values():
-            if isinstance(field.widget, (forms.CheckboxInput, forms.RadioSelect)):
+            if isinstance(field.widget, forms.Textarea) and str(field.widget.attrs.get("rows")) == "10":
+                field.widget.attrs["rows"] = 4
+            if isinstance(field.widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)):
+                pass
+            elif isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", "form-check-input")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
                 field.widget.attrs.setdefault("class", "form-select")
@@ -800,16 +898,68 @@ class ContractPerformanceReviewForm(StyledModelForm):
         widgets = {"summary": forms.Textarea(attrs={"rows": 6})}
 
 
-class GovernanceObjectiveForm(StyledModelForm):
+class ICTStrategicObjectiveVersionForm(StyledModelForm):
+    field_descriptions = {
+        "theme": "Selecione o tema estratégico desta definição, quando aplicável.",
+    }
+    existing_objective = forms.ModelChoiceField(
+        label="OETIC existente",
+        queryset=ICTStrategicObjective.objects.none(),
+        required=False,
+        help_text="Selecione um OETIC existente ou informe um novo código abaixo.",
+    )
+    new_code = forms.CharField(label="Novo código", max_length=60, required=False)
+    new_unit = forms.ModelChoiceField(
+        label="Unidade do novo objetivo",
+        queryset=OrganizationUnit.objects.filter(active=True),
+        required=False,
+        help_text="Deixe vazio para um OETIC de abrangência institucional.",
+    )
+
     class Meta:
-        model = GovernanceObjective
-        fields = "__all__"
+        model = ICTStrategicObjectiveVersion
+        fields = [
+            "existing_objective",
+            "new_code",
+            "new_unit",
+            "theme",
+            "title",
+            "description",
+            "target_description",
+            "start_date",
+            "target_date",
+            "owner",
+            "services",
+            "processes",
+            "visibility",
+            "sort_order",
+        ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "target_description": forms.Textarea(attrs={"rows": 3}),
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "target_date": forms.DateInput(attrs={"type": "date"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk:
+            self.fields.pop("existing_objective")
+            self.fields.pop("new_code")
+            self.fields.pop("new_unit")
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.instance and self.instance.pk:
+            return cleaned
+        existing = cleaned.get("existing_objective")
+        code = cleaned.get("new_code", "").strip().upper()
+        if bool(existing) == bool(code):
+            raise forms.ValidationError(
+                "Selecione um objetivo do catálogo ou informe exatamente um novo código."
+            )
+        cleaned["new_code"] = code
+        return cleaned
 
 
 class GovernanceDecisionForm(StyledModelForm):
@@ -863,9 +1013,9 @@ class GovernanceBodyForm(StyledModelForm):
         return data
 
 
-class NormativeInstrumentForm(StyledModelForm):
+class GuidingDocumentForm(StyledModelForm):
     class Meta:
-        model = NormativeInstrument
+        model = GuidingDocument
         fields = ["code", "kind", "unit", "owner", "visibility"]
 
     def __init__(self, *args, **kwargs):
@@ -876,18 +1026,20 @@ class NormativeInstrumentForm(StyledModelForm):
 
     def clean(self):
         data = super().clean()
+        if data.get("kind") == GuidingDocumentKind.INSTITUTIONAL_PLAN and data.get("unit"):
+            self.add_error("unit", "Planos institucionais possuem abrangência institucional.")
         if data.get("owner") and not _user_acts_in_unit(data["owner"], data.get("unit")):
-            self.add_error("owner", "O responsável deve atuar no escopo do normativo.")
+            self.add_error("owner", "O responsável deve atuar no escopo do documento.")
         return data
 
 
-class NormativeRevisionForm(StyledModelForm):
+class GuidingDocumentRevisionForm(StyledModelForm):
     field_descriptions = {
         "file": "Selecione um PDF sem conteúdo ativo, com no máximo 20 MiB.",
     }
 
     class Meta:
-        model = NormativeRevision
+        model = GuidingDocumentRevision
         fields = [
             "title",
             "summary",
@@ -915,6 +1067,15 @@ class NormativeRevisionForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.is_institutional_plan = bool(
+            self.instance.document_id
+            and self.instance.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
+        )
+        if self.is_institutional_plan:
+            self.fields.pop("catalog_release")
+            self.fields.pop("controls")
+            self.control_picker = None
+            return
         from compliance.models import SCFControl
 
         release_id = (
@@ -989,21 +1150,148 @@ class NormativeRevisionForm(StyledModelForm):
         source_kind = data.get("source_kind")
         upload = data.get("file")
         url = data.get("url")
-        if source_kind == NormativeSourceKind.LINK:
+        if source_kind == GuidingDocumentSourceKind.LINK:
             if self.files.get(self.add_prefix("file")):
                 self.add_error("file", "Uma revisão em link não pode possuir arquivo.")
             data["file"] = False
-        if source_kind == NormativeSourceKind.FILE and not upload and not self.instance.file:
+        if source_kind == GuidingDocumentSourceKind.FILE and not upload and not self.instance.file:
             self.add_error("file", "Selecione o arquivo PDF.")
-        if source_kind == NormativeSourceKind.LINK and not url:
+        if source_kind == GuidingDocumentSourceKind.LINK and not url:
             self.add_error("url", "Informe o link oficial.")
         release = data.get("catalog_release")
         controls = data.get("controls")
         if release and controls and controls.exclude(release=release).exists():
             self.add_error("controls", "Todos os controles devem pertencer ao catálogo selecionado.")
-        if not controls:
+        if not self.is_institutional_plan and not controls:
             self.add_error("controls", "Selecione ao menos um controle SCF.")
         return data
+
+
+class InstitutionalObjectiveVersionForm(StyledModelForm):
+    field_descriptions = {
+        "existing_objective": (
+            "Selecione a identidade estável de um OEI já usado em outra revisão "
+            "deste plano institucional."
+        ),
+        "new_code": (
+            "Informe um código único para criar uma nova identidade de OEI neste "
+            "plano institucional."
+        ),
+    }
+    existing_objective = forms.ModelChoiceField(
+        label="OEI existente",
+        queryset=InstitutionalObjective.objects.none(),
+        required=False,
+    )
+    new_code = forms.CharField(label="Código do novo OEI", max_length=60, required=False)
+
+    class Meta:
+        model = InstitutionalObjectiveVersion
+        fields = [
+            "existing_objective",
+            "new_code",
+            "title",
+            "description",
+            "expected_outcome",
+            "visibility",
+            "sort_order",
+        ]
+        labels = {
+            "title": "Título",
+            "description": "Descrição",
+            "expected_outcome": "Resultado esperado",
+            "visibility": "Visibilidade",
+            "sort_order": "Ordem de exibição",
+        }
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 4}),
+            "expected_outcome": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields.pop("existing_objective")
+            self.fields.pop("new_code")
+
+    def clean(self):
+        data = super().clean()
+        if self.instance.pk:
+            return data
+        objective = data.get("existing_objective")
+        code = data.get("new_code", "").strip().upper()
+        if bool(objective) == bool(code):
+            raise forms.ValidationError(
+                "Selecione um OEI existente ou informe exatamente um novo código."
+            )
+        data["new_code"] = code
+        return data
+
+
+class PlanningGuidingDocumentForm(StyledModelForm):
+    field_descriptions = {
+        "document_revision": (
+            "Selecione uma revisão vigente e aprovada de plano institucional para "
+            "fundamentar o ciclo."
+        )
+    }
+
+    class Meta:
+        model = PlanningGuidingDocument
+        fields = ["document_revision", "visibility", "sort_order"]
+        labels = {
+            "document_revision": "Revisão vigente do plano institucional",
+            "visibility": "Visibilidade no planejamento",
+            "sort_order": "Ordem de exibição",
+        }
+
+
+class ICTObjectiveAlignmentForm(StyledModelForm):
+    field_descriptions = {
+        "institutional_objective_version": (
+            "Selecione um OEI pertencente aos planos institucionais escolhidos para "
+            "este ciclo."
+        ),
+        "contribution": (
+            "Explique como o OETIC contribui concretamente para o resultado esperado "
+            "do OEI."
+        ),
+    }
+
+    class Meta:
+        model = ICTObjectiveAlignment
+        fields = [
+            "institutional_objective_version",
+            "contribution",
+            "visibility",
+            "sort_order",
+        ]
+        labels = {
+            "institutional_objective_version": "Objetivo Estratégico Institucional (OEI)",
+            "contribution": "Contribuição do OETIC para o OEI",
+            "visibility": "Visibilidade",
+            "sort_order": "Ordem de exibição",
+        }
+        widgets = {"contribution": forms.Textarea(attrs={"rows": 4})}
+
+
+class PlanningNeedAlignmentForm(StyledModelForm):
+    field_descriptions = {
+        "institutional_objective_version": (
+            "Selecione um OEI pertencente aos planos institucionais escolhidos para "
+            "este ciclo."
+        )
+    }
+
+    class Meta:
+        model = PlanningNeedAlignment
+        fields = ["institutional_objective_version", "rationale", "visibility"]
+        labels = {
+            "institutional_objective_version": "Objetivo Estratégico Institucional (OEI)",
+            "rationale": "Justificativa do alinhamento",
+            "visibility": "Visibilidade",
+        }
+        widgets = {"rationale": forms.Textarea(attrs={"rows": 4})}
 
 
 class GovernanceRiskForm(StyledModelForm):
@@ -1262,10 +1550,37 @@ class GLPIConnectionForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         if self.instance and self.instance.pk:
-            for field in self.secret_fields:
-                if not cleaned.get(field):
-                    cleaned[field] = getattr(self.instance, field)
+            from integrations.security import ENDPOINT_FIELDS, required_secret_fields
+
+            endpoint_changed = any(
+                cleaned.get(field) != self.initial.get(field) for field in ENDPOINT_FIELDS
+            )
+            self._endpoint_changed = endpoint_changed
+            if endpoint_changed:
+                required = required_secret_fields(cleaned.get("version", self.instance.version))
+                if self.instance.webhook_secret:
+                    required.add("webhook_secret")
+                for field in required:
+                    if not cleaned.get(field):
+                        self.add_error(
+                            field,
+                            "Redigite este segredo ao alterar o destino ou a política da conexão.",
+                        )
+                for field in set(self.secret_fields) - required:
+                    cleaned[field] = cleaned.get(field) or ""
+            else:
+                for field in self.secret_fields:
+                    if not cleaned.get(field):
+                        cleaned[field] = getattr(self.instance, field)
         return cleaned
+
+    def save(self, commit=True):
+        if getattr(self, "_endpoint_changed", False):
+            self.instance.access_token = ""
+            self.instance.refresh_token = ""
+            self.instance.token_expires_at = None
+        instance = super().save(commit=commit)
+        return instance
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1292,3 +1607,327 @@ class GLPIConnectionForm(StyledModelForm):
             "oauth_password": forms.PasswordInput(render_value=False),
             "webhook_secret": forms.PasswordInput(render_value=False),
         }
+
+
+class PlanningCycleForm(StyledModelForm):
+    class Meta:
+        model = PlanningCycle
+        fields = [
+            "code",
+            "title",
+            "mode",
+            "scope",
+            "template",
+            "covered_units",
+            "owner",
+            "preparation_body",
+            "inventory_body",
+            "final_body",
+            "monitoring_cadence",
+            "active",
+        ]
+        widgets = {"covered_units": forms.CheckboxSelectMultiple()}
+
+
+class PlanningTeamMemberForm(StyledModelForm):
+    class Meta:
+        model = PlanningTeamMember
+        fields = ["user", "role", "unit", "visibility", "active"]
+
+    def __init__(self, *args, user_queryset=None, unit_queryset=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["user"].queryset = user_queryset or get_user_model().objects.none()
+        self.fields["unit"].queryset = unit_queryset or OrganizationUnit.objects.none()
+
+
+class PlanningFoundationForm(StyledModelForm):
+    class Meta:
+        model = PlanningFoundationRevision
+        fields = [
+            "methodology",
+            "organizational_strategies",
+            "work_plan",
+            "preparation_visibility",
+            "work_start",
+            "work_end",
+            "previous_plan_results",
+            "ict_organization",
+            "execution_capacity",
+            "diagnosis_visibility",
+        ]
+        widgets = {
+            "methodology": forms.Textarea(attrs={"rows": 4}),
+            "organizational_strategies": forms.Textarea(attrs={"rows": 4}),
+            "work_plan": forms.Textarea(attrs={"rows": 5}),
+            "work_start": forms.DateInput(attrs={"type": "date"}),
+            "work_end": forms.DateInput(attrs={"type": "date"}),
+            "previous_plan_results": forms.Textarea(attrs={"rows": 4}),
+            "ict_organization": forms.Textarea(attrs={"rows": 4}),
+            "execution_capacity": forms.Textarea(attrs={"rows": 4}),
+        }
+
+
+class PlanningNeedCampaignForm(StyledModelForm):
+    class Meta:
+        model = PlanningNeedCampaign
+        fields = ["title", "instructions", "starts_on", "ends_on"]
+        widgets = {
+            "instructions": forms.Textarea(attrs={"rows": 4}),
+            "starts_on": forms.DateInput(attrs={"type": "date"}),
+            "ends_on": forms.DateInput(attrs={"type": "date"}),
+        }
+
+
+class PlanningNeedForm(StyledModelForm):
+    class Meta:
+        model = PlanningNeed
+        fields = [
+            "code",
+            "unit",
+            "category",
+            "title",
+            "description",
+            "justification",
+            "expected_outcome",
+            "alignment_rationale",
+            "visibility",
+            "services",
+            "processes",
+            "contracts",
+        ]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 4}),
+            "justification": forms.Textarea(attrs={"rows": 4}),
+            "expected_outcome": forms.Textarea(attrs={"rows": 3}),
+            "alignment_rationale": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+class ICTPlanRevisionForm(StyledModelForm):
+    class Meta:
+        model = ICTPlanRevision
+        fields = [
+            "strategic_plan_revision",
+            "start_date",
+            "end_date",
+            "next_review",
+            "presentation",
+            "introduction",
+            "terms_and_abbreviations",
+            "narrative_visibility",
+        ]
+        widgets = {
+            "start_date": forms.DateInput(attrs={"type": "date"}),
+            "end_date": forms.DateInput(attrs={"type": "date"}),
+            "next_review": forms.DateInput(attrs={"type": "date"}),
+            "presentation": forms.Textarea(attrs={"rows": 4}),
+            "introduction": forms.Textarea(attrs={"rows": 5}),
+            "terms_and_abbreviations": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+class PlanningRecorderForm(forms.Form):
+    recorder = forms.ModelChoiceField(
+        label="Responsável por registrar a deliberação",
+        queryset=get_user_model().objects.none(),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    def __init__(self, *args, queryset=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["recorder"].queryset = queryset or get_user_model().objects.none()
+
+
+class PlanningDecisionForm(forms.Form):
+    outcome = forms.ChoiceField(
+        label="Deliberação",
+        choices=PlanningDecisionOutcome.choices,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    reference = forms.CharField(
+        label="Referência",
+        max_length=100,
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    decided_on = forms.DateField(
+        label="Data da decisão",
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+    )
+    opinion = forms.CharField(
+        label="Parecer",
+        widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
+    )
+    evidence = forms.FileField(
+        label="Ata ou evidência em PDF",
+        required=False,
+        widget=forms.ClearableFileInput(
+            attrs={"class": "form-control", "accept": "application/pdf,.pdf"}
+        ),
+    )
+    evidence_url = forms.URLField(
+        label="URL da ata ou evidência",
+        required=False,
+        widget=forms.URLInput(attrs={"class": "form-control"}),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        if bool(cleaned.get("evidence")) == bool(cleaned.get("evidence_url")):
+            raise forms.ValidationError("Informe exatamente uma evidência: PDF ou URL.")
+        return cleaned
+
+
+class PlanningSignedArtifactForm(forms.Form):
+    kind = forms.ChoiceField(
+        label="Tipo",
+        choices=[
+            (PlanningArtifactKind.SIGNED_INTERNAL, "PDF interno assinado"),
+            (PlanningArtifactKind.SIGNED_PUBLIC, "PDF público assinado"),
+        ],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    file = forms.FileField(
+        label="Arquivo PDF assinado",
+        widget=forms.ClearableFileInput(
+            attrs={"class": "form-control", "accept": "application/pdf,.pdf"}
+        ),
+    )
+
+
+class PlanningLegacyPlanForm(forms.Form):
+    recorder = forms.ModelChoiceField(
+        label="Responsável por registrar a deliberação",
+        queryset=get_user_model().objects.none(),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    start_date = forms.DateField(
+        label="Início da vigência",
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+    )
+    end_date = forms.DateField(
+        label="Fim da vigência",
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+    )
+    next_review = forms.DateField(
+        label="Data de revisão informada",
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+    )
+    presentation = forms.CharField(
+        label="Apresentação",
+        widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
+    )
+    introduction = forms.CharField(
+        label="Introdução",
+        widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
+    )
+    strategic_plan_revision = forms.ModelChoiceField(
+        label="Revisão aprovada do PETI",
+        queryset=ICTPlanRevision.objects.none(),
+        required=False,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    reference = forms.CharField(
+        label="Referência da decisão",
+        max_length=100,
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    decided_on = forms.DateField(
+        label="Data da decisão",
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+    )
+    opinion = forms.CharField(
+        label="Parecer",
+        widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
+    )
+    decision_evidence = forms.FileField(
+        label="Ata ou evidência da decisão em PDF",
+        required=False,
+        widget=forms.ClearableFileInput(
+            attrs={"class": "form-control", "accept": "application/pdf,.pdf"}
+        ),
+    )
+    decision_evidence_url = forms.URLField(
+        label="URL da ata ou evidência da decisão",
+        required=False,
+        widget=forms.URLInput(attrs={"class": "form-control"}),
+    )
+    signed_pdf = forms.FileField(
+        label="Plano aprovado em PDF",
+        widget=forms.ClearableFileInput(
+            attrs={"class": "form-control", "accept": "application/pdf,.pdf"}
+        ),
+    )
+    public = forms.BooleanField(
+        label="O PDF pode ser publicado",
+        required=False,
+        initial=True,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+
+    def __init__(self, *args, recorder_queryset=None, strategic_queryset=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["recorder"].queryset = recorder_queryset or get_user_model().objects.none()
+        self.fields["strategic_plan_revision"].queryset = (
+            strategic_queryset or ICTPlanRevision.objects.none()
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        if bool(cleaned.get("decision_evidence")) == bool(
+            cleaned.get("decision_evidence_url")
+        ):
+            raise forms.ValidationError(
+                "Informe exatamente uma evidência da decisão: PDF ou URL."
+            )
+        return cleaned
+
+
+class PlanningObjectiveUpdateForm(StyledModelForm):
+    field_descriptions = {
+        "objective_version": "Selecione o objetivo aplicável ao período de acompanhamento.",
+    }
+
+    class Meta:
+        model = PlanningObjectiveUpdate
+        fields = [
+            "objective_version",
+            "status",
+            "progress_percent",
+            "narrative",
+            "evidence_url",
+        ]
+        widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
+
+
+class PlanningActionUpdateForm(StyledModelForm):
+    class Meta:
+        model = PlanningActionUpdate
+        fields = ["action", "status", "progress_percent", "narrative", "evidence_url"]
+        widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
+
+
+class PlanningIndicatorUpdateForm(StyledModelForm):
+    class Meta:
+        model = PlanningIndicatorUpdate
+        fields = ["indicator", "actual_value", "narrative", "evidence_url"]
+        widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
+
+
+class PlanningBudgetExecutionForm(StyledModelForm):
+    class Meta:
+        model = PlanningBudgetExecution
+        fields = [
+            "budget_item",
+            "committed_amount",
+            "executed_amount",
+            "narrative",
+            "evidence_url",
+        ]
+        widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
+
+
+class PlanningRiskUpdateForm(StyledModelForm):
+    class Meta:
+        model = PlanningRiskUpdate
+        fields = ["risk", "status", "probability", "impact", "narrative", "evidence_url"]
+        widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}

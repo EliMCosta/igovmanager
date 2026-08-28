@@ -1,0 +1,28 @@
+<div class="panel table-responsive">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>{{ origin_heading }}</th>
+        <th>Achado</th>
+        <th>Responsável</th>
+        {% if show_response_due %}<th>Prazo da resposta</th>{% endif %}
+        <th>Prazo das providências</th>
+        <th>Situação</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in findings %}
+        <tr>
+          <td>{{ item.source_label }}</td>
+          <td><a href="{% url 'compliance:finding-detail' item.pk %}">{{ item.title }}</a><br><small>{{ item.get_severity_display }}</small></td>
+          <td>{{ item.owner|default:"Não atribuído" }}</td>
+          {% if show_response_due %}<td>{{ item.response_due_date|date:"d/m/Y" }}{% if item.response_overdue %} <span class="badge text-bg-danger">atrasada</span>{% endif %}</td>{% endif %}
+          <td>{{ item.remediation_due_date|date:"d/m/Y"|default:"—" }}{% if item.overdue %} <span class="badge text-bg-danger">atrasadas</span>{% endif %}</td>
+          <td>{{ item.get_status_display }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="{% if show_response_due %}6{% else %}5{% endif %}">{{ empty_message }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

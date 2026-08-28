@@ -1,6 +1,6 @@
 # GovTIC
 
-Plataforma aberta de governança de TIC para organizações públicas, construída em Django. O sistema reúne gestão de processos e serviços de TI, contratos, fornecedores, objetivos, riscos, indicadores, continuidade, mudanças, topologia, publicação de informações e integração com o GLPI.
+Plataforma aberta de governança de TIC para organizações públicas, construída em Django. O sistema reúne gestão de processos e serviços de TI, contratos, fornecedores, documentos direcionadores, planejamento PETI/PDTI, objetivos institucionais e de TIC, riscos, indicadores, continuidade, mudanças, topologia, publicação de informações e integração com o GLPI.
 
 O projeto é distribuído sob a licença [AGPL-3.0](LICENSE).
 
@@ -11,7 +11,9 @@ O projeto é distribuído sob a licença [AGPL-3.0](LICENSE).
 - catálogo hierárquico de processos de TI e catálogo de serviços;
 - relações canônicas entre processos, serviços, componentes e contratos na topologia;
 - RBAC global ou por unidade organizacional;
-- objetivos, decisões, riscos, indicadores e medições;
+- documentos direcionadores versionados, incluindo planos institucionais e seus OEIs;
+- planejamento PETI/PDTI com cascata OEI → OETIC → meta → ação → necessidade;
+- OETICs, decisões, riscos, indicadores e medições;
 - avaliação de mudanças com snapshot de impacto e conflitos de janela;
 - planos e exercícios de continuidade baseados em RTO/RPO;
 - gestão contratual, financeira e de fornecedores;
@@ -171,14 +173,19 @@ export LOCAL_ADMIN_PASSWORD='uma-nova-senha-com-14-ou-mais-caracteres'
 
 O arquivo `compose.acceptance.yml` é independente da pilha de produção. Ele inicia PostgreSQL 15, OpenLDAP, MariaDB 10.11, GLPI 10.0.26, Mailpit 1.31.0, inicializador, aplicação, worker, Nginx e, sob o perfil `test`, Playwright 1.62.1. Todos os serviços publicados escutam apenas em `127.0.0.1`.
 
-Obtenha externamente o CSV oficial completo do SCF 2026.2 e informe seu caminho absoluto. A carga confere versão, hash e totais estruturais antes de persistir qualquer catálogo:
+O comando abaixo é autocontido. Por padrão, monta `fixtures/scf.csv`, confere versão, hash e totais estruturais, valida a configuração Django e a cobertura das migrações, aplica todas as migrações pendentes, provisiona LDAP/GLPI e carrega o cenário sintético antes de liberar a aplicação:
 
 ```bash
-export SCF_CSV_PATH="$(realpath secure-controls-framework-scf-2026-2.csv)"
-export LOAD_SYNTHETIC_DATA=true
 podman compose -f compose.acceptance.yml up -d --build
 podman compose -f compose.acceptance.yml ps
 podman compose -f compose.acceptance.yml logs init glpi-bootstrap
+```
+
+Para validar outra cópia da mesma distribuição oficial, substitua apenas a origem montada:
+
+```bash
+ACCEPTANCE_SCF_SOURCE="$(realpath secure-controls-framework-scf-2026-2.csv)" \
+  podman compose -f compose.acceptance.yml up -d --build
 ```
 
 O inicializador só termina depois das migrações, do LDAP, do provisionamento da API GLPI e da carga sintética. Uma base marcada com a mesma versão é verificada e reutilizada. Base parcial, marcador obsoleto, mapa LDAP inválido, token GLPI recusado, flag malformada ou SCF diferente da distribuição esperada interrompem a inicialização com instruções de correção.
@@ -196,7 +203,7 @@ Endereços padrão:
 - Mailpit: <http://127.0.0.1:8025/>;
 - LDAP: `ldap://127.0.0.1:10389`.
 
-As portas podem ser alteradas com `ACCEPTANCE_HTTP_PORT`, `ACCEPTANCE_GLPI_PORT`, `ACCEPTANCE_MAILPIT_PORT` e `ACCEPTANCE_LDAP_PORT`. O runner aceita `ACCEPTANCE_BASE_URL` quando precisar testar outro endereço. `LDAP_GROUP_ROLE_MAP_FILE` aponta, dentro do contêiner, para o JSON de papéis; por padrão usa o arquivo versionado `deploy/ldap-demo/role-map.json` sem duplicá-lo no Compose.
+As portas podem ser alteradas com `ACCEPTANCE_HTTP_PORT`, `ACCEPTANCE_GLPI_PORT`, `ACCEPTANCE_MAILPIT_PORT` e `ACCEPTANCE_LDAP_PORT`. `ACCEPTANCE_SCF_SOURCE` substitui o CSV empacotado quando necessário. O runner aceita `ACCEPTANCE_BASE_URL` quando precisar testar outro endereço. `LDAP_GROUP_ROLE_MAP_FILE` aponta, dentro do contêiner, para o JSON de papéis; por padrão usa o arquivo versionado `deploy/ldap-demo/role-map.json` sem duplicá-lo no Compose.
 
 ### Credenciais exclusivamente locais
 

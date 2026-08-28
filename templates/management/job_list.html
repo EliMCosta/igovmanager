@@ -5,7 +5,7 @@
 <div class="content-heading"><div><span class="eyebrow text-primary">Operação</span><h1>Fila de processamento</h1><p>Acompanhe trabalhos pendentes, em execução, concluídos e com erro.</p></div></div>
 <form class="search-bar mb-4" method="get">
   <div class="search-input-wrap"><label class="visually-hidden" for="job-query">Pesquisar</label><input class="form-control" id="job-query" name="q" value="{{ query }}" placeholder="Tipo ou chave do trabalho"></div>
-  <label class="visually-hidden" for="job-status">Situação</label><select class="form-select" id="job-status" name="status"><option value="">Todas as situações</option>{% for value, label in status_choices %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <label class="visually-hidden" for="job-status">Situação</label><select class="form-select" id="job-status" name="status" data-auto-submit><option value="">Todas as situações</option>{% for value, label in status_choices %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
   <button class="btn btn-outline-primary">Filtrar</button>
 </form>
 <div class="panel table-responsive operational-table"><table class="table align-middle"><thead><tr><th>Tipo</th><th>Situação</th><th>Tentativas</th><th>Agendamento</th><th>Conclusão</th><th>Erro</th></tr></thead><tbody>

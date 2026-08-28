@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page { size: A4; margin: 18mm 15mm 17mm; @bottom-right { content: "Página " counter(page); } }
+    body { color: #172526; font: 10pt/1.45 sans-serif; }
+    h1 { color: #185d55; font-size: 24pt; margin: 40mm 0 6mm; }
+    h2 { border-bottom: 2px solid #185d55; color: #185d55; font-size: 16pt; margin-top: 12mm; }
+    h3 { color: #244b47; font-size: 12pt; margin: 7mm 0 2mm; }
+    table { border-collapse: collapse; margin: 3mm 0 7mm; width: 100%; }
+    th, td { border: 1px solid #cad8d5; padding: 2.5mm; text-align: left; vertical-align: top; }
+    th { background: #eaf2f0; color: #244b47; }
+    .meta { color: #506865; }
+    .omitted { border-left: 3px solid #c58a22; color: #72551d; padding: 2mm 3mm; }
+    .break { break-before: page; }
+    footer { color: #506865; font-size: 8pt; margin-top: 15mm; }
+  </style>
+</head>
+<body>
+  <h1>{{ snapshot.plan.title }}</h1>
+  <p class="meta">{{ snapshot.plan.code }} · revisão {{ snapshot.plan.revision }} ·
+    {{ snapshot.plan.start_date }} a {{ snapshot.plan.end_date }}</p>
+  <p class="meta">{% if public_version %}Versão pública{% else %}Versão interna completa{% endif %} ·
+    aprovada por {{ approved_by }} em {{ approved_at|date:"d/m/Y H:i" }}</p>
+
+  <h2>Apresentação</h2>
+  {% if snapshot.plan.content_omitted %}<p class="omitted">Conteúdo omitido nesta versão por classificação de acesso.</p>{% else %}
+    <p>{{ snapshot.plan.presentation|linebreaksbr }}</p>
+    <h3>Introdução</h3><p>{{ snapshot.plan.introduction|linebreaksbr }}</p>
+    {% if snapshot.plan.terms_and_abbreviations %}<h3>Termos e abreviações</h3><p>{{ snapshot.plan.terms_and_abbreviations|linebreaksbr }}</p>{% endif %}
+  {% endif %}
+
+  <h2 class="break">Preparação</h2>
+  {% if snapshot.foundation.preparation.content_omitted %}<p class="omitted">Conteúdo narrativo omitido nesta versão.</p>{% else %}
+    <h3>Metodologia</h3><p>{{ snapshot.foundation.preparation.methodology|linebreaksbr }}</p>
+    <h3>Estratégias institucionais</h3><p>{{ snapshot.foundation.preparation.organizational_strategies|linebreaksbr }}</p>
+    <h3>Plano de trabalho</h3><p>{{ snapshot.foundation.preparation.work_plan|linebreaksbr }}</p>
+  {% endif %}
+  <h3>Equipe de elaboração</h3>
+  {% if snapshot.foundation.preparation.team_omitted %}<p class="omitted">Uma ou mais participações foram omitidas por classificação de acesso.</p>{% endif %}
+  <table><thead><tr><th>Integrante</th><th>Papel</th><th>Unidade</th></tr></thead><tbody>
+    {% for item in snapshot.foundation.preparation.team %}<tr><td>{{ item.name }}</td><td>{{ item.role }}</td><td>{{ item.unit|default:"—" }}</td></tr>{% empty %}<tr><td colspan="3" class="omitted">Nenhum integrante público nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>Documentos direcionadores e Objetivos Estratégicos Institucionais (OEIs)</h3>
+  {% for document in snapshot.foundation.preparation.guiding_documents %}
+    {% if document.redacted %}<p class="omitted">{{ document.marker }}</p>{% else %}
+      <p><strong>{{ document.code }} — {{ document.title }}</strong><br>Revisão {{ document.revision }} · referência {{ document.reference }} · vigência {{ document.effective_from }} a {{ document.effective_to|default:"indeterminada" }}</p>
+      <table><thead><tr><th>OEI</th><th>Descrição</th><th>Resultado esperado</th></tr></thead><tbody>
+        {% for objective in document.institutional_objectives %}{% if objective.redacted %}<tr><td colspan="3" class="omitted">{{ objective.marker }}</td></tr>{% else %}<tr><td>{{ objective.code }} — {{ objective.title }}</td><td>{{ objective.description }}</td><td>{{ objective.expected_outcome }}</td></tr>{% endif %}{% empty %}<tr><td colspan="3" class="omitted">Nenhum OEI disponível nesta versão.</td></tr>{% endfor %}
+      </tbody></table>
+    {% endif %}
+  {% empty %}<p class="omitted">Nenhum documento direcionador institucional consta desta base.</p>{% endfor %}
+  <h3>Referências e princípios</h3>
+  {% for item in snapshot.foundation.preparation.references %}<p><strong>{{ item.code }} — {{ item.title }}</strong><br>{{ item.description }}{% if item.url %}<br>{{ item.url }}{% endif %}</p>{% endfor %}
+  {% for item in snapshot.foundation.preparation.principles %}<p><strong>{{ item.code }} — {{ item.title }}</strong><br>{{ item.description }}</p>{% endfor %}
+  {% for section in snapshot.foundation.preparation.sections %}<h3>{{ section.title }}</h3><p>{{ section.body|linebreaksbr }}</p>{% endfor %}
+
+  <h2>Diagnóstico e inventário</h2>
+  {% if snapshot.foundation.diagnosis.content_omitted %}<p class="omitted">Conteúdo narrativo omitido nesta versão.</p>{% else %}
+    <h3>Resultados do plano anterior</h3><p>{{ snapshot.foundation.diagnosis.previous_plan_results|linebreaksbr }}</p>
+    <h3>Organização e capacidade de TIC</h3><p>{{ snapshot.foundation.diagnosis.ict_organization|linebreaksbr }}</p><p>{{ snapshot.foundation.diagnosis.execution_capacity|linebreaksbr }}</p>
+  {% endif %}
+  <h3>Análise SWOT</h3>
+  {% for item in snapshot.foundation.diagnosis.swot %}<p><strong>{{ item.kind }}</strong> — {{ item.description }}</p>{% empty %}<p class="omitted">Nenhum item público nesta seção.</p>{% endfor %}
+  <h3>Critérios de priorização</h3>
+  {% if snapshot.foundation.diagnosis.criteria_omitted %}<p class="omitted">Um ou mais critérios foram omitidos por classificação de acesso.</p>{% endif %}
+  <table><thead><tr><th>Código</th><th>Critério</th><th>Peso</th></tr></thead><tbody>
+    {% for item in snapshot.foundation.diagnosis.criteria %}<tr><td>{{ item.code }}</td><td>{{ item.name }}<br>{{ item.description }}</td><td>{{ item.weight }}%</td></tr>{% empty %}<tr><td colspan="3" class="omitted">Nenhum critério público nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>Necessidades priorizadas</h3>
+  <table><thead><tr><th>Ordem</th><th>Código</th><th>Unidade</th><th>Necessidade</th><th>OEIs relacionados</th><th>Pontuação</th></tr></thead><tbody>
+    {% for item in snapshot.foundation.diagnosis.needs %}<tr><td>{{ item.rank }}</td><td>{{ item.code }}</td><td>{{ item.unit }}</td><td>{{ item.title }}</td><td>{% for alignment in item.institutional_alignments %}{% if alignment.redacted %}<span class="omitted">{{ alignment.marker }}</span>{% else %}<strong>{{ alignment.institutional_objective }}</strong> — {{ alignment.rationale }}{% if not forloop.last %}<br>{% endif %}{% endif %}{% endfor %}</td><td>{{ item.score }}</td></tr>{% empty %}<tr><td colspan="6" class="omitted">Nenhum item público nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+
+  {% if snapshot.themes or snapshot.objectives %}
+  <h2 class="break">Objetivos Estratégicos de TIC (OETICs)</h2>
+  {% for theme in snapshot.themes %}<h3>{{ theme.code }} — {{ theme.title }}</h3><p>{{ theme.description|linebreaksbr }}</p>{% endfor %}
+  <table><thead><tr><th>OETIC</th><th>Descrição e resultado mensurável</th><th>Responsável</th></tr></thead><tbody>
+    {% for item in snapshot.objectives %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.description }}<br><strong>Resultado:</strong> {{ item.target_description }}</td><td>{{ item.owner }}</td></tr>{% empty %}<tr><td colspan="3" class="omitted">Nenhum OETIC público nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>Matriz de alinhamento OEI → OETIC</h3>
+  <table><thead><tr><th>OETIC</th><th>Documento-fonte</th><th>OEI</th><th>Contribuição</th></tr></thead><tbody>
+    {% for item in snapshot.alignment_matrix %}{% if item.redacted %}<tr><td colspan="4" class="omitted">{{ item.marker }}</td></tr>{% else %}<tr><td>{{ item.ict_objective }} — {{ item.ict_objective_title }}</td><td>{{ item.document }} · revisão {{ item.document_revision }}</td><td>{{ item.institutional_objective }} — {{ item.institutional_objective_title }}</td><td>{{ item.contribution }}</td></tr>{% endif %}{% empty %}<tr><td colspan="4" class="omitted">Nenhum alinhamento público nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>Indicadores</h3>
+  <table><thead><tr><th>Indicador</th><th>Objetivo</th><th>Meta</th><th>Data</th></tr></thead><tbody>
+    {% for item in snapshot.indicators %}<tr><td>{{ item.code }} — {{ item.name }}</td><td>{{ item.objective }}</td><td>{{ item.target }} {{ item.unit }}</td><td>{{ item.target_date }}</td></tr>{% empty %}<tr><td colspan="4" class="omitted">Nenhum indicador público nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+  {% endif %}
+
+  {% if snapshot.goals or snapshot.actions %}
+  <h2 class="break">Metas e ações</h2>
+  <table><thead><tr><th>Meta</th><th>Objetivo Estratégico de TIC</th><th>Resultado</th><th>Prazo</th></tr></thead><tbody>
+    {% for item in snapshot.goals %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.strategic_objective }}</td><td>{{ item.target_description }}</td><td>{{ item.target_date }}</td></tr>{% endfor %}
+  </tbody></table>
+  <table><thead><tr><th>Ação</th><th>Meta</th><th>Responsável</th><th>Período</th><th>Custo estimado</th></tr></thead><tbody>
+    {% for item in snapshot.actions %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.goal }}</td><td>{{ item.owner }}</td><td>{{ item.planned_start }} a {{ item.planned_end }}</td><td>{{ item.estimated_cost }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">Nenhuma ação pública nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>Marcos</h3>
+  <table><thead><tr><th>Ação</th><th>Marco</th><th>Prazo</th><th>Aceite</th></tr></thead><tbody>
+    {% for item in snapshot.milestones %}<tr><td>{{ item.action }}</td><td>{{ item.title }}</td><td>{{ item.due_date }}</td><td>{{ item.acceptance_criteria }}</td></tr>{% empty %}<tr><td colspan="4" class="omitted">Nenhum marco público nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+  {% endif %}
+
+  <h2>Recursos, orçamento e riscos</h2>
+  <h3>Orçamento anual</h3>
+  <table><thead><tr><th>Ano</th><th>Categoria</th><th>Ação</th><th>Fonte</th><th>Valor</th></tr></thead><tbody>
+    {% for item in snapshot.budget %}<tr><td>{{ item.fiscal_year }}</td><td>{{ item.category }}</td><td>{{ item.action }}</td><td>{{ item.funding_source }}</td><td>{{ item.planned_amount }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">Nenhum item público nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>Plano de pessoal</h3>
+  <table><thead><tr><th>Ação</th><th>Lacuna</th><th>Resposta</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>
+    {% for item in snapshot.personnel %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.competency_gap }}</td><td>{{ item.response }}</td><td>{{ item.owner }}</td><td>{{ item.due_date }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">Nenhuma ação de pessoal pública nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>Fatores críticos de sucesso</h3>
+  {% for item in snapshot.critical_success_factors %}<p><strong>{{ item.title }}</strong> — {{ item.description }}</p>{% empty %}<p class="omitted">Nenhum fator crítico público nesta seção.</p>{% endfor %}
+  <h3>Riscos</h3>
+  <table><thead><tr><th>Risco</th><th>Probabilidade</th><th>Impacto</th><th>Resposta</th><th>Tratamento</th></tr></thead><tbody>
+    {% for item in snapshot.risks %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.probability }}</td><td>{{ item.impact }}</td><td>{{ item.response }}</td><td>{{ item.treatment }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">Nenhum risco público nesta seção.</td></tr>{% endfor %}
+  </tbody></table>
+
+  {% for section in snapshot.sections %}<h2>{{ section.title }}</h2><p>{{ section.body|linebreaksbr }}</p>{% endfor %}
+  <footer>Checksum semântico: {{ content_hash }}</footer>
+</body>
+</html>

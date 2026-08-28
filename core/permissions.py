@@ -9,14 +9,36 @@ from .models import AUDITOR_INCOMPATIBLE_CAPABILITIES, CapabilityCode, Role, Rol
 
 GOVERNANCE_READ_CAPABILITIES = (
     CapabilityCode.GOVERNANCE_MANAGE,
-    CapabilityCode.NORMATIVES_MANAGE,
-    CapabilityCode.NORMATIVES_REVIEW,
+    CapabilityCode.PLANNING_MANAGE,
+    CapabilityCode.PLANNING_CONTRIBUTE,
+    CapabilityCode.PLANNING_APPROVE,
+    CapabilityCode.PLANNING_MONITOR,
+    CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+    CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
     CapabilityCode.COMPLIANCE_VIEW,
     CapabilityCode.AUDIT_VIEW,
     CapabilityCode.PAGES_MANAGE,
     CapabilityCode.PUBLICATIONS_PREPARE,
     CapabilityCode.PUBLICATIONS_REVIEW,
 )
+
+MANAGEMENT_UNIT_SCOPE_ATTR = "_management_unit_scope_id"
+
+
+def active_unit_scope_id(user: AbstractBaseUser) -> str:
+    """Return the unit selected for the current management request, if any."""
+    return str(getattr(user, MANAGEMENT_UNIT_SCOPE_ATTR, "") or "")
+
+
+def apply_active_unit_scope(
+    queryset: QuerySet,
+    user: AbstractBaseUser,
+    field: str = "unit_id",
+) -> QuerySet:
+    unit_id = active_unit_scope_id(user)
+    if not unit_id:
+        return queryset
+    return queryset.filter(**{field: unit_id})
 
 
 def is_independent_auditor(user: AbstractBaseUser) -> bool:
@@ -164,6 +186,8 @@ def scope_queryset(
 ) -> QuerySet:
     role_values = list(roles) if roles is not None else None
     if globally_scoped(user, role_values, capability=capability):
-        return queryset
-    unit_ids = permitted_unit_ids(user, role_values, capability=capability)
-    return queryset.filter(**{f"{field}__in": unit_ids})
+        authorized = queryset
+    else:
+        unit_ids = permitted_unit_ids(user, role_values, capability=capability)
+        authorized = queryset.filter(**{f"{field}__in": unit_ids})
+    return apply_active_unit_scope(authorized, user, field)

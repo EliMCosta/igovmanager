@@ -22,7 +22,9 @@ from compliance.models import (
 )
 from core.models import Notification, Role, RoleAssignment
 from governance.models import (
-    GovernanceObjective,
+    ICTObjectiveDefinitionOrigin,
+    ICTStrategicObjective,
+    ICTStrategicObjectiveVersion,
     IndicatorDirection,
     IndicatorMeasurement,
     IndicatorPeriodicity,
@@ -38,19 +40,34 @@ from governance.models import (
 from governance.services.oversight import return_measurement, submit_measurement
 
 
+def _select_unit(client, unit, *, next_url=None):
+    return client.post(
+        reverse("management:unit-scope-select"),
+        {
+            "unit": str(unit.pk),
+            "next": next_url or reverse("management:task-list"),
+        },
+    )
+
+
 def _objective(*, code, unit, owner, due_date, status=ObjectiveStatus.AT_RISK):
-    return GovernanceObjective.objects.create(
+    objective = ICTStrategicObjective.objects.create(
         code=code,
+        unit=unit,
+        status=status,
+        progress_percent=100 if status == ObjectiveStatus.ACHIEVED else 25,
+    )
+    ICTStrategicObjectiveVersion.objects.create(
+        objective=objective,
+        origin=ICTObjectiveDefinitionOrigin.LEGACY,
         title=f"Objetivo {code}",
         description="Objetivo usado para validar minhas pendências.",
-        unit=unit,
-        owner=owner,
+        target_description="Concluir o objetivo.",
         start_date=due_date - timedelta(days=30),
         target_date=due_date,
-        status=status,
-        target_description="Concluir o objetivo.",
-        progress_percent=25,
+        owner=owner,
     )
+    return objective
 
 
 @pytest.mark.django_db
@@ -70,8 +87,9 @@ def test_task_list_requires_authentication_and_marks_dedicated_menu_active(
     assert '<a class="active" aria-current="page" href="/gestao/pendencias/">' in body
     assert "Minhas pendências" in body
 
-    dashboard = client.get(reverse("management:dashboard"), {"unit": unit.pk})
-    assert f'/gestao/pendencias/?unit={unit.pk}' in dashboard.content.decode()
+    _select_unit(client, unit)
+    dashboard = client.get(reverse("management:dashboard"))
+    assert 'href="/gestao/pendencias/"' in dashboard.content.decode()
 
 
 @pytest.mark.django_db
@@ -124,18 +142,28 @@ def test_task_list_limits_assignments_and_filters_by_domain_and_authorized_unit(
         f"{mine.code} · {mine.title}",
         f"{process.code} · {process.name}",
     ]
+    assert {
+        item["key"]: item["count"] for item in response.context["filters"]["domains"]
+    } == {"estrategia": 1, "processos": 1}
+    assert {item["action_label"] for item in response.context["page"]} == {
+        "Executar/corrigir"
+    }
 
     process_response = client.get(reverse("management:task-list"), {"domain": "processos"})
     assert [item["domain"] for item in process_response.context["page"]] == ["Processos"]
+    assert next(
+        item for item in process_response.context["task_groups"] if item["key"] == "execute"
+    )["count"] == 1
 
-    unit_response = client.get(reverse("management:task-list"), {"unit": unit.pk})
+    _select_unit(client, unit)
+    unit_response = client.get(reverse("management:task-list"))
     assert [item["domain"] for item in unit_response.context["page"]] == ["Estratégia"]
 
     assert (
         client.get(reverse("management:task-list"), {"domain": "desconhecido"}).status_code
         == 404
     )
-    assert client.get(reverse("management:task-list"), {"unit": forbidden_unit.pk}).status_code == 404
+    assert _select_unit(client, forbidden_unit).status_code == 404
 
 
 @pytest.mark.django_db
@@ -150,7 +178,8 @@ def test_task_list_orders_and_paginates_all_personal_items(client, unit, user_fa
             due_date=today + timedelta(days=index + 1),
         )
     client.force_login(owner)
-    filters = {"domain": "estrategia", "unit": str(unit.pk)}
+    _select_unit(client, unit)
+    filters = {"domain": "estrategia"}
 
     first_page = client.get(reverse("management:task-list"), filters)
 
@@ -159,7 +188,7 @@ def test_task_list_orders_and_paginates_all_personal_items(client, unit, user_fa
     assert first_page.context["page"][0]["title"].startswith("TASK-00")
     body = first_page.content.decode()
     assert "domain=estrategia" in body
-    assert f"unit={unit.pk}" in body
+    assert f"unit={unit.pk}" not in body
     assert "page=2" in body
 
     second_page = client.get(reverse("management:task-list"), {**filters, "page": 2})

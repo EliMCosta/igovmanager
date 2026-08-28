@@ -14,6 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from .audit import audit_actor_id, audit_request_id, audit_source
 from .mfa import MFA_ENROLLMENT_NEXT_SESSION_KEY, is_totp_verified, requires_totp
 from .models import TotpCredential, TotpEnrollmentAuthorization
+from .unit_scope import bind_management_unit_scope
 
 
 class RequestContextMiddleware:
@@ -26,6 +27,7 @@ class RequestContextMiddleware:
         except (ValueError, TypeError):
             request_id = uuid.uuid4()
         request.request_id = request_id
+        bind_management_unit_scope(request)
         actor_token = audit_actor_id.set(request.user.pk if request.user.is_authenticated else None)
         request_token = audit_request_id.set(request_id)
         source_token = audit_source.set("API" if request.path.startswith("/api/") else "WEB")

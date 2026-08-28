@@ -26,14 +26,50 @@ from governance.models import (
     FinancialEntry,
     GovernanceBody,
     GovernanceDecision,
-    GovernanceObjective,
     GovernanceRisk,
+    GuidingDocument,
+    GuidingDocumentKind,
+    GuidingDocumentRevision,
+    ICTObjectiveAlignment,
+    ICTObjectiveDefinitionOrigin,
+    ICTPlan,
+    ICTPlanRevision,
+    ICTStrategicObjective,
+    ICTStrategicObjectiveVersion,
     ImportBatch,
     IndicatorMeasurement,
+    InstitutionalObjective,
+    InstitutionalObjectiveVersion,
     ITProcess,
-    NormativeInstrument,
-    NormativeRevision,
     PerformanceIndicator,
+    PlanningAction,
+    PlanningActionUpdate,
+    PlanningBudgetExecution,
+    PlanningBudgetItem,
+    PlanningCriticalSuccessFactor,
+    PlanningCycle,
+    PlanningFoundationRevision,
+    PlanningFoundationSection,
+    PlanningGoal,
+    PlanningGuidingDocument,
+    PlanningIndicator,
+    PlanningIndicatorUpdate,
+    PlanningMilestone,
+    PlanningMonitoringPeriod,
+    PlanningNeed,
+    PlanningNeedAlignment,
+    PlanningNeedCampaign,
+    PlanningObjectiveUpdate,
+    PlanningPersonnelAction,
+    PlanningPlanSection,
+    PlanningPrinciple,
+    PlanningPriorityCriterion,
+    PlanningReferenceDocument,
+    PlanningRisk,
+    PlanningRiskUpdate,
+    PlanningStrategicTheme,
+    PlanningSWOTItem,
+    PlanningTeamMember,
     Publication,
     PublishedSnapshot,
     ReferenceValue,
@@ -43,6 +79,8 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
+from governance.services.objectives import resolve_objective_definition
+from governance.services.planning import can_view_cycle
 from governance.services.topology import process_services, set_process_services
 
 
@@ -60,6 +98,475 @@ class ValidatedModelSerializer(serializers.ModelSerializer):
                 exc.message_dict if hasattr(exc, "message_dict") else exc.messages
             ) from exc
         return attrs
+
+
+class ImmutableParentSerializerMixin:
+    immutable_parent_fields: tuple[str, ...] = ()
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if self.instance is None:
+            return attrs
+
+        errors = {}
+        for field_name in self.immutable_parent_fields:
+            if field_name not in attrs:
+                continue
+            current_id = getattr(self.instance, f"{field_name}_id")
+            value = attrs[field_name]
+            value_id = value.pk if value is not None else None
+            if current_id != value_id:
+                errors[field_name] = "Este vínculo não pode ser alterado."
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+
+class PlanningCycleSerializer(serializers.ModelSerializer):
+    mode_label = serializers.CharField(source="get_mode_display", read_only=True)
+    scope_label = serializers.CharField(source="get_scope_display", read_only=True)
+
+    class Meta:
+        model = PlanningCycle
+        fields = "__all__"
+        read_only_fields = [
+            "id",
+            "slug",
+            "created_by",
+            "current_foundation",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class PlanningTeamMemberSerializer(
+    ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
+    immutable_parent_fields = ("cycle",)
+
+    class Meta:
+        model = PlanningTeamMember
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class PlanningFoundationRevisionSerializer(
+    ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
+    immutable_parent_fields = ("cycle",)
+
+    state_label = serializers.CharField(source="get_state_display", read_only=True)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if request and not can_view_cycle(request.user, instance.cycle, restricted=True):
+            if instance.preparation_visibility == "RESTRICTED":
+                data["methodology"] = ""
+                data["organizational_strategies"] = ""
+                data["work_plan"] = ""
+            if instance.diagnosis_visibility == "RESTRICTED":
+                data["previous_plan_results"] = ""
+                data["ict_organization"] = ""
+                data["execution_capacity"] = ""
+        return data
+
+    class Meta:
+        model = PlanningFoundationRevision
+        fields = "__all__"
+        read_only_fields = [
+            "id",
+            "revision",
+            "predecessor",
+            "state",
+            "preparation_hash",
+            "diagnosis_hash",
+            "submitted_by",
+            "submitted_at",
+            "decision_recorder",
+            "created_by",
+            "preparation_carried_from",
+            "inventory_carried_from",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class ICTPlanSerializer(serializers.ModelSerializer):
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+
+    class Meta:
+        model = ICTPlan
+        fields = "__all__"
+        read_only_fields = [field.name for field in ICTPlan._meta.fields]
+
+
+class ICTPlanRevisionSerializer(
+    ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
+    immutable_parent_fields = ("plan",)
+
+    state_label = serializers.CharField(source="get_state_display", read_only=True)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        restricted = bool(
+            request and can_view_cycle(request.user, instance.plan.cycle, restricted=True)
+        )
+        if instance.narrative_visibility == "RESTRICTED" and not restricted:
+            data["presentation"] = ""
+            data["introduction"] = ""
+            data["terms_and_abbreviations"] = ""
+        if instance.snapshot:
+            key = "restricted" if restricted else "internal"
+            data["snapshot"] = instance.snapshot.get(key, {})
+        return data
+
+    class Meta:
+        model = ICTPlanRevision
+        fields = "__all__"
+        read_only_fields = [
+            "id",
+            "revision",
+            "predecessor",
+            "origin",
+            "state",
+            "content_hash",
+            "snapshot_sha256",
+            "snapshot",
+            "submitted_by",
+            "submitted_at",
+            "decision_recorder",
+            "approved_by",
+            "approved_at",
+            "created_by",
+            "approval_carried_from",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class PlanningNeedSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
+    immutable_parent_fields = ("campaign",)
+
+    weighted_score = serializers.DecimalField(max_digits=5, decimal_places=2, read_only=True)
+    state_label = serializers.CharField(source="get_state_display", read_only=True)
+
+    class Meta:
+        model = PlanningNeed
+        fields = "__all__"
+        read_only_fields = [
+            "id",
+            "requester",
+            "state",
+            "merged_into",
+            "decision_reason",
+            "submitted_at",
+            "decided_by",
+            "decided_at",
+            "manual_rank",
+            "rank_override_reason",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
+    immutable_parent_fields = ("plan_revision",)
+
+    class Meta:
+        model = PlanningAction
+        fields = "__all__"
+        read_only_fields = ["id", "predecessor_action", "created_at", "updated_at"]
+
+
+class PlanningMonitoringPeriodSerializer(serializers.ModelSerializer):
+    state_label = serializers.CharField(source="get_state_display", read_only=True)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        restricted = bool(
+            request
+            and can_view_cycle(
+                request.user,
+                instance.plan_revision.plan.cycle,
+                restricted=True,
+            )
+        )
+        if instance.snapshot:
+            key = "restricted" if restricted else "internal"
+            data["snapshot"] = instance.snapshot.get(key, {})
+        return data
+
+    class Meta:
+        model = PlanningMonitoringPeriod
+        fields = "__all__"
+        read_only_fields = [
+            "id",
+            "plan_revision",
+            "period_start",
+            "period_end",
+            "due_date",
+            "state",
+            "snapshot",
+            "content_hash",
+            "submitted_by",
+            "submitted_at",
+            "decision_recorder",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class PlanningActionUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PlanningActionUpdate
+        fields = "__all__"
+        read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
+
+
+class PlanningObjectiveUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PlanningObjectiveUpdate
+        fields = "__all__"
+        read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
+
+
+class PlanningIndicatorUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PlanningIndicatorUpdate
+        fields = "__all__"
+        read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
+
+
+class PlanningBudgetExecutionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PlanningBudgetExecution
+        fields = "__all__"
+        read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
+
+
+class PlanningRiskUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PlanningRiskUpdate
+        fields = "__all__"
+        read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
+
+
+class PlanningNeedCampaignSerializer(
+    ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
+    immutable_parent_fields = ("foundation",)
+
+    class Meta:
+        model = PlanningNeedCampaign
+        fields = "__all__"
+        read_only_fields = [
+            "id",
+            "state",
+            "opened_at",
+            "closed_at",
+            "created_by",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class PlanningContentSerializer(
+    ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
+    immutable_parent_fields = ("foundation", "plan_revision")
+
+    class Meta:
+        fields = "__all__"
+        read_only_fields = ["id", "phase", "created_at", "updated_at"]
+
+
+class PlanningReferenceDocumentSerializer(PlanningContentSerializer):
+    class Meta(PlanningContentSerializer.Meta):
+        model = PlanningReferenceDocument
+
+
+class PlanningGuidingDocumentSerializer(PlanningContentSerializer):
+    class Meta(PlanningContentSerializer.Meta):
+        model = PlanningGuidingDocument
+
+
+class PlanningPrincipleSerializer(PlanningContentSerializer):
+    class Meta(PlanningContentSerializer.Meta):
+        model = PlanningPrinciple
+
+
+class PlanningSWOTItemSerializer(PlanningContentSerializer):
+    class Meta(PlanningContentSerializer.Meta):
+        model = PlanningSWOTItem
+
+
+class PlanningFoundationSectionSerializer(PlanningContentSerializer):
+    class Meta(PlanningContentSerializer.Meta):
+        model = PlanningFoundationSection
+
+
+class PlanningPriorityCriterionSerializer(
+    ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
+    immutable_parent_fields = ("foundation",)
+
+    class Meta:
+        model = PlanningPriorityCriterion
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class PlanningStrategicThemeSerializer(PlanningContentSerializer):
+    class Meta(PlanningContentSerializer.Meta):
+        model = PlanningStrategicTheme
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class ICTStrategicObjectiveVersionSerializer(
+    ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
+    immutable_parent_fields = ("plan_revision", "objective")
+    objective = serializers.PrimaryKeyRelatedField(
+        queryset=ICTStrategicObjective.objects.all(),
+        required=False,
+    )
+    code = serializers.CharField(source="objective.code", read_only=True)
+    new_code = serializers.CharField(max_length=60, write_only=True, required=False)
+    new_unit = serializers.PrimaryKeyRelatedField(
+        queryset=OrganizationUnit.objects.filter(active=True),
+        write_only=True,
+        required=False,
+        allow_null=True,
+    )
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if self.instance is not None:
+            if "new_code" in attrs or "new_unit" in attrs:
+                raise serializers.ValidationError(
+                    "O código e o escopo da identidade são imutáveis."
+                )
+            return attrs
+        objective = attrs.get("objective")
+        code = attrs.pop("new_code", "").strip().upper()
+        unit = attrs.pop("new_unit", None)
+        if bool(objective) == bool(code):
+            raise serializers.ValidationError(
+                "Informe um objetivo existente ou exatamente um novo código."
+            )
+        self.new_objective_values = {"code": code, "unit": unit} if code else None
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        if self.new_objective_values:
+            validated_data["objective"] = ICTStrategicObjective.objects.create(
+                **self.new_objective_values
+            )
+        validated_data["origin"] = ICTObjectiveDefinitionOrigin.PLANNING
+        return super().create(validated_data)
+
+    class Meta:
+        model = ICTStrategicObjectiveVersion
+        fields = [
+            "id",
+            "objective",
+            "code",
+            "new_code",
+            "new_unit",
+            "plan_revision",
+            "theme",
+            "title",
+            "description",
+            "target_description",
+            "start_date",
+            "target_date",
+            "owner",
+            "services",
+            "processes",
+            "visibility",
+            "sort_order",
+            "origin",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "origin", "created_at", "updated_at"]
+        validators = []
+
+
+class ICTObjectiveAlignmentSerializer(
+    ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
+    immutable_parent_fields = ("ict_objective_version",)
+    ict_objective_code = serializers.CharField(
+        source="ict_objective_version.objective.code", read_only=True
+    )
+    institutional_objective_code = serializers.CharField(
+        source="institutional_objective_version.objective.code", read_only=True
+    )
+
+    class Meta:
+        model = ICTObjectiveAlignment
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class PlanningNeedAlignmentSerializer(
+    ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
+    immutable_parent_fields = ("need",)
+    institutional_objective_code = serializers.CharField(
+        source="institutional_objective_version.objective.code", read_only=True
+    )
+
+    class Meta:
+        model = PlanningNeedAlignment
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class PlanningIndicatorSerializer(PlanningStrategicThemeSerializer):
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        model = PlanningIndicator
+
+
+class PlanningGoalSerializer(PlanningStrategicThemeSerializer):
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        model = PlanningGoal
+
+
+class PlanningMilestoneSerializer(PlanningStrategicThemeSerializer):
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        model = PlanningMilestone
+
+
+class PlanningPersonnelActionSerializer(PlanningStrategicThemeSerializer):
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        model = PlanningPersonnelAction
+
+
+class PlanningBudgetItemSerializer(PlanningStrategicThemeSerializer):
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        model = PlanningBudgetItem
+
+
+class PlanningCriticalSuccessFactorSerializer(PlanningStrategicThemeSerializer):
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        model = PlanningCriticalSuccessFactor
+
+
+class PlanningRiskSerializer(PlanningStrategicThemeSerializer):
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        model = PlanningRisk
+
+
+class PlanningPlanSectionSerializer(PlanningStrategicThemeSerializer):
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        model = PlanningPlanSection
 
 
 class ScopedProcessesRepresentationMixin:
@@ -450,13 +957,64 @@ class ReferenceValueSerializer(ValidatedModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class GovernanceObjectiveSerializer(ScopedProcessesRepresentationMixin, ValidatedModelSerializer):
+class ICTStrategicObjectiveSerializer(serializers.ModelSerializer):
     is_overdue = serializers.BooleanField(read_only=True)
+    definition_state = serializers.CharField(read_only=True)
+    definition = serializers.SerializerMethodField()
+    next_definition = serializers.SerializerMethodField()
+
+    def _definition(self, instance, attribute):
+        if not hasattr(instance, "definition_state"):
+            resolve_objective_definition(instance)
+        definition = getattr(instance, attribute, None)
+        if definition is None:
+            return None
+        request = self.context.get("request")
+        processes = definition.processes.all()
+        services = definition.services.all()
+        if request is not None:
+            processes = scope_queryset(processes, request.user)
+            services = scope_queryset(services, request.user)
+        return {
+            "id": str(definition.pk),
+            "origin": definition.origin,
+            "plan_revision": str(definition.plan_revision_id or ""),
+            "title": definition.title,
+            "description": definition.description,
+            "target_description": definition.target_description,
+            "start_date": definition.start_date,
+            "target_date": definition.target_date,
+            "owner": str(definition.owner_id),
+            "services": [str(pk) for pk in services.values_list("pk", flat=True)],
+            "processes": [str(pk) for pk in processes.values_list("pk", flat=True)],
+            "visibility": definition.visibility,
+        }
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_definition(self, instance):
+        return self._definition(instance, "resolved_definition")
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_next_definition(self, instance):
+        return self._definition(instance, "next_definition")
 
     class Meta:
-        model = GovernanceObjective
-        fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at", "is_overdue"]
+        model = ICTStrategicObjective
+        fields = [
+            "id",
+            "code",
+            "unit",
+            "status",
+            "progress_percent",
+            "last_monitoring_period",
+            "definition_state",
+            "definition",
+            "next_definition",
+            "is_overdue",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
 
 
 class GovernanceDecisionSerializer(ValidatedModelSerializer):
@@ -504,7 +1062,7 @@ class GovernanceBodySerializer(ValidatedModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class NormativeInstrumentSerializer(ValidatedModelSerializer):
+class GuidingDocumentSerializer(ValidatedModelSerializer):
     current_title = serializers.CharField(source="current_revision.title", read_only=True)
     current_status = serializers.CharField(source="current_revision.effective_status", read_only=True)
 
@@ -521,16 +1079,16 @@ class NormativeInstrumentSerializer(ValidatedModelSerializer):
             and not owner.is_superuser
             and not owner.__class__.objects.filter(Q(pk=owner.pk) & scope).exists()
         ):
-            raise serializers.ValidationError({"owner": "O responsável deve atuar no escopo do normativo."})
+            raise serializers.ValidationError({"owner": "O responsável deve atuar no escopo do documento."})
         return attrs
 
     class Meta:
-        model = NormativeInstrument
+        model = GuidingDocument
         fields = "__all__"
         read_only_fields = ["id", "slug", "current_revision", "created_at", "updated_at"]
 
 
-class NormativeRevisionSerializer(ValidatedModelSerializer):
+class GuidingDocumentRevisionSerializer(ValidatedModelSerializer):
     effective_status = serializers.CharField(read_only=True)
     review_due = serializers.BooleanField(read_only=True)
     control_codes = serializers.SlugRelatedField(
@@ -538,6 +1096,7 @@ class NormativeRevisionSerializer(ValidatedModelSerializer):
     )
 
     def validate(self, attrs):
+        document = attrs.get("document", getattr(self.instance, "document", None))
         release = attrs.get("catalog_release", getattr(self.instance, "catalog_release", None))
         controls = attrs.get("controls")
         if controls is None and self.instance is not None:
@@ -546,10 +1105,19 @@ class NormativeRevisionSerializer(ValidatedModelSerializer):
             raise serializers.ValidationError(
                 {"controls": "Todos os controles devem pertencer ao catálogo selecionado."}
             )
+        if document and document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
+            if release or controls:
+                raise serializers.ValidationError(
+                    "Planos institucionais não utilizam catálogo ou controles SCF."
+                )
+        elif document and not release:
+            raise serializers.ValidationError(
+                {"catalog_release": "Selecione o catálogo SCF aplicável ao documento."}
+            )
         return attrs
 
     class Meta:
-        model = NormativeRevision
+        model = GuidingDocumentRevision
         fields = "__all__"
         read_only_fields = [
             "id",
@@ -578,6 +1146,72 @@ class NormativeRevisionSerializer(ValidatedModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+
+class InstitutionalObjectiveSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = InstitutionalObjective
+        fields = ["id", "document", "code", "created_at", "updated_at"]
+        read_only_fields = fields
+
+
+class InstitutionalObjectiveVersionSerializer(
+    ImmutableParentSerializerMixin, serializers.ModelSerializer
+):
+    immutable_parent_fields = ("document_revision", "objective")
+    objective = serializers.PrimaryKeyRelatedField(
+        queryset=InstitutionalObjective.objects.all(), required=False
+    )
+    code = serializers.CharField(source="objective.code", read_only=True)
+    new_code = serializers.CharField(max_length=60, write_only=True, required=False)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if self.instance is not None:
+            if "new_code" in attrs:
+                raise serializers.ValidationError("O código do OEI é imutável.")
+            return attrs
+        objective = attrs.get("objective")
+        code = attrs.pop("new_code", "").strip().upper()
+        if bool(objective) == bool(code):
+            raise serializers.ValidationError(
+                "Informe um OEI existente ou exatamente um novo código."
+            )
+        revision = attrs.get("document_revision")
+        if objective and revision and objective.document_id != revision.document_id:
+            raise serializers.ValidationError(
+                {"objective": "O OEI deve pertencer ao mesmo plano institucional."}
+            )
+        self.new_code = code
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        if self.new_code:
+            validated_data["objective"] = InstitutionalObjective.objects.create(
+                document=validated_data["document_revision"].document,
+                code=self.new_code,
+            )
+        return super().create(validated_data)
+
+    class Meta:
+        model = InstitutionalObjectiveVersion
+        fields = [
+            "id",
+            "objective",
+            "code",
+            "new_code",
+            "document_revision",
+            "title",
+            "description",
+            "expected_outcome",
+            "sort_order",
+            "visibility",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+        validators = []
 
 
 class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedModelSerializer):

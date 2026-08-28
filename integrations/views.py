@@ -8,37 +8,31 @@ from datetime import UTC, datetime
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_POST
 
 from core.models import BackgroundJob
 from integrations.models import GLPIConnection, WebhookEvent
 
 
 @csrf_exempt
-@require_http_methods(["GET", "POST"])
+@require_POST
 def glpi_webhook(request: HttpRequest, connection_id) -> HttpResponse:
     connection = GLPIConnection.objects.filter(pk=connection_id, enabled=True).first()
     if not connection or not connection.webhook_secret:
         return JsonResponse({"error": "Conexão indisponível."}, status=404)
-    if request.method == "GET":
-        crc_token = request.GET.get("crc_token", "")
-        if not crc_token:
-            return JsonResponse({"error": "Desafio CRC ausente."}, status=400)
-        challenge = hmac.new(
-            connection.webhook_secret.encode(),
-            crc_token.encode(),
-            hashlib.sha256,
-        ).hexdigest()
-        return HttpResponse(challenge, content_type="text/plain")
 
+    # Sem o desafio GET de outras convenções (Slack/Twitter): ele devolvia
+    # HMAC(secret, dados_do_chamador) sem autenticação e virava oráculo de
+    # assinatura para este mesmo POST. O GLPI 11 não o utiliza.
     timestamp = request.headers.get("X-GLPI-Timestamp", "")
-    if timestamp:
-        try:
-            sent_at = datetime.fromtimestamp(int(timestamp), tz=UTC)
-        except (ValueError, OverflowError, OSError):
-            return JsonResponse({"error": "Timestamp inválido."}, status=400)
-        if abs((datetime.now(tz=UTC) - sent_at).total_seconds()) > 300:
-            return JsonResponse({"error": "Webhook expirado."}, status=401)
+    if not timestamp:
+        return JsonResponse({"error": "Timestamp ausente."}, status=400)
+    try:
+        sent_at = datetime.fromtimestamp(int(timestamp), tz=UTC)
+    except (ValueError, OverflowError, OSError):
+        return JsonResponse({"error": "Timestamp inválido."}, status=400)
+    if abs((datetime.now(tz=UTC) - sent_at).total_seconds()) > 300:
+        return JsonResponse({"error": "Webhook expirado."}, status=401)
     signature = request.headers.get("X-GLPI-Signature", "")
     supplied = signature.removeprefix("sha256=")
     signed_content = request.body + timestamp.encode()
@@ -64,6 +58,9 @@ def glpi_webhook(request: HttpRequest, connection_id) -> HttpResponse:
     )
     if len(delivery_id) > 255:
         return JsonResponse({"error": "Identificador de entrega muito longo."}, status=400)
+    # ponytail: delivery_id vem do header/payload, confiável só pós-assinatura;
+    # replay com IDs distintos cabe na janela de 5 min do timestamp e o processamento
+    # refaz o refetch canônico (idempotente). Dedupe por hash do corpo se virar abuso.
     with transaction.atomic():
         event, created = WebhookEvent.objects.get_or_create(
             connection=connection,

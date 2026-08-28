@@ -1076,6 +1076,8 @@ class ExternalAuditReportViewSet(
     @action(detail=True, methods=["get"])
     def download(self, request, pk=None):
         report = self.get_object()
+        if not can_view_program(request.user, report.program):
+            raise PermissionDenied
         AuditEvent.append(
             action="DOWNLOAD",
             object_type="compliance.externalauditreport",

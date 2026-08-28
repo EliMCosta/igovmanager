@@ -1,1 +1,0 @@
-SCF_CSV_PATH não configurado. Este arquivo nunca é importado.

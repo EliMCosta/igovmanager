@@ -3,11 +3,28 @@
 {% block content %}
 <div class="content-heading">
   <div><h1>Achados, respostas e providências</h1><p>Gestão conjunta da 1ª e 2ª linhas para achados internos e de relatórios externos.</p></div>
-  {% include "compliance/_creation_menu.html" with label="Registrar achado externo" prompt="Escolha o relatório de auditoria que originou o achado." options=creation_options only %}
 </div>
-<div class="workflow-hint" role="note">
-  <strong>Duas origens:</strong> achados internos são gerados ao aprovar avaliações parciais ou não conformes; achados externos são registrados a partir de um relatório recebido. As providências são adicionadas dentro de cada achado.
-</div>
-<div class="panel table-responsive"><table class="table"><thead><tr><th>Origem</th><th>Achado</th><th>Responsável</th><th>Prazo da resposta</th><th>Prazo das providências</th><th>Situação</th></tr></thead><tbody>{% for item in findings %}<tr><td>{{ item.source_label }}</td><td><a href="{% url 'compliance:finding-detail' item.pk %}">{{ item.title }}</a><br><small>{{ item.get_severity_display }}</small></td><td>{{ item.owner|default:"Não atribuído" }}</td><td>{% if item.external_report %}{{ item.response_due_date|date:"d/m/Y" }}{% if item.response_overdue %} <span class="badge text-bg-danger">atrasada</span>{% endif %}{% else %}—{% endif %}</td><td>{{ item.remediation_due_date|date:"d/m/Y"|default:"—" }}{% if item.overdue %} <span class="badge text-bg-danger">atrasadas</span>{% endif %}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="6">Nenhum achado.</td></tr>{% endfor %}</tbody></table></div>
-{% include "management/_pagination.html" %}
+
+<section class="mb-5" aria-labelledby="internal-findings-title">
+  <div class="panel-heading flex-wrap">
+    <div>
+      <h2 class="h4 mb-1" id="internal-findings-title">Achados internos <span class="badge text-bg-light">{{ internal_findings.paginator.count }}</span></h2>
+      <p class="mb-0 text-muted">Gerados automaticamente ao aprovar avaliações parcialmente conformes ou não conformes.</p>
+    </div>
+  </div>
+  {% include "compliance/_finding_table.html" with findings=internal_findings origin_heading="Controle" empty_message="Nenhum achado interno." only %}
+  {% include "management/_pagination.html" with page=internal_findings page_parameter="internos" %}
+</section>
+
+<section aria-labelledby="external-findings-title">
+  <div class="panel-heading flex-wrap">
+    <div>
+      <h2 class="h4 mb-1" id="external-findings-title">Achados externos <span class="badge text-bg-light">{{ external_findings.paginator.count }}</span></h2>
+      <p class="mb-0 text-muted">Constatações individualizadas a partir dos relatórios recebidos de auditorias externas.</p>
+    </div>
+    {% include "compliance/_creation_menu.html" with label="Registrar achado externo" prompt="Escolha o relatório de auditoria que originou o achado." options=creation_options only %}
+  </div>
+  {% include "compliance/_finding_table.html" with findings=external_findings origin_heading="Relatório · referência" empty_message="Nenhum achado externo." show_response_due=True only %}
+  {% include "management/_pagination.html" with page=external_findings page_parameter="externos" %}
+</section>
 {% endblock %}

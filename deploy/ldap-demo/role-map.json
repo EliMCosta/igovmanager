@@ -1,27 +1,27 @@
 {
-  "govtic-admins": "ADMIN",
-  "govtic-gestores-governanca": "GOVERNANCE_MANAGER",
-  "govtic-gestores-conformidade": "COMPLIANCE_MANAGER",
-  "govtic-arquitetos": "SERVICE_ARCHITECT",
-  "govtic-arquitetos-tic": {
+  "cn=govtic-admins,ou=groups,dc=govtic,dc=local": "ADMIN",
+  "cn=govtic-gestores-governanca,ou=groups,dc=govtic,dc=local": "GOVERNANCE_MANAGER",
+  "cn=govtic-gestores-conformidade,ou=groups,dc=govtic,dc=local": "COMPLIANCE_MANAGER",
+  "cn=govtic-arquitetos,ou=groups,dc=govtic,dc=local": "SERVICE_ARCHITECT",
+  "cn=govtic-arquitetos-tic,ou=groups,dc=govtic,dc=local": {
     "role": "SERVICE_ARCHITECT",
     "unit": "TIC"
   },
-  "govtic-gestores-contrato": "CONTRACT_MANAGER",
-  "govtic-gestores-contrato-tic": {
+  "cn=govtic-gestores-contrato,ou=groups,dc=govtic,dc=local": "CONTRACT_MANAGER",
+  "cn=govtic-gestores-contrato-tic,ou=groups,dc=govtic,dc=local": {
     "role": "CONTRACT_MANAGER",
     "unit": "TIC"
   },
-  "govtic-fiscais": "CONTRACT_INSPECTOR",
-  "govtic-fiscais-adm": {
+  "cn=govtic-fiscais,ou=groups,dc=govtic,dc=local": "CONTRACT_INSPECTOR",
+  "cn=govtic-fiscais-adm,ou=groups,dc=govtic,dc=local": {
     "role": "CONTRACT_INSPECTOR",
     "unit": "ADM"
   },
-  "govtic-editores": "EDITOR",
-  "govtic-publicadores": "PUBLISHER",
-  "govtic-auditores": "AUDITOR",
-  "govtic-leitores": "VIEWER",
-  "govtic-multifuncao": [
+  "cn=govtic-editores,ou=groups,dc=govtic,dc=local": "EDITOR",
+  "cn=govtic-publicadores,ou=groups,dc=govtic,dc=local": "PUBLISHER",
+  "cn=govtic-auditores,ou=groups,dc=govtic,dc=local": "AUDITOR",
+  "cn=govtic-leitores,ou=groups,dc=govtic,dc=local": "VIEWER",
+  "cn=govtic-multifuncao,ou=groups,dc=govtic,dc=local": [
     "SERVICE_ARCHITECT",
     "CONTRACT_MANAGER",
     "CONTRACT_INSPECTOR",

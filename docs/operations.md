@@ -41,19 +41,19 @@ O `compose.yml` sem a sobreposição TLS só deve ser usado atrás de um termina
 
 ## LDAP e papéis
 
-`LDAP_GROUP_ROLE_MAP` é um objeto JSON. Uma string concede um papel global; um objeto com `role` e `unit` limita o papel à unidade já cadastrada:
+`LDAP_GROUP_ROLE_MAP` é um objeto JSON indexado pelo DN completo e normalizado do grupo. Uma string concede um papel global; um objeto com `role` e `unit` limita o papel à unidade já cadastrada:
 
 ```json
 {
-  "govtic-leitores": "VIEWER",
-  "govtic-arquitetos-tic": {
+  "cn=govtic-leitores,ou=groups,dc=example,dc=gov": "VIEWER",
+  "cn=govtic-arquitetos-tic,ou=groups,dc=example,dc=gov": {
     "role": "SERVICE_ARCHITECT",
     "unit": "TIC"
   }
 }
 ```
 
-Também é possível associar uma lista de papéis ao mesmo grupo. Papéis desconhecidos e códigos de unidade inexistentes interrompem a sincronização de papéis; isso evita transformar um erro de configuração em permissão global. Use `ldaps://` ou StartTLS e mantenha `LDAP_TLS_VALIDATE=true`.
+Também é possível associar uma lista de papéis ao mesmo grupo. Configure `LDAP_PROVIDER_ID` com um identificador estável do diretório e `LDAP_SUBJECT_ATTRIBUTE` com um atributo imutável e único (`entryUUID` no OpenLDAP ou `objectGUID` no Active Directory). Papéis desconhecidos, DNs duplicados e códigos de unidade inexistentes interrompem a sincronização. Use `ldaps://` ou StartTLS e mantenha `LDAP_TLS_VALIDATE=true`; a aplicação aplica StartTLS tanto ao bind de serviço quanto ao bind da senha do usuário.
 
 ## Conta administrativa de contingência
 

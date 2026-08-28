@@ -9,18 +9,6 @@
     <h1>Visão geral</h1>
     <p>Saúde integrada da governança, gestão, portfólio e operação de TIC no seu escopo.</p>
   </div>
-  <form class="dashboard-scope-form" method="get" aria-label="Filtrar painel por unidade">
-    <label for="dashboard-unit">Unidade analisada</label>
-    <div class="dashboard-scope-controls">
-      <select class="form-select" id="dashboard-unit" name="unit">
-        <option value="">Todo o meu escopo</option>
-        {% for unit in filters.units %}
-          <option value="{{ unit.pk }}"{% if unit == filters.selected_unit %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>
-        {% endfor %}
-      </select>
-      <button class="btn btn-primary" type="submit">Aplicar</button>
-    </div>
-  </form>
 </div>
 
 <div class="dashboard-context" aria-label="Contexto do painel">
@@ -29,7 +17,7 @@
 </div>
 
 {% if system_alerts.jobs_dead and system_alerts.can_view_jobs %}
-  <div class="alert alert-danger">Há {{ system_alerts.jobs_dead }} trabalho{{ system_alerts.jobs_dead|pluralize }} na <a class="alert-link" href="{% url 'management:job-list' %}">fila de erros</a>.</div>
+  <div class="alert alert-danger">Há {{ system_alerts.jobs_dead }} trabalho{{ system_alerts.jobs_dead|pluralize }} com erro definitivo na <a class="alert-link" href="{% url 'management:job-list' %}?status=DEAD">fila de processamento</a>.</div>
 {% endif %}
 
 <section aria-labelledby="executive-pulse-title" class="mb-4">
@@ -202,7 +190,7 @@
 </section>
 
 <div class="row g-4">
-  <div class="col-xl-7">
+  <div class="col-12">
     <section class="panel dashboard-priority-panel h-100" aria-labelledby="scope-priorities-title">
       <div class="panel-heading"><div><span class="eyebrow text-primary">Agenda crítica</span><h2 id="scope-priorities-title">Prioridades do escopo</h2></div><span class="dashboard-count">{{ priorities|length }} de até 12</span></div>
       {% if priorities %}
@@ -219,21 +207,6 @@
       {% else %}
         <div class="dashboard-list-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>Nenhuma prioridade crítica identificada neste escopo.</span></div>
       {% endif %}
-    </section>
-  </div>
-  <div class="col-xl-5">
-    <section class="panel dashboard-priority-panel h-100" aria-labelledby="my-tasks-title">
-      <div class="panel-heading"><div><span class="eyebrow text-primary">Responsabilidades</span><h2 id="my-tasks-title">Minhas pendências</h2></div><span class="dashboard-count">Até 8</span></div>
-      {% if my_tasks %}
-        <div class="dashboard-task-list">
-          {% for item in my_tasks %}
-            <a href="{{ item.url }}"><span class="dashboard-key dashboard-key-{{ item.tone }}" aria-hidden="true"></span><span><strong>{{ item.title }}</strong><small>{{ item.domain }} · {{ item.unit }} · {{ item.state }}{% if item.due_date %} · {{ item.due_date|date:"d/m/Y" }}{% endif %}</small></span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="dashboard-list-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>Nenhuma pendência atribuída a você.</span></div>
-      {% endif %}
-      <a class="dashboard-domain-link" href="{% url 'management:task-list' %}{% if filters.selected_unit_id %}?unit={{ filters.selected_unit_id }}{% endif %}">Ver todas as pendências <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
     </section>
   </div>
 </div>

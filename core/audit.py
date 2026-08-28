@@ -32,6 +32,10 @@ def json_value(value: Any) -> Any:
 def serialize_instance(instance: models.Model) -> dict[str, Any]:
     data: dict[str, Any] = {}
     for field in instance._meta.concrete_fields:
+        if isinstance(field, models.FileField):
+            value = field.value_from_object(instance)
+            data[field.name] = "<arquivo protegido>" if value else ""
+            continue
         if field.name in {
             "password",
             "app_token",
@@ -44,7 +48,6 @@ def serialize_instance(instance: models.Model) -> dict[str, Any]:
             "webhook_secret",
             "content",
             "source_content",
-            "file",
         }:
             value = field.value_from_object(instance)
             data[field.name] = f"<protegido: {len(value)} bytes>" if value else ""

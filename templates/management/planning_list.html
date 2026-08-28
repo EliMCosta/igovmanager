@@ -1,0 +1,19 @@
+{% extends "management/base.html" %}
+{% block title %}Planejamento de TIC{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">Governança</span><h1>Planejamento de TIC</h1><p>Ciclos PETI/PDTI consolidados ou separados, da elaboração ao acompanhamento.</p></div>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'management:planning-cycle-create' %}">Novo ciclo</a>{% endif %}
+</div>
+<div class="row g-4">
+  {% for cycle in cycles %}
+  <div class="col-lg-6"><a class="service-card h-100" href="{% url 'management:planning-cycle-detail' cycle.pk %}">
+    <span class="service-type">{{ cycle.get_mode_display }} · {{ cycle.get_scope_display }}</span>
+    <h2>{{ cycle.code }} — {{ cycle.title }}</h2>
+    <p>{{ cycle.template }} · acompanhamento {{ cycle.get_monitoring_cadence_display|lower }}.</p>
+    <p>{{ cycle.plan_count }} plano{{ cycle.plan_count|pluralize }} · {{ cycle.foundation_count }} revisão{{ cycle.foundation_count|pluralize:"ões" }} da base comum.</p>
+    <span class="card-link">Abrir painel →</span>
+  </a></div>
+  {% empty %}<div class="col-12"><div class="empty-state"><p class="mb-0">Nenhum ciclo de planejamento está disponível no seu escopo.</p></div></div>{% endfor %}
+</div>
+{% endblock %}

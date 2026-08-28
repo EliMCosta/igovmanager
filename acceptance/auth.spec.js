@@ -70,8 +70,8 @@ const directoryPersonas = [
   ["ana.admin", "/gestao/configuracoes/usuarios/", "Usuários"],
   [
     "bruno.governanca",
-    "/gestao/governanca/objetivos/",
-    "Estratégia e objetivos",
+    "/gestao/governanca/planejamento/objetivos-tic/",
+    "Objetivos Estratégicos de TIC (OETICs)",
   ],
   [
     "carla.conformidade",
@@ -80,9 +80,9 @@ const directoryPersonas = [
   ],
   ["diego.arquiteto", "/gestao/servicos/", "Serviços"],
   ["elena.contratos", "/gestao/contratos/", "Contratos"],
-  ["fabio.fiscal", "/gestao/contratos/", "Contratos"],
-  ["gina.editorial", "/gestao/publicacoes/", "Publicações"],
-  ["hugo.auditor", "/gestao/auditoria/", "Auditoria"],
+  ["fabio.fiscal", "/gestao/contratos/fiscalizacoes/", "Fiscalizações contratuais"],
+  ["gina.editorial", "/gestao/publicacoes/preparar/", "Preparar conteúdo"],
+  ["hugo.auditor", "/gestao/auditoria/", "Trilha de auditoria"],
   ["iris.leitora", "/gestao/conformidade/catalogo/", "Catálogo SCF"],
   ["joao.multifuncao", "/gestao/fila/", "Fila de processamento"],
   ["katia.tic", "/gestao/servicos/", "Serviços"],

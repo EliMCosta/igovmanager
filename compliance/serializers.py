@@ -34,7 +34,7 @@ from compliance.models import (
     SCFReferenceSource,
     TestExecution,
 )
-from governance.models import NormativeRevision
+from governance.models import GuidingDocumentKind, GuidingDocumentRevision
 
 
 class CatalogReleaseSerializer(serializers.ModelSerializer):
@@ -185,7 +185,9 @@ class DirectControlSerializer(serializers.ModelSerializer):
 
 class BaselineRequirementSerializer(serializers.ModelSerializer):
     source_revision = serializers.PrimaryKeyRelatedField(
-        queryset=NormativeRevision.objects.all(),
+        queryset=GuidingDocumentRevision.objects.exclude(
+            document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN
+        ),
         required=True,
         allow_null=False,
     )

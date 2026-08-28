@@ -1,0 +1,85 @@
+{% extends "management/base.html" %}
+{% load govtic %}
+{% block title %}Fiscalizações contratuais{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div>
+    <span class="eyebrow text-primary">Contratos</span>
+    <h1>Fiscalizações contratuais</h1>
+    <p>Acompanhe medições, glosas, recomendações e aprovações entre todos os contratos do seu escopo.</p>
+  </div>
+  {% if eligible_contracts %}
+    <details class="creation-menu">
+      <summary class="btn btn-primary">Nova fiscalização</summary>
+      <div class="creation-menu-popover">
+        <strong>Escolha o contrato</strong>
+        <span>A fiscalização será criada no contexto do contrato selecionado.</span>
+        <div class="creation-menu-options">
+          {% for contract in eligible_contracts %}
+            <a href="{% url 'management:contract-review-create' contract.pk %}">
+              <strong>{{ contract.display_number }}</strong>
+              <span>{{ contract.supplier.legal_name }} · {{ contract.unit.code }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    </details>
+  {% endif %}
+</div>
+
+<form class="search-bar mb-4" method="get" role="search">
+  <input type="hidden" name="mine" value="0">
+  <div class="form-check align-self-center px-2">
+    <input class="form-check-input" id="review-mine" type="checkbox" name="mine" value="1" data-auto-submit{% if mine %} checked{% endif %}>
+    <label class="form-check-label" for="review-mine">Minha atuação</label>
+  </div>
+  <label class="visually-hidden" for="review-state">Estado</label>
+  <select class="form-select" id="review-state" name="state" data-auto-submit>
+    <option value="">Todos os estados</option>
+    {% for value, label in state_choices %}<option value="{{ value }}"{% if selected_state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label class="visually-hidden" for="review-unit">Unidade</label>
+  <select class="form-select" id="review-unit" name="unit" data-auto-submit>
+    <option value="">Todas as unidades</option>
+    {% for unit in units %}<option value="{{ unit.pk }}"{% if selected_unit == unit.pk|stringformat:'s' %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>{% endfor %}
+  </select>
+  <label class="visually-hidden" for="review-contract">Contrato</label>
+  <select class="form-select" id="review-contract" name="contract" data-auto-submit>
+    <option value="">Todos os contratos</option>
+    {% for contract in contracts %}<option value="{{ contract.pk }}"{% if selected_contract == contract.pk|stringformat:'s' %} selected{% endif %}>{{ contract.display_number }} — {{ contract.supplier.legal_name }}</option>{% endfor %}
+  </select>
+  <div>
+    <label class="visually-hidden" for="review-month">Mês de referência</label>
+    <input class="form-control" id="review-month" type="month" name="month" value="{{ selected_month }}" data-auto-submit>
+  </div>
+</form>
+
+<div class="panel table-responsive operational-table">
+  <table class="table align-middle">
+    <thead><tr><th>Referência</th><th>Contrato</th><th>Unidade</th><th>Responsáveis</th><th>Valor aceito</th><th>Estado</th><th>Ações</th></tr></thead>
+    <tbody>
+      {% for item in page %}
+        <tr>
+          <td data-label="Referência">{{ item.reference_month|date:"m/Y" }}</td>
+          <td data-label="Contrato"><a href="{% url 'management:contract-detail' item.contract_id %}">{{ item.contract.display_number }}</a><span class="d-block small text-muted">{{ item.contract.supplier.legal_name }}</span></td>
+          <td data-label="Unidade">{{ item.contract.unit.code }}</td>
+          <td data-label="Responsáveis">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}{% if item.reviewer %}<span class="d-block small text-muted">Revisão: {{ item.reviewer.get_full_name|default:item.reviewer.username }}</span>{% endif %}</td>
+          <td data-label="Valor aceito">{{ item.accepted_amount|brl }}{% if item.deduction_amount %}<span class="d-block small text-muted">Glosa {{ item.deduction_amount|brl }}</span>{% endif %}</td>
+          <td data-label="Estado"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
+          <td data-label="Ações">
+            {% url 'management:contract-review-edit' item.contract_id item.pk as edit_url %}
+            {% url 'management:contract-review-submit' item.pk as submit_url %}
+            {% url 'management:contract-review-return' item.pk as return_url %}
+            {% url 'management:contract-review-approve' item.pk as approve_url %}
+            {% url 'management:contract-review-reassign' item.pk as reassign_url %}
+            {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url return_to_list=True csrf_token=csrf_token only %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7">Nenhuma fiscalização corresponde aos filtros selecionados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
+{% endblock %}

@@ -10,7 +10,7 @@
 <section class="panel mt-4"><div class="panel-heading"><h2>Indicadores e IMR</h2><a href="{% url 'management:indicator-list' %}">Ver todos</a></div>{% for item in contract.indicators.all %}<div class="person-row"><a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a><span>Meta {{ item.target_value }} {{ item.unit_of_measure.label }} · peso {{ item.weight }}%</span></div>{% empty %}<p>Nenhum indicador contratual.</p>{% endfor %}</section>
 <section class="panel mt-4">
   <div class="panel-heading">
-    <div><h2>Fiscalizações mensais</h2><p class="mb-0 text-muted">Consolidação de medições, glosas e recomendação de aceite.</p></div>
+    <div><h2>Fiscalizações mensais</h2><p class="mb-0 text-muted">Consolidação de medições, glosas e recomendação de aceite. <a href="{% url 'management:contract-review-list' %}?contract={{ contract.pk }}&amp;mine=0">Ver na lista consolidada</a></p></div>
     {% if 'contracts.inspection.manage' in capabilities %}<a href="{% url 'management:contract-review-create' contract.pk %}">Nova fiscalização</a>{% endif %}
   </div>
   <div class="table-responsive operational-table">

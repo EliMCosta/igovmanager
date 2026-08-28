@@ -8,37 +8,31 @@
 <div class="row g-3 mb-4" aria-label="Contadores de pendências">
   {% for group in task_groups %}
     <div class="col-md-4">
-      <article class="metric-card compact{% if filters.selected_group == group.key %} metric-selected{% endif %}">
-        <span>{{ group.label }}</span><strong>{{ group.count }}</strong>
-      </article>
+      <a class="task-counter-link" href="{{ group.url }}">
+        <article class="metric-card compact{% if filters.selected_group == group.key %} metric-selected{% endif %}">
+          <span>{{ group.label }}</span><strong>{{ group.count }}</strong>
+        </article>
+      </a>
     </div>
   {% endfor %}
 </div>
 
 <div class="panel mb-4">
   <form method="get" class="row g-3 align-items-end" aria-label="Filtrar minhas pendências">
-    <div class="col-lg-4">
+    <div class="col-lg-6">
       <label class="form-label" for="task-group">Responsabilidade</label>
-      <select class="form-select" id="task-group" name="group">
+      <select class="form-select" id="task-group" name="group" data-auto-submit>
         <option value="">Todas</option>
         {% for group in task_groups %}<option value="{{ group.key }}"{% if filters.selected_group == group.key %} selected{% endif %}>{{ group.label }} ({{ group.count }})</option>{% endfor %}
       </select>
     </div>
-    <div class="col-lg-3">
+    <div class="col-lg-6">
       <label class="form-label" for="task-domain">Domínio</label>
-      <select class="form-select" id="task-domain" name="domain">
+      <select class="form-select" id="task-domain" name="domain" data-auto-submit>
         <option value="">Todos os domínios</option>
-        {% for key, label in filters.domains %}<option value="{{ key }}"{% if filters.selected_domain == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        {% for domain in filters.domains %}<option value="{{ domain.key }}"{% if filters.selected_domain == domain.key %} selected{% endif %}>{{ domain.label }} ({{ domain.count }})</option>{% endfor %}
       </select>
     </div>
-    <div class="col-lg-3">
-      <label class="form-label" for="task-unit">Unidade</label>
-      <select class="form-select" id="task-unit" name="unit">
-        <option value="">Todo o meu escopo</option>
-        {% for unit in filters.units %}<option value="{{ unit.pk }}"{% if filters.selected_unit == unit %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-lg-2 d-grid"><button class="btn btn-primary" type="submit">Aplicar</button></div>
   </form>
 </div>
 
@@ -48,7 +42,7 @@
       <div class="panel-heading"><h2>{{ group.label }}</h2><span class="badge text-bg-secondary">{{ group.count }}</span></div>
       <div class="table-responsive operational-table">
         <table class="table table-hover align-middle mb-0">
-          <thead><tr><th>Domínio</th><th>Pendência</th><th>Unidade</th><th>Situação</th><th>Prazo</th></tr></thead>
+          <thead><tr><th>Domínio</th><th>Pendência</th><th>Unidade</th><th>Situação</th><th>Prazo</th><th>Ação</th></tr></thead>
           <tbody>
             {% for item in group.items %}
               <tr>
@@ -57,6 +51,7 @@
                 <td data-label="Unidade">{{ item.unit }}</td>
                 <td data-label="Situação">{{ item.state }}</td>
                 <td data-label="Prazo">{% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"d/m/Y" }}</time>{% else %}<span class="text-muted">Sem data</span>{% endif %}</td>
+                <td data-label="Ação"><a class="btn btn-sm btn-outline-primary" href="{{ item.url }}">{{ item.action_label }}</a></td>
               </tr>
             {% endfor %}
           </tbody>

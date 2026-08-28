@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load govtic %}
-{% block title %}{{ snapshot.publication.title }} · Governança de TIC{% endblock %}
+{% block title %}{{ snapshot.title }} · Governança de TIC{% endblock %}
 {% block content %}
-<section class="page-heading"><div class="container"><span class="eyebrow">Informação publicada</span><h1>{{ snapshot.publication.title }}</h1><p>Versão {{ snapshot.revision }} · publicada em {{ snapshot.published_at|date:"d/m/Y H:i" }}</p></div></section>
+<section class="page-heading"><div class="container"><span class="eyebrow">Informação publicada</span><h1>{{ snapshot.title }}</h1><p>Versão {{ snapshot.revision }} · publicada em {{ snapshot.published_at|date:"d/m/Y H:i" }}</p></div></section>
 <section class="container section-space">
   <div class="detail-panel">
   {% if resource_type == 'SERVICE' %}
@@ -31,7 +31,7 @@
       <div><dt>Documentação</dt><dd>{% if snapshot.payload.document_url %}<a href="{{ snapshot.payload.document_url }}" rel="noopener">Acessar documento</a>{% else %}Não informada{% endif %}</dd></div>
     </dl>
     <h2 class="mt-4">Serviços relacionados</h2>
-    {% for item in related_services %}<div class="person-row"><a href="{{ item.publication.get_absolute_url }}">{{ item.payload.name }}</a><span>{{ item.payload.service_type }}</span></div>{% empty %}<p>Nenhum serviço relacionado está publicado.</p>{% endfor %}
+    {% for item in related_services %}<div class="person-row"><a href="{{ item.get_absolute_url }}">{{ item.payload.name }}</a><span>{{ item.payload.service_type }}</span></div>{% empty %}<p>Nenhum serviço relacionado está publicado.</p>{% endfor %}
   {% elif resource_type == 'SUPPLIER' %}
     <dl class="detail-grid"><div><dt>Razão social</dt><dd>{{ snapshot.payload.legal_name }}</dd></div><div><dt>Nome fantasia</dt><dd>{{ snapshot.payload.trade_name|default:"—" }}</dd></div><div><dt>CNPJ</dt><dd>{{ snapshot.payload.cnpj }}</dd></div><div><dt>Situação</dt><dd>{{ snapshot.payload.status }}</dd></div></dl>
   {% else %}

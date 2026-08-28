@@ -5,7 +5,14 @@ from django.db.models import Q, QuerySet
 from rest_framework.permissions import BasePermission
 
 from core.models import CapabilityCode, Role
-from core.permissions import globally_scoped, has_capability, is_independent_auditor, permitted_unit_ids
+from core.permissions import (
+    active_unit_scope_id,
+    apply_active_unit_scope,
+    globally_scoped,
+    has_capability,
+    is_independent_auditor,
+    permitted_unit_ids,
+)
 
 COMPLIANCE_CAPABILITY = CapabilityCode.COMPLIANCE_VIEW
 
@@ -67,13 +74,18 @@ def scoped_programs(user, capability=COMPLIANCE_CAPABILITY) -> QuerySet:
     if is_audit_user(user):
         return queryset.none()
     if globally_scoped(user, capability=capability):
-        return queryset
-    unit_ids = permitted_unit_ids(user, capability=capability)
-    return queryset.filter(unit_id__in=unit_ids)
+        authorized = queryset
+    else:
+        unit_ids = permitted_unit_ids(user, capability=capability)
+        authorized = queryset.filter(unit_id__in=unit_ids)
+    return apply_active_unit_scope(authorized, user)
 
 
 def can_view_program(user, program) -> bool:
     if not user.is_authenticated or is_audit_user(user):
+        return False
+    selected_unit_id = active_unit_scope_id(user)
+    if selected_unit_id and str(program.unit_id or "") != selected_unit_id:
         return False
     if program.unit_id is None:
         return globally_scoped(user, capability=COMPLIANCE_CAPABILITY)
@@ -181,9 +193,13 @@ def scoped_assessments(user) -> QuerySet:
     if is_audit_user(user):
         return queryset.none()
     if globally_scoped(user, capability=COMPLIANCE_CAPABILITY):
-        return queryset
-    unit_ids = permitted_unit_ids(user, capability=COMPLIANCE_CAPABILITY)
-    return queryset.filter(Q(campaign__program__unit_id__in=unit_ids) | Q(executor=user)).distinct()
+        authorized = queryset
+    else:
+        unit_ids = permitted_unit_ids(user, capability=COMPLIANCE_CAPABILITY)
+        authorized = queryset.filter(
+            Q(campaign__program__unit_id__in=unit_ids) | Q(executor=user)
+        ).distinct()
+    return apply_active_unit_scope(authorized, user, "campaign__program__unit_id")
 
 
 def scoped_findings(user) -> QuerySet:
@@ -198,11 +214,13 @@ def scoped_findings(user) -> QuerySet:
     if is_audit_user(user):
         return queryset.none()
     if globally_scoped(user, capability=COMPLIANCE_CAPABILITY):
-        return queryset
-    unit_ids = permitted_unit_ids(user, capability=COMPLIANCE_CAPABILITY)
-    return queryset.filter(
-        Q(program__unit_id__in=unit_ids) | Q(owner=user) | Q(actions__owner=user)
-    ).distinct()
+        authorized = queryset
+    else:
+        unit_ids = permitted_unit_ids(user, capability=COMPLIANCE_CAPABILITY)
+        authorized = queryset.filter(
+            Q(program__unit_id__in=unit_ids) | Q(owner=user) | Q(actions__owner=user)
+        ).distinct()
+    return apply_active_unit_scope(authorized, user, "program__unit_id")
 
 
 def scoped_external_audit_engagements(user) -> QuerySet:
@@ -212,14 +230,16 @@ def scoped_external_audit_engagements(user) -> QuerySet:
     if is_audit_user(user):
         return queryset.none()
     if globally_scoped(user, capability=COMPLIANCE_CAPABILITY):
-        return queryset
-    programs = scoped_programs(user)
-    return queryset.filter(
-        Q(program__in=programs)
-        | Q(diligences__owner=user)
-        | Q(reports__findings__owner=user)
-        | Q(reports__findings__actions__owner=user)
-    ).distinct()
+        authorized = queryset
+    else:
+        programs = scoped_programs(user)
+        authorized = queryset.filter(
+            Q(program__in=programs)
+            | Q(diligences__owner=user)
+            | Q(reports__findings__owner=user)
+            | Q(reports__findings__actions__owner=user)
+        ).distinct()
+    return apply_active_unit_scope(authorized, user, "program__unit_id")
 
 
 def scoped_external_audit_diligences(user) -> QuerySet:
@@ -233,9 +253,11 @@ def scoped_external_audit_diligences(user) -> QuerySet:
     if is_audit_user(user):
         return queryset.none()
     if globally_scoped(user, capability=COMPLIANCE_CAPABILITY):
-        return queryset
-    programs = scoped_programs(user)
-    return queryset.filter(Q(engagement__program__in=programs) | Q(owner=user)).distinct()
+        authorized = queryset
+    else:
+        programs = scoped_programs(user)
+        authorized = queryset.filter(Q(engagement__program__in=programs) | Q(owner=user)).distinct()
+    return apply_active_unit_scope(authorized, user, "engagement__program__unit_id")
 
 
 def scoped_evidence(user) -> QuerySet:
@@ -265,7 +287,8 @@ def scoped_evidence(user) -> QuerySet:
             program__unit_programs__unit_id__in=unit_ids,
             shared_with_descendants=True,
         )
-    return queryset.filter(visible).distinct()
+    authorized = queryset.filter(visible).distinct()
+    return apply_active_unit_scope(authorized, user, "program__unit_id")
 
 
 def can_download_evidence(user, evidence) -> bool:

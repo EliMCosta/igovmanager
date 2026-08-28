@@ -26,13 +26,13 @@ Os fluxos de negócio implementados estão em [Fluxos da plataforma](fluxos.md).
 | --- | --- |
 | `config` | Configuração Django, URLs, WSGI e ASGI. |
 | `core` | Unidades organizacionais, RBAC, autenticação LDAP/local, auditoria, notificações e fila de trabalhos. |
-| `governance` | Serviços, objetivos, decisões, riscos, indicadores, mudanças, continuidade, fornecedores, contratos, topologia, publicação, importação e exportação. |
+| `governance` | Serviços, documentos direcionadores, planejamento PETI/PDTI, OEIs, OETICs, decisões, riscos, indicadores, mudanças, continuidade, fornecedores, contratos, topologia, publicação, importação e exportação. |
 | `integrations` | Clientes GLPI 10/11, webhooks, mapeamentos, sincronização e conciliação de conflitos. |
 | `templates` e `static` | Interfaces pública e de gestão, com Bootstrap, HTMX e Cytoscape empacotados localmente. |
 
 ## Interfaces
 
-- Portal público em `/`, `/servicos/`, `/fornecedores/`, `/contratos/`, `/indicadores/` e `/governanca/`.
+- Portal público em `/`, `/servicos/`, `/fornecedores/`, `/contratos/`, `/documentos-direcionadores/`, `/indicadores/`, `/governanca/` e `/planejamento/`.
 - Interface autenticada em `/gestao/`.
 - Login, logout e saúde em `/conta/`.
 - API autenticada e paginada em `/api/v1/`.
@@ -48,7 +48,9 @@ As entidades principais usam UUID. Eventos de auditoria, linhas importadas e web
 | Acesso | `OrganizationUnit` e `RoleAssignment`, com papel global ou limitado a uma unidade. |
 | Catálogo | `Service`, `Supplier` e `Contract`; sinais mantêm seus nós de topologia correspondentes. |
 | Contratos | Instrumentos, responsáveis, obrigações, lançamentos financeiros e fiscalizações mensais; valor e vigência atuais são derivados dos instrumentos. |
-| Governança | Objetivos, decisões, riscos e indicadores com escopo organizacional, responsáveis, prazos e evidências. |
+| Documentos direcionadores | `GuidingDocument` e suas revisões preservam fonte, hash, vigência e aprovação. Planos institucionais versionam OEIs sem SCF; os demais tipos exigem controles do mesmo catálogo SCF. |
+| Governança | OETICs, decisões, riscos e indicadores com escopo organizacional, responsáveis, prazos e evidências. |
+| Planejamento de TIC | `PlanningCycle` mantém a identidade estável; revisões da base comum e de PETI/PDTI conservam a cascata documento institucional → OEI → OETIC → meta → ação → necessidade, linhagem, hashes semânticos, snapshots aprovados, decisões, artefatos e períodos de acompanhamento. Ciclos consolidados possuem um plano; ciclos separados possuem exatamente PETI e PDTI, com precedência e vigência validadas. |
 | Mudanças | Avaliações referenciam o registro do GLPI e preservam um snapshot do impacto, risco, conflitos de janela e decisão. |
 | Continuidade | Planos vinculados aos serviços registram estratégia, aprovação, revisão e exercícios frente ao RTO/RPO. |
 | Fornecedores | Avaliações periódicas registram qualidade, prazos, suporte, conformidade e planos de melhoria. |
@@ -67,6 +69,8 @@ Uma atribuição sem unidade é global; uma atribuição com unidade vale soment
 
 O fluxo editorial aplica segregação de funções: quem envia um rascunho para revisão não pode aprovar a mesma revisão. Fornecedores, páginas institucionais, importações, integrações e auditoria exigem papéis globais nas operações que não possuem unidade própria.
 
+Documentos direcionadores usam `governance.guiding_documents.manage` e `governance.guiding_documents.review`. O planejamento acrescenta as capacidades `governance.planning.manage`, `contribute`, `approve` e `monitor`. Ciclos institucionais exigem escopo global para elaboração e decisão; nos parciais, a capacidade deve cobrir todas as unidades selecionadas. Contribuidores precisam estar autorizados na equipe do ciclo e atuam somente em sua unidade. Conteúdo `RESTRICTED` é limitado à equipe formal, aos registradores das deliberações e a administradores.
+
 ## Processamento assíncrono
 
 O worker executa `manage.py runworker` e segue este ciclo:
@@ -77,7 +81,17 @@ O worker executa `manage.py runworker` e segue este ciclo:
 4. Executa o handler registrado e persiste o resultado.
 5. Em falha, aplica backoff exponencial de 30 segundos até 1 hora; ao esgotar as tentativas, marca o trabalho como `DEAD`.
 
-Chaves únicas tornam idempotentes o agendamento periódico, notificações, importações, exportações e entregas de webhook. Um administrador global pode devolver trabalhos mortos à fila pela interface de gestão.
+Chaves únicas tornam idempotentes o agendamento periódico, notificações, importações, exportações, geração dos PDFs de planejamento e entregas de webhook. Um administrador global pode devolver trabalhos mortos à fila pela interface de gestão.
+
+## Planejamento PETI/PDTI
+
+A base comum versionada reúne preparação, diagnóstico, campanha e inventário de necessidades. A preparação seleciona revisões vigentes e aprovadas de planos institucionais; somente seus OEIs podem alinhar necessidades e OETICs. Cada plano possui revisões documentais próprias. Uma aprovação congela três projeções do mesmo snapshot: completa (`restricted`), interna sem itens restritos (`internal`) e pública contendo somente itens explicitamente `PUBLIC`, com marcadores para omissões. O SHA-256 do snapshot exato detecta adulteração; hashes semânticos, que não dependem dos identificadores da revisão, determinam quais aprovações podem ser reaproveitadas na revisão anual.
+
+As três portas formais são plano de trabalho, inventário consolidado e minuta final. Toda necessidade aceita possui justificativa e ao menos um OEI; todo OETIC deriva de um ou mais OEIs e conserva indicador e resultado mensurável; toda ação cobre necessidade aceita com OEI em comum com seu OETIC. Cada decisão aponta para uma instância, um registrador diferente do submetente, parecer, data, referência e ata em PDF seguro ou URL. Decisões e revisões aprovadas são imutáveis. No modo separado, a minuta do PDTI somente avança se estiver vinculada a uma revisão aprovada do PETI, dentro de sua vigência. Uma alteração no PETI invalida o PDTI dependente; uma revisão semanticamente idêntica pode carregar a decisão anterior com a linhagem auditada. Uma nova revisão do plano institucional não invalida planos aprovados, mas gera pendência e bloqueia novas submissões apoiadas na fonte anterior.
+
+Após aprovação, o worker gera PDF interno completo e PDF público com marcadores de omissão. Contrapartes assinadas externamente são novos artefatos imutáveis e podem ser retiradas apenas com justificativa. A publicação usa o recurso editorial `PLAN`, exige PDF público pronto e mantém editor e publicador segregados. O portal lê apenas `PublishedSnapshot`, aplica ETag/cache e prefere o PDF público assinado vigente.
+
+O acompanhamento não altera o documento aprovado. Responsáveis mantêm dados provisórios de ações, indicadores, orçamento e riscos; a coordenação fecha um período em snapshot e o registrador designado aprova ou devolve. Painéis oficiais consideram exclusivamente o último período aprovado. Alertas diários deduplicados cobrem campanhas, ações e marcos vencidos, fechamento dos períodos e revisão anual.
 
 ## Topologia
 
@@ -100,7 +114,7 @@ Respostas anônimas recebem cache público e validadores HTTP. Respostas com ses
 - GLPI 11 usa o endpoint OAuth configurado e API fixada em `v2.3` nesta versão.
 - A direção pode ser somente leitura ou bidirecional.
 - Alterações simultâneas local e externa geram conflito explícito; a conciliação escolhe a versão local ou externa.
-- Webhooks exigem HMAC-SHA-256. Quando enviado, o timestamp deve estar dentro de cinco minutos; a entrega é deduplicada antes de entrar na fila.
+- Webhooks exigem HMAC-SHA-256 e timestamp dentro de cinco minutos; a entrega é deduplicada antes de entrar na fila.
 - O GLPI permanece como fonte transacional de tickets. O portal não replica chamados para apuração; indicadores e IMRs recebem medições consolidadas e evidências em nível de governança.
 - Avaliações de mudança são cadastradas no portal com a referência/URL do GLPI. A avaliação captura o blast radius vigente e o mantém como evidência da decisão.
 

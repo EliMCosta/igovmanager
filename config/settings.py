@@ -182,12 +182,29 @@ LDAP_USER_BASE_DN = os.getenv("LDAP_USER_BASE_DN", "")
 LDAP_USER_FILTER = os.getenv("LDAP_USER_FILTER") or "(uid={username})"
 LDAP_GROUP_BASE_DN = os.getenv("LDAP_GROUP_BASE_DN", "")
 LDAP_GROUP_FILTER = os.getenv("LDAP_GROUP_FILTER") or "(member={user_dn})"
+LDAP_PROVIDER_ID = os.getenv("LDAP_PROVIDER_ID") or f"{LDAP_URI}|{LDAP_USER_BASE_DN}"
+LDAP_SUBJECT_ATTRIBUTE = os.getenv("LDAP_SUBJECT_ATTRIBUTE", "entryUUID")
 LDAP_GROUP_ROLE_MAP = env_json_object(
     "LDAP_GROUP_ROLE_MAP",
     file_name="LDAP_GROUP_ROLE_MAP_FILE",
 )
 LDAP_START_TLS = env_bool("LDAP_START_TLS")
 LDAP_TLS_VALIDATE = env_bool("LDAP_TLS_VALIDATE", True)
+
+GLPI_ALLOWED_ORIGINS = {
+    origin.strip().rstrip("/")
+    for origin in os.getenv("GLPI_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+}
+GLPI_ALLOWED_PRIVATE_ORIGINS = {
+    origin.strip().rstrip("/")
+    for origin in os.getenv("GLPI_ALLOWED_PRIVATE_ORIGINS", "").split(",")
+    if origin.strip()
+}
+GLPI_MAX_RESPONSE_BYTES = int(os.getenv("GLPI_MAX_RESPONSE_BYTES", str(5 * 1024 * 1024)))
+GLPI_SYNC_MAX_PAGES = int(os.getenv("GLPI_SYNC_MAX_PAGES", "500"))
+GLPI_SYNC_MAX_ITEMS = int(os.getenv("GLPI_SYNC_MAX_ITEMS", "50000"))
+GLPI_SYNC_MAX_SECONDS = int(os.getenv("GLPI_SYNC_MAX_SECONDS", "300"))
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],

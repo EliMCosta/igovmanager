@@ -3,7 +3,7 @@
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}Auditoria{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">Rastreabilidade</span><h1>Auditoria</h1><p>Trilha imutável de eventos com hash encadeado.</p></div></div>
+<div class="content-heading"><div><span class="eyebrow text-primary">Rastreabilidade</span><h1>Trilha de auditoria</h1><p>Trilha imutável de eventos com hash encadeado.</p></div></div>
 <form class="search-bar mb-4" role="search">
   <label class="visually-hidden" for="audit-search">Pesquisar eventos de auditoria</label>
   <div class="search-input-wrap"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg><input id="audit-search" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Ação, objeto ou usuário"></div>

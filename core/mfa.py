@@ -3,7 +3,11 @@ from __future__ import annotations
 from typing import Any
 
 import pyotp
+from django.db import transaction
 from django.http import HttpRequest
+from django.utils import timezone
+
+from .models import TotpCredential
 
 MFA_ENROLLMENT_NEXT_SESSION_KEY = "_govtic_mfa_enrollment_next"
 MFA_ENROLLMENT_SECRET_SESSION_KEY = "_govtic_mfa_enrollment_secret"
@@ -13,7 +17,31 @@ TOTP_ISSUER = "GovTIC"
 
 
 def requires_totp(user: Any) -> bool:
-    return bool(user and user.is_authenticated and user.is_superuser and user.has_usable_password())
+    if not user or not user.is_authenticated or not user.has_usable_password():
+        return False
+    return bool(user.is_superuser)
+
+
+def matching_totp_counter(secret: str, value: str, *, valid_window: int = 1) -> int | None:
+    totp = pyotp.TOTP(secret)
+    current = totp.timecode(timezone.now())
+    for counter in range(current - valid_window, current + valid_window + 1):
+        if counter >= 0 and pyotp.utils.strings_equal(totp.generate_otp(counter), value):
+            return counter
+    return None
+
+
+@transaction.atomic
+def verify_and_consume_totp(user: Any, value: str) -> bool:
+    credential = TotpCredential.objects.select_for_update().filter(user=user).first()
+    if credential is None:
+        return False
+    counter = matching_totp_counter(credential.secret, value)
+    if counter is None or counter <= credential.last_counter:
+        return False
+    credential.last_counter = counter
+    credential.save(update_fields=["last_counter", "updated_at"])
+    return True
 
 
 def mark_totp_verified(request: HttpRequest, user: Any) -> None:

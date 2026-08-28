@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import ssl
+from contextlib import contextmanager
 from typing import Any
 
 from django.conf import settings
@@ -9,9 +10,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import BaseBackend
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
-from ldap3 import ALL, AUTO_BIND_TLS_BEFORE_BIND, SUBTREE, Connection, Server, Tls
+from ldap3 import ALL, SUBTREE, Connection, Server, Tls
 from ldap3.core.exceptions import LDAPException
 from ldap3.utils.conv import escape_filter_chars
 
@@ -40,13 +40,10 @@ class LDAPBackend(BaseBackend):
         tls = Tls(validate=ssl.CERT_REQUIRED if settings.LDAP_TLS_VALIDATE else ssl.CERT_NONE)
         try:
             server = Server(settings.LDAP_URI, get_info=ALL, tls=tls, connect_timeout=5)
-            with Connection(
+            with self._bound_connection(
                 server,
                 user=settings.LDAP_BIND_DN or None,
                 password=settings.LDAP_BIND_PASSWORD or None,
-                auto_bind=AUTO_BIND_TLS_BEFORE_BIND if settings.LDAP_START_TLS else True,
-                receive_timeout=8,
-                check_names=False,
             ) as service_connection:
                 found = service_connection.search(
                     settings.LDAP_USER_BASE_DN,
@@ -61,22 +58,24 @@ class LDAPBackend(BaseBackend):
                 user_dn = entry.entry_dn
                 attributes = entry.entry_attributes_as_dict
                 groups = self._groups(service_connection, user_dn)
-            with Connection(
+            subject = self._subject(attributes)
+            with self._bound_connection(
                 server,
                 user=user_dn,
                 password=password,
-                auto_bind=True,
-                receive_timeout=8,
-                check_names=False,
             ):
                 pass
-        except LDAPException:
+        except (LDAPException, ImproperlyConfigured):
             logger.exception("LDAP authentication failed for %s", username)
             return None
 
         try:
             with transaction.atomic():
-                user, created = self._resolve_directory_user(attributes, username=username.strip())
+                user, created = self._resolve_directory_user(
+                    attributes,
+                    provider=settings.LDAP_PROVIDER_ID,
+                    subject=subject,
+                )
                 if not created and not user.is_active:
                     return None
                 user.first_name = self._first(attributes, "givenName")[:150]
@@ -88,6 +87,8 @@ class LDAPBackend(BaseBackend):
                     user=user,
                     defaults={
                         "source": UserIdentitySource.LDAP,
+                        "provider": settings.LDAP_PROVIDER_ID,
+                        "subject": subject,
                         "last_directory_sync_at": timezone.now(),
                     },
                 )
@@ -98,9 +99,31 @@ class LDAPBackend(BaseBackend):
         return user
 
     @staticmethod
-    def _search_attributes(
-        connection: Connection, wanted: tuple[str, ...] = DIRECTORY_USER_ATTRIBUTES
-    ) -> list[str]:
+    @contextmanager
+    def _bound_connection(server: Server, *, user: str | None, password: str | None):
+        connection = Connection(
+            server,
+            user=user,
+            password=password,
+            auto_bind=False,
+            receive_timeout=8,
+            check_names=False,
+        )
+        try:
+            connection.open()
+            if connection.closed:
+                raise LDAPException("Não foi possível abrir a conexão LDAP.")
+            if settings.LDAP_START_TLS and not connection.start_tls():
+                raise LDAPException("Não foi possível proteger a conexão LDAP com StartTLS.")
+            if not connection.bind():
+                raise LDAPException("O bind LDAP foi recusado.")
+            yield connection
+        finally:
+            connection.unbind()
+
+    @staticmethod
+    def _search_attributes(connection: Connection) -> list[str]:
+        wanted = (*DIRECTORY_USER_ATTRIBUTES, settings.LDAP_SUBJECT_ATTRIBUTE)
         schema = connection.server.schema if connection.server else None
         attribute_types = getattr(schema, "attribute_types", None) or {}
         if attribute_types:
@@ -116,9 +139,12 @@ class LDAPBackend(BaseBackend):
             settings.LDAP_GROUP_BASE_DN,
             group_filter,
             search_scope=SUBTREE,
-            attributes=["cn"],
+            attributes=[],
         )
-        return [self._first(entry.entry_attributes_as_dict, "cn") for entry in connection.entries]
+        groups = [entry.entry_dn.strip().casefold() for entry in connection.entries]
+        if len(groups) != len(set(groups)):
+            raise ImproperlyConfigured("A busca LDAP retornou grupos com DN ambíguo.")
+        return groups
 
     @staticmethod
     def _first(attributes: dict[str, Any], name: str) -> str:
@@ -128,44 +154,93 @@ class LDAPBackend(BaseBackend):
         return str(value or "")
 
     @staticmethod
+    def _subject(attributes: dict[str, Any]) -> str:
+        value = attributes.get(settings.LDAP_SUBJECT_ATTRIBUTE)
+        if isinstance(value, list):
+            value = value[0] if value else None
+        if isinstance(value, bytes):
+            value = value.hex()
+        subject = str(value or "").strip()
+        if not subject:
+            raise ImproperlyConfigured(
+                f"A entrada LDAP não informa o identificador imutável {settings.LDAP_SUBJECT_ATTRIBUTE}."
+            )
+        if len(subject) > 255:
+            raise ImproperlyConfigured("O identificador imutável LDAP excede 255 caracteres.")
+        return subject
+
+    @staticmethod
     @transaction.atomic
-    def _resolve_directory_user(attributes: dict[str, Any], username: str | None = None):
+    def _resolve_directory_user(
+        attributes: dict[str, Any], *, provider: str, subject: str
+    ):
         create_candidates = []
-        lookup_values = []
         normalized = set()
 
-        def remember(value: str, *, for_create: bool = False) -> None:
+        def remember(value: str) -> None:
             value = value.strip()
             folded = value.casefold()
             if not value or folded in normalized:
                 return
-            lookup_values.append(value)
             normalized.add(folded)
-            if for_create:
-                create_candidates.append(value)
+            create_candidates.append(value)
 
         for attribute in ("sAMAccountName", "uid"):
-            remember(LDAPBackend._first(attributes, attribute), for_create=True)
-        remember(username or "")
-        remember(LDAPBackend._first(attributes, "mail"))
+            remember(LDAPBackend._first(attributes, attribute))
         if not create_candidates:
             raise ImproperlyConfigured("A entrada LDAP autenticada não informa uid nem sAMAccountName.")
 
-        identity_query = Q()
-        for candidate in lookup_values:
-            identity_query |= Q(username__iexact=candidate)
-        matches = list(User.objects.select_for_update().filter(identity_query).order_by("pk")[:2])
-        if len(matches) > 1:
-            raise ImproperlyConfigured("Mais de uma conta local corresponde à mesma identidade LDAP.")
-        if matches:
-            return matches[0], False
+        identity = (
+            UserIdentity.objects.select_for_update()
+            .select_related("user")
+            .filter(
+                source=UserIdentitySource.LDAP,
+                provider=provider,
+                subject=subject,
+            )
+            .first()
+        )
+        if identity:
+            if identity.user.is_superuser:
+                raise ImproperlyConfigured(
+                    "Contas locais de contingência não podem ser vinculadas ao diretório."
+                )
+            return identity.user, False
+
+        legacy_identities = list(
+            UserIdentity.objects.select_for_update()
+            .select_related("user")
+            .filter(
+                source=UserIdentitySource.LDAP,
+                subject="",
+                user__username__iexact=create_candidates[0],
+            )[:2]
+        )
+        if len(legacy_identities) == 1 and not legacy_identities[0].user.is_superuser:
+            legacy_identities[0].provider = provider
+            legacy_identities[0].subject = subject
+            legacy_identities[0].save(update_fields=["provider", "subject", "updated_at"])
+            return legacy_identities[0].user, False
+
+        if User.objects.select_for_update().filter(
+            username__iexact=create_candidates[0]
+        ).exists():
+            raise ImproperlyConfigured(
+                "O identificador LDAP conflita com uma conta local e exige conciliação administrativa."
+            )
         return User.objects.get_or_create(username=create_candidates[0])
 
     @staticmethod
     def _sync_roles(user: User, groups: list[str]) -> None:
+        normalized_map = {}
+        for configured_group, mapping in settings.LDAP_GROUP_ROLE_MAP.items():
+            group_dn = configured_group.strip().casefold()
+            if not group_dn or group_dn in normalized_map:
+                raise ImproperlyConfigured("O mapeamento LDAP contém DNs de grupo inválidos ou duplicados.")
+            normalized_map[group_dn] = mapping
         desired_assignments = []
         for group in groups:
-            mapping = settings.LDAP_GROUP_ROLE_MAP.get(group)
+            mapping = normalized_map.get(group.strip().casefold())
             if not mapping:
                 continue
             entries = mapping if isinstance(mapping, list) else [mapping]

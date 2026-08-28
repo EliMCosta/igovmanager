@@ -26,6 +26,13 @@ from core.models import (
 from governance.models import GovernanceBody, ServiceType
 from integrations.models import ExternalEntityType, ExternalMapping, GLPIConnection, GLPIVersion
 
+CURRENT_SCHEMA_TARGET = [
+    ("core", "0010_authentication_hardening"),
+    ("governance", "0022_published_snapshot_metadata"),
+    ("compliance", "0010_program_campaign_closure"),
+    ("integrations", "0004_unique_external_local_owner"),
+]
+
 
 @pytest.mark.django_db(transaction=True)
 def test_access_role_migration_preserves_codes_sources_and_scopes():
@@ -66,7 +73,7 @@ def test_access_role_migration_preserves_codes_sources_and_scopes():
             ("SERVICE_ARCHITECT", "LDAP", unit.pk),
         }
     finally:
-        MigrationExecutor(connection).migrate(new_target)
+        MigrationExecutor(connection).migrate(CURRENT_SCHEMA_TARGET)
 
 
 @pytest.mark.django_db
@@ -404,20 +411,28 @@ def _authenticate_directory_user(settings, *, username: str, attributes: dict):
     settings.LDAP_GROUP_BASE_DN = ""
     service_connection = MagicMock()
     service_connection.search.return_value = True
+    attributes = dict(attributes)
     uid = attributes.get("uid") or [username]
+    attributes.setdefault(settings.LDAP_SUBJECT_ATTRIBUTE, [f"uuid-{uid[0]}"])
     service_connection.entries = [
         SimpleNamespace(
             entry_dn=f"uid={uid[0]},ou=users,dc=example,dc=test",
             entry_attributes_as_dict=attributes,
         )
     ]
-    service_context = MagicMock()
-    service_context.__enter__.return_value = service_connection
-    bind_context = MagicMock()
+    service_connection.open.return_value = None
+    service_connection.closed = False
+    service_connection.start_tls.return_value = True
+    service_connection.bind.return_value = True
+    bind_connection = MagicMock()
+    bind_connection.open.return_value = None
+    bind_connection.closed = False
+    bind_connection.start_tls.return_value = True
+    bind_connection.bind.return_value = True
 
     with (
         patch("core.auth.Server"),
-        patch("core.auth.Connection", side_effect=[service_context, bind_context]),
+        patch("core.auth.Connection", side_effect=[service_connection, bind_connection]),
     ):
         return LDAPBackend().authenticate(
             None,
@@ -441,22 +456,37 @@ def test_ldap_connections_skip_schema_attribute_name_checks(settings):
                 "sn": object(),
                 "mail": object(),
                 "cn": object(),
+                "entryUUID": object(),
             }
         )
     )
     service_connection.entries = [
         SimpleNamespace(
             entry_dn="uid=ana,ou=users,dc=example,dc=test",
-            entry_attributes_as_dict={"uid": ["ana"], "givenName": ["Ana"], "sn": ["Admin"]},
+            entry_attributes_as_dict={
+                "uid": ["ana"],
+                "givenName": ["Ana"],
+                "sn": ["Admin"],
+                "entryUUID": ["uuid-ana"],
+            },
         )
     ]
-    service_context = MagicMock()
-    service_context.__enter__.return_value = service_connection
-    bind_context = MagicMock()
+    service_connection.open.return_value = None
+    service_connection.closed = False
+    service_connection.start_tls.return_value = True
+    service_connection.bind.return_value = True
+    bind_connection = MagicMock()
+    bind_connection.open.return_value = None
+    bind_connection.closed = False
+    bind_connection.start_tls.return_value = True
+    bind_connection.bind.return_value = True
 
     with (
         patch("core.auth.Server"),
-        patch("core.auth.Connection", side_effect=[service_context, bind_context]) as connection_cls,
+        patch(
+            "core.auth.Connection",
+            side_effect=[service_connection, bind_connection],
+        ) as connection_cls,
     ):
         user = LDAPBackend().authenticate(None, username="ana", password="valid-directory-password")
 
@@ -488,7 +518,7 @@ def test_inactive_ldap_user_cannot_bypass_deactivation_with_case_variant(
 
 
 @pytest.mark.django_db
-def test_ldap_login_reuses_existing_user_when_stored_username_is_mail(settings, user_factory):
+def test_ldap_login_does_not_link_existing_local_mail_alias(settings, user_factory):
     existing = user_factory(role=Role.VIEWER, username="alice@org.test")
 
     authenticated = _authenticate_directory_user(
@@ -504,8 +534,9 @@ def test_ldap_login_reuses_existing_user_when_stored_username_is_mail(settings, 
     )
 
     assert authenticated is not None
-    assert authenticated.pk == existing.pk
-    assert get_user_model().objects.filter(username__iexact="alice").count() == 0
+    assert authenticated.pk != existing.pk
+    assert authenticated.username == "alice"
+    assert get_user_model().objects.filter(username__iexact="alice").count() == 1
     assert get_user_model().objects.filter(username__iexact="alice@org.test").count() == 1
 
 

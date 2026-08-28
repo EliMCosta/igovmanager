@@ -4,11 +4,12 @@ from django.core.mail import send_mail
 
 from core.jobs import job_handler
 from core.models import EmailState, Notification
-from governance.models import ExportRequest, ImportBatch
+from governance.models import ExportRequest, ICTPlanRevision, ImportBatch
 from governance.services.contracts import schedule_renewal_alerts
 from governance.services.exports import generate_export
+from governance.services.guiding_documents import schedule_guiding_document_alerts
 from governance.services.imports import confirm_import, stage_import_batch
-from governance.services.normatives import schedule_normative_alerts
+from governance.services.planning import generate_plan_artifacts, schedule_planning_alerts
 
 
 @job_handler("contract.renewal_alerts")
@@ -16,9 +17,19 @@ def renewal_alerts(payload: dict) -> dict:
     return schedule_renewal_alerts()
 
 
-@job_handler("normative.schedule_alerts")
-def normative_alerts(payload: dict) -> dict:
-    return schedule_normative_alerts()
+@job_handler("guiding_document.schedule_alerts")
+def guiding_document_alerts(payload: dict) -> dict:
+    return schedule_guiding_document_alerts()
+
+
+@job_handler("planning.schedule_alerts")
+def planning_alerts(payload: dict) -> dict:
+    return schedule_planning_alerts()
+
+
+@job_handler("planning.generate_artifacts")
+def planning_generate_artifacts(payload: dict) -> dict:
+    return generate_plan_artifacts(ICTPlanRevision.objects.get(pk=payload["plan_revision_id"]))
 
 
 @job_handler("notification.email")

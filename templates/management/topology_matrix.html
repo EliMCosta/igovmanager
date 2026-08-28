@@ -9,7 +9,7 @@
   <div class="form-fields-grid">
     <div class="form-field"><label class="form-label" for="consumer-filter">Consumidor</label><input class="form-control" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="Processo ou serviço"></div>
     <div class="form-field"><label class="form-label" for="dependency-filter">Dependência</label><input class="form-control" id="dependency-filter" name="dependency" value="{{ dependency_query }}" placeholder="CI ou contrato"></div>
-    <div class="form-field"><label class="form-label" for="kind-filter">Tipo de dependência</label><select class="form-select" id="kind-filter" name="kind"><option value="">Todos</option>{% for value, label in dependency_kinds %}<option value="{{ value }}"{% if dependency_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="form-field"><label class="form-label" for="kind-filter">Tipo de dependência</label><select class="form-select" id="kind-filter" name="kind" data-auto-submit><option value="">Todos</option>{% for value, label in dependency_kinds %}<option value="{{ value }}"{% if dependency_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
   </div>
   <div class="d-flex gap-2 flex-wrap mt-3"><button class="btn btn-primary">Aplicar filtros</button><button class="btn btn-outline-primary" formaction="{% url 'management:topology-matrix-export' %}">Exportar CSV</button>{% if consumer_query or dependency_query or dependency_kind %}<a class="btn btn-outline-secondary" href="{% url 'management:topology-matrix' %}">Limpar</a>{% endif %}</div>
 </form>

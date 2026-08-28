@@ -1,0 +1,4 @@
+https://glpi-tls.local {
+    tls internal
+    reverse_proxy glpi:80
+}

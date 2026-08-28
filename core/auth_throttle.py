@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+import hashlib
+from datetime import timedelta
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from .models import AuthenticationThrottle
+
+WINDOW = timedelta(minutes=5)
+ACCOUNT_THRESHOLD = 5
+SOURCE_THRESHOLD = 20
+MAX_BLOCK_SECONDS = 15 * 60
+
+
+def _digest(dimension: str, value: str) -> str:
+    material = f"{settings.SECRET_KEY}\0{dimension}\0{value}".encode()
+    return hashlib.sha256(material).hexdigest()
+
+
+def _source(request) -> str:
+    return str(request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR") or "unknown")[:64]
+
+
+def _keys(request, username: str) -> tuple[tuple[str, int], tuple[str, int]]:
+    account = username.strip().casefold()[:150]
+    return (
+        (_digest("account", account), ACCOUNT_THRESHOLD),
+        (_digest("source", _source(request)), SOURCE_THRESHOLD),
+    )
+
+
+def check_authentication_throttle(request, username: str) -> None:
+    now = timezone.now()
+    if AuthenticationThrottle.objects.filter(
+        key__in=[key for key, _threshold in _keys(request, username)],
+        blocked_until__gt=now,
+    ).exists():
+        raise ValidationError(
+            "Muitas tentativas de autenticação. Aguarde antes de tentar novamente.",
+            code="authentication_throttled",
+        )
+
+
+@transaction.atomic
+def record_authentication_failure(request, username: str) -> None:
+    now = timezone.now()
+    for key, threshold in _keys(request, username):
+        record, _created = AuthenticationThrottle.objects.select_for_update().get_or_create(
+            key=key,
+            defaults={"window_started_at": now},
+        )
+        if now - record.window_started_at >= WINDOW:
+            record.failures = 0
+            record.window_started_at = now
+            record.blocked_until = None
+        record.failures += 1
+        if record.failures >= threshold:
+            exponent = min(4, record.failures - threshold)
+            seconds = min(MAX_BLOCK_SECONDS, 60 * (2**exponent))
+            record.blocked_until = now + timedelta(seconds=seconds)
+        record.save(
+            update_fields=["failures", "window_started_at", "blocked_until", "updated_at"]
+        )
+
+
+def clear_authentication_throttle(request, username: str) -> None:
+    account_key, _threshold = _keys(request, username)[0]
+    AuthenticationThrottle.objects.filter(key=account_key).delete()

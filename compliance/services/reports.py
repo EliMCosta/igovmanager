@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import hashlib
 import io
 from html import escape
@@ -21,6 +20,7 @@ from compliance.models import (
     ReportFormat,
     ReportStatus,
 )
+from core.spreadsheets import safe_csv_writer
 
 
 def build_report_snapshot(report: ComplianceReport) -> dict:
@@ -214,7 +214,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
 
 def _csv_content(snapshot: dict) -> bytes:
     output = io.StringIO(newline="")
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output, delimiter=";", lineterminator="\n")
     writer.writerow(
         [
             "Programa",

@@ -14,6 +14,7 @@ from .models import (
     AUDITOR_INCOMPATIBLE_CAPABILITIES,
     AccessRole,
     AuditEvent,
+    AuthenticationThrottle,
     BackgroundJob,
     Capability,
     Notification,
@@ -113,7 +114,14 @@ def audit_login_failure(sender, credentials, request, **kwargs) -> None:
 def should_audit(instance) -> bool:
     if isinstance(
         instance,
-        (AuditEvent, BackgroundJob, Notification, TotpCredential, TotpEnrollmentAuthorization),
+        (
+            AuditEvent,
+            AuthenticationThrottle,
+            BackgroundJob,
+            Notification,
+            TotpCredential,
+            TotpEnrollmentAuthorization,
+        ),
     ):
         return False
     if instance._meta.model_name in {"topologyreachability", "importrow"}:

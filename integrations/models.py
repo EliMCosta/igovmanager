@@ -62,6 +62,10 @@ class GLPIConnection(TimeStampedUUIDModel):
     def clean(self) -> None:
         from django.core.exceptions import ValidationError
 
+        from integrations.security import validate_configured_base_url
+
+        validate_configured_base_url(self.base_url)
+
         if self.version == GLPIVersion.V10 and (not self.user_token or not self.app_token):
             raise ValidationError("GLPI 10 exige App-Token e User-Token.")
         if self.version == GLPIVersion.V11 and not all(
@@ -120,6 +124,11 @@ class ExternalMapping(TimeStampedUUIDModel):
                 fields=["connection", "entity_type", "local_id"],
                 condition=models.Q(local_id__isnull=False),
                 name="uniq_local_mapping",
+            ),
+            models.UniqueConstraint(
+                fields=["entity_type", "local_id"],
+                condition=models.Q(local_id__isnull=False),
+                name="uniq_external_local_owner",
             ),
         ]
         indexes = [models.Index(fields=["connection", "state"], name="mapping_connection_state_idx")]

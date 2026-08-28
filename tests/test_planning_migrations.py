@@ -1,0 +1,672 @@
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.utils import timezone
+
+CURRENT_SCHEMA_TARGET = [
+    ("core", "0010_authentication_hardening"),
+    ("governance", "0022_published_snapshot_metadata"),
+    ("compliance", "0010_program_campaign_closure"),
+    ("integrations", "0004_unique_external_local_owner"),
+]
+
+
+@pytest.fixture(autouse=True)
+def restore_current_schema_after_migration_test(transactional_db):
+    yield
+    MigrationExecutor(connection).migrate(CURRENT_SCHEMA_TARGET)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_objective_consolidation_migration_preserves_relations_and_groups_versions():
+    old_target = [("governance", "0017_planning_item_visibility")]
+    new_target = [("governance", "0018_consolidate_strategic_objectives")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_target)
+    old_apps = executor.loader.project_state(old_target).apps
+
+    try:
+        User = old_apps.get_model("auth", "User")
+        Unit = old_apps.get_model("core", "OrganizationUnit")
+        ReferenceValue = old_apps.get_model("governance", "ReferenceValue")
+        Body = old_apps.get_model("governance", "GovernanceBody")
+        Objective = old_apps.get_model("governance", "GovernanceObjective")
+        Decision = old_apps.get_model("governance", "GovernanceDecision")
+        PerformanceIndicator = old_apps.get_model("governance", "PerformanceIndicator")
+        Service = old_apps.get_model("governance", "Service")
+        Process = old_apps.get_model("governance", "ITProcess")
+        Template = old_apps.get_model("governance", "PlanningTemplate")
+        Cycle = old_apps.get_model("governance", "PlanningCycle")
+        Foundation = old_apps.get_model("governance", "PlanningFoundationRevision")
+        Plan = old_apps.get_model("governance", "ICTPlan")
+        Revision = old_apps.get_model("governance", "ICTPlanRevision")
+        OldVersion = old_apps.get_model("governance", "PlanningStrategicObjective")
+        PlanningIndicator = old_apps.get_model("governance", "PlanningIndicator")
+        Goal = old_apps.get_model("governance", "PlanningGoal")
+
+        owner = User.objects.create(username="objective-migration-owner")
+        unit = Unit.objects.create(code="MIG-OBJ", name="Unidade de migração")
+        process_category = ReferenceValue.objects.create(
+            kind="PROCESS_CATEGORY",
+            code="MIGRATION",
+            label="Migração",
+            description="",
+        )
+        indicator_unit = ReferenceValue.objects.create(
+            kind="INDICATOR_UNIT",
+            code="PERCENT-MIGRATION",
+            label="Percentual",
+            description="",
+        )
+        service = Service.objects.create(
+            name="Serviço relacionado",
+            slug="servico-relacionado-migracao",
+            service_type="BUSINESS",
+            description="Serviço preservado.",
+            audience="Interna",
+            request_instructions="",
+            request_url="",
+            service_hours="",
+            support_contact="",
+            unit=unit,
+        )
+        process = Process.objects.create(
+            code="PROC-MIG",
+            name="Processo relacionado",
+            slug="processo-relacionado-migracao",
+            description="Processo preservado.",
+            purpose="Validar a migração.",
+            inputs="",
+            outputs="",
+            document_url="",
+            next_review=date(2027, 1, 1),
+            category=process_category,
+            owner=owner,
+            unit=unit,
+        )
+        legacy = Objective.objects.create(
+            code="LEG-MIG-01",
+            title="Objetivo legado",
+            description="Descrição legada preservada.",
+            unit=unit,
+            owner=owner,
+            start_date=date(2025, 1, 1),
+            target_date=date(2027, 12, 31),
+            status="AT_RISK",
+            target_description="Resultado legado preservado.",
+            progress_percent=64,
+        )
+        legacy.services.add(service)
+        legacy.processes.add(process)
+        body = Body.objects.create(
+            code="BODY-MIG",
+            name="Comitê de migração",
+            mandate="Deliberar.",
+            chair=owner,
+        )
+        decision = Decision.objects.create(
+            reference="DEC-MIG-OBJ",
+            title="Decisão vinculada",
+            unit=unit,
+            decision_body=body,
+            decided_on=date(2026, 1, 1),
+            decision="Preservar o objetivo.",
+            rationale="Histórico.",
+            owner=owner,
+            objective=legacy,
+            evidence_url="",
+        )
+        operational_indicator = PerformanceIndicator.objects.create(
+            code="IND-OPER-MIG",
+            name="Indicador operacional",
+            description="Indicador ligado à identidade.",
+            direction="AT_LEAST",
+            target_value=Decimal("90.00"),
+            periodicity="MONTHLY",
+            calculation_method="Cálculo.",
+            deduction_rule="",
+            owner=owner,
+            unit=unit,
+            unit_of_measure=indicator_unit,
+            objective=legacy,
+        )
+
+        template = Template.objects.create(
+            code="TPL-MIG-OBJ",
+            name="Template de migração",
+            description="",
+        )
+        cycle = Cycle.objects.create(
+            code="CYCLE-MIG-OBJ",
+            title="Ciclo selecionado",
+            slug="cycle-mig-obj",
+            mode="SEPARATE",
+            scope="SELECTED_UNITS",
+            template=template,
+            owner=owner,
+            preparation_body=body,
+            inventory_body=body,
+            final_body=body,
+            created_by=owner,
+        )
+        cycle.covered_units.add(unit)
+        foundation = Foundation.objects.create(
+            cycle=cycle,
+            revision=1,
+            state="READY",
+            methodology="Método.",
+            organizational_strategies="Estratégia.",
+            work_plan="Plano de trabalho.",
+            work_start=date(2025, 1, 1),
+            work_end=date(2025, 6, 30),
+            previous_plan_results="Resultados.",
+            ict_organization="Organização.",
+            execution_capacity="Capacidade.",
+            preparation_hash="a" * 64,
+            diagnosis_hash="b" * 64,
+            created_by=owner,
+        )
+        plan = Plan.objects.create(
+            cycle=cycle,
+            kind="PETI",
+            code="PETI-MIG",
+            title="PETI de migração",
+            slug="peti-mig",
+        )
+
+        def revision(number, state, predecessor=None):
+            return Revision.objects.create(
+                plan=plan,
+                foundation=foundation,
+                revision=number,
+                predecessor=predecessor,
+                start_date=date(2026, 1, 1),
+                end_date=date(2029, 12, 31),
+                next_review=date(2026 + number, 1, 1),
+                state=state,
+                presentation="Apresentação.",
+                introduction="Introdução.",
+                terms_and_abbreviations="",
+                content_hash=f"{number}" * 64,
+                snapshot_sha256=f"{number}" * 64,
+                created_by=owner,
+            )
+
+        first_revision = revision(1, "SUPERSEDED")
+        second_revision = revision(2, "APPROVED", first_revision)
+        first_version = OldVersion.objects.create(
+            plan_revision=first_revision,
+            code="OBJ-PLAN-MIG",
+            title="Definição inicial",
+            description="Descrição inicial.",
+            owner=owner,
+            visibility="PUBLIC",
+        )
+        second_version = OldVersion.objects.create(
+            plan_revision=second_revision,
+            code="obj-plan-mig",
+            title="Definição revisada",
+            description="Descrição revisada.",
+            owner=owner,
+            visibility="INTERNAL",
+        )
+        planning_indicator = PlanningIndicator.objects.create(
+            plan_revision=first_revision,
+            objective=first_version,
+            code="IND-PLAN-MIG",
+            name="Indicador do plano",
+            description="Preservar a versão.",
+            calculation_method="Cálculo.",
+            unit_of_measure="%",
+            direction="HIGHER",
+            target_value=Decimal("95.0000"),
+            target_date=date(2027, 12, 31),
+            owner=owner,
+        )
+        goal = Goal.objects.create(
+            plan_revision=first_revision,
+            strategic_objective=first_version,
+            code="GOAL-MIG",
+            title="Meta preservada",
+            description="Meta.",
+            target_description="Resultado.",
+            target_date=date(2027, 12, 31),
+            owner=owner,
+        )
+
+        ids = {
+            "legacy": legacy.pk,
+            "decision": decision.pk,
+            "operational_indicator": operational_indicator.pk,
+            "service": service.pk,
+            "process": process.pk,
+            "first_version": first_version.pk,
+            "second_version": second_version.pk,
+            "planning_indicator": planning_indicator.pk,
+            "goal": goal.pk,
+            "unit": unit.pk,
+        }
+    finally:
+        executor = MigrationExecutor(connection)
+        executor.migrate(new_target)
+
+    new_apps = executor.loader.project_state(new_target).apps
+    NewObjective = new_apps.get_model("governance", "GovernanceObjective")
+    Definition = new_apps.get_model("governance", "StrategicObjectiveVersion")
+    NewDecision = new_apps.get_model("governance", "GovernanceDecision")
+    NewPerformanceIndicator = new_apps.get_model("governance", "PerformanceIndicator")
+    NewPlanningIndicator = new_apps.get_model("governance", "PlanningIndicator")
+    NewGoal = new_apps.get_model("governance", "PlanningGoal")
+
+    migrated_legacy = NewObjective.objects.get(pk=ids["legacy"])
+    legacy_definition = Definition.objects.get(
+        objective=migrated_legacy,
+        origin="LEGACY",
+    )
+    assert migrated_legacy.status == "AT_RISK"
+    assert migrated_legacy.progress_percent == 64
+    assert legacy_definition.title == "Objetivo legado"
+    assert legacy_definition.description == "Descrição legada preservada."
+    assert legacy_definition.target_description == "Resultado legado preservado."
+    assert set(legacy_definition.services.values_list("pk", flat=True)) == {ids["service"]}
+    assert set(legacy_definition.processes.values_list("pk", flat=True)) == {ids["process"]}
+    assert NewDecision.objects.get(pk=ids["decision"]).objective_id == ids["legacy"]
+    assert NewPerformanceIndicator.objects.get(pk=ids["operational_indicator"]).objective_id == ids["legacy"]
+
+    first = Definition.objects.get(pk=ids["first_version"])
+    second = Definition.objects.get(pk=ids["second_version"])
+    assert first.objective_id == second.objective_id
+    planned_identity = NewObjective.objects.get(pk=first.objective_id)
+    assert planned_identity.code == "OBJ-PLAN-MIG"
+    assert planned_identity.unit_id == ids["unit"]
+    assert first.start_date == date(2026, 1, 1)
+    assert first.target_date == date(2029, 12, 31)
+    assert first.target_description == "Descrição inicial."
+    assert NewPlanningIndicator.objects.get(pk=ids["planning_indicator"]).objective_id == ids["first_version"]
+    assert NewGoal.objects.get(pk=ids["goal"]).strategic_objective_id == ids["first_version"]
+    MigrationExecutor(connection).migrate(
+        [("governance", "0021_guiding_documents_cascade_schema")]
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_guiding_document_cascade_migration_preserves_history_and_assignments():
+    old_targets = [
+        ("core", "0008_alter_capability_code"),
+        ("compliance", "0010_program_campaign_closure"),
+        ("governance", "0019_alter_planningmonitoringperiod_state"),
+    ]
+    new_targets = [("governance", "0021_guiding_documents_cascade_schema")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_targets)
+    old_apps = executor.loader.project_state(old_targets).apps
+
+    User = old_apps.get_model("auth", "User")
+    Unit = old_apps.get_model("core", "OrganizationUnit")
+    Capability = old_apps.get_model("core", "Capability")
+    AccessRole = old_apps.get_model("core", "AccessRole")
+    RoleAssignment = old_apps.get_model("core", "RoleAssignment")
+    AuditEvent = old_apps.get_model("core", "AuditEvent")
+    Release = old_apps.get_model("compliance", "SCFCatalogRelease")
+    Domain = old_apps.get_model("compliance", "SCFDomain")
+    Control = old_apps.get_model("compliance", "SCFControl")
+    Program = old_apps.get_model("compliance", "ComplianceProgram")
+    Baseline = old_apps.get_model("compliance", "BaselineRevision")
+    Requirement = old_apps.get_model("compliance", "BaselineRequirementSnapshot")
+    Document = old_apps.get_model("governance", "NormativeInstrument")
+    DocumentRevision = old_apps.get_model("governance", "NormativeRevision")
+    Publication = old_apps.get_model("governance", "Publication")
+    Snapshot = old_apps.get_model("governance", "PublishedSnapshot")
+    Body = old_apps.get_model("governance", "GovernanceBody")
+    Template = old_apps.get_model("governance", "PlanningTemplate")
+    Cycle = old_apps.get_model("governance", "PlanningCycle")
+    Foundation = old_apps.get_model("governance", "PlanningFoundationRevision")
+    Campaign = old_apps.get_model("governance", "PlanningNeedCampaign")
+    Need = old_apps.get_model("governance", "PlanningNeed")
+    Plan = old_apps.get_model("governance", "ICTPlan")
+    PlanRevision = old_apps.get_model("governance", "ICTPlanRevision")
+    Objective = old_apps.get_model("governance", "GovernanceObjective")
+    ObjectiveVersion = old_apps.get_model("governance", "StrategicObjectiveVersion")
+
+    actor = User.objects.create(username="guiding-migration-actor", is_active=True)
+    reviewer = User.objects.create(username="guiding-migration-reviewer", is_active=True)
+    unit = Unit.objects.create(code="GUIDE-MIG", name="Unidade da migração direcionadora")
+    manage, _ = Capability.objects.update_or_create(
+        code="governance.normatives.manage",
+        defaults={
+            "name": "Gerenciar normativos",
+            "description": "Capacidade legada.",
+            "category": "GOVERNANCE",
+        },
+    )
+    review, _ = Capability.objects.update_or_create(
+        code="governance.normatives.review",
+        defaults={
+            "name": "Revisar normativos",
+            "description": "Capacidade legada.",
+            "category": "GOVERNANCE",
+        },
+    )
+    access_role = AccessRole.objects.create(
+        code="GUIDING_MIGRATION_ROLE",
+        name="Papel legado de normativos",
+    )
+    access_role.capabilities.add(manage, review)
+    RoleAssignment.objects.create(user=actor, role=access_role, unit=unit)
+
+    release = Release.objects.create(
+        version="guiding-migration",
+        source_hash="a" * 64,
+        source_name="scf.csv",
+        imported_by=actor,
+        summary={},
+    )
+    domain = Domain.objects.create(
+        release=release,
+        code="GOV",
+        name="Governança",
+    )
+    control = Control.objects.create(
+        release=release,
+        domain=domain,
+        code="GOV-01",
+        source_domain_name="Governance",
+        title="Controle preservado",
+        description="Controle relacionado ao documento.",
+        cadence="ANNUAL",
+        source_cadence="Annual",
+        question="O controle está definido?",
+        weight=5,
+        maturity_criteria={},
+        content_hash="b" * 64,
+    )
+    body = Body.objects.create(
+        code="BODY-GUIDE-MIG",
+        name="Comitê de migração",
+        mandate="Deliberar documentos e planos.",
+        chair=reviewer,
+    )
+    document = Document.objects.create(
+        code="POL-GUIDE-MIG",
+        kind="POLICY",
+        unit=unit,
+        owner=actor,
+        slug="pol-guide-mig",
+        visibility="PUBLISHABLE",
+    )
+    document_revision = DocumentRevision.objects.create(
+        instrument=document,
+        revision=1,
+        state="APPROVED",
+        title="Política preservada",
+        summary="Conteúdo histórico preservado.",
+        issuer="Autoridade pública",
+        reference="POL-GUIDE-MIG-R1",
+        jurisdiction="Brasil",
+        approval_body=body,
+        published_on=date(2026, 1, 1),
+        effective_from=date(2026, 1, 1),
+        effective_to=date(2029, 12, 31),
+        next_review=date(2027, 1, 1),
+        catalog_release=release,
+        source_kind="FILE",
+        file="governance/normatives/preserved/policy.pdf",
+        original_name="policy.pdf",
+        mime_type="application/pdf",
+        size=321,
+        source_sha256="c" * 64,
+        content_hash="d" * 64,
+        created_by=actor,
+        submitted_by=actor,
+        submitted_at=timezone.now(),
+        reviewer=reviewer,
+        approved_by=reviewer,
+        approved_at=timezone.now(),
+    )
+    document_revision.controls.add(control)
+    Document.objects.filter(pk=document.pk).update(current_revision=document_revision)
+    publication = Publication.objects.create(
+        resource_type="NORMATIVE",
+        resource_id=document.pk,
+        slug="pol-guide-mig",
+        title="Política preservada",
+        state="PUBLISHED",
+        draft_payload={"revision_id": str(document_revision.pk)},
+        created_by=actor,
+        updated_by=actor,
+    )
+    published_snapshot = Snapshot.objects.create(
+        id=uuid4(),
+        publication=publication,
+        revision=1,
+        payload={"title": "Política preservada"},
+        checksum="e" * 64,
+        approved_by=reviewer,
+    )
+    program = Program.objects.create(
+        code="PROGRAM-GUIDE-MIG",
+        name="Programa preservado",
+        description="Programa de conformidade.",
+        unit=unit,
+    )
+    baseline = Baseline.objects.create(
+        program=program,
+        release=release,
+        revision=1,
+        notes="Baseline histórico.",
+        created_by=actor,
+    )
+    requirement = Requirement.objects.create(
+        baseline=baseline,
+        source_revision=document_revision,
+        source_type="NORMATIVE",
+        classification="MCR",
+        rationale="Obrigação preservada.",
+        title=document_revision.title,
+        reference=document_revision.reference,
+        description=document_revision.summary,
+        url="",
+        starts_on=document_revision.effective_from,
+        ends_on=document_revision.effective_to,
+        content_hash=document_revision.content_hash,
+    )
+
+    template = Template.objects.create(
+        code="TPL-GUIDE-MIG",
+        name="Template de migração",
+        description="",
+    )
+    cycle = Cycle.objects.create(
+        code="CYCLE-GUIDE-MIG",
+        title="Ciclo de migração",
+        slug="cycle-guide-mig",
+        mode="CONSOLIDATED",
+        scope="INSTITUTIONAL",
+        template=template,
+        owner=actor,
+        preparation_body=body,
+        inventory_body=body,
+        final_body=body,
+        created_by=actor,
+    )
+    foundation = Foundation.objects.create(
+        cycle=cycle,
+        revision=1,
+        state="PREPARATION_REVIEW",
+        methodology="Método.",
+        organizational_strategies="Estratégia.",
+        work_plan="Plano de trabalho.",
+        work_start=date(2026, 1, 1),
+        work_end=date(2026, 6, 30),
+        previous_plan_results="Resultados.",
+        ict_organization="Organização.",
+        execution_capacity="Capacidade.",
+        preparation_hash="f" * 64,
+        diagnosis_hash="1" * 64,
+        created_by=actor,
+    )
+    campaign = Campaign.objects.create(
+        foundation=foundation,
+        title="Campanha histórica",
+        instructions="Instruções.",
+        starts_on=date(2026, 1, 1),
+        ends_on=date(2026, 1, 31),
+        created_by=actor,
+    )
+    need = Need.objects.create(
+        campaign=campaign,
+        code="NEED-GUIDE-MIG",
+        unit=unit,
+        requester=actor,
+        category="SERVICE",
+        title="Necessidade histórica",
+        description="Descrição.",
+        justification="Justificativa.",
+        expected_outcome="Resultado.",
+        strategic_alignment="Alinhamento textual histórico preservado.",
+    )
+    plan = Plan.objects.create(
+        cycle=cycle,
+        kind="CONSOLIDATED",
+        code="PDTIC-GUIDE-MIG",
+        title="Plano histórico",
+        slug="pdtic-guide-mig",
+    )
+    approved_plan_revision = PlanRevision.objects.create(
+        plan=plan,
+        foundation=foundation,
+        revision=1,
+        start_date=date(2026, 1, 1),
+        end_date=date(2029, 12, 31),
+        next_review=date(2027, 1, 1),
+        state="APPROVED",
+        presentation="Apresentação aprovada.",
+        introduction="Introdução aprovada.",
+        content_hash="2" * 64,
+        snapshot={"legacy": True},
+        snapshot_sha256="3" * 64,
+        created_by=actor,
+        approved_by=reviewer,
+        approved_at=timezone.now(),
+    )
+    review_plan_revision = PlanRevision.objects.create(
+        plan=plan,
+        foundation=foundation,
+        revision=2,
+        predecessor=approved_plan_revision,
+        start_date=date(2026, 1, 1),
+        end_date=date(2029, 12, 31),
+        next_review=date(2027, 1, 1),
+        state="REVIEW",
+        presentation="Apresentação em análise.",
+        introduction="Introdução em análise.",
+        content_hash="4" * 64,
+        snapshot={"review": True},
+        snapshot_sha256="5" * 64,
+        created_by=actor,
+        submitted_by=actor,
+        submitted_at=timezone.now(),
+        decision_recorder=reviewer,
+    )
+    Plan.objects.filter(pk=plan.pk).update(current_revision=approved_plan_revision)
+    objective = Objective.objects.create(code="OETIC-GUIDE-MIG", unit=unit)
+    objective_version = ObjectiveVersion.objects.create(
+        objective=objective,
+        plan_revision=approved_plan_revision,
+        origin="PLANNING",
+        title="Objetivo de TIC preservado",
+        description="Descrição do OETIC.",
+        target_description="Resultado mensurável.",
+        start_date=date(2026, 1, 1),
+        target_date=date(2029, 12, 31),
+        owner=actor,
+    )
+    audit = AuditEvent.objects.create(
+        actor=actor,
+        actor_identifier=actor.username,
+        action="LEGACY_GUIDING_DOCUMENT_EVENT",
+        object_type="governance.normativerevision",
+        object_id=str(document_revision.pk),
+        previous_hash="",
+        entry_hash="6" * 64,
+    )
+
+    ids = {
+        "document": document.pk,
+        "document_revision": document_revision.pk,
+        "publication": publication.pk,
+        "snapshot": published_snapshot.pk,
+        "requirement": requirement.pk,
+        "need": need.pk,
+        "foundation": foundation.pk,
+        "approved_plan_revision": approved_plan_revision.pk,
+        "review_plan_revision": review_plan_revision.pk,
+        "objective": objective.pk,
+        "objective_version": objective_version.pk,
+        "audit": audit.pk,
+    }
+
+    executor = MigrationExecutor(connection)
+    executor.migrate(new_targets)
+    new_apps = executor.loader.project_state(new_targets).apps
+    NewCapability = new_apps.get_model("core", "Capability")
+    NewAccessRole = new_apps.get_model("core", "AccessRole")
+    NewAuditEvent = new_apps.get_model("core", "AuditEvent")
+    NewDocument = new_apps.get_model("governance", "GuidingDocument")
+    NewDocumentRevision = new_apps.get_model("governance", "GuidingDocumentRevision")
+    NewPublication = new_apps.get_model("governance", "Publication")
+    NewSnapshot = new_apps.get_model("governance", "PublishedSnapshot")
+    NewRequirement = new_apps.get_model("compliance", "BaselineRequirementSnapshot")
+    NewNeed = new_apps.get_model("governance", "PlanningNeed")
+    NewFoundation = new_apps.get_model("governance", "PlanningFoundationRevision")
+    NewPlanRevision = new_apps.get_model("governance", "ICTPlanRevision")
+    NewObjective = new_apps.get_model("governance", "ICTStrategicObjective")
+    NewObjectiveVersion = new_apps.get_model("governance", "ICTStrategicObjectiveVersion")
+    ICTAlignment = new_apps.get_model("governance", "ICTObjectiveAlignment")
+
+    migrated_document = NewDocument.objects.get(pk=ids["document"])
+    migrated_revision = NewDocumentRevision.objects.get(pk=ids["document_revision"])
+    assert migrated_document.current_revision_id == ids["document_revision"]
+    assert migrated_revision.document_id == ids["document"]
+    assert migrated_revision.file.name == "governance/normatives/preserved/policy.pdf"
+    assert set(migrated_revision.controls.values_list("pk", flat=True)) == {control.pk}
+    assert NewPublication.objects.get(pk=ids["publication"]).resource_type == "GUIDING_DOCUMENT"
+    assert NewPublication.objects.get(pk=ids["publication"]).slug == "pol-guide-mig"
+    assert NewSnapshot.objects.get(pk=ids["snapshot"]).payload == {
+        "title": "Política preservada"
+    }
+    assert NewRequirement.objects.get(pk=ids["requirement"]).source_revision_id == ids[
+        "document_revision"
+    ]
+    assert NewNeed.objects.get(pk=ids["need"]).alignment_rationale == (
+        "Alinhamento textual histórico preservado."
+    )
+    assert NewFoundation.objects.get(pk=ids["foundation"]).state == "PREPARATION_RETURNED"
+    assert NewFoundation.objects.get(pk=ids["foundation"]).preparation_hash == ""
+    assert NewPlanRevision.objects.get(pk=ids["approved_plan_revision"]).state == "APPROVED"
+    returned_revision = NewPlanRevision.objects.get(pk=ids["review_plan_revision"])
+    assert returned_revision.state == "RETURNED"
+    assert returned_revision.content_hash == ""
+    assert returned_revision.snapshot == {}
+    assert returned_revision.snapshot_sha256 == ""
+    assert NewObjective.objects.filter(pk=ids["objective"]).exists()
+    assert NewObjectiveVersion.objects.get(pk=ids["objective_version"]).objective_id == ids[
+        "objective"
+    ]
+    assert not ICTAlignment.objects.exists()
+    migrated_role = NewAccessRole.objects.get(pk=access_role.pk)
+    assert set(migrated_role.capabilities.values_list("code", flat=True)) == {
+        "governance.guiding_documents.manage",
+        "governance.guiding_documents.review",
+    }
+    assert not NewCapability.objects.filter(code__startswith="governance.normatives").exists()
+    migrated_audit = NewAuditEvent.objects.get(pk=ids["audit"])
+    assert migrated_audit.object_type == "governance.normativerevision"
+    assert migrated_audit.entry_hash == "6" * 64
+    MigrationExecutor(connection).migrate(new_targets)

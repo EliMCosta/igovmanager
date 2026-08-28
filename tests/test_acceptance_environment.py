@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -35,6 +36,7 @@ from core.acceptance import (
 from core.models import (
     AssignmentSource,
     AuditEvent,
+    BackgroundJob,
     JobStatus,
     Role,
     RoleAssignment,
@@ -46,10 +48,14 @@ from governance.models import (
     Contract,
     ContractObligation,
     ObligationStatus,
+    PlanningCycle,
+    PlanningGuidingDocument,
+    PlanningNeedAlignment,
     Publication,
     PublicationState,
     Supplier,
 )
+from integrations.models import GLPIConnection, GLPIVersion
 
 
 def small_scf_csv(control_count: int = 7) -> bytes:
@@ -142,6 +148,25 @@ def test_acceptance_guards_reject_unsafe_or_malformed_flags(monkeypatch):
     assert strict_env_bool("LOAD_SYNTHETIC_DATA", default=True) is False
 
 
+def test_acceptance_compose_defaults_to_complete_automatic_initialization():
+    project_root = Path(__file__).resolve().parents[1]
+    compose = (project_root / "compose.acceptance.yml").read_text(encoding="utf-8")
+    initializer = (project_root / "deploy/acceptance/init.sh").read_text(encoding="utf-8")
+    bundled_catalog = project_root / "fixtures/scf.csv"
+
+    assert "${ACCEPTANCE_SCF_SOURCE:-./fixtures/scf.csv}:/fixtures/scf.csv:ro,Z" in compose
+    assert "SCF_CSV_PATH: /fixtures/scf.csv" in compose
+    with bundled_catalog.open("rb") as source:
+        assert hashlib.file_digest(source, "sha256").hexdigest() == synthetic.EXPECTED_SCF_SHA256
+    assert "python manage.py check" in initializer
+    assert "python manage.py makemigrations --check --dry-run" in initializer
+    assert "python manage.py migrate --noinput" in initializer
+    assert "python manage.py migrate --check" in initializer
+    assert initializer.index("python manage.py migrate --noinput") < initializer.index(
+        "python manage.py bootstrap_acceptance"
+    )
+
+
 def test_ldap_role_map_file_is_exclusive_validated_and_required_to_be_an_object(monkeypatch, tmp_path):
     role_map = tmp_path / "roles.json"
     role_map.write_text('{"group": "VIEWER"}', encoding="utf-8")
@@ -216,6 +241,39 @@ def test_glpi_named_fixture_is_reused_before_create():
     client.create.return_value = {"id": 42}
     assert synthetic._glpi_named(client, "Computer", "[ACE] Novo", {}) == "42"
     client.create.assert_called_once_with("Computer", {"name": "[ACE] Novo"})
+
+
+@pytest.mark.django_db
+def test_acceptance_glpi_mapping_is_explicit_and_cannot_be_rebound():
+    connection = GLPIConnection.objects.create(
+        name="GLPI aceite explícito",
+        base_url="https://glpi.example/",
+        version=GLPIVersion.V10,
+        app_token="app-token",
+        user_token="user-token",
+    )
+    first = Supplier.objects.create(legal_name="Fornecedor explicitamente vinculado")
+    second = Supplier.objects.create(legal_name="Fornecedor concorrente")
+
+    mapping = synthetic._bind_acceptance_mapping(
+        connection,
+        synthetic.ExternalEntityType.SUPPLIER,
+        "Supplier",
+        "41",
+        first.pk,
+    )
+
+    assert mapping.local_id == first.pk
+    with pytest.raises(CommandError, match="outro vínculo local"):
+        synthetic._bind_acceptance_mapping(
+            connection,
+            synthetic.ExternalEntityType.SUPPLIER,
+            "Supplier",
+            "41",
+            second.pk,
+        )
+    mapping.refresh_from_db()
+    assert mapping.local_id == first.pk
 
 
 @pytest.mark.django_db
@@ -306,6 +364,25 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(monkeypatch, t
     release = synthetic._import_catalog(content, source_path.name, admin)
     context = synthetic._seed_domain(release)
 
+    assert PlanningCycle.objects.count() == 1
+    assert context.planning_cycle.code == synthetic.CURRENT_PLANNING_CODE
+    assert context.planning_cycle.title == "Planejamento de TIC 2026–2027"
+    assert context.planning_plan.title == "PETI/PDTI 2026–2027"
+    assert context.institutional_plan_revision.document.kind == "INSTITUTIONAL_PLAN"
+    assert context.institutional_objective_version.code == "OEI-01"
+    assert PlanningGuidingDocument.objects.filter(
+        foundation__cycle=context.planning_cycle,
+        document_revision=context.institutional_plan_revision,
+    ).exists()
+    assert PlanningNeedAlignment.objects.filter(
+        institutional_objective_version=context.institutional_objective_version,
+        need__campaign__foundation__cycle=context.planning_cycle,
+    ).exists()
+    assert RoleAssignment.objects.filter(
+        user__username="katia.tic",
+        unit__code="TIC",
+        role__capabilities__code="governance.planning.contribute",
+    ).exists()
     assert set(context.services) == {"cidadao", "integracao", "protocolo", "cluster"}
     assert Contract.objects.count() == 5
     assert context.processes["parent"].next_review < context.today
@@ -323,6 +400,5 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(monkeypatch, t
         PublicationState.RETURNED,
         PublicationState.PUBLISHED,
     }
-    assert AuditEvent.objects.filter(action="ACCEPTANCE_DIAGNOSTIC_STATE_CREATED").exists()
-    assert synthetic.BackgroundJob.objects.filter(status=JobStatus.DEAD).exists()
+    assert not BackgroundJob.objects.filter(status=JobStatus.DEAD).exists()
     assert SCFCatalogImport.objects.get().status == CatalogImportStatus.COMPLETED

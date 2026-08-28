@@ -42,28 +42,20 @@ def connection():
 def test_webhook_requires_signature_and_is_idempotent(client, connection):
     url = reverse("integrations:glpi-webhook", args=[connection.pk])
     body = json.dumps({"itemtype": "Ticket", "id": 10}).encode()
-    assert client.post(url, body, content_type="application/json").status_code == 401
-    signature = hmac.new(connection.webhook_secret.encode(), body, hashlib.sha256).hexdigest()
-    headers = {"HTTP_X_GLPI_SIGNATURE": f"sha256={signature}", "HTTP_X_GLPI_DELIVERY": "event-1"}
+    timestamp = str(int(datetime.now(tz=UTC).timestamp()))
+    unsigned = {"HTTP_X_GLPI_TIMESTAMP": timestamp, "HTTP_X_GLPI_DELIVERY": "event-1"}
+    assert client.post(url, body, content_type="application/json", **unsigned).status_code == 401
+    signature = hmac.new(
+        connection.webhook_secret.encode(),
+        body + timestamp.encode(),
+        hashlib.sha256,
+    ).hexdigest()
+    headers = {**unsigned, "HTTP_X_GLPI_SIGNATURE": f"sha256={signature}"}
     assert client.post(url, body, content_type="application/json", **headers).status_code == 202
     duplicate = client.post(url, body, content_type="application/json", **headers)
     assert duplicate.json()["duplicate"] is True
     assert WebhookEvent.objects.count() == 1
     assert BackgroundJob.objects.filter(job_type="glpi.process_webhook").count() == 1
-
-
-@pytest.mark.django_db
-def test_glpi_11_webhook_crc_challenge(client, connection):
-    url = reverse("integrations:glpi-webhook", args=[connection.pk])
-    response = client.get(url, {"crc_token": "challenge-token"})
-    expected = hmac.new(
-        connection.webhook_secret.encode(),
-        b"challenge-token",
-        hashlib.sha256,
-    ).hexdigest()
-
-    assert response.status_code == 200
-    assert response.content.decode() == expected
 
 
 @pytest.mark.django_db
@@ -113,6 +105,29 @@ def test_webhook_processing_refetches_canonical_remote_item(connection):
 
 
 @pytest.mark.django_db
+def test_webhook_has_no_public_challenge_endpoint(client, connection):
+    """O desafio GET devolvia HMAC(secret, dados_do_chamador) sem autenticação:
+    qualquer um obtinha assinaturas válidas para o POST (oráculo de assinatura)."""
+    url = reverse("integrations:glpi-webhook", args=[connection.pk])
+    response = client.get(url, {"crc_token": "qualquer-coisa"})
+    assert response.status_code == 405
+
+
+@pytest.mark.django_db
+def test_webhook_requires_timestamp(client, connection):
+    url = reverse("integrations:glpi-webhook", args=[connection.pk])
+    body = json.dumps({"itemtype": "Ticket", "id": 10}).encode()
+    signature = hmac.new(connection.webhook_secret.encode(), body, hashlib.sha256).hexdigest()
+    response = client.post(
+        url,
+        body,
+        content_type="application/json",
+        HTTP_X_GLPI_SIGNATURE=f"sha256={signature}",
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
 def test_webhook_rejects_expired_timestamp(client, connection):
     url = reverse("integrations:glpi-webhook", args=[connection.pk])
     body = json.dumps({"itemtype": "Ticket", "id": 10}).encode()
@@ -135,20 +150,25 @@ def test_webhook_rejects_expired_timestamp(client, connection):
 @pytest.mark.django_db
 def test_webhook_rejects_non_object_payload_and_long_delivery_id(client, connection):
     url = reverse("integrations:glpi-webhook", args=[connection.pk])
-    body = b"[]"
-    signature = hmac.new(connection.webhook_secret.encode(), body, hashlib.sha256).hexdigest()
-    headers = {"HTTP_X_GLPI_SIGNATURE": f"sha256={signature}"}
+    timestamp = str(int(datetime.now(tz=UTC).timestamp()))
 
-    assert client.post(url, body, content_type="application/json", **headers).status_code == 400
+    def signed(body):
+        signature = hmac.new(
+            connection.webhook_secret.encode(),
+            body + timestamp.encode(),
+            hashlib.sha256,
+        ).hexdigest()
+        return {"HTTP_X_GLPI_SIGNATURE": f"sha256={signature}", "HTTP_X_GLPI_TIMESTAMP": timestamp}
+
+    assert client.post(url, b"[]", content_type="application/json", **signed(b"[]")).status_code == 400
 
     body = json.dumps({"itemtype": "Ticket", "id": 10}).encode()
-    signature = hmac.new(connection.webhook_secret.encode(), body, hashlib.sha256).hexdigest()
     response = client.post(
         url,
         body,
         content_type="application/json",
-        HTTP_X_GLPI_SIGNATURE=f"sha256={signature}",
         HTTP_X_GLPI_DELIVERY="x" * 256,
+        **signed(body),
     )
     assert response.status_code == 400
     assert not WebhookEvent.objects.exists()
@@ -162,20 +182,20 @@ def test_glpi_sync_interval_must_be_positive(connection):
 
 
 @pytest.mark.django_db
-@patch("integrations.glpi.httpx.post")
-def test_glpi_11_uses_oauth_password_grant_and_pinned_api(mock_post, connection):
+@patch("integrations.glpi._bounded_request")
+def test_glpi_11_uses_oauth_password_grant_and_pinned_api(mock_request, connection):
     token_response = Mock(is_error=False)
     token_response.json.return_value = {"access_token": "abc", "expires_in": 3600}
-    mock_post.return_value = token_response
+    mock_request.return_value = token_response
     assert V11GLPIClient(connection)._access_token() == "abc"
-    assert mock_post.call_args.args[0] == "https://glpi.example/api.php/token"
-    assert mock_post.call_args.kwargs["data"]["grant_type"] == "password"
+    assert mock_request.call_args.args == ("POST", "https://glpi.example/api.php/token")
+    assert mock_request.call_args.kwargs["data"]["grant_type"] == "password"
     assert V11GLPIClient(connection).api_root == "https://glpi.example/api.php/v2.3/"
 
 
 @pytest.mark.django_db
-@patch("integrations.glpi.httpx.get")
-def test_glpi_10_uses_app_and_user_tokens(mock_get):
+@patch("integrations.glpi._bounded_request")
+def test_glpi_10_uses_app_and_user_tokens(mock_request):
     connection = GLPIConnection.objects.create(
         name="GLPI 10",
         base_url="https://legacy.example/",
@@ -185,7 +205,11 @@ def test_glpi_10_uses_app_and_user_tokens(mock_get):
     )
     response = Mock(is_error=False)
     response.json.return_value = {"session_token": "session"}
-    mock_get.return_value = response
+    mock_request.return_value = response
     assert LegacyGLPIClient(connection)._session_token() == "session"
-    assert mock_get.call_args.kwargs["headers"]["App-Token"] == "app"
-    assert mock_get.call_args.kwargs["headers"]["Authorization"] == "user_token user"
+    assert mock_request.call_args.args == (
+        "GET",
+        "https://legacy.example/apirest.php/initSession",
+    )
+    assert mock_request.call_args.kwargs["headers"]["App-Token"] == "app"
+    assert mock_request.call_args.kwargs["headers"]["Authorization"] == "user_token user"

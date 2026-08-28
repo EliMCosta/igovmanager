@@ -13,16 +13,45 @@ from governance.api import (
     FinancialEntryViewSet,
     GovernanceBodyViewSet,
     GovernanceDecisionViewSet,
-    GovernanceObjectiveViewSet,
     GovernanceRiskViewSet,
+    GuidingDocumentRevisionViewSet,
+    GuidingDocumentViewSet,
+    ICTObjectiveAlignmentViewSet,
+    ICTPlanRevisionViewSet,
+    ICTPlanViewSet,
+    ICTStrategicObjectiveVersionViewSet,
+    ICTStrategicObjectiveViewSet,
     ImportBatchViewSet,
     IndicatorMeasurementViewSet,
+    InstitutionalObjectiveVersionViewSet,
+    InstitutionalObjectiveViewSet,
     InstrumentViewSet,
     ITProcessViewSet,
-    NormativeInstrumentViewSet,
-    NormativeRevisionViewSet,
     OrganizationUnitViewSet,
     PerformanceIndicatorViewSet,
+    PlanningActionViewSet,
+    PlanningBudgetItemViewSet,
+    PlanningCriticalSuccessFactorViewSet,
+    PlanningCycleViewSet,
+    PlanningFoundationRevisionViewSet,
+    PlanningFoundationSectionViewSet,
+    PlanningGoalViewSet,
+    PlanningGuidingDocumentViewSet,
+    PlanningIndicatorViewSet,
+    PlanningMilestoneViewSet,
+    PlanningMonitoringPeriodViewSet,
+    PlanningNeedAlignmentViewSet,
+    PlanningNeedCampaignViewSet,
+    PlanningNeedViewSet,
+    PlanningPersonnelActionViewSet,
+    PlanningPlanSectionViewSet,
+    PlanningPrincipleViewSet,
+    PlanningPriorityCriterionViewSet,
+    PlanningReferenceDocumentViewSet,
+    PlanningRiskViewSet,
+    PlanningStrategicThemeViewSet,
+    PlanningSWOTItemViewSet,
+    PlanningTeamMemberViewSet,
     PublicationViewSet,
     ReferenceValueViewSet,
     ResponsibleViewSet,
@@ -44,11 +73,21 @@ router.register("responsaveis-contratuais", AssignmentViewSet)
 router.register("financeiro", FinancialEntryViewSet)
 router.register("obrigacoes-contratuais", ContractObligationViewSet)
 router.register("fiscalizacoes-contratuais", ContractPerformanceReviewViewSet)
-router.register("governanca/objetivos", GovernanceObjectiveViewSet)
 router.register("governanca/decisoes", GovernanceDecisionViewSet)
 router.register("governanca/instancias", GovernanceBodyViewSet)
-router.register("governanca/normativos", NormativeInstrumentViewSet)
-router.register("governanca/normativos-revisoes", NormativeRevisionViewSet)
+router.register(
+    "governanca/documentos-direcionadores/revisoes",
+    GuidingDocumentRevisionViewSet,
+)
+router.register(
+    "governanca/documentos-direcionadores/objetivos-institucionais",
+    InstitutionalObjectiveViewSet,
+)
+router.register(
+    "governanca/documentos-direcionadores/objetivos-institucionais-versoes",
+    InstitutionalObjectiveVersionViewSet,
+)
+router.register("governanca/documentos-direcionadores", GuidingDocumentViewSet)
 router.register("governanca/riscos", GovernanceRiskViewSet)
 router.register("governanca/indicadores", PerformanceIndicatorViewSet)
 router.register("governanca/medicoes", IndicatorMeasurementViewSet)
@@ -56,6 +95,58 @@ router.register("governanca/mudancas", ChangeAssessmentViewSet)
 router.register("governanca/continuidade/planos", ContinuityPlanViewSet)
 router.register("governanca/continuidade/exercicios", ContinuityExerciseViewSet)
 router.register("governanca/avaliacoes-fornecedores", SupplierEvaluationViewSet)
+router.register(
+    "governanca/planejamento/revisoes-base",
+    PlanningFoundationRevisionViewSet,
+)
+router.register("governanca/planejamento/campanhas", PlanningNeedCampaignViewSet)
+router.register("governanca/planejamento/equipe", PlanningTeamMemberViewSet)
+router.register("governanca/planejamento/referencias", PlanningReferenceDocumentViewSet)
+router.register(
+    "governanca/planejamento/documentos-direcionadores",
+    PlanningGuidingDocumentViewSet,
+)
+router.register("governanca/planejamento/principios", PlanningPrincipleViewSet)
+router.register("governanca/planejamento/swot", PlanningSWOTItemViewSet)
+router.register("governanca/planejamento/secoes-base", PlanningFoundationSectionViewSet)
+router.register("governanca/planejamento/criterios", PlanningPriorityCriterionViewSet)
+router.register("governanca/planejamento/planos", ICTPlanViewSet)
+router.register(
+    "governanca/planejamento/revisoes-planos",
+    ICTPlanRevisionViewSet,
+)
+router.register("governanca/planejamento/necessidades", PlanningNeedViewSet)
+router.register("governanca/planejamento/objetivos-tic", ICTStrategicObjectiveViewSet)
+router.register("governanca/planejamento/acoes", PlanningActionViewSet)
+router.register("governanca/planejamento/temas", PlanningStrategicThemeViewSet)
+router.register(
+    "governanca/planejamento/objetivos-tic-versoes",
+    ICTStrategicObjectiveVersionViewSet,
+)
+router.register(
+    "governanca/planejamento/alinhamentos-oei-oetic",
+    ICTObjectiveAlignmentViewSet,
+)
+router.register(
+    "governanca/planejamento/alinhamentos-necessidades-oei",
+    PlanningNeedAlignmentViewSet,
+)
+router.register("governanca/planejamento/indicadores", PlanningIndicatorViewSet)
+router.register("governanca/planejamento/metas", PlanningGoalViewSet)
+router.register("governanca/planejamento/marcos", PlanningMilestoneViewSet)
+router.register("governanca/planejamento/pessoal", PlanningPersonnelActionViewSet)
+router.register("governanca/planejamento/orcamento", PlanningBudgetItemViewSet)
+router.register(
+    "governanca/planejamento/fatores-criticos",
+    PlanningCriticalSuccessFactorViewSet,
+)
+router.register("governanca/planejamento/riscos", PlanningRiskViewSet)
+router.register("governanca/planejamento/secoes-plano", PlanningPlanSectionViewSet)
+router.register(
+    "governanca/planejamento/periodos",
+    PlanningMonitoringPeriodViewSet,
+)
+router.register("governanca/planejamento", PlanningCycleViewSet)
 router.register("configuracoes/capacidades", CapabilityViewSet)
 router.register("configuracoes/papeis", AccessRoleViewSet)
 router.register("configuracoes/atribuicoes", RoleAssignmentViewSet)

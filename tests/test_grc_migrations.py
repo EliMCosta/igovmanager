@@ -8,10 +8,24 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
+CURRENT_SCHEMA_TARGET = [
+    ("core", "0010_authentication_hardening"),
+    ("governance", "0022_published_snapshot_metadata"),
+    ("compliance", "0010_program_campaign_closure"),
+    ("integrations", "0004_unique_external_local_owner"),
+]
+
+
+@pytest.fixture(autouse=True)
+def restore_current_schema_after_migration_test(transactional_db):
+    yield
+    MigrationExecutor(connection).migrate(CURRENT_SCHEMA_TARGET)
+
 
 @pytest.mark.django_db(transaction=True)
 def test_existing_decisions_obligations_sources_and_owners_are_migrated():
     old_targets = [
+        ("core", "0004_alter_roleassignment_role"),
         ("governance", "0011_it_process_management"),
         ("compliance", "0001_initial"),
     ]
@@ -284,7 +298,10 @@ def test_existing_decisions_obligations_sources_and_owners_are_migrated():
 
 @pytest.mark.django_db(transaction=True)
 def test_existing_external_reports_are_linked_to_a_migrated_audit_engagement():
-    old_targets = [("compliance", "0006_findingdeadlineextension")]
+    old_targets = [
+        ("core", "0007_access_roles_and_capabilities"),
+        ("compliance", "0006_findingdeadlineextension"),
+    ]
     latest_targets = [
         ("core", "0007_access_roles_and_capabilities"),
         ("compliance", "0009_compliancefinding_remediation_summary"),
@@ -400,6 +417,7 @@ def test_pending_external_response_is_released_from_legacy_auditor():
 @pytest.mark.django_db(transaction=True)
 def test_explicit_review_migration_returns_unassigned_decisions_and_preserves_terminal_history():
     old_targets = [
+        ("core", "0007_access_roles_and_capabilities"),
         ("governance", "0012_alter_publication_resource_type_and_more"),
         ("compliance", "0009_compliancefinding_remediation_summary"),
     ]

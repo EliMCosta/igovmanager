@@ -1,0 +1,63 @@
+{% extends "management/base.html" %}
+{% load static govtic %}
+{% static 'img/icons.svg' as icon_sprite %}
+{% block title %}Preparar conteúdo{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div>
+    <span class="eyebrow text-primary">Publicações</span>
+    <h1>Preparar conteúdo</h1>
+    <p>Selecione uma fonte elegível no seu escopo editorial. A preparação cria ou atualiza um rascunho com os campos públicos autorizados.</p>
+  </div>
+</div>
+
+<form class="search-bar mb-4" method="get" role="search">
+  <label class="visually-hidden" for="publication-source-search">Pesquisar fontes</label>
+  <div class="search-input-wrap">
+    <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
+    <input class="form-control" id="publication-source-search" type="search" name="q" value="{{ query }}" placeholder="Código, nome, número ou título">
+  </div>
+  <label class="visually-hidden" for="publication-source-type">Tipo</label>
+  <select class="form-select" id="publication-source-type" name="type" data-auto-submit>
+    <option value="">Todos os tipos</option>
+    {% for value, label in type_choices %}<option value="{{ value }}"{% if selected_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label class="visually-hidden" for="publication-source-unit">Unidade</label>
+  <select class="form-select" id="publication-source-unit" name="unit" data-auto-submit>
+    <option value="">Todas as unidades</option>
+    {% for value, label in unit_options %}<option value="{{ value }}"{% if selected_unit == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-outline-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg> Filtrar</button>
+</form>
+
+<div class="panel table-responsive operational-table">
+  <table class="table align-middle">
+    <thead><tr><th>Fonte</th><th>Tipo</th><th>Escopo</th><th>Situação editorial</th><th>Ação</th></tr></thead>
+    <tbody>
+      {% for item in page %}
+        <tr>
+          <td data-label="Fonte"><strong>{{ item.title }}</strong></td>
+          <td data-label="Tipo">{{ item.type_label }}</td>
+          <td data-label="Escopo">{{ item.unit_label }}</td>
+          <td data-label="Situação editorial">
+            {% if item.publication %}<span class="badge text-bg-{{ item.publication.state|status_class }}">{{ item.publication.get_state_display }}</span>{% else %}<span class="text-muted">Ainda não preparada</span>{% endif %}
+          </td>
+          <td data-label="Ação">
+            {% if item.publication.state == 'REVIEW' %}
+              <a class="btn btn-sm btn-outline-primary" href="{% url 'management:publication-detail' item.publication.pk %}">Abrir revisão</a>
+            {% else %}
+              <form method="post" action="{% url 'management:publication-prepare' item.resource_type item.resource_id %}">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-primary" type="submit">{% if item.publication %}Atualizar rascunho{% else %}Preparar{% endif %}</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">Nenhuma fonte elegível corresponde aos filtros selecionados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
+{% endblock %}

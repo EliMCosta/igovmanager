@@ -1,0 +1,33 @@
+{% if navigation.primary %}
+  <div class="module-navigation">
+    <div class="module-navigation-desktop">
+      <nav class="module-navigation-row" aria-label="Navegação de {{ navigation.label }}">
+        {% for link in navigation.primary %}
+          <a{% if link.active %} class="active" aria-current="page"{% endif %} href="{{ link.url }}">{{ link.label }}</a>
+        {% endfor %}
+      </nav>
+      {% if navigation.secondary %}
+        <nav class="module-navigation-row module-navigation-secondary" aria-label="Seção atual de {{ navigation.label }}">
+          {% for link in navigation.secondary %}
+            <a{% if link.active %} class="active" aria-current="page"{% endif %} href="{{ link.url }}">{{ link.label }}</a>
+          {% endfor %}
+        </nav>
+      {% endif %}
+    </div>
+
+    <details class="module-navigation-mobile">
+      <summary>{{ navigation.label }}: {% for link in navigation.primary %}{% if link.mobile_current %}{{ link.label }}{% endif %}{% endfor %}{% for link in navigation.secondary %}{% if link.mobile_current %}{{ link.label }}{% endif %}{% endfor %}</summary>
+      <nav aria-label="Navegação de {{ navigation.label }}">
+        {% for link in navigation.primary %}
+          <a{% if link.mobile_current %} class="active" aria-current="page"{% endif %} href="{{ link.url }}">{{ link.label }}</a>
+        {% endfor %}
+        {% if navigation.secondary %}
+          <span class="module-navigation-mobile-heading">Nesta seção</span>
+          {% for link in navigation.secondary %}
+            <a{% if link.mobile_current %} class="active" aria-current="page"{% endif %} href="{{ link.url }}">{{ link.label }}</a>
+          {% endfor %}
+        {% endif %}
+      </nav>
+    </details>
+  </div>
+{% endif %}

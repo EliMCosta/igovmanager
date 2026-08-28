@@ -82,7 +82,15 @@ from compliance.services.workflow import (
     submit_assessment,
 )
 from core.acceptance import GLPI_CONNECTION_NAME, require_acceptance_mode
-from core.models import AuditEvent, BackgroundJob, JobStatus, OrganizationUnit
+from core.models import (
+    AccessRole,
+    AssignmentSource,
+    AuditEvent,
+    Capability,
+    CapabilityCode,
+    OrganizationUnit,
+    RoleAssignment,
+)
 from governance.models import (
     AcceptanceRecommendation,
     ChangeAssessment,
@@ -105,26 +113,47 @@ from governance.models import (
     FinancialEntryType,
     GovernanceBody,
     GovernanceDecision,
-    GovernanceObjective,
     GovernanceRisk,
     GovernanceSettings,
+    GuidingDocument,
+    GuidingDocumentKind,
+    GuidingDocumentRevision,
+    GuidingDocumentRevisionState,
+    GuidingDocumentSourceKind,
+    GuidingDocumentVisibility,
+    ICTObjectiveDefinitionOrigin,
+    ICTPlan,
+    ICTPlanKind,
+    ICTStrategicObjective,
+    ICTStrategicObjectiveVersion,
     IndicatorDirection,
     IndicatorMeasurement,
     IndicatorPeriodicity,
+    InstitutionalObjective,
+    InstitutionalObjectiveVersion,
     InstitutionalPage,
     InstrumentType,
     ITProcess,
     Lifecycle,
     MeasurementState,
-    NormativeInstrument,
-    NormativeKind,
-    NormativeRevision,
-    NormativeRevisionState,
-    NormativeSourceKind,
-    NormativeVisibility,
     ObjectiveStatus,
     ObligationStatus,
     PerformanceIndicator,
+    PlanningCycle,
+    PlanningFoundationRevision,
+    PlanningGuidingDocument,
+    PlanningMode,
+    PlanningNeed,
+    PlanningNeedAlignment,
+    PlanningNeedCampaign,
+    PlanningNeedCategory,
+    PlanningPrinciple,
+    PlanningReferenceDocument,
+    PlanningScope,
+    PlanningTeamMember,
+    PlanningTeamRole,
+    PlanningTemplate,
+    PlanningVisibility,
     Publication,
     PublicationState,
     PublishedSnapshot,
@@ -141,13 +170,13 @@ from governance.models import (
     TopologyEdge,
 )
 from governance.services.exports import generate_export
-from governance.services.imports import confirm_import, stage_csv
-from governance.services.normatives import (
+from governance.services.guiding_documents import (
     approve_revision,
     return_revision,
     save_revision_source,
     submit_revision,
 )
+from governance.services.imports import confirm_import, stage_csv
 from governance.services.oversight import (
     approve_continuity_plan,
     approve_contract_review,
@@ -185,9 +214,10 @@ from integrations.models import (
     WebhookState,
 )
 
-DATASET_VERSION = "2026.2-realistic-v1"
+DATASET_VERSION = "2026.2-realistic-v5"
 DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
+CURRENT_PLANNING_CODE = "ACE-PETIPDTI-2026"
 EXPECTED_SCF_SHA256 = "66516e01145554bbb1a6cf598a6bdd5ca428c6b20516515fcf253fdf239c5ef1"
 EXPECTED_SCF_VERSION = "2026.2"
 EXPECTED_SCF_SUMMARY = {
@@ -215,9 +245,13 @@ class SyntheticContext:
     suppliers: dict[str, Supplier]
     contracts: dict[str, Contract]
     risk: GovernanceRisk | None = None
-    normative: NormativeInstrument | None = None
+    guiding_document: GuidingDocument | None = None
+    institutional_plan_revision: GuidingDocumentRevision | None = None
+    institutional_objective_version: InstitutionalObjectiveVersion | None = None
     indicator: PerformanceIndicator | None = None
     campaign: object | None = None
+    planning_cycle: PlanningCycle | None = None
+    planning_plan: ICTPlan | None = None
 
 
 def _checked(model, **values):
@@ -273,7 +307,8 @@ def _domain_content_exists() -> bool:
         ITProcess.objects.exists,
         Supplier.objects.exists,
         Contract.objects.exists,
-        GovernanceObjective.objects.exists,
+        ICTStrategicObjective.objects.exists,
+        PlanningCycle.objects.exists,
         Publication.objects.exists,
         ComplianceProgram.objects.exists,
         ExternalMapping.objects.exists,
@@ -686,20 +721,25 @@ def _seed_governance(context: SyntheticContext) -> None:
     )
     body.members.add(bruno, diego, admin, elena)
     objective = _checked(
-        GovernanceObjective,
+        ICTStrategicObjective,
         code="ACE-OBJ-01",
-        title="Elevar a confiabilidade dos serviços digitais",
-        description="Reduzir interrupções e melhorar a experiência dos usuários.",
         unit=tic,
-        owner=bruno,
-        start_date=context.today - timedelta(days=180),
-        target_date=context.today + timedelta(days=185),
         status=ObjectiveStatus.AT_RISK,
-        target_description="Atingir disponibilidade consolidada de 99,9%.",
         progress_percent=62,
     )
-    objective.services.add(context.services["cidadao"])
-    objective.processes.add(context.processes["parent"])
+    objective_definition = _checked(
+        ICTStrategicObjectiveVersion,
+        objective=objective,
+        origin=ICTObjectiveDefinitionOrigin.LEGACY,
+        title="Elevar a confiabilidade dos serviços digitais",
+        description="Reduzir interrupções e melhorar a experiência dos usuários.",
+        target_description="Atingir disponibilidade consolidada de 99,9%.",
+        start_date=context.today - timedelta(days=180),
+        target_date=context.today + timedelta(days=185),
+        owner=bruno,
+    )
+    objective_definition.services.add(context.services["cidadao"])
+    objective_definition.processes.add(context.processes["parent"])
     GovernanceDecision.objects.create(
         reference="CGTIC-ACE-2026-01",
         title="Priorizar recuperação do portal de serviços",
@@ -739,16 +779,16 @@ def _seed_governance(context: SyntheticContext) -> None:
 
     controls = list(context.release.controls.order_by("source_order")[:4])
     instrument = _checked(
-        NormativeInstrument,
+        GuidingDocument,
         code="POL-SEG-ACE-01",
-        kind=NormativeKind.POLICY,
+        kind=GuidingDocumentKind.POLICY,
         unit=None,
         owner=bruno,
-        visibility=NormativeVisibility.PUBLISHABLE,
+        visibility=GuidingDocumentVisibility.PUBLISHABLE,
     )
     revision = _checked(
-        NormativeRevision,
-        instrument=instrument,
+        GuidingDocumentRevision,
+        document=instrument,
         revision=1,
         title="Política de Segurança e Resiliência Digital",
         summary="Define responsabilidades e requisitos mínimos de proteção e continuidade.",
@@ -760,27 +800,73 @@ def _seed_governance(context: SyntheticContext) -> None:
         effective_from=context.today - timedelta(days=30),
         next_review=context.today + timedelta(days=335),
         catalog_release=context.release,
-        source_kind=NormativeSourceKind.LINK,
-        url="https://normativos.example.invalid/pol-seg-ace-01",
+        source_kind=GuidingDocumentSourceKind.LINK,
+        url="https://documentos.example.invalid/pol-seg-ace-01",
         created_by=bruno,
     )
     save_revision_source(revision, url=revision.url)
     revision.controls.set(controls[:3])
     submit_revision(revision, bruno, admin)
     approve_revision(revision, admin)
-    context.normative = instrument
+    context.guiding_document = instrument
+
+    institutional_plan = _checked(
+        GuidingDocument,
+        code="PEI-ACE-2026-2029",
+        kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+        unit=None,
+        owner=bruno,
+        visibility=GuidingDocumentVisibility.PUBLISHABLE,
+    )
+    institutional_revision = _checked(
+        GuidingDocumentRevision,
+        document=institutional_plan,
+        revision=1,
+        title="Plano Estratégico Institucional 2026–2029",
+        summary="Direciona os resultados institucionais que a TIC deve apoiar.",
+        issuer="Administração superior",
+        reference="PEI-ACE-2026-2029",
+        jurisdiction="Institucional",
+        approval_body=body,
+        published_on=context.today - timedelta(days=60),
+        effective_from=context.today - timedelta(days=30),
+        effective_to=context.today + timedelta(days=4 * 365),
+        next_review=context.today + timedelta(days=335),
+        source_kind=GuidingDocumentSourceKind.LINK,
+        url="https://documentos.example.invalid/pei-ace-2026-2029",
+        created_by=bruno,
+    )
+    save_revision_source(institutional_revision, url=institutional_revision.url)
+    institutional_objective = _checked(
+        InstitutionalObjective,
+        document=institutional_plan,
+        code="OEI-01",
+    )
+    institutional_objective_version = _checked(
+        InstitutionalObjectiveVersion,
+        objective=institutional_objective,
+        document_revision=institutional_revision,
+        title="Elevar a continuidade e a confiança nos serviços institucionais",
+        description="Assegurar serviços prioritários resilientes, seguros e orientados a valor.",
+        expected_outcome="Serviços prioritários com disponibilidade e recuperação demonstradas.",
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    institutional_revision = submit_revision(institutional_revision, bruno, admin)
+    institutional_revision = approve_revision(institutional_revision, admin)
+    context.institutional_plan_revision = institutional_revision
+    context.institutional_objective_version = institutional_objective_version
 
     returned_instrument = _checked(
-        NormativeInstrument,
+        GuidingDocument,
         code="PAD-ARQ-ACE-02",
-        kind=NormativeKind.STANDARD,
+        kind=GuidingDocumentKind.STANDARD,
         unit=tic,
         owner=bruno,
-        visibility=NormativeVisibility.INTERNAL,
+        visibility=GuidingDocumentVisibility.INTERNAL,
     )
     returned_revision = _checked(
-        NormativeRevision,
-        instrument=returned_instrument,
+        GuidingDocumentRevision,
+        document=returned_instrument,
         revision=1,
         title="Padrão de Arquitetura de Integrações",
         summary="Padroniza APIs e eventos usados por serviços digitais.",
@@ -791,8 +877,8 @@ def _seed_governance(context: SyntheticContext) -> None:
         effective_from=context.today + timedelta(days=30),
         next_review=context.today + timedelta(days=365),
         catalog_release=context.release,
-        source_kind=NormativeSourceKind.LINK,
-        url="https://normativos.example.invalid/pad-arq-ace-02",
+        source_kind=GuidingDocumentSourceKind.LINK,
+        url="https://documentos.example.invalid/pad-arq-ace-02",
         created_by=bruno,
     )
     save_revision_source(returned_revision, url=returned_revision.url)
@@ -999,6 +1085,131 @@ def _seed_governance(context: SyntheticContext) -> None:
     return_supplier_evaluation(returned_evaluation, joao, reason="Quantificar reincidências por prioridade.")
 
 
+def _seed_planning(context: SyntheticContext) -> None:
+    bruno = context.users["bruno.governanca"]
+    katia = context.users["katia.tic"]
+    body = GovernanceBody.objects.get(code="CGTIC-ACE")
+    template = PlanningTemplate.objects.get(code="SISP")
+    contributor_role, _ = AccessRole.objects.update_or_create(
+        code="PLANNING_CONTRIBUTOR",
+        defaults={
+            "name": "Colaborador de planejamento",
+            "description": "Submete necessidades no escopo formal de um ciclo.",
+            "active": True,
+        },
+    )
+    contributor_role.capabilities.set(
+        [Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE)]
+    )
+    RoleAssignment.objects.update_or_create(
+        user=katia,
+        role=contributor_role,
+        unit=context.units["TIC"],
+        defaults={"source": AssignmentSource.LOCAL},
+    )
+    cycle = _checked(
+        PlanningCycle,
+        code=CURRENT_PLANNING_CODE,
+        title="Planejamento de TIC 2026–2027",
+        mode=PlanningMode.CONSOLIDATED,
+        scope=PlanningScope.INSTITUTIONAL,
+        template=template,
+        owner=bruno,
+        preparation_body=body,
+        inventory_body=body,
+        final_body=body,
+        created_by=bruno,
+    )
+    PlanningTeamMember.objects.create(
+        cycle=cycle,
+        user=bruno,
+        role=PlanningTeamRole.COORDINATOR,
+    )
+    PlanningTeamMember.objects.create(
+        cycle=cycle,
+        user=katia,
+        role=PlanningTeamRole.COLLABORATOR,
+        unit=context.units["TIC"],
+    )
+    plan = _checked(
+        ICTPlan,
+        cycle=cycle,
+        kind=ICTPlanKind.CONSOLIDATED,
+        code=CURRENT_PLANNING_CODE,
+        title="PETI/PDTI 2026–2027",
+    )
+    foundation = _checked(
+        PlanningFoundationRevision,
+        cycle=cycle,
+        revision=1,
+        methodology=(
+            "Processo participativo baseado no guia SISP, com oficinas, inventário de "
+            "necessidades e priorização colegiada."
+        ),
+        organizational_strategies=(
+            "Plano institucional, estratégia de governo digital e política de segurança."
+        ),
+        work_plan="Preparar, diagnosticar, planejar, deliberar e publicar o plano consolidado.",
+        work_start=context.today,
+        work_end=context.today + timedelta(days=120),
+        previous_plan_results="Avaliação do plano anterior em preparação.",
+        ict_organization="Unidade de TIC central com responsáveis por arquitetura e contratos.",
+        execution_capacity="Capacidade inicial em levantamento pelas oficinas de diagnóstico.",
+        created_by=bruno,
+    )
+    PlanningReferenceDocument.objects.create(
+        foundation=foundation,
+        code="SISP-PDTIC",
+        title="Guia de PDTIC do SISP",
+        description="Referência metodológica do processo de elaboração.",
+        url=(
+            "https://www.gov.br/governodigital/pt-br/estrategias-e-governanca-digital/"
+            "sisp/guia-do-gestor/pdtic"
+        ),
+    )
+    PlanningPrinciple.objects.create(
+        foundation=foundation,
+        code="FOCO-VALOR",
+        title="Entrega de valor público",
+        description="Priorizar resultados mensuráveis para cidadãos e áreas usuárias.",
+        source="Estratégia institucional",
+    )
+    PlanningGuidingDocument.objects.create(
+        foundation=foundation,
+        document_revision=context.institutional_plan_revision,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    campaign = PlanningNeedCampaign.objects.create(
+        foundation=foundation,
+        title="Coleta de necessidades para 2026–2027",
+        instructions="Descreva o problema, o resultado esperado e o alinhamento estratégico.",
+        starts_on=context.today,
+        ends_on=context.today + timedelta(days=30),
+        created_by=bruno,
+    )
+    need = PlanningNeed.objects.create(
+        campaign=campaign,
+        code="NEC-TIC-001",
+        unit=context.units["TIC"],
+        requester=katia,
+        category=PlanningNeedCategory.INFRASTRUCTURE,
+        title="Elevar a resiliência da plataforma de serviços",
+        description="Reduzir pontos únicos de falha nos componentes críticos.",
+        justification="Os exercícios de continuidade identificaram dependências frágeis.",
+        expected_outcome="Serviços críticos com recuperação testada e mensurada.",
+        alignment_rationale="Confiabilidade dos serviços digitais.",
+    )
+    PlanningNeedAlignment.objects.create(
+        need=need,
+        institutional_objective_version=context.institutional_objective_version,
+        rationale="A necessidade materializa a continuidade definida pelo OEI-01.",
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    context.campaign = campaign
+    context.planning_cycle = cycle
+    context.planning_plan = plan
+
+
 def _seed_publications(context: SyntheticContext) -> None:
     editor = context.users["gina.editorial"]
     publisher = context.users["joao.multifuncao"]
@@ -1016,7 +1227,8 @@ def _seed_publications(context: SyntheticContext) -> None:
         context.suppliers["cloud"],
         context.contracts["normal"],
         page,
-        context.normative,
+        context.guiding_document,
+        context.institutional_plan_revision.document,
         context.indicator,
     )
     for resource in resources:
@@ -1419,7 +1631,6 @@ def _seed_compliance(context: SyntheticContext) -> None:
 
 def _seed_operations(context: SyntheticContext) -> None:
     elena = context.users["elena.contratos"]
-    admin = context.users["admin.local"]
     content = (
         "Nº CONTRATO;ANO;EMPRESA;CNPJ;OBJETO;ÁREA DO GESTOR;STATUS;FASE DO CONTRATO;"
         "GESTOR;MATRÍCULA GESTOR;FISCAL;MATRÍCULA DO FISCAL;INICIAL;FINAL;VALOR ORIGINAL\n"
@@ -1438,24 +1649,6 @@ def _seed_operations(context: SyntheticContext) -> None:
         parameters={"scenario": "acceptance"},
     )
     generate_export(export)
-    job = BackgroundJob.objects.create(
-        job_type="acceptance.intentional_failure",
-        payload={"scenario": "diagnostic-state"},
-        status=JobStatus.RUNNING,
-        attempts=1,
-        max_attempts=1,
-        locked_at=context.now,
-        locked_by="acceptance-init",
-    )
-    job.fail(RuntimeError("Falha sintética intencional para demonstrar diagnóstico e repetição."))
-    AuditEvent.append(
-        action="ACCEPTANCE_DIAGNOSTIC_STATE_CREATED",
-        object_type="core.backgroundjob",
-        object_id=str(job.pk),
-        actor=admin,
-        source="SYSTEM",
-        metadata={"expected_status": JobStatus.DEAD},
-    )
 
 
 @transaction.atomic
@@ -1493,6 +1686,7 @@ def _seed_domain(release: SCFCatalogRelease) -> SyntheticContext:
     _seed_portfolio(context)
     _seed_contracts(context)
     _seed_governance(context)
+    _seed_planning(context)
     _seed_publications(context)
     _seed_compliance(context)
     _seed_operations(context)
@@ -1518,13 +1712,51 @@ def _glpi_named(client, item_type: str, name: str, payload: dict) -> str:
     return _created_id(client.create(item_type, {"name": name, **payload}), item_type)
 
 
+def _bind_acceptance_mapping(
+    connection: GLPIConnection,
+    entity_type: str,
+    external_type: str,
+    external_id: str,
+    local_id,
+) -> ExternalMapping:
+    owned_elsewhere = (
+        ExternalMapping.objects.filter(entity_type=entity_type, local_id=local_id)
+        .exclude(
+            connection=connection,
+            external_type=external_type,
+            external_id=external_id,
+        )
+        .exists()
+    )
+    if owned_elsewhere:
+        raise CommandError(
+            f"O registro local {entity_type}:{local_id} já pertence a outro mapeamento GLPI."
+        )
+    mapping, _created = ExternalMapping.objects.get_or_create(
+        connection=connection,
+        external_type=external_type,
+        external_id=external_id,
+        defaults={"entity_type": entity_type, "local_id": local_id},
+    )
+    if mapping.entity_type != entity_type or (
+        mapping.local_id is not None and mapping.local_id != local_id
+    ):
+        raise CommandError(
+            f"O identificador GLPI {external_type}:{external_id} já possui outro vínculo local."
+        )
+    if mapping.local_id is None:
+        mapping.local_id = local_id
+        mapping.save(update_fields=["local_id", "updated_at"])
+    return mapping
+
+
 def _seed_glpi(context: SyntheticContext) -> None:
     connection = GLPIConnection.objects.get(name=GLPI_CONNECTION_NAME, enabled=True)
     client = client_for(connection)
     ids: dict[str, str] = {}
     try:
         for key, supplier in context.suppliers.items():
-            ids[f"supplier:{key}"] = _glpi_named(
+            external_id = _glpi_named(
                 client,
                 "Supplier",
                 supplier.legal_name,
@@ -1533,6 +1765,14 @@ def _seed_glpi(context: SyntheticContext) -> None:
                     "registration_number": supplier.cnpj,
                     "is_deleted": False,
                 },
+            )
+            ids[f"supplier:{key}"] = external_id
+            _bind_acceptance_mapping(
+                connection,
+                ExternalEntityType.SUPPLIER,
+                "Supplier",
+                external_id,
+                supplier.pk,
             )
         for key, label, item_type in (
             ("computer", "[ACE] Servidor de aplicação 01", "Computer"),
@@ -1553,34 +1793,46 @@ def _seed_glpi(context: SyntheticContext) -> None:
                 None,
             )
             if existing:
-                ids[f"contract:{key}"] = str(existing["id"])
-                continue
-            ids[f"contract:{key}"] = _created_id(
-                client.create(
+                external_id = str(existing["id"])
+            else:
+                external_id = _created_id(
+                    client.create(
+                        "Contract",
+                        {
+                            "name": external_name,
+                            "num": contract.display_number,
+                            "begin_date": instrument.start_date.isoformat()
+                            if instrument and instrument.start_date
+                            else None,
+                            "duration": (
+                                (instrument.end_date.year - instrument.start_date.year) * 12
+                                + instrument.end_date.month
+                                - instrument.start_date.month
+                                if instrument and instrument.start_date and instrument.end_date
+                                else None
+                            ),
+                            "cost": str(contract.current_value or "0"),
+                            "suppliers_id": ids[
+                                "supplier:conflict"
+                                if key == "conflict"
+                                else (
+                                    "supplier:support"
+                                    if key == "renewing"
+                                    else "supplier:cloud"
+                                )
+                            ],
+                            "is_deleted": contract.status == ContractStatus.CLOSED,
+                        },
+                    ),
                     "Contract",
-                    {
-                        "name": external_name,
-                        "num": contract.display_number,
-                        "begin_date": instrument.start_date.isoformat()
-                        if instrument and instrument.start_date
-                        else None,
-                        "duration": (
-                            (instrument.end_date.year - instrument.start_date.year) * 12
-                            + instrument.end_date.month
-                            - instrument.start_date.month
-                            if instrument and instrument.start_date and instrument.end_date
-                            else None
-                        ),
-                        "cost": str(contract.current_value or "0"),
-                        "suppliers_id": ids[
-                            "supplier:conflict"
-                            if key == "conflict"
-                            else ("supplier:support" if key == "renewing" else "supplier:cloud")
-                        ],
-                        "is_deleted": contract.status == ContractStatus.CLOSED,
-                    },
-                ),
+                )
+            ids[f"contract:{key}"] = external_id
+            _bind_acceptance_mapping(
+                connection,
+                ExternalEntityType.CONTRACT,
                 "Contract",
+                external_id,
+                contract.pk,
             )
         links = client.list("Contract_Item", start=0, limit=500)
         if not any(
@@ -1639,6 +1891,11 @@ def _dataset_counts() -> dict[str, int]:
         "processes": ITProcess.objects.count(),
         "suppliers": Supplier.objects.count(),
         "contracts": Contract.objects.count(),
+        "guiding_documents": GuidingDocument.objects.count(),
+        "institutional_objectives": InstitutionalObjectiveVersion.objects.count(),
+        "planning_guiding_documents": PlanningGuidingDocument.objects.count(),
+        "need_alignments": PlanningNeedAlignment.objects.count(),
+        "planning_cycles": PlanningCycle.objects.count(),
         "publications": Publication.objects.count(),
         "snapshots": PublishedSnapshot.objects.count(),
         "programs": ComplianceProgram.objects.count(),
@@ -1667,6 +1924,11 @@ def verify_synthetic_data() -> dict[str, int]:
         "processes": 2,
         "suppliers": 4,
         "contracts": 5,
+        "guiding_documents": 3,
+        "institutional_objectives": 1,
+        "planning_guiding_documents": 1,
+        "need_alignments": 1,
+        "planning_cycles": 1,
         "publications": 10,
         "snapshots": 7,
         "programs": 2,
@@ -1676,25 +1938,46 @@ def verify_synthetic_data() -> dict[str, int]:
         "glpi_mappings": 10,
     }
     failures = {key: (minimum, counts[key]) for key, minimum in minimums.items() if counts[key] < minimum}
+    if counts["planning_cycles"] != 1:
+        failures["planning_cycles"] = (1, counts["planning_cycles"])
     if failures:
         raise CommandError(f"A carga sintética ficou incompleta: {failures}.")
     state_checks = {
         "measurement_returned": IndicatorMeasurement.objects.filter(state=MeasurementState.RETURNED).exists(),
-        "normative_returned": NormativeRevision.objects.filter(
-            state=NormativeRevisionState.RETURNED
+        "guiding_document_returned": GuidingDocumentRevision.objects.filter(
+            state=GuidingDocumentRevisionState.RETURNED
+        ).exists(),
+        "institutional_plan_approved": GuidingDocumentRevision.objects.filter(
+            document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+            state=GuidingDocumentRevisionState.APPROVED,
+        ).exists(),
+        "institutional_plan_selected": PlanningGuidingDocument.objects.filter(
+            document_revision__document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+            document_revision__state=GuidingDocumentRevisionState.APPROVED,
         ).exists(),
         "assessment_returned": ControlAssessment.objects.filter(state=AssessmentState.RETURNED).exists(),
         "publication_draft": Publication.objects.filter(state=PublicationState.DRAFT).exists(),
         "publication_review": Publication.objects.filter(state=PublicationState.REVIEW).exists(),
         "publication_returned": Publication.objects.filter(state=PublicationState.RETURNED).exists(),
         "publication_published": Publication.objects.filter(state=PublicationState.PUBLISHED).count() >= 7,
+        "planning_consolidated": PlanningCycle.objects.filter(
+            code=CURRENT_PLANNING_CODE,
+            active=True,
+            mode=PlanningMode.CONSOLIDATED,
+            plans__kind=ICTPlanKind.CONSOLIDATED,
+        ).exists(),
+        "planning_contributor_authorized": RoleAssignment.objects.filter(
+            user__username="katia.tic",
+            unit__code="TIC",
+            role__active=True,
+            role__capabilities__code=CapabilityCode.PLANNING_CONTRIBUTE,
+        ).exists(),
         "rasci_complete": set(ControlResponsibility.objects.values_list("responsibility", flat=True))
         >= set(ResponsibilityKind.values),
         "glpi_conflict": ExternalMapping.objects.filter(state=SyncState.CONFLICT).exists(),
         "ticket_mapping": ExternalMapping.objects.filter(entity_type=ExternalEntityType.TICKET).exists(),
         "change_mapping": ExternalMapping.objects.filter(entity_type=ExternalEntityType.CHANGE).exists(),
         "failed_webhook": WebhookEvent.objects.filter(state=WebhookState.FAILED).exists(),
-        "dead_job": BackgroundJob.objects.filter(status=JobStatus.DEAD).exists(),
     }
     missing_states = sorted(key for key, present in state_checks.items() if not present)
     if missing_states:

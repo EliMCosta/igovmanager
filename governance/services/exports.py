@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import io
 from datetime import timedelta
 
@@ -10,6 +9,7 @@ from openpyxl import Workbook
 from weasyprint import HTML
 
 from core.permissions import scope_queryset
+from core.spreadsheets import neutralize_spreadsheet_row, safe_csv_writer
 from governance.models import Contract, ExportFormat, ExportRequest, ExportStatus
 
 HEADERS = [
@@ -60,7 +60,7 @@ def _contract_rows(user):
 
 def _csv(rows: list[list]) -> bytes:
     output = io.StringIO()
-    writer = csv.writer(output, delimiter=";", lineterminator="\n")
+    writer = safe_csv_writer(output, delimiter=";", lineterminator="\n")
     writer.writerow(HEADERS)
     writer.writerows(rows)
     return b"\xef\xbb\xbf" + output.getvalue().encode("utf-8")
@@ -69,9 +69,9 @@ def _csv(rows: list[list]) -> bytes:
 def _xlsx(rows: list[list]) -> bytes:
     workbook = Workbook(write_only=True)
     sheet = workbook.create_sheet("Contratos")
-    sheet.append(HEADERS)
+    sheet.append(neutralize_spreadsheet_row(HEADERS))
     for row in rows:
-        sheet.append(row)
+        sheet.append(neutralize_spreadsheet_row(row))
     output = io.BytesIO()
     workbook.save(output)
     return output.getvalue()

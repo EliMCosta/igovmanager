@@ -9,7 +9,7 @@
   <title>{% block title %}Gestão{% endblock %} · GovTIC</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/govtic.css' %}?v=20260823.6">
+  <link rel="stylesheet" href="{% static 'css/govtic.css' %}?v=20260826.2">
 </head>
 <body class="management-body">
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
@@ -42,9 +42,9 @@
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#governance"></use></svg>
               <span>Visão da governança</span>
             </a>
-            <a {% management_nav_attrs 'objectives' %} href="{% url 'management:objective-list' %}">
+            <a {% management_nav_attrs 'planning' %} href="{% url 'management:planning-list' %}">
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg>
-              <span>Estratégia e objetivos</span>
+              <span>Planejamento de TIC</span>
             </a>
             <a {% management_nav_attrs 'decisions' %} href="{% url 'management:decision-list' %}">
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#decision"></use></svg>
@@ -54,9 +54,9 @@
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg>
               <span>Organização</span>
             </a>
-            <a {% management_nav_attrs 'normatives' %} href="{% url 'management:normative-list' %}">
+            <a {% management_nav_attrs 'guiding_documents' %} href="{% url 'management:guiding-document-list' %}">
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#normative"></use></svg>
-              <span>Normativos e regulamentos</span>
+              <span>Documentos direcionadores</span>
             </a>
           </div>
         </details>
@@ -65,35 +65,10 @@
           <summary>Gestão</summary>
           <div class="sidebar-section-items">
             {% if show_compliance_navigation %}
-              <details class="sidebar-subsection{% if management_navigation.area == 'compliance' %} current-branch{% endif %}"{% if management_navigation.area == 'compliance' %} open{% endif %}>
-                <summary><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>Conformidade</span></summary>
-                <div class="sidebar-subsection-items">
-                  <a {% management_nav_attrs 'compliance-overview' %} href="{% url 'compliance:compliance-dashboard' %}">Visão geral</a>
-                  <a {% management_nav_attrs 'compliance-programs' %} href="{% url 'compliance:program-list' %}">Programas e baselines</a>
-                  <details class="sidebar-nav-branch{% if management_navigation.branch == 'compliance-assessment' %} current-branch{% endif %}" name="compliance-sections"{% if management_navigation.branch == 'compliance-assessment' %} open{% endif %}>
-                    <summary>Avaliação de controles</summary>
-                    <div class="sidebar-nav-branch-items">
-                      <a {% management_nav_attrs 'compliance-campaigns' %} href="{% url 'compliance:campaign-list' %}">Campanhas</a>
-                      <a {% management_nav_attrs 'compliance-assessments' %} href="{% url 'compliance:assessment-list' %}">Avaliações</a>
-                      <a {% management_nav_attrs 'compliance-evidence' %} href="{% url 'compliance:evidence-list' %}">Evidências</a>
-                    </div>
-                  </details>
-                  <details class="sidebar-nav-branch{% if management_navigation.branch == 'compliance-external-audit' %} current-branch{% endif %}" name="compliance-sections"{% if management_navigation.branch == 'compliance-external-audit' %} open{% endif %}>
-                    <summary>Auditoria externa</summary>
-                    <div class="sidebar-nav-branch-items">
-                      <a {% management_nav_attrs 'compliance-external-audits' %} href="{% url 'compliance:external-audit-engagement-list' %}">Auditorias e diligências</a>
-                      <a {% management_nav_attrs 'compliance-external-reports' %} href="{% url 'compliance:external-report-list' %}">Relatórios recebidos</a>
-                    </div>
-                  </details>
-                  <details class="sidebar-nav-branch{% if management_navigation.branch == 'compliance-results' %} current-branch{% endif %}" name="compliance-sections"{% if management_navigation.branch == 'compliance-results' %} open{% endif %}>
-                    <summary>Resultados</summary>
-                    <div class="sidebar-nav-branch-items">
-                      <a {% management_nav_attrs 'compliance-findings' %} href="{% url 'compliance:finding-list' %}">Achados e providências</a>
-                      <a {% management_nav_attrs 'compliance-reports' %} href="{% url 'compliance:report-list' %}">Relatórios gerados</a>
-                    </div>
-                  </details>
-                </div>
-              </details>
+              <a{% if management_navigation.area == 'compliance' %} class="active" aria-current="page"{% endif %} href="{% url 'compliance:compliance-dashboard' %}">
+                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg>
+                <span>Conformidade</span>
+              </a>
             {% endif %}
             <a {% management_nav_attrs 'risks' %} href="{% url 'management:risk-list' %}">
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#risk"></use></svg>
@@ -170,13 +145,13 @@
             {% if 'operation.jobs.view' in global_capabilities %}
               <a {% management_nav_attrs 'jobs' %} href="{% url 'management:job-list' %}">
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#queue"></use></svg>
-                <span>Fila de erros</span>
+                <span>Fila de processamento</span>
               </a>
             {% endif %}
             {% if 'operation.audit.view' in global_capabilities %}
               <a {% management_nav_attrs 'audit' %} href="{% url 'management:audit-list' %}">
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#audit"></use></svg>
-                <span>Auditoria</span>
+                <span>Trilha de auditoria</span>
               </a>
             {% endif %}
           </div>
@@ -222,6 +197,18 @@
           <span>Governança de TIC</span>
         </div>
 
+        <form class="management-scope-form" method="post" action="{% url 'management:unit-scope-select' %}" aria-label="Selecionar unidade analisada">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <label for="management-unit-scope">Unidade analisada</label>
+          <select class="form-select form-select-sm" id="management-unit-scope" name="unit" data-auto-submit>
+            <option value="">Todo o meu escopo</option>
+            {% for unit in management_unit_scope.units %}
+              <option value="{{ unit.pk }}"{% if unit == management_unit_scope.selected %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+
         {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">
           <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% url 'management:notification-list' %}" aria-label="Notificações: {{ unread_notifications }} não lida{{ unread_notifications|pluralize }}" title="Notificações">
@@ -245,6 +232,7 @@
 
       <main id="conteudo" class="management-content" tabindex="-1">
         {% management_breadcrumbs %}
+        {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
         {% if messages %}
           <div aria-live="polite">
             {% for message in messages %}
@@ -262,7 +250,7 @@
 
   <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
-  <script src="{% static 'js/app.js' %}?v=20260823.3"></script>
+  <script src="{% static 'js/app.js' %}?v=20260828.1"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

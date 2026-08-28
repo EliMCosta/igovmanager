@@ -32,8 +32,10 @@ from governance.models import (
     Criticality,
     EvaluationState,
     ExerciseOutcome,
-    GovernanceObjective,
     GovernanceRisk,
+    ICTObjectiveDefinitionOrigin,
+    ICTStrategicObjective,
+    ICTStrategicObjectiveVersion,
     IndicatorDirection,
     IndicatorMeasurement,
     IndicatorPeriodicity,
@@ -185,16 +187,10 @@ def test_admin_manages_units_responsibles_and_selection_values(client, user_fact
 @pytest.mark.django_db
 def test_risk_scores_and_objective_rules(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    objective = GovernanceObjective(
+    objective = ICTStrategicObjective(
         code="OBJ-1",
-        title="Elevar a resiliência",
-        description="Objetivo institucional",
         unit=unit,
-        owner=owner,
-        start_date=timezone.localdate(),
-        target_date=timezone.localdate() + timedelta(days=365),
         status=ObjectiveStatus.ACHIEVED,
-        target_description="Todos os serviços críticos testados",
         progress_percent=90,
     )
     with pytest.raises(ValidationError):
@@ -202,6 +198,16 @@ def test_risk_scores_and_objective_rules(client, unit, user_factory):
     objective.status = ObjectiveStatus.ACTIVE
     objective.full_clean()
     objective.save()
+    ICTStrategicObjectiveVersion.objects.create(
+        objective=objective,
+        origin=ICTObjectiveDefinitionOrigin.LEGACY,
+        title="Elevar a resiliência",
+        description="Objetivo institucional",
+        owner=owner,
+        start_date=timezone.localdate(),
+        target_date=timezone.localdate() + timedelta(days=365),
+        target_description="Todos os serviços críticos testados",
+    )
 
     risk = GovernanceRisk.objects.create(
         code="R-1",
@@ -579,6 +585,125 @@ def test_contract_review_authoring_requires_inspection_capability(
     review.refresh_from_db()
     assert review.state == MeasurementState.REVIEW
     assert review.reviewer == reviewer
+
+
+@pytest.mark.django_db
+def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow_actions(
+    client, unit, other_unit, user_factory
+):
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    RoleAssignment.objects.create(user=inspector, role=Role.CONTRACT_MANAGER, unit=unit)
+    other_inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    reviewer = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Fornecedor da lista consolidada")
+    contract = Contract.objects.create(
+        number="LIST-1",
+        year=2026,
+        object="Contrato visível",
+        supplier=supplier,
+        unit=unit,
+    )
+    second_contract = Contract.objects.create(
+        number="LIST-2",
+        year=2026,
+        object="Segundo contrato visível",
+        supplier=supplier,
+        unit=unit,
+    )
+    hidden_contract = Contract.objects.create(
+        number="HIDDEN",
+        year=2026,
+        object="Contrato fora do escopo",
+        supplier=supplier,
+        unit=other_unit,
+    )
+    current_month = timezone.localdate().replace(day=1)
+    previous_month = (current_month - timedelta(days=1)).replace(day=1)
+    own = ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=current_month,
+        prepared_by=inspector,
+        summary="Fiscalização do usuário.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    assigned = ContractPerformanceReview.objects.create(
+        contract=second_contract,
+        reference_month=current_month,
+        prepared_by=other_inspector,
+        reviewer=inspector,
+        state=MeasurementState.REVIEW,
+        summary="Fiscalização atribuída para revisão.",
+        gross_amount=Decimal("900.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=previous_month,
+        prepared_by=other_inspector,
+        summary="Fiscalização da unidade sem atuação pessoal.",
+        gross_amount=Decimal("800.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    ContractPerformanceReview.objects.create(
+        contract=hidden_contract,
+        reference_month=current_month,
+        prepared_by=reviewer,
+        summary="Fiscalização invisível.",
+        gross_amount=Decimal("700.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    client.force_login(inspector)
+    url = reverse("management:contract-review-list")
+
+    default = client.get(url)
+
+    assert default.status_code == 200
+    assert default.context["mine"] is True
+    assert {item.pk for item in default.context["page"]} == {own.pk, assigned.pk}
+    body = default.content.decode()
+    assert reverse("management:contract-review-edit", args=[contract.pk, own.pk]) in body
+    assert reverse("management:contract-review-approve", args=[assigned.pk]) in body
+    assert reverse("management:contract-review-create", args=[contract.pk]) in body
+    assert reverse("management:contract-review-create", args=[second_contract.pk]) in body
+    assert reverse("management:contract-review-create", args=[hidden_contract.pk]) not in body
+    assert 'name="return_to" value="list"' in body
+
+    submitted = client.post(
+        reverse("management:contract-review-submit", args=[own.pk]),
+        {"reviewer": reviewer.pk, "return_to": "list"},
+    )
+    assert submitted.status_code == 302
+    assert submitted["Location"] == url
+    own.refresh_from_db()
+    assert own.state == MeasurementState.REVIEW
+
+    whole_unit = client.get(url, {"mine": "0"})
+    assert whole_unit.context["page"].paginator.count == 3
+    filtered = client.get(
+        url,
+        {
+            "mine": "0",
+            "state": MeasurementState.DRAFT,
+            "contract": str(contract.pk),
+            "month": previous_month.strftime("%Y-%m"),
+        },
+    )
+    assert filtered.context["page"].paginator.count == 1
+    assert filtered.context["page"][0].reference_month == previous_month
+
+
+@pytest.mark.django_db
+def test_consolidated_contract_review_list_disables_my_work_filter_for_global_admin_by_default(
+    client, user_factory
+):
+    administrator = user_factory(role=Role.ADMIN)
+    client.force_login(administrator)
+
+    response = client.get(reverse("management:contract-review-list"))
+
+    assert response.status_code == 200
+    assert response.context["mine"] is False
 
 
 @pytest.mark.django_db

@@ -166,7 +166,7 @@ def test_glpi_11_uses_namespaced_routes_and_legacy_bridge():
     response = Mock(status_code=200, is_error=False, content=b"[]", text="")
     response.json.return_value = []
 
-    with patch("integrations.glpi.httpx.request", return_value=response) as request:
+    with patch("integrations.glpi._bounded_request", return_value=response) as request:
         assert client.list("Computer", start=20, limit=10) == []
 
     assert request.call_args.args[:2] == (

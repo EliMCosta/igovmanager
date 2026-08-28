@@ -1,7 +1,6 @@
 x-app-environment: &app_environment
   ACCEPTANCE_MODE: "true"
   LOAD_SYNTHETIC_DATA: ${LOAD_SYNTHETIC_DATA:-true}
-  ACCEPTANCE_SCF_SOURCE: ${SCF_CSV_PATH:-}
   SCF_CSV_PATH: /fixtures/scf.csv
   DJANGO_DEBUG: "true"
   DJANGO_SECRET_KEY: local-acceptance-only-secret-key-do-not-deploy
@@ -20,6 +19,8 @@ x-app-environment: &app_environment
   LDAP_USER_FILTER: (uid={username})
   LDAP_GROUP_BASE_DN: ou=groups,dc=govtic,dc=local
   LDAP_GROUP_FILTER: (member={user_dn})
+  LDAP_PROVIDER_ID: acceptance-openldap
+  LDAP_SUBJECT_ATTRIBUTE: entryUUID
   LDAP_GROUP_ROLE_MAP_FILE: /app/deploy/ldap-demo/role-map.json
   LDAP_START_TLS: "false"
   LDAP_TLS_VALIDATE: "false"
@@ -40,7 +41,8 @@ x-app-environment: &app_environment
   ACCEPTANCE_ADMIN_PASSWORD: GovTicDemo!2026
   ACCEPTANCE_CONTINGENCY_USERNAME: contingencia
   ACCEPTANCE_CONTINGENCY_PASSWORD: GovTicDemo!2026
-  GLPI10_E2E_URL: http://glpi.local
+  GLPI10_E2E_URL: https://glpi-tls.local
+  GLPI_ALLOWED_PRIVATE_ORIGINS: https://glpi-tls.local
   GLPI10_E2E_APP_TOKEN: ${GLPI10_E2E_APP_TOKEN:-govtic-e2e-app-token}
   GLPI10_E2E_USER_TOKEN: ${GLPI10_E2E_USER_TOKEN:-govtic-e2e-user-token}
   GLPI_WEBHOOK_SECRET: govtic-acceptance-webhook-secret
@@ -153,6 +155,24 @@ services:
         condition: service_healthy
     restart: "no"
 
+  glpi-tls:
+    image: docker.io/library/caddy:2-alpine
+    networks:
+      default:
+        aliases:
+          - glpi-tls.local
+    volumes:
+      - ./deploy/acceptance/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+    depends_on:
+      glpi:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-check-certificate", "--quiet", "--spider", "https://glpi-tls.local/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
   mailpit:
     image: docker.io/axllent/mailpit:v1.31.0
     command: ["--database", "/data/mailpit.db"]
@@ -175,7 +195,7 @@ services:
     volumes:
       - acceptance_static_data:/app/staticfiles
       - acceptance_private_media:/app/private-media
-      - ${SCF_CSV_PATH:-./deploy/acceptance/scf-not-configured.txt}:/fixtures/scf.csv:ro,Z
+      - ${ACCEPTANCE_SCF_SOURCE:-./fixtures/scf.csv}:/fixtures/scf.csv:ro,Z
     depends_on:
       postgres:
         condition: service_healthy
@@ -183,6 +203,8 @@ services:
         condition: service_healthy
       glpi-bootstrap:
         condition: service_completed_successfully
+      glpi-tls:
+        condition: service_healthy
       mailpit:
         condition: service_healthy
     restart: "no"

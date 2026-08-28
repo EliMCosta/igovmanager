@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import time
+
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from core.jobs import job_handler
-from integrations.glpi import client_for, close_client
+from integrations.glpi import GLPIError, client_for, close_client
 from integrations.models import (
     ExternalMapping,
     GLPIConnection,
@@ -28,11 +31,28 @@ def sync_connection(payload: dict) -> dict:
     client = client_for(connection)
     processed = 0
     pushed = 0
+    pages = 0
+    deadline = time.monotonic() + settings.GLPI_SYNC_MAX_SECONDS
+    seen_pages = set()
     try:
         for entity_type, item_type in SYNC_RESOURCES:
             start = 0
             while True:
+                if time.monotonic() >= deadline:
+                    raise GLPIError("A sincronização GLPI excedeu o prazo total.")
+                if pages >= settings.GLPI_SYNC_MAX_PAGES:
+                    raise GLPIError("A sincronização GLPI excedeu o limite de páginas.")
                 items = client.list(item_type, start=start, limit=200)
+                pages += 1
+                fingerprint = (
+                    item_type,
+                    tuple(str(item.get("id") or "") for item in items),
+                )
+                if items and fingerprint in seen_pages:
+                    raise GLPIError(f"A paginação GLPI de {item_type} não avançou.")
+                seen_pages.add(fingerprint)
+                if processed + len(items) > settings.GLPI_SYNC_MAX_ITEMS:
+                    raise GLPIError("A sincronização GLPI excedeu o limite total de itens.")
                 for item in items:
                     try:
                         sync_external_item(connection, client, entity_type, item_type, item)
@@ -53,7 +73,14 @@ def sync_connection(payload: dict) -> dict:
                 if len(items) < 200:
                     break
                 start += len(items)
-        pushed = push_unmapped(connection, client)
+        if time.monotonic() >= deadline:
+            raise GLPIError("A sincronização GLPI excedeu o prazo total.")
+        pushed = push_unmapped(
+            connection,
+            client,
+            deadline=deadline,
+            max_items=settings.GLPI_SYNC_MAX_ITEMS - processed,
+        )
         connection.last_sync_at = timezone.now()
         connection.last_error = ""
         connection.save(update_fields=["last_sync_at", "last_error", "updated_at"])

@@ -11,6 +11,7 @@
         <summary class="btn btn-sm btn-primary">Enviar para revisão</summary>
         <form method="post" action="{{ submit_url }}" class="workflow-popover">
           {% csrf_token %}
+          {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
           <label class="form-label">Revisor responsável
             <select class="form-select form-select-sm" name="reviewer" required>
               <option value="">Selecione</option>
@@ -26,6 +27,7 @@
     {% if workflow.can_decide and approve_url %}
       <form method="post" action="{{ approve_url }}">
         {% csrf_token %}
+        {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
         <button class="btn btn-sm btn-success" data-confirm="Confirma a aprovação deste item?">{{ approve_label|default:"Aprovar" }}</button>
       </form>
       {% if return_url %}
@@ -33,6 +35,7 @@
           <summary class="btn btn-sm btn-outline-warning">Devolver</summary>
           <form method="post" action="{{ return_url }}" class="workflow-popover">
             {% csrf_token %}
+            {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
             <label class="form-label">Motivo da devolução
               <textarea class="form-control form-control-sm" name="reason" rows="3" minlength="3" required></textarea>
             </label>
@@ -44,8 +47,9 @@
     {% if workflow.can_reassign and reassign_url %}
       <details class="workflow-action">
         <summary class="btn btn-sm btn-outline-secondary">Reatribuir</summary>
-        <form method="post" action="{{ reassign_url }}" class="workflow-popover">
-          {% csrf_token %}
+          <form method="post" action="{{ reassign_url }}" class="workflow-popover">
+            {% csrf_token %}
+            {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
           <label class="form-label">Novo revisor
             <select class="form-select form-select-sm" name="reviewer" required>
               <option value="">Selecione</option>

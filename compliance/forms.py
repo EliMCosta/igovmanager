@@ -40,7 +40,12 @@ from compliance.models import (
 )
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
 from core.models import CapabilityCode, OrganizationUnit, Role
-from governance.models import GovernanceRisk, NormativeRevision, NormativeRevisionState
+from governance.models import (
+    GovernanceRisk,
+    GuidingDocumentKind,
+    GuidingDocumentRevision,
+    GuidingDocumentRevisionState,
+)
 
 
 def _active_users_for_program(program):
@@ -116,7 +121,11 @@ class ComplianceStyledForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
             field.label = self.field_labels.get(name, field.label)
-            if isinstance(field.widget, (forms.CheckboxInput, forms.RadioSelect)):
+            if isinstance(field.widget, forms.Textarea) and str(field.widget.attrs.get("rows")) == "10":
+                field.widget.attrs["rows"] = 4
+            if isinstance(field.widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)):
+                pass
+            elif isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", "form-check-input")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
                 field.widget.attrs.setdefault("class", "form-select")
@@ -195,7 +204,7 @@ class BaselineCreateForm(forms.Form):
 class BaselineRequirementForm(forms.Form):
     source_revision = forms.ModelChoiceField(
         label="Normativo aprovado",
-        queryset=NormativeRevision.objects.none(),
+        queryset=GuidingDocumentRevision.objects.none(),
     )
     classification = forms.ChoiceField(label="Classe", choices=RequirementClass.choices)
     rationale = forms.CharField(
@@ -208,12 +217,13 @@ class BaselineRequirementForm(forms.Form):
         super().__init__(*args, **kwargs)
         if baseline:
             self.fields["source_revision"].queryset = (
-                NormativeRevision.objects.filter(
-                    state=NormativeRevisionState.APPROVED,
+                GuidingDocumentRevision.objects.filter(
+                    state=GuidingDocumentRevisionState.APPROVED,
                     catalog_release=baseline.release,
                 )
-                .filter(Q(instrument__unit=None) | Q(instrument__unit=baseline.program.unit))
-                .select_related("instrument")
+                .exclude(document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN)
+                .filter(Q(document__unit=None) | Q(document__unit=baseline.program.unit))
+                .select_related("document")
             )
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-select")

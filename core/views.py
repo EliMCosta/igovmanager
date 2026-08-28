@@ -79,7 +79,11 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
             user = user_model.objects.select_for_update().get(pk=request.user.pk)
             _credential, created = TotpCredential.objects.get_or_create(
                 user=user,
-                defaults={"secret": secret, "confirmed_at": timezone.now()},
+                defaults={
+                    "secret": secret,
+                    "confirmed_at": timezone.now(),
+                    "last_counter": form.matched_counter,
+                },
             )
             if created:
                 TotpEnrollmentAuthorization.objects.filter(user=user).delete()

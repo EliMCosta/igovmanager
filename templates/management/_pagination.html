@@ -1,9 +1,20 @@
+{% load govtic %}
 {% if page.paginator.num_pages > 1 %}
 <nav aria-label="Paginação">
   <ul class="pagination mt-4">
-    <li class="page-item{% if not page.has_previous %} disabled{% endif %}"><a class="page-link" {% if page.has_previous %}href="{% querystring page=page.previous_page_number %}"{% else %}aria-disabled="true"{% endif %}>Anterior</a></li>
+    {% if page.has_previous %}
+      {% page_url page_parameter|default:"page" page.previous_page_number as previous_url %}
+      <li class="page-item"><a class="page-link" href="{{ previous_url }}">Anterior</a></li>
+    {% else %}
+      <li class="page-item disabled"><a class="page-link" aria-disabled="true">Anterior</a></li>
+    {% endif %}
     <li class="page-item active" aria-current="page"><span class="page-link">Página {{ page.number }} de {{ page.paginator.num_pages }}</span></li>
-    <li class="page-item{% if not page.has_next %} disabled{% endif %}"><a class="page-link" {% if page.has_next %}href="{% querystring page=page.next_page_number %}"{% else %}aria-disabled="true"{% endif %}>Próxima</a></li>
+    {% if page.has_next %}
+      {% page_url page_parameter|default:"page" page.next_page_number as next_url %}
+      <li class="page-item"><a class="page-link" href="{{ next_url }}">Próxima</a></li>
+    {% else %}
+      <li class="page-item disabled"><a class="page-link" aria-disabled="true">Próxima</a></li>
+    {% endif %}
   </ul>
 </nav>
 {% endif %}

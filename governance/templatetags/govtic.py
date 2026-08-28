@@ -4,10 +4,37 @@ import json
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-from django import template
+from django import forms, template
+from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
 
 register = template.Library()
+
+
+@register.filter
+def form_field_classes(bound_field) -> str:
+    """Return layout classes based on the actual widget, not only its input type."""
+    widget = bound_field.field.widget
+    input_type = getattr(widget, "input_type", None) or "control"
+    widget_type = "textarea" if isinstance(widget, forms.Textarea) else input_type
+    classes = ["form-field", f"form-field-{widget_type}"]
+    if getattr(widget, "allow_multiple_selected", False):
+        classes.append("form-field-multiple")
+    if getattr(widget, "use_fieldset", False):
+        classes.append("form-field-choice")
+    if isinstance(widget, forms.CheckboxInput):
+        classes.append("form-check")
+    return " ".join(classes)
+
+
+@register.simple_tag(takes_context=True)
+def page_url(context, parameter: str, page_number: int) -> str:
+    request = context.get("request")
+    if request is None:
+        return ""
+    query = request.GET.copy()
+    query[parameter or "page"] = page_number
+    return f"?{query.urlencode()}"
 
 
 @register.simple_tag(takes_context=True)
@@ -59,10 +86,28 @@ def management_breadcrumbs(context):
         item = dict(source)
         label_source = item.pop("label_source", "")
         label_prefix = item.pop("label_prefix", "")
+        skip_if_missing = item.pop("skip_if_missing", False)
+        dynamic_label = None
         if label_source:
             dynamic_label = _context_value(context, label_source)
             if dynamic_label not in (None, ""):
                 item["label"] = f"{label_prefix}{dynamic_label}"
+            elif skip_if_missing:
+                continue
+        url_name = item.pop("url_name", "")
+        url_arg_sources = item.pop("url_arg_sources", ())
+        url_query = item.pop("url_query", "")
+        if url_name:
+            args = [_context_value(context, path) for path in url_arg_sources]
+            if any(value in (None, "") for value in args):
+                if skip_if_missing:
+                    continue
+            else:
+                try:
+                    item["url"] = f"{reverse(url_name, args=args)}{url_query}"
+                except NoReverseMatch:
+                    if skip_if_missing:
+                        continue
         breadcrumbs.append(item)
     return {"breadcrumbs": breadcrumbs}
 

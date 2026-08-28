@@ -8,16 +8,16 @@ from governance.models import (
     Contract,
     ContractInstrument,
     GovernanceBody,
+    GuidingDocument,
+    GuidingDocumentVisibility,
     InstrumentType,
-    NormativeInstrument,
-    NormativeVisibility,
     RelationKind,
     Service,
     ServiceType,
     Supplier,
     TopologyEdge,
 )
-from governance.services.dashboard import _DashboardAccess, _scoped_normatives
+from governance.services.dashboard import _DashboardAccess, _scoped_guiding_documents
 
 
 @pytest.mark.django_db
@@ -235,12 +235,12 @@ def test_contract_record_and_inspection_capabilities_remain_separate(
 
 
 def _unit_draft_governance(owner, unit):
-    instrument = NormativeInstrument.objects.create(
+    instrument = GuidingDocument.objects.create(
         code="POL-DRAFT-UNIT",
         kind="POLICY",
         unit=unit,
         owner=owner,
-        visibility=NormativeVisibility.INTERNAL,
+        visibility=GuidingDocumentVisibility.INTERNAL,
     )
     body = GovernanceBody.objects.create(
         code="CGTIC-DRAFT",
@@ -253,10 +253,15 @@ def _unit_draft_governance(owner, unit):
 
 def _assert_cannot_read_unit_drafts(client, user, instrument, body):
     client.force_login(user)
-    listed = client.get(reverse("management:normative-list"))
+    listed = client.get(reverse("management:guiding-document-list"))
     assert listed.status_code == 200
     assert "POL-DRAFT-UNIT" not in listed.content.decode()
-    api_ids = {item["id"] for item in client.get("/api/v1/governanca/normativos/").json()["results"]}
+    api_ids = {
+        item["id"]
+        for item in client.get(
+            "/api/v1/governanca/documentos-direcionadores/"
+        ).json()["results"]
+    }
     assert str(instrument.pk) not in api_ids
     org = client.get(reverse("management:organization"))
     assert org.status_code == 200
@@ -264,7 +269,7 @@ def _assert_cannot_read_unit_drafts(client, user, instrument, body):
     body_ids = {item["id"] for item in client.get("/api/v1/governanca/instancias/").json()["results"]}
     assert str(body.pk) not in body_ids
     dashboard_codes = set(
-        _scoped_normatives(user, None, _DashboardAccess(user)).values_list("code", flat=True)
+        _scoped_guiding_documents(user, None, _DashboardAccess(user)).values_list("code", flat=True)
     )
     assert "POL-DRAFT-UNIT" not in dashboard_codes
 
@@ -277,9 +282,14 @@ def test_contract_inspector_cannot_read_unit_draft_normatives(client, unit, user
     instrument, body = _unit_draft_governance(owner, unit)
 
     client.force_login(viewer)
-    listed = client.get(reverse("management:normative-list"))
+    listed = client.get(reverse("management:guiding-document-list"))
     assert "POL-DRAFT-UNIT" in listed.content.decode()
-    api_ids = {item["id"] for item in client.get("/api/v1/governanca/normativos/").json()["results"]}
+    api_ids = {
+        item["id"]
+        for item in client.get(
+            "/api/v1/governanca/documentos-direcionadores/"
+        ).json()["results"]
+    }
     assert str(instrument.pk) in api_ids
 
     _assert_cannot_read_unit_drafts(client, inspector, instrument, body)

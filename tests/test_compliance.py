@@ -11,6 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
+from pypdf import PdfWriter
 
 from compliance.models import (
     AssessmentState,
@@ -132,6 +133,14 @@ from governance.models import (
     ServiceType,
 )
 from governance.services.dashboard import build_personal_tasks
+
+
+def _passive_pdf_bytes() -> bytes:
+    output = io.BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    writer.write(output)
+    return output.getvalue()
 
 
 def synthetic_scf_csv(*, duplicate=False, bad_cadence=False) -> bytes:
@@ -1140,10 +1149,30 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     assert "Este é o inventário de evidências" in evidence_page
     assert reverse("compliance:assessment-detail", args=[assessment.pk]) in evidence_page
 
-    generated_reports_page = client.get(reverse("compliance:report-list")).content.decode()
-    assert "Gerar relatório" in generated_reports_page
-    assert reverse("compliance:report-request", args=[ready_program.pk]) in generated_reports_page
-    assert reverse("compliance:report-request", args=[unready_program.pk]) not in generated_reports_page
+    exports_page = client.get(reverse("compliance:report-list")).content.decode()
+    assert "Nova exportação" in exports_page
+    assert reverse("compliance:report-request", args=[ready_program.pk]) in exports_page
+    assert reverse("compliance:report-request", args=[unready_program.pk]) not in exports_page
+
+
+@pytest.mark.django_db
+def test_program_form_cancel_returns_creation_to_list_and_edit_to_detail(
+    client, user_factory
+):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(
+        code="CANCEL-CONTEXT",
+        name="Programa com retorno determinístico",
+    )
+    client.force_login(manager)
+
+    creation = client.get(reverse("compliance:program-create"))
+    edition = client.get(reverse("compliance:program-edit", args=[program.pk]))
+
+    assert creation.context["cancel_url"] == reverse("compliance:program-list")
+    assert edition.context["cancel_url"] == reverse(
+        "compliance:program-detail", args=[program.pk]
+    )
 
 
 @pytest.mark.django_db
@@ -1189,13 +1218,23 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
             response_due_date=timezone.localdate() + timedelta(days=10),
             upload=SimpleUploadedFile(
                 "relatorio-navegacao.pdf",
-                b"%PDF-1.4\nrelatorio\n%%EOF",
+                _passive_pdf_bytes(),
                 content_type="application/pdf",
             ),
         )
-        findings_page = client.get(reverse("compliance:finding-list")).content.decode()
+        external_finding = create_external_finding(
+            report=report,
+            actor=second_line,
+            reference="ACH-NAV-01",
+            title="Constatação da auditoria",
+            description="Achado externo usado para validar o agrupamento da lista.",
+        )
+        findings_response = client.get(reverse("compliance:finding-list"))
+        findings_page = findings_response.content.decode()
     assert "Registrar achado externo" in findings_page
-    assert "achados internos são gerados" in findings_page
+    assert findings_page.index("Achados internos") < findings_page.index("Achados externos")
+    assert findings_response.context["internal_findings"].paginator.count == 0
+    assert list(findings_response.context["external_findings"]) == [external_finding]
     assert reverse("compliance:external-finding-create", args=[report.pk]) in findings_page
 
     engagement.status = ExternalAuditEngagementStatus.CLOSED
@@ -1319,6 +1358,9 @@ def test_finding_requires_second_line_validation(client, catalog_factory, user_f
     finding.risk_justification = "Desvio operacional sem alteração do cenário de risco."
     finding.save()
     client.force_login(executor)
+    findings_response = client.get(reverse("compliance:finding-list"))
+    assert list(findings_response.context["internal_findings"]) == [finding]
+    assert findings_response.context["external_findings"].paginator.count == 0
     edit_response = client.get(reverse("compliance:finding-edit", args=[finding.pk]))
     assert edit_response.status_code == 200
     assert 'name="response_due_date"' not in edit_response.content.decode()
@@ -1446,7 +1488,7 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
     )
     upload = SimpleUploadedFile(
         "relatorio.pdf",
-        b"%PDF-1.4\nrelatorio independente\n%%EOF",
+        _passive_pdf_bytes(),
         content_type="application/pdf",
     )
     with override_settings(MEDIA_ROOT=tmp_path):
@@ -1804,7 +1846,7 @@ def test_external_audit_engagement_can_be_closed_after_pending_work_is_resolved(
             response_due_date=timezone.localdate() + timedelta(days=10),
             upload=SimpleUploadedFile(
                 "relatorio-encerramento.pdf",
-                b"%PDF-1.4\nrelatorio sem pendencias\n%%EOF",
+                _passive_pdf_bytes(),
                 content_type="application/pdf",
             ),
         )
@@ -1876,7 +1918,7 @@ def test_second_line_registers_external_report_and_finding_through_web(
                 "response_due_date": (timezone.localdate() + timedelta(days=10)).isoformat(),
                 "file": SimpleUploadedFile(
                     "relatorio-web.pdf",
-                    b"%PDF-1.4\nrelatorio web\n%%EOF",
+                    _passive_pdf_bytes(),
                     content_type="application/pdf",
                 ),
                 "notes": "Recebido por ofício.",
@@ -1967,7 +2009,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(
                 "response_due_date": (timezone.localdate() + timedelta(days=10)).isoformat(),
                 "file": SimpleUploadedFile(
                     "relatorio-api.pdf",
-                    b"%PDF-1.4\nrelatorio api\n%%EOF",
+                    _passive_pdf_bytes(),
                     content_type="application/pdf",
                 ),
             },
@@ -2069,6 +2111,18 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(
         assert report_detail.status_code == 200
         assert "Achado pela API" in report_detail.content.decode()
         assert "Achado reservado a outra equipe" not in report_detail.content.decode()
+        assert (
+            client.get(
+                reverse("compliance:external-report-download", args=[report_id])
+            ).status_code
+            == 403
+        )
+        assert (
+            client.get(
+                f"/api/v1/conformidade/relatorios-auditoria/{report_id}/download/"
+            ).status_code
+            == 403
+        )
         engagement_detail = client.get(
             reverse("compliance:external-audit-engagement-detail", args=[engagement_id])
         )
@@ -2284,7 +2338,7 @@ def test_pre_report_diligence_is_linked_reviewed_sent_and_closed(
             response_due_date=timezone.localdate() + timedelta(days=10),
             upload=SimpleUploadedFile(
                 "relatorio-diligencia.pdf",
-                b"%PDF-1.4\nrelatorio vinculado\n%%EOF",
+                _passive_pdf_bytes(),
                 content_type="application/pdf",
             ),
         )
@@ -2331,7 +2385,7 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
     invalid = SimpleUploadedFile("malware.pdf", b"MZ executable", content_type="application/pdf")
     with pytest.raises(ValidationError, match="executáveis"):
         inspect_evidence_file(invalid)
-    upload = SimpleUploadedFile("prova.pdf", b"%PDF-1.4\n%%EOF", content_type="application/pdf")
+    upload = SimpleUploadedFile("prova.pdf", _passive_pdf_bytes(), content_type="application/pdf")
     with override_settings(MEDIA_ROOT=tmp_path):
         evidence = create_evidence(
             actor=executor,
@@ -2487,6 +2541,28 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
         assert "MANIFESTO" in csv_content
         assert evidence.sha256 in csv_content
         assert action_evidence.sha256 in csv_content
+        rows = list(csv.reader(io.StringIO(csv_content), delimiter=";"))
+        assert rows[0] == [
+            "Programa",
+            "Versão SCF",
+            "Baseline",
+            "Campanha",
+            "Controle",
+            "Título",
+            "Classificação",
+            "Execução",
+            "Resultado",
+            "Maturidade atual",
+            "Maturidade alvo",
+            "Executor",
+            "Aprovador",
+            "Aprovado em",
+            "Justificativa",
+        ]
+        assert rows[1][0] == program.name
+        assert rows[1][4] == control.code
+        assert rows[1][8] == assessment.get_result_display()
+        assert rows[1][14] == assessment.justification
         assert {item["sha256"] for item in report.snapshot["evidence_manifest"]} == {
             evidence.sha256,
             action_evidence.sha256,

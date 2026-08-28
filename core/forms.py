@@ -1,11 +1,21 @@
 from __future__ import annotations
 
-import pyotp
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 
-from .mfa import clear_totp_verification, defer_totp_verification, requires_totp
+from .auth_throttle import (
+    check_authentication_throttle,
+    clear_authentication_throttle,
+    record_authentication_failure,
+)
+from .mfa import (
+    clear_totp_verification,
+    defer_totp_verification,
+    matching_totp_counter,
+    requires_totp,
+    verify_and_consume_totp,
+)
 from .models import TotpCredential, TotpEnrollmentAuthorization
 
 TOTP_FIELD_KWARGS = {
@@ -43,6 +53,17 @@ class TotpAuthenticationForm(AuthenticationForm):
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-control")
 
+    def clean(self):
+        username = str(self.data.get("username") or "")
+        check_authentication_throttle(self.request, username)
+        try:
+            cleaned = super().clean()
+        except ValidationError:
+            record_authentication_failure(self.request, username)
+            raise
+        clear_authentication_throttle(self.request, username)
+        return cleaned
+
     def confirm_login_allowed(self, user) -> None:
         super().confirm_login_allowed(user)
         if not requires_totp(user):
@@ -55,7 +76,7 @@ class TotpAuthenticationForm(AuthenticationForm):
                     "O cadastro do MFA exige uma redefinição administrativa explícita."
                 )
             return
-        if not pyotp.TOTP(credential.secret).verify(self.cleaned_data.get("totp", ""), valid_window=1):
+        if not verify_and_consume_totp(user, self.cleaned_data.get("totp", "")):
             clear_totp_verification(self.request, user)
             raise ValidationError("Código TOTP inválido.")
         defer_totp_verification(self.request, user)
@@ -77,6 +98,7 @@ class TotpSetupForm(forms.Form):
 
     def clean_totp(self) -> str:
         value = self.cleaned_data["totp"]
-        if not pyotp.TOTP(self.secret).verify(value, valid_window=1):
+        self.matched_counter = matching_totp_counter(self.secret, value)
+        if self.matched_counter is None:
             raise ValidationError("Código TOTP inválido. Verifique o relógio do dispositivo.")
         return value

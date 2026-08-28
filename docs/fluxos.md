@@ -18,8 +18,8 @@ Azul-claro marca atividade de usuário; laranja-claro, atividade de sistema.
 ## Índice
 
 1. [Catálogo de serviços, processos e topologia](#1-catálogo-de-serviços-processos-e-topologia)
-2. [Ciclo de vida de normativos](#2-ciclo-de-vida-de-normativos)
-3. [Objetivos, riscos e decisões de governança](#3-objetivos-riscos-e-decisões-de-governança)
+2. [Ciclo de vida de documentos direcionadores](#2-ciclo-de-vida-de-documentos-direcionadores)
+3. [OETICs, riscos e decisões de governança](#3-oetics-riscos-e-decisões-de-governança)
 4. [Indicadores e fiscalização contratual](#4-indicadores-e-fiscalização-contratual)
 5. [Avaliação e decisão de mudanças](#5-avaliação-e-decisão-de-mudanças)
 6. [Continuidade e avaliação de fornecedores](#6-continuidade-e-avaliação-de-fornecedores)
@@ -29,6 +29,7 @@ Azul-claro marca atividade de usuário; laranja-claro, atividade de sistema.
 10. [Auditoria externa, diligências, achados, exceções e relatórios](#10-auditoria-externa-diligências-achados-exceções-e-relatórios)
 11. [Importações, exportações e fila persistente](#11-importações-exportações-e-fila-persistente)
 12. [Sincronização e webhook do GLPI](#12-sincronização-e-webhook-do-glpi)
+13. [Planejamento PETI/PDTI](#13-planejamento-petipdti)
 
 ## 1. Catálogo de serviços, processos e topologia
 
@@ -77,11 +78,11 @@ flowchart LR
 - CIs do GLPI também viram nós; a relação processo–serviço pode nascer no cadastro do processo.
 - A aresta exige nós visíveis ao ator. Unidades diferentes são permitidas se houver escrita nos dois.
 
-## 2. Ciclo de vida de normativos
+## 2. Ciclo de vida de documentos direcionadores
 
-Rascunho, revisor designado, devolução, aprovação que substitui a revisão anterior, alertas e revogação.
+Planos institucionais, políticas e demais fontes direcionadoras compartilham versionamento, revisão segregada, integridade, alertas e revogação. Planos institucionais mantêm OEIs; documentos normativos mantêm o mapeamento SCF.
 
-**Atores:** gestor de normativos, revisor designado, GovTIC.
+**Atores:** gestor de documentos direcionadores, revisor designado, GovTIC.
 
 ### Aprovação
 
@@ -91,27 +92,34 @@ flowchart TB
   classDef svc fill:#fff3e0,stroke:#ef6c00
   classDef store fill:#ffcdd2,stroke:#b71c1c
 
-  StartN(("Necessidade<br/>normativa"))
-  TaskInst["Criar instrumento e<br/>revisão em rascunho"]:::user
+  StartN(("Novo documento<br/>direcionador"))
+  TaskInst["Criar documento e<br/>revisão em rascunho"]:::user
   TaskFonte["Validar PDF seguro<br/>ou registrar link e hash"]:::svc
+  GwTipo{"Plano<br/>institucional?"}
+  TaskOEI["Manter Objetivos Estratégicos<br/>Institucionais (OEIs)"]:::user
   TaskMap["Mapear controles<br/>do catálogo SCF"]:::user
   TaskSub["Submeter, congelar e<br/>designar revisor distinto"]:::user
   TaskRev["Conferir revisão<br/>em REVIEW"]:::user
   GwN{"Decisão"}
   TaskDev["Devolver com motivo"]:::user
   TaskApr["Aprovar revisão"]:::user
-  TaskAtv["Validar hash e SCF,<br/>marcar APPROVED e<br/>substituir a anterior"]:::svc
+  TaskAtv["Validar hash e conteúdo,<br/>marcar APPROVED e<br/>substituir a anterior"]:::svc
   EndN(("Revisão APPROVED"))
-  StoreN[("GovTIC<br/>fonte, content_hash<br/>e mapeamento SCF")]:::store
+  StoreN[("GovTIC<br/>fonte, content_hash,<br/>OEIs ou mapeamento SCF")]:::store
 
-  StartN --> TaskInst --> TaskFonte --> TaskMap --> TaskSub --> TaskRev --> GwN
+  StartN --> TaskInst --> TaskFonte --> GwTipo
+  GwTipo -->|"Sim"| TaskOEI --> TaskSub
+  GwTipo -->|"Não"| TaskMap --> TaskSub
+  TaskSub --> TaskRev --> GwN
   TaskFonte --- StoreN
-  GwN -->|"Devolver"| TaskDev -->|"RETURNED"| TaskMap
+  GwN -->|"Devolver"| TaskDev -->|"RETURNED"| GwTipo
   GwN -->|"Aprovar"| TaskApr --> TaskAtv --> EndN
 ```
 
 - Revisor diferente do autor/criador. Só o designado decide. ADMIN pode reatribuir. `RETURNED` reabre o conteúdo.
 - Link oficial: hash SHA-256 da URL, sem baixar o conteúdo. PDF até 20 MiB, sem conteúdo ativo.
+- Plano institucional exige vigência completa, instância aprovadora e ao menos um OEI; não aceita catálogo ou controles SCF.
+- Uma nova revisão institucional conserva as identidades dos OEIs, substitui somente a versão vigente e sinaliza os ciclos de TIC que precisam de realinhamento.
 
 ### Manutenção
 
@@ -133,13 +141,13 @@ flowchart LR
   StartRevog --> TaskRevog --> TaskRet --> EndRevog
 ```
 
-## 3. Objetivos, riscos e decisões de governança
+## 3. OETICs, riscos e decisões de governança
 
 Três cadastros independentes com painel calculado na consulta — sem orquestração entre eles.
 
 **Atores:** gestor de governança, consulta autenticada.
 
-### Objetivos
+### Objetivos Estratégicos de TIC (OETICs)
 
 ```mermaid
 flowchart TB
@@ -147,7 +155,7 @@ flowchart TB
   classDef svc fill:#fff3e0,stroke:#ef6c00
 
   StartO(("Ciclo de<br/>planejamento"))
-  TaskO1["Registrar objetivo,<br/>resultado, prazo<br/>e responsável"]:::user
+  TaskO1["Registrar OETIC,<br/>resultado, prazo<br/>e responsável"]:::user
   TaskO2["Atualizar progresso<br/>e situação"]:::user
   GwO{"Marcar alcançado?"}
   TaskO3["Exigir progresso 100%<br/>para ACHIEVED"]:::svc
@@ -159,7 +167,7 @@ flowchart TB
   GwO -->|"Não"| TaskO4 -->|"Reavaliar"| TaskO2
 ```
 
-- Sem evidência no objetivo. 100% não força `ACHIEVED`. O dono só edita com `GOVERNANÇA_MANAGE`. Risco e decisão não são obrigatórios.
+- Sem evidência no OETIC. 100% não força `ACHIEVED`. O acompanhamento formal atualiza a identidade estável do OETIC; risco e decisão não são obrigatórios.
 
 ### Riscos
 
@@ -174,7 +182,7 @@ flowchart LR
   StartR --> TaskR1 --> TaskR2 --> EndR
 ```
 
-- Não há FK de risco para objetivo. Níveis (Baixo a Crítico) são calculados. Sem job.
+- Não há FK de risco para OETIC. Níveis (Baixo a Crítico) são calculados. Sem job.
 
 ### Decisões
 
@@ -189,7 +197,7 @@ flowchart LR
   StartD --> TaskD1 --> TaskD2 --> EndD
 ```
 
-- A instância é referenciada; quem grava tem `GOVERNANÇA_MANAGE`. Vínculo ao objetivo é opcional. `IMPLEMENTED` encerra a edição na UI.
+- A instância é referenciada; quem grava tem `GOVERNANÇA_MANAGE`. Vínculo ao OETIC é opcional. `IMPLEMENTED` encerra a edição na UI.
 
 ### Painéis
 
@@ -203,7 +211,7 @@ flowchart LR
   StartP --> TaskP --> EndP
 ```
 
-- Não há timer neste domínio. O scheduler diário não alerta objetivo, risco ou decisão. O cálculo ocorre na leitura.
+- Não há timer neste domínio. O scheduler diário não alerta OETIC, risco ou decisão. O cálculo ocorre na leitura.
 
 ## 4. Indicadores e fiscalização contratual
 
@@ -237,7 +245,7 @@ flowchart TB
 ```
 
 - Resultado versus meta é propriedade calculada (`MET` / `WARNING` / `MISSED`).
-- Indicador pode ser de serviço, processo, contrato ou objetivo. Só o revisor designado decide.
+- Indicador pode ser de serviço, processo, contrato ou OETIC. Só o revisor designado decide.
 
 ### Fiscalização
 
@@ -398,7 +406,7 @@ flowchart TB
   GwP{"Decisão"}
   TaskP4["Devolver com motivo"]:::user
   TaskP5["Validar e publicar"]:::user
-  GwP2{"Normativo válido?"}
+  GwP2{"Documento direcionador<br/>ou plano válido?"}
   TaskP7["Novo snapshot, checksum<br/>e retirar o anterior"]:::svc
   EndPub(("PUBLISHED"))
   TaskP6["Manter REVIEW<br/>e informar erro"]:::svc
@@ -413,7 +421,7 @@ flowchart TB
   GwP2 -->|"Não"| TaskP6 --> EndPerr
 ```
 
-- Recursos: serviço, processo, fornecedor, contrato, página, normativo, indicador.
+- Recursos: serviço, processo, fornecedor, contrato, página, documento direcionador, indicador e plano de TIC.
 - Só o publicador designado decide. ADMIN pode reatribuir.
 
 ### Retirada
@@ -428,7 +436,7 @@ flowchart LR
   StartRet --> TaskRetP --> EndRet
 ```
 
-- Não há fila de solicitação. Revogação normativa também retira o snapshot, com o gestor do normativo como ator.
+- Não há fila de solicitação. A revogação do documento direcionador também retira o snapshot, com seu gestor como ator.
 
 ## 8. Programa e baseline de conformidade
 
@@ -714,7 +722,7 @@ flowchart TB
 
 ## 12. Sincronização e webhook do GLPI
 
-HMAC obrigatório, timestamp opcional, duplicata aceita sem reprocessar; conflito só em fornecedor e contrato.
+HMAC e timestamp obrigatórios, duplicata aceita sem reprocessar; conflito só em fornecedor e contrato.
 
 **Atores:** GLPI 10 / 11, aplicação web GovTIC, worker GovTIC, agendador, administrador global.
 
@@ -727,7 +735,7 @@ flowchart TB
   classDef err fill:#ffebee,stroke:#c62828,stroke-width:3px
 
   StartW(("Webhook recebido"))
-  TaskHmac["Validar HMAC e, se enviado,<br/>timestamp de 5 minutos"]:::svc
+  TaskHmac["Validar timestamp de 5 minutos<br/>e HMAC do corpo"]:::svc
   GwW1{"Assinatura válida?"}
   EndWbad(("401 / 400 / 404")):::err
   GwW2{"Entrega nova?"}
@@ -784,3 +792,72 @@ flowchart TB
 ```
 
 - Ticket/Change no webhook não criam objeto local. Bidirecional também envia ao GLPI o que só existe local (`push_unmapped`).
+
+## 13. Planejamento PETI/PDTI
+
+Base comum, cascata estratégica versionada, planos consolidados ou separados, três portas formais, publicação por snapshot e acompanhamento periódico.
+
+**Atores:** gestor de planejamento, contribuidor autorizado por unidade, registrador da instância decisória, responsável pelo acompanhamento, editor e publicador.
+
+### Elaboração e aprovação
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef job fill:#fff,stroke:#222,stroke-width:3px
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartP(("Criar ciclo<br/>consolidado ou separado"))
+  TaskPrep["Selecionar planos institucionais<br/>vigentes, OEIs e elaborar<br/>o plano de trabalho"]:::user
+  Gate1{"Porta 1"}
+  TaskNeeds["Coletar necessidades,<br/>vincular OEIs, triar<br/>e pontuar 0–5"]:::user
+  TaskRank["Consolidar inventário<br/>com pesos = 100%"]:::svc
+  Gate2{"Porta 2"}
+  TaskPlan["Desdobrar OEIs em OETICs,<br/>metas, ações e recursos"]:::user
+  GatePETI{"Modo separado?"}
+  TaskPETI["Aprovar PETI"]:::user
+  TaskPDTI["Vincular metas, ações<br/>e necessidades; aprovar PDTI"]:::user
+  TaskCon["Aprovar minuta<br/>consolidada"]:::user
+  TaskFreeze["Congelar snapshots e<br/>SHA-256; substituir anterior"]:::svc
+  JobPDF[["Gerar PDFs interno<br/>e público"]]:::job
+  EndP(("Plano aprovado"))
+  StoreP[("GovTIC<br/>linhagem e decisões imutáveis")]:::store
+
+  StartP --> TaskPrep --> Gate1
+  Gate1 -->|"Devolver"| TaskPrep
+  Gate1 -->|"Aprovar"| TaskNeeds --> TaskRank --> Gate2
+  Gate2 -->|"Devolver"| TaskNeeds
+  Gate2 -->|"Aprovar"| TaskPlan --> GatePETI
+  GatePETI -->|"Sim"| TaskPETI --> TaskPDTI --> TaskFreeze
+  GatePETI -->|"Não"| TaskCon --> TaskFreeze
+  TaskFreeze --> JobPDF --> EndP
+  TaskFreeze --- StoreP
+```
+
+- Devolução, rejeição, fusão e alteração manual da classificação exigem justificativa auditada.
+- O registrador da deliberação deve possuir `governance.planning.approve`, pertencer à instância indicada e ser diferente do submetente. PDF da ata e URL são alternativas exclusivas.
+- O PDF público contém somente itens `PUBLIC`; a estrutura permanece visível com indicação das omissões.
+- Cada OETIC deriva de um ou mais OEIs das revisões institucionais selecionadas e registra a contribuição para cada vínculo. Metas continuam ligadas a OETICs; ações, a metas e necessidades aceitas com OEI em comum.
+- A cascata congelada é `documento institucional → OEI → OETIC → meta → ação → necessidade`. O desempenho é acompanhado nos OETICs, não nos OEIs.
+- Nova revisão de PEI não altera planos aprovados. Ela cria pendência e bloqueia novas submissões apoiadas na revisão antiga; a revisão anual remapeia as identidades dos OEIs para a fonte vigente.
+
+### Publicação e acompanhamento
+
+```mermaid
+flowchart LR
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef timer fill:#f3e5f5,stroke:#6a1b9a
+
+  StartPub(("PDF público pronto")) --> Edit["Editor prepara e submete<br/>sem alterar o plano"]:::user
+  Edit --> Pub["Publicador distinto aprova"]:::user --> Portal(("Portal /planejamento/"))
+
+  Timer{{"Período mensal a anual"}}:::timer --> Update["Responsáveis atualizam<br/>ações, metas, orçamento e riscos"]:::user
+  Update --> Close["Coordenação fecha<br/>snapshot do período"]:::user
+  Close --> Review{"Comitê decide"}
+  Review -->|"Devolver"| Update
+  Review -->|"Aprovar"| Official["Painel oficial usa o<br/>último relatório aprovado"]:::svc
+```
+
+Na revisão anual, a base e o conteúdo estruturado são clonados. Mudança na preparação invalida todas as portas; mudança no diagnóstico invalida inventário e minutas; mudança no PETI invalida PETI e PDTI; mudança apenas no PDTI exige somente sua porta final. Atualizações de execução nunca criam revisão documental. Planos históricos guardam metadados, decisão e PDF seguro, podem ser publicados e usados como predecessores, mas não recebem estrutura nem acompanhamento retroativo.

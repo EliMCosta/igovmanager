@@ -4,6 +4,7 @@ from compliance.permissions import can_access_compliance
 
 from .models import CapabilityCode, Notification, Role, RoleAssignment
 from .navigation import management_navigation_state
+from .unit_scope import available_management_units
 
 
 def navigation_context(request):
@@ -64,4 +65,8 @@ def navigation_context(request):
             known_capabilities=capabilities,
         ),
         "unread_notifications": Notification.objects.filter(recipient=request.user, read_at=None).count(),
+        "management_unit_scope": {
+            "units": available_management_units(request.user),
+            "selected": getattr(request, "management_unit_scope", None),
+        },
     }

@@ -262,13 +262,6 @@ def _link_existing(mapping: ExternalMapping, external: dict) -> None:
             external_source=f"GLPI:{mapping.connection_id}",
             external_id=f"{mapping.external_type}:{mapping.external_id}",
         ).first()
-    elif mapping.entity_type == ExternalEntityType.SUPPLIER:
-        if external.get("cnpj"):
-            item = Supplier.objects.filter(cnpj=external["cnpj"]).first()
-        if not item:
-            item = Supplier.objects.filter(legal_name=external["legal_name"], cnpj="").first()
-    elif mapping.entity_type == ExternalEntityType.CONTRACT:
-        item = Contract.objects.filter(number=external["number"], year=external["year"]).first()
     elif mapping.entity_type == ExternalEntityType.CONTRACT_CI:
         contract_mapping = ExternalMapping.objects.filter(
             connection=mapping.connection,
@@ -312,7 +305,10 @@ def _contract_supplier(mapping: ExternalMapping, external: dict) -> Supplier:
         supplier = Supplier.objects.filter(pk=supplier_mapping.local_id).first()
         if supplier:
             return supplier
-    label = f"Fornecedor pendente do GLPI {supplier_id or mapping.external_id}"[:255]
+    label = (
+        f"Fornecedor pendente do GLPI {str(mapping.connection_id)[:8]} "
+        f"{supplier_id or mapping.external_id}"
+    )[:255]
     supplier = Supplier.objects.filter(
         legal_name=label,
         cnpj="",
@@ -330,9 +326,9 @@ def _contract_supplier(mapping: ExternalMapping, external: dict) -> Supplier:
     return supplier
 
 
-def _contract_unit(external: dict) -> OrganizationUnit:
+def _contract_unit(mapping: ExternalMapping, external: dict) -> OrganizationUnit:
     external_id = external.get("entity_external_id") or "ROOT"
-    code = f"GLPI-{external_id}"[:32]
+    code = f"GLPI-{str(mapping.connection_id)[:8]}-{external_id}"[:32]
     unit, _ = OrganizationUnit.objects.get_or_create(
         code=code,
         defaults={"name": external.get("entity_name") or f"Entidade GLPI {external_id}"},
@@ -374,7 +370,7 @@ def apply_external(mapping: ExternalMapping, external: dict, raw: dict | None = 
         if not item:
             item = Contract(
                 supplier=supplier,
-                unit=_contract_unit(external),
+                unit=_contract_unit(mapping, external),
             )
         else:
             item.supplier = supplier
@@ -665,30 +661,43 @@ def _create_mapping_for_local(
     return _mark_synced(mapping, written_external)
 
 
-def push_unmapped(connection: GLPIConnection, client: BaseGLPIClient) -> int:
+def push_unmapped(
+    connection: GLPIConnection,
+    client: BaseGLPIClient,
+    *,
+    deadline: float | None = None,
+    max_items: int | None = None,
+) -> int:
+    import time
+
     if connection.direction != SyncDirection.BIDIRECTIONAL:
         return 0
     created = 0
     mapped_suppliers = ExternalMapping.objects.filter(
-        connection=connection,
         entity_type=ExternalEntityType.SUPPLIER,
         local_id__isnull=False,
     ).values("local_id")
     for supplier in Supplier.objects.exclude(pk__in=mapped_suppliers).exclude(notes=PENDING_SUPPLIER_NOTE):
+        if (deadline is not None and time.monotonic() >= deadline) or (
+            max_items is not None and created >= max_items
+        ):
+            raise GLPIError("O envio GLPI excedeu o orçamento total da sincronização.")
         _create_mapping_for_local(connection, client, ExternalEntityType.SUPPLIER, "Supplier", supplier)
         created += 1
 
     mapped_contracts = ExternalMapping.objects.filter(
-        connection=connection,
         entity_type=ExternalEntityType.CONTRACT,
         local_id__isnull=False,
     ).values("local_id")
     for contract in Contract.objects.exclude(pk__in=mapped_contracts):
+        if (deadline is not None and time.monotonic() >= deadline) or (
+            max_items is not None and created >= max_items
+        ):
+            raise GLPIError("O envio GLPI excedeu o orçamento total da sincronização.")
         _create_mapping_for_local(connection, client, ExternalEntityType.CONTRACT, "Contract", contract)
         created += 1
 
     mapped_edges = ExternalMapping.objects.filter(
-        connection=connection,
         entity_type=ExternalEntityType.CONTRACT_CI,
         local_id__isnull=False,
     ).values("local_id")
@@ -698,6 +707,10 @@ def push_unmapped(connection: GLPIConnection, client: BaseGLPIClient) -> int:
         target__kind=NodeKind.CONTRACT,
     ).exclude(pk__in=mapped_edges)
     for edge in edges:
+        if (deadline is not None and time.monotonic() >= deadline) or (
+            max_items is not None and created >= max_items
+        ):
+            raise GLPIError("O envio GLPI excedeu o orçamento total da sincronização.")
         contract_mapping = ExternalMapping.objects.filter(
             connection=connection,
             entity_type=ExternalEntityType.CONTRACT,

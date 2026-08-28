@@ -12,7 +12,8 @@ location /static/ {
     add_header Cache-Control "public, immutable";
 }
 
-location ~ ^/(servicos|fornecedores|contratos|indicadores|governanca)(/.*)?$|^/contratos-publicados\.csv$ {
+location ~ ^/(servicos|processos|fornecedores|contratos|documentos-direcionadores|indicadores|planejamento|governanca)(/.*)?$|^/contratos-publicados\.csv$ {
+    limit_req zone=public_limit burst=30 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -25,12 +26,12 @@ location ~ ^/(servicos|fornecedores|contratos|indicadores|governanca)(/.*)?$|^/c
     proxy_cache_valid 200 60s;
     proxy_cache_bypass $has_authenticated_session;
     proxy_no_cache $has_authenticated_session $upstream_http_set_cookie;
-    proxy_cache_background_update on;
     proxy_cache_lock on;
     add_header X-Cache-Status $upstream_cache_status always;
 }
 
 location = / {
+    limit_req zone=public_limit burst=30 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -41,9 +42,19 @@ location = / {
     proxy_cache_valid 200 60s;
     proxy_cache_bypass $has_authenticated_session;
     proxy_no_cache $has_authenticated_session $upstream_http_set_cookie;
-    proxy_cache_background_update on;
     proxy_cache_lock on;
     add_header X-Cache-Status $upstream_cache_status always;
+}
+
+location ~ ^/(conta/entrar|admin/login)/$ {
+    limit_req zone=auth_limit burst=10 nodelay;
+    proxy_pass http://govtic_web;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
+    proxy_read_timeout 30s;
 }
 
 location /api/ {

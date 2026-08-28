@@ -4,7 +4,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -22,6 +22,7 @@ from governance.models import (
     Publication,
     PublicationResource,
     PublicationState,
+    PublishedSnapshot,
     ReferenceValue,
     ReferenceValueKind,
     Service,
@@ -36,6 +37,7 @@ from governance.services.publication import (
     return_for_revision,
     scoped_publications,
     submit_for_review,
+    withdraw,
 )
 
 
@@ -181,11 +183,12 @@ def test_public_contract_csv_contains_only_snapshot_data(client, contract, unit,
     submit_for_review(publication, editor, publisher)
     approve(publication, publisher)
     response = client.get(reverse("public:contracts-csv"))
-    text = response.content.decode("utf-8-sig")
+    text = b"".join(response.streaming_content).decode("utf-8-sig")
     assert response.status_code == 200
     assert "42/2026" in text
     assert "SEI-RESTRITO" not in text
     assert "SEGREDO INTERNO" not in text
+    assert client.get(reverse("public:contracts-csv") + "?ignored=1").status_code == 400
 
 
 @pytest.mark.django_db
@@ -256,6 +259,145 @@ def test_preparing_existing_resource_does_not_cancel_assigned_publication_review
     assert publication.updated_by == editor
     assert publication.reviewer == publisher
     assert publication.submitted_by == editor
+
+
+@pytest.mark.django_db
+def test_scoped_editor_cannot_replace_another_editors_active_draft(
+    contract, unit, user_factory
+):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    other_editor = user_factory(role=Role.EDITOR, unit=unit)
+    publication = prepare_draft(contract, editor)
+
+    with pytest.raises(PermissionDenied, match="editor atual"):
+        prepare_draft(contract, other_editor)
+
+    publication.refresh_from_db()
+    assert publication.updated_by == editor
+
+
+@pytest.mark.django_db
+def test_public_routes_and_titles_come_from_the_approved_snapshot(
+    client, contract, unit, user_factory
+):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    publication = prepare_draft(contract, editor)
+    publication.title = "Título aprovado"
+    publication.save(update_fields=["title", "updated_at"])
+    submit_for_review(publication, editor, publisher)
+    snapshot = approve(publication, publisher)
+    approved_url = snapshot.get_absolute_url()
+
+    publication.title = "Título ainda não aprovado"
+    publication.slug = "rota-ainda-nao-aprovada"
+    publication.save(update_fields=["title", "slug", "updated_at"])
+
+    approved = client.get(approved_url)
+    assert approved.status_code == 200
+    assert "Título aprovado" in approved.content.decode()
+    assert "Título ainda não aprovado" not in approved.content.decode()
+    assert client.get("/contratos/rota-ainda-nao-aprovada/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_withdrawal_advances_public_last_modified_validator(
+    client, contract, unit, user_factory
+):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    publication = prepare_draft(contract, editor)
+    submit_for_review(publication, editor, publisher)
+    snapshot = approve(publication, publisher)
+    PublishedSnapshot.objects.filter(pk=snapshot.pk).update(
+        published_at=timezone.now() - timedelta(days=1)
+    )
+    before = client.get(reverse("public:contracts"))["Last-Modified"]
+
+    withdraw(publication, publisher, reason="Retirada imediata")
+    after = client.get(reverse("public:contracts"))["Last-Modified"]
+
+    assert after != before
+
+
+@pytest.mark.django_db
+def test_publication_source_picker_lists_only_eligible_scoped_sources_and_protects_review(
+    client, unit, other_unit, user_factory
+):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    review_source = Service.objects.create(
+        name="Serviço já em revisão",
+        service_type=ServiceType.BUSINESS,
+        description="Fonte editorial em revisão.",
+        unit=unit,
+    )
+    available_source = Service.objects.create(
+        name="Serviço pronto para preparar",
+        service_type=ServiceType.TECHNICAL,
+        description="Fonte editorial elegível.",
+        unit=unit,
+    )
+    Service.objects.create(
+        name="Serviço fora do escopo editorial",
+        service_type=ServiceType.TECHNICAL,
+        description="Não deve aparecer.",
+        unit=other_unit,
+    )
+    InstitutionalPage.objects.create(
+        title="Página institucional sem escopo global",
+        slug="pagina-fora-do-escopo-editorial",
+        summary="Não deve aparecer para editor de unidade.",
+        body="Conteúdo.",
+    )
+    publication = prepare_draft(review_source, editor)
+    submit_for_review(publication, editor, publisher)
+    client.force_login(editor)
+    picker_url = reverse("management:publication-source-list")
+
+    response = client.get(picker_url)
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Serviço já em revisão" in body
+    assert "Serviço pronto para preparar" in body
+    assert "Serviço fora do escopo editorial" not in body
+    assert "Página institucional sem escopo global" not in body
+    assert reverse("management:publication-detail", args=[publication.pk]) in body
+    assert (
+        reverse(
+            "management:publication-prepare",
+            args=[PublicationResource.SERVICE, review_source.pk],
+        )
+        not in body
+    )
+    prepare_url = reverse(
+        "management:publication-prepare",
+        args=[PublicationResource.SERVICE, available_source.pk],
+    )
+    assert prepare_url in body
+    assert 'name="csrfmiddlewaretoken"' in body
+    for _value, label in PublicationResource.choices:
+        assert label in body
+
+    filtered = client.get(
+        picker_url,
+        {
+            "q": "pronto para preparar",
+            "type": PublicationResource.SERVICE,
+            "unit": str(unit.pk),
+        },
+    )
+    assert [item["resource_id"] for item in filtered.context["page"]] == [
+        available_source.pk
+    ]
+
+    prepared = client.post(prepare_url)
+    assert prepared.status_code == 302
+    assert Publication.objects.filter(
+        resource_type=PublicationResource.SERVICE,
+        resource_id=available_source.pk,
+    ).exists()
 
 
 @pytest.mark.django_db

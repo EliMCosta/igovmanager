@@ -28,7 +28,23 @@ async function apiMutation(page, method, url, data, expectedStatus = 200) {
 }
 
 function relativeDate(days) {
-  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(Date.now() + days * 86_400_000));
+}
+
+async function expectPublishedPlan(page, plan) {
+  const publicResponse = await page.goto(`/planejamento/${plan.slug}/`);
+  expect(publicResponse.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: plan.title })).toBeVisible();
+  const download = await page.request.get(
+    `/planejamento/${plan.slug}/download/`,
+  );
+  expect(download.status()).toBe(200);
+  expect(download.headers()["content-type"]).toContain("application/pdf");
 }
 
 test("dataset expõe estados válidos de todos os fluxos centrais", async ({
@@ -39,9 +55,10 @@ test("dataset expõe estados válidos de todos os fluxos centrais", async ({
     ["/gestao/servicos/", "Portal de Serviços ao Cidadão"],
     ["/gestao/processos/", "ACE-OPS"],
     ["/gestao/contratos/", "ACE-001"],
-    ["/gestao/governanca/objetivos/", "Elevar a confiabilidade"],
+    ["/gestao/governanca/planejamento/objetivos-tic/", "Elevar a confiabilidade"],
+    ["/gestao/governanca/planejamento/", "ACE-PETIPDTI-2026"],
     ["/gestao/governanca/riscos/", "ACE-RISK-01"],
-    ["/gestao/governanca/normativos/", "PAD-ARQ-ACE-02"],
+    ["/gestao/governanca/documentos-direcionadores/", "PAD-ARQ-ACE-02"],
     ["/gestao/governanca/mudancas/", "CHG-ACE-001"],
     ["/gestao/governanca/continuidade/", "ACE-PCN-01"],
     ["/gestao/governanca/fornecedores/avaliacoes/", "Nuvem Pública"],
@@ -55,14 +72,6 @@ test("dataset expõe estados válidos de todos os fluxos centrais", async ({
     ["/gestao/conformidade/achados/", "ACH-ACE-002"],
     ["/gestao/importacoes/", "contratos-ace.csv"],
     ["/gestao/exportacoes/", "contratos-govtic"],
-    [
-      "/gestao/fila/?q=acceptance.intentional_failure",
-      "acceptance.intentional_failure",
-    ],
-    [
-      "/gestao/auditoria/?q=ACCEPTANCE_DIAGNOSTIC_STATE_CREATED",
-      "ACCEPTANCE_DIAGNOSTIC_STATE_CREATED",
-    ],
   ];
   for (const [url, content] of scenarios) {
     const response = await page.goto(url);
@@ -157,6 +166,437 @@ test("publicação percorre submissão, devolução e aprovação com separaçã
   await expect(
     page.getByText("Publicada", { exact: false }).first(),
   ).toBeVisible();
+});
+
+test("planejamento vigente percorre elaboração, três portas e publicação", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const suffix = `${testInfo.project.name}-${Date.now().toString(36)}`
+    .replace(/[^a-z0-9-]/gi, "-")
+    .toUpperCase();
+  const startDate = "2026-01-01";
+  const endDate = "2027-12-31";
+
+  await login(page, "admin.local");
+  const users = await apiList(page, "/api/v1/configuracoes/usuarios/");
+  const admin = users.find((item) => item.username === "admin.local");
+  const bruno = users.find((item) => item.username === "bruno.governanca");
+  const joao = users.find((item) => item.username === "joao.multifuncao");
+  expect(admin).toBeTruthy();
+  expect(bruno).toBeTruthy();
+  expect(joao).toBeTruthy();
+  const seedCycles = await apiList(page, "/api/v1/governanca/planejamento/");
+  expect(seedCycles).toHaveLength(1);
+  const cycle = seedCycles.find((item) => item.code === "ACE-PETIPDTI-2026");
+  expect(cycle).toBeTruthy();
+  const plans = await apiList(page, "/api/v1/governanca/planejamento/planos/");
+  const plan = plans.find((item) => item.cycle === cycle.id);
+  expect(plan).toBeTruthy();
+  if (plan.current_revision) {
+    await expectPublishedPlan(page, plan);
+    return;
+  }
+
+  const foundations = await apiList(
+    page,
+    "/api/v1/governanca/planejamento/revisoes-base/",
+  );
+  const foundation = foundations.find((item) => item.cycle === cycle.id);
+  expect(foundation).toBeTruthy();
+  const sourceDocuments = await apiList(
+    page,
+    "/api/v1/governanca/planejamento/documentos-direcionadores/",
+  );
+  const sourceDocument = sourceDocuments.find(
+    (item) => item.foundation === foundation.id,
+  );
+  expect(sourceDocument).toBeTruthy();
+  const institutionalObjectives = await apiList(
+    page,
+    "/api/v1/governanca/documentos-direcionadores/objetivos-institucionais-versoes/",
+  );
+  const institutionalObjective = institutionalObjectives.find(
+    (item) => item.document_revision === sourceDocument.document_revision,
+  );
+  expect(institutionalObjective).toBeTruthy();
+  expect(institutionalObjective.code).toBe("OEI-01");
+
+  await resetSession(page);
+  await login(page, "bruno.governanca");
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/revisoes-base/${foundation.id}/submeter-plano-trabalho/`,
+    { recorder: admin.id },
+  );
+
+  await resetSession(page);
+  await login(page, "admin.local");
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/revisoes-base/${foundation.id}/decidir-plano-trabalho/`,
+    {
+      outcome: "APPROVED",
+      reference: `ATA-TRABALHO-${suffix}`,
+      decided_on: startDate,
+      opinion: "Plano de trabalho aprovado.",
+      evidence_url: `https://atas.example.invalid/${suffix}/trabalho`,
+    },
+  );
+
+  await resetSession(page);
+  await login(page, "bruno.governanca");
+  const criterion = await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/criterios/",
+    {
+      foundation: foundation.id,
+      code: "VALOR",
+      name: "Valor público",
+      description: "Impacto nos resultados institucionais.",
+      weight: "100.00",
+      sort_order: 10,
+      visibility: "PUBLIC",
+    },
+    201,
+  );
+  const campaigns = await apiList(
+    page,
+    "/api/v1/governanca/planejamento/campanhas/",
+  );
+  const campaign = campaigns.find((item) => item.foundation === foundation.id);
+  expect(campaign).toBeTruthy();
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/revisoes-base/${foundation.id}/abrir-campanha/`,
+    {},
+  );
+  const needs = await apiList(
+    page,
+    "/api/v1/governanca/planejamento/necessidades/",
+  );
+  const need = needs.find((item) => item.campaign === campaign.id);
+  expect(need).toBeTruthy();
+
+  await resetSession(page);
+  await login(page, "katia.tic");
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/necessidades/${need.id}/submeter/`,
+    {},
+  );
+  await resetSession(page);
+  await login(page, "bruno.governanca");
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/necessidades/${need.id}/triar/`,
+    { outcome: "ACCEPTED" },
+  );
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/revisoes-base/${foundation.id}/encerrar-campanha/`,
+    {},
+  );
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/necessidades/${need.id}/pontuar/`,
+    {
+      scores: {
+        [criterion.code]: {
+          value: 5,
+          rationale: "Impacto institucional elevado.",
+        },
+      },
+    },
+  );
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/revisoes-base/${foundation.id}/consolidar-campanha/`,
+    {},
+  );
+
+  await resetSession(page);
+  await login(page, "bruno.governanca");
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/revisoes-base/${foundation.id}/submeter-inventario/`,
+    { recorder: admin.id },
+  );
+
+  await resetSession(page);
+  await login(page, "admin.local");
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/revisoes-base/${foundation.id}/decidir-inventario/`,
+    {
+      outcome: "APPROVED",
+      reference: `ATA-INVENTARIO-${suffix}`,
+      decided_on: startDate,
+      opinion: "Inventário consolidado aprovado.",
+      evidence_url: `https://atas.example.invalid/${suffix}/inventario`,
+    },
+  );
+
+  await resetSession(page);
+  await login(page, "bruno.governanca");
+  const revision = await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/revisoes-planos/",
+    {
+      plan: plan.id,
+      foundation: foundation.id,
+      start_date: startDate,
+      end_date: endDate,
+      next_review: "2027-01-01",
+      presentation: "Planejamento consolidado orientado a valor.",
+      introduction: "Estratégia, ações, recursos e riscos integrados.",
+      terms_and_abbreviations: "TIC — Tecnologia da Informação e Comunicação.",
+      narrative_visibility: "PUBLIC",
+    },
+    201,
+  );
+  const objective = await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/objetivos-tic-versoes/",
+    {
+      plan_revision: revision.id,
+      new_code: `OBJ-${suffix}`,
+      title: "Elevar a confiabilidade digital",
+      description: "Reduzir interrupções relevantes.",
+      target_description: "Atingir disponibilidade de 99,9%.",
+      start_date: startDate,
+      target_date: relativeDate(180),
+      owner: admin.id,
+      services: [],
+      processes: [],
+      visibility: "PUBLIC",
+      sort_order: 10,
+    },
+    201,
+  );
+  await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/alinhamentos-oei-oetic/",
+    {
+      ict_objective_version: objective.id,
+      institutional_objective_version: institutionalObjective.id,
+      contribution:
+        "O OETIC converte o resultado institucional em disponibilidade mensurável.",
+      visibility: "PUBLIC",
+      sort_order: 10,
+    },
+    201,
+  );
+  const indicator = await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/indicadores/",
+    {
+      plan_revision: revision.id,
+      objective: objective.id,
+      code: "IND-001",
+      name: "Disponibilidade",
+      description: "Disponibilidade dos serviços críticos.",
+      calculation_method: "Minutos disponíveis sobre minutos previstos.",
+      unit_of_measure: "%",
+      direction: "HIGHER",
+      baseline_value: "99.0000",
+      target_value: "99.9000",
+      target_date: relativeDate(90),
+      owner: admin.id,
+      visibility: "PUBLIC",
+      sort_order: 10,
+    },
+    201,
+  );
+  const goal = await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/metas/",
+    {
+      plan_revision: revision.id,
+      code: "META-001",
+      title: "Aumentar disponibilidade",
+      description: "Meta tática do período.",
+      target_description: "Atingir 99,9%.",
+      target_date: relativeDate(120),
+      owner: admin.id,
+      strategic_objective: objective.id,
+      indicators: [indicator.id],
+      visibility: "PUBLIC",
+      sort_order: 10,
+    },
+    201,
+  );
+  const action = await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/acoes/",
+    {
+      plan_revision: revision.id,
+      goal: goal.id,
+      code: "ACAO-001",
+      title: "Implantar redundância",
+      description: "Eliminar pontos únicos de falha.",
+      owner: admin.id,
+      planned_start: startDate,
+      planned_end: relativeDate(100),
+      baseline_status: "PLANNED",
+      baseline_progress_percent: 0,
+      estimated_cost: "100000.00",
+      needs: [need.id],
+      services: [],
+      processes: [],
+      contracts: [],
+      governance_risks: [],
+      linked_indicators: [],
+      visibility: "PUBLIC",
+      sort_order: 10,
+    },
+    201,
+  );
+  await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/pessoal/",
+    {
+      plan_revision: revision.id,
+      code: "PES-001",
+      title: "Capacitar equipe",
+      competency_gap: "Operação resiliente.",
+      planned_response: "Treinamento prático.",
+      owner: admin.id,
+      due_date: relativeDate(80),
+      estimated_people: 2,
+      visibility: "PUBLIC",
+      sort_order: 10,
+    },
+    201,
+  );
+  await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/orcamento/",
+    {
+      plan_revision: revision.id,
+      action: action.id,
+      fiscal_year: new Date().getFullYear(),
+      category: "Infraestrutura",
+      funding_source: "Orçamento institucional",
+      planned_amount: "100000.00",
+      notes: "Previsão inicial.",
+      visibility: "PUBLIC",
+      sort_order: 10,
+    },
+    201,
+  );
+  await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/fatores-criticos/",
+    {
+      plan_revision: revision.id,
+      title: "Patrocínio executivo",
+      description: "Decisões tempestivas sobre recursos.",
+      visibility: "PUBLIC",
+      sort_order: 10,
+    },
+    201,
+  );
+  await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/planejamento/riscos/",
+    {
+      plan_revision: revision.id,
+      action: action.id,
+      code: "RISCO-001",
+      title: "Atraso na contratação",
+      description: "O processo pode exceder o prazo.",
+      probability: 3,
+      impact: 4,
+      response: "MITIGATE",
+      treatment: "Antecipar estudos técnicos.",
+      owner: admin.id,
+      due_date: relativeDate(60),
+      baseline_status: "OPEN",
+      visibility: "PUBLIC",
+      sort_order: 10,
+    },
+    201,
+  );
+
+  await resetSession(page);
+  await login(page, "bruno.governanca");
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/revisoes-planos/${revision.id}/submeter/`,
+    { recorder: admin.id },
+  );
+
+  await resetSession(page);
+  await login(page, "admin.local");
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/governanca/planejamento/revisoes-planos/${revision.id}/decidir/`,
+    {
+      outcome: "APPROVED",
+      reference: `ATA-MINUTA-${suffix}`,
+      decided_on: startDate,
+      opinion: "Minuta consolidada aprovada.",
+      evidence_url: `https://atas.example.invalid/${suffix}/minuta`,
+    },
+  );
+
+  await resetSession(page);
+  await login(page, "gina.editorial");
+  let publication;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const csrf = await csrfToken(page);
+    const response = await page.request.post("/api/v1/publicacoes/prepare/", {
+      data: { resource_type: "PLAN", resource_id: plan.id },
+      headers: { "X-CSRFToken": csrf },
+    });
+    if (response.status() === 201) {
+      publication = await response.json();
+      break;
+    }
+    await page.waitForTimeout(1000);
+  }
+  expect(publication).toBeTruthy();
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/publicacoes/${publication.id}/submit/`,
+    { reviewer: joao.id },
+  );
+
+  await resetSession(page);
+  await login(page, "joao.multifuncao");
+  await apiMutation(
+    page,
+    "post",
+    `/api/v1/publicacoes/${publication.id}/approve/`,
+    {},
+  );
+  await resetSession(page);
+  await expectPublishedPlan(page, plan);
 });
 
 test("fiscalização contratual percorre criação, edição, devolução e aprovação independente", async ({

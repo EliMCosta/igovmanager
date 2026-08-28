@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
 from django.db.models import (
@@ -60,21 +61,29 @@ from governance.models import (
     DecisionStatus,
     EvaluationState,
     GovernanceDecision,
-    GovernanceObjective,
     GovernanceRisk,
     GovernanceSettings,
+    GuidingDocument,
+    GuidingDocumentRevision,
+    GuidingDocumentRevisionState,
+    ICTPlanRevision,
+    ICTPlanRevisionState,
+    ICTStrategicObjective,
     IndicatorDirection,
     IndicatorMeasurement,
     ITProcess,
     Lifecycle,
     MeasurementResult,
     MeasurementState,
-    NormativeInstrument,
-    NormativeRevision,
-    NormativeRevisionState,
     ObjectiveStatus,
     ObligationStatus,
     PerformanceIndicator,
+    PlanningFoundationRevision,
+    PlanningFoundationState,
+    PlanningMonitoringPeriod,
+    PlanningMonitoringState,
+    PlanningNeed,
+    PlanningNeedState,
     Publication,
     PublicationResource,
     PublicationState,
@@ -87,12 +96,13 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
+from governance.services.objectives import objective_catalog, objective_dashboard_summary
 
 ATTENTION_HORIZON_DAYS = 30
 SCOPE_PRIORITY_LIMIT = 12
-PERSONAL_TASK_LIMIT = 8
 PERSONAL_TASK_DOMAINS = (
     ("estrategia", "Estratégia"),
+    ("planejamento", "Planejamento de TIC"),
     ("decisoes", "Decisões"),
     ("riscos", "Riscos"),
     ("indicadores", "Indicadores"),
@@ -100,7 +110,7 @@ PERSONAL_TASK_DOMAINS = (
     ("obrigacoes", "Obrigações"),
     ("processos", "Processos"),
     ("continuidade", "Continuidade"),
-    ("normativos", "Normativos"),
+    ("documentos-direcionadores", "Documentos direcionadores"),
     ("mudancas", "Mudanças"),
     ("fornecedores", "Fornecedores"),
     ("publicacoes", "Publicações"),
@@ -114,6 +124,11 @@ PERSONAL_TASK_GROUPS = (
     ("follow", "Acompanhando"),
 )
 PERSONAL_TASK_GROUP_LABELS = dict(PERSONAL_TASK_GROUPS)
+PERSONAL_TASK_ACTION_LABELS = {
+    "execute": "Executar/corrigir",
+    "review": "Revisar/aprovar",
+    "follow": "Acompanhar",
+}
 CHART_COLORS = {
     "success": "var(--dashboard-success)",
     "warning": "var(--dashboard-warning)",
@@ -244,8 +259,19 @@ def _scoped(queryset, selected_unit, unit_ids: set[str] | None, field: str = "un
     return queryset
 
 
-def _scoped_normatives(user, selected_unit, access: _DashboardAccess):
-    queryset = NormativeInstrument.objects.select_related("unit", "owner", "current_revision")
+def _dashboard_objectives(user, selected_unit=None) -> list[ICTStrategicObjective]:
+    objectives = [
+        item
+        for item in objective_catalog(user)
+        if item.definition_state in {"CURRENT", "UNPLANNED"}
+    ]
+    if selected_unit is not None:
+        objectives = [item for item in objectives if item.unit_id == selected_unit.pk]
+    return objectives
+
+
+def _scoped_guiding_documents(user, selected_unit, access: _DashboardAccess):
+    queryset = GuidingDocument.objects.select_related("unit", "owner", "current_revision")
     unit_ids = access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES)
     if unit_ids is not None:
         queryset = queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids) | Q(owner=user)).distinct()
@@ -314,6 +340,7 @@ def _priority_item(
         "due_date": due_date,
         "group": group,
         "group_label": PERSONAL_TASK_GROUP_LABELS[group],
+        "action_label": PERSONAL_TASK_ACTION_LABELS[group],
         "_assignees": {str(value) for value in assignees if value},
     }
 
@@ -419,20 +446,8 @@ def _bounded_records(
     priority_filter: Q,
     *,
     ordering: tuple,
-    personal_filter: Q | None = None,
-    personal_is_subset: bool = False,
 ) -> list:
-    records = list(queryset.filter(priority_filter).order_by(*ordering)[:SCOPE_PRIORITY_LIMIT])
-    if personal_filter is None or (personal_is_subset and len(records) < SCOPE_PRIORITY_LIMIT):
-        return records
-    personal = queryset.filter(personal_filter).order_by(*ordering).distinct()[:PERSONAL_TASK_LIMIT]
-    seen = {item.pk for item in records}
-    for item in personal:
-        if item.pk in seen:
-            continue
-        records.append(item)
-        seen.add(item.pk)
-    return records
+    return list(queryset.filter(priority_filter).order_by(*ordering)[:SCOPE_PRIORITY_LIMIT])
 
 
 def rasci_gap_count(programs) -> int:
@@ -710,7 +725,7 @@ def _personal_task_candidates(
                 assignees=[user.pk],
             )
         )
-    for item in records.get("normatives", []):
+    for item in records.get("guiding_documents", []):
         revision = item.current_revision
         if (
             item.owner_id != user.pk
@@ -721,11 +736,11 @@ def _personal_task_candidates(
         candidates.append(
             _priority_item(
                 identity=item.pk,
-                domain="Normativos",
+                domain="Documentos direcionadores",
                 title=f"{item.code} · {revision.title}",
                 unit=item.unit,
                 state="Vigência expirada" if revision.effective_status == "EXPIRED" else "Revisão vencida",
-                url=reverse("management:normative-detail", args=[item.pk]),
+                url=reverse("management:guiding-document-detail", args=[item.pk]),
                 urgency=0,
                 due_date=revision.effective_to
                 if revision.effective_status == "EXPIRED"
@@ -873,16 +888,19 @@ def _workflow_task_candidates(
         url,
         group,
         urgency=2,
+        due_date=None,
+        raw_identity=False,
     ):
         candidates.append(
             _priority_item(
-                identity=f"workflow:{identity}",
+                identity=identity if raw_identity else f"workflow:{identity}",
                 domain=domain,
                 title=title,
                 unit=unit,
                 state=state,
                 url=url,
                 urgency=urgency,
+                due_date=due_date,
                 assignees=[user.pk],
                 group=group,
             )
@@ -960,43 +978,43 @@ def _workflow_task_candidates(
                 urgency=urgency,
             )
 
-    if enabled("normativos"):
-        visible_instruments = _scoped_normatives(user, selected_unit, _DashboardAccess(user)).values("pk")
+    if enabled("documentos-direcionadores"):
+        visible_instruments = _scoped_guiding_documents(user, selected_unit, _DashboardAccess(user)).values("pk")
         revisions = (
-            NormativeRevision.objects.filter(instrument_id__in=visible_instruments)
+            GuidingDocumentRevision.objects.filter(document_id__in=visible_instruments)
             .filter(
-                Q(reviewer=user, state=NormativeRevisionState.REVIEW)
+                Q(reviewer=user, state=GuidingDocumentRevisionState.REVIEW)
                 | Q(
                     Q(created_by=user) | Q(submitted_by=user),
                     state__in=[
-                        NormativeRevisionState.DRAFT,
-                        NormativeRevisionState.RETURNED,
+                        GuidingDocumentRevisionState.DRAFT,
+                        GuidingDocumentRevisionState.RETURNED,
                     ],
                 )
-                | Q(submitted_by=user, state=NormativeRevisionState.REVIEW)
+                | Q(submitted_by=user, state=GuidingDocumentRevisionState.REVIEW)
             )
-            .select_related("instrument__unit", "reviewer", "submitted_by", "created_by")
+            .select_related("document__unit", "reviewer", "submitted_by", "created_by")
         )
         for item in revisions:
-            if item.state == NormativeRevisionState.REVIEW and item.reviewer_id == user.pk:
+            if item.state == GuidingDocumentRevisionState.REVIEW and item.reviewer_id == user.pk:
                 group, state, urgency = "review", "Revisar e decidir", 1
-            elif item.state == NormativeRevisionState.REVIEW:
+            elif item.state == GuidingDocumentRevisionState.REVIEW:
                 group, state, urgency = "follow", f"Aguardando {item.reviewer}", 2
             else:
                 group = "execute"
                 state = (
                     "Corrigir e reenviar"
-                    if item.state == NormativeRevisionState.RETURNED
+                    if item.state == GuidingDocumentRevisionState.RETURNED
                     else "Completar e enviar"
                 )
-                urgency = 0 if item.state == NormativeRevisionState.RETURNED else 2
+                urgency = 0 if item.state == GuidingDocumentRevisionState.RETURNED else 2
             append(
-                identity=f"normative:{item.pk}",
-                domain="Normativos",
-                title=f"{item.instrument.code} · revisão {item.revision}",
-                unit=item.instrument.unit,
+                identity=f"guiding-document:{item.pk}",
+                domain="Documentos direcionadores",
+                title=f"{item.document.code} · revisão {item.revision}",
+                unit=item.document.unit,
                 state=state,
-                url=reverse("management:normative-detail", args=[item.instrument_id]),
+                url=reverse("management:guiding-document-detail", args=[item.document_id]),
                 group=group,
                 urgency=urgency,
             )
@@ -1031,7 +1049,7 @@ def _workflow_task_candidates(
                 )
                 urgency = 0 if item.status == ChangeStatus.RETURNED else 2
             append(
-                identity=f"change:{item.pk}",
+                identity=item.pk,
                 domain="Mudanças",
                 title=f"{item.external_reference} · {item.title}",
                 unit=item.unit,
@@ -1039,6 +1057,8 @@ def _workflow_task_candidates(
                 url=reverse("management:change-detail", args=[item.pk]),
                 group=group,
                 urgency=urgency,
+                due_date=timezone.localdate(item.planned_start),
+                raw_identity=True,
             )
 
     if enabled("continuidade"):
@@ -1116,6 +1136,130 @@ def _workflow_task_candidates(
                 urgency=urgency,
             )
 
+    if enabled("planejamento"):
+        foundations = PlanningFoundationRevision.objects.filter(
+            Q(cycle__owner=user)
+            | Q(cycle__team_memberships__user=user, cycle__team_memberships__active=True)
+            | Q(submitted_by=user)
+            | Q(decision_recorder=user)
+        ).select_related("cycle", "submitted_by", "decision_recorder").distinct()
+        plan_revisions = ICTPlanRevision.objects.filter(
+            Q(plan__cycle__owner=user)
+            | Q(plan__cycle__team_memberships__user=user, plan__cycle__team_memberships__active=True)
+            | Q(submitted_by=user)
+            | Q(decision_recorder=user)
+        ).select_related("plan__cycle", "submitted_by", "decision_recorder").distinct()
+        periods = PlanningMonitoringPeriod.objects.filter(
+            Q(plan_revision__plan__cycle__owner=user)
+            | Q(
+                plan_revision__plan__cycle__team_memberships__user=user,
+                plan_revision__plan__cycle__team_memberships__active=True,
+            )
+            | Q(submitted_by=user)
+            | Q(decision_recorder=user)
+        ).select_related("plan_revision__plan__cycle", "submitted_by", "decision_recorder").distinct()
+        needs = PlanningNeed.objects.filter(requester=user).select_related(
+            "campaign__foundation__cycle", "unit"
+        )
+        if selected_unit is not None:
+            foundations = foundations.filter(
+                Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units=selected_unit)
+            )
+            plan_revisions = plan_revisions.filter(
+                Q(plan__cycle__scope="INSTITUTIONAL")
+                | Q(plan__cycle__covered_units=selected_unit)
+            )
+            periods = periods.filter(
+                Q(plan_revision__plan__cycle__scope="INSTITUTIONAL")
+                | Q(plan_revision__plan__cycle__covered_units=selected_unit)
+            )
+            needs = needs.filter(unit=selected_unit)
+        foundations = foundations.exclude(state=PlanningFoundationState.READY)
+        for item in foundations:
+            if item.state in {
+                PlanningFoundationState.PREPARATION_REVIEW,
+                PlanningFoundationState.INVENTORY_REVIEW,
+            }:
+                if item.decision_recorder_id == user.pk:
+                    group, state, urgency = "review", "Registrar deliberação", 1
+                else:
+                    group, state, urgency = "follow", f"Aguardando {item.decision_recorder}", 2
+            else:
+                group, state, urgency = "execute", item.get_state_display(), 1
+            append(
+                identity=f"planning-foundation:{item.pk}",
+                domain="Planejamento de TIC",
+                title=f"{item.cycle.code} · base comum {item.revision}",
+                unit=selected_unit,
+                state=state,
+                url=f"{reverse('management:planning-cycle-detail', args=[item.cycle_id])}?tab=preparation",
+                group=group,
+                urgency=urgency,
+            )
+        plan_revisions = plan_revisions.filter(
+            state__in=[
+                ICTPlanRevisionState.DRAFT,
+                ICTPlanRevisionState.RETURNED,
+                ICTPlanRevisionState.REVIEW,
+            ]
+        )
+        for item in plan_revisions:
+            if item.state == ICTPlanRevisionState.REVIEW:
+                if item.decision_recorder_id == user.pk:
+                    group, state, urgency = "review", "Registrar deliberação da minuta", 1
+                else:
+                    group, state, urgency = "follow", f"Aguardando {item.decision_recorder}", 2
+            else:
+                group, state, urgency = "execute", item.get_state_display(), 1
+            append(
+                identity=f"planning-revision:{item.pk}",
+                domain="Planejamento de TIC",
+                title=f"{item.plan.code} · revisão {item.revision}",
+                unit=selected_unit,
+                state=state,
+                url=f"{reverse('management:planning-cycle-detail', args=[item.plan.cycle_id])}?tab=approvals",
+                group=group,
+                urgency=urgency,
+            )
+        periods = periods.filter(
+            state__in=[
+                PlanningMonitoringState.OPEN,
+                PlanningMonitoringState.REVIEW,
+                PlanningMonitoringState.RETURNED,
+            ]
+        )
+        for item in periods:
+            if item.state == PlanningMonitoringState.REVIEW:
+                if item.decision_recorder_id == user.pk:
+                    group, state, urgency = "review", "Deliberar acompanhamento", 1
+                else:
+                    group, state, urgency = "follow", f"Aguardando {item.decision_recorder}", 2
+            else:
+                group, state, urgency = "execute", item.get_state_display(), 1
+            append(
+                identity=f"planning-period:{item.pk}",
+                domain="Planejamento de TIC",
+                title=f"{item.plan_revision.plan.code} · {item.period_end:%m/%Y}",
+                unit=selected_unit,
+                state=state,
+                url=reverse("management:planning-monitoring-detail", args=[item.pk]),
+                group=group,
+                urgency=urgency,
+            )
+        for item in needs.filter(
+            state__in=[PlanningNeedState.DRAFT, PlanningNeedState.RETURNED]
+        ):
+            append(
+                identity=f"planning-need:{item.pk}",
+                domain="Planejamento de TIC",
+                title=f"{item.code} · {item.title}",
+                unit=item.unit,
+                state=item.get_state_display(),
+                url=f"{reverse('management:planning-cycle-detail', args=[item.campaign.foundation.cycle_id])}?tab=needs",
+                group="execute",
+                urgency=0 if item.state == PlanningNeedState.RETURNED else 2,
+            )
+
     if enabled("publicacoes"):
         from governance.services.publication import publication_unit_ids, scoped_publications
 
@@ -1186,17 +1330,19 @@ def build_personal_tasks(
 
     records: dict[str, list] = defaultdict(list)
 
-    def enabled(domain: str) -> bool:
-        return not selected_domain or selected_domain == domain
+    def enabled(_domain: str) -> bool:
+        # A caixa de entrada é montada uma vez para que contagens e filtros
+        # sejam sempre derivados do mesmo conjunto de responsabilidades.
+        return True
 
     if enabled("estrategia"):
-        records["objectives"] = list(
-            _scoped(GovernanceObjective.objects.all(), selected_unit, unit_ids)
-            .filter(owner=user)
-            .exclude(status__in=[ObjectiveStatus.ACHIEVED, ObjectiveStatus.CANCELLED])
-            .filter(Q(status=ObjectiveStatus.AT_RISK) | Q(target_date__lt=today))
-            .select_related("unit")
-        )
+        records["objectives"] = [
+            item
+            for item in _dashboard_objectives(user, selected_unit)
+            if item.owner_id == user.pk
+            and item.status not in {ObjectiveStatus.ACHIEVED, ObjectiveStatus.CANCELLED}
+            and (item.status == ObjectiveStatus.AT_RISK or item.target_date < today)
+        ]
     if enabled("decisoes"):
         records["decisions"] = list(
             _scoped(GovernanceDecision.objects.all(), selected_unit, unit_ids)
@@ -1312,18 +1458,18 @@ def build_personal_tasks(
                     status=ObligationStatus.PENDING,
                 ).select_related("contract__unit")
             )
-    if enabled("normativos"):
-        normative_attention_filter = Q(
-            current_revision__state=NormativeRevisionState.APPROVED,
+    if enabled("documentos-direcionadores"):
+        guiding_document_attention_filter = Q(
+            current_revision__state=GuidingDocumentRevisionState.APPROVED,
             current_revision__next_review__lte=today,
         ) | Q(
-            current_revision__state=NormativeRevisionState.APPROVED,
+            current_revision__state=GuidingDocumentRevisionState.APPROVED,
             current_revision__effective_to__lt=today,
         )
-        records["normatives"] = list(
-            _scoped_normatives(user, selected_unit, access)
+        records["guiding_documents"] = list(
+            _scoped_guiding_documents(user, selected_unit, access)
             .filter(owner=user)
-            .filter(normative_attention_filter)
+            .filter(guiding_document_attention_filter)
         )
     if enabled("fornecedores"):
         records["evaluations"] = list(
@@ -1433,20 +1579,57 @@ def build_personal_tasks(
             enabled=enabled,
         )
     )
-    tasks = _present_priorities(_deduplicated_priorities(candidates, limit=None))
-    group_counts = Counter(item["group"] for item in tasks)
+    all_tasks = _present_priorities(_deduplicated_priorities(candidates, limit=None))
+    domain_counts = Counter(item["domain_key"] for item in all_tasks)
+    domain_tasks = (
+        [item for item in all_tasks if item["domain_key"] == selected_domain]
+        if selected_domain
+        else all_tasks
+    )
+    group_counts = Counter(item["group"] for item in domain_tasks)
+    tasks = domain_tasks
     if selected_group:
         tasks = [item for item in tasks if item["group"] == selected_group]
+
+    def task_url(*, group: str = "", domain: str = selected_domain) -> str:
+        params = {
+            key: value
+            for key, value in {
+                "domain": domain,
+                "group": group,
+            }.items()
+            if value
+        }
+        query = urlencode(params)
+        base = reverse("management:task-list")
+        return f"{base}?{query}" if query else base
+
     return {
         "tasks": tasks,
         "task_groups": [
-            {"key": key, "label": label, "count": group_counts[key]} for key, label in PERSONAL_TASK_GROUPS
+            {
+                "key": key,
+                "label": label,
+                "count": group_counts[key],
+                "url": task_url(group=key),
+            }
+            for key, label in PERSONAL_TASK_GROUPS
         ],
         "filters": {
             "units": units,
             "selected_unit": selected_unit,
             "selected_unit_id": str(selected_unit.pk) if selected_unit else "",
-            "domains": PERSONAL_TASK_DOMAINS,
+            "domains": [
+                {
+                    "key": key,
+                    "label": label,
+                    "count": domain_counts[key],
+                    "url": task_url(domain=key),
+                }
+                for key, label in PERSONAL_TASK_DOMAINS
+                if domain_counts[key]
+            ],
+            "domain_counts": dict(domain_counts),
             "selected_domain": selected_domain,
             "selected_group": selected_group,
         },
@@ -1460,38 +1643,16 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     unit_ids = access.unit_ids()
     units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids)
 
-    objective_queryset = _scoped(GovernanceObjective.objects.all(), selected_unit, unit_ids)
-    open_objective_filter = ~Q(status__in=[ObjectiveStatus.ACHIEVED, ObjectiveStatus.CANCELLED])
-    attention_objective_filter = open_objective_filter & (
-        Q(status=ObjectiveStatus.AT_RISK) | Q(target_date__lt=today)
+    objective_summary = objective_dashboard_summary(
+        user,
+        selected_unit=selected_unit,
+        today=today,
+        limit=SCOPE_PRIORITY_LIMIT,
     )
-    objective_metrics = objective_queryset.aggregate(
-        planned=Count("pk", filter=Q(status=ObjectiveStatus.PLANNED)),
-        active=Count("pk", filter=Q(status=ObjectiveStatus.ACTIVE)),
-        at_risk=Count("pk", filter=Q(status=ObjectiveStatus.AT_RISK)),
-        achieved=Count("pk", filter=Q(status=ObjectiveStatus.ACHIEVED)),
-        cancelled=Count("pk", filter=Q(status=ObjectiveStatus.CANCELLED)),
-        open=Count("pk", filter=open_objective_filter),
-        attention=Count("pk", filter=attention_objective_filter),
-    )
-    objective_counts = Counter(
-        {
-            ObjectiveStatus.PLANNED: objective_metrics["planned"],
-            ObjectiveStatus.ACTIVE: objective_metrics["active"],
-            ObjectiveStatus.AT_RISK: objective_metrics["at_risk"],
-            ObjectiveStatus.ACHIEVED: objective_metrics["achieved"],
-            ObjectiveStatus.CANCELLED: objective_metrics["cancelled"],
-        }
-    )
-    open_objective_count = objective_metrics["open"]
-    attention_objective_count = objective_metrics["attention"]
-    attention_objectives = _bounded_records(
-        objective_queryset.select_related("unit", "owner"),
-        attention_objective_filter,
-        personal_filter=attention_objective_filter & Q(owner=user),
-        personal_is_subset=True,
-        ordering=("target_date", "code", "title"),
-    )
+    objective_counts = Counter(objective_summary["counts"])
+    open_objective_count = objective_summary["open"]
+    attention_objective_count = objective_summary["attention"]
+    attention_objectives = objective_summary["items"]
 
     decision_queryset = _scoped(GovernanceDecision.objects.all(), selected_unit, unit_ids)
     open_decision_filter = ~Q(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
@@ -1505,7 +1666,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     decisions = _bounded_records(
         decision_queryset.select_related("unit", "owner", "decision_body"),
         decision_priority_filter,
-        personal_filter=open_decision_filter & Q(owner=user),
         ordering=(F("due_date").asc(nulls_last=True), "reference", "title"),
     )
 
@@ -1522,8 +1682,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     risks = _bounded_records(
         risk_queryset.select_related("unit", "owner", "category"),
         risk_priority_filter,
-        personal_filter=risk_priority_filter & Q(owner=user),
-        personal_is_subset=True,
         ordering=("next_review", "code", "title"),
     )
     risk_cells = Counter(
@@ -1560,8 +1718,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     indicators = _bounded_records(
         indicator_queryset.select_related("unit", "owner", "unit_of_measure"),
         indicator_priority_filter,
-        personal_filter=indicator_priority_filter & Q(owner=user),
-        personal_is_subset=True,
         ordering=(
             "_dashboard_urgency",
             F("_dashboard_period_end").asc(nulls_last=True),
@@ -1585,10 +1741,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     changes = _bounded_records(
         change_queryset.select_related("unit", "owner", "change_type"),
         Q(status=ChangeStatus.ASSESSED),
-        personal_filter=Q(
-            owner=user,
-            status__in=[ChangeStatus.DRAFT, ChangeStatus.ASSESSED, ChangeStatus.APPROVED],
-        ),
         ordering=("_dashboard_urgency", "planned_start", "external_reference", "title"),
     )
 
@@ -1620,8 +1772,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     plans = _bounded_records(
         plan_queryset.select_related("unit", "owner", "service", "process", "strategy"),
         plan_candidates,
-        personal_filter=plan_candidates & Q(owner=user),
-        personal_is_subset=True,
         ordering=("_dashboard_urgency", "next_review", "code", "title"),
     )
 
@@ -1650,8 +1800,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     processes = _bounded_records(
         process_queryset.select_related("unit", "owner", "category"),
         process_priority_filter,
-        personal_filter=process_priority_filter & Q(owner=user),
-        personal_is_subset=True,
         ordering=("next_review", "code", "name"),
     )
 
@@ -1690,12 +1838,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     action_contracts = _bounded_records(
         contract_candidates,
         Q(_dashboard_renewal_state__in=action_states),
-        personal_filter=Q(
-            _dashboard_renewal_state__in=action_states,
-            assignments__active=True,
-            assignments__user=user,
-        ),
-        personal_is_subset=True,
         ordering=(F("current_end_date").asc(nulls_last=True), "number", "year"),
     )
     value_at_risk = contract_metrics["value_at_risk"]
@@ -1707,7 +1849,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     obligations = _bounded_records(
         obligation_queryset.select_related("contract__unit", "owner"),
         pending_obligation_filter & Q(due_date__lte=horizon),
-        personal_filter=pending_obligation_filter & Q(owner=user),
         ordering=(F("due_date").asc(nulls_last=True), "title"),
     )
 
@@ -1724,20 +1865,20 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     blocked_supplier_count = supplier_metrics["blocked"]
     supplier_ids = supplier_queryset.order_by().values("pk")
 
-    normative_queryset = _scoped_normatives(user, selected_unit, access)
-    normative_attention_filter = Q(
-        current_revision__state=NormativeRevisionState.APPROVED,
+    guiding_document_queryset = _scoped_guiding_documents(user, selected_unit, access)
+    guiding_document_attention_filter = Q(
+        current_revision__state=GuidingDocumentRevisionState.APPROVED,
         current_revision__next_review__lte=today,
     ) | Q(
-        current_revision__state=NormativeRevisionState.APPROVED,
+        current_revision__state=GuidingDocumentRevisionState.APPROVED,
         current_revision__effective_to__lt=today,
     )
-    normatives_attention = normative_queryset.filter(normative_attention_filter).count()
-    normatives = _bounded_records(
-        normative_queryset.annotate(
+    guiding_documents_attention = guiding_document_queryset.filter(guiding_document_attention_filter).count()
+    guiding_documents = _bounded_records(
+        guiding_document_queryset.annotate(
             _dashboard_due_date=Case(
                 When(
-                    current_revision__state=NormativeRevisionState.APPROVED,
+                    current_revision__state=GuidingDocumentRevisionState.APPROVED,
                     current_revision__effective_to__lt=today,
                     then=F("current_revision__effective_to"),
                 ),
@@ -1745,9 +1886,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 output_field=DateField(),
             )
         ),
-        normative_attention_filter,
-        personal_filter=normative_attention_filter & Q(owner=user),
-        personal_is_subset=True,
+        guiding_document_attention_filter,
         ordering=("_dashboard_due_date", "code"),
     )
 
@@ -1779,8 +1918,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     evaluations = _bounded_records(
         approved_evaluation_queryset.select_related("unit", "supplier", "evaluator"),
         evaluation_priority_filter,
-        personal_filter=evaluation_priority_filter & Q(evaluator=user),
-        personal_is_subset=True,
         ordering=("action_due", "supplier__legal_name"),
     )
 
@@ -1906,21 +2043,14 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 | Q(severity__in=[FindingSeverity.HIGH, FindingSeverity.CRITICAL])
             )
         )
-        personal_finding_scope = Q(owner=user)
-        if selected_unit is not None:
-            personal_finding_scope &= Q(program__unit=selected_unit)
         findings = _bounded_records(
-            _dashboard_findings(
-                ComplianceFinding.objects.filter(Q(program__in=programs) | personal_finding_scope).distinct()
-            ).select_related(
+            _dashboard_findings(ComplianceFinding.objects.filter(program__in=programs)).select_related(
                 "program__unit",
                 "assessment__program_control__control",
                 "external_report",
                 "owner",
             ),
             finding_priority_filter,
-            personal_filter=finding_priority_filter & Q(owner=user),
-            personal_is_subset=True,
             ordering=(F("_dashboard_due_date").asc(nulls_last=True), "title"),
         )
         assessment_candidates = _bounded_records(
@@ -1928,25 +2058,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             .exclude(state=AssessmentState.APPROVED)
             .select_related("campaign__program__unit", "program_control__control"),
             Q(due_date__lte=horizon),
-            personal_filter=Q(executor=user) | Q(reviewer=user),
             ordering=("due_date", "program_control__control__code"),
         )
-        personal_diligences = ExternalAuditDiligence.objects.filter(
-            owner=user,
-            status__in=[
-                ExternalAuditDiligenceStatus.RECEIVED,
-                ExternalAuditDiligenceStatus.IN_PROGRESS,
-                ExternalAuditDiligenceStatus.UNDER_REVIEW,
-            ],
-        )
-        personal_actions = FindingAction.objects.filter(owner=user).exclude(
-            status=FindingActionStatus.COMPLETED
-        )
-        if selected_unit is not None:
-            personal_diligences = personal_diligences.filter(engagement__program__unit=selected_unit)
-            personal_actions = personal_actions.filter(finding__program__unit=selected_unit)
-        personal_diligences = list(personal_diligences.select_related("engagement__program__unit"))
-        personal_actions = list(personal_actions.select_related("finding__program__unit"))
         compliance_state = "ready" if posture["control_count"] else "empty"
         rasci_gaps = rasci_gap_count(programs)
     else:
@@ -1959,8 +2072,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         compliance_results = Counter()
         findings = []
         assessment_candidates = []
-        personal_diligences = []
-        personal_actions = []
         compliance_state = "restricted"
         rasci_gaps = None
     compliance_segments = _segments(
@@ -2017,7 +2128,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         visible_indicator_ids = PerformanceIndicator.objects.filter(
             unit_id__in=unit_ids
         ).values("id")
-        visible_normative_ids = NormativeInstrument.objects.filter(
+        visible_guiding_document_ids = GuidingDocument.objects.filter(
             Q(unit__isnull=True) | Q(unit_id__in=unit_ids)
         ).values("id")
         publication_queryset = publication_queryset.filter(
@@ -2025,20 +2136,20 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             | Q(resource_type=PublicationResource.PROCESS, resource_id__in=visible_process_ids)
             | Q(resource_type=PublicationResource.CONTRACT, resource_id__in=visible_contract_ids)
             | Q(resource_type=PublicationResource.INDICATOR, resource_id__in=visible_indicator_ids)
-            | Q(resource_type=PublicationResource.NORMATIVE, resource_id__in=visible_normative_ids)
+            | Q(resource_type=PublicationResource.GUIDING_DOCUMENT, resource_id__in=visible_guiding_document_ids)
         )
     if selected_unit is not None:
         service_ids = service_queryset.order_by().values("pk")
         process_ids = process_queryset.order_by().values("pk")
         indicator_ids = PerformanceIndicator.objects.filter(unit=selected_unit).values("pk")
-        normative_ids = normative_queryset.order_by().values("pk")
+        guiding_document_ids = guiding_document_queryset.order_by().values("pk")
         publication_queryset = publication_queryset.filter(
             Q(resource_type=PublicationResource.SERVICE, resource_id__in=service_ids)
             | Q(resource_type=PublicationResource.PROCESS, resource_id__in=process_ids)
             | Q(resource_type=PublicationResource.CONTRACT, resource_id__in=contract_ids)
             | Q(resource_type=PublicationResource.SUPPLIER, resource_id__in=supplier_ids)
             | Q(resource_type=PublicationResource.INDICATOR, resource_id__in=indicator_ids)
-            | Q(resource_type=PublicationResource.NORMATIVE, resource_id__in=normative_ids)
+            | Q(resource_type=PublicationResource.GUIDING_DOCUMENT, resource_id__in=guiding_document_ids)
         )
     publication_counts = publication_queryset.aggregate(
         review=Count("pk", filter=Q(state=PublicationState.REVIEW)),
@@ -2214,18 +2325,18 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 assignees=[item.owner_id],
             )
         )
-    for item in normatives:
+    for item in guiding_documents:
         revision = item.current_revision
         if not revision or not (revision.review_due or revision.effective_status == "EXPIRED"):
             continue
         priorities.append(
             _priority_item(
                 identity=item.pk,
-                domain="Normativos",
+                domain="Documentos direcionadores",
                 title=f"{item.code} · {revision.title}",
                 unit=item.unit,
                 state="Vigência expirada" if revision.effective_status == "EXPIRED" else "Revisão vencida",
-                url=reverse("management:normative-detail", args=[item.pk]),
+                url=reverse("management:guiding-document-detail", args=[item.pk]),
                 urgency=0,
                 due_date=revision.effective_to
                 if revision.effective_status == "EXPIRED"
@@ -2305,30 +2416,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     assignees=[item.owner_id],
                 )
             )
-
-    personal_candidates = _personal_task_candidates(
-        user,
-        today=today,
-        horizon=horizon,
-        records={
-            "objectives": attention_objectives,
-            "decisions": decisions,
-            "risks": risks,
-            "indicators": indicators,
-            "contracts": action_contracts,
-            "obligations": obligations,
-            "processes": processes,
-            "plans": plans,
-            "normatives": normatives,
-            "changes": changes,
-            "evaluations": evaluations,
-            "diligences": personal_diligences,
-            "actions": personal_actions,
-            "assessments": assessment_candidates,
-            "findings": findings,
-        },
-        compliance_access=compliance_access,
-    )
 
     can_view_jobs = access.has_capability(CapabilityCode.JOBS_VIEW, unit_id="")
     jobs_dead = BackgroundJob.objects.filter(status="DEAD").count() if can_view_jobs else 0
@@ -2412,9 +2499,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     "url": reverse("management:decision-list"),
                 },
                 {
-                    "label": "Normativos em atenção",
-                    "value": normatives_attention,
-                    "url": reverse("management:normative-list"),
+                    "label": "Documentos direcionadores em atenção",
+                    "value": guiding_documents_attention,
+                    "url": reverse("management:guiding-document-list"),
                 },
                 {
                     "label": "Lacunas RASCI",
@@ -2543,9 +2630,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         },
         "domain_overview": domain_overview,
         "priorities": _present_priorities(_balanced_priorities(priorities, limit=SCOPE_PRIORITY_LIMIT)),
-        "my_tasks": _present_priorities(
-            _deduplicated_priorities(personal_candidates, limit=PERSONAL_TASK_LIMIT)
-        ),
         "system_alerts": {
             "jobs_dead": jobs_dead,
             "can_view_jobs": can_view_jobs,

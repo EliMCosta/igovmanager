@@ -16,14 +16,14 @@
     </div>
     <div class="form-field">
       <label class="form-label" for="root">Nó raiz</label>
-      <select class="form-select" id="root" name="root">
+      <select class="form-select" id="root" name="root" data-auto-submit>
         {% for node in nodes %}<option value="{{ node.pk }}" {% if root.pk == node.pk %}selected{% endif %}>{{ node.get_kind_display }} · {{ node.label }}</option>{% empty %}<option value="">Nenhum nó encontrado</option>{% endfor %}
       </select>
     </div>
     <div class="form-field">
       <label class="form-label" for="depth">Profundidade</label>
-      <select class="form-select" id="depth" name="depth">
-        {% for value in "123456" %}<option value="{{ value }}"{% if depth|stringformat:"s" == value %} selected{% endif %}>{{ value }} nível{% if value != "1" %}is{% endif %}</option>{% endfor %}
+      <select class="form-select" id="depth" name="depth" data-auto-submit>
+        {% for value in "123456" %}<option value="{{ value }}"{% if depth|stringformat:"s" == value %} selected{% endif %}>{{ value }} {% if value == "1" %}nível{% else %}níveis{% endif %}</option>{% endfor %}
       </select>
     </div>
   </div>

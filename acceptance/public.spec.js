@@ -13,7 +13,8 @@ test("portal público apresenta os snapshots conectados", async ({ page }) => {
     ["/processos/", "Gerenciar Operações de TIC"],
     ["/fornecedores/", "[ACE] Nuvem Pública S.A."],
     ["/contratos/", "ACE-001"],
-    ["/normativos/", "Política de Segurança e Resiliência Digital"],
+    ["/documentos-direcionadores/", "Política de Segurança e Resiliência Digital"],
+    ["/documentos-direcionadores/", "Plano Estratégico Institucional 2026–2029"],
     ["/indicadores/", "Disponibilidade mensal do contrato de nuvem"],
   ];
   for (const [url, content] of pages) {

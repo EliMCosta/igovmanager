@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+import csv
+import unicodedata
+from collections.abc import Iterable
+from typing import Any
+
+FORMULA_PREFIXES = ("=", "+", "-", "@")
+
+
+def neutralize_spreadsheet_cell(value: Any) -> Any:
+    """Keep untrusted text literal when CSV/XLSX files are opened in office suites."""
+    if not isinstance(value, str):
+        return value
+    index = 0
+    while index < len(value):
+        character = value[index]
+        category = unicodedata.category(character)
+        if not (character.isspace() or category.startswith("C") or category.startswith("Z")):
+            break
+        index += 1
+    if index < len(value) and value[index] in FORMULA_PREFIXES:
+        return f"'{value}"
+    return value
+
+
+def neutralize_spreadsheet_row(row: Iterable[Any]) -> list[Any]:
+    return [neutralize_spreadsheet_cell(value) for value in row]
+
+
+class SafeCsvWriter:
+    def __init__(self, target, **kwargs: Any) -> None:
+        self._writer = csv.writer(target, **kwargs)
+
+    def writerow(self, row: Iterable[Any]) -> Any:
+        return self._writer.writerow(neutralize_spreadsheet_row(row))
+
+    def writerows(self, rows: Iterable[Iterable[Any]]) -> None:
+        for row in rows:
+            self.writerow(row)
+
+
+def safe_csv_writer(target, **kwargs: Any) -> SafeCsvWriter:
+    return SafeCsvWriter(target, **kwargs)

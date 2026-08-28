@@ -12,7 +12,14 @@ from django.db.models import Q
 from django.utils import timezone
 
 from core.models import OrganizationUnit, Role, RoleAssignment, TimeStampedUUIDModel
-from governance.models import Contract, GovernanceRisk, ITProcess, NormativeRevision, Service
+from governance.models import (
+    Contract,
+    GovernanceRisk,
+    GuidingDocumentKind,
+    GuidingDocumentRevision,
+    ITProcess,
+    Service,
+)
 
 
 class CatalogImportStatus(models.TextChoices):
@@ -418,7 +425,7 @@ class BaselineRequirementSource(models.TextChoices):
 class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
     baseline = models.ForeignKey(BaselineRevision, on_delete=models.CASCADE, related_name="requirements")
     source_revision = models.ForeignKey(
-        NormativeRevision,
+        GuidingDocumentRevision,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
@@ -454,7 +461,11 @@ class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
         if self.source_revision_id:
             if self.source_revision.state != "APPROVED":
                 raise ValidationError({"source_revision": "Selecione uma revisão normativa aprovada."})
-            if self.source_revision.instrument.unit_id not in {None, self.baseline.program.unit_id}:
+            if self.source_revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
+                raise ValidationError(
+                    {"source_revision": "Planos institucionais não são requisitos de conformidade."}
+                )
+            if self.source_revision.document.unit_id not in {None, self.baseline.program.unit_id}:
                 raise ValidationError({"source_revision": "O normativo está fora do escopo do programa."})
             if self.source_revision.catalog_release_id != self.baseline.release_id:
                 raise ValidationError(

@@ -3,6 +3,8 @@ from __future__ import annotations
 from unittest.mock import Mock, patch
 
 import pytest
+from django.core.exceptions import ValidationError
+from django.test import override_settings
 from django.urls import reverse
 
 from core.models import (
@@ -415,6 +417,99 @@ def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_fa
     assert "refresh_token" not in connection_payload
     assert "app_token" not in connection_payload
     assert "user_token" not in connection_payload
+
+
+@pytest.mark.django_db
+@override_settings(
+    GLPI_ALLOWED_ORIGINS={"https://glpi.example", "https://new-glpi.example"}
+)
+def test_glpi_endpoint_change_requires_new_secrets_and_clears_cached_tokens(
+    client, glpi_connection, user_factory
+):
+    administrator = user_factory(role=Role.ADMIN)
+    glpi_connection.access_token = "old-access"
+    glpi_connection.refresh_token = "old-refresh"
+    glpi_connection.save()
+    url = f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/"
+    client.force_login(administrator)
+
+    rejected = client.patch(
+        url,
+        {"base_url": "https://new-glpi.example/"},
+        content_type="application/json",
+    )
+    assert rejected.status_code == 400
+    glpi_connection.refresh_from_db()
+    assert glpi_connection.base_url == "https://glpi.example/"
+    assert glpi_connection.access_token == "old-access"
+
+    accepted = client.patch(
+        url,
+        {
+            "base_url": "https://new-glpi.example/",
+            "app_token": "new-app",
+            "user_token": "new-user",
+        },
+        content_type="application/json",
+    )
+    assert accepted.status_code == 200
+    glpi_connection.refresh_from_db()
+    assert glpi_connection.base_url == "https://new-glpi.example/"
+    assert glpi_connection.app_token == "new-app"
+    assert glpi_connection.user_token == "new-user"
+    assert glpi_connection.access_token == ""
+    assert glpi_connection.refresh_token == ""
+    assert glpi_connection.token_expires_at is None
+
+
+@pytest.mark.django_db
+def test_second_glpi_connection_cannot_claim_an_existing_contract(glpi_connection):
+    first_client = Mock()
+    sync_external_item(
+        glpi_connection,
+        first_client,
+        ExternalEntityType.SUPPLIER,
+        "Supplier",
+        {"id": 7, "name": "Fornecedor da primeira conexão"},
+    )
+    first_mapping = sync_external_item(
+        glpi_connection,
+        first_client,
+        ExternalEntityType.CONTRACT,
+        "Contract",
+        {"id": 9, "num": "42/2026", "name": "Contrato", "suppliers_id": 7},
+    )
+    second = GLPIConnection.objects.create(
+        name="GLPI secundário",
+        base_url="https://glpi.example/",
+        version=GLPIVersion.V10,
+        app_token="second-app",
+        user_token="second-user",
+    )
+    second_client = Mock()
+    sync_external_item(
+        second,
+        second_client,
+        ExternalEntityType.SUPPLIER,
+        "Supplier",
+        {"id": 7, "name": "Fornecedor da segunda conexão"},
+    )
+
+    with pytest.raises(ValidationError):
+        sync_external_item(
+            second,
+            second_client,
+            ExternalEntityType.CONTRACT,
+            "Contract",
+            {"id": 9, "num": "42/2026", "name": "Contrato invasor", "suppliers_id": 7},
+        )
+
+    assert Contract.objects.get(pk=first_mapping.local_id).object == "Contrato"
+    assert not ExternalMapping.objects.filter(
+        connection=second,
+        entity_type=ExternalEntityType.CONTRACT,
+        local_id=first_mapping.local_id,
+    ).exists()
 
 
 @pytest.mark.django_db

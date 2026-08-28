@@ -6,3 +6,5 @@ DATABASES = {
         "NAME": ":memory:",
     }
 }
+
+GLPI_ALLOWED_ORIGINS = {"https://glpi.example"}

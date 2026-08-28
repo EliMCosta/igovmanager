@@ -56,12 +56,14 @@
     });
   }
 
-  document.querySelectorAll("[data-history-back]").forEach((button) => {
-    button.addEventListener("click", () => window.history.back());
-  });
-
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((trigger) => {
     new bootstrap.Tooltip(trigger);
+  });
+
+  document.querySelectorAll("[data-auto-submit]").forEach((control) => {
+    control.addEventListener("change", () => {
+      if (control.form) control.form.requestSubmit();
+    });
   });
 
   document.addEventListener("submit", (event) => {

@@ -1,7 +1,13 @@
+from copy import copy
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from integrations.models import ExternalMapping, GLPIConnection
+from integrations.security import (
+    endpoint_identity_changed,
+    required_secret_fields,
+)
 
 
 class GLPIConnectionSerializer(serializers.ModelSerializer):
@@ -34,19 +40,44 @@ class GLPIConnectionSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         instance = self.instance or GLPIConnection()
+        endpoint_changed = bool(self.instance and endpoint_identity_changed(self.instance, attrs))
         if self.instance:
-            for key in self.secret_fields:
-                if key in attrs and not attrs[key]:
-                    attrs.pop(key)
+            if endpoint_changed:
+                required = required_secret_fields(attrs.get("version", self.instance.version))
+                if self.instance.webhook_secret:
+                    required.add("webhook_secret")
+                missing = sorted(key for key in required if not attrs.get(key))
+                if missing:
+                    raise serializers.ValidationError(
+                        {
+                            key: "Redigite este segredo ao alterar o destino ou a política da conexão."
+                            for key in missing
+                        }
+                    )
+                for key in self.secret_fields - required:
+                    attrs.setdefault(key, "")
+            else:
+                for key in self.secret_fields:
+                    if key in attrs and not attrs[key]:
+                        attrs.pop(key)
+        candidate = copy(instance)
         for key, value in attrs.items():
-            setattr(instance, key, value)
+            setattr(candidate, key, value)
         try:
-            instance.full_clean(validate_unique=False)
+            candidate.full_clean(validate_unique=False)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(
                 exc.message_dict if hasattr(exc, "message_dict") else exc.messages
             ) from exc
+        self._endpoint_changed = endpoint_changed
         return attrs
+
+    def update(self, instance, validated_data):
+        if getattr(self, "_endpoint_changed", False):
+            instance.access_token = ""
+            instance.refresh_token = ""
+            instance.token_expires_at = None
+        return super().update(instance, validated_data)
 
 
 class ExternalMappingSerializer(serializers.ModelSerializer):

@@ -214,9 +214,10 @@ def test_configured_local_superuser_requires_totp_on_both_login_pages(client, us
     assert AuditEvent.objects.filter(action="AUTH_LOGIN", actor=admin).exists()
 
     client.post("/conta/sair/")
+    next_counter = pyotp.TOTP(secret).timecode(timezone.now()) + 1
     management_login = client.post(
         "/conta/entrar/",
-        _admin_credentials(admin, totp=pyotp.TOTP(secret).now()),
+        _admin_credentials(admin, totp=pyotp.TOTP(secret).generate_otp(next_counter)),
     )
     assert management_login.status_code == 302
     assert management_login.url == "/gestao/"

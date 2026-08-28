@@ -30,7 +30,11 @@ from compliance.models import (
 )
 from compliance.permissions import can_manage_program
 from core.models import AuditEvent, Role, RoleAssignment
-from governance.models import NormativeRevision, NormativeRevisionState
+from governance.models import (
+    GuidingDocumentKind,
+    GuidingDocumentRevision,
+    GuidingDocumentRevisionState,
+)
 
 
 def _merge_requirement(target: dict, *, classification: str, origin: dict, inherited=False) -> None:
@@ -43,7 +47,7 @@ def _merge_requirement(target: dict, *, classification: str, origin: dict, inher
 @transaction.atomic
 def add_normative_requirement(
     baseline: BaselineRevision,
-    revision: NormativeRevision,
+    revision: GuidingDocumentRevision,
     *,
     classification: str,
     rationale: str = "",
@@ -52,17 +56,19 @@ def add_normative_requirement(
         BaselineRevision.objects.select_for_update(of=("self",)).select_related("program").get(pk=baseline.pk)
     )
     revision = (
-        NormativeRevision.objects.select_related("instrument")
+        GuidingDocumentRevision.objects.select_related("document")
         .prefetch_related("controls")
         .get(pk=revision.pk)
     )
     if baseline.state != BaselineState.DRAFT:
         raise ValidationError("Somente baselines em rascunho aceitam requisitos.")
-    if revision.state != NormativeRevisionState.APPROVED:
+    if revision.state != GuidingDocumentRevisionState.APPROVED:
         raise ValidationError("Selecione uma revisão normativa aprovada.")
+    if revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
+        raise ValidationError("Planos institucionais não são requisitos de conformidade.")
     if revision.catalog_release_id != baseline.release_id:
         raise ValidationError("O normativo deve usar a mesma versão SCF do baseline.")
-    if revision.instrument.unit_id not in {None, baseline.program.unit_id}:
+    if revision.document.unit_id not in {None, baseline.program.unit_id}:
         raise ValidationError("O normativo está fora do escopo do programa.")
     controls = list(revision.controls.all())
     if not controls or any(item.release_id != baseline.release_id for item in controls):
@@ -289,9 +295,9 @@ def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
     normative_ids = list(
         baseline.requirements.filter(source_type="NORMATIVE").values_list("source_revision_id", flat=True)
     )
-    approved_normatives = NormativeRevision.objects.filter(
+    approved_normatives = GuidingDocumentRevision.objects.filter(
         pk__in=[value for value in normative_ids if value],
-        state=NormativeRevisionState.APPROVED,
+        state=GuidingDocumentRevisionState.APPROVED,
     ).count()
     invalid_sources = len(normative_ids) - approved_normatives
     owner_issues = sum(not item.owner_id or not item.owner.is_active for item in items)
@@ -378,14 +384,14 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         .values_list("source_revision_id", flat=True)
     )
     normative_states = list(
-        NormativeRevision.objects.select_for_update(of=("self",))
+        GuidingDocumentRevision.objects.select_for_update(of=("self",))
         .filter(pk__in=[pk for pk in normative_revision_ids if pk is not None])
         .values_list("state", flat=True)
     )
     if (
         any(pk is None for pk in normative_revision_ids)
         or len(normative_states) != len(normative_revision_ids)
-        or any(state != NormativeRevisionState.APPROVED for state in normative_states)
+        or any(state != GuidingDocumentRevisionState.APPROVED for state in normative_states)
     ):
         raise ValidationError("Revise os requisitos normativos: todas as fontes devem permanecer aprovadas.")
     items = rebuild_baseline_controls(baseline)
@@ -569,7 +575,7 @@ def create_next_baseline(
                 warnings.append(f"Controle retirado: {old.control.code}")
         for old in source.requirements.select_related("source_revision").prefetch_related("controls"):
             source_revision = old.source_revision
-            if source_revision and source_revision.state != NormativeRevisionState.APPROVED:
+            if source_revision and source_revision.state != GuidingDocumentRevisionState.APPROVED:
                 warnings.append(f"Normativo {old.reference} não está mais aprovado e deve ser reavaliado.")
                 continue
             if source_revision and source_revision.catalog_release_id != release.pk:
@@ -688,13 +694,13 @@ def baseline_diff(baseline: BaselineRevision) -> dict:
     def requirements_by_source(revision: BaselineRevision | None) -> dict[str, tuple[str, tuple]]:
         if revision is None:
             return {}
-        requirements = revision.requirements.select_related("source_revision__instrument").prefetch_related(
+        requirements = revision.requirements.select_related("source_revision__document").prefetch_related(
             "controls"
         )
         indexed = {}
         for requirement in requirements:
             source_key = (
-                f"NORMATIVE:{requirement.source_revision.instrument_id}"
+                f"NORMATIVE:{requirement.source_revision.document_id}"
                 if requirement.source_revision_id
                 else f"{requirement.source_type}:{requirement.reference}:{requirement.title}"
             )

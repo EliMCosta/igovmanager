@@ -32,7 +32,7 @@
   <div class="col-xl-6"><section class="panel h-100"><h2>Subprocessos</h2>{% for item in process.subprocesses.all %}<div class="person-row"><a href="{% url 'management:process-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a><span>{{ item.get_lifecycle_display }}</span></div>{% empty %}<p>Nenhum subprocesso.</p>{% endfor %}</section></div>
 </div>
 <div class="row g-4 mb-4">
-  <div class="col-xl-6"><section class="panel h-100"><h2>Objetivos</h2>{% for item in process.governance_objectives.all %}<div class="person-row"><a href="{% url 'management:objective-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a><span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum objetivo vinculado.</p>{% endfor %}</section></div>
+  <div class="col-xl-6"><section class="panel h-100"><h2>Objetivos</h2>{% for item in process.objectives_for_display %}<div class="person-row"><a href="{% url 'management:objective-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a><span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum objetivo vinculado.</p>{% endfor %}</section></div>
   <div class="col-xl-6"><section class="panel h-100"><h2>Riscos</h2>{% for item in process.risks.all %}<div class="person-row"><a href="{% url 'management:risk-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a><span>{{ item.residual_level }}</span></div>{% empty %}<p>Nenhum risco vinculado.</p>{% endfor %}</section></div>
 </div>
 <div class="row g-4">

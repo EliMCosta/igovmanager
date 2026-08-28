@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load govtic %}
+{% block title %}{{ snapshot.payload.title }} · Governança de TIC{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="container">
+  <span class="eyebrow">{{ snapshot.payload.kind }} · {{ snapshot.payload.code }}</span>
+  <h1>{{ snapshot.payload.title }}</h1>
+  <p>Revisão documental {{ snapshot.payload.revision }} · vigência de {{ snapshot.payload.start_date|ptbr_date }} a {{ snapshot.payload.end_date|ptbr_date }}</p>
+</div></section>
+<section class="container section-space">
+  <div class="detail-panel">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div><h2 class="h4">Versão pública aprovada</h2><p class="mb-0">Publicada em {{ snapshot.published_at|date:"d/m/Y H:i" }}.</p></div>
+      <a class="btn btn-primary" href="{% url 'public:planning-download' snapshot.slug %}">Baixar PDF público</a>
+    </div>
+    <dl class="detail-grid mt-4">
+      <div><dt>Revisão</dt><dd>{{ snapshot.payload.revision }}</dd></div>
+      <div><dt>Aprovação</dt><dd>{{ snapshot.payload.approved_at|ptbr_date }}</dd></div>
+      <div><dt>Vigência</dt><dd>{{ snapshot.payload.start_date|ptbr_date }} a {{ snapshot.payload.end_date|ptbr_date }}</dd></div>
+      <div><dt>Integridade do snapshot</dt><dd><code>{{ snapshot.payload.snapshot_sha256 }}</code></dd></div>
+    </dl>
+    {% with content=snapshot.payload.content %}
+      {% if content.objectives %}<h2 class="h5 mt-4">Objetivos Estratégicos de TIC (OETICs)</h2><ul>{% for item in content.objectives %}<li><strong>{{ item.code }}</strong> — {{ item.title }}</li>{% endfor %}</ul>{% endif %}
+      {% if content.actions %}<h2 class="h5 mt-4">Ações</h2><ul>{% for item in content.actions %}<li><strong>{{ item.code }}</strong> — {{ item.title }} ({{ item.planned_end|ptbr_date }})</li>{% endfor %}</ul>{% endif %}
+    {% endwith %}
+    <h2 class="h5 mt-4">Histórico de publicação</h2>
+    <ul class="list-group list-group-flush">
+      {% for item in history %}<li class="list-group-item px-0 d-flex justify-content-between"><span>Versão editorial {{ item.revision }}</span><span>{{ item.published_at|date:"d/m/Y H:i" }}{% if item.withdrawn_at %} · substituída/retirada{% endif %}</span></li>{% endfor %}
+    </ul>
+  </div>
+  <a class="btn btn-outline-primary mt-4" href="{% url 'public:planning' %}">← Voltar ao planejamento</a>
+</section>
+{% endblock %}

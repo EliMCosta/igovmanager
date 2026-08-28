@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.models import BackgroundJob, Notification, NotificationSeverity
-from core.permissions import globally_scoped, permitted_unit_ids
+from core.permissions import active_unit_scope_id, globally_scoped, permitted_unit_ids
 from governance.models import (
     Contract,
     ContractAssignmentRole,
@@ -17,6 +17,9 @@ from governance.models import (
 
 def scoped_suppliers(user):
     queryset = Supplier.objects.all()
+    selected_unit_id = active_unit_scope_id(user)
+    if selected_unit_id:
+        return queryset.filter(contracts__unit_id=selected_unit_id).distinct()
     if globally_scoped(user):
         return queryset
     return queryset.filter(contracts__unit_id__in=permitted_unit_ids(user)).distinct()

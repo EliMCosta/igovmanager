@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q
 from django.db.models.deletion import ProtectedError
-from django.http import FileResponse
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
 from rest_framework import decorators, permissions, response, serializers, status, viewsets
@@ -47,18 +48,60 @@ from governance.models import (
     FinancialEntry,
     GovernanceBody,
     GovernanceDecision,
-    GovernanceObjective,
     GovernanceRisk,
+    GuidingDocument,
+    GuidingDocumentKind,
+    GuidingDocumentRevision,
+    GuidingDocumentRevisionState,
+    ICTObjectiveAlignment,
+    ICTPlan,
+    ICTPlanRevision,
+    ICTPlanRevisionState,
+    ICTStrategicObjective,
+    ICTStrategicObjectiveVersion,
     ImportBatch,
     ImportStatus,
     IndicatorMeasurement,
+    InstitutionalObjective,
+    InstitutionalObjectiveVersion,
     InstitutionalPage,
     ITProcess,
     MeasurementState,
-    NormativeInstrument,
-    NormativeRevision,
-    NormativeRevisionState,
     PerformanceIndicator,
+    PlanningAction,
+    PlanningActionUpdate,
+    PlanningArtifact,
+    PlanningArtifactKind,
+    PlanningBudgetExecution,
+    PlanningBudgetItem,
+    PlanningCriticalSuccessFactor,
+    PlanningCycle,
+    PlanningDecisionOutcome,
+    PlanningFoundationRevision,
+    PlanningFoundationSection,
+    PlanningGoal,
+    PlanningGuidingDocument,
+    PlanningIndicator,
+    PlanningIndicatorUpdate,
+    PlanningMilestone,
+    PlanningMonitoringPeriod,
+    PlanningNeed,
+    PlanningNeedAlignment,
+    PlanningNeedCampaign,
+    PlanningNeedCampaignState,
+    PlanningNeedState,
+    PlanningObjectiveUpdate,
+    PlanningPersonnelAction,
+    PlanningPlanSection,
+    PlanningPrinciple,
+    PlanningPriorityCriterion,
+    PlanningReferenceDocument,
+    PlanningRisk,
+    PlanningRiskUpdate,
+    PlanningStrategicTheme,
+    PlanningSWOTItem,
+    PlanningTeamMember,
+    PlanningVisibility,
     Publication,
     ReferenceValue,
     Service,
@@ -81,15 +124,49 @@ from governance.serializers import (
     FinancialEntrySerializer,
     GovernanceBodySerializer,
     GovernanceDecisionSerializer,
-    GovernanceObjectiveSerializer,
     GovernanceRiskSerializer,
+    GuidingDocumentRevisionSerializer,
+    GuidingDocumentSerializer,
+    ICTObjectiveAlignmentSerializer,
+    ICTPlanRevisionSerializer,
+    ICTPlanSerializer,
+    ICTStrategicObjectiveSerializer,
+    ICTStrategicObjectiveVersionSerializer,
     ImportBatchSerializer,
     IndicatorMeasurementSerializer,
+    InstitutionalObjectiveSerializer,
+    InstitutionalObjectiveVersionSerializer,
     ITProcessSerializer,
-    NormativeInstrumentSerializer,
-    NormativeRevisionSerializer,
     OrganizationUnitSerializer,
     PerformanceIndicatorSerializer,
+    PlanningActionSerializer,
+    PlanningActionUpdateSerializer,
+    PlanningBudgetExecutionSerializer,
+    PlanningBudgetItemSerializer,
+    PlanningCriticalSuccessFactorSerializer,
+    PlanningCycleSerializer,
+    PlanningFoundationRevisionSerializer,
+    PlanningFoundationSectionSerializer,
+    PlanningGoalSerializer,
+    PlanningGuidingDocumentSerializer,
+    PlanningIndicatorSerializer,
+    PlanningIndicatorUpdateSerializer,
+    PlanningMilestoneSerializer,
+    PlanningMonitoringPeriodSerializer,
+    PlanningNeedAlignmentSerializer,
+    PlanningNeedCampaignSerializer,
+    PlanningNeedSerializer,
+    PlanningObjectiveUpdateSerializer,
+    PlanningPersonnelActionSerializer,
+    PlanningPlanSectionSerializer,
+    PlanningPrincipleSerializer,
+    PlanningPriorityCriterionSerializer,
+    PlanningReferenceDocumentSerializer,
+    PlanningRiskSerializer,
+    PlanningRiskUpdateSerializer,
+    PlanningStrategicThemeSerializer,
+    PlanningSWOTItemSerializer,
+    PlanningTeamMemberSerializer,
     PublicationSerializer,
     ReferenceValueSerializer,
     ResponsibleSerializer,
@@ -101,15 +178,17 @@ from governance.serializers import (
     TopologyNodeSerializer,
 )
 from governance.services.contracts import scoped_suppliers
-from governance.services.imports import create_import_upload
-from governance.services.normatives import (
+from governance.services.guiding_documents import (
     approve_revision,
-    inspect_normative_pdf,
+    clone_institutional_objectives,
+    inspect_guiding_document_pdf,
     reassign_revision,
     return_revision,
     revoke_revision,
     submit_revision,
 )
+from governance.services.imports import create_import_upload
+from governance.services.objectives import objective_catalog
 from governance.services.oversight import (
     approve_continuity_plan,
     approve_contract_review,
@@ -135,6 +214,36 @@ from governance.services.oversight import (
     submit_contract_review,
     submit_measurement,
     submit_supplier_evaluation,
+)
+from governance.services.planning import (
+    can_view_cycle,
+    clone_annual_cycle,
+    close_need_campaign,
+    consolidate_need_campaign,
+    decide_inventory,
+    decide_monitoring_period,
+    decide_plan_revision,
+    decide_work_plan,
+    ensure_cycle_manager,
+    ensure_cycle_update_scope,
+    ensure_monitor_contributor,
+    ensure_need_campaign_collecting,
+    ensure_need_contributor,
+    initialize_cycle,
+    need_contributor_units,
+    open_need_campaign,
+    override_need_rank,
+    register_legacy_plan,
+    scoped_planning_cycles,
+    score_need,
+    submit_inventory,
+    submit_monitoring_period,
+    submit_need,
+    submit_plan_revision,
+    submit_work_plan,
+    triage_need,
+    upload_signed_artifact,
+    withdraw_artifact,
 )
 from governance.services.publication import (
     approve,
@@ -215,6 +324,81 @@ class SupplierActionCompletionInputSerializer(serializers.Serializer):
     responsible = serializers.IntegerField(min_value=1)
     notes = serializers.CharField(trim_whitespace=True)
     evidence_url = serializers.URLField()
+
+
+class PlanningRecorderInputSerializer(serializers.Serializer):
+    recorder = serializers.IntegerField(min_value=1)
+
+
+class PlanningDecisionInputSerializer(serializers.Serializer):
+    outcome = serializers.ChoiceField(choices=PlanningDecisionOutcome.choices)
+    reference = serializers.CharField(max_length=100)
+    decided_on = serializers.DateField()
+    opinion = serializers.CharField()
+    evidence = serializers.FileField(required=False)
+    evidence_url = serializers.URLField(required=False, allow_blank=True)
+
+    def validate(self, attrs):
+        if bool(attrs.get("evidence")) == bool(attrs.get("evidence_url")):
+            raise serializers.ValidationError(
+                "Informe exatamente uma evidência: arquivo PDF ou URL."
+            )
+        return attrs
+
+
+class PlanningLegacyInputSerializer(serializers.Serializer):
+    recorder = serializers.IntegerField(min_value=1)
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    next_review = serializers.DateField()
+    presentation = serializers.CharField()
+    introduction = serializers.CharField()
+    reference = serializers.CharField(max_length=100)
+    decided_on = serializers.DateField()
+    opinion = serializers.CharField()
+    decision_evidence = serializers.FileField(required=False)
+    decision_evidence_url = serializers.URLField(required=False, allow_blank=True)
+    signed_pdf = serializers.FileField()
+    public = serializers.BooleanField(default=True)
+    strategic_plan_revision = serializers.UUIDField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        if bool(attrs.get("decision_evidence")) == bool(attrs.get("decision_evidence_url")):
+            raise serializers.ValidationError(
+                "Informe exatamente uma evidência da decisão: arquivo PDF ou URL."
+            )
+        return attrs
+
+
+class PlanningAnnualCloneInputSerializer(serializers.Serializer):
+    campaign_starts_on = serializers.DateField(required=False)
+    campaign_ends_on = serializers.DateField(required=False)
+
+
+def _planning_recorder(value):
+    recorder = get_user_model().objects.filter(pk=value, is_active=True).first()
+    if recorder is None:
+        raise serializers.ValidationError({"recorder": "O registrador informado não está ativo."})
+    return recorder
+
+
+def _raise_planning_validation(exc: DjangoValidationError):
+    detail = exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+    raise serializers.ValidationError(detail) from exc
+
+
+def _planning_decision_payload(request) -> dict:
+    input_serializer = PlanningDecisionInputSerializer(data=request.data)
+    input_serializer.is_valid(raise_exception=True)
+    values = input_serializer.validated_data
+    return {
+        "outcome": values["outcome"],
+        "reference": values["reference"],
+        "decided_on": values["decided_on"],
+        "opinion": values["opinion"],
+        "upload": values.get("evidence"),
+        "evidence_url": values.get("evidence_url", ""),
+    }
 
 
 class ScopedModelViewSet(viewsets.ModelViewSet):
@@ -448,30 +632,25 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
         return response.Response(self.get_serializer(review).data)
 
 
-class GovernanceObjectiveViewSet(ScopedModelViewSet):
-    queryset = GovernanceObjective.objects.select_related("unit", "owner").prefetch_related(
-        "services", "processes"
-    )
-    serializer_class = GovernanceObjectiveSerializer
-    write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
+class ICTStrategicObjectiveViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = ICTStrategicObjective.objects.all()
+    serializer_class = ICTStrategicObjectiveSerializer
+    permission_classes = [permissions.IsAuthenticated]
 
-    def _check_relations(self, serializer):
-        role_scope = self.write_roles
-        for field, model in (("services", Service), ("processes", ITProcess)):
-            values = serializer.validated_data.get(field)
-            if values is None:
-                continue
-            allowed = scope_queryset(model.objects.all(), self.request.user, roles=role_scope)
-            if any(not allowed.filter(pk=item.pk).exists() for item in values):
-                raise PermissionDenied("Um objeto relacionado está fora do seu escopo.")
+    def list(self, request, *args, **kwargs):
+        items = objective_catalog(request.user)
+        page = self.paginate_queryset(items)
+        serializer = self.get_serializer(page if page is not None else items, many=True)
+        return self.get_paginated_response(serializer.data) if page is not None else response.Response(serializer.data)
 
-    def perform_create(self, serializer):
-        self._check_relations(serializer)
-        super().perform_create(serializer)
-
-    def perform_update(self, serializer):
-        self._check_relations(serializer)
-        super().perform_update(serializer)
+    def retrieve(self, request, *args, **kwargs):
+        item = next(
+            (objective for objective in objective_catalog(request.user) if str(objective.pk) == kwargs["pk"]),
+            None,
+        )
+        if item is None:
+            raise Http404
+        return response.Response(self.get_serializer(item).data)
 
 
 class GovernanceDecisionViewSet(ScopedModelViewSet):
@@ -487,7 +666,7 @@ def _scoped_governance_queryset(queryset, user):
     return queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids))
 
 
-def _scoped_normative_queryset(queryset, user):
+def _scoped_guiding_document_queryset(queryset, user):
     scoped = _scoped_governance_queryset(queryset, user)
     return queryset.filter(Q(pk__in=scoped.values("pk")) | Q(owner=user)).distinct()
 
@@ -512,27 +691,1049 @@ class GovernanceBodyViewSet(ScopedModelViewSet):
             ) from exc
 
 
-class NormativeInstrumentViewSet(ScopedModelViewSet):
-    queryset = NormativeInstrument.objects.select_related("unit", "owner", "current_revision")
-    serializer_class = NormativeInstrumentSerializer
-    write_roles = (CapabilityCode.NORMATIVES_MANAGE,)
+def _planning_restricted_cycle_ids(user) -> set:
+    return {
+        cycle.pk
+        for cycle in scoped_planning_cycles(user)
+        if can_view_cycle(user, cycle, restricted=True)
+    }
+
+
+class PlanningCycleViewSet(viewsets.ModelViewSet):
+    queryset = PlanningCycle.objects.select_related(
+        "template", "owner", "preparation_body", "inventory_body", "final_body"
+    ).prefetch_related("covered_units", "team_memberships")
+    serializer_class = PlanningCycleSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return scoped_planning_cycles(self.request.user)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        try:
+            cycle = serializer.save(created_by=self.request.user)
+            initialize_cycle(cycle, self.request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        locked = PlanningCycle.objects.select_for_update(of=("self",)).get(
+            pk=serializer.instance.pk
+        )
+        requested_scope = serializer.validated_data.get("scope", locked.scope)
+        requested_units = serializer.validated_data.get(
+            "covered_units", list(locked.covered_units.all())
+        )
+        requested_owner = serializer.validated_data.get("owner", locked.owner)
+        ensure_cycle_update_scope(
+            self.request.user,
+            locked,
+            requested_scope=requested_scope,
+            requested_units=requested_units,
+            requested_owner=requested_owner,
+        )
+        serializer.instance = locked
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        raise PermissionDenied("Ciclos de planejamento preservam histórico e não podem ser excluídos.")
+
+    @decorators.action(detail=True, methods=["post"], url_path="clonar-revisao-anual")
+    def clone_annual(self, request, pk=None):
+        input_serializer = PlanningAnnualCloneInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        try:
+            foundation, revisions = clone_annual_cycle(
+                self.get_object(),
+                request.user,
+                **input_serializer.validated_data,
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(
+            {
+                "foundation": str(foundation.pk),
+                "plan_revisions": [str(item.pk) for item in revisions],
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PlanningTeamMemberViewSet(viewsets.ModelViewSet):
+    queryset = PlanningTeamMember.objects.select_related("cycle", "user", "unit")
+    serializer_class = PlanningTeamMemberSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = self.queryset.filter(cycle__in=scoped_planning_cycles(self.request.user))
+        restricted_ids = _planning_restricted_cycle_ids(self.request.user)
+        return queryset.filter(
+            ~Q(visibility=PlanningVisibility.RESTRICTED)
+            | Q(cycle_id__in=restricted_ids)
+        )
+
+    def perform_create(self, serializer):
+        cycle = serializer.validated_data["cycle"]
+        ensure_cycle_manager(self.request.user, cycle)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        ensure_cycle_manager(self.request.user, serializer.instance.cycle)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        raise PermissionDenied(
+            "Desative a participação para preservar a composição histórica da equipe."
+        )
+
+
+class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
+    queryset = PlanningFoundationRevision.objects.select_related(
+        "cycle", "predecessor", "submitted_by", "decision_recorder"
+    )
+    serializer_class = PlanningFoundationRevisionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        return self.queryset.filter(cycle__in=scoped_planning_cycles(self.request.user))
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        cycle = serializer.validated_data["cycle"]
+        ensure_cycle_manager(self.request.user, cycle)
+        predecessor = cycle.current_foundation
+        revision = (
+            cycle.foundation_revisions.aggregate(value=Max("revision"))["value"] or 0
+        ) + 1
+        try:
+            serializer.save(
+                predecessor=predecessor,
+                revision=revision,
+                created_by=self.request.user,
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        ensure_cycle_manager(self.request.user, serializer.instance.cycle)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        ensure_cycle_manager(self.request.user, instance.cycle)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def _submit(self, request, service):
+        input_serializer = PlanningRecorderInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        recorder = _planning_recorder(input_serializer.validated_data["recorder"])
+        try:
+            item = service(self.get_object(), request.user, recorder)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="submeter-plano-trabalho")
+    def submit_work_plan_action(self, request, pk=None):
+        return self._submit(request, submit_work_plan)
+
+    @decorators.action(detail=True, methods=["post"], url_path="decidir-plano-trabalho")
+    def decide_work_plan_action(self, request, pk=None):
+        try:
+            item = decide_work_plan(
+                self.get_object(), request.user, **_planning_decision_payload(request)
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="abrir-campanha")
+    def open_campaign(self, request, pk=None):
+        foundation = self.get_object()
+        try:
+            campaign = open_need_campaign(foundation.need_campaign, request.user)
+        except (DjangoValidationError, ObjectDoesNotExist) as exc:
+            if isinstance(exc, DjangoValidationError):
+                _raise_planning_validation(exc)
+            raise serializers.ValidationError("Cadastre a campanha antes de abri-la.") from exc
+        return response.Response({"id": campaign.pk, "state": campaign.state})
+
+    @decorators.action(detail=True, methods=["post"], url_path="encerrar-campanha")
+    def close_campaign(self, request, pk=None):
+        try:
+            campaign = close_need_campaign(self.get_object().need_campaign, request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response({"id": campaign.pk, "state": campaign.state})
+
+    @decorators.action(detail=True, methods=["post"], url_path="consolidar-campanha")
+    def consolidate_campaign(self, request, pk=None):
+        try:
+            campaign = consolidate_need_campaign(self.get_object().need_campaign, request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response({"id": campaign.pk, "state": campaign.state})
+
+    @decorators.action(detail=True, methods=["post"], url_path="submeter-inventario")
+    def submit_inventory_action(self, request, pk=None):
+        return self._submit(request, submit_inventory)
+
+    @decorators.action(detail=True, methods=["post"], url_path="decidir-inventario")
+    def decide_inventory_action(self, request, pk=None):
+        try:
+            item = decide_inventory(
+                self.get_object(), request.user, **_planning_decision_payload(request)
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+
+class PlanningNeedCampaignViewSet(viewsets.ModelViewSet):
+    queryset = PlanningNeedCampaign.objects.select_related("foundation__cycle", "created_by")
+    serializer_class = PlanningNeedCampaignSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return self.queryset.filter(
+            foundation__cycle__in=scoped_planning_cycles(self.request.user)
+        )
+
+    def perform_create(self, serializer):
+        foundation = serializer.validated_data["foundation"]
+        ensure_cycle_manager(self.request.user, foundation.cycle)
+        try:
+            serializer.save(created_by=self.request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        ensure_cycle_manager(self.request.user, serializer.instance.foundation.cycle)
+        if serializer.instance.state != PlanningNeedCampaignState.DRAFT:
+            raise serializers.ValidationError("Somente uma campanha em rascunho pode ser editada.")
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        ensure_cycle_manager(self.request.user, instance.foundation.cycle)
+        if instance.state != PlanningNeedCampaignState.DRAFT or instance.needs.exists():
+            raise serializers.ValidationError("A campanha já possui histórico e não pode ser excluída.")
+        instance.delete()
+
+
+class PlanningFoundationContentViewSet(viewsets.ModelViewSet):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = self.queryset.filter(
+            foundation__cycle__in=scoped_planning_cycles(self.request.user)
+        )
+        if any(field.name == "visibility" for field in queryset.model._meta.fields):
+            restricted_ids = _planning_restricted_cycle_ids(self.request.user)
+            queryset = queryset.filter(
+                ~Q(visibility=PlanningVisibility.RESTRICTED)
+                | Q(foundation__cycle_id__in=restricted_ids)
+            )
+        return queryset
+
+    def perform_create(self, serializer):
+        foundation = serializer.validated_data["foundation"]
+        ensure_cycle_manager(self.request.user, foundation.cycle)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        ensure_cycle_manager(self.request.user, serializer.instance.foundation.cycle)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        ensure_cycle_manager(self.request.user, instance.foundation.cycle)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+
+class PlanningReferenceDocumentViewSet(PlanningFoundationContentViewSet):
+    queryset = PlanningReferenceDocument.objects.select_related("foundation__cycle")
+    serializer_class = PlanningReferenceDocumentSerializer
+
+
+class PlanningGuidingDocumentViewSet(PlanningFoundationContentViewSet):
+    queryset = PlanningGuidingDocument.objects.select_related(
+        "foundation__cycle", "document_revision__document"
+    )
+    serializer_class = PlanningGuidingDocumentSerializer
+
+
+class PlanningPrincipleViewSet(PlanningFoundationContentViewSet):
+    queryset = PlanningPrinciple.objects.select_related("foundation__cycle")
+    serializer_class = PlanningPrincipleSerializer
+
+
+class PlanningSWOTItemViewSet(PlanningFoundationContentViewSet):
+    queryset = PlanningSWOTItem.objects.select_related("foundation__cycle")
+    serializer_class = PlanningSWOTItemSerializer
+
+
+class PlanningFoundationSectionViewSet(PlanningFoundationContentViewSet):
+    queryset = PlanningFoundationSection.objects.select_related(
+        "foundation__cycle", "template_section"
+    )
+    serializer_class = PlanningFoundationSectionSerializer
+
+
+class PlanningPriorityCriterionViewSet(PlanningFoundationContentViewSet):
+    queryset = PlanningPriorityCriterion.objects.select_related("foundation__cycle")
+    serializer_class = PlanningPriorityCriterionSerializer
+
+
+class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = ICTPlan.objects.select_related("cycle", "current_revision")
+    serializer_class = ICTPlanSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        return self.queryset.filter(cycle__in=scoped_planning_cycles(self.request.user))
+
+    @decorators.action(detail=True, methods=["post"], url_path="registrar-historico")
+    def register_history(self, request, pk=None):
+        input_serializer = PlanningLegacyInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        values = input_serializer.validated_data
+        strategic = None
+        strategic_id = values.pop("strategic_plan_revision", None)
+        if strategic_id:
+            strategic = get_object_or_404(
+                ICTPlanRevision,
+                pk=strategic_id,
+            )
+        try:
+            revision = register_legacy_plan(
+                self.get_object(),
+                request.user,
+                recorder=_planning_recorder(values.pop("recorder")),
+                strategic_plan_revision=strategic,
+                signed_upload=values.pop("signed_pdf"),
+                decision_upload=values.pop("decision_evidence", None),
+                **values,
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(
+            ICTPlanRevisionSerializer(revision, context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
+    queryset = ICTPlanRevision.objects.select_related(
+        "plan__cycle", "foundation", "predecessor", "strategic_plan_revision"
+    ).prefetch_related("artifacts", "decisions")
+    serializer_class = ICTPlanRevisionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        return self.queryset.filter(plan__cycle__in=scoped_planning_cycles(self.request.user))
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        plan = serializer.validated_data["plan"]
+        ensure_cycle_manager(self.request.user, plan.cycle)
+        predecessor = plan.current_revision
+        revision = (plan.revisions.aggregate(value=Max("revision"))["value"] or 0) + 1
+        try:
+            serializer.save(
+                foundation=serializer.validated_data.get("foundation") or plan.cycle.current_foundation,
+                predecessor=predecessor,
+                revision=revision,
+                created_by=self.request.user,
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        ensure_cycle_manager(self.request.user, serializer.instance.plan.cycle)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        ensure_cycle_manager(self.request.user, instance.plan.cycle)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    @decorators.action(detail=True, methods=["post"], url_path="submeter")
+    def submit_revision_action(self, request, pk=None):
+        input_serializer = PlanningRecorderInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        try:
+            item = submit_plan_revision(
+                self.get_object(),
+                request.user,
+                _planning_recorder(input_serializer.validated_data["recorder"]),
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="decidir")
+    def decide_revision_action(self, request, pk=None):
+        try:
+            item = decide_plan_revision(
+                self.get_object(), request.user, **_planning_decision_payload(request)
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="anexar-assinado")
+    def upload_signed(self, request, pk=None):
+        upload = request.FILES.get("file")
+        if upload is None:
+            raise serializers.ValidationError({"file": "Envie o PDF assinado."})
+        try:
+            artifact = upload_signed_artifact(
+                self.get_object(),
+                request.user,
+                kind=request.data.get("kind", PlanningArtifactKind.SIGNED_INTERNAL),
+                upload=upload,
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(
+            {"id": artifact.pk, "kind": artifact.kind, "sha256": artifact.sha256},
+            status=status.HTTP_201_CREATED,
+        )
+
+    @decorators.action(detail=True, methods=["post"], url_path="retirar-artefato")
+    def withdraw_artifact_action(self, request, pk=None):
+        artifact = get_object_or_404(
+            PlanningArtifact,
+            pk=request.data.get("artifact"),
+            plan_revision=self.get_object(),
+        )
+        try:
+            artifact = withdraw_artifact(
+                artifact,
+                request.user,
+                reason=_request_reason(request),
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response({"id": artifact.pk, "state": artifact.state})
+
+
+class PlanningNeedViewSet(viewsets.ModelViewSet):
+    queryset = PlanningNeed.objects.select_related(
+        "campaign__foundation__cycle", "unit", "requester", "merged_into"
+    ).prefetch_related("scores", "services", "processes", "contracts")
+    serializer_class = PlanningNeedSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = self.queryset.filter(
+            campaign__foundation__cycle__in=scoped_planning_cycles(self.request.user)
+        )
+        restricted_ids = _planning_restricted_cycle_ids(self.request.user)
+        return queryset.filter(
+            ~Q(visibility=PlanningVisibility.RESTRICTED)
+            | Q(campaign__foundation__cycle_id__in=restricted_ids)
+        )
+
+    def _validate_relations(self, serializer, campaign):
+        allowed_unit_ids = set(
+            need_contributor_units(self.request.user, campaign).values_list(
+                "pk", flat=True
+            )
+        )
+        for field in ("services", "processes", "contracts"):
+            values = serializer.validated_data.get(field)
+            if values is not None and any(
+                item.unit_id not in allowed_unit_ids for item in values
+            ):
+                raise PermissionDenied(
+                    "Um objeto relacionado está fora do seu escopo de contribuição."
+                )
+
+    def perform_create(self, serializer):
+        campaign = serializer.validated_data["campaign"]
+        unit = serializer.validated_data["unit"]
+        ensure_need_contributor(self.request.user, campaign, unit)
+        self._validate_relations(serializer, campaign)
+        try:
+            ensure_need_campaign_collecting(campaign)
+            serializer.save(requester=self.request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        item = serializer.instance
+        campaign = serializer.validated_data.get("campaign", item.campaign)
+        unit = serializer.validated_data.get("unit", item.unit)
+        ensure_need_contributor(self.request.user, campaign, unit)
+        self._validate_relations(serializer, campaign)
+        if item.requester_id != self.request.user.pk or item.state not in {
+            PlanningNeedState.DRAFT,
+            PlanningNeedState.RETURNED,
+        }:
+            raise PermissionDenied("A necessidade não está editável por você.")
+        try:
+            ensure_need_campaign_collecting(campaign)
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        ensure_need_contributor(self.request.user, instance.campaign, instance.unit)
+        if instance.requester_id != self.request.user.pk or instance.state not in {
+            PlanningNeedState.DRAFT,
+            PlanningNeedState.RETURNED,
+        }:
+            raise PermissionDenied("A necessidade não pode ser excluída por você.")
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    @decorators.action(detail=True, methods=["post"], url_path="submeter")
+    def submit_need_action(self, request, pk=None):
+        try:
+            item = submit_need(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="triar")
+    def triage(self, request, pk=None):
+        merged_into = None
+        if request.data.get("merged_into"):
+            merged_into = get_object_or_404(PlanningNeed, pk=request.data["merged_into"])
+        try:
+            item = triage_need(
+                self.get_object(),
+                request.user,
+                outcome=request.data.get("outcome", ""),
+                reason=request.data.get("reason", ""),
+                merged_into=merged_into,
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="pontuar")
+    def score(self, request, pk=None):
+        raw_scores = request.data.get("scores")
+        if not isinstance(raw_scores, dict):
+            raise serializers.ValidationError({"scores": "Informe um objeto de notas por critério."})
+        values = {}
+        for code, item in raw_scores.items():
+            if not isinstance(item, dict) or "value" not in item:
+                raise serializers.ValidationError({"scores": f"Nota inválida para {code}."})
+            values[code] = (item["value"], item.get("rationale", ""))
+        try:
+            item = score_need(self.get_object(), request.user, values)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="ajustar-ordem")
+    def override_rank(self, request, pk=None):
+        try:
+            rank = int(request.data.get("rank", 0))
+            item = override_need_rank(
+                self.get_object(),
+                request.user,
+                rank=rank,
+                reason=request.data.get("reason", ""),
+            )
+        except (TypeError, ValueError):
+            raise serializers.ValidationError({"rank": "Informe uma posição inteira."}) from None
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+
+class PlanningNeedAlignmentViewSet(viewsets.ModelViewSet):
+    queryset = PlanningNeedAlignment.objects.select_related(
+        "need__campaign__foundation__cycle",
+        "need__unit",
+        "institutional_objective_version__objective",
+        "institutional_objective_version__document_revision__document",
+    )
+    serializer_class = PlanningNeedAlignmentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = self.queryset.filter(
+            need__campaign__foundation__cycle__in=scoped_planning_cycles(
+                self.request.user
+            )
+        )
+        restricted_ids = _planning_restricted_cycle_ids(self.request.user)
+        return queryset.filter(
+            ~Q(visibility=PlanningVisibility.RESTRICTED)
+            | Q(need__campaign__foundation__cycle_id__in=restricted_ids)
+        )
+
+    def _ensure_need(self, need):
+        ensure_need_contributor(self.request.user, need.campaign, need.unit)
+        if need.requester_id != self.request.user.pk or need.state not in {
+            PlanningNeedState.DRAFT,
+            PlanningNeedState.RETURNED,
+        }:
+            raise PermissionDenied("O alinhamento da necessidade não está editável por você.")
+        ensure_need_campaign_collecting(need.campaign)
+
+    def perform_create(self, serializer):
+        self._ensure_need(serializer.validated_data["need"])
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        self._ensure_need(serializer.instance.need)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        self._ensure_need(instance.need)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+
+class PlanningActionViewSet(viewsets.ModelViewSet):
+    queryset = PlanningAction.objects.select_related(
+        "plan_revision__plan__cycle", "goal", "owner"
+    ).prefetch_related("needs", "services", "processes", "contracts")
+    serializer_class = PlanningActionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = self.queryset.filter(
+            plan_revision__plan__cycle__in=scoped_planning_cycles(self.request.user)
+        )
+        restricted_ids = _planning_restricted_cycle_ids(self.request.user)
+        return queryset.filter(
+            ~Q(visibility=PlanningVisibility.RESTRICTED)
+            | Q(plan_revision__plan__cycle_id__in=restricted_ids)
+        )
+
+    def _ensure_editable(self, revision):
+        ensure_cycle_manager(self.request.user, revision.plan.cycle)
+        if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
+            raise serializers.ValidationError("A revisão do plano não está editável.")
+
+    def perform_create(self, serializer):
+        self._ensure_editable(serializer.validated_data["plan_revision"])
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        self._ensure_editable(serializer.instance.plan_revision)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        self._ensure_editable(instance.plan_revision)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+
+class PlanningPlanContentViewSet(viewsets.ModelViewSet):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = self.queryset.filter(
+            plan_revision__plan__cycle__in=scoped_planning_cycles(self.request.user)
+        )
+        restricted_ids = _planning_restricted_cycle_ids(self.request.user)
+        return queryset.filter(
+            ~Q(visibility=PlanningVisibility.RESTRICTED)
+            | Q(plan_revision__plan__cycle_id__in=restricted_ids)
+        )
+
+    def _ensure_revision(self, revision):
+        ensure_cycle_manager(self.request.user, revision.plan.cycle)
+        if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
+            raise serializers.ValidationError("A revisão do plano não está editável.")
+
+    def perform_create(self, serializer):
+        self._ensure_revision(serializer.validated_data["plan_revision"])
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        self._ensure_revision(serializer.instance.plan_revision)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        self._ensure_revision(instance.plan_revision)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+
+class PlanningStrategicThemeViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningStrategicTheme.objects.select_related("plan_revision__plan__cycle")
+    serializer_class = PlanningStrategicThemeSerializer
+
+
+class ICTStrategicObjectiveVersionViewSet(PlanningPlanContentViewSet):
+    queryset = ICTStrategicObjectiveVersion.objects.select_related(
+        "objective", "objective__unit", "plan_revision__plan__cycle", "theme", "owner"
+    )
+    serializer_class = ICTStrategicObjectiveVersionSerializer
+
+    def _check_objective_scope(self, serializer):
+        objective = serializer.validated_data.get("objective")
+        if objective and objective.pk not in {
+            item.pk for item in objective_catalog(self.request.user)
+        }:
+            raise PermissionDenied("O objetivo está fora do seu escopo de planejamento.")
+        for field, model in (("services", Service), ("processes", ITProcess)):
+            values = serializer.validated_data.get(field)
+            if values is None:
+                continue
+            allowed = scope_queryset(
+                model.objects.all(),
+                self.request.user,
+                roles=(CapabilityCode.PLANNING_MANAGE,),
+            )
+            if any(not allowed.filter(pk=item.pk).exists() for item in values):
+                raise PermissionDenied("Um objeto relacionado está fora do seu escopo.")
+
+    def perform_create(self, serializer):
+        self._check_objective_scope(serializer)
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        self._check_objective_scope(serializer)
+        super().perform_update(serializer)
+
+
+class ICTObjectiveAlignmentViewSet(viewsets.ModelViewSet):
+    queryset = ICTObjectiveAlignment.objects.select_related(
+        "ict_objective_version__plan_revision__plan__cycle",
+        "institutional_objective_version__objective",
+        "institutional_objective_version__document_revision__document",
+    )
+    serializer_class = ICTObjectiveAlignmentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = self.queryset.filter(
+            ict_objective_version__plan_revision__plan__cycle__in=scoped_planning_cycles(
+                self.request.user
+            )
+        )
+        restricted_ids = _planning_restricted_cycle_ids(self.request.user)
+        return queryset.filter(
+            ~Q(visibility=PlanningVisibility.RESTRICTED)
+            | Q(
+                ict_objective_version__plan_revision__plan__cycle_id__in=restricted_ids
+            )
+        )
+
+    def _ensure_objective(self, objective):
+        ensure_cycle_manager(self.request.user, objective.plan_revision.plan.cycle)
+        if objective.plan_revision.state not in {
+            ICTPlanRevisionState.DRAFT,
+            ICTPlanRevisionState.RETURNED,
+        }:
+            raise serializers.ValidationError("O OETIC não está editável.")
+
+    def perform_create(self, serializer):
+        self._ensure_objective(serializer.validated_data["ict_objective_version"])
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        self._ensure_objective(serializer.instance.ict_objective_version)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        self._ensure_objective(instance.ict_objective_version)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+
+class PlanningIndicatorViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningIndicator.objects.select_related(
+        "plan_revision__plan__cycle", "objective", "owner"
+    )
+    serializer_class = PlanningIndicatorSerializer
+
+
+class PlanningGoalViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningGoal.objects.select_related(
+        "plan_revision__plan__cycle", "strategic_objective", "owner"
+    ).prefetch_related("indicators")
+    serializer_class = PlanningGoalSerializer
+
+
+class PlanningMilestoneViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningMilestone.objects.select_related(
+        "plan_revision__plan__cycle", "action"
+    )
+    serializer_class = PlanningMilestoneSerializer
+
+
+class PlanningPersonnelActionViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningPersonnelAction.objects.select_related(
+        "plan_revision__plan__cycle", "owner"
+    )
+    serializer_class = PlanningPersonnelActionSerializer
+
+
+class PlanningBudgetItemViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningBudgetItem.objects.select_related(
+        "plan_revision__plan__cycle", "action"
+    )
+    serializer_class = PlanningBudgetItemSerializer
+
+
+class PlanningCriticalSuccessFactorViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningCriticalSuccessFactor.objects.select_related(
+        "plan_revision__plan__cycle"
+    )
+    serializer_class = PlanningCriticalSuccessFactorSerializer
+
+
+class PlanningRiskViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningRisk.objects.select_related(
+        "plan_revision__plan__cycle", "action", "owner"
+    )
+    serializer_class = PlanningRiskSerializer
+
+
+class PlanningPlanSectionViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningPlanSection.objects.select_related(
+        "plan_revision__plan__cycle", "template_section"
+    )
+    serializer_class = PlanningPlanSectionSerializer
+
+
+class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = PlanningMonitoringPeriod.objects.select_related(
+        "plan_revision__plan__cycle", "submitted_by", "decision_recorder"
+    )
+    serializer_class = PlanningMonitoringPeriodSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        return self.queryset.filter(
+            plan_revision__plan__cycle__in=scoped_planning_cycles(self.request.user)
+        )
+
+    @decorators.action(detail=True, methods=["post"], url_path="atualizar-objetivo")
+    def update_objective(self, request, pk=None):
+        period = self.get_object()
+        objective_version = get_object_or_404(
+            ICTStrategicObjectiveVersion.objects.select_related("objective"),
+            pk=request.data.get("objective_version"),
+            plan_revision=period.plan_revision,
+        )
+        ensure_monitor_contributor(
+            request.user,
+            period.plan_revision.plan.cycle,
+            owner_id=objective_version.owner_id,
+        )
+        instance = PlanningObjectiveUpdate.objects.filter(
+            period=period,
+            objective_version=objective_version,
+        ).first()
+        payload = request.data.copy()
+        payload["period"] = str(period.pk)
+        serializer = PlanningObjectiveUpdateSerializer(instance, data=payload)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = serializer.save(updated_by=request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(PlanningObjectiveUpdateSerializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="atualizar-acao")
+    def update_action(self, request, pk=None):
+        period = self.get_object()
+        action = get_object_or_404(PlanningAction, pk=request.data.get("action"))
+        ensure_monitor_contributor(
+            request.user, period.plan_revision.plan.cycle, owner_id=action.owner_id
+        )
+        instance = PlanningActionUpdate.objects.filter(period=period, action=action).first()
+        payload = request.data.copy()
+        payload["period"] = str(period.pk)
+        serializer = PlanningActionUpdateSerializer(instance, data=payload)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = serializer.save(updated_by=request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(PlanningActionUpdateSerializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="atualizar-indicador")
+    def update_indicator(self, request, pk=None):
+        period = self.get_object()
+        indicator_id = request.data.get("indicator")
+        indicator = get_object_or_404(PlanningIndicator, pk=indicator_id)
+        ensure_monitor_contributor(
+            request.user, period.plan_revision.plan.cycle, owner_id=indicator.owner_id
+        )
+        instance = PlanningIndicatorUpdate.objects.filter(
+            period=period, indicator=indicator
+        ).first()
+        payload = request.data.copy()
+        payload["period"] = str(period.pk)
+        serializer = PlanningIndicatorUpdateSerializer(instance, data=payload)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = serializer.save(updated_by=request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(PlanningIndicatorUpdateSerializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="atualizar-orcamento")
+    def update_budget(self, request, pk=None):
+        period = self.get_object()
+        budget = get_object_or_404(
+            PlanningBudgetItem.objects.select_related("action"),
+            pk=request.data.get("budget_item"),
+        )
+        owner_id = budget.action.owner_id if budget.action_id else period.plan_revision.plan.cycle.owner_id
+        ensure_monitor_contributor(
+            request.user, period.plan_revision.plan.cycle, owner_id=owner_id
+        )
+        instance = PlanningBudgetExecution.objects.filter(
+            period=period, budget_item=budget
+        ).first()
+        payload = request.data.copy()
+        payload["period"] = str(period.pk)
+        serializer = PlanningBudgetExecutionSerializer(instance, data=payload)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = serializer.save(updated_by=request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(PlanningBudgetExecutionSerializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="atualizar-risco")
+    def update_risk(self, request, pk=None):
+        period = self.get_object()
+        risk = get_object_or_404(PlanningRisk, pk=request.data.get("risk"))
+        ensure_monitor_contributor(
+            request.user, period.plan_revision.plan.cycle, owner_id=risk.owner_id
+        )
+        instance = PlanningRiskUpdate.objects.filter(period=period, risk=risk).first()
+        payload = request.data.copy()
+        payload["period"] = str(period.pk)
+        serializer = PlanningRiskUpdateSerializer(instance, data=payload)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = serializer.save(updated_by=request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(PlanningRiskUpdateSerializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="submeter")
+    def submit_period(self, request, pk=None):
+        input_serializer = PlanningRecorderInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        try:
+            item = submit_monitoring_period(
+                self.get_object(),
+                request.user,
+                _planning_recorder(input_serializer.validated_data["recorder"]),
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="decidir")
+    def decide_period(self, request, pk=None):
+        try:
+            item = decide_monitoring_period(
+                self.get_object(), request.user, **_planning_decision_payload(request)
+            )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(item).data)
+
+
+class GuidingDocumentViewSet(ScopedModelViewSet):
+    queryset = GuidingDocument.objects.select_related("unit", "owner", "current_revision")
+    serializer_class = GuidingDocumentSerializer
+    write_roles = (CapabilityCode.GUIDING_DOCUMENTS_MANAGE,)
 
     def get_queryset(self):
         queryset = self.queryset.all()
         if self.request.method in permissions.SAFE_METHODS:
-            return _scoped_normative_queryset(queryset, self.request.user)
+            return _scoped_guiding_document_queryset(queryset, self.request.user)
         return super().get_queryset()
 
     def perform_destroy(self, instance):
         if instance.revisions.exists():
-            raise PermissionDenied("Normativos com histórico não podem ser excluídos.")
+            raise PermissionDenied("Documentos com histórico não podem ser excluídos.")
         super().perform_destroy(instance)
 
 
-class NormativeRevisionViewSet(viewsets.ModelViewSet):
-    queryset = NormativeRevision.objects.select_related(
-        "instrument__unit",
-        "instrument__owner",
+class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
+    queryset = GuidingDocumentRevision.objects.select_related(
+        "document__unit",
+        "document__owner",
         "catalog_release",
         "approval_body",
         "created_by",
@@ -541,49 +1742,49 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
         "returned_by",
         "approved_by",
     ).prefetch_related("controls")
-    serializer_class = NormativeRevisionSerializer
+    serializer_class = GuidingDocumentRevisionSerializer
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
-        instruments = _scoped_normative_queryset(
-            NormativeInstrument.objects.all(), self.request.user
+        documents = _scoped_guiding_document_queryset(
+            GuidingDocument.objects.all(), self.request.user
         )
-        return self.queryset.filter(instrument__in=instruments)
+        return self.queryset.filter(document__in=documents)
 
-    def _ensure_manageable(self, instrument):
-        unit_id = "" if instrument.unit_id is None else str(instrument.unit_id)
+    def _ensure_manageable(self, document):
+        unit_id = "" if document.unit_id is None else str(document.unit_id)
         if not has_role(
             self.request.user,
-            CapabilityCode.NORMATIVES_MANAGE,
+            CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
             unit_id=unit_id,
         ):
-            raise PermissionDenied("A revisão normativa está fora do seu escopo.")
+            raise PermissionDenied("A revisão do documento está fora do seu escopo.")
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
-        instrument = data.pop("instrument")
+        document = data.pop("document")
         controls = data.pop("controls", [])
         upload = data.pop("file", None)
         url = data.pop("url", "")
         source_kind = data.pop("source_kind")
-        self._ensure_manageable(instrument)
+        self._ensure_manageable(document)
         with transaction.atomic():
-            instrument = NormativeInstrument.objects.select_for_update().get(pk=instrument.pk)
-            if instrument.revisions.filter(
+            document = GuidingDocument.objects.select_for_update().get(pk=document.pk)
+            if document.revisions.filter(
                 state__in=[
-                    NormativeRevisionState.DRAFT,
-                    NormativeRevisionState.REVIEW,
-                    NormativeRevisionState.RETURNED,
+                    GuidingDocumentRevisionState.DRAFT,
+                    GuidingDocumentRevisionState.REVIEW,
+                    GuidingDocumentRevisionState.RETURNED,
                 ]
             ).exists():
-                raise serializers.ValidationError("O normativo já possui uma revisão em andamento.")
-            revision = NormativeRevision(
-                instrument=instrument,
+                raise serializers.ValidationError("O documento já possui uma revisão em andamento.")
+            revision = GuidingDocumentRevision(
+                document=document,
                 revision=(
-                    instrument.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0
+                    document.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0
                 )
                 + 1,
                 created_by=request.user,
@@ -591,7 +1792,7 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
             )
             if source_kind == "FILE" and upload and not url:
                 try:
-                    name, size, mime, digest = inspect_normative_pdf(upload)
+                    name, size, mime, digest = inspect_guiding_document_pdf(upload)
                 except DjangoValidationError as exc:
                     raise serializers.ValidationError(exc.messages) from exc
                 revision.source_kind = "FILE"
@@ -619,6 +1820,11 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
                 ) from exc
             revision.save()
             revision.controls.set(controls)
+            if (
+                document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
+                and document.current_revision_id
+            ):
+                clone_institutional_objectives(document.current_revision, revision)
         return response.Response(
             self.get_serializer(revision).data,
             status=status.HTTP_201_CREATED,
@@ -627,22 +1833,22 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         with transaction.atomic():
             revision = (
-                NormativeRevision.objects.select_for_update()
-                .select_related("instrument")
+                GuidingDocumentRevision.objects.select_for_update()
+                .select_related("document")
                 .get(pk=serializer.instance.pk)
             )
             serializer.instance = revision
-            self._ensure_manageable(revision.instrument)
+            self._ensure_manageable(revision.document)
             if revision.state not in {
-                NormativeRevisionState.DRAFT,
-                NormativeRevisionState.RETURNED,
+                GuidingDocumentRevisionState.DRAFT,
+                GuidingDocumentRevisionState.RETURNED,
             }:
                 raise serializers.ValidationError("Somente revisões editáveis podem ser alteradas.")
             data = dict(serializer.validated_data)
-            instrument = data.pop("instrument", revision.instrument)
-            if instrument.pk != revision.instrument_id:
+            document = data.pop("document", revision.document)
+            if document.pk != revision.document_id:
                 raise serializers.ValidationError(
-                    {"instrument": "Uma revisão não pode ser movida para outro normativo."}
+                    {"document": "Uma revisão não pode ser movida para outro documento."}
                 )
             controls = data.pop("controls", None)
             upload = data.pop("file", None)
@@ -660,7 +1866,7 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
                     )
                 if upload:
                     try:
-                        name, size, mime, digest = inspect_normative_pdf(upload)
+                        name, size, mime, digest = inspect_guiding_document_pdf(upload)
                     except DjangoValidationError as exc:
                         raise serializers.ValidationError(exc.messages) from exc
                     revision.file = upload
@@ -700,14 +1906,14 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         with transaction.atomic():
             revision = (
-                NormativeRevision.objects.select_for_update()
-                .select_related("instrument")
+                GuidingDocumentRevision.objects.select_for_update()
+                .select_related("document")
                 .get(pk=instance.pk)
             )
-            self._ensure_manageable(revision.instrument)
+            self._ensure_manageable(revision.document)
             if revision.state not in {
-                NormativeRevisionState.DRAFT,
-                NormativeRevisionState.RETURNED,
+                GuidingDocumentRevisionState.DRAFT,
+                GuidingDocumentRevisionState.RETURNED,
             }:
                 raise serializers.ValidationError("Somente revisões editáveis podem ser excluídas.")
             file_name = revision.file.name if revision.file else ""
@@ -721,8 +1927,8 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
         revision = self.get_object()
         reviewer = _request_reviewer(
             request,
-            roles=(CapabilityCode.NORMATIVES_REVIEW,),
-            unit_id=revision.instrument.unit_id,
+            roles=(CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
+            unit_id=revision.document.unit_id,
             exclude_user_ids={request.user.pk, revision.created_by_id},
         )
         try:
@@ -754,8 +1960,8 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
         revision = self.get_object()
         reviewer = _request_reviewer(
             request,
-            roles=(CapabilityCode.NORMATIVES_REVIEW,),
-            unit_id=revision.instrument.unit_id,
+            roles=(CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
+            unit_id=revision.document.unit_id,
             exclude_user_ids={revision.created_by_id, revision.submitted_by_id},
         )
         try:
@@ -785,10 +1991,72 @@ class NormativeRevisionViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError("A revisão utiliza um link oficial.")
         response_file = FileResponse(item.file.open("rb"), content_type="application/pdf")
         response_file["Content-Disposition"] = content_disposition_header(
-            True, item.original_name or f"{item.instrument.code}.pdf"
+            True, item.original_name or f"{item.document.code}.pdf"
         )
         response_file["X-Content-Type-Options"] = "nosniff"
         return response_file
+
+
+class InstitutionalObjectiveViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = InstitutionalObjective.objects.select_related("document")
+    serializer_class = InstitutionalObjectiveSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        documents = _scoped_guiding_document_queryset(
+            GuidingDocument.objects.filter(kind=GuidingDocumentKind.INSTITUTIONAL_PLAN),
+            self.request.user,
+        )
+        return self.queryset.filter(document__in=documents)
+
+
+class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
+    queryset = InstitutionalObjectiveVersion.objects.select_related(
+        "objective__document", "document_revision__document"
+    )
+    serializer_class = InstitutionalObjectiveVersionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        documents = _scoped_guiding_document_queryset(
+            GuidingDocument.objects.filter(kind=GuidingDocumentKind.INSTITUTIONAL_PLAN),
+            self.request.user,
+        )
+        return self.queryset.filter(document_revision__document__in=documents)
+
+    def _ensure_revision(self, revision):
+        if not has_role(
+            self.request.user,
+            CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+            unit_id=str(revision.document.unit_id or ""),
+        ):
+            raise PermissionDenied("O plano institucional está fora do seu escopo.")
+        if revision.state not in {
+            GuidingDocumentRevisionState.DRAFT,
+            GuidingDocumentRevisionState.RETURNED,
+        }:
+            raise serializers.ValidationError("Os OEIs desta revisão são imutáveis.")
+
+    def perform_create(self, serializer):
+        self._ensure_revision(serializer.validated_data["document_revision"])
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        self._ensure_revision(serializer.instance.document_revision)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        self._ensure_revision(instance.document_revision)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
 
 
 class GovernanceRiskViewSet(ScopedModelViewSet):
@@ -1665,8 +2933,9 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
             "SUPPLIER": Supplier,
             "CONTRACT": Contract,
             "PAGE": InstitutionalPage,
-            "NORMATIVE": NormativeInstrument,
+            "GUIDING_DOCUMENT": GuidingDocument,
             "INDICATOR": PerformanceIndicator,
+            "PLAN": ICTPlan,
         }
         model = models.get(resource_type)
         if not model:
@@ -1682,12 +2951,19 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
         publication = self.get_object()
-        reviewer = _request_reviewer(
-            request,
-            roles=(CapabilityCode.PUBLICATIONS_REVIEW,),
-            unit_id=publication_unit_id(publication),
-            exclude_user_ids={request.user.pk},
-        )
+        if publication.resource_type == "PLAN":
+            reviewer = get_user_model().objects.filter(
+                pk=request.data.get("reviewer"), is_active=True
+            ).first()
+            if reviewer is None:
+                raise serializers.ValidationError({"reviewer": "Selecione um publicador ativo."})
+        else:
+            reviewer = _request_reviewer(
+                request,
+                roles=(CapabilityCode.PUBLICATIONS_REVIEW,),
+                unit_id=publication_unit_id(publication),
+                exclude_user_ids={request.user.pk},
+            )
         try:
             publication = submit_for_review(publication, request.user, reviewer)
         except DjangoValidationError as exc:
@@ -1727,12 +3003,19 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def reassign(self, request, pk=None):
         publication = self.get_object()
-        reviewer = _request_reviewer(
-            request,
-            roles=(CapabilityCode.PUBLICATIONS_REVIEW,),
-            unit_id=publication_unit_id(publication),
-            exclude_user_ids={publication.submitted_by_id},
-        )
+        if publication.resource_type == "PLAN":
+            reviewer = get_user_model().objects.filter(
+                pk=request.data.get("reviewer"), is_active=True
+            ).first()
+            if reviewer is None:
+                raise serializers.ValidationError({"reviewer": "Selecione um publicador ativo."})
+        else:
+            reviewer = _request_reviewer(
+                request,
+                roles=(CapabilityCode.PUBLICATIONS_REVIEW,),
+                unit_id=publication_unit_id(publication),
+                exclude_user_ids={publication.submitted_by_id},
+            )
         try:
             publication = reassign_publication(
                 publication, request.user, reviewer, reason=_request_reason(request)

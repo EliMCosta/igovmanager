@@ -88,8 +88,18 @@ class CapabilityCode(models.TextChoices):
     CONTRACTS_INSPECT = "contracts.inspection.manage", "Fiscalizar contratos"
     CONTRACTS_INSPECT_REVIEW = "contracts.inspection.review", "Revisar fiscalizações contratuais"
     GOVERNANCE_MANAGE = "governance.strategy.manage", "Gerenciar estratégia e governança"
-    NORMATIVES_MANAGE = "governance.normatives.manage", "Gerenciar normativos"
-    NORMATIVES_REVIEW = "governance.normatives.review", "Revisar normativos"
+    PLANNING_MANAGE = "governance.planning.manage", "Elaborar planejamento de TIC"
+    PLANNING_CONTRIBUTE = "governance.planning.contribute", "Contribuir com o planejamento de TIC"
+    PLANNING_APPROVE = "governance.planning.approve", "Aprovar planejamento de TIC"
+    PLANNING_MONITOR = "governance.planning.monitor", "Monitorar planejamento de TIC"
+    GUIDING_DOCUMENTS_MANAGE = (
+        "governance.guiding_documents.manage",
+        "Gerenciar documentos direcionadores",
+    )
+    GUIDING_DOCUMENTS_REVIEW = (
+        "governance.guiding_documents.review",
+        "Revisar documentos direcionadores",
+    )
     INDICATORS_MANAGE = "governance.indicators.manage", "Gerenciar indicadores"
     INDICATORS_REVIEW = "governance.indicators.review", "Revisar indicadores"
     CHANGES_MANAGE = "governance.changes.manage", "Gerenciar mudanças"
@@ -160,8 +170,30 @@ CAPABILITY_METADATA = {
         CapabilityCategory.GOVERNANCE,
         "Gerenciar objetivos, decisões, riscos e instâncias de governança.",
     ),
-    CapabilityCode.NORMATIVES_MANAGE: (CapabilityCategory.GOVERNANCE, "Elaborar normativos e revisões."),
-    CapabilityCode.NORMATIVES_REVIEW: (CapabilityCategory.GOVERNANCE, "Revisar e aprovar normativos."),
+    CapabilityCode.PLANNING_MANAGE: (
+        CapabilityCategory.GOVERNANCE,
+        "Configurar ciclos, elaborar PETI/PDTI e manter suas revisões.",
+    ),
+    CapabilityCode.PLANNING_CONTRIBUTE: (
+        CapabilityCategory.GOVERNANCE,
+        "Submeter necessidades e atualizar itens sob sua responsabilidade.",
+    ),
+    CapabilityCode.PLANNING_APPROVE: (
+        CapabilityCategory.GOVERNANCE,
+        "Registrar deliberações colegiadas do planejamento de TIC.",
+    ),
+    CapabilityCode.PLANNING_MONITOR: (
+        CapabilityCategory.GOVERNANCE,
+        "Consolidar e acompanhar a execução de PETI/PDTI.",
+    ),
+    CapabilityCode.GUIDING_DOCUMENTS_MANAGE: (
+        CapabilityCategory.GOVERNANCE,
+        "Elaborar documentos direcionadores e suas revisões.",
+    ),
+    CapabilityCode.GUIDING_DOCUMENTS_REVIEW: (
+        CapabilityCategory.GOVERNANCE,
+        "Revisar e aprovar documentos direcionadores.",
+    ),
     CapabilityCode.INDICATORS_MANAGE: (CapabilityCategory.GOVERNANCE, "Criar indicadores e medições."),
     CapabilityCode.INDICATORS_REVIEW: (CapabilityCategory.GOVERNANCE, "Revisar medições."),
     CapabilityCode.CHANGES_MANAGE: (CapabilityCategory.GOVERNANCE, "Registrar e avaliar mudanças."),
@@ -476,7 +508,18 @@ class UserIdentity(TimeStampedUUIDModel):
         choices=UserIdentitySource.choices,
         default=UserIdentitySource.REFERENCE,
     )
+    provider = models.CharField(max_length=255, blank=True)
+    subject = models.CharField(max_length=255, blank=True)
     last_directory_sync_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "subject"],
+                condition=~Q(subject=""),
+                name="uniq_directory_identity_subject",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.user.username} ({self.get_source_display()})"
@@ -490,12 +533,24 @@ class TotpCredential(TimeStampedUUIDModel):
     )
     secret = models.CharField(max_length=64, editable=False)
     confirmed_at = models.DateTimeField(editable=False)
+    last_counter = models.BigIntegerField(default=-1, editable=False)
 
     class Meta:
         ordering = ["user__username"]
 
     def __str__(self) -> str:
         return f"TOTP de {self.user.get_username()}"
+
+
+class AuthenticationThrottle(models.Model):
+    key = models.CharField(max_length=64, primary_key=True, editable=False)
+    failures = models.PositiveIntegerField(default=0)
+    window_started_at = models.DateTimeField()
+    blocked_until = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["blocked_until"], name="auth_throttle_block_idx")]
 
 
 class TotpEnrollmentAuthorization(TimeStampedUUIDModel):
@@ -566,6 +621,9 @@ class AuditEvent(models.Model):
                     cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_047])
             previous = cls.objects.order_by("-id").only("entry_hash").first()
             occurred_at = timezone.now()
+            safe_before = json.loads(json.dumps(before or {}, default=str))
+            safe_after = json.loads(json.dumps(after or {}, default=str))
+            safe_metadata = json.loads(json.dumps(metadata or {}, default=str))
             payload = {
                 "occurred_at": occurred_at.isoformat(),
                 "actor": actor.get_username() if actor else "",
@@ -574,9 +632,9 @@ class AuditEvent(models.Model):
                 "object_id": str(object_id),
                 "source": source,
                 "request_id": str(request_id or ""),
-                "before": before or {},
-                "after": after or {},
-                "metadata": metadata or {},
+                "before": safe_before,
+                "after": safe_after,
+                "metadata": safe_metadata,
                 "previous_hash": previous.entry_hash if previous else "",
             }
             encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()
@@ -589,9 +647,9 @@ class AuditEvent(models.Model):
                 object_id=str(object_id),
                 source=source,
                 request_id=request_id,
-                before=before or {},
-                after=after or {},
-                metadata=metadata or {},
+                before=safe_before,
+                after=safe_after,
+                metadata=safe_metadata,
                 previous_hash=payload["previous_hash"],
                 entry_hash=hashlib.sha256(encoded).hexdigest(),
             )

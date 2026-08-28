@@ -97,6 +97,7 @@ from compliance.permissions import (
     can_prepare_diligence_response,
     can_register_external_report,
     can_review_program,
+    can_view_program,
     ensure_program_access,
     scoped_assessments,
     scoped_evidence,
@@ -162,8 +163,8 @@ def _error_message(exc: ValidationError) -> str:
     return "; ".join(exc.messages)
 
 
-def _page(request: HttpRequest, items, per_page: int = 30):
-    return Paginator(items, per_page).get_page(request.GET.get("page"))
+def _page(request: HttpRequest, items, per_page: int = 30, *, parameter: str = "page"):
+    return Paginator(items, per_page).get_page(request.GET.get(parameter))
 
 
 def _program_action_options(programs, route_name: str, *, show_baseline: bool = False) -> list[dict]:
@@ -216,7 +217,7 @@ def _finding_for_user(request, pk):
             "program",
             "assessment__campaign",
             "assessment__program_control__control",
-            "external_report",
+            "external_report__engagement",
             "owner",
             "completed_by",
             "externally_closed_by",
@@ -524,7 +525,16 @@ def program_edit(request: HttpRequest, pk=None) -> HttpResponse:
     return render(
         request,
         "compliance/form.html",
-        {"form": form, "title": "Programa de conformidade", "cancel_url": reverse("compliance:program-list")},
+        {
+            "form": form,
+            "title": "Programa de conformidade",
+            "cancel_url": (
+                reverse("compliance:program-detail", args=[instance.pk])
+                if instance
+                else reverse("compliance:program-list")
+            ),
+            "program": instance,
+        },
     )
 
 
@@ -584,6 +594,7 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
             "form": form,
             "title": "Nova revisão do baseline",
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
+            "program": program,
         },
     )
 
@@ -968,6 +979,7 @@ def campaign_create(request: HttpRequest, program_pk) -> HttpResponse:
             "form": form,
             "title": "Nova campanha de avaliação",
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
+            "program": program,
         },
     )
 
@@ -1378,6 +1390,7 @@ def external_audit_engagement_create(request: HttpRequest, program_pk) -> HttpRe
             "form": form,
             "title": "Registrar auditoria ou campanha externa",
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
+            "program": program,
         },
     )
 
@@ -1440,6 +1453,7 @@ def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> Http
             "cancel_url": reverse(
                 "compliance:external-audit-engagement-detail", args=[engagement.pk]
             ),
+            "engagement": engagement,
         },
     )
 
@@ -1664,6 +1678,7 @@ def external_audit_diligence_extension_request(request: HttpRequest, pk) -> Http
             "cancel_url": reverse(
                 "compliance:external-audit-diligence-detail", args=[diligence.pk]
             ),
+            "diligence": diligence,
         },
     )
 
@@ -1779,6 +1794,7 @@ def external_report_create(request: HttpRequest, engagement_pk) -> HttpResponse:
             "cancel_url": reverse(
                 "compliance:external-audit-engagement-detail", args=[engagement.pk]
             ),
+            "engagement": engagement,
         },
     )
 
@@ -1807,6 +1823,7 @@ def external_report_detail(request: HttpRequest, pk) -> HttpResponse:
             "report": report,
             "can_register": can_register_external_report(request.user, report.program)
             and report.engagement.status != ExternalAuditEngagementStatus.CLOSED,
+            "can_download": can_view_program(request.user, report.program),
         },
     )
 
@@ -1814,6 +1831,8 @@ def external_report_detail(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def external_report_download(request: HttpRequest, pk) -> HttpResponse:
     report = _external_report_for_user(request, pk)
+    if not can_view_program(request.user, report.program):
+        raise PermissionDenied
     AuditEvent.append(
         action="DOWNLOAD",
         object_type="compliance.externalauditreport",
@@ -1860,6 +1879,7 @@ def external_finding_create(request: HttpRequest, report_pk) -> HttpResponse:
             "form": form,
             "title": f"Novo achado · {report.reference}",
             "cancel_url": reverse("compliance:external-report-detail", args=[report.pk]),
+            "report": report,
         },
     )
 
@@ -1882,13 +1902,23 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         }
         for report in eligible_reports
     ]
-    page = _page(request, scoped_findings(request.user).prefetch_related("responses"))
+    findings = scoped_findings(request.user).prefetch_related("responses")
+    internal_findings = _page(
+        request,
+        findings.filter(assessment__isnull=False),
+        parameter="internos",
+    )
+    external_findings = _page(
+        request,
+        findings.filter(external_report__isnull=False),
+        parameter="externos",
+    )
     return render(
         request,
         "compliance/finding_list.html",
         {
-            "findings": page,
-            "page": page,
+            "internal_findings": internal_findings,
+            "external_findings": external_findings,
             "creation_options": creation_options,
         },
     )
@@ -2002,6 +2032,7 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
             "form": form,
             "title": "Triar achado e definir prazos",
             "cancel_url": reverse("compliance:finding-detail", args=[finding.pk]),
+            "finding": finding,
         },
     )
 
@@ -2067,6 +2098,7 @@ def finding_action_create(request: HttpRequest, finding_pk) -> HttpResponse:
             "form": form,
             "title": "Adicionar providência",
             "cancel_url": reverse("compliance:finding-detail", args=[finding.pk]),
+            "finding": finding,
         },
     )
 
@@ -2236,6 +2268,7 @@ def finding_deadline_extension_request(request: HttpRequest, finding_pk) -> Http
             "form": form,
             "title": "Solicitar prorrogação de prazo",
             "cancel_url": reverse("compliance:finding-detail", args=[finding.pk]),
+            "finding": finding,
         },
     )
 
@@ -2309,15 +2342,16 @@ def report_request(request: HttpRequest, program_pk) -> HttpResponse:
             unique_key=f"compliance-report:{report.pk}",
             priority=60,
         )
-        messages.success(request, "Relatório enviado para geração assíncrona.")
+        messages.success(request, "Exportação enviada para processamento.")
         return redirect("compliance:report-list")
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Gerar relatório de conformidade",
+            "title": "Exportar resultados de conformidade",
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
+            "program": program,
         },
     )
 

@@ -8,9 +8,12 @@ from typing import Any
 from urllib.parse import urljoin
 
 import httpx
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from integrations.models import GLPIConnection, GLPIVersion
+from integrations.security import validate_outbound_url
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +34,51 @@ COMPATIBILITY_ITEM_TYPES = (
 
 class GLPIError(RuntimeError):
     pass
+
+
+def _bounded_request(
+    method: str,
+    url: str,
+    *,
+    timeout: httpx.Timeout,
+    verify: bool,
+    **kwargs: Any,
+) -> httpx.Response:
+    try:
+        validate_outbound_url(url)
+    except ValidationError as exc:
+        raise GLPIError("O destino GLPI não passou pela política de rede aprovada.") from exc
+    headers = dict(kwargs.pop("headers", {}))
+    headers.setdefault("Accept-Encoding", "identity")
+    try:
+        with httpx.Client(timeout=timeout, verify=verify, follow_redirects=False) as client:
+            with client.stream(method, url, headers=headers, **kwargs) as streamed:
+                if 300 <= streamed.status_code < 400:
+                    raise GLPIError("Redirecionamentos do GLPI não são permitidos.")
+                declared_length = streamed.headers.get("Content-Length")
+                if declared_length:
+                    try:
+                        if int(declared_length) > settings.GLPI_MAX_RESPONSE_BYTES:
+                            raise GLPIError("A resposta do GLPI excede o limite de tamanho.")
+                    except ValueError as exc:
+                        raise GLPIError("O GLPI retornou Content-Length inválido.") from exc
+                chunks = []
+                received = 0
+                for chunk in streamed.iter_bytes():
+                    received += len(chunk)
+                    if received > settings.GLPI_MAX_RESPONSE_BYTES:
+                        raise GLPIError("A resposta do GLPI excede o limite de tamanho.")
+                    chunks.append(chunk)
+                return httpx.Response(
+                    status_code=streamed.status_code,
+                    headers=streamed.headers,
+                    content=b"".join(chunks),
+                    request=httpx.Request(method, url),
+                )
+    except GLPIError:
+        raise
+    except httpx.HTTPError as exc:
+        raise GLPIError("Falha de rede ao consultar o GLPI.") from exc
 
 
 class BaseGLPIClient:
@@ -94,7 +142,8 @@ class LegacyGLPIClient(BaseGLPIClient):
     def _session_token(self) -> str:
         if self._token:
             return self._token
-        response = httpx.get(
+        response = _bounded_request(
+            "GET",
             urljoin(self.api_root, "initSession"),
             headers={
                 "App-Token": self.connection.app_token,
@@ -119,7 +168,8 @@ class LegacyGLPIClient(BaseGLPIClient):
         if not self._token:
             return
         try:
-            httpx.get(
+            _bounded_request(
+                "GET",
                 urljoin(self.api_root, "killSession"),
                 headers={
                     "App-Token": self.connection.app_token,
@@ -141,7 +191,7 @@ class LegacyGLPIClient(BaseGLPIClient):
                 "Content-Type": "application/json",
             }
         )
-        return httpx.request(
+        return _bounded_request(
             method,
             urljoin(self.api_root, path.lstrip("/")),
             headers=headers,
@@ -188,17 +238,25 @@ class LegacyGLPIClient(BaseGLPIClient):
         result: list[dict] = []
         start = 0
         limit = 200
-        while True:
+        seen_pages = set()
+        for _page_number in range(settings.GLPI_SYNC_MAX_PAGES):
             page = self._raw_list(
                 item_type,
                 start=start,
                 limit=limit,
                 is_deleted=is_deleted,
             )
+            fingerprint = tuple(str(item.get("id") or "") for item in page)
+            if page and fingerprint in seen_pages:
+                raise GLPIError(f"A paginação de {item_type} não avançou.")
+            seen_pages.add(fingerprint)
             result.extend(page)
+            if len(result) > settings.GLPI_SYNC_MAX_ITEMS:
+                raise GLPIError(f"A listagem de {item_type} excedeu o limite de itens.")
             if len(page) < limit:
                 return result
             start += len(page)
+        raise GLPIError(f"A listagem de {item_type} excedeu o limite de páginas.")
 
     @staticmethod
     def _group_by_contract(rows: list[dict]) -> dict[str, list[dict]]:
@@ -496,7 +554,8 @@ class V11GLPIClient(BaseGLPIClient):
             and self.connection.token_expires_at > timezone.now() + timedelta(seconds=30)
         ):
             return self.connection.access_token
-        response = httpx.post(
+        response = _bounded_request(
+            "POST",
             urljoin(self.base_url, "api.php/token"),
             data={
                 "grant_type": "password",
@@ -544,7 +603,7 @@ class V11GLPIClient(BaseGLPIClient):
                 "Accept": "application/json",
             }
         )
-        return httpx.request(
+        return _bounded_request(
             method,
             urljoin(self.api_root, path.lstrip("/")),
             headers=headers,

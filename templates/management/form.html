@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load static %}
+{% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
@@ -22,8 +22,13 @@
       <h2 id="form-main-title">Dados principais</h2>
       <div class="form-fields-grid">
         {% for field in form %}
-          <div class="form-field form-field-{{ field.field.widget.input_type|default:'control' }}{% if field.field.widget.allow_multiple_selected %} form-field-multiple{% endif %}{% if field.field.widget.input_type == 'checkbox' %} form-check{% endif %}" data-field-name="{{ field.name }}">
-            {% if field.field.widget.input_type == 'checkbox' %}
+          <div class="{{ field|form_field_classes }}" data-field-name="{{ field.name }}">
+            {% if field.field.widget.use_fieldset %}
+              <fieldset class="form-choice-group">
+                <legend class="form-label{% if field.field.description %} field-label-help{% endif %}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</legend>
+                {{ field }}
+              </fieldset>
+            {% elif field.field.widget.input_type == 'checkbox' %}
               {{ field }} <label class="form-check-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}</label>
             {% else %}
               <label class="form-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</label>
@@ -37,7 +42,7 @@
     </section>
     <div class="form-actions-sticky">
       <button class="btn btn-primary" type="submit"{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ submit_label|default:"Salvar" }}</button>
-      {% if cancel_url %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</a>{% else %}<button class="btn btn-outline-secondary" type="button" data-history-back><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</button>{% endif %}
+      <a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</a>
       <span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span>
     </div>
   </form>

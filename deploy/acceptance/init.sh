@@ -32,24 +32,16 @@ case "${LOAD_SYNTHETIC_DATA:-true}" in
 esac
 
 if [ "${LOAD_SYNTHETIC_DATA:-true}" = "true" ]; then
-  if [ -z "${ACCEPTANCE_SCF_SOURCE:-}" ]; then
-    echo "SCF_CSV_PATH é obrigatório quando LOAD_SYNTHETIC_DATA=true; informe um caminho absoluto para o CSV SCF 2026.2." >&2
-    exit 1
-  fi
-  case "$ACCEPTANCE_SCF_SOURCE" in
-    /*) ;;
-    *)
-      echo "SCF_CSV_PATH deve ser um caminho absoluto no host: $ACCEPTANCE_SCF_SOURCE." >&2
-      exit 1
-      ;;
-  esac
   if [ ! -f "${SCF_CSV_PATH:-}" ]; then
-    echo "SCF_CSV_PATH não foi montado como arquivo regular: ${SCF_CSV_PATH:-<vazio>}." >&2
+    echo "O catálogo SCF não foi montado como arquivo regular: ${SCF_CSV_PATH:-<vazio>}." >&2
     exit 1
   fi
 fi
 
+python manage.py check
+python manage.py makemigrations --check --dry-run
 python manage.py migrate --noinput
+python manage.py migrate --check
 python manage.py bootstrap_acceptance
 
 if [ "${LOAD_SYNTHETIC_DATA:-true}" = "true" ]; then

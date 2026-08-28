@@ -194,7 +194,7 @@ test("notificações viram e-mail no Mailpit e trabalhos permanecem auditáveis"
       if (!response.ok()) return 0;
       const payload = await response.json();
       return payload.total || payload.messages?.length || 0;
-    })
+    }, { timeout: 15_000 })
     .toBeGreaterThan(0);
   await mailpit.dispose();
 
@@ -202,10 +202,6 @@ test("notificações viram e-mail no Mailpit e trabalhos permanecem auditáveis"
   await page.goto("/gestao/fila/?q=notification.email");
   await expect(
     page.getByText("notification.email", { exact: false }).first(),
-  ).toBeVisible();
-  await page.goto("/gestao/fila/?q=acceptance.intentional_failure");
-  await expect(
-    page.getByText("acceptance.intentional_failure", { exact: false }),
   ).toBeVisible();
   await page.goto("/gestao/auditoria/?q=ACCEPTANCE_SYNTHETIC_DATA_LOADED");
   await expect(

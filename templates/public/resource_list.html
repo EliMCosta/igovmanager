@@ -35,7 +35,7 @@
   <div class="row g-4">
     {% for snapshot in snapshots %}
     <div class="col-md-6 col-xl-4">
-      <a class="service-card h-100" href="{{ snapshot.publication.get_absolute_url }}">
+      <a class="service-card h-100" href="{{ snapshot.get_absolute_url }}">
         {% if resource_type == 'SERVICE' %}
           <span class="service-type">{{ snapshot.payload.service_type }}</span>
           <h2>{{ snapshot.payload.name }}</h2>
@@ -49,6 +49,10 @@
           <h2>{{ snapshot.payload.legal_name }}</h2>
           <p>CNPJ {{ snapshot.payload.cnpj }}</p>
           <p>Situação: {{ snapshot.payload.status }}</p>
+        {% elif resource_type == 'PLAN' %}
+          <span class="service-type">{{ snapshot.payload.kind }} · revisão {{ snapshot.payload.revision }}</span>
+          <h2>{{ snapshot.payload.title }}</h2>
+          <p>{{ snapshot.payload.code }} · vigência de {{ snapshot.payload.start_date|ptbr_date }} a {{ snapshot.payload.end_date|ptbr_date }}</p>
         {% else %}
           <span class="service-type">Contrato {{ snapshot.payload.number }}</span>
           <h2>{{ snapshot.payload.supplier }}</h2>

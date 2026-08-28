@@ -15,8 +15,10 @@ from governance.models import (
     ContinuityPlan,
     Criticality,
     ExerciseOutcome,
-    GovernanceObjective,
     GovernanceRisk,
+    ICTObjectiveDefinitionOrigin,
+    ICTStrategicObjective,
+    ICTStrategicObjectiveVersion,
     IndicatorDirection,
     IndicatorPeriodicity,
     ITProcess,
@@ -43,6 +45,21 @@ from governance.services.topology import (
 
 def reference(kind: str, code: str) -> ReferenceValue:
     return ReferenceValue.objects.get(kind=kind, code=code)
+
+
+def legacy_objective(*, code, title, description, unit, owner, start_date, target_date, target_description):
+    objective = ICTStrategicObjective.objects.create(code=code, unit=unit)
+    ICTStrategicObjectiveVersion.objects.create(
+        objective=objective,
+        origin=ICTObjectiveDefinitionOrigin.LEGACY,
+        title=title,
+        description=description,
+        owner=owner,
+        start_date=start_date,
+        target_date=target_date,
+        target_description=target_description,
+    )
+    return objective
 
 
 def make_process(unit, owner, *, code="PRC-1", name="Gestão de incidentes", **kwargs) -> ITProcess:
@@ -281,10 +298,10 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
         ">Visão geral<",
         "<summary>Governança</summary>",
         ">Visão da governança<",
-        ">Estratégia e objetivos<",
+        ">Planejamento de TIC<",
         ">Decisões e supervisão<",
         ">Organização<",
-        ">Normativos e regulamentos<",
+        ">Documentos direcionadores<",
         "<summary>Gestão</summary>",
         ">Riscos<",
         ">Indicadores e IMR<",
@@ -533,7 +550,7 @@ def test_process_publication_exposes_only_public_fields_and_published_services(c
 def test_process_detail_shows_governance_links(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     process = make_process(unit, owner)
-    objective = GovernanceObjective.objects.create(
+    objective = legacy_objective(
         code="OBJ-1",
         title="Melhorar a operação",
         description="Objetivo relacionado.",
@@ -543,7 +560,7 @@ def test_process_detail_shows_governance_links(client, unit, user_factory):
         target_date=timezone.localdate() + timedelta(days=180),
         target_description="Operação aprimorada.",
     )
-    objective.processes.add(process)
+    objective.versions.get().processes.add(process)
     risk = GovernanceRisk.objects.create(
         code="RIS-1",
         title="Interrupção do processo",
@@ -573,7 +590,7 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
 ):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     process = make_process(unit, owner, code="PRC-PRIVATE", name="Processo reservado TIC")
-    objective = GovernanceObjective.objects.create(
+    objective = legacy_objective(
         code="OBJ-PRIVATE",
         title="Objetivo reservado ADM",
         description="Objetivo de outra unidade.",
@@ -583,7 +600,7 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
         target_date=timezone.localdate() + timedelta(days=180),
         target_description="Resultado reservado.",
     )
-    objective.processes.add(process)
+    objective.versions.get().processes.add(process)
     risk = GovernanceRisk.objects.create(
         code="RIS-PRIVATE",
         title="Risco reservado ADM",
@@ -619,9 +636,13 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
     assert "Processo reservado TIC" not in objective_content
     assert "Processo reservado TIC" not in risk_content
 
-    objective_api = client.get(f"/api/v1/governanca/objetivos/{objective.pk}/")
+    objective_api = client.get(
+        f"/api/v1/governanca/planejamento/objetivos-tic/{objective.pk}/"
+    )
+    removed_objective_api = client.get(f"/api/v1/governanca/objetivos/{objective.pk}/")
     risk_api = client.get(f"/api/v1/governanca/riscos/{risk.pk}/")
     assert objective_api.status_code == 200
+    assert removed_objective_api.status_code == 404
     assert risk_api.status_code == 200
-    assert objective_api.json()["processes"] == []
+    assert objective_api.json()["definition"]["processes"] == []
     assert risk_api.json()["processes"] == []
