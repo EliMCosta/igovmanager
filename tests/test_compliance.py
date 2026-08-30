@@ -34,10 +34,12 @@ from compliance.models import (
     EvidenceArtifact,
     ExceptionStatus,
     ExecutionMode,
+    ExternalAuditDiligence,
     ExternalAuditDiligenceStatus,
     ExternalAuditEngagement,
     ExternalAuditEngagementStatus,
     ExternalAuditReport,
+    FindingAction,
     FindingActionStatus,
     FindingResponseStatus,
     FindingStatus,
@@ -934,7 +936,9 @@ def test_baseline_defaults_rechecks_state_before_bulk_update(
 
 
 @pytest.mark.django_db
-def test_explicit_unit_adoption_and_central_result_inheritance(catalog_factory, user_factory, unit):
+def test_explicit_unit_adoption_and_central_result_inheritance(
+    client, catalog_factory, user_factory, unit
+):
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
@@ -1002,11 +1006,23 @@ def test_explicit_unit_adoption_and_central_result_inheritance(catalog_factory, 
     assert snapshot["results"][0]["assessment_id"] == str(assessment.pk)
     assert snapshot["results"][0]["inherited"] is True
     assert [item["sha256"] for item in snapshot["evidence_manifest"]] == [shared_evidence.sha256]
+    client.force_login(unit_manager)
+    response = client.get(
+        reverse("compliance:effective-control-list"),
+        {"result": ConformityResult.CONFORMS},
+    )
+    assert response.status_code == 200
+    assert response.context["total"] == 1
+    row = response.context["page"].object_list[0]
+    assert row["program_control"] == child_item
+    assert row["assessment"] == assessment
+    assert row["inherited_assessment"] is True
+    assert response.context["posture"]["coverage"] == 100
 
 
 @pytest.mark.django_db
 def test_exception_requires_another_global_manager_and_expiration_notifies(
-    catalog_factory, user_factory, unit
+    client, catalog_factory, user_factory, unit
 ):
     release, control, _ = catalog_factory()
     global_manager = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -1034,6 +1050,14 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
         decide_exception(exception, unit_manager, approve=True)
     another = user_factory(role=Role.GOVERNANCE_MANAGER)
     decide_exception(exception, another, approve=True)
+    client.force_login(unit_manager)
+    exception_response = client.get(
+        reverse("compliance:effective-control-list"),
+        {"issue": "exception"},
+    )
+    assert exception_response.status_code == 200
+    assert exception_response.context["total"] == 1
+    assert exception_response.context["page"].object_list[0]["exception"].pk == exception.pk
     schedule_compliance_work()
     assert item.assessments.count() == 0
     ControlException.objects.filter(pk=exception.pk).update(
@@ -2620,6 +2644,175 @@ def test_navigation_and_api_are_authenticated_and_menu_precedes_risks(client, us
     assert body.count('class="table-responsive dashboard-summary-table"') == 2
     api_response = client.get("/api/v1/conformidade/catalogos/")
     assert api_response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_records(
+    client,
+    catalog_factory,
+    user_factory,
+):
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    today = timezone.localdate()
+    program = ComplianceProgram.objects.create(code="TRACE", name="Programa rastreável")
+    baseline, program_control = configured_baseline(program, release, control, owner)
+    activate_baseline(baseline, owner)
+
+    cancelled_campaign = start_campaign(
+        program=program,
+        name="Campanha cancelada",
+        starts_on=today - timedelta(days=10),
+        due_date=today + timedelta(days=1),
+        actor=owner,
+        reviewer=reviewer,
+    )
+    cancelled_assessment = cancelled_campaign.assessments.get()
+    cancelled_campaign.assessments.update(due_date=today - timedelta(days=4))
+    cancel_campaign(cancelled_campaign, owner, reason="Substituída por uma campanha vigente.")
+    active_campaign = start_campaign(
+        program=program,
+        name="Campanha vigente",
+        starts_on=today,
+        due_date=today + timedelta(days=10),
+        actor=owner,
+        reviewer=reviewer,
+    )
+    assert active_campaign.assessments.count() == 1
+
+    internal_finding = ComplianceFinding.objects.create(
+        program=program,
+        assessment=cancelled_assessment,
+        title="Achado interno",
+        description="Falha identificada na avaliação.",
+        owner=owner,
+        remediation_due_date=today - timedelta(days=2),
+    )
+    FindingAction.objects.create(
+        finding=internal_finding,
+        title="Providência interna",
+        description="Corrigir o controle.",
+        owner=owner,
+        due_date=today - timedelta(days=2),
+    )
+    engagement = ExternalAuditEngagement.objects.create(
+        program=program,
+        reference="AUD-TRACE",
+        title="Auditoria rastreável",
+        audit_firm="Auditoria Externa",
+        scope="Controles do programa.",
+        starts_on=today - timedelta(days=10),
+        status=ExternalAuditEngagementStatus.REPORT_RECEIVED,
+        registered_by=reviewer,
+    )
+    report = ExternalAuditReport.objects.create(
+        engagement=engagement,
+        program=program,
+        reference="REL-TRACE",
+        title="Relatório rastreável",
+        issuer=engagement.audit_firm,
+        issued_on=today - timedelta(days=5),
+        received_on=today - timedelta(days=4),
+        response_due_date=today - timedelta(days=1),
+        file="compliance/external-audit-reports/trace.pdf",
+        original_name="trace.pdf",
+        mime_type="application/pdf",
+        size=1,
+        sha256="a" * 64,
+        registered_by=reviewer,
+    )
+    external_finding = ComplianceFinding.objects.create(
+        program=program,
+        external_report=report,
+        reference="AE-01",
+        title="Achado externo",
+        description="Falha apontada pela auditoria.",
+        owner=owner,
+        response_due_date=today - timedelta(days=1),
+        remediation_due_date=today + timedelta(days=5),
+    )
+    FindingAction.objects.create(
+        finding=external_finding,
+        title="Providência externa",
+        description="Responder ao relatório.",
+        owner=owner,
+        due_date=today + timedelta(days=2),
+    )
+    ExternalAuditDiligence.objects.create(
+        engagement=engagement,
+        reference="DIL-TRACE",
+        title="Diligência rastreável",
+        request_text="Apresentar evidências.",
+        received_on=today - timedelta(days=5),
+        response_due_date=today - timedelta(days=3),
+        owner=owner,
+    )
+
+    client.force_login(owner)
+    dashboard_response = client.get(reverse("compliance:compliance-dashboard"))
+    assert dashboard_response.status_code == 200
+    assert dashboard_response.context["overdue_count"] == 0
+    assert dashboard_response.context["open_findings"] == 2
+    assert dashboard_response.context["open_diligences"] == 1
+    assert dashboard_response.context["open_tracking_count"] == 3
+    assert dashboard_response.context["late_responses"] == 1
+    assert dashboard_response.context["late_remediations"] == 1
+    assert dashboard_response.context["late_diligences"] == 1
+    assert [item["type"] for item in dashboard_response.context["my_followups"]] == [
+        "Diligência externa",
+        "Providência interna",
+        "Providência externa",
+    ]
+    body = dashboard_response.content.decode()
+    assert "2 / 1" not in body
+    assert "3 <span class=\"metric-value-unit\">itens em aberto</span>" in body
+    for index in range(6):
+        FindingAction.objects.create(
+            finding=external_finding,
+            title=f"Providência adicional {index}",
+            description="Complementar a resposta.",
+            owner=owner,
+            due_date=today + timedelta(days=3 + index % 3),
+        )
+    limited_dashboard = client.get(reverse("compliance:compliance-dashboard"))
+    assert len(limited_dashboard.context["my_followups"]) == 8
+    assert limited_dashboard.context["my_followups"][0]["type"] == "Diligência externa"
+
+    effective_response = client.get(
+        reverse("compliance:effective-control-list"),
+        {"issue": "no-test"},
+    )
+    assert effective_response.status_code == 200
+    assert effective_response.context["total"] == 1
+    assert effective_response.context["page"].object_list[0]["program_control"] == program_control
+    invalid_response = client.get(
+        reverse("compliance:effective-control-list"),
+        {"issue": "desconhecido"},
+    )
+    assert invalid_response.context["issue"] == ""
+    assert invalid_response.context["total"] == 1
+
+    assert client.get(
+        reverse("compliance:assessment-list"), {"focus": "overdue"}
+    ).context["total"] == 0
+    for deadline in ["response-overdue", "remediation-overdue", "diligence-overdue"]:
+        response = client.get(reverse("compliance:tracking-list"), {"deadline": deadline})
+        assert response.status_code == 200
+        assert response.context["total"] == 1
+    default_tracking = client.get(reverse("compliance:tracking-list"))
+    assert default_tracking.context["total"] == 3
+
+    task_response = client.get(
+        reverse("management:task-list"),
+        {"domain": "conformidade", "kind": "followup"},
+    )
+    assert task_response.status_code == 200
+    assert {item["type_label"] for item in task_response.context["page"].object_list} == {
+        "Diligência externa",
+        "Providência interna",
+        "Providência externa",
+    }
 
 
 @pytest.mark.django_db

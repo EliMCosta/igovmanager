@@ -13,6 +13,7 @@
     {% if can_import_scf %}<a class="btn btn-primary" href="{% url 'management:scf-import-upload' %}">Importar catálogo SCF</a>{% endif %}
   </div>
 </div>
+{% include "management/_list_filters.html" %}
 <div class="panel table-responsive">
   <table class="table">
     <thead><tr><th>Tipo</th><th>Arquivo</th><th>Situação</th><th>Conteúdo</th><th>Enviado por</th><th>Data</th></tr></thead>

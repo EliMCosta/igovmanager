@@ -14,6 +14,7 @@
     <a href="{% url 'compliance:program-create' %}">Crie o primeiro programa para continuar.</a>
   {% endif %}
 </div>
+{% include "management/_list_filters.html" %}
 <div class="panel table-responsive">
   <table class="table">
     <thead><tr><th>Campanha</th><th>Programa</th><th>Baseline</th><th>Prazo</th><th>Avaliações</th><th>Situação</th></tr></thead>

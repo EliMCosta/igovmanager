@@ -381,6 +381,173 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
     assert indicator_segments[MeasurementResult.MISSED] == 1
     assert indicator_segments[MeasurementResult.MET] == 0
 
+    high_risks = client.get(_kpi(response, "Riscos altos ou críticos")["value_url"])
+    assert high_risks.status_code == 200
+    assert high_risks.context["filter_total"] == 1
+    critical_cell = next(
+        cell
+        for row in response.context["charts"]["risk_matrix"]["rows"]
+        for cell in row["cells"]
+        if cell["probability"] == 5 and cell["impact"] == 5
+    )
+    assert client.get(critical_cell["url"]).context["filter_total"] == critical_cell["count"] == 1
+
+    missed_segment = next(
+        item
+        for item in response.context["charts"]["indicators"]["segments"]
+        if item["key"] == MeasurementResult.MISSED
+    )
+    missed_list = client.get(missed_segment["url"])
+    assert missed_list.context["filter_total"] == missed_segment["count"] == 1
+    assert missed_list.context["page"].object_list[0].dashboard_actual == Decimal("98.0")
+    met_segment = next(
+        item
+        for item in response.context["charts"]["indicators"]["segments"]
+        if item["key"] == MeasurementResult.MET
+    )
+    assert client.get(met_segment["url"]).context["filter_total"] == met_segment["count"] == 0
+
+    expired_segment = next(
+        item
+        for item in response.context["charts"]["renewals"]["segments"]
+        if item["key"] == "EXPIRED"
+    )
+    expired_contracts = client.get(expired_segment["url"])
+    assert expired_contracts.context["filter_total"] == expired_segment["count"] == 1
+    assert expired_contracts.context["filter_summary"] == Decimal("100.00")
+
+
+@pytest.mark.django_db
+def test_risk_list_keeps_controls_visible_and_combines_all_selected_filters(
+    client,
+    unit,
+    user_factory,
+):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    category = _reference(ReferenceValueKind.RISK_CATEGORY, "CONTINUITY")
+    today = timezone.localdate()
+
+    def create_risk(code, title, *, status, probability, impact):
+        return GovernanceRisk.objects.create(
+            code=code,
+            title=title,
+            description="Risco usado para validar filtros combinados.",
+            category=category,
+            unit=unit,
+            owner=owner,
+            probability=5,
+            impact=5,
+            residual_probability=probability,
+            residual_impact=impact,
+            response=RiskResponse.MITIGATE,
+            treatment_plan="Tratar",
+            next_review=today + timedelta(days=30),
+            status=status,
+        )
+
+    expected = create_risk(
+        "R-FILTER-1",
+        "Interrupção do portal",
+        status=RiskStatus.OPEN,
+        probability=4,
+        impact=3,
+    )
+    create_risk(
+        "R-FILTER-2",
+        "Interrupção do portal com baixa exposição",
+        status=RiskStatus.OPEN,
+        probability=5,
+        impact=2,
+    )
+    create_risk(
+        "R-FILTER-3",
+        "Interrupção do portal encerrada",
+        status=RiskStatus.CLOSED,
+        probability=4,
+        impact=3,
+    )
+    create_risk(
+        "R-FILTER-4",
+        "Falha de outro canal",
+        status=RiskStatus.OPEN,
+        probability=4,
+        impact=4,
+    )
+    client.force_login(owner)
+
+    response = client.get(
+        reverse("management:risk-list"),
+        {
+            "q": "portal",
+            "focus": "high",
+            "status": RiskStatus.OPEN,
+            "probability": "4",
+            "impact": "3",
+        },
+    )
+
+    assert response.status_code == 200
+    assert list(response.context["page"].object_list) == [expected]
+    assert response.context["filter_total"] == 1
+    assert response.context["active_filter"] == (
+        "busca: “portal” · riscos abertos altos ou críticos · Aberto · "
+        "probabilidade residual 4 · impacto residual 3"
+    )
+    body = response.content.decode()
+    assert 'aria-label="Filtrar lista"' in body
+    assert '<option value="high" selected>Abertos altos ou críticos</option>' in body
+    assert 'name="probability"' in body
+    assert 'name="impact"' in body
+
+    cleared = client.get(response.context["clear_filter_url"])
+    cleared_body = cleared.content.decode()
+    assert cleared.status_code == 200
+    assert len(cleared.context["filter_controls"]) == 5
+    assert 'aria-label="Filtrar lista"' in cleared_body
+    assert "Filtro aplicado:" not in cleared_body
+    assert 'href="{}">Limpar filtro</a>'.format(reverse("management:risk-list")) in cleared_body
+
+
+@pytest.mark.django_db
+def test_contract_list_combines_renewal_state_with_expiration_horizon(
+    client,
+    unit,
+    user_factory,
+):
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Fornecedor dos filtros")
+    today = timezone.localdate()
+
+    def create_contract(number, end_date):
+        contract = Contract.objects.create(
+            number=number,
+            year=today.year,
+            object=f"Contrato {number}",
+            supplier=supplier,
+            unit=unit,
+        )
+        Contract.objects.filter(pk=contract.pk).update(
+            current_end_date=end_date,
+            current_value=Decimal("100.00"),
+        )
+        return contract
+
+    expected = create_contract("FILTER-START", today + timedelta(days=150))
+    create_contract("FILTER-URGENT", today + timedelta(days=100))
+    create_contract("FILTER-LATER", today + timedelta(days=220))
+    client.force_login(viewer)
+
+    response = client.get(
+        reverse("management:contract-list"),
+        {"state": "START", "horizon": "180"},
+    )
+
+    assert response.status_code == 200
+    assert list(response.context["page"].object_list) == [expected]
+    assert response.context["filter_total"] == 1
+    assert "Iniciar renovação" in response.context["active_filter"]
+    assert "vigência nos próximos 180 dias" in response.context["active_filter"]
+
 
 @pytest.mark.django_db
 def test_dashboard_compliance_posture_uses_effective_current_controls(client, unit, user_factory):

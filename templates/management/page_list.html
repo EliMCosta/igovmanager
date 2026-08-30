@@ -5,6 +5,7 @@
   <div><h1>Páginas institucionais</h1><p>Conteúdo público submetido ao mesmo fluxo de revisão.</p></div>
   {% if 'publication.pages.manage' in global_capabilities %}<a class="btn btn-primary" href="{% url 'management:page-create' %}">Nova página</a>{% endif %}
 </div>
+{% include "management/_list_filters.html" %}
 <div class="panel table-responsive operational-table"><table class="table"><thead><tr><th>Título</th><th>Slug</th><th>Ordem</th><th>Ativa</th><th></th></tr></thead><tbody>
 {% for page in pages %}<tr><td data-label="Título">{% if 'publication.pages.manage' in global_capabilities %}<a href="{% url 'management:page-edit' page.pk %}">{{ page.title }}</a>{% else %}{{ page.title }}{% endif %}</td><td data-label="Slug">{{ page.slug }}</td><td data-label="Ordem">{{ page.navigation_order }}</td><td data-label="Ativa">{{ page.active|yesno:"Sim,Não" }}</td><td data-label="Ação">{% if 'publication.content.prepare' in global_capabilities %}<form method="post" action="{% url 'management:publication-prepare' 'PAGE' page.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Preparar publicação</button></form>{% endif %}</td></tr>{% empty %}<tr><td colspan="5">Nenhuma página institucional.</td></tr>{% endfor %}
 </tbody></table></div>

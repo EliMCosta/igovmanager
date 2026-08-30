@@ -7,6 +7,7 @@
   {% include "compliance/_creation_menu.html" with label="Nova auditoria externa" prompt="Escolha o programa auditado." options=creation_options only %}
 </div>
 <div class="workflow-hint" role="note"><strong>Próximos passos:</strong> abra a auditoria criada para registrar diligências e, posteriormente, os relatórios recebidos.</div>
+{% include "management/_list_filters.html" %}
 <div class="panel table-responsive">
   <table class="table">
     <thead><tr><th>Referência</th><th>Empresa</th><th>Programa</th><th>Início</th><th>Diligências</th><th>Relatórios</th><th>Situação</th></tr></thead>

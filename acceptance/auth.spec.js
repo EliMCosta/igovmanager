@@ -107,10 +107,10 @@ test("papéis TIC e ADM limitam as ações mutáveis ao escopo atribuído", asyn
 }) => {
   await login(page, "katia.tic");
   await page.goto("/gestao/servicos/novo/");
-  const unitOptions = page.getByLabel("Unidade").locator("option");
+  const unitOptions = page.getByLabel("Unidade", { exact: true }).locator("option");
   await expect(unitOptions).toHaveCount(2);
   await expect(unitOptions.nth(1)).toContainText("TIC");
-  await expect(page.getByLabel("Unidade")).not.toContainText("ADM");
+  await expect(page.getByLabel("Unidade", { exact: true })).not.toContainText("ADM");
   await page.context().clearCookies();
 
   await login(page, "fabio.fiscal");

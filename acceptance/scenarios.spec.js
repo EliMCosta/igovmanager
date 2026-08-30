@@ -94,7 +94,7 @@ test("arquiteto cria e edita serviço no escopo TIC", async ({ page }) => {
     .getByLabel("Descrição")
     .fill("Criado pelo fluxo real do Playwright.");
   await page
-    .getByLabel("Unidade")
+    .getByLabel("Unidade", { exact: true })
     .selectOption({ label: "TIC — Tecnologia da Informação e Comunicação" });
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();

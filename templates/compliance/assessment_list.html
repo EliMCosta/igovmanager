@@ -9,10 +9,7 @@
   <strong>As avaliações não são criadas individualmente.</strong>
   Elas são geradas por uma campanha, uma para cada controle selecionado. O executor abre a avaliação abaixo para preenchê-la.
 </div>
-<form class="mb-3" method="get">
-  <label class="visually-hidden" for="assessment-state">Filtrar por situação</label>
-  <select class="form-select" id="assessment-state" name="state" data-auto-submit><option value="">Todas as situações</option>{% for value,label in states %}<option value="{{ value }}"{% if state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-</form>
+{% include "management/_list_filters.html" %}
 <div class="panel table-responsive"><table class="table"><thead><tr><th>Controle</th><th>Campanha</th><th>Executor</th><th>Prazo</th><th>Resultado</th><th>Situação</th></tr></thead><tbody>{% for item in assessments %}<tr><td><a href="{% url 'compliance:assessment-detail' item.pk %}">{{ item.program_control.control.code }}</a></td><td>{{ item.campaign.name }}</td><td>{{ item.executor }}</td><td>{{ item.due_date|date:"d/m/Y" }}</td><td>{{ item.get_result_display|default:"—" }}</td><td>{{ item.get_state_display }}</td></tr>{% empty %}<tr><td colspan="6">Nenhuma avaliação visível.</td></tr>{% endfor %}</tbody></table></div>
 {% include "management/_pagination.html" %}
 {% endblock %}

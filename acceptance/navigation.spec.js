@@ -27,6 +27,14 @@ test("conformidade conecta todas as listas do trabalho de primeira e segunda lin
   await login(page, "carla.conformidade");
   const destinations = [
     ["/gestao/conformidade/", "Conformidade"],
+    [
+      "/gestao/conformidade/controles-efetivos/",
+      "Controles efetivos",
+    ],
+    [
+      "/gestao/conformidade/acompanhamento/",
+      "Achados e diligências em aberto",
+    ],
     ["/gestao/conformidade/programas/", "Programas de conformidade"],
     ["/gestao/conformidade/campanhas/", "Campanhas"],
     ["/gestao/conformidade/avaliacoes/", "Avaliações de controles"],
@@ -107,7 +115,7 @@ test("fiscal e editor entram diretamente nas novas listas consolidadas", async (
   expect(response.status()).toBe(200);
   await expect(page.getByLabel("Minha atuação")).toBeChecked();
   await expect(page.getByLabel("Estado")).toBeVisible();
-  await expect(page.getByLabel("Unidade")).toBeVisible();
+  await expect(page.getByLabel("Unidade", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Contrato", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Mês de referência")).toBeVisible();
   await expect(
@@ -122,7 +130,7 @@ test("fiscal e editor entram diretamente nas novas listas consolidadas", async (
   response = await page.goto("/gestao/publicacoes/preparar/");
   expect(response.status()).toBe(200);
   await expect(page.getByLabel("Tipo").locator("option")).toHaveCount(9);
-  await expect(page.getByLabel("Unidade")).toBeVisible();
+  await expect(page.getByLabel("Unidade", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Preparar$/ }).first()).toBeVisible();
   await expect(
     page.locator(".module-navigation-desktop").getByRole("link", {
@@ -222,4 +230,55 @@ test("navegação local e fases permanecem acessíveis em 390, 768 e 1440 px", a
       await expect(page.getByLabel("Fase do planejamento")).toBeHidden();
     }
   }
+});
+
+test("drill-downs dos painéis são focáveis e responsivos", async ({ page }) => {
+  await login(page, "admin.local");
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/gestao/conformidade/");
+    await expectNoDocumentOverflow(page);
+    await expect(
+      page.getByRole("heading", { name: "Conformidade", exact: true }),
+    ).toBeVisible();
+    const metricLinks = page.locator(".metric-card a");
+    expect(await metricLinks.count()).toBeGreaterThan(8);
+    const metricValue = page.locator(".metric-value-link").first();
+    const metricDetail = page.locator(".metric-card small a").first();
+    await expect(metricValue).toHaveCSS("color", "rgb(23, 37, 35)");
+    await expect(metricValue).toHaveCSS("text-decoration-line", "none");
+    await expect(metricDetail).toHaveCSS("text-decoration-line", "none");
+    await metricValue.hover();
+    await expect(metricValue).toHaveCSS("text-decoration-line", "underline");
+    await metricLinks.first().focus();
+    await expect(metricLinks.first()).toBeFocused();
+
+    await page.goto(
+      "/gestao/conformidade/controles-efetivos/?issue=no-test",
+    );
+    await expectNoDocumentOverflow(page);
+    await expect(
+      page.getByRole("heading", { name: "Controles efetivos", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("Filtro aplicado:", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Limpar filtro" }).first().focus();
+    await expect(
+      page.getByRole("link", { name: "Limpar filtro" }).first(),
+    ).toBeFocused();
+
+    await page.goto("/gestao/conformidade/acompanhamento/");
+    await expectNoDocumentOverflow(page);
+    await expect(page.getByLabel("Tipo")).toBeVisible();
+    await expect(page.getByLabel("Prazo")).toBeVisible();
+  }
+
+  const inventory = await page.goto(
+    "/gestao/topologia/inventario/?type=relations",
+  );
+  expect(inventory.status()).toBe(200);
+  await expect(
+    page.getByRole("heading", { name: "Inventário de topologia", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Tipo")).toHaveValue("relations");
 });

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import csv
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from functools import wraps
 from uuid import UUID
 
@@ -12,7 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import CharField, Count, F, Max, Prefetch, Q, Value
+from django.db.models import CharField, Count, F, Max, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.forms import modelform_factory
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -24,6 +24,7 @@ from django.views.decorators.http import require_POST
 
 from compliance.models import CatalogImportStatus, SCFCatalogImport, SCFCatalogRelease
 from compliance.permissions import can_import_catalog
+from core.list_filters import choice_filter, date_filter, list_filter_context, search_filter
 from core.models import (
     AccessRole,
     AssignmentSource,
@@ -32,6 +33,7 @@ from core.models import (
     CapabilityCode,
     JobStatus,
     Notification,
+    NotificationSeverity,
     OrganizationUnit,
     Role,
     RoleAssignment,
@@ -145,6 +147,8 @@ from governance.models import (
     InstitutionalObjectiveVersion,
     InstitutionalPage,
     ITProcess,
+    Lifecycle,
+    MeasurementResult,
     MeasurementState,
     NodeKind,
     ObjectiveStatus,
@@ -187,16 +191,24 @@ from governance.models import (
     PublicationResource,
     PublicationState,
     ReferenceValue,
+    ReferenceValueKind,
+    RenewalState,
     RiskStatus,
     Service,
     Supplier,
     SupplierEvaluation,
+    SupplierStatus,
     TopologyEdge,
     TopologyNode,
     TopologyReachability,
 )
 from governance.services.contracts import scoped_suppliers
-from governance.services.dashboard import build_management_dashboard, build_personal_tasks, rasci_gap_count
+from governance.services.dashboard import (
+    _with_contract_renewal_state,
+    _with_indicator_result,
+    build_management_dashboard,
+    build_personal_tasks,
+)
 from governance.services.guiding_documents import (
     approve_revision,
     clone_institutional_objectives,
@@ -207,7 +219,7 @@ from governance.services.guiding_documents import (
     submit_revision,
 )
 from governance.services.imports import create_import_upload
-from governance.services.objectives import objective_catalog, objective_for_user
+from governance.services.objectives import objective_catalog, objective_dashboard_summary, objective_for_user
 from governance.services.oversight import (
     approve_continuity_plan,
     approve_contract_review,
@@ -479,6 +491,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         str(selected.pk) if selected else "",
         request.GET.get("domain", ""),
         request.GET.get("group", ""),
+        request.GET.get("kind", ""),
     )
     page = _page(request, context.pop("tasks"))
     context["page"] = page
@@ -495,10 +508,55 @@ def task_list(request: HttpRequest) -> HttpResponse:
 @login_required
 def notification_list(request: HttpRequest) -> HttpResponse:
     notifications = Notification.objects.filter(recipient=request.user)
+    query = request.GET.get("q", "").strip()
+    read_state = request.GET.get("read", "").strip()
+    severity = request.GET.get("severity", "").strip()
+    if read_state not in {"", "unread", "read"}:
+        read_state = ""
+    if severity not in {"", *NotificationSeverity.values}:
+        severity = ""
+    if query:
+        notifications = notifications.filter(
+            Q(title__icontains=query) | Q(message__icontains=query)
+        )
+    if read_state == "unread":
+        notifications = notifications.filter(read_at__isnull=True)
+    elif read_state == "read":
+        notifications = notifications.filter(read_at__isnull=False)
+    if severity:
+        notifications = notifications.filter(severity=severity)
+    page = _page(request, notifications)
+    filters = list_filter_context(
+        clear_url=reverse("management:notification-list"),
+        total=page.paginator.count,
+        filter_id="notification-filters",
+        controls=[
+            search_filter("q", "Pesquisar", query, placeholder="Título ou mensagem"),
+            choice_filter(
+                "read",
+                "Leitura",
+                read_state,
+                [("unread", "Não lidas"), ("read", "Lidas")],
+                empty_label="Todas",
+            ),
+            choice_filter(
+                "severity",
+                "Severidade",
+                severity,
+                NotificationSeverity.choices,
+                empty_label="Todas as severidades",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            {"unread": "não lidas", "read": "lidas"}.get(read_state),
+            dict(NotificationSeverity.choices).get(severity),
+        ],
+    )
     return render(
         request,
         "management/notification_list.html",
-        {"page": _page(request, notifications)},
+        {"page": page, "query": query, "read_state": read_state, "severity": severity, **filters},
     )
 
 
@@ -720,9 +778,66 @@ def job_retry(request: HttpRequest, pk) -> HttpResponse:
 def service_list(request: HttpRequest) -> HttpResponse:
     queryset = scope_queryset(Service.objects.select_related("unit", "owner"), request.user)
     query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    lifecycle = request.GET.get("lifecycle", "").strip()
+    if focus not in {"", "active", "high", "critical"}:
+        focus = ""
+    if lifecycle not in {"", *Lifecycle.values}:
+        lifecycle = ""
     if query:
         queryset = queryset.filter(Q(name__icontains=query) | Q(description__icontains=query))
-    return render(request, "management/service_list.html", {"page": _page(request, queryset), "query": query})
+    if lifecycle:
+        queryset = queryset.filter(lifecycle=lifecycle)
+    if focus == "active":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE)
+    elif focus == "high":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality__in=["HIGH", "CRITICAL"])
+    elif focus == "critical":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
+    page = _page(request, queryset)
+    labels = {"active": "serviços ativos", "high": "serviços altos ou críticos", "critical": "serviços críticos"}
+    filters = list_filter_context(
+        clear_url=reverse("management:service-list"),
+        total=page.paginator.count,
+        filter_id="service-filters",
+        controls=[
+            search_filter("q", "Pesquisar", query, placeholder="Nome ou descrição"),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("active", "Ativos"),
+                    ("high", "Ativos altos ou críticos"),
+                    ("critical", "Ativos críticos"),
+                ],
+                empty_label="Catálogo completo",
+            ),
+            choice_filter(
+                "lifecycle",
+                "Ciclo de vida",
+                lifecycle,
+                Lifecycle.choices,
+                empty_label="Todos os ciclos",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            labels.get(focus),
+            dict(Lifecycle.choices).get(lifecycle),
+        ],
+    )
+    return render(
+        request,
+        "management/service_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "lifecycle": lifecycle,
+            **filters,
+        },
+    )
 
 
 @roles_required(CapabilityCode.SERVICES_MANAGE)
@@ -800,6 +915,12 @@ def process_list(request: HttpRequest) -> HttpResponse:
         request.user,
     )
     query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    lifecycle = request.GET.get("lifecycle", "").strip()
+    if focus not in {"", "active", "high", "critical", "overdue"}:
+        focus = ""
+    if lifecycle not in {"", *Lifecycle.values}:
+        lifecycle = ""
     if query:
         queryset = queryset.filter(
             Q(code__icontains=query)
@@ -807,10 +928,72 @@ def process_list(request: HttpRequest) -> HttpResponse:
             | Q(description__icontains=query)
             | Q(purpose__icontains=query)
         )
+    if lifecycle:
+        queryset = queryset.filter(lifecycle=lifecycle)
+    if focus == "active":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE)
+    elif focus == "high":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality__in=["HIGH", "CRITICAL"])
+    elif focus == "critical":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
+    elif focus == "overdue":
+        queryset = queryset.exclude(lifecycle=Lifecycle.RETIRED).filter(
+            next_review__lt=timezone.localdate()
+        )
+    page = _page(request, queryset)
+    labels = {
+        "active": "processos ativos",
+        "high": "processos altos ou críticos",
+        "critical": "processos críticos",
+        "overdue": "processos com revisão vencida",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:process-list"),
+        total=page.paginator.count,
+        filter_id="process-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, nome, descrição ou finalidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("active", "Ativos"),
+                    ("high", "Ativos altos ou críticos"),
+                    ("critical", "Ativos críticos"),
+                    ("overdue", "Revisão vencida"),
+                ],
+                empty_label="Catálogo completo",
+            ),
+            choice_filter(
+                "lifecycle",
+                "Ciclo de vida",
+                lifecycle,
+                Lifecycle.choices,
+                empty_label="Todos os ciclos",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            labels.get(focus),
+            dict(Lifecycle.choices).get(lifecycle),
+        ],
+    )
     return render(
         request,
         "management/process_list.html",
-        {"page": _page(request, queryset), "query": query},
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "lifecycle": lifecycle,
+            **filters,
+        },
     )
 
 
@@ -896,11 +1079,44 @@ def page_list(request: HttpRequest) -> HttpResponse:
         or has_role(request.user, Role.AUDITOR, unit_id="")
     ):
         raise PermissionDenied
-    page = _page(request, InstitutionalPage.objects.all())
+    queryset = InstitutionalPage.objects.all()
+    query = request.GET.get("q", "").strip()
+    active = request.GET.get("active", "").strip()
+    if active not in {"", "yes", "no"}:
+        active = ""
+    if query:
+        queryset = queryset.filter(
+            Q(title__icontains=query)
+            | Q(slug__icontains=query)
+            | Q(summary__icontains=query)
+            | Q(body__icontains=query)
+        )
+    if active:
+        queryset = queryset.filter(active=active == "yes")
+    page = _page(request, queryset)
+    filters = list_filter_context(
+        clear_url=reverse("management:page-list"),
+        total=page.paginator.count,
+        filter_id="page-filters",
+        controls=[
+            search_filter("q", "Pesquisar", query, placeholder="Título, slug ou conteúdo"),
+            choice_filter(
+                "active",
+                "Situação",
+                active,
+                [("yes", "Ativas"), ("no", "Inativas")],
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            {"yes": "páginas ativas", "no": "páginas inativas"}.get(active),
+        ],
+    )
     return render(
         request,
         "management/page_list.html",
-        {"pages": page, "page": page},
+        {"pages": page, "page": page, "query": query, "active": active, **filters},
     )
 
 
@@ -929,12 +1145,67 @@ def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
 def supplier_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_suppliers(request.user)
     query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    if focus not in {"", "visible", "blocked"}:
+        focus = ""
+    if status not in {"", *SupplierStatus.values}:
+        status = ""
     if query:
         queryset = queryset.filter(
             Q(legal_name__icontains=query) | Q(trade_name__icontains=query) | Q(cnpj__icontains=query)
         )
+    if status:
+        queryset = queryset.filter(status=status)
+    if focus == "blocked":
+        queryset = queryset.filter(status=SupplierStatus.BLOCKED)
+    page = _page(request, queryset)
+    focus_labels = {
+        "visible": "todos os fornecedores visíveis",
+        "blocked": "fornecedores impedidos",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:supplier-list"),
+        total=page.paginator.count,
+        filter_id="supplier-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Razão social, nome fantasia ou CNPJ",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [("visible", "Visíveis no meu escopo"), ("blocked", "Impedidos")],
+                empty_label="Todos no meu escopo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                SupplierStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            focus_labels.get(focus),
+            dict(SupplierStatus.choices).get(status),
+        ],
+    )
     return render(
-        request, "management/supplier_list.html", {"page": _page(request, queryset), "query": query}
+        request,
+        "management/supplier_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            **filters,
+        },
     )
 
 
@@ -989,31 +1260,113 @@ def supplier_edit(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def contract_list(request: HttpRequest) -> HttpResponse:
-    queryset = scope_queryset(
+    queryset = _with_contract_renewal_state(
+        scope_queryset(
         Contract.objects.select_related("supplier", "unit").prefetch_related("assignments"), request.user
+        ),
+        today=timezone.localdate(),
+        settings=GovernanceSettings.load(),
     )
     query = request.GET.get("q", "").strip()
     state = request.GET.get("state", "").strip()
     horizon = request.GET.get("horizon", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    if state not in {"", *RenewalState.values}:
+        state = ""
+    if horizon not in {"", "90", "180", "365"}:
+        horizon = ""
+    if focus not in {"", "active", "action-required"}:
+        focus = ""
     if query:
         queryset = queryset.filter(
             Q(number__icontains=query) | Q(object__icontains=query) | Q(supplier__legal_name__icontains=query)
         )
+    if focus in {"active", "action-required"}:
+        queryset = queryset.filter(active=True)
+    if focus == "action-required":
+        queryset = queryset.filter(
+            _dashboard_renewal_state__in=[
+                RenewalState.START,
+                RenewalState.URGENT,
+                RenewalState.EXPIRED,
+                RenewalState.NO_DATE,
+            ]
+        )
     if state:
-        queryset = [item for item in queryset if item.renewal_state == state]
-    elif horizon in {"90", "180", "365"}:
+        queryset = queryset.filter(_dashboard_renewal_state=state)
+    if horizon:
         queryset = queryset.filter(
             current_end_date__gte=timezone.localdate(),
             current_end_date__lte=timezone.localdate() + timedelta(days=int(horizon)),
         )
+    summary_value = queryset.aggregate(value=Sum("current_value"))["value"]
+    page = _page(request, queryset)
+    focus_labels = {
+        "active": "contratos ativos",
+        "action-required": "contratos ativos que exigem ação de renovação",
+    }
+    horizon_labels = {
+        "90": "vigência nos próximos 90 dias",
+        "180": "vigência nos próximos 180 dias",
+        "365": "vigência nos próximos 365 dias",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:contract-list"),
+        total=page.paginator.count,
+        filter_id="contract-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Número, objeto ou fornecedor",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("active", "Ativos"),
+                    ("action-required", "Ativos que exigem ação"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "state",
+                "Situação da renovação",
+                state,
+                RenewalState.choices,
+                empty_label="Todas as situações",
+            ),
+            choice_filter(
+                "horizon",
+                "Horizonte da vigência",
+                horizon,
+                [("90", "Próximos 90 dias"), ("180", "Próximos 180 dias"), ("365", "Próximos 365 dias")],
+                empty_label="Todas as vigências",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            focus_labels.get(focus),
+            dict(RenewalState.choices).get(state),
+            horizon_labels.get(horizon),
+        ],
+    )
     return render(
         request,
         "management/contract_list.html",
         {
-            "page": _page(request, queryset),
+            "page": page,
             "query": query,
             "state": state,
             "horizon": horizon,
+            "focus": focus,
+            "filter_summary": summary_value,
+            "filter_summary_label": "Valor vigente do conjunto",
+            "filter_summary_format": "currency",
+            "has_filter_summary": bool(query or focus or state or horizon),
+            **filters,
         },
     )
 
@@ -1525,6 +1878,7 @@ def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
 @login_required
 def governance_dashboard(request: HttpRequest) -> HttpResponse:
     from compliance.permissions import scoped_programs
+    from compliance.services.dashboard import compliance_posture
 
     objectives = objective_catalog(request.user)
     decisions = list(_scoped(GovernanceDecision.objects.select_related("unit", "owner"), request))
@@ -1586,7 +1940,8 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
         )
         for cycle in planning_cycles
     )
-    rasci_gaps = rasci_gap_count(scoped_programs(request.user))
+    posture = compliance_posture(scoped_programs(request.user))
+    objective_summary = objective_dashboard_summary(request.user, today=timezone.localdate())
     missed_indicators = 0
     for indicator in indicators:
         approved = [item for item in indicator.measurements.all() if item.state == MeasurementState.APPROVED]
@@ -1595,10 +1950,8 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
             missed_indicators += 1
     context = {
         "summary": {
-            "objectives": len(objectives),
-            "objectives_attention": sum(
-                item.status == ObjectiveStatus.AT_RISK or item.is_overdue for item in objectives
-            ),
+            "objectives": sum(objective_summary["counts"].values()),
+            "objectives_attention": objective_summary["attention"],
             "decisions_open": sum(
                 item.status not in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}
                 for item in decisions
@@ -1614,7 +1967,7 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
                 )
                 for item in guiding_documents
             ),
-            "rasci_gaps": rasci_gaps,
+            "rasci_gaps": posture["rasci_gap_count"],
             "risks": sum(item.status != RiskStatus.CLOSED for item in risks),
             "high_risks": sum(
                 item.status != RiskStatus.CLOSED and item.residual_score >= 12 for item in risks
@@ -1630,6 +1983,13 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
             "planning_cycles": len(planning_cycles),
             "planning_approved": sum(bool(plan.current_revision_id) for plan in planning_plans),
             "planning_attention": planning_attention,
+            "compliance_coverage": posture["coverage"],
+            "compliance_evaluated": posture["evaluated_count"],
+            "compliance_total": posture["control_count"],
+            "compliance_attention": sum(
+                row["results"].get("PARCIAL", 0) + row["results"].get("NAO_CONFORME", 0)
+                for row in posture["classification_rows"]
+            ),
         },
         "objectives": objectives[:8],
         "decisions": decisions[:8],
@@ -1638,6 +1998,28 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
         "changes": changes[:8],
         "plans": plans[:8],
         "guiding_documents": guiding_documents[:8],
+        "urls": {
+            "objectives_attention": f"{reverse('management:objective-list')}?focus=attention",
+            "objectives_current": f"{reverse('management:objective-list')}?focus=current",
+            "decisions_open": f"{reverse('management:decision-list')}?focus=open",
+            "decisions_overdue": f"{reverse('management:decision-list')}?focus=overdue",
+            "guiding_documents_attention": (
+                f"{reverse('management:guiding-document-list')}?focus=attention"
+            ),
+            "rasci_gaps": f"{reverse('compliance:effective-control-list')}?issue=rasci-gap",
+            "planning_approved": f"{reverse('management:planning-list')}?focus=approved-plans",
+            "planning_attention": f"{reverse('management:planning-list')}?focus=attention-cycles",
+            "planning_cycles": reverse("management:planning-list"),
+            "risks_open": f"{reverse('management:risk-list')}?focus=open",
+            "risks_high": f"{reverse('management:risk-list')}?focus=high",
+            "compliance_coverage": (
+                f"{reverse('compliance:effective-control-list')}?evaluation=evaluated"
+            ),
+            "compliance_total": reverse("compliance:effective-control-list"),
+            "compliance_attention": (
+                f"{reverse('compliance:effective-control-list')}?result=attention"
+            ),
+        },
     }
     return render(request, "management/governance_dashboard.html", context)
 
@@ -1759,10 +2141,96 @@ def governance_body_edit(request: HttpRequest, pk=None) -> HttpResponse:
 
 @login_required
 def objective_list(request: HttpRequest) -> HttpResponse:
+    items = objective_catalog(request.user)
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    if focus not in {"", "current", "open", "attention"}:
+        focus = ""
+    if status not in {"", *ObjectiveStatus.values}:
+        status = ""
+    if query:
+        normalized_query = query.casefold()
+        items = [
+            item
+            for item in items
+            if normalized_query
+            in " ".join(
+                [
+                    item.code,
+                    item.display_definition.title if item.display_definition else "",
+                    item.unit.code if item.unit_id else "Institucional",
+                ]
+            ).casefold()
+        ]
+    if focus in {"current", "open", "attention"}:
+        items = [item for item in items if item.definition_state in {"CURRENT", "UNPLANNED"}]
+    if focus in {"open", "attention"}:
+        items = [
+            item
+            for item in items
+            if item.status not in {ObjectiveStatus.ACHIEVED, ObjectiveStatus.CANCELLED}
+        ]
+    if focus == "attention":
+        items = [
+            item
+            for item in items
+            if item.status == ObjectiveStatus.AT_RISK or item.is_overdue
+        ]
+    if status:
+        items = [item for item in items if item.status == status]
+    page = _page(request, items)
+    labels = {
+        "current": "objetivos com definição vigente",
+        "open": "objetivos abertos com definição vigente",
+        "attention": "objetivos em atenção com definição vigente",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:objective-list"),
+        total=page.paginator.count,
+        filter_id="objective-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, objetivo ou unidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("current", "Definição vigente"),
+                    ("open", "Abertos com definição vigente"),
+                    ("attention", "Em atenção com definição vigente"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                ObjectiveStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            labels.get(focus),
+            dict(ObjectiveStatus.choices).get(status),
+        ],
+    )
     return render(
         request,
         "management/objective_list.html",
-        {"page": _page(request, objective_catalog(request.user))},
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            **filters,
+        },
     )
 
 
@@ -1818,7 +2286,74 @@ def decision_list(request: HttpRequest) -> HttpResponse:
         GovernanceDecision.objects.select_related("unit", "owner", "decision_body", "objective"),
         request,
     )
-    return render(request, "management/decision_list.html", {"page": _page(request, queryset)})
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    if focus not in {"", "open", "overdue"}:
+        focus = ""
+    if status not in {"", *DecisionStatus.values}:
+        status = ""
+    if query:
+        queryset = queryset.filter(
+            Q(reference__icontains=query)
+            | Q(title__icontains=query)
+            | Q(decision__icontains=query)
+            | Q(decision_body__name__icontains=query)
+            | Q(owner__first_name__icontains=query)
+            | Q(owner__last_name__icontains=query)
+            | Q(owner__username__icontains=query)
+        )
+    if status:
+        queryset = queryset.filter(status=status)
+    if focus in {"open", "overdue"}:
+        queryset = queryset.exclude(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
+        if focus == "overdue":
+            queryset = queryset.filter(due_date__lt=timezone.localdate())
+    page = _page(request, queryset)
+    labels = {"open": "decisões abertas", "overdue": "decisões abertas vencidas"}
+    filters = list_filter_context(
+        clear_url=reverse("management:decision-list"),
+        total=page.paginator.count,
+        filter_id="decision-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Referência, decisão, instância ou responsável",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [("open", "Abertas"), ("overdue", "Abertas vencidas")],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                DecisionStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            labels.get(focus),
+            dict(DecisionStatus.choices).get(status),
+        ],
+    )
+    return render(
+        request,
+        "management/decision_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            **filters,
+        },
+    )
 
 
 @login_required
@@ -1869,8 +2404,16 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
         request.user,
     )
     query = request.GET.get("q", "").strip()
-    kind = request.GET.get("kind", "")
-    status_filter = request.GET.get("status", "")
+    kind = request.GET.get("kind", "").strip()
+    status_filter = request.GET.get("status", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    allowed_kinds = {value for value, _ in GuidingDocument._meta.get_field("kind").choices}
+    if kind not in {"", *allowed_kinds}:
+        kind = ""
+    if status_filter not in {"", *GuidingDocumentRevisionState.values}:
+        status_filter = ""
+    if focus not in {"", "attention"}:
+        focus = ""
     if query:
         queryset = queryset.filter(
             Q(code__icontains=query)
@@ -1881,8 +2424,25 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(kind=kind)
     if status_filter:
         queryset = queryset.filter(revisions__state=status_filter).distinct()
+    if focus == "attention":
+        today = timezone.localdate()
+        queryset = queryset.filter(
+            Q(
+                current_revision__state=GuidingDocumentRevisionState.APPROVED,
+                current_revision__next_review__lte=today,
+            )
+            | Q(
+                current_revision__state=GuidingDocumentRevisionState.APPROVED,
+                current_revision__effective_to__lt=today,
+            )
+        )
     page = _page(request, queryset)
-    scf_catalog_is_eligible = page.number == 1 and not status_filter and kind in {"", GuidingDocumentKind.FRAMEWORK}
+    scf_catalog_is_eligible = (
+        page.number == 1
+        and not status_filter
+        and not focus
+        and kind in {"", GuidingDocumentKind.FRAMEWORK}
+    )
     latest_scf_catalog = (
         SCFCatalogRelease.objects.select_related("imported_by").first() if scf_catalog_is_eligible else None
     )
@@ -1892,6 +2452,46 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
     show_scf_catalog = scf_catalog_is_eligible and (
         not query or query.casefold() in catalog_search_text.casefold()
     )
+    filters = list_filter_context(
+        clear_url=reverse("management:guiding-document-list"),
+        total=page.paginator.count,
+        filter_id="guiding-document-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, título ou referência",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [("attention", "Em atenção")],
+                empty_label="Todos os documentos",
+            ),
+            choice_filter(
+                "kind",
+                "Tipo",
+                kind,
+                GuidingDocument._meta.get_field("kind").choices,
+                empty_label="Todos os tipos",
+            ),
+            choice_filter(
+                "status",
+                "Fluxo",
+                status_filter,
+                GuidingDocumentRevisionState.choices,
+                empty_label="Todos os estados",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            "documentos direcionadores em atenção" if focus else None,
+            dict(GuidingDocument._meta.get_field("kind").choices).get(kind),
+            dict(GuidingDocumentRevisionState.choices).get(status_filter),
+        ],
+    )
     return render(
         request,
         "management/guiding_document_list.html",
@@ -1900,10 +2500,10 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "kind": kind,
             "status_filter": status_filter,
-            "kinds": GuidingDocument._meta.get_field("kind").choices,
-            "states": GuidingDocumentRevisionState.choices,
+            "focus": focus,
             "show_scf_catalog": show_scf_catalog,
             "latest_scf_catalog": latest_scf_catalog if show_scf_catalog else None,
+            **filters,
         },
     )
 
@@ -2413,7 +3013,118 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         ),
         request,
     )
-    return render(request, "management/risk_list.html", {"page": _page(request, queryset)})
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    probability = request.GET.get("probability", "").strip()
+    impact = request.GET.get("impact", "").strip()
+    if focus not in {"", "open", "high", "critical", "overdue"}:
+        focus = ""
+    if status not in {"", *RiskStatus.values}:
+        status = ""
+    if probability not in {"", "1", "2", "3", "4", "5"}:
+        probability = ""
+    if impact not in {"", "1", "2", "3", "4", "5"}:
+        impact = ""
+    if query:
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(category__label__icontains=query)
+            | Q(unit__code__icontains=query)
+            | Q(unit__name__icontains=query)
+        )
+    if status:
+        queryset = queryset.filter(status=status)
+    if probability:
+        queryset = queryset.filter(residual_probability=int(probability))
+    if impact:
+        queryset = queryset.filter(residual_impact=int(impact))
+    if focus in {"open", "high", "critical", "overdue"}:
+        queryset = queryset.exclude(status=RiskStatus.CLOSED)
+    if focus in {"high", "critical"}:
+        threshold = 20 if focus == "critical" else 12
+        queryset = [item for item in queryset if item.residual_score >= threshold]
+    elif focus == "overdue":
+        queryset = queryset.filter(next_review__lt=timezone.localdate())
+    page = _page(request, queryset)
+    labels = {
+        "open": "riscos abertos",
+        "high": "riscos abertos altos ou críticos",
+        "critical": "riscos abertos críticos",
+        "overdue": "riscos abertos com revisão vencida",
+    }
+    dimensions = []
+    if probability:
+        dimensions.append(f"probabilidade residual {probability}")
+    if impact:
+        dimensions.append(f"impacto residual {impact}")
+    filters = list_filter_context(
+        clear_url=reverse("management:risk-list"),
+        total=page.paginator.count,
+        filter_id="risk-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, risco, categoria ou unidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("open", "Abertos"),
+                    ("high", "Abertos altos ou críticos"),
+                    ("critical", "Abertos críticos"),
+                    ("overdue", "Abertos com revisão vencida"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                RiskStatus.choices,
+                empty_label="Todas as situações",
+            ),
+            choice_filter(
+                "probability",
+                "Probabilidade residual",
+                probability,
+                [(str(value), str(value)) for value in range(1, 6)],
+                empty_label="Todas",
+            ),
+            choice_filter(
+                "impact",
+                "Impacto residual",
+                impact,
+                [(str(value), str(value)) for value in range(1, 6)],
+                empty_label="Todos",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            labels.get(focus),
+            dict(RiskStatus.choices).get(status),
+            *dimensions,
+        ],
+    )
+    return render(
+        request,
+        "management/risk_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            "probability": probability,
+            "impact": impact,
+            **filters,
+        },
+    )
 
 
 @roles_required(*GOVERNANCE_WRITE_ROLES)
@@ -2472,13 +3183,96 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def indicator_list(request: HttpRequest) -> HttpResponse:
-    queryset = _scoped(
-        PerformanceIndicator.objects.select_related("unit", "owner", "unit_of_measure").prefetch_related(
-            "measurements"
-        ),
-        request,
+    queryset = _with_indicator_result(
+        _scoped(
+            PerformanceIndicator.objects.select_related("unit", "owner", "unit_of_measure"),
+            request,
+        )
     )
-    return render(request, "management/indicator_list.html", {"page": _page(request, queryset)})
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    result = request.GET.get("result", "").strip()
+    if focus not in {"", "active", "attention", "measured"}:
+        focus = ""
+    if result not in {"", *MeasurementResult.values, "NO_DATA"}:
+        result = ""
+    if query:
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(name__icontains=query)
+            | Q(description__icontains=query)
+            | Q(unit__code__icontains=query)
+            | Q(unit__name__icontains=query)
+        )
+    if focus in {"active", "attention", "measured"} or result:
+        queryset = queryset.filter(active=True)
+    if focus == "attention":
+        queryset = queryset.filter(
+            _dashboard_result__in=[MeasurementResult.WARNING, MeasurementResult.MISSED]
+        )
+    elif focus == "measured":
+        queryset = queryset.exclude(_dashboard_result="NO_DATA")
+    if result:
+        queryset = queryset.filter(_dashboard_result=result)
+    page = _page(request, queryset)
+    result_labels = {**dict(MeasurementResult.choices), "NO_DATA": "Sem medição aprovada"}
+    for item in page:
+        item.dashboard_actual = item._dashboard_actual
+        item.dashboard_period_end = item._dashboard_period_end
+        item.dashboard_result = item._dashboard_result
+        item.dashboard_result_label = result_labels[item._dashboard_result]
+    labels = {
+        "active": "indicadores ativos",
+        "attention": "indicadores ativos em atenção",
+        "measured": "indicadores ativos com medição aprovada",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:indicator-list"),
+        total=page.paginator.count,
+        filter_id="indicator-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, indicador ou unidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("active", "Ativos"),
+                    ("attention", "Ativos em atenção"),
+                    ("measured", "Ativos com medição aprovada"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "result",
+                "Resultado",
+                result,
+                [*MeasurementResult.choices, ("NO_DATA", "Sem medição aprovada")],
+                empty_label="Todos os resultados",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            labels.get(focus),
+            result_labels.get(result),
+        ],
+    )
+    return render(
+        request,
+        "management/indicator_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "result": result,
+            **filters,
+        },
+    )
 
 
 @roles_required(*INDICATOR_WRITE_ROLES)
@@ -2684,7 +3478,71 @@ def change_list(request: HttpRequest) -> HttpResponse:
         ChangeAssessment.objects.select_related("unit", "owner", "change_type", "decision_by"),
         request,
     )
-    return render(request, "management/change_list.html", {"page": _page(request, queryset)})
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    if focus not in {"", "action-required"}:
+        focus = ""
+    if status not in {"", *ChangeStatus.values}:
+        status = ""
+    if query:
+        queryset = queryset.filter(
+            Q(external_reference__icontains=query)
+            | Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(change_type__label__icontains=query)
+            | Q(unit__code__icontains=query)
+            | Q(unit__name__icontains=query)
+        )
+    if status:
+        queryset = queryset.filter(status=status)
+    if focus == "action-required":
+        queryset = queryset.filter(status=ChangeStatus.ASSESSED)
+    page = _page(request, queryset)
+    focus_label = "mudanças aguardando decisão" if focus else None
+    filters = list_filter_context(
+        clear_url=reverse("management:change-list"),
+        total=page.paginator.count,
+        filter_id="change-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Referência, mudança, tipo ou unidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [("action-required", "Aguardando decisão")],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                ChangeStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            focus_label,
+            dict(ChangeStatus.choices).get(status),
+        ],
+    )
+    return render(
+        request,
+        "management/change_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            **filters,
+        },
+    )
 
 
 @roles_required(*CHANGE_WRITE_ROLES)
@@ -2858,7 +3716,89 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
         ContinuityPlan.objects.select_related("unit", "service", "process", "owner", "strategy"),
         request,
     )
-    return render(request, "management/continuity_list.html", {"page": _page(request, queryset)})
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    if focus not in {"", "active", "attention", "overdue"}:
+        focus = ""
+    if status not in {"", *ContinuityPlanStatus.values}:
+        status = ""
+    if query:
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(title__icontains=query)
+            | Q(service__name__icontains=query)
+            | Q(process__code__icontains=query)
+            | Q(process__name__icontains=query)
+            | Q(strategy__label__icontains=query)
+            | Q(unit__code__icontains=query)
+        )
+    if status:
+        queryset = queryset.filter(status=status)
+    if focus in {"active", "attention", "overdue"}:
+        queryset = queryset.filter(
+            status__in=[ContinuityPlanStatus.APPROVED, ContinuityPlanStatus.REVIEW_REQUIRED]
+        )
+    if focus == "attention":
+        queryset = queryset.filter(
+            Q(next_review__lt=timezone.localdate())
+            | Q(status=ContinuityPlanStatus.REVIEW_REQUIRED)
+        )
+    elif focus == "overdue":
+        queryset = queryset.filter(next_review__lt=timezone.localdate())
+    page = _page(request, queryset)
+    labels = {
+        "active": "planos de continuidade vigentes",
+        "attention": "planos de continuidade em atenção",
+        "overdue": "planos de continuidade com revisão vencida",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:continuity-list"),
+        total=page.paginator.count,
+        filter_id="continuity-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, plano, escopo, estratégia ou unidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("active", "Vigentes"),
+                    ("attention", "Em atenção"),
+                    ("overdue", "Revisão vencida"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                ContinuityPlanStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            labels.get(focus),
+            dict(ContinuityPlanStatus.choices).get(status),
+        ],
+    )
+    return render(
+        request,
+        "management/continuity_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            **filters,
+        },
+    )
 
 
 @roles_required(*CONTINUITY_WRITE_ROLES)
@@ -3155,7 +4095,112 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
         SupplierEvaluation.objects.select_related("unit", "supplier", "evaluator", "reviewer", "approved_by"),
         request,
     )
-    return render(request, "management/supplier_evaluation_list.html", {"page": _page(request, queryset)})
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    state = request.GET.get("state", "").strip()
+    if focus not in {"", "action-required", "overdue", "latest-approved"}:
+        focus = ""
+    if state not in {"", *EvaluationState.values}:
+        state = ""
+    if query:
+        queryset = queryset.filter(
+            Q(supplier__legal_name__icontains=query)
+            | Q(supplier__trade_name__icontains=query)
+            | Q(unit__code__icontains=query)
+            | Q(unit__name__icontains=query)
+            | Q(evaluator__first_name__icontains=query)
+            | Q(evaluator__last_name__icontains=query)
+            | Q(evaluator__username__icontains=query)
+        )
+    if state:
+        queryset = queryset.filter(state=state)
+    if focus == "latest-approved":
+        latest = SupplierEvaluation.objects.filter(
+            supplier_id=OuterRef("supplier_id"),
+            unit_id=OuterRef("unit_id"),
+            state=EvaluationState.APPROVED,
+        ).order_by("-period_end", "-approved_at", "-pk")
+        queryset = queryset.filter(
+            state=EvaluationState.APPROVED,
+            pk=Subquery(latest.values("pk")[:1]),
+        )
+    elif focus in {"action-required", "overdue"}:
+        queryset = queryset.filter(
+            state=EvaluationState.APPROVED,
+            action_completed_at__isnull=True,
+        ).exclude(action_plan="")
+        if focus == "overdue":
+            queryset = queryset.filter(action_due__lt=timezone.localdate())
+    score_rows = list(
+        queryset.values_list(
+            "quality_score",
+            "timeliness_score",
+            "support_score",
+            "compliance_score",
+        )
+    ) if focus == "latest-approved" else []
+    average_score = (
+        sum(sum(values) / 4 for values in score_rows) / len(score_rows)
+        if score_rows
+        else None
+    )
+    page = _page(request, queryset)
+    labels = {
+        "action-required": "avaliações aprovadas com ação pendente",
+        "overdue": "ações de fornecedores vencidas",
+        "latest-approved": "última avaliação aprovada por fornecedor e unidade",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:supplier-evaluation-list"),
+        total=page.paginator.count,
+        filter_id="supplier-evaluation-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Fornecedor, unidade ou avaliador",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("action-required", "Ação pendente"),
+                    ("overdue", "Ação vencida"),
+                    ("latest-approved", "Última aprovada por fornecedor e unidade"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "state",
+                "Situação",
+                state,
+                EvaluationState.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            labels.get(focus),
+            dict(EvaluationState.choices).get(state),
+        ],
+    )
+    return render(
+        request,
+        "management/supplier_evaluation_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "state": state,
+            "filter_summary": average_score,
+            "filter_summary_label": "Nota média do conjunto",
+            "filter_summary_format": "decimal",
+            "has_filter_summary": focus == "latest-approved",
+            **filters,
+        },
+    )
 
 
 @login_required
@@ -3381,10 +4426,49 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
 
 @global_roles_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
 def unit_list(request: HttpRequest) -> HttpResponse:
+    units = OrganizationUnit.objects.select_related("parent")
+    query = request.GET.get("q", "").strip()
+    active = request.GET.get("active", "").strip()
+    if active not in {"", "yes", "no"}:
+        active = ""
+    if query:
+        units = units.filter(
+            Q(code__icontains=query)
+            | Q(name__icontains=query)
+            | Q(parent__code__icontains=query)
+            | Q(parent__name__icontains=query)
+        )
+    if active:
+        units = units.filter(active=active == "yes")
+    page = _page(request, units)
+    filters = list_filter_context(
+        clear_url=reverse("management:unit-list"),
+        total=page.paginator.count,
+        filter_id="unit-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, unidade ou unidade superior",
+            ),
+            choice_filter(
+                "active",
+                "Situação",
+                active,
+                [("yes", "Ativas"), ("no", "Inativas")],
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            {"yes": "unidades ativas", "no": "unidades inativas"}.get(active),
+        ],
+    )
     return render(
         request,
         "management/unit_list.html",
-        {"units": OrganizationUnit.objects.select_related("parent")},
+        {"units": page, "page": page, "query": query, "active": active, **filters},
     )
 
 
@@ -3513,7 +4597,72 @@ def access_role_list(request: HttpRequest) -> HttpResponse:
     roles = AccessRole.objects.annotate(assignment_count=Count("assignments")).prefetch_related(
         "capabilities"
     )
-    return render(request, "management/access_role_list.html", {"roles": roles})
+    query = request.GET.get("q", "").strip()
+    role_type = request.GET.get("type", "").strip()
+    active = request.GET.get("active", "").strip()
+    if role_type not in {"", "protected", "custom"}:
+        role_type = ""
+    if active not in {"", "yes", "no"}:
+        active = ""
+    if query:
+        roles = roles.filter(
+            Q(code__icontains=query)
+            | Q(name__icontains=query)
+            | Q(description__icontains=query)
+            | Q(capabilities__name__icontains=query)
+        ).distinct()
+    if role_type:
+        roles = roles.filter(protected=role_type == "protected")
+    if active:
+        roles = roles.filter(active=active == "yes")
+    roles = roles.order_by("name", "code")
+    page = _page(request, roles)
+    filters = list_filter_context(
+        clear_url=reverse("management:access-role-list"),
+        total=page.paginator.count,
+        filter_id="access-role-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, papel, descrição ou capacidade",
+            ),
+            choice_filter(
+                "type",
+                "Tipo",
+                role_type,
+                [("protected", "Padrão protegido"), ("custom", "Personalizado")],
+                empty_label="Todos os tipos",
+            ),
+            choice_filter(
+                "active",
+                "Situação",
+                active,
+                [("yes", "Ativos"), ("no", "Inativos")],
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            {"protected": "papéis padrão protegidos", "custom": "papéis personalizados"}.get(
+                role_type
+            ),
+            {"yes": "papéis ativos", "no": "papéis inativos"}.get(active),
+        ],
+    )
+    return render(
+        request,
+        "management/access_role_list.html",
+        {
+            "roles": page,
+            "page": page,
+            "query": query,
+            "role_type": role_type,
+            "active": active,
+            **filters,
+        },
+    )
 
 
 @global_roles_required(Role.ADMIN)
@@ -3691,13 +4840,60 @@ def role_assignment_delete(request: HttpRequest, pk) -> HttpResponse:
 @global_roles_required(CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE)
 def reference_value_list(request: HttpRequest) -> HttpResponse:
     query = request.GET.get("q", "").strip()
+    kind = request.GET.get("kind", "").strip()
+    active = request.GET.get("active", "").strip()
+    if kind not in {"", *ReferenceValueKind.values}:
+        kind = ""
+    if active not in {"", "yes", "no"}:
+        active = ""
     queryset = ReferenceValue.objects.all()
     if query:
-        queryset = queryset.filter(Q(code__icontains=query) | Q(label__icontains=query))
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(label__icontains=query)
+            | Q(description__icontains=query)
+        )
+    if kind:
+        queryset = queryset.filter(kind=kind)
+    if active:
+        queryset = queryset.filter(active=active == "yes")
+    page = _page(request, queryset)
+    filters = list_filter_context(
+        clear_url=reverse("management:reference-value-list"),
+        total=page.paginator.count,
+        filter_id="reference-value-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, rótulo ou descrição",
+            ),
+            choice_filter(
+                "kind",
+                "Lista",
+                kind,
+                ReferenceValueKind.choices,
+                empty_label="Todas as listas",
+            ),
+            choice_filter(
+                "active",
+                "Situação",
+                active,
+                [("yes", "Ativos"), ("no", "Inativos")],
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            dict(ReferenceValueKind.choices).get(kind),
+            {"yes": "valores ativos", "no": "valores inativos"}.get(active),
+        ],
+    )
     return render(
         request,
         "management/reference_value_list.html",
-        {"page": _page(request, queryset), "query": query},
+        {"page": page, "query": query, "kind": kind, "active": active, **filters},
     )
 
 
@@ -3780,6 +4976,73 @@ def topology(request: HttpRequest) -> HttpResponse:
             "impacted_processes": impacted_processes,
             "can_scope_node": bool(root and root.kind == NodeKind.CI and root.external_source),
             "can_edit_edges": has_role(request.user, CapabilityCode.TOPOLOGY_MANAGE),
+        },
+    )
+
+
+@login_required
+def topology_inventory_list(request: HttpRequest) -> HttpResponse:
+    inventory_type = request.GET.get("type", "nodes").strip()
+    query = request.GET.get("q", "").strip()
+    if inventory_type not in {"nodes", "relations"}:
+        inventory_type = "nodes"
+    visible_nodes = scoped_topology_nodes(
+        request.user,
+        TopologyNode.objects.select_related("unit", "service", "process", "contract", "supplier"),
+    )
+    visible_node_ids = visible_nodes.order_by().values("pk")
+    if inventory_type == "nodes":
+        records = visible_nodes.filter(active=True)
+        if query:
+            records = records.filter(
+                Q(label__icontains=query)
+                | Q(external_id__icontains=query)
+                | Q(external_source__icontains=query)
+            )
+    else:
+        records = TopologyEdge.objects.filter(
+            source_id__in=visible_node_ids,
+            target_id__in=visible_node_ids,
+        ).select_related("source__unit", "target__unit")
+        if query:
+            records = records.filter(
+                Q(source__label__icontains=query)
+                | Q(target__label__icontains=query)
+                | Q(notes__icontains=query)
+            )
+    page = _page(request, records)
+    filters = list_filter_context(
+        clear_url=reverse("management:topology-inventory-list"),
+        total=page.paginator.count,
+        filter_id="topology-inventory-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Rótulo, origem, identificador ou observação",
+            ),
+            choice_filter(
+                "type",
+                "Tipo",
+                inventory_type,
+                [("nodes", "Nós ativos"), ("relations", "Relações visíveis")],
+                empty_label="Nós ativos",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            "relações visíveis" if inventory_type == "relations" else None,
+        ],
+    )
+    return render(
+        request,
+        "management/topology_inventory_list.html",
+        {
+            "page": page,
+            "inventory_type": inventory_type,
+            "query": query,
+            **filters,
         },
     )
 
@@ -4016,7 +5279,44 @@ RESOURCE_MODELS = {
 @login_required
 def publication_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_publications(request.user).select_related("updated_by", "submitted_by")
-    return render(request, "management/publication_list.html", {"page": _page(request, queryset)})
+    state = request.GET.get("state", "").strip()
+    query = request.GET.get("q", "").strip()
+    if state not in {"", *PublicationState.values}:
+        state = ""
+    if state:
+        queryset = queryset.filter(state=state)
+    if query:
+        queryset = queryset.filter(title__icontains=query)
+    page = _page(request, queryset)
+    filters = list_filter_context(
+        clear_url=reverse("management:publication-list"),
+        total=page.paginator.count,
+        filter_id="publication-filters",
+        controls=[
+            search_filter("q", "Pesquisar", query, placeholder="Título da publicação"),
+            choice_filter(
+                "state",
+                "Situação",
+                state,
+                PublicationState.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            dict(PublicationState.choices).get(state),
+        ],
+    )
+    return render(
+        request,
+        "management/publication_list.html",
+        {
+            "page": page,
+            "state": state,
+            "query": query,
+            **filters,
+        },
+    )
 
 
 def _publication_source_title(resource) -> str:
@@ -4414,6 +5714,29 @@ def import_list(request: HttpRequest) -> HttpResponse:
     if not can_view_contract_imports and not can_view_scf_imports:
         raise PermissionDenied
 
+    query = request.GET.get("q", "").strip()
+    import_type = request.GET.get("type", "").strip()
+    status = request.GET.get("status", "").strip()
+    available_types = {
+        value
+        for value, allowed in [
+            ("contract", can_view_contract_imports),
+            ("scf", can_view_scf_imports),
+        ]
+        if allowed
+    }
+    if import_type not in {"", *available_types}:
+        import_type = ""
+    status_labels = {}
+    if can_view_contract_imports:
+        status_labels.update(ImportStatus.choices)
+    if can_view_scf_imports:
+        status_labels.update(CatalogImportStatus.choices)
+    if can_view_contract_imports and can_view_scf_imports:
+        status_labels["PROCESSING"] = "Processando / importando"
+    if status not in {"", *status_labels}:
+        status = ""
+
     projections = []
     projection_fields = (
         "id",
@@ -4426,9 +5749,19 @@ def import_list(request: HttpRequest) -> HttpResponse:
         "import_type",
         "import_version",
     )
-    if can_view_contract_imports:
+    if can_view_contract_imports and import_type in {"", "contract"}:
+        contract_imports = ImportBatch.objects.all()
+        if query:
+            contract_imports = contract_imports.filter(
+                Q(original_name__icontains=query)
+                | Q(uploaded_by__username__icontains=query)
+                | Q(uploaded_by__first_name__icontains=query)
+                | Q(uploaded_by__last_name__icontains=query)
+            )
+        if status:
+            contract_imports = contract_imports.filter(status=status)
         projections.append(
-            ImportBatch.objects.annotate(
+            contract_imports.annotate(
                 import_kind=Value("contract", output_field=CharField()),
                 import_type=Value("Contratos", output_field=CharField()),
                 import_version=Value("", output_field=CharField()),
@@ -4437,9 +5770,20 @@ def import_list(request: HttpRequest) -> HttpResponse:
             .values(*projection_fields)
             .order_by()
         )
-    if can_view_scf_imports:
+    if can_view_scf_imports and import_type in {"", "scf"}:
+        scf_imports = SCFCatalogImport.objects.all()
+        if query:
+            scf_imports = scf_imports.filter(
+                Q(original_name__icontains=query)
+                | Q(detected_version__icontains=query)
+                | Q(uploaded_by__username__icontains=query)
+                | Q(uploaded_by__first_name__icontains=query)
+                | Q(uploaded_by__last_name__icontains=query)
+            )
+        if status:
+            scf_imports = scf_imports.filter(status=status)
         projections.append(
-            SCFCatalogImport.objects.annotate(
+            scf_imports.annotate(
                 import_kind=Value("scf", output_field=CharField()),
                 import_type=Value("Catálogo SCF", output_field=CharField()),
                 import_version=F("detected_version"),
@@ -4474,6 +5818,44 @@ def import_list(request: HttpRequest) -> HttpResponse:
         item["type"] = item["import_type"]
         item["uploaded_by"] = item["uploaded_by_name"]
 
+    type_choices = [
+        (value, label)
+        for value, label in [("contract", "Contratos"), ("scf", "Catálogo SCF")]
+        if value in available_types
+    ]
+    filters = list_filter_context(
+        clear_url=reverse("management:import-list"),
+        total=page.paginator.count,
+        filter_id="import-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Arquivo, versão ou usuário",
+            ),
+            choice_filter(
+                "type",
+                "Tipo",
+                import_type,
+                type_choices,
+                empty_label="Todos os tipos",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                status_labels.items(),
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            dict(type_choices).get(import_type),
+            status_labels.get(status),
+        ],
+    )
+
     return render(
         request,
         "management/import_list.html",
@@ -4485,6 +5867,10 @@ def import_list(request: HttpRequest) -> HttpResponse:
             ),
             "can_import_scf": can_view_scf_imports,
             "page": page,
+            "query": query,
+            "import_type": import_type,
+            "status": status,
+            **filters,
         },
     )
 
@@ -4539,13 +5925,78 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
 def audit_list(request: HttpRequest) -> HttpResponse:
     queryset = AuditEvent.objects.select_related("actor")
     query = request.GET.get("q", "").strip()
+    source = request.GET.get("source", "").strip()
+    date_from = request.GET.get("date_from", "").strip()
+    date_to = request.GET.get("date_to", "").strip()
+    source_choices = list(
+        AuditEvent.objects.order_by().values_list("source", "source").distinct()
+    )
+    if source not in {"", *(value for value, _ in source_choices)}:
+        source = ""
+    for parameter, value in [("date_from", date_from), ("date_to", date_to)]:
+        if value:
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                if parameter == "date_from":
+                    date_from = ""
+                else:
+                    date_to = ""
     if query:
         queryset = queryset.filter(
             Q(action__icontains=query)
             | Q(object_type__icontains=query)
+            | Q(object_id__icontains=query)
             | Q(actor_identifier__icontains=query)
+            | Q(request_id__icontains=query)
         )
-    return render(request, "management/audit_list.html", {"page": _page(request, queryset), "query": query})
+    if source:
+        queryset = queryset.filter(source=source)
+    if date_from:
+        queryset = queryset.filter(occurred_at__date__gte=date_from)
+    if date_to:
+        queryset = queryset.filter(occurred_at__date__lte=date_to)
+    page = _page(request, queryset)
+    filters = list_filter_context(
+        clear_url=reverse("management:audit-list"),
+        total=page.paginator.count,
+        filter_id="audit-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Ação, objeto, usuário ou request ID",
+            ),
+            choice_filter(
+                "source",
+                "Origem",
+                source,
+                source_choices,
+                empty_label="Todas as origens",
+            ),
+            date_filter("date_from", "Data inicial", date_from),
+            date_filter("date_to", "Data final", date_to),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            f"origem: {source}" if source else None,
+            f"a partir de {date.fromisoformat(date_from):%d/%m/%Y}" if date_from else None,
+            f"até {date.fromisoformat(date_to):%d/%m/%Y}" if date_to else None,
+        ],
+    )
+    return render(
+        request,
+        "management/audit_list.html",
+        {
+            "page": page,
+            "query": query,
+            "source": source,
+            "date_from": date_from,
+            "date_to": date_to,
+            **filters,
+        },
+    )
 
 
 @global_roles_required(
@@ -4725,16 +6176,104 @@ def _planning_cycle_tab_url(cycle_pk, tab: str) -> str:
 
 @login_required
 def planning_list(request: HttpRequest) -> HttpResponse:
+    focus = request.GET.get("focus", "").strip()
+    query = request.GET.get("q", "").strip()
+    if focus not in {"", "approved-plans", "attention-cycles"}:
+        focus = ""
     cycles = scoped_planning_cycles(request.user).annotate(
         plan_count=Count("plans", distinct=True),
         foundation_count=Count("foundation_revisions", distinct=True),
+    ).order_by("-active", "code")
+    if query and focus != "approved-plans":
+        cycles = cycles.filter(Q(code__icontains=query) | Q(title__icontains=query))
+    plans = None
+    if focus == "approved-plans":
+        plans = ICTPlan.objects.filter(
+            cycle_id__in=cycles.order_by().values("pk"),
+            current_revision__isnull=False,
+        ).select_related("cycle", "current_revision")
+        if query:
+            plans = plans.filter(
+                Q(code__icontains=query)
+                | Q(title__icontains=query)
+                | Q(cycle__code__icontains=query)
+                | Q(cycle__title__icontains=query)
+            )
+        page = _page(request, plans)
+    elif focus == "attention-cycles":
+        review_horizon = timezone.localdate() + timedelta(days=30)
+        candidates = list(
+            cycles.prefetch_related(
+                "foundation_revisions",
+                "plans__revisions",
+                "plans__current_revision",
+            )
+        )
+        candidates = [
+            cycle
+            for cycle in candidates
+            if any(
+                foundation.state
+                in {
+                    PlanningFoundationState.PREPARATION_REVIEW,
+                    PlanningFoundationState.PREPARATION_RETURNED,
+                    PlanningFoundationState.INVENTORY_REVIEW,
+                    PlanningFoundationState.INVENTORY_RETURNED,
+                }
+                for foundation in cycle.foundation_revisions.all()
+            )
+            or any(
+                revision.state in {ICTPlanRevisionState.REVIEW, ICTPlanRevisionState.RETURNED}
+                for plan in cycle.plans.all()
+                for revision in plan.revisions.all()
+            )
+            or any(
+                plan.current_revision
+                and plan.current_revision.next_review <= review_horizon
+                for plan in cycle.plans.all()
+            )
+        ]
+        page = _page(request, candidates)
+    else:
+        page = _page(request, cycles)
+    labels = {
+        "approved-plans": "planos aprovados vigentes",
+        "attention-cycles": "ciclos que requerem atenção",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:planning-list"),
+        total=page.paginator.count,
+        filter_id="planning-filters",
+        controls=[
+            search_filter("q", "Pesquisar", query, placeholder="Código ou título"),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("approved-plans", "Planos aprovados vigentes"),
+                    ("attention-cycles", "Ciclos que requerem atenção"),
+                ],
+                empty_label="Todos os ciclos",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            labels.get(focus),
+        ],
     )
     return render(
         request,
         "management/planning_list.html",
         {
-            "cycles": cycles,
+            "cycles": page if plans is None else [],
+            "plans": page if plans is not None else None,
+            "plan_mode": plans is not None,
+            "page": page,
+            "focus": focus,
+            "query": query,
             "can_create": has_role(request.user, CapabilityCode.PLANNING_MANAGE),
+            **filters,
         },
     )
 

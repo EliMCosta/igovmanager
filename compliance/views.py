@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+from datetime import date, timedelta
 from functools import wraps
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import OuterRef, Prefetch, Q, Subquery
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -59,9 +61,12 @@ from compliance.models import (
     CatalogImportStatus,
     ComplianceProgram,
     ComplianceReport,
+    ConformityResult,
+    ControlAssessment,
     ControlException,
     ControlResponsibility,
     EvidenceArtifact,
+    EvidenceKind,
     ExternalAuditDiligenceArtifact,
     ExternalAuditDiligenceExtension,
     ExternalAuditDiligenceResponse,
@@ -74,10 +79,13 @@ from compliance.models import (
     FindingDeadlineExtension,
     FindingResponse,
     FindingResponseStatus,
+    FindingSeverity,
     FindingStatus,
     ProgramControl,
     ProgramStatus,
+    ReportFormat,
     ReportStatus,
+    RequirementClass,
     ResponsibilityKind,
     SCFCatalogImport,
     SCFCatalogRelease,
@@ -155,6 +163,7 @@ from compliance.services.workflow import (
     start_campaign,
     submit_assessment,
 )
+from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode, JobStatus
 from core.permissions import has_role
 
@@ -165,6 +174,12 @@ def _error_message(exc: ValidationError) -> str:
 
 def _page(request: HttpRequest, items, per_page: int = 30, *, parameter: str = "page"):
     return Paginator(items, per_page).get_page(request.GET.get(parameter))
+
+
+def _filtered_url(route_name: str, **filters) -> str:
+    query = urlencode({key: value for key, value in filters.items() if value not in {None, ""}})
+    url = reverse(route_name)
+    return f"{url}?{query}" if query else url
 
 
 def _program_action_options(programs, route_name: str, *, show_baseline: bool = False) -> list[dict]:
@@ -282,67 +297,540 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }
     posture = compliance_posture(programs)
-    current_controls = ProgramControl.objects.filter(baseline__current_for_programs__in=programs)
+    today = timezone.localdate()
+    operational_assessments = assessments.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
+        state=AssessmentState.APPROVED
+    )
+    open_findings = findings.exclude(
+        status__in={FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED}
+    )
+    open_diligences = diligences.filter(status__in=open_diligence_statuses)
+    my_diligences = list(
+        open_diligences.filter(owner=request.user)
+        .select_related("engagement__program")
+        .order_by("response_due_date", "reference")
+    )
+    my_actions = list(
+        FindingAction.objects.filter(finding__in=findings, owner=request.user)
+        .exclude(status=FindingActionStatus.COMPLETED)
+        .select_related("finding__program")
+        .order_by("due_date", "title")
+    )
+    my_followups = sorted(
+        [
+            {
+                "type": "Diligência externa",
+                "title": f"{item.reference} — {item.title}",
+                "program": item.engagement.program,
+                "due_date": item.response_due_date,
+                "status": "Atrasada" if item.overdue else item.get_status_display(),
+                "overdue": item.overdue,
+                "url": reverse("compliance:external-audit-diligence-detail", args=[item.pk]),
+            }
+            for item in my_diligences
+        ]
+        + [
+            {
+                "type": (
+                    "Providência interna"
+                    if item.finding.assessment_id
+                    else "Providência externa"
+                ),
+                "title": item.title,
+                "program": item.finding.program,
+                "due_date": item.due_date,
+                "status": "Atrasada" if item.overdue else item.get_status_display(),
+                "overdue": item.overdue,
+                "url": reverse("compliance:finding-detail", args=[item.finding_id]),
+            }
+            for item in my_actions
+        ],
+        key=lambda item: (item["due_date"], item["type"], item["title"]),
+    )
+    open_finding_count = open_findings.count()
+    open_diligence_count = open_diligences.count()
+    classification_rows = []
+    for row in posture["classification_rows"]:
+        classification_rows.append(
+            {
+                **row,
+                "total_url": _filtered_url(
+                    "compliance:effective-control-list", classification=row["name"]
+                ),
+                "evaluated_url": _filtered_url(
+                    "compliance:effective-control-list",
+                    classification=row["name"],
+                    evaluation="evaluated",
+                ),
+                "result_urls": {
+                    result: _filtered_url(
+                        "compliance:effective-control-list",
+                        classification=row["name"],
+                        result=result,
+                    )
+                    for result in ConformityResult.values
+                },
+            }
+        )
+    source_rows = []
+    for row in posture["source_rows"]:
+        source_rows.append(
+            {
+                **row,
+                "total_url": _filtered_url("compliance:effective-control-list", source=row["name"]),
+                "evaluated_url": _filtered_url(
+                    "compliance:effective-control-list",
+                    source=row["name"],
+                    evaluation="evaluated",
+                ),
+                "result_urls": {
+                    result: _filtered_url(
+                        "compliance:effective-control-list",
+                        source=row["name"],
+                        result=result,
+                    )
+                    for result in ConformityResult.values
+                },
+            }
+        )
     context = {
         "program_count": programs.count(),
         "control_count": posture["control_count"],
         "assessment_count": posture["control_count"],
         "approved_count": posture["evaluated_count"],
         "coverage": posture["coverage"],
-        "overdue_count": assessments.exclude(state=AssessmentState.APPROVED)
-        .filter(due_date__lt=timezone.localdate())
-        .count(),
-        "classification_rows": posture["classification_rows"],
-        "source_rows": posture["source_rows"],
+        "overdue_count": operational_assessments.filter(due_date__lt=today).count(),
+        "classification_rows": classification_rows,
+        "source_rows": source_rows,
         "maturity": posture["maturity"],
-        "controls_without_tests": current_controls.filter(tests__isnull=True).count(),
+        "controls_without_tests": posture["controls_without_tests"],
         "exceptions": ControlException.objects.filter(
             program_control__baseline__program__in=programs,
             status__in=["REQUESTED", "APPROVED"],
         ).count(),
-        "open_findings": findings.exclude(
-            status__in={FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED}
-        )
-        .count(),
-        "late_remediations": findings.filter(remediation_due_date__lt=timezone.localdate())
-        .exclude(status__in={FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED})
-        .count(),
-        "late_responses": findings.filter(
+        "open_findings": open_finding_count,
+        "open_diligences": open_diligence_count,
+        "open_tracking_count": open_finding_count + open_diligence_count,
+        "late_remediations": open_findings.filter(remediation_due_date__lt=today).count(),
+        "late_responses": open_findings.filter(
             external_report__isnull=False,
-            response_due_date__lt=timezone.localdate(),
+            response_due_date__lt=today,
         )
         .exclude(responses__status=FindingResponseStatus.SENT)
         .distinct()
         .count(),
-        "open_diligences": diligences.filter(status__in=open_diligence_statuses).count(),
-        "late_diligences": diligences.filter(
-            status__in=open_diligence_statuses,
-            response_due_date__lt=timezone.localdate(),
-        ).count(),
-        "my_diligences": diligences.filter(
-            owner=request.user,
-            status__in=open_diligence_statuses,
-        ).order_by("response_due_date", "reference")[:8],
-        "my_assessments": assessments.filter(executor=request.user)
-        .exclude(state=AssessmentState.APPROVED)
+        "late_diligences": open_diligences.filter(response_due_date__lt=today).count(),
+        "my_followups": my_followups[:8],
+        "my_assessments": operational_assessments.filter(executor=request.user)
         .order_by("-program_control__control__weight", "due_date")[:8],
-        "my_actions": FindingAction.objects.filter(finding__in=findings, owner=request.user)
-        .exclude(status=FindingActionStatus.COMPLETED)
-        .select_related("finding__program")
-        .order_by("due_date", "title")[:8],
         "programs": programs[:8],
+        "urls": {
+            "programs": _filtered_url("compliance:program-list", focus="scope"),
+            "controls": reverse("compliance:effective-control-list"),
+            "coverage": _filtered_url(
+                "compliance:effective-control-list", evaluation="evaluated"
+            ),
+            "overdue_assessments": _filtered_url(
+                "compliance:assessment-list", focus="overdue"
+            ),
+            "without_tests": _filtered_url(
+                "compliance:effective-control-list", issue="no-test"
+            ),
+            "tracking": reverse("compliance:tracking-list"),
+            "findings": _filtered_url("compliance:tracking-list", type="finding"),
+            "diligences": _filtered_url(
+                "compliance:tracking-list", type="external-diligence"
+            ),
+            "late_responses": _filtered_url(
+                "compliance:tracking-list", deadline="response-overdue"
+            ),
+            "late_remediations": _filtered_url(
+                "compliance:tracking-list", deadline="remediation-overdue"
+            ),
+            "late_diligences": _filtered_url(
+                "compliance:tracking-list", deadline="diligence-overdue"
+            ),
+            "maturity_current": _filtered_url(
+                "compliance:effective-control-list", maturity="measured"
+            ),
+            "maturity_target": _filtered_url(
+                "compliance:effective-control-list", maturity="target-defined"
+            ),
+            "my_followups": _filtered_url(
+                "management:task-list", domain="conformidade", kind="followup"
+            ),
+        },
     }
     return render(request, "compliance/dashboard.html", context)
 
 
 @compliance_access
+def effective_control_list(request: HttpRequest) -> HttpResponse:
+    posture = compliance_posture(scoped_programs(request.user))
+    rows = posture["rows"]
+    query = request.GET.get("q", "").strip()
+    evaluation = request.GET.get("evaluation", "").strip()
+    result = request.GET.get("result", "").strip()
+    classification = request.GET.get("classification", "").strip()
+    source = request.GET.get("source", "").strip()
+    issue = request.GET.get("issue", "").strip()
+    maturity = request.GET.get("maturity", "").strip()
+
+    if evaluation not in {"", "evaluated", "pending"}:
+        evaluation = ""
+    if result not in {"", *ConformityResult.values, "attention"}:
+        result = ""
+    if classification not in {"", *RequirementClass.values}:
+        classification = ""
+    available_sources = sorted({value for row in rows for value in row["sources"]})
+    if source not in {"", *available_sources}:
+        source = ""
+    if issue not in {"", "no-test", "rasci-gap", "exception"}:
+        issue = ""
+    allowed_maturity = {"", "measured", "target-defined", "below-target", *map(str, range(6))}
+    if maturity not in allowed_maturity:
+        maturity = ""
+
+    if query:
+        normalized_query = query.casefold()
+        rows = [
+            row
+            for row in rows
+            if normalized_query
+            in " ".join(
+                [
+                    row["program"].code,
+                    row["program"].name,
+                    row["control"].code,
+                    row["control"].title,
+                    row["program_control"].local_title,
+                    *row["sources"],
+                ]
+            ).casefold()
+        ]
+    if evaluation == "evaluated":
+        rows = [row for row in rows if row["assessment"]]
+    elif evaluation == "pending":
+        rows = [row for row in rows if not row["assessment"]]
+    if result == "attention":
+        rows = [
+            row
+            for row in rows
+            if row["result"] in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
+        ]
+    elif result:
+        rows = [row for row in rows if row["result"] == result]
+    if classification:
+        rows = [row for row in rows if row["classification"] == classification]
+    if source:
+        rows = [row for row in rows if source in row["sources"]]
+    if issue == "no-test":
+        rows = [row for row in rows if row["test_count"] == 0]
+    elif issue == "rasci-gap":
+        rows = [row for row in rows if row["rasci_gap"]]
+    elif issue == "exception":
+        rows = [row for row in rows if row["exception"]]
+    if maturity == "measured":
+        rows = [row for row in rows if row["actual_maturity"] is not None]
+    elif maturity == "target-defined":
+        rows = [
+            row
+            for row in rows
+            if row["assessment"] and row["target_maturity"] is not None
+        ]
+    elif maturity == "below-target":
+        rows = [
+            row
+            for row in rows
+            if row["actual_maturity"] is not None
+            and row["target_maturity"] is not None
+            and row["actual_maturity"] < row["target_maturity"]
+        ]
+    elif maturity:
+        rows = [row for row in rows if row["actual_maturity"] == int(maturity)]
+
+    result_labels = dict(ConformityResult.choices)
+    for row in rows:
+        row["result_label"] = result_labels.get(row["result"], "Não avaliado")
+    page = _page(request, rows)
+    applied_filters = [
+        label
+        for label in [
+            {"evaluated": "avaliados", "pending": "não avaliados"}.get(evaluation),
+            "resultados em atenção" if result == "attention" else result_labels.get(result),
+            dict(RequirementClass.choices).get(classification),
+            f"fonte: {source}" if source else None,
+            {
+                "no-test": "sem teste cadastrado",
+                "rasci-gap": "lacuna RASCI",
+                "exception": "com exceção efetiva",
+            }.get(issue),
+            {
+                "measured": "maturidade medida",
+                "target-defined": "meta de maturidade definida",
+                "below-target": "maturidade abaixo da meta",
+            }.get(maturity, f"maturidade {maturity}" if maturity else None),
+            f'busca: “{query}”' if query else None,
+        ]
+        if label
+    ]
+    return render(
+        request,
+        "compliance/effective_control_list.html",
+        {
+            "page": page,
+            "total": len(rows),
+            "query": query,
+            "evaluation": evaluation,
+            "result": result,
+            "classification": classification,
+            "source": source,
+            "issue": issue,
+            "maturity": maturity,
+            "evaluation_choices": [
+                ("evaluated", "Avaliados"),
+                ("pending", "Não avaliados"),
+            ],
+            "result_choices": [
+                ("attention", "Parcial ou não conforme"),
+                *ConformityResult.choices,
+            ],
+            "classification_choices": RequirementClass.choices,
+            "source_choices": available_sources,
+            "issue_choices": [
+                ("no-test", "Sem teste cadastrado"),
+                ("rasci-gap", "Lacuna RASCI"),
+                ("exception", "Exceção efetiva"),
+            ],
+            "maturity_choices": [
+                ("measured", "Com maturidade medida"),
+                ("target-defined", "Com meta definida"),
+                ("below-target", "Abaixo da meta"),
+                *[(str(value), f"Maturidade {value}") for value in range(6)],
+            ],
+            "applied_filters": applied_filters,
+            "posture": posture,
+        },
+    )
+
+
+@compliance_access
+def tracking_list(request: HttpRequest) -> HttpResponse:
+    today = timezone.localdate()
+    tracking_type = request.GET.get("type", "").strip()
+    deadline = request.GET.get("deadline", "").strip()
+    query = request.GET.get("q", "").strip()
+    allowed_types = {"", "finding", "internal-finding", "external-finding", "external-diligence"}
+    allowed_deadlines = {"", "response-overdue", "remediation-overdue", "diligence-overdue"}
+    if tracking_type not in allowed_types:
+        tracking_type = ""
+    if deadline not in allowed_deadlines:
+        deadline = ""
+
+    findings = (
+        scoped_findings(request.user)
+        .exclude(status__in={FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED})
+        .prefetch_related("responses")
+    )
+    diligences = scoped_external_audit_diligences(request.user).filter(
+        status__in={
+            ExternalAuditDiligenceStatus.RECEIVED,
+            ExternalAuditDiligenceStatus.IN_PROGRESS,
+            ExternalAuditDiligenceStatus.UNDER_REVIEW,
+        }
+    )
+    if query:
+        finding_query = Q(reference__icontains=query) | Q(title__icontains=query) | Q(
+            program__code__icontains=query
+        )
+        diligence_query = Q(reference__icontains=query) | Q(title__icontains=query) | Q(
+            engagement__program__code__icontains=query
+        )
+        findings = findings.filter(finding_query)
+        diligences = diligences.filter(diligence_query)
+    if tracking_type == "internal-finding":
+        findings = findings.filter(assessment__isnull=False)
+        diligences = diligences.none()
+    elif tracking_type == "external-finding":
+        findings = findings.filter(external_report__isnull=False)
+        diligences = diligences.none()
+    elif tracking_type == "finding":
+        diligences = diligences.none()
+    elif tracking_type == "external-diligence":
+        findings = findings.none()
+
+    if deadline == "response-overdue":
+        findings = findings.filter(
+            external_report__isnull=False,
+            response_due_date__lt=today,
+        ).exclude(responses__status=FindingResponseStatus.SENT).distinct()
+        diligences = diligences.none()
+    elif deadline == "remediation-overdue":
+        findings = findings.filter(remediation_due_date__lt=today)
+        diligences = diligences.none()
+    elif deadline == "diligence-overdue":
+        findings = findings.none()
+        diligences = diligences.filter(response_due_date__lt=today)
+
+    rows = []
+    for item in findings:
+        has_sent_response = any(
+            response.status == FindingResponseStatus.SENT for response in item.responses.all()
+        )
+        rows.append(
+            {
+                "type": "Achado interno" if item.assessment_id else "Achado externo",
+                "title": item.title,
+                "reference": item.source_label,
+                "program": item.program,
+                "owner": item.owner,
+                "response_due_date": item.response_due_date,
+                "remediation_due_date": item.remediation_due_date,
+                "response_overdue": bool(
+                    item.response_due_date
+                    and item.response_due_date < today
+                    and not has_sent_response
+                ),
+                "remediation_overdue": item.overdue,
+                "status": item.get_status_display(),
+                "url": reverse("compliance:finding-detail", args=[item.pk]),
+                "sort_date": min(
+                    [
+                        value
+                        for value in [
+                            item.response_due_date if not has_sent_response else None,
+                            item.remediation_due_date,
+                        ]
+                        if value
+                    ],
+                    default=None,
+                ),
+            }
+        )
+    for item in diligences.select_related("engagement__program", "owner"):
+        rows.append(
+            {
+                "type": "Diligência externa",
+                "title": item.title,
+                "reference": f"{item.engagement.reference} · {item.reference}",
+                "program": item.engagement.program,
+                "owner": item.owner,
+                "response_due_date": item.response_due_date,
+                "remediation_due_date": None,
+                "response_overdue": item.overdue,
+                "remediation_overdue": False,
+                "status": item.get_status_display(),
+                "url": reverse("compliance:external-audit-diligence-detail", args=[item.pk]),
+                "sort_date": item.response_due_date,
+            }
+        )
+    rows.sort(
+        key=lambda row: (
+            row["sort_date"] is None,
+            row["sort_date"] or date.max,
+            row["type"],
+            row["title"],
+        )
+    )
+    type_labels = {
+        "finding": "achados",
+        "internal-finding": "achados internos",
+        "external-finding": "achados externos",
+        "external-diligence": "diligências externas",
+    }
+    deadline_labels = {
+        "response-overdue": "respostas de achados vencidas",
+        "remediation-overdue": "providências de achados vencidas",
+        "diligence-overdue": "diligências vencidas",
+    }
+    applied_filters = [
+        "em aberto",
+        *[
+        label
+        for label in [
+            type_labels.get(tracking_type),
+            deadline_labels.get(deadline),
+            f'busca: “{query}”' if query else None,
+        ]
+        if label
+        ],
+    ]
+    page = _page(request, rows)
+    return render(
+        request,
+        "compliance/tracking_list.html",
+        {
+            "page": page,
+            "total": len(rows),
+            "query": query,
+            "tracking_type": tracking_type,
+            "deadline": deadline,
+            "type_choices": [
+                ("finding", "Todos os achados"),
+                ("internal-finding", "Achado interno"),
+                ("external-finding", "Achado externo"),
+                ("external-diligence", "Diligência externa"),
+            ],
+            "deadline_choices": [
+                ("response-overdue", "Resposta de achado vencida"),
+                ("remediation-overdue", "Providência de achado vencida"),
+                ("diligence-overdue", "Diligência vencida"),
+            ],
+            "applied_filters": applied_filters,
+        },
+    )
+
+
+@compliance_access
 def catalog_list(request: HttpRequest) -> HttpResponse:
     releases = SCFCatalogRelease.objects.all()
+    version = request.GET.get("version", "").strip()
+    source = request.GET.get("source", "").strip()
+    if version:
+        releases = releases.filter(version__icontains=version)
+    if source:
+        releases = releases.filter(
+            Q(source_name__icontains=source)
+            | Q(imported_by__username__icontains=source)
+            | Q(imported_by__first_name__icontains=source)
+            | Q(imported_by__last_name__icontains=source)
+        )
     page = _page(request, releases)
+    filters = list_filter_context(
+        clear_url=reverse("compliance:catalog-list"),
+        total=page.paginator.count,
+        filter_id="catalog-filters",
+        controls=[
+            search_filter(
+                "version",
+                "Versão",
+                version,
+                placeholder="Ex.: 2025.1",
+                wide=False,
+            ),
+            search_filter(
+                "source",
+                "Origem ou responsável",
+                source,
+                placeholder="Arquivo de origem ou usuário",
+            ),
+        ],
+        active_labels=[
+            f'versão contém “{version}”' if version else None,
+            f'origem ou responsável contém “{source}”' if source else None,
+        ],
+    )
     return render(
         request,
         "compliance/catalog_list.html",
-        {"releases": page, "page": page, "can_import": can_import_catalog(request.user)},
+        {
+            "releases": page,
+            "page": page,
+            "can_import": can_import_catalog(request.user),
+            "version": version,
+            "source": source,
+            **filters,
+        },
     )
 
 
@@ -476,7 +964,26 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
 
 @compliance_access
 def program_list(request: HttpRequest) -> HttpResponse:
-    page = _page(request, scoped_programs(request.user))
+    programs = scoped_programs(request.user)
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    if focus not in {"", "scope", "active"}:
+        focus = ""
+    if status not in {"", *ProgramStatus.values}:
+        status = ""
+    if query:
+        programs = programs.filter(
+            Q(code__icontains=query)
+            | Q(name__icontains=query)
+            | Q(unit__code__icontains=query)
+            | Q(unit__name__icontains=query)
+        )
+    if status:
+        programs = programs.filter(status=status)
+    if focus == "active":
+        programs = programs.exclude(status=ProgramStatus.ARCHIVED)
+    page = _page(request, programs)
     manageable_program_ids = set(
         scoped_programs(
             request.user,
@@ -494,6 +1001,42 @@ def program_list(request: HttpRequest) -> HttpResponse:
             and program.current_baseline_id
             and program.current_baseline.state == BaselineState.ACTIVE
         )
+    focus_labels = {
+        "scope": "programas no escopo",
+        "active": "programas não arquivados",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("compliance:program-list"),
+        total=page.paginator.count,
+        filter_id="program-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, programa ou unidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [("scope", "No meu escopo"), ("active", "Não arquivados")],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                ProgramStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            focus_labels.get(focus),
+            dict(ProgramStatus.choices).get(status),
+        ],
+    )
     return render(
         request,
         "compliance/program_list.html",
@@ -501,6 +1044,10 @@ def program_list(request: HttpRequest) -> HttpResponse:
             "programs": page,
             "page": page,
             "can_manage": has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
+            "query": query,
+            "focus": focus,
+            "status": status,
+            **filters,
         },
     )
 
@@ -920,6 +1467,29 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
     campaigns = AssessmentCampaign.objects.filter(program__in=scoped_programs(request.user)).select_related(
         "program", "baseline"
     )
+    query = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "").strip()
+    deadline = request.GET.get("deadline", "").strip()
+    if status not in {"", *CampaignStatus.values}:
+        status = ""
+    if deadline not in {"", "overdue", "next-30"}:
+        deadline = ""
+    if query:
+        campaigns = campaigns.filter(
+            Q(name__icontains=query)
+            | Q(program__code__icontains=query)
+            | Q(program__name__icontains=query)
+            | Q(baseline__release__version__icontains=query)
+        )
+    if status:
+        campaigns = campaigns.filter(status=status)
+    if deadline == "overdue":
+        campaigns = campaigns.filter(due_date__lt=timezone.localdate())
+    elif deadline == "next-30":
+        campaigns = campaigns.filter(
+            due_date__gte=timezone.localdate(),
+            due_date__lte=timezone.localdate() + timedelta(days=30),
+        )
     manageable_programs = list(
         scoped_programs(
             request.user,
@@ -932,12 +1502,51 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
         if program.current_baseline_id and program.current_baseline.state == BaselineState.ACTIVE
     ]
     page = _page(request, campaigns)
+    deadline_labels = {
+        "overdue": "prazo vencido",
+        "next-30": "prazo nos próximos 30 dias",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("compliance:campaign-list"),
+        total=page.paginator.count,
+        filter_id="campaign-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Campanha, programa ou versão do baseline",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                CampaignStatus.choices,
+                empty_label="Todas as situações",
+            ),
+            choice_filter(
+                "deadline",
+                "Prazo",
+                deadline,
+                [("overdue", "Vencido"), ("next-30", "Próximos 30 dias")],
+                empty_label="Todos os prazos",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            dict(CampaignStatus.choices).get(status),
+            deadline_labels.get(deadline),
+        ],
+    )
     return render(
         request,
         "compliance/campaign_list.html",
         {
             "campaigns": page,
             "page": page,
+            "query": query,
+            "status": status,
+            "deadline": deadline,
             "creation_options": _program_action_options(
                 eligible_programs,
                 "compliance:campaign-create",
@@ -948,6 +1557,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
                 request.user,
                 CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
             ),
+            **filters,
         },
     )
 
@@ -1087,9 +1697,41 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
 @compliance_access
 def assessment_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_assessments(request.user)
-    state = request.GET.get("state", "")
+    query = request.GET.get("q", "").strip()
+    state = request.GET.get("state", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    if state not in {"", *AssessmentState.values}:
+        state = ""
+    if focus not in {"", "open", "overdue", "latest-approved"}:
+        focus = ""
+    if query:
+        queryset = queryset.filter(
+            Q(program_control__control__code__icontains=query)
+            | Q(program_control__control__title__icontains=query)
+            | Q(campaign__name__icontains=query)
+            | Q(campaign__program__code__icontains=query)
+            | Q(campaign__program__name__icontains=query)
+            | Q(executor__first_name__icontains=query)
+            | Q(executor__last_name__icontains=query)
+            | Q(executor__username__icontains=query)
+        )
     if state:
         queryset = queryset.filter(state=state)
+    if focus in {"open", "overdue"}:
+        queryset = queryset.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
+            state=AssessmentState.APPROVED
+        )
+        if focus == "overdue":
+            queryset = queryset.filter(due_date__lt=timezone.localdate())
+    elif focus == "latest-approved":
+        latest_approved = ControlAssessment.objects.filter(
+            program_control_id=OuterRef("program_control_id"),
+            state=AssessmentState.APPROVED,
+        ).order_by("-approved_at", "-pk")
+        queryset = queryset.filter(
+            state=AssessmentState.APPROVED,
+            pk=Subquery(latest_approved.values("pk")[:1]),
+        )
     eligible_programs = [
         program
         for program in scoped_programs(
@@ -1101,19 +1743,63 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         and program.current_baseline.state == BaselineState.ACTIVE
     ]
     page = _page(request, queryset)
+    focus_labels = {
+        "open": "avaliações abertas de campanhas em execução",
+        "overdue": "avaliações vencidas de campanhas em execução",
+        "latest-approved": "última avaliação aprovada por controle",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("compliance:assessment-list"),
+        total=page.paginator.count,
+        filter_id="assessment-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Controle, campanha, programa ou executor",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("open", "Abertas em campanhas em execução"),
+                    ("overdue", "Vencidas em campanhas em execução"),
+                    ("latest-approved", "Última aprovada por controle"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "state",
+                "Situação",
+                state,
+                AssessmentState.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            focus_labels.get(focus),
+            dict(AssessmentState.choices).get(state),
+        ],
+    )
     return render(
         request,
         "compliance/assessment_list.html",
         {
             "assessments": page,
             "page": page,
+            "query": query,
             "state": state,
-            "states": AssessmentState.choices,
+            "focus": focus,
+            "total": page.paginator.count,
             "creation_options": _program_action_options(
                 eligible_programs,
                 "compliance:campaign-create",
                 show_baseline=True,
             ),
+            **filters,
         },
     )
 
@@ -1121,6 +1807,28 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
 @compliance_access
 def evidence_list(request: HttpRequest) -> HttpResponse:
     evidence = scoped_evidence(request.user)
+    query = request.GET.get("q", "").strip()
+    kind = request.GET.get("kind", "").strip()
+    sharing = request.GET.get("sharing", "").strip()
+    if kind not in {"", *EvidenceKind.values}:
+        kind = ""
+    if sharing not in {"", "shared", "restricted"}:
+        sharing = ""
+    if query:
+        evidence = evidence.filter(
+            Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(original_name__icontains=query)
+            | Q(url__icontains=query)
+            | Q(erl_code__icontains=query)
+            | Q(program__code__icontains=query)
+            | Q(program__name__icontains=query)
+            | Q(assessment__program_control__control__code__icontains=query)
+        )
+    if kind:
+        evidence = evidence.filter(kind=kind)
+    if sharing:
+        evidence = evidence.filter(shared_with_descendants=sharing == "shared")
     editable_assessments = scoped_assessments(request.user).filter(
         executor=request.user,
         campaign__status=CampaignStatus.ACTIVE,
@@ -1144,10 +1852,52 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
         for assessment in editable_assessments
     ]
     page = _page(request, evidence)
+    filters = list_filter_context(
+        clear_url=reverse("compliance:evidence-list"),
+        total=page.paginator.count,
+        filter_id="evidence-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Evidência, arquivo, ERL, programa ou controle",
+            ),
+            choice_filter(
+                "kind",
+                "Tipo",
+                kind,
+                EvidenceKind.choices,
+                empty_label="Todos os tipos",
+            ),
+            choice_filter(
+                "sharing",
+                "Visibilidade",
+                sharing,
+                [("shared", "Compartilháveis"), ("restricted", "Restritas")],
+                empty_label="Todas",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            dict(EvidenceKind.choices).get(kind),
+            {"shared": "evidências compartilháveis", "restricted": "evidências restritas"}.get(
+                sharing
+            ),
+        ],
+    )
     return render(
         request,
         "compliance/evidence_list.html",
-        {"evidence": page, "page": page, "creation_options": creation_options},
+        {
+            "evidence": page,
+            "page": page,
+            "creation_options": creation_options,
+            "query": query,
+            "kind": kind,
+            "sharing": sharing,
+            **filters,
+        },
     )
 
 
@@ -1334,21 +2084,63 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
         ),
         Prefetch("reports", queryset=visible_reports),
     )
+    query = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "").strip()
+    if status not in {"", *ExternalAuditEngagementStatus.values}:
+        status = ""
+    if query:
+        engagements = engagements.filter(
+            Q(reference__icontains=query)
+            | Q(title__icontains=query)
+            | Q(audit_firm__icontains=query)
+            | Q(scope__icontains=query)
+            | Q(program__code__icontains=query)
+            | Q(program__name__icontains=query)
+        )
+    if status:
+        engagements = engagements.filter(status=status)
     eligible_programs = scoped_programs(
         request.user,
         capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
     )
     page = _page(request, engagements)
+    filters = list_filter_context(
+        clear_url=reverse("compliance:external-audit-engagement-list"),
+        total=page.paginator.count,
+        filter_id="external-audit-engagement-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Referência, auditoria, empresa, escopo ou programa",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                ExternalAuditEngagementStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            dict(ExternalAuditEngagementStatus.choices).get(status),
+        ],
+    )
     return render(
         request,
         "compliance/external_audit_engagement_list.html",
         {
             "engagements": page,
             "page": page,
+            "query": query,
+            "status": status,
             "creation_options": _program_action_options(
                 eligible_programs,
                 "compliance:external-audit-engagement-create",
             ),
+            **filters,
         },
     )
 
@@ -1735,6 +2527,27 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
         .prefetch_related(Prefetch("findings", queryset=visible_findings))
         .distinct()
     )
+    query = request.GET.get("q", "").strip()
+    deadline = request.GET.get("deadline", "").strip()
+    if deadline not in {"", "overdue", "next-30"}:
+        deadline = ""
+    if query:
+        reports = reports.filter(
+            Q(reference__icontains=query)
+            | Q(title__icontains=query)
+            | Q(issuer__icontains=query)
+            | Q(engagement__reference__icontains=query)
+            | Q(engagement__title__icontains=query)
+            | Q(program__code__icontains=query)
+            | Q(program__name__icontains=query)
+        )
+    if deadline == "overdue":
+        reports = reports.filter(response_due_date__lt=timezone.localdate())
+    elif deadline == "next-30":
+        reports = reports.filter(
+            response_due_date__gte=timezone.localdate(),
+            response_due_date__lte=timezone.localdate() + timedelta(days=30),
+        )
     eligible_engagements = ExternalAuditEngagement.objects.filter(
         program__in=scoped_programs(
             request.user,
@@ -1750,10 +2563,45 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
         for engagement in eligible_engagements
     ]
     page = _page(request, reports)
+    deadline_labels = {
+        "overdue": "prazo de resposta vencido",
+        "next-30": "prazo de resposta nos próximos 30 dias",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("compliance:external-report-list"),
+        total=page.paginator.count,
+        filter_id="external-report-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Referência, relatório, auditoria, empresa ou programa",
+            ),
+            choice_filter(
+                "deadline",
+                "Prazo de resposta",
+                deadline,
+                [("overdue", "Vencido"), ("next-30", "Próximos 30 dias")],
+                empty_label="Todos os prazos",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            deadline_labels.get(deadline),
+        ],
+    )
     return render(
         request,
         "compliance/external_report_list.html",
-        {"reports": page, "page": page, "creation_options": creation_options},
+        {
+            "reports": page,
+            "page": page,
+            "creation_options": creation_options,
+            "query": query,
+            "deadline": deadline,
+            **filters,
+        },
     )
 
 
@@ -1903,15 +2751,90 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         for report in eligible_reports
     ]
     findings = scoped_findings(request.user).prefetch_related("responses")
+    query = request.GET.get("q", "").strip()
+    origin = request.GET.get("origin", "").strip()
+    status = request.GET.get("status", "").strip()
+    severity = request.GET.get("severity", "").strip()
+    if origin not in {"", "internal", "external"}:
+        origin = ""
+    if status not in {"", *FindingStatus.values}:
+        status = ""
+    if severity not in {"", *FindingSeverity.values}:
+        severity = ""
+    if query:
+        findings = findings.filter(
+            Q(reference__icontains=query)
+            | Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(recommendation__icontains=query)
+            | Q(program__code__icontains=query)
+            | Q(program__name__icontains=query)
+            | Q(assessment__program_control__control__code__icontains=query)
+            | Q(external_report__reference__icontains=query)
+            | Q(owner__first_name__icontains=query)
+            | Q(owner__last_name__icontains=query)
+            | Q(owner__username__icontains=query)
+        )
+    if status:
+        findings = findings.filter(status=status)
+    if severity:
+        findings = findings.filter(severity=severity)
+    internal_queryset = findings.filter(assessment__isnull=False)
+    external_queryset = findings.filter(external_report__isnull=False)
+    if origin == "internal":
+        external_queryset = external_queryset.none()
+    elif origin == "external":
+        internal_queryset = internal_queryset.none()
     internal_findings = _page(
         request,
-        findings.filter(assessment__isnull=False),
+        internal_queryset,
         parameter="internos",
     )
     external_findings = _page(
         request,
-        findings.filter(external_report__isnull=False),
+        external_queryset,
         parameter="externos",
+    )
+    total = internal_findings.paginator.count + external_findings.paginator.count
+    filters = list_filter_context(
+        clear_url=reverse("compliance:finding-list"),
+        total=total,
+        filter_id="finding-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Referência, achado, programa, controle ou responsável",
+            ),
+            choice_filter(
+                "origin",
+                "Origem",
+                origin,
+                [("internal", "Interna"), ("external", "Externa")],
+                empty_label="Todas as origens",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                FindingStatus.choices,
+                empty_label="Todas as situações",
+            ),
+            choice_filter(
+                "severity",
+                "Severidade",
+                severity,
+                FindingSeverity.choices,
+                empty_label="Todas as severidades",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            {"internal": "achados internos", "external": "achados externos"}.get(origin),
+            dict(FindingStatus.choices).get(status),
+            dict(FindingSeverity.choices).get(severity),
+        ],
     )
     return render(
         request,
@@ -1920,6 +2843,11 @@ def finding_list(request: HttpRequest) -> HttpResponse:
             "internal_findings": internal_findings,
             "external_findings": external_findings,
             "creation_options": creation_options,
+            "query": query,
+            "origin": origin,
+            "status": status,
+            "severity": severity,
+            **filters,
         },
     )
 
@@ -2311,18 +3239,75 @@ def report_list(request: HttpRequest) -> HttpResponse:
     reports = ComplianceReport.objects.filter(program__in=programs).select_related(
         "program", "campaign", "requested_by"
     )
+    query = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "").strip()
+    report_format = request.GET.get("format", "").strip()
+    if status not in {"", *ReportStatus.values}:
+        status = ""
+    if report_format not in {"", *ReportFormat.values}:
+        report_format = ""
+    if query:
+        reports = reports.filter(
+            Q(program__code__icontains=query)
+            | Q(program__name__icontains=query)
+            | Q(campaign__name__icontains=query)
+            | Q(filename__icontains=query)
+            | Q(requested_by__username__icontains=query)
+            | Q(requested_by__first_name__icontains=query)
+            | Q(requested_by__last_name__icontains=query)
+        )
+    if status:
+        reports = reports.filter(status=status)
+    if report_format:
+        reports = reports.filter(format=report_format)
     page = _page(request, reports)
+    filters = list_filter_context(
+        clear_url=reverse("compliance:report-list"),
+        total=page.paginator.count,
+        filter_id="compliance-report-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Programa, campanha, arquivo ou solicitante",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                ReportStatus.choices,
+                empty_label="Todas as situações",
+            ),
+            choice_filter(
+                "format",
+                "Formato",
+                report_format,
+                ReportFormat.choices,
+                empty_label="Todos os formatos",
+            ),
+        ],
+        active_labels=[
+            f'busca: “{query}”' if query else None,
+            dict(ReportStatus.choices).get(status),
+            dict(ReportFormat.choices).get(report_format),
+        ],
+    )
     return render(
         request,
         "compliance/report_list.html",
         {
             "reports": page,
             "page": page,
+            "query": query,
+            "status": status,
+            "report_format": report_format,
             "creation_options": _program_action_options(
                 eligible_programs,
                 "compliance:report-request",
                 show_baseline=True,
             ),
+            **filters,
         },
     )
 

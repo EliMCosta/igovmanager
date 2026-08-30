@@ -1,0 +1,14 @@
+{% extends "management/base.html" %}
+{% block title %}Inventário de topologia{% endblock %}
+{% block content %}
+<div class="content-heading"><div><span class="eyebrow text-primary">Topologia · Rastreabilidade</span><h1>Inventário de topologia</h1><p>Nós ativos e relações visíveis que compõem os indicadores do painel.</p></div><a class="btn btn-outline-primary" href="{% url 'management:topology' %}">Abrir grafo</a></div>
+{% include "management/_list_filters.html" %}
+<div class="panel table-responsive operational-table">
+  {% if inventory_type == 'nodes' %}
+    <table class="table table-hover align-middle mb-0"><thead><tr><th>Nó</th><th>Tipo</th><th>Unidade</th><th>Origem externa</th><th>Situação</th></tr></thead><tbody>{% for item in page %}<tr><td data-label="Nó"><a href="{% url 'management:topology' %}?root={{ item.pk }}">{{ item.label }}</a></td><td data-label="Tipo">{{ item.get_kind_display }}</td><td data-label="Unidade">{{ item.unit.code|default:"Institucional" }}</td><td data-label="Origem externa">{% if item.external_source %}{{ item.external_source }} · {{ item.external_id }}{% else %}Objeto local{% endif %}</td><td data-label="Situação"><span class="badge text-bg-success">Ativo</span></td></tr>{% empty %}<tr><td colspan="5" class="py-5 text-center text-muted">Nenhum nó ativo encontrado.</td></tr>{% endfor %}</tbody></table>
+  {% else %}
+    <table class="table table-hover align-middle mb-0"><thead><tr><th>Origem</th><th>Relação</th><th>Destino</th><th>Observações</th></tr></thead><tbody>{% for item in page %}<tr><td data-label="Origem"><a href="{% url 'management:topology' %}?root={{ item.source_id }}">{{ item.source.label }}</a></td><td data-label="Relação">{{ item.get_relation_display }}</td><td data-label="Destino"><a href="{% url 'management:topology' %}?root={{ item.target_id }}">{{ item.target.label }}</a></td><td data-label="Observações">{{ item.notes|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="py-5 text-center text-muted">Nenhuma relação visível encontrada.</td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+</div>
+{% include "management/_pagination.html" %}
+{% endblock %}

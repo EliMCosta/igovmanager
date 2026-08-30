@@ -551,6 +551,7 @@ urlpatterns = [
     path("exportacoes/<uuid:pk>/", views.export_detail, name="export-detail"),
     path("exportacoes/<uuid:pk>/download/", views.export_download, name="export-download"),
     path("topologia/", views.topology, name="topology"),
+    path("topologia/inventario/", views.topology_inventory_list, name="topology-inventory-list"),
     path("topologia/matriz/", views.topology_matrix, name="topology-matrix"),
     path("topologia/matriz/exportar.csv", views.topology_matrix_export, name="topology-matrix-export"),
     path("topologia/<uuid:pk>/grafo.json", views.topology_graph, name="topology-graph"),

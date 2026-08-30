@@ -203,11 +203,13 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "compliance:campaign-list",
         "compliance:catalog-list",
         "compliance:evidence-list",
+        "compliance:effective-control-list",
         "compliance:external-audit-engagement-list",
         "compliance:external-report-list",
         "compliance:finding-list",
         "compliance:program-list",
         "compliance:report-list",
+        "compliance:tracking-list",
         "management:access-role-list",
         "management:audit-list",
         "management:change-list",
@@ -234,6 +236,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:supplier-evaluation-list",
         "management:supplier-list",
         "management:task-list",
+        "management:topology-inventory-list",
         "management:unit-list",
         "management:user-list",
     }
@@ -690,6 +693,7 @@ _routes(
     ),
 )
 _route("management", "topology", "topology")
+_route("management", "topology-inventory-list", "topology", "Inventário de topologia")
 _route("management", "topology-matrix", "topology", "Matriz consumidor × dependência")
 _route("management", "topology-matrix-export", "topology", "Exportar matriz")
 _route("management", "topology-graph", "topology")
@@ -895,6 +899,8 @@ _route(
 )
 
 _route("compliance", "compliance-dashboard", "compliance-overview")
+_route("compliance", "effective-control-list", "compliance-programs", "Controles efetivos")
+_route("compliance", "tracking-list", "compliance-findings", "Achados e diligências em aberto")
 _route("compliance", "program-list", "compliance-programs")
 _route("compliance", "program-create", "compliance-programs", "Novo programa")
 _route("compliance", "program-detail", "compliance-programs", "Programa", label_source="program.code")

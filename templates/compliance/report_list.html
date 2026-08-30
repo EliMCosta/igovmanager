@@ -6,6 +6,7 @@
   {% include "compliance/_creation_menu.html" with label="Nova exportação" prompt="Escolha o programa que será consolidado." options=creation_options only %}
 </div>
 <div class="workflow-hint" role="note"><strong>Exportação consolidada:</strong> escolha um programa e, no formulário seguinte, defina a campanha e o formato de saída.</div>
+{% include "management/_list_filters.html" %}
 <div class="panel table-responsive"><table class="table"><thead><tr><th>Programa</th><th>Campanha</th><th>Formato</th><th>Situação</th><th>Solicitado por</th><th>Data</th><th></th></tr></thead><tbody>{% for item in reports %}<tr><td>{{ item.program.code }}</td><td>{{ item.campaign.name|default:"Todos os resultados aprovados" }}</td><td>{{ item.format }}</td><td>{{ item.get_status_display }}</td><td>{{ item.requested_by }}</td><td>{{ item.created_at|date:"d/m/Y H:i" }}</td><td>{% if item.status == 'READY' %}<a class="btn btn-sm btn-outline-primary" href="{% url 'compliance:report-download' item.pk %}">Baixar</a>{% elif item.error %}<span class="text-danger" title="{{ item.error }}">Falhou</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="7">Nenhuma exportação solicitada.</td></tr>{% endfor %}</tbody></table></div>
 {% include "management/_pagination.html" %}
 {% endblock %}

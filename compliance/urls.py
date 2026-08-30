@@ -6,6 +6,8 @@ app_name = "compliance"
 
 urlpatterns = [
     path("", views.dashboard, name="compliance-dashboard"),
+    path("controles-efetivos/", views.effective_control_list, name="effective-control-list"),
+    path("acompanhamento/", views.tracking_list, name="tracking-list"),
     path("catalogo/", views.catalog_list, name="catalog-list"),
     path("catalogo/<uuid:pk>/", views.catalog_detail, name="catalog-detail"),
     path("controles/<uuid:pk>/", views.control_detail, name="control-detail"),

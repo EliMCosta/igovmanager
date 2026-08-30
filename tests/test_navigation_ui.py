@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
@@ -12,6 +13,7 @@ from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import URLResolver, get_resolver, resolve, reverse
 
+from core.models import Role
 from core.navigation import NAVIGABLE_LIST_DESTINATIONS, ROUTES, management_navigation_state
 from governance.templatetags.govtic import management_nav_attrs, nav_attrs
 
@@ -98,6 +100,26 @@ def test_every_html_list_route_has_a_registered_navigation_destination():
     }
 
     assert list_routes == NAVIGABLE_LIST_DESTINATIONS
+
+
+@pytest.mark.django_db
+def test_every_internal_list_keeps_combinable_filter_controls_visible(client, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    client.force_login(admin)
+
+    for route_name in sorted(NAVIGABLE_LIST_DESTINATIONS):
+        response = client.get(reverse(route_name))
+        assert response.status_code == 200, route_name
+        body = response.content.decode()
+        get_forms = re.findall(
+            r'<form\b(?=[^>]*\bmethod="get")[^>]*>(.*?)</form>',
+            body,
+            flags=re.DOTALL,
+        )
+        assert get_forms, f"{route_name} não exibe controles de filtro após a limpeza"
+        assert any(
+            len(re.findall(r'\bname="[^"]+"', form)) >= 2 for form in get_forms
+        ), f"{route_name} não permite combinar critérios de filtro"
 
 
 @pytest.mark.parametrize(

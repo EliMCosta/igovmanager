@@ -671,14 +671,38 @@ main:focus-visible {
   font-weight: 610;
 }
 
-.metric-card > strong {
+.metric-card > strong,
+.metric-card > .metric-value-link {
   position: relative;
   z-index: 1;
-  color: var(--gov-primary-dark);
+  color: var(--gov-ink);
   font-size: 2.45rem;
   font-weight: 735;
   line-height: 1;
   letter-spacing: -.045em;
+}
+
+.metric-value-link {
+  width: fit-content;
+  text-decoration: none;
+}
+
+.metric-value-link:hover,
+.metric-card small a:hover {
+  text-decoration: underline;
+}
+
+.metric-card small a {
+  color: inherit;
+  text-decoration: none;
+  text-decoration-thickness: .08em;
+  text-underline-offset: .16em;
+}
+
+.metric-value-unit {
+  font-size: .72rem;
+  font-weight: 680;
+  letter-spacing: 0;
 }
 
 .metric-card.metric-attention {
@@ -696,7 +720,8 @@ main:focus-visible {
   padding: 1.18rem;
 }
 
-.metric-card.compact > strong {
+.metric-card.compact > strong,
+.metric-card.compact > .metric-value-link {
   font-size: 1.85rem;
 }
 
@@ -2092,7 +2117,6 @@ textarea.form-control {
 }
 
 .dashboard-kpi .metric-card-top > a:hover {
-  color: var(--gov-primary);
   text-decoration: underline;
 }
 
@@ -2162,6 +2186,16 @@ textarea.form-control {
   min-width: 2px;
 }
 
+.dashboard-segment:hover {
+  filter: brightness(.88);
+}
+
+.dashboard-segment:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--gov-primary-dark);
+  outline-offset: -2px;
+}
+
 .dashboard-segment + .dashboard-segment {
   box-shadow: -2px 0 #fff;
 }
@@ -2202,11 +2236,25 @@ textarea.form-control {
 .dashboard-legend li {
   min-width: 0;
   display: grid;
-  grid-template-columns: .65rem minmax(0, 1fr) auto;
+  grid-template-columns: .65rem minmax(0, 1fr);
   gap: .5rem;
   align-items: center;
   color: var(--gov-muted);
   font-size: .78rem;
+}
+
+.dashboard-legend li > a {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.dashboard-legend li > a:hover {
+  color: var(--gov-primary);
+  text-decoration: underline;
 }
 
 .dashboard-legend li strong {
@@ -2270,6 +2318,17 @@ textarea.form-control {
   margin-top: .35rem;
   color: var(--gov-muted);
   font-size: .67rem;
+}
+
+.dashboard-donut a,
+.dashboard-coverage-ring a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.dashboard-donut a:hover,
+.dashboard-coverage-ring a:hover {
+  text-decoration: underline;
 }
 
 .dashboard-legend-compact {
@@ -2453,7 +2512,8 @@ textarea.form-control {
   text-transform: none;
 }
 
-.dashboard-domain-card dt a {
+.dashboard-domain-card dt a,
+.dashboard-domain-card dt > span {
   color: var(--gov-muted);
   font-size: .76rem;
   text-decoration: none;
@@ -2476,11 +2536,84 @@ textarea.form-control {
   font-size: 1.05rem;
 }
 
+.dashboard-domain-card dd a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.dashboard-domain-card dd a:hover {
+  color: var(--gov-primary);
+  text-decoration: underline;
+}
+
 .dashboard-domain-card dd span {
   max-width: 10rem;
   color: var(--gov-muted);
   font-size: .65rem;
   line-height: 1.25;
+}
+
+.filter-summary {
+  display: flex;
+  gap: .65rem 1.25rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: .9rem 1.1rem;
+  border-left: .25rem solid var(--gov-primary);
+  color: var(--gov-muted);
+}
+
+.list-filter-panel {
+  padding: 1rem 1.1rem 1.1rem;
+}
+
+.list-filter-heading {
+  display: flex;
+  gap: .75rem 1.5rem;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.list-filter-heading p {
+  color: var(--gov-muted);
+  font-size: .88rem;
+}
+
+.list-filter-count {
+  white-space: nowrap;
+}
+
+.list-filter-form,
+.list-filter-grid {
+  min-width: 0;
+}
+
+.list-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(10rem, 1fr));
+  gap: .9rem;
+  align-items: end;
+}
+
+.list-filter-field {
+  min-width: 0;
+}
+
+.list-filter-field-wide {
+  grid-column: span 2;
+}
+
+.list-filter-actions {
+  display: flex;
+  gap: .6rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.list-filter-actions .btn {
+  white-space: nowrap;
 }
 
 .dashboard-domain-link {
@@ -3193,6 +3326,10 @@ textarea.form-control {
     padding-right: 1.25rem;
     padding-left: 1.25rem;
   }
+
+  .list-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 767.98px) {
@@ -3486,6 +3623,24 @@ textarea.form-control {
     width: 100%;
     min-width: 0;
     flex: 0 0 auto;
+  }
+
+  .list-filter-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .list-filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .list-filter-field-wide {
+    grid-column: auto;
+  }
+
+  .list-filter-actions,
+  .list-filter-actions .btn {
+    width: 100%;
   }
 
   .management-content {

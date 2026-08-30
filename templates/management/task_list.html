@@ -19,18 +19,25 @@
 
 <div class="panel mb-4">
   <form method="get" class="row g-3 align-items-end" aria-label="Filtrar minhas pendências">
-    <div class="col-lg-6">
+    <div class="col-lg-4">
       <label class="form-label" for="task-group">Responsabilidade</label>
       <select class="form-select" id="task-group" name="group" data-auto-submit>
         <option value="">Todas</option>
         {% for group in task_groups %}<option value="{{ group.key }}"{% if filters.selected_group == group.key %} selected{% endif %}>{{ group.label }} ({{ group.count }})</option>{% endfor %}
       </select>
     </div>
-    <div class="col-lg-6">
+    <div class="col-lg-4">
       <label class="form-label" for="task-domain">Domínio</label>
       <select class="form-select" id="task-domain" name="domain" data-auto-submit>
         <option value="">Todos os domínios</option>
         {% for domain in filters.domains %}<option value="{{ domain.key }}"{% if filters.selected_domain == domain.key %} selected{% endif %}>{{ domain.label }} ({{ domain.count }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-lg-4">
+      <label class="form-label" for="task-kind">Tipo</label>
+      <select class="form-select" id="task-kind" name="kind" data-auto-submit>
+        <option value="">Todos os tipos</option>
+        <option value="followup"{% if filters.selected_kind == 'followup' %} selected{% endif %}>Diligências e providências</option>
       </select>
     </div>
   </form>
@@ -42,11 +49,12 @@
       <div class="panel-heading"><h2>{{ group.label }}</h2><span class="badge text-bg-secondary">{{ group.count }}</span></div>
       <div class="table-responsive operational-table">
         <table class="table table-hover align-middle mb-0">
-          <thead><tr><th>Domínio</th><th>Pendência</th><th>Unidade</th><th>Situação</th><th>Prazo</th><th>Ação</th></tr></thead>
+          <thead><tr><th>Domínio</th><th>Tipo</th><th>Pendência</th><th>Unidade</th><th>Situação</th><th>Prazo</th><th>Ação</th></tr></thead>
           <tbody>
             {% for item in group.items %}
               <tr>
                 <td data-label="Domínio"><span class="badge text-bg-{{ item.tone }}">{{ item.domain }}</span></td>
+                <td data-label="Tipo">{{ item.type_label|default:"—" }}</td>
                 <td data-label="Pendência"><a href="{{ item.url }}">{{ item.title }}</a></td>
                 <td data-label="Unidade">{{ item.unit }}</td>
                 <td data-label="Situação">{{ item.state }}</td>

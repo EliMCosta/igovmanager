@@ -34,7 +34,6 @@ from compliance.models import (
     ComplianceFinding,
     ComplianceProgram,
     ControlAssessment,
-    ControlResponsibility,
     ExternalAuditDiligence,
     ExternalAuditDiligenceStatus,
     FindingAction,
@@ -43,8 +42,6 @@ from compliance.models import (
     FindingResponseStatus,
     FindingSeverity,
     FindingStatus,
-    ProgramControl,
-    ResponsibilityKind,
 )
 from compliance.services.dashboard import compliance_posture
 from core.models import BackgroundJob, CapabilityCode, OrganizationUnit, Role, RoleAssignment
@@ -136,6 +133,12 @@ CHART_COLORS = {
     "info": "var(--dashboard-info)",
     "neutral": "var(--dashboard-neutral)",
 }
+
+
+def _filtered_url(route_name: str, **filters) -> str:
+    query = urlencode({key: value for key, value in filters.items() if value not in {None, ""}})
+    url = reverse(route_name)
+    return f"{url}?{query}" if query else url
 
 FINAL_FINDING_STATUSES = (
     FindingStatus.INTERNALLY_COMPLETED,
@@ -324,6 +327,8 @@ def _priority_item(
     due_date: date | None = None,
     assignees=(),
     group: str = "execute",
+    kind: str = "",
+    type_label: str = "",
 ) -> dict:
     tones = {0: "danger", 1: "warning", 2: "info"}
     unit_label = _unit_label(unit)
@@ -341,6 +346,8 @@ def _priority_item(
         "group": group,
         "group_label": PERSONAL_TASK_GROUP_LABELS[group],
         "action_label": PERSONAL_TASK_ACTION_LABELS[group],
+        "kind": kind,
+        "type_label": type_label,
         "_assignees": {str(value) for value in assignees if value},
     }
 
@@ -448,34 +455,6 @@ def _bounded_records(
     ordering: tuple,
 ) -> list:
     return list(queryset.filter(priority_filter).order_by(*ordering)[:SCOPE_PRIORITY_LIMIT])
-
-
-def rasci_gap_count(programs) -> int:
-    current_baseline_ids = programs.exclude(current_baseline=None).values("current_baseline_id")
-    scoped_role_assignments = RoleAssignment.objects.filter(
-        user_id=OuterRef("user_id"), role__active=True
-    ).filter(Q(unit__isnull=True) | Q(unit_id=OuterRef("program_control__baseline__program__unit_id")))
-    valid_responsibilities = (
-        ControlResponsibility.objects.filter(
-            program_control_id=OuterRef("pk"),
-            user__is_active=True,
-        )
-        .annotate(user_in_scope=Exists(scoped_role_assignments))
-        .filter(Q(user__is_superuser=True) | Q(user_in_scope=True))
-    )
-    return (
-        ProgramControl.objects.filter(baseline_id__in=current_baseline_ids)
-        .annotate(
-            has_responsible=Exists(
-                valid_responsibilities.filter(responsibility=ResponsibilityKind.RESPONSIBLE)
-            ),
-            has_accountable=Exists(
-                valid_responsibilities.filter(responsibility=ResponsibilityKind.ACCOUNTABLE)
-            ),
-        )
-        .filter(Q(has_responsible=False) | Q(has_accountable=False))
-        .count()
-    )
 
 
 def _with_indicator_result(queryset):
@@ -814,6 +793,8 @@ def _personal_task_candidates(
                     urgency=0 if item.overdue else 1 if item.response_due_date <= horizon else 2,
                     due_date=item.response_due_date,
                     assignees=[user.pk],
+                    kind="followup",
+                    type_label="Diligência externa",
                 )
             )
         for item in records.get("actions", []):
@@ -830,6 +811,12 @@ def _personal_task_candidates(
                     urgency=0 if item.overdue else 1 if item.due_date <= horizon else 2,
                     due_date=item.due_date,
                     assignees=[user.pk],
+                    kind="followup",
+                    type_label=(
+                        "Providência interna"
+                        if item.finding.assessment_id
+                        else "Providência externa"
+                    ),
                 )
             )
         for item in records.get("assessments", []):
@@ -1315,6 +1302,7 @@ def build_personal_tasks(
     raw_unit: str = "",
     raw_domain: str = "",
     raw_group: str = "",
+    raw_kind: str = "",
 ) -> dict:
     today = timezone.localdate()
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
@@ -1327,6 +1315,9 @@ def build_personal_tasks(
     selected_group = raw_group.strip()
     if selected_group and selected_group not in PERSONAL_TASK_GROUP_LABELS:
         raise Http404("Grupo de pendências inválido.")
+    selected_kind = raw_kind.strip()
+    if selected_kind not in {"", "followup"}:
+        selected_kind = ""
 
     records: dict[str, list] = defaultdict(list)
 
@@ -1586,8 +1577,13 @@ def build_personal_tasks(
         if selected_domain
         else all_tasks
     )
-    group_counts = Counter(item["group"] for item in domain_tasks)
-    tasks = domain_tasks
+    kind_tasks = (
+        [item for item in domain_tasks if item["kind"] == selected_kind]
+        if selected_kind
+        else domain_tasks
+    )
+    group_counts = Counter(item["group"] for item in kind_tasks)
+    tasks = kind_tasks
     if selected_group:
         tasks = [item for item in tasks if item["group"] == selected_group]
 
@@ -1597,6 +1593,7 @@ def build_personal_tasks(
             for key, value in {
                 "domain": domain,
                 "group": group,
+                "kind": selected_kind,
             }.items()
             if value
         }
@@ -1632,6 +1629,7 @@ def build_personal_tasks(
             "domain_counts": dict(domain_counts),
             "selected_domain": selected_domain,
             "selected_group": selected_group,
+            "selected_kind": selected_kind,
         },
     }
 
@@ -1955,6 +1953,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             ),
         ]
     )
+    for segment in objective_segments:
+        segment["url"] = _filtered_url(
+            "management:objective-list",
+            focus="current",
+            status=segment["key"],
+        )
 
     risk_matrix = []
     for impact in range(5, 0, -1):
@@ -1971,6 +1975,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     "score": score,
                     "count": risk_cells[(probability, impact)],
                     "tone": tone,
+                    "url": _filtered_url(
+                        "management:risk-list",
+                        focus="open",
+                        probability=probability,
+                        impact=impact,
+                    ),
                 }
             )
         risk_matrix.append({"impact": impact, "cells": cells})
@@ -1998,6 +2008,11 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             ("NO_DATA", "Sem medição aprovada", indicators_without_data, "neutral"),
         ]
     )
+    for segment in indicator_segments:
+        segment["url"] = _filtered_url(
+            "management:indicator-list",
+            result=segment["key"],
+        )
     compliance_unit_ids = access.capability_unit_ids(CapabilityCode.COMPLIANCE_VIEW)
     all_scoped_assessments = ControlAssessment.objects.select_related(
         "campaign__program__unit",
@@ -2061,7 +2076,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             ordering=("due_date", "program_control__control__code"),
         )
         compliance_state = "ready" if posture["control_count"] else "empty"
-        rasci_gaps = rasci_gap_count(programs)
+        rasci_gaps = posture["rasci_gap_count"]
     else:
         posture = {
             "control_count": 0,
@@ -2082,6 +2097,11 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             ("NAO_APLICAVEL", "Não aplicável", compliance_results["NAO_APLICAVEL"], "neutral"),
         ]
     )
+    for segment in compliance_segments:
+        segment["url"] = _filtered_url(
+            "compliance:effective-control-list",
+            result=segment["key"],
+        )
 
     renewal_segments = _segments(
         [
@@ -2119,6 +2139,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             ),
         ]
     )
+    for segment in renewal_segments:
+        segment["url"] = _filtered_url(
+            "management:contract-list",
+            focus="active",
+            state=segment["key"],
+        )
 
     publication_queryset = Publication.objects.all()
     if unit_ids is not None:
@@ -2428,6 +2454,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "icon": "target",
             "tone": "attention" if attention_objective_count else "default",
             "url": reverse("management:objective-list"),
+            "value_url": _filtered_url("management:objective-list", focus="attention"),
+            "detail_url": _filtered_url("management:objective-list", focus="open"),
             "format": "number",
         },
         {
@@ -2437,6 +2465,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "icon": "risk",
             "tone": "danger" if high_risk_count else "default",
             "url": reverse("management:risk-list"),
+            "value_url": _filtered_url("management:risk-list", focus="high"),
+            "detail_url": _filtered_url("management:risk-list", focus="open"),
             "format": "number",
         },
         {
@@ -2446,6 +2476,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "icon": "indicator",
             "tone": "attention" if indicators_attention or indicators_without_data else "default",
             "url": reverse("management:indicator-list"),
+            "value_url": _filtered_url("management:indicator-list", focus="attention"),
+            "detail_url": _filtered_url("management:indicator-list", result="NO_DATA"),
             "format": "number",
         },
         {
@@ -2463,6 +2495,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             if compliance_results["PARCIAL"] or compliance_results["NAO_CONFORME"]
             else "default",
             "url": reverse("compliance:compliance-dashboard"),
+            "value_url": _filtered_url(
+                "compliance:effective-control-list", evaluation="evaluated"
+            ),
+            "detail_url": _filtered_url(
+                "compliance:effective-control-list", result="attention"
+            ),
             "format": "percent",
             "state": compliance_state,
         },
@@ -2473,6 +2511,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "icon": "continuity",
             "tone": "attention" if attention_plan_count else "default",
             "url": reverse("management:continuity-list"),
+            "value_url": _filtered_url("management:continuity-list", focus="attention"),
+            "detail_url": _filtered_url("management:continuity-list", focus="active"),
             "format": "number",
         },
         {
@@ -2482,6 +2522,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "icon": "contracts",
             "tone": "danger" if contract_metrics["action_required"] else "default",
             "url": reverse("management:contract-list"),
+            "value_url": _filtered_url(
+                "management:contract-list", focus="action-required"
+            ),
+            "detail_url": _filtered_url(
+                "management:contract-list", focus="action-required"
+            ),
             "format": "currency",
         },
     ]
@@ -2495,19 +2541,27 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 {
                     "label": "Decisões abertas",
                     "value": decisions_open,
-                    "detail": f"{decisions_overdue} vencida(s)",
-                    "url": reverse("management:decision-list"),
+                    "url": _filtered_url("management:decision-list", focus="open"),
+                    "details": [
+                        {
+                            "value": decisions_overdue,
+                            "label": "vencida(s)",
+                            "url": _filtered_url("management:decision-list", focus="overdue"),
+                        }
+                    ],
                 },
                 {
                     "label": "Documentos direcionadores em atenção",
                     "value": guiding_documents_attention,
-                    "url": reverse("management:guiding-document-list"),
+                    "url": _filtered_url("management:guiding-document-list", focus="attention"),
                 },
                 {
                     "label": "Lacunas RASCI",
                     "value": rasci_gaps,
                     "state": compliance_state,
-                    "url": reverse("management:governance-dashboard"),
+                    "url": _filtered_url(
+                        "compliance:effective-control-list", issue="rasci-gap"
+                    ),
                 },
             ],
         },
@@ -2519,27 +2573,59 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 {
                     "label": "Serviços ativos",
                     "value": service_counts["active"],
-                    "detail": f"{service_counts['critical']} críticos/altos",
-                    "url": reverse("management:service-list"),
+                    "url": _filtered_url("management:service-list", focus="active"),
+                    "details": [
+                        {
+                            "value": service_counts["critical"],
+                            "label": "críticos/altos",
+                            "url": _filtered_url("management:service-list", focus="high"),
+                        }
+                    ],
                 },
                 {
                     "label": "Processos ativos",
                     "value": process_counts["active"],
-                    "detail": f"{process_counts['critical']} críticos/altos · {process_counts['overdue']} revisão(ões) vencida(s)",
-                    "url": reverse("management:process-list"),
+                    "url": _filtered_url("management:process-list", focus="active"),
+                    "details": [
+                        {
+                            "value": process_counts["critical"],
+                            "label": "críticos/altos",
+                            "url": _filtered_url("management:process-list", focus="high"),
+                        },
+                        {
+                            "value": process_counts["overdue"],
+                            "label": "revisão(ões) vencida(s)",
+                            "url": _filtered_url("management:process-list", focus="overdue"),
+                        },
+                    ],
                 },
                 {
                     "label": "Fornecedores visíveis",
                     "value": supplier_count,
                     "detail": f"{blocked_supplier_count} impedido(s)",
-                    "url": reverse("management:supplier-list"),
+                    "url": _filtered_url("management:supplier-list", focus="visible"),
+                    "details": [
+                        {
+                            "value": blocked_supplier_count,
+                            "label": "impedido(s)",
+                            "url": _filtered_url("management:supplier-list", focus="blocked"),
+                        }
+                    ],
                 },
                 {
                     "label": "Contratos ativos",
                     "value": contract_metrics["total"],
                     "detail": current_value,
                     "detail_format": "currency",
-                    "url": reverse("management:contract-list"),
+                    "url": _filtered_url("management:contract-list", focus="active"),
+                    "details": [
+                        {
+                            "value": current_value,
+                            "format": "currency",
+                            "label": "sob gestão",
+                            "url": _filtered_url("management:contract-list", focus="active"),
+                        }
+                    ],
                 },
             ],
         },
@@ -2551,24 +2637,26 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 {
                     "label": "Mudanças aguardando decisão",
                     "value": changes_waiting,
-                    "url": reverse("management:change-list"),
+                    "url": _filtered_url("management:change-list", focus="action-required"),
                 },
                 {
                     "label": "Planos de continuidade em atenção",
                     "value": attention_plan_count,
-                    "url": reverse("management:continuity-list"),
+                    "url": _filtered_url("management:continuity-list", focus="attention"),
                 },
                 {
                     "label": "Ações de fornecedores vencidas",
                     "value": supplier_actions_overdue,
-                    "url": reverse("management:supplier-evaluation-list"),
+                    "url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
                 },
                 {
                     "label": "Nota média dos fornecedores",
                     "value": average_supplier_score,
                     "format": "decimal",
                     "state": "ready" if average_supplier_score is not None else "empty",
-                    "url": reverse("management:supplier-evaluation-list"),
+                    "url": _filtered_url(
+                        "management:supplier-evaluation-list", focus="latest-approved"
+                    ),
                 },
             ],
         },
@@ -2580,22 +2668,26 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 {
                     "label": "Nós ativos mapeados",
                     "value": topology_node_count,
-                    "url": reverse("management:topology"),
+                    "url": _filtered_url("management:topology-inventory-list", type="nodes"),
                 },
                 {
                     "label": "Relações mapeadas",
                     "value": topology_edge_count,
-                    "url": reverse("management:topology"),
+                    "url": _filtered_url("management:topology-inventory-list", type="relations"),
                 },
                 {
                     "label": "Publicações em revisão",
                     "value": publication_counts["review"],
-                    "url": reverse("management:publication-list"),
+                    "url": _filtered_url(
+                        "management:publication-list", state=PublicationState.REVIEW
+                    ),
                 },
                 {
                     "label": "Rascunhos editoriais",
                     "value": publication_counts["draft"],
-                    "url": reverse("management:publication-list"),
+                    "url": _filtered_url(
+                        "management:publication-list", state=PublicationState.DRAFT
+                    ),
                 },
             ],
         },
@@ -2610,14 +2702,24 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         },
         "kpis": kpis,
         "charts": {
-            "objectives": {"total": sum(objective_counts.values()), "segments": objective_segments},
+            "objectives": {
+                "total": sum(objective_counts.values()),
+                "segments": objective_segments,
+                "url": _filtered_url("management:objective-list", focus="current"),
+            },
             "indicators": {
                 "total": active_indicator_count,
                 "measured": active_indicator_count - indicators_without_data,
                 "segments": indicator_segments,
                 "style": _donut_style(indicator_segments),
+                "url": _filtered_url("management:indicator-list", focus="active"),
+                "measured_url": _filtered_url("management:indicator-list", focus="measured"),
             },
-            "risk_matrix": {"total": open_risk_count, "rows": risk_matrix},
+            "risk_matrix": {
+                "total": open_risk_count,
+                "rows": risk_matrix,
+                "url": _filtered_url("management:risk-list", focus="open"),
+            },
             "compliance": {
                 "state": compliance_state,
                 "coverage": posture["coverage"],
@@ -2625,8 +2727,16 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 "total": posture["control_count"],
                 "segments": compliance_segments,
                 "coverage_style": f"--chart-value: {posture['coverage']}%",
+                "coverage_url": _filtered_url(
+                    "compliance:effective-control-list", evaluation="evaluated"
+                ),
+                "total_url": reverse("compliance:effective-control-list"),
             },
-            "renewals": {"total": contract_metrics["total"], "segments": renewal_segments},
+            "renewals": {
+                "total": contract_metrics["total"],
+                "segments": renewal_segments,
+                "url": _filtered_url("management:contract-list", focus="active"),
+            },
         },
         "domain_overview": domain_overview,
         "priorities": _present_priorities(_balanced_priorities(priorities, limit=SCOPE_PRIORITY_LIMIT)),

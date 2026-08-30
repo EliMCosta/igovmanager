@@ -1,16 +1,11 @@
 {% extends "management/base.html" %}
-{% load govtic %}
 {% block title %}Processos{% endblock %}
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">Portfólio</span><h1>Processos</h1><p>Catálogo governado de processos de tecnologia da informação.</p></div>
   {% if 'portfolio.processes.manage' in capabilities %}<a class="btn btn-primary" href="{% url 'management:process-create' %}">Novo processo</a>{% endif %}
 </div>
-<form class="search-bar mb-4" method="get">
-  <label class="visually-hidden" for="process-search">Pesquisar processos</label>
-  <div class="search-input-wrap"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg><input id="process-search" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Pesquisar por código, nome ou finalidade"></div>
-  <button class="btn btn-outline-primary">Pesquisar</button>
-</form>
+{% include "management/_list_filters.html" %}
 <div class="panel table-responsive">
   <table class="table table-hover align-middle">
     <thead><tr><th>Código</th><th>Processo</th><th>Macroprocesso</th><th>Categoria</th><th>Unidade</th><th>Criticidade</th><th>Ciclo de vida</th><th>Próxima revisão</th></tr></thead>

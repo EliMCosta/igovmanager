@@ -8,6 +8,7 @@
   </div>
   {% if can_manage %}<a class="btn btn-primary" href="{% url 'compliance:program-create' %}">Novo programa</a>{% endif %}
 </div>
+{% include "management/_list_filters.html" %}
 <div class="workflow-hint" role="note">
   <strong>Para iniciar avaliações:</strong>
   crie o programa, configure e ative uma revisão do baseline e então inicie uma campanha.

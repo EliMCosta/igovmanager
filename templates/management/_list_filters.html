@@ -1,0 +1,31 @@
+{% include "management/_filter_summary.html" %}
+<section class="panel list-filter-panel mb-4" aria-labelledby="{{ filter_id }}-title">
+  <div class="list-filter-heading">
+    <div>
+      <h2 class="h5 mb-1" id="{{ filter_id }}-title">Filtros</h2>
+      <p class="mb-0">Combine um ou mais critérios para refinar a lista.</p>
+    </div>
+    {% if not active_filter %}<p class="list-filter-count mb-0" aria-live="polite"><strong>{{ filter_total }}</strong> resultado{{ filter_total|pluralize }}</p>{% endif %}
+  </div>
+  <form method="get" class="list-filter-form" aria-label="Filtrar lista">
+    <div class="list-filter-grid">
+      {% for control in filter_controls %}
+        <div class="list-filter-field{% if control.wide %} list-filter-field-wide{% endif %}">
+          <label class="form-label" for="{{ control.id }}">{{ control.label }}</label>
+          {% if control.type == "select" %}
+            <select class="form-select" id="{{ control.id }}" name="{{ control.name }}">
+              <option value="">{{ control.empty_label }}</option>
+              {% for value, label in control.choices %}<option value="{{ value }}"{% if control.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          {% else %}
+            <input class="form-control" id="{{ control.id }}" name="{{ control.name }}" type="{{ control.type }}" value="{{ control.value }}"{% if control.placeholder %} placeholder="{{ control.placeholder }}"{% endif %}>
+          {% endif %}
+        </div>
+      {% endfor %}
+      <div class="list-filter-actions">
+        <button class="btn btn-primary" type="submit">Aplicar filtros</button>
+        <a class="btn btn-outline-secondary" href="{{ clear_filter_url }}">Limpar filtro</a>
+      </div>
+    </div>
+  </form>
+</section>

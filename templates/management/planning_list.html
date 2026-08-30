@@ -5,6 +5,10 @@
   <div><span class="eyebrow text-primary">Governança</span><h1>Planejamento de TIC</h1><p>Ciclos PETI/PDTI consolidados ou separados, da elaboração ao acompanhamento.</p></div>
   {% if can_create %}<a class="btn btn-primary" href="{% url 'management:planning-cycle-create' %}">Novo ciclo</a>{% endif %}
 </div>
+{% include "management/_list_filters.html" %}
+{% if plan_mode %}
+<div class="panel table-responsive"><table class="table align-middle"><thead><tr><th>Plano</th><th>Ciclo</th><th>Tipo</th><th>Revisão aprovada</th><th>Próxima revisão</th></tr></thead><tbody>{% for plan in plans %}<tr><td><a href="{% url 'management:planning-cycle-detail' plan.cycle_id %}?tab=approvals">{{ plan.code }} — {{ plan.title }}</a></td><td>{{ plan.cycle.code }}</td><td>{{ plan.get_kind_display }}</td><td>{{ plan.current_revision.revision }}</td><td>{{ plan.current_revision.next_review|date:"d/m/Y" }}</td></tr>{% empty %}<tr><td colspan="5">Nenhum plano aprovado corresponde ao filtro.</td></tr>{% endfor %}</tbody></table></div>
+{% else %}
 <div class="row g-4">
   {% for cycle in cycles %}
   <div class="col-lg-6"><a class="service-card h-100" href="{% url 'management:planning-cycle-detail' cycle.pk %}">
@@ -16,4 +20,6 @@
   </a></div>
   {% empty %}<div class="col-12"><div class="empty-state"><p class="mb-0">Nenhum ciclo de planejamento está disponível no seu escopo.</p></div></div>{% endfor %}
 </div>
+{% endif %}
+{% include "management/_pagination.html" %}
 {% endblock %}

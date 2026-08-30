@@ -10,7 +10,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from compliance.models import SCFCatalogImport
+from compliance.models import CatalogImportStatus, SCFCatalogImport
 from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
 from governance.forms import ImportUploadForm
 from governance.models import Contract, ExportFormat, ExportRequest, ImportBatch, ImportRowStatus
@@ -238,6 +238,15 @@ def test_operation_import_list_centralizes_contract_and_scf_batches(client, user
     assert combined_queries
     assert all("source_content" not in query for query in combined_queries)
     assert any("LIMIT" in query for query in combined_queries)
+
+    filtered = client.get(
+        reverse("management:import-list"),
+        {"q": "scf", "type": "scf", "status": CatalogImportStatus.UPLOADED},
+    )
+    assert filtered.context["filter_total"] == 1
+    assert [item["id"] for item in filtered.context["page"].object_list] == [scf_batch.pk]
+    assert reverse("management:scf-import-detail", args=[scf_batch.pk]).encode() in filtered.content
+    assert reverse("management:import-detail", args=[contract_batch.pk]).encode() not in filtered.content
 
 
 @pytest.mark.django_db

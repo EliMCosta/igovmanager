@@ -30,10 +30,10 @@
             {% if kpi.state == 'restricted' %}<span>{{ kpi.label }}</span>{% else %}<a href="{{ kpi.url }}">{{ kpi.label }}</a>{% endif %}
             <span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ kpi.icon }}"></use></svg></span>
           </div>
-          <strong{% if kpi.format == 'currency' %} class="metric-currency"{% endif %}>
-            {% if kpi.state == 'restricted' %}—{% elif kpi.format == 'currency' %}{{ kpi.value|brl }}{% elif kpi.format == 'percent' %}{{ kpi.value }}%{% else %}{{ kpi.value }}{% endif %}
-          </strong>
-          <small>{{ kpi.detail }}</small>
+          {% if kpi.state == 'restricted' %}<strong>—</strong><small>{{ kpi.detail }}</small>{% else %}
+            <a class="metric-value-link{% if kpi.format == 'currency' %} metric-currency{% endif %}" href="{{ kpi.value_url }}" aria-label="{{ kpi.label }}: {% if kpi.format == 'percent' %}{{ kpi.value }} por cento{% else %}{{ kpi.value }}{% endif %}">{% if kpi.format == 'currency' %}{{ kpi.value|brl }}{% elif kpi.format == 'percent' %}{{ kpi.value }}%{% else %}{{ kpi.value }}{% endif %}</a>
+            <small><a href="{{ kpi.detail_url }}">{{ kpi.detail }}</a></small>
+          {% endif %}
         </article>
       </div>
     {% endfor %}
@@ -51,33 +51,33 @@
         <div>
           <h3>Situação dos objetivos</h3>
           {% if charts.objectives.total %}
-            <div class="dashboard-stacked-bar" role="img" aria-label="Distribuição de {{ charts.objectives.total }} objetivos por situação">
-              {% for segment in charts.objectives.segments %}{% if segment.count %}<span class="dashboard-segment dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}"></span>{% endif %}{% endfor %}
+            <div class="dashboard-stacked-bar" role="group" aria-label="Distribuição de {{ charts.objectives.total }} objetivos por situação">
+              {% for segment in charts.objectives.segments %}{% if segment.count %}<a class="dashboard-segment dashboard-segment-{{ segment.tone }}" href="{{ segment.url }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}" aria-label="Ver {{ segment.count }} objetivo(s) em {{ segment.label }}"></a>{% endif %}{% endfor %}
             </div>
             <ul class="dashboard-legend">
               {% for segment in charts.objectives.segments %}
-                <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></li>
+                <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a></li>
               {% endfor %}
             </ul>
           {% else %}
-            <div class="dashboard-chart-empty">Nenhum objetivo cadastrado neste escopo.</div>
+            <div class="dashboard-chart-empty"><a href="{{ charts.objectives.url }}">Nenhum objetivo cadastrado neste escopo.</a></div>
           {% endif %}
         </div>
         <div>
           <h3>Último resultado dos indicadores</h3>
           {% if charts.indicators.total %}
             <div class="dashboard-donut-wrap">
-              <div class="dashboard-donut" style="{{ charts.indicators.style }}" role="img" aria-label="Resultados mais recentes de {{ charts.indicators.total }} indicadores ativos">
-                <span><strong>{{ charts.indicators.measured }}</strong><small>medidos</small></span>
+              <div class="dashboard-donut" style="{{ charts.indicators.style }}" role="group" aria-label="Resultados mais recentes de {{ charts.indicators.total }} indicadores ativos">
+                <span><a href="{{ charts.indicators.measured_url }}"><strong>{{ charts.indicators.measured }}</strong><small>medidos</small></a></span>
               </div>
               <ul class="dashboard-legend dashboard-legend-compact">
                 {% for segment in charts.indicators.segments %}
-                  <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></li>
+                  <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a></li>
                 {% endfor %}
               </ul>
             </div>
           {% else %}
-            <div class="dashboard-chart-empty">Nenhum indicador ativo neste escopo.</div>
+            <div class="dashboard-chart-empty"><a href="{{ charts.indicators.url }}">Nenhum indicador ativo neste escopo.</a></div>
           {% endif %}
         </div>
       </div>
@@ -97,14 +97,14 @@
             <thead><tr><th scope="col">Impacto ↓ / Probabilidade →</th>{% for probability in "12345" %}<th scope="col">{{ probability }}</th>{% endfor %}</tr></thead>
             <tbody>
               {% for row in charts.risk_matrix.rows %}
-                <tr><th scope="row">{{ row.impact }}</th>{% for cell in row.cells %}<td class="dashboard-risk-{{ cell.tone }}"><a href="{% url 'management:risk-list' %}" aria-label="Impacto {{ cell.impact }}, probabilidade {{ cell.probability }}: {{ cell.count }} risco(s)">{{ cell.count }}</a></td>{% endfor %}</tr>
+                <tr><th scope="row">{{ row.impact }}</th>{% for cell in row.cells %}<td class="dashboard-risk-{{ cell.tone }}"><a href="{{ cell.url }}" aria-label="Impacto {{ cell.impact }}, probabilidade {{ cell.probability }}: {{ cell.count }} risco(s)">{{ cell.count }}</a></td>{% endfor %}</tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-        <div class="dashboard-risk-axis">Baixa probabilidade <span aria-hidden="true">→</span> alta probabilidade · {{ charts.risk_matrix.total }} risco{{ charts.risk_matrix.total|pluralize }} aberto{{ charts.risk_matrix.total|pluralize }}</div>
+        <div class="dashboard-risk-axis">Baixa probabilidade <span aria-hidden="true">→</span> alta probabilidade · <a href="{{ charts.risk_matrix.url }}">{{ charts.risk_matrix.total }} risco{{ charts.risk_matrix.total|pluralize }} aberto{{ charts.risk_matrix.total|pluralize }}</a></div>
       {% else %}
-        <div class="dashboard-chart-empty">Nenhum risco aberto neste escopo.</div>
+        <div class="dashboard-chart-empty"><a href="{{ charts.risk_matrix.url }}">Nenhum risco aberto neste escopo.</a></div>
       {% endif %}
     </section>
   </div>
@@ -120,20 +120,20 @@
       {% if charts.compliance.state == 'restricted' %}
         <div class="dashboard-chart-restricted"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg><div><strong>Módulo não autorizado</strong><span>Seu perfil não permite consultar os dados agregados de conformidade neste escopo.</span></div></div>
       {% elif charts.compliance.state == 'empty' %}
-        <div class="dashboard-chart-empty">Nenhum controle efetivo disponível neste escopo.</div>
+        <div class="dashboard-chart-empty"><a href="{{ charts.compliance.total_url }}">Nenhum controle efetivo disponível neste escopo.</a></div>
       {% else %}
         <div class="dashboard-compliance-grid">
-          <div class="dashboard-coverage-ring" style="{{ charts.compliance.coverage_style }}" role="img" aria-label="Cobertura aprovada de {{ charts.compliance.coverage }} por cento">
-            <span><strong>{{ charts.compliance.coverage }}%</strong><small>{{ charts.compliance.evaluated }} de {{ charts.compliance.total }}</small></span>
+          <div class="dashboard-coverage-ring" style="{{ charts.compliance.coverage_style }}" role="group" aria-label="Cobertura aprovada de {{ charts.compliance.coverage }} por cento">
+            <span><a href="{{ charts.compliance.coverage_url }}"><strong>{{ charts.compliance.coverage }}%</strong></a><small><a href="{{ charts.compliance.coverage_url }}">{{ charts.compliance.evaluated }} avaliados</a> de <a href="{{ charts.compliance.total_url }}">{{ charts.compliance.total }}</a></small></span>
           </div>
           <div>
             <h3>Resultados aprovados mais recentes</h3>
-            <div class="dashboard-stacked-bar" role="img" aria-label="Distribuição dos resultados aprovados de conformidade">
-              {% for segment in charts.compliance.segments %}{% if segment.count %}<span class="dashboard-segment dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}"></span>{% endif %}{% endfor %}
+            <div class="dashboard-stacked-bar" role="group" aria-label="Distribuição dos resultados aprovados de conformidade">
+              {% for segment in charts.compliance.segments %}{% if segment.count %}<a class="dashboard-segment dashboard-segment-{{ segment.tone }}" href="{{ segment.url }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}" aria-label="Ver {{ segment.count }} controle(s) com resultado {{ segment.label }}"></a>{% endif %}{% endfor %}
             </div>
             <ul class="dashboard-legend dashboard-legend-two-columns">
               {% for segment in charts.compliance.segments %}
-                <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></li>
+                <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a></li>
               {% endfor %}
             </ul>
           </div>
@@ -149,16 +149,16 @@
         <a href="{% url 'management:contract-list' %}">Ver contratos <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
       </div>
       {% if charts.renewals.total %}
-        <div class="dashboard-stacked-bar dashboard-renewal-bar" role="img" aria-label="Distribuição de {{ charts.renewals.total }} contratos ativos por situação de renovação">
-          {% for segment in charts.renewals.segments %}{% if segment.count %}<span class="dashboard-segment dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}"></span>{% endif %}{% endfor %}
+        <div class="dashboard-stacked-bar dashboard-renewal-bar" role="group" aria-label="Distribuição de {{ charts.renewals.total }} contratos ativos por situação de renovação">
+          {% for segment in charts.renewals.segments %}{% if segment.count %}<a class="dashboard-segment dashboard-segment-{{ segment.tone }}" href="{{ segment.url }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}" aria-label="Ver {{ segment.count }} contrato(s) em {{ segment.label }}"></a>{% endif %}{% endfor %}
         </div>
         <ul class="dashboard-legend dashboard-legend-two-columns">
           {% for segment in charts.renewals.segments %}
-            <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></li>
+            <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a></li>
           {% endfor %}
         </ul>
       {% else %}
-        <div class="dashboard-chart-empty">Nenhum contrato ativo neste escopo.</div>
+        <div class="dashboard-chart-empty"><a href="{{ charts.renewals.url }}">Nenhum contrato ativo neste escopo.</a></div>
       {% endif %}
     </section>
   </div>
@@ -174,10 +174,10 @@
           <dl>
             {% for item in domain.items %}
               <div>
-                <dt><a href="{{ item.url }}">{{ item.label }}</a></dt>
+                <dt>{% if item.state == 'restricted' %}<span>{{ item.label }}</span>{% else %}<a href="{{ item.url }}">{{ item.label }}</a>{% endif %}</dt>
                 <dd>
-                  <strong>{% if item.state == 'restricted' %}—{% elif item.state == 'empty' %}Sem dados{% elif item.format == 'decimal' %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}</strong>
-                  {% if item.detail %}<span>{% if item.detail_format == 'currency' %}{{ item.detail|brl }} sob gestão{% else %}{{ item.detail }}{% endif %}</span>{% endif %}
+                  {% if item.state == 'restricted' %}<strong>—</strong>{% elif item.state == 'empty' %}<a href="{{ item.url }}"><strong>Sem dados</strong></a>{% else %}<a href="{{ item.url }}"><strong>{% if item.format == 'decimal' %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}</strong></a>{% endif %}
+                  {% if item.details %}<span>{% for detail in item.details %}{% if not forloop.first %} · {% endif %}<a href="{{ detail.url }}">{% if detail.format == 'currency' %}{{ detail.value|brl }}{% else %}{{ detail.value }}{% endif %} {{ detail.label }}</a>{% endfor %}</span>{% elif item.detail %}<span>{% if item.detail_format == 'currency' %}<a href="{{ item.url }}">{{ item.detail|brl }} sob gestão</a>{% else %}{{ item.detail }}{% endif %}</span>{% endif %}
                 </dd>
               </div>
             {% endfor %}
