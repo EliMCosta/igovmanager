@@ -1,0 +1,49 @@
+{% extends "management/base.html" %}
+{% block title %}{{ project.code }}{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">Projeto</span><h1>{{ project.code }} — {{ project.title }}</h1><p>{{ project.get_status_display }} · {{ project.unit.code|default:"Institucional" }}</p></div>
+  {% if can_manage or can_create_task %}<div class="d-flex gap-2 flex-wrap">{% if can_manage %}<a class="btn btn-outline-primary" href="{% url 'management:project-edit' project.pk %}">Editar</a>{% endif %}{% if can_create_task %}<a class="btn btn-primary" href="{% url 'management:project-task-create' project.pk %}">Nova tarefa</a>{% endif %}</div>{% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><article class="metric-card compact"><span>Progresso</span><strong>{{ project.progress_percent }}%</strong></article></div>
+  <div class="col-md-4"><article class="metric-card compact"><span>Saúde</span><strong>{% if project.health == 'OVERDUE' %}Atrasado{% elif project.health == 'ATTENTION' %}Atenção{% elif project.health == 'ON_TRACK' %}Em dia{% else %}{{ project.get_status_display }}{% endif %}</strong></article></div>
+  <div class="col-md-4"><article class="metric-card compact"><span>Período</span><strong>{{ project.planned_start|date:"d/m/Y" }}–{{ project.planned_end|date:"d/m/Y" }}</strong></article></div>
+</div>
+
+{% if not detailed %}
+  <div class="alert alert-info">Este é o resumo do portfólio da sua unidade. Equipe, descrição e tarefas são restritas aos membros e gestores autorizados.</div>
+{% else %}
+  {% if can_manage and project.status != 'COMPLETED' and project.status != 'CANCELLED' %}
+  <section class="panel mb-4">
+    <div class="panel-heading"><h2>Ciclo de vida</h2></div>
+    <div class="d-flex gap-2 flex-wrap">
+      {% if project.status == 'PLANNED' or project.status == 'PAUSED' %}<form method="post" action="{% url 'management:project-transition' project.pk 'activate' %}">{% csrf_token %}<button class="btn btn-success" type="submit">Ativar</button></form>{% endif %}
+      {% if project.status == 'ACTIVE' %}<form method="post" action="{% url 'management:project-transition' project.pk 'pause' %}" class="d-flex gap-2">{% csrf_token %}<input class="form-control" name="justification" required placeholder="Justificativa"><button class="btn btn-warning" type="submit">Pausar</button></form><form method="post" action="{% url 'management:project-transition' project.pk 'complete' %}">{% csrf_token %}<button class="btn btn-success" type="submit">Concluir</button></form>{% endif %}
+      <form method="post" action="{% url 'management:project-transition' project.pk 'cancel' %}" class="d-flex gap-2">{% csrf_token %}<input class="form-control" name="justification" required placeholder="Justificativa"><button class="btn btn-outline-danger" type="submit">Cancelar</button></form>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="panel mb-4">
+    <div class="panel-heading"><h2>Descrição</h2></div><p class="mb-0 text-preline">{{ project.description }}</p>
+  </section>
+
+  <section class="panel mb-4">
+    <div class="panel-heading"><h2>Equipe</h2><span class="badge text-bg-secondary">{{ project.memberships.count }}</span></div>
+    {% if can_manage %}<form method="post" action="{% url 'management:project-member-add' project.pk %}" class="row g-2 mb-3">{% csrf_token %}<div class="col-md-5">{{ member_form.user }}</div><div class="col-md-5">{{ member_form.unit }}</div><div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Adicionar</button></div></form>{% endif %}
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Pessoa</th><th>Unidade representada</th><th></th></tr></thead><tbody>{% for membership in project.memberships.all %}<tr><td>{{ membership.user.get_full_name|default:membership.user.username }}{% if membership.user_id == project.manager_id %} <span class="badge text-bg-primary">Gestor</span>{% endif %}</td><td>{{ membership.unit.code|default:"Institucional" }}</td><td>{% if can_manage and membership.user_id != project.manager_id %}<form method="post" action="{% url 'management:project-member-remove' project.pk membership.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remover</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+
+  <section class="panel mb-4">
+    <div class="panel-heading"><h2>Tarefas</h2><span class="badge text-bg-secondary">{{ visible_tasks|length }}</span></div>
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Tarefa</th><th>Responsável</th><th>Situação</th><th>Prazo</th></tr></thead><tbody>{% for task in visible_tasks %}<tr><td><a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a></td><td>{{ task.assignee.get_full_name|default:task.assignee.username|default:"Pool" }}</td><td>{{ task.get_status_display }}</td><td>{{ task.due_date|date:"d/m/Y"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">Nenhuma tarefa visível.</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading"><h2>Histórico</h2></div>
+    <ol class="list-group list-group-numbered list-group-flush">{% for activity in project.activities.all %}<li class="list-group-item"><strong>{{ activity.created_at|date:"d/m/Y H:i" }}</strong> · {{ activity.description }}{% if activity.actor %} — {{ activity.actor.get_full_name|default:activity.actor.username }}{% endif %}</li>{% empty %}<li class="list-group-item text-muted">Sem eventos.</li>{% endfor %}</ol>
+  </section>
+{% endif %}
+{% endblock %}

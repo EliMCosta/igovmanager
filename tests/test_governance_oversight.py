@@ -53,7 +53,7 @@ from governance.models import (
     SupplierEvaluation,
     TopologyEdge,
 )
-from governance.services.dashboard import build_personal_tasks
+from governance.services.dashboard import collect_open_responsibilities
 from governance.services.oversight import (
     approve_continuity_plan,
     approve_contract_review,
@@ -98,7 +98,7 @@ def test_change_workflow_appears_once_in_personal_tasks(unit, user_factory):
         likelihood=2,
     )
 
-    tasks = build_personal_tasks(owner, raw_domain="mudancas")["tasks"]
+    tasks = collect_open_responsibilities(owner, raw_domain="mudancas")["tasks"]
 
     assert [item["url"] for item in tasks] == [
         reverse("management:change-detail", args=[change.pk])
@@ -132,7 +132,7 @@ def test_returned_continuity_plan_remains_in_submitter_tasks(unit, user_factory)
     submit_continuity_plan(plan, submitter, reviewer)
     return_continuity_plan(plan, reviewer, reason="Detalhar o procedimento de recuperação.")
 
-    tasks = build_personal_tasks(submitter, raw_domain="continuidade")["tasks"]
+    tasks = collect_open_responsibilities(submitter, raw_domain="continuidade")["tasks"]
 
     assert [(item["url"], item["state"]) for item in tasks] == [
         (reverse("management:continuity-detail", args=[plan.pk]), "Corrigir e reenviar")
@@ -451,7 +451,7 @@ def test_workflow_notifications_are_idempotent(user_factory):
         "key": "workflow:test:stable-key",
         "title": "Item atribuído",
         "message": "Revise o item.",
-        "link": "/gestao/pendencias/",
+        "link": "/gestao/tarefas/",
     }
 
     first = notify(**kwargs)
@@ -1088,7 +1088,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
     )
     submit_supplier_evaluation(evaluation, owner, reviewer)
     approve_supplier_evaluation(evaluation, reviewer)
-    before = build_personal_tasks(owner, raw_domain="fornecedores")["tasks"]
+    before = collect_open_responsibilities(owner, raw_domain="fornecedores")["tasks"]
     assert any(item["title"].startswith("Plano de ação") for item in before)
 
     with pytest.raises(ValidationError, match="observação e a evidência"):
@@ -1112,7 +1112,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
     assert evaluation.action_responsible == owner
     assert evaluation.action_completed_by == owner
     assert evaluation.action_completed_at is not None
-    after = build_personal_tasks(owner, raw_domain="fornecedores")["tasks"]
+    after = collect_open_responsibilities(owner, raw_domain="fornecedores")["tasks"]
     assert not any(item["title"].startswith("Plano de ação") for item in after)
 
 
@@ -1148,7 +1148,9 @@ def test_supplier_action_can_close_after_historical_evaluator_is_deactivated(
     submit_supplier_evaluation(evaluation, evaluator, reviewer)
     approve_supplier_evaluation(evaluation, reviewer)
     evaluator.is_active = False
-    evaluator.save(update_fields=["is_active"])
+    with pytest.raises(ValidationError, match="Reatribua as tarefas abertas"):
+        evaluator.save(update_fields=["is_active"])
+    evaluator.is_active = True
 
     completed = complete_supplier_action(
         evaluation,
@@ -1160,6 +1162,8 @@ def test_supplier_action_can_close_after_historical_evaluator_is_deactivated(
 
     assert completed.action_completed_by == reviewer
     assert completed.action_completed_at is not None
+    evaluator.is_active = False
+    evaluator.save(update_fields=["is_active"])
 
 
 @pytest.mark.django_db

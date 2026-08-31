@@ -30,11 +30,6 @@
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#dashboard"></use></svg>
           <span>Visão geral</span>
         </a>
-        <a {% management_nav_attrs 'tasks' %} href="{% url 'management:task-list' %}">
-          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#briefcase"></use></svg>
-          <span>Minhas pendências</span>
-        </a>
-
         <details class="sidebar-section{% if management_navigation.section == 'governance' %} current-branch{% endif %}" name="management-sections"{% if management_navigation.section == 'governance' %} open{% endif %}>
           <summary>Governança</summary>
           <div class="sidebar-section-items">
@@ -64,6 +59,10 @@
         <details class="sidebar-section{% if management_navigation.section == 'management' %} current-branch{% endif %}" name="management-sections"{% if management_navigation.section == 'management' %} open{% endif %}>
           <summary>Gestão</summary>
           <div class="sidebar-section-items">
+            <a {% management_nav_attrs 'tasks' %} href="{% url 'management:task-list' %}">
+              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#briefcase"></use></svg>
+              <span>Tarefas</span>
+            </a>
             {% if show_compliance_navigation %}
               <a{% if management_navigation.area == 'compliance' %} class="active" aria-current="page"{% endif %} href="{% url 'compliance:compliance-dashboard' %}">
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg>
@@ -100,6 +99,10 @@
         <details class="sidebar-section{% if management_navigation.section == 'portfolio' %} current-branch{% endif %}" name="management-sections"{% if management_navigation.section == 'portfolio' %} open{% endif %}>
           <summary>Portfólio</summary>
           <div class="sidebar-section-items">
+            <a {% management_nav_attrs 'projects' %} href="{% url 'management:project-list' %}">
+              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#briefcase"></use></svg>
+              <span>Projetos</span>
+            </a>
             <a {% management_nav_attrs 'services' %} href="{% url 'management:service-list' %}">
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#services"></use></svg>
               <span>Serviços</span>

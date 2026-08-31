@@ -128,7 +128,13 @@ def should_audit(instance) -> bool:
         return False
     if instance._meta.app_label == "compliance" and instance._meta.model_name.startswith("scf"):
         return False
-    return instance._meta.app_label in {"core", "governance", "compliance", "integrations"}
+    return instance._meta.app_label in {
+        "core",
+        "governance",
+        "compliance",
+        "integrations",
+        "work",
+    }
 
 
 @receiver(pre_save)

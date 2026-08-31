@@ -1,0 +1,67 @@
+{% extends "management/base.html" %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">{{ task.get_origin_display }} · {{ task.domain_label|default:"Tarefa" }}</span><h1>{{ task.title }}</h1><p>{{ task.get_status_display }} · {{ task.get_priority_display }}{% if task.project %} · <a href="{% url 'management:project-detail' task.project.pk %}">{{ task.project.code }}</a>{% endif %}</p></div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if can_edit_task %}<a class="btn btn-outline-primary" href="{% url 'management:task-edit' task.pk %}">Editar</a>{% endif %}
+    {% if task.source_url %}<a class="btn btn-primary" href="{{ task.source_url }}">Abrir na origem</a>{% endif %}
+  </div>
+</div>
+
+{% if task.source_managed %}<div class="alert alert-info">A atribuição é sincronizada; conclusão, cancelamento e reabertura são controlados pelo módulo de origem.</div>{% endif %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><article class="metric-card compact"><span>Responsável</span><strong>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% else %}Pool{% endif %}</strong></article></div>
+  <div class="col-md-4"><article class="metric-card compact"><span>Função requerida</span><strong>{% if task.required_role %}{{ task.required_role.name }}{% elif task.required_capability %}{{ task.required_capability.name }}{% else %}Direta{% endif %}</strong></article></div>
+  <div class="col-md-4"><article class="metric-card compact"><span>Prazo</span><strong>{{ task.due_date|date:"d/m/Y"|default:"Sem data" }}</strong></article></div>
+</div>
+
+<section class="panel mb-4">
+  <div class="panel-heading"><h2>Ações</h2></div>
+  <div class="d-flex gap-2 flex-wrap align-items-start">
+    {% if can_claim %}<form method="post" action="{% url 'management:task-claim' task.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit">Assumir</button></form>{% endif %}
+    {% if can_execute and not task.is_terminal %}
+      {% if task.status == 'TODO' or task.status == 'WAITING' or task.status == 'BLOCKED' %}<form method="post" action="{% url 'management:task-transition' task.pk 'start' %}">{% csrf_token %}<button class="btn btn-success" type="submit">Iniciar/retomar</button></form>{% endif %}
+      {% if task.status == 'IN_PROGRESS' %}<form method="post" action="{% url 'management:task-transition' task.pk 'wait' %}" class="d-flex gap-2">{% csrf_token %}<input class="form-control" name="justification" required placeholder="Motivo"><button class="btn btn-outline-warning" type="submit">Aguardar</button></form>{% endif %}
+      {% if task.status != 'BLOCKED' %}<form method="post" action="{% url 'management:task-transition' task.pk 'block' %}" class="d-flex gap-2">{% csrf_token %}<input class="form-control" name="justification" required placeholder="Impedimento"><button class="btn btn-outline-danger" type="submit">Bloquear</button></form>{% endif %}
+      {% if not task.source_managed %}<form method="post" action="{% url 'management:task-transition' task.pk 'done' %}">{% csrf_token %}<button class="btn btn-success" type="submit">Concluir</button></form>{% endif %}
+      {% if task.required_role or task.required_capability %}<form method="post" action="{% url 'management:task-return' task.pk %}" class="d-flex gap-2">{% csrf_token %}<input class="form-control" name="justification" required placeholder="Justificativa"><button class="btn btn-outline-secondary" type="submit">Devolver</button></form>{% endif %}
+    {% endif %}
+    {% if can_manage and not task.is_terminal %}<form method="post" action="{% url 'management:task-assign' task.pk %}" class="d-flex gap-2">{% csrf_token %}{{ assignment_form.assignee }}<button class="btn btn-outline-primary" type="submit">Atribuir</button></form>{% if not task.source_managed %}<form method="post" action="{% url 'management:task-transition' task.pk 'cancel' %}" class="d-flex gap-2">{% csrf_token %}<input class="form-control" name="justification" required placeholder="Justificativa"><button class="btn btn-outline-danger" type="submit">Cancelar</button></form>{% endif %}{% endif %}
+    {% if can_manage and task.is_terminal and not task.source_managed %}<form method="post" action="{% url 'management:task-transition' task.pk 'reopen' %}" class="d-flex gap-2">{% csrf_token %}<input class="form-control" name="justification" required placeholder="Justificativa"><button class="btn btn-outline-primary" type="submit">Reabrir</button></form>{% endif %}
+    <form method="post" action="{% url 'management:task-follow' task.pk %}">{% csrf_token %}<input type="hidden" name="enabled" value="{% if is_following %}0{% else %}1{% endif %}"><button class="btn btn-outline-secondary" type="submit">{% if is_following %}Deixar de acompanhar{% else %}Acompanhar{% endif %}</button></form>
+  </div>
+</section>
+
+<section class="panel mb-4"><div class="panel-heading"><h2>Descrição</h2></div><p class="mb-0 text-preline">{{ task.description|default:"Sem descrição." }}</p>{% if task.status_note %}<div class="alert alert-warning mt-3 mb-0"><strong>Observação atual:</strong> {{ task.status_note }}</div>{% endif %}</section>
+
+<section class="panel mb-4">
+  <div class="panel-heading"><h2>Checklist</h2><span class="badge text-bg-secondary">{{ task.checklist.count }}</span></div>
+  <ul class="list-group list-group-flush mb-3">{% for item in task.checklist.all %}<li class="list-group-item d-flex justify-content-between align-items-center"><span{% if item.completed %} class="text-decoration-line-through text-muted"{% endif %}>{{ item.title }}</span>{% if can_edit_content %}<form method="post" action="{% url 'management:task-checklist-toggle' task.pk item.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">{% if item.completed %}Reabrir{% else %}Concluir{% endif %}</button></form>{% endif %}</li>{% empty %}<li class="list-group-item text-muted">Sem itens.</li>{% endfor %}</ul>
+  {% if can_edit_content %}<form method="post" action="{% url 'management:task-checklist-add' task.pk %}" class="d-flex gap-2">{% csrf_token %}{{ checklist_form.title }}<button class="btn btn-outline-primary" type="submit">Adicionar</button></form>{% endif %}
+</section>
+
+<section class="panel mb-4">
+  <div class="panel-heading"><h2>Anexos privados</h2></div>
+  <ul class="list-group list-group-flush mb-3">{% for attachment in task_level_attachments %}{% if attachment.available %}<li class="list-group-item d-flex justify-content-between align-items-center"><span>{{ attachment.original_name }} <small class="text-muted">({{ attachment.size|filesizeformat }})</small></span><span><a class="btn btn-sm btn-outline-primary" href="{% url 'management:task-attachment-download' task.pk attachment.pk %}">Baixar</a>{% if attachment.can_remove %}<form class="d-inline" method="post" action="{% url 'management:task-attachment-remove' task.pk attachment.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Retirar</button></form>{% endif %}</span></li>{% endif %}{% empty %}<li class="list-group-item text-muted">Sem anexos.</li>{% endfor %}</ul>
+  {% if can_edit_content %}<form method="post" enctype="multipart/form-data" action="{% url 'management:task-attachment-add' task.pk %}" class="d-flex gap-2">{% csrf_token %}{{ attachment_form.file }}<button class="btn btn-outline-primary" type="submit">Anexar</button></form>{% endif %}
+</section>
+
+<section class="panel mb-4">
+  <div class="panel-heading"><h2>Comentários</h2></div>
+  <div class="vstack gap-3 mb-3">
+    {% for comment in task.comments.all %}
+      <article class="border rounded p-3">
+        <strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong>
+        <time class="text-muted" datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"d/m/Y H:i" }}</time>
+        <p class="mb-2 mt-2 text-preline">{{ comment.body }}</p>
+        {% for attachment in comment.attachments.all %}{% if attachment.available %}<div class="d-flex justify-content-between border-top pt-2 mt-2"><span>{{ attachment.original_name }} <small class="text-muted">({{ attachment.size|filesizeformat }})</small></span><span><a class="btn btn-sm btn-outline-primary" href="{% url 'management:task-attachment-download' task.pk attachment.pk %}">Baixar</a>{% if attachment.can_remove %}<form class="d-inline" method="post" action="{% url 'management:task-attachment-remove' task.pk attachment.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Retirar</button></form>{% endif %}</span></div>{% endif %}{% endfor %}
+        {% if comment.can_attach %}<form method="post" enctype="multipart/form-data" action="{% url 'management:task-attachment-add' task.pk %}" class="d-flex gap-2 mt-2">{% csrf_token %}<input type="hidden" name="comment" value="{{ comment.pk }}">{{ attachment_form.file }}<button class="btn btn-sm btn-outline-primary" type="submit">Anexar ao comentário</button></form>{% endif %}
+      </article>
+    {% empty %}<p class="text-muted">Sem comentários.</p>{% endfor %}
+  </div>
+  <form method="post" action="{% url 'management:task-comment' task.pk %}">{% csrf_token %}{{ comment_form.body }}<button class="btn btn-primary mt-2" type="submit">Comentar</button></form>
+</section>
+
+<section class="panel"><div class="panel-heading"><h2>Linha do tempo</h2></div><ol class="list-group list-group-numbered list-group-flush">{% for activity in task.activities.all %}<li class="list-group-item"><strong>{{ activity.created_at|date:"d/m/Y H:i" }}</strong> · {{ activity.description }}{% if activity.actor %} — {{ activity.actor.get_full_name|default:activity.actor.username }}{% endif %}</li>{% empty %}<li class="list-group-item text-muted">Sem eventos.</li>{% endfor %}</ol></section>
+{% endblock %}

@@ -71,6 +71,7 @@ class Role(models.TextChoices):
 
 class CapabilityCategory(models.TextChoices):
     PORTFOLIO = "PORTFOLIO", "Portfólio e arquitetura"
+    MANAGEMENT = "MANAGEMENT", "Gestão do trabalho"
     CONTRACTS = "CONTRACTS", "Contratos e fornecedores"
     GOVERNANCE = "GOVERNANCE", "Governança"
     PUBLICATION = "PUBLICATION", "Publicação"
@@ -82,6 +83,8 @@ class CapabilityCategory(models.TextChoices):
 class CapabilityCode(models.TextChoices):
     SERVICES_MANAGE = "portfolio.services.manage", "Gerenciar serviços"
     PROCESSES_MANAGE = "portfolio.processes.manage", "Gerenciar processos"
+    PROJECTS_MANAGE = "portfolio.projects.manage", "Gerenciar projetos"
+    TASKS_MANAGE = "management.tasks.manage", "Gerenciar tarefas"
     TOPOLOGY_MANAGE = "portfolio.topology.manage", "Gerenciar topologia"
     SUPPLIERS_MANAGE = "contracts.suppliers.manage", "Gerenciar fornecedores"
     CONTRACTS_MANAGE = "contracts.records.manage", "Gerenciar contratos"
@@ -155,6 +158,14 @@ AUDITOR_INCOMPATIBLE_CAPABILITIES = frozenset(
 CAPABILITY_METADATA = {
     CapabilityCode.SERVICES_MANAGE: (CapabilityCategory.PORTFOLIO, "Criar e alterar serviços."),
     CapabilityCode.PROCESSES_MANAGE: (CapabilityCategory.PORTFOLIO, "Criar e alterar processos."),
+    CapabilityCode.PROJECTS_MANAGE: (
+        CapabilityCategory.PORTFOLIO,
+        "Criar e administrar projetos no escopo autorizado.",
+    ),
+    CapabilityCode.TASKS_MANAGE: (
+        CapabilityCategory.MANAGEMENT,
+        "Criar, distribuir e reatribuir tarefas e configurar pools.",
+    ),
     CapabilityCode.TOPOLOGY_MANAGE: (CapabilityCategory.PORTFOLIO, "Alterar nós, escopos e relações."),
     CapabilityCode.SUPPLIERS_MANAGE: (CapabilityCategory.CONTRACTS, "Criar e alterar fornecedores."),
     CapabilityCode.CONTRACTS_MANAGE: (CapabilityCategory.CONTRACTS, "Criar e alterar contratos."),

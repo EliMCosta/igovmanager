@@ -10,10 +10,11 @@ from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
 CURRENT_SCHEMA_TARGET = [
-    ("core", "0010_authentication_hardening"),
+    ("core", "0011_work_capabilities"),
     ("governance", "0022_published_snapshot_metadata"),
     ("compliance", "0010_program_campaign_closure"),
     ("integrations", "0004_unique_external_local_owner"),
+    ("work", "0001_initial"),
 ]
 
 

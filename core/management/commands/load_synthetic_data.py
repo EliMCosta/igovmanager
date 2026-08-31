@@ -5,6 +5,7 @@ import os
 from django.core.management.base import BaseCommand, CommandError
 
 from core.synthetic_data import load_synthetic_data
+from work.reconciliation import reconcile_all_tasks
 
 
 class Command(BaseCommand):
@@ -22,5 +23,10 @@ class Command(BaseCommand):
         if not path:
             raise CommandError("SCF_CSV_PATH ou --scf-path é obrigatório.")
         result = load_synthetic_data(path)
+        result["work"] = reconcile_all_tasks()
+        if result["work"]["failures"]:
+            raise CommandError(
+                f"Dados carregados, mas a reconciliação de tarefas falhou: {result['work']}"
+            )
         status = "carregados" if result["created"] else "já estavam íntegros"
         self.stdout.write(self.style.SUCCESS(f"Dados sintéticos {status}: {result['counts']}"))

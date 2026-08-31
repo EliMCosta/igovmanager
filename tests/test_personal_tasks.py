@@ -84,12 +84,12 @@ def test_task_list_requires_authentication_and_marks_dedicated_menu_active(
 
     assert response.status_code == 200
     body = response.content.decode()
-    assert '<a class="active" aria-current="page" href="/gestao/pendencias/">' in body
-    assert "Minhas pendências" in body
+    assert '<a class="active" aria-current="page" href="/gestao/tarefas/">' in body
+    assert "Tarefas" in body
 
     _select_unit(client, unit)
     dashboard = client.get(reverse("management:dashboard"))
-    assert 'href="/gestao/pendencias/"' in dashboard.content.decode()
+    assert 'href="/gestao/tarefas/' in dashboard.content.decode()
 
 
 @pytest.mark.django_db
@@ -138,30 +138,25 @@ def test_task_list_limits_assignments_and_filters_by_domain_and_authorized_unit(
     client.force_login(owner)
 
     response = client.get(reverse("management:task-list"))
-    assert [item["title"] for item in response.context["page"]] == [
+    assert [item.title for item in response.context["page"]] == [
         f"{mine.code} · {mine.title}",
         f"{process.code} · {process.name}",
     ]
-    assert {
-        item["key"]: item["count"] for item in response.context["filters"]["domains"]
-    } == {"estrategia": 1, "processos": 1}
-    assert {item["action_label"] for item in response.context["page"]} == {
-        "Executar/corrigir"
+    assert {item.domain for item in response.context["page"]} == {
+        "estrategia",
+        "processos",
     }
 
     process_response = client.get(reverse("management:task-list"), {"domain": "processos"})
-    assert [item["domain"] for item in process_response.context["page"]] == ["Processos"]
-    assert next(
-        item for item in process_response.context["task_groups"] if item["key"] == "execute"
-    )["count"] == 1
+    assert [item.domain for item in process_response.context["page"]] == ["processos"]
 
     _select_unit(client, unit)
     unit_response = client.get(reverse("management:task-list"))
-    assert [item["domain"] for item in unit_response.context["page"]] == ["Estratégia"]
+    assert [item.domain for item in unit_response.context["page"]] == ["estrategia"]
 
     assert (
         client.get(reverse("management:task-list"), {"domain": "desconhecido"}).status_code
-        == 404
+        == 200
     )
     assert _select_unit(client, forbidden_unit).status_code == 404
 
@@ -185,7 +180,7 @@ def test_task_list_orders_and_paginates_all_personal_items(client, unit, user_fa
 
     assert first_page.context["page"].paginator.count == 32
     assert len(first_page.context["page"]) == 30
-    assert first_page.context["page"][0]["title"].startswith("TASK-00")
+    assert first_page.context["page"][0].title.startswith("TASK-00")
     body = first_page.content.decode()
     assert "domain=estrategia" in body
     assert f"unit={unit.pk}" not in body
@@ -193,7 +188,7 @@ def test_task_list_orders_and_paginates_all_personal_items(client, unit, user_fa
 
     second_page = client.get(reverse("management:task-list"), {**filters, "page": 2})
     assert len(second_page.context["page"]) == 2
-    assert second_page.context["page"][0]["title"].startswith("TASK-30")
+    assert second_page.context["page"][0].title.startswith("TASK-30")
 
 
 @pytest.mark.django_db
@@ -266,7 +261,7 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         reverse("management:task-list"),
         {"domain": "indicadores", "group": "execute"},
     )
-    assert [item["state"] for item in draft.context["page"]] == ["Completar e enviar"]
+    assert [item.description for item in draft.context["page"]] == ["Completar e enviar"]
 
     submit_measurement(measurement, author, reviewer)
     Notification.objects.all().delete()
@@ -275,10 +270,7 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         {"domain": "indicadores", "group": "follow"},
     )
     assert following.context["page"].paginator.count == 1
-    assert following.context["page"][0]["state"] == f"Aguardando {reviewer}"
-    assert next(
-        item for item in following.context["task_groups"] if item["key"] == "follow"
-    )["count"] == 1
+    assert following.context["page"][0].description == "Revisar e decidir"
 
     client.force_login(reviewer)
     review = client.get(
@@ -286,7 +278,7 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         {"domain": "indicadores", "group": "review"},
     )
     assert review.context["page"].paginator.count == 1
-    assert review.context["page"][0]["state"] == "Revisar e decidir"
+    assert review.context["page"][0].description == "Revisar e decidir"
 
     return_measurement(measurement, reviewer, reason="Documentar a fonte do indicador.")
     reviewer_after_return = client.get(
@@ -299,7 +291,7 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         reverse("management:task-list"),
         {"domain": "indicadores", "group": "execute"},
     )
-    assert returned.context["page"][0]["state"] == "Corrigir e reenviar"
+    assert returned.context["page"][0].description == "Corrigir e reenviar"
 
 
 @pytest.mark.django_db
@@ -358,7 +350,7 @@ def test_compliance_tasks_are_visible_only_to_the_assigned_user(client, unit, us
     assigned_response = client.get(
         reverse("management:task-list"), {"domain": "conformidade"}
     )
-    assert [item["url"] for item in assigned_response.context["page"]] == [
+    assert [item.source_url for item in assigned_response.context["page"]] == [
         reverse("compliance:assessment-detail", args=[assessment.pk])
     ]
 

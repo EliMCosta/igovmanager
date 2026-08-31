@@ -55,6 +55,7 @@ from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
     ContractStatus,
+    Criticality,
     DecisionStatus,
     EvaluationState,
     GovernanceDecision,
@@ -92,6 +93,7 @@ from governance.models import (
     SupplierStatus,
     TopologyEdge,
     TopologyNode,
+    TopologyReachability,
 )
 from governance.services.objectives import objective_catalog, objective_dashboard_summary
 
@@ -133,6 +135,12 @@ CHART_COLORS = {
     "info": "var(--dashboard-info)",
     "neutral": "var(--dashboard-neutral)",
 }
+CONTRACT_ACTION_STATES = (
+    RenewalState.START,
+    RenewalState.URGENT,
+    RenewalState.EXPIRED,
+    RenewalState.NO_DATE,
+)
 
 
 def _filtered_url(route_name: str, **filters) -> str:
@@ -334,6 +342,7 @@ def _priority_item(
     unit_label = _unit_label(unit)
     return {
         "_key": f"{domain}:{identity}",
+        "_unit_id": str(unit.pk) if unit is not None else None,
         "domain_key": PERSONAL_TASK_DOMAIN_KEYS.get(domain, ""),
         "domain": domain,
         "title": title,
@@ -526,6 +535,29 @@ def _with_contract_renewal_state(queryset, *, today: date, settings: GovernanceS
                 then=Value(RenewalState.START),
             ),
             default=Value(RenewalState.ON_TRACK),
+        )
+    )
+
+
+def _critical_contracts_requiring_action(queryset, *, services):
+    critical_service_ids = (
+        services.filter(
+            lifecycle=Lifecycle.ACTIVE,
+            criticality=Criticality.CRITICAL,
+        )
+        .order_by()
+        .values("pk")
+    )
+    supports_critical_service = TopologyReachability.objects.filter(
+        ancestor__service_id__in=critical_service_ids,
+        descendant__contract_id=OuterRef("pk"),
+    )
+    return (
+        queryset.exclude(Q(status=ContractStatus.RENEWING) | Q(renewal_started_at__isnull=False))
+        .annotate(_dashboard_supports_critical_service=Exists(supports_critical_service))
+        .filter(
+            _dashboard_supports_critical_service=True,
+            _dashboard_renewal_state__in=CONTRACT_ACTION_STATES,
         )
     )
 
@@ -1297,12 +1329,14 @@ def _workflow_task_candidates(
     return candidates
 
 
-def build_personal_tasks(
+def collect_open_responsibilities(
     user,
     raw_unit: str = "",
     raw_domain: str = "",
     raw_group: str = "",
     raw_kind: str = "",
+    *,
+    include_internal: bool = False,
 ) -> dict:
     today = timezone.localdate()
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
@@ -1570,7 +1604,7 @@ def build_personal_tasks(
             enabled=enabled,
         )
     )
-    all_tasks = _present_priorities(_deduplicated_priorities(candidates, limit=None))
+    all_tasks = _deduplicated_priorities(candidates, limit=None)
     domain_counts = Counter(item["domain_key"] for item in all_tasks)
     domain_tasks = (
         [item for item in all_tasks if item["domain_key"] == selected_domain]
@@ -1586,6 +1620,8 @@ def build_personal_tasks(
     tasks = kind_tasks
     if selected_group:
         tasks = [item for item in tasks if item["group"] == selected_group]
+    if not include_internal:
+        tasks = _present_priorities(tasks)
 
     def task_url(*, group: str = "", domain: str = selected_domain) -> str:
         params = {
@@ -1808,12 +1844,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         today=today,
         settings=renewal_settings,
     )
-    action_states = {
-        RenewalState.START,
-        RenewalState.URGENT,
-        RenewalState.EXPIRED,
-        RenewalState.NO_DATE,
-    }
     money_field = DecimalField(max_digits=18, decimal_places=2)
     renewal_rows = active_contract_queryset.values("_dashboard_renewal_state").annotate(
         total=Count("pk"),
@@ -1827,18 +1857,27 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     contract_metrics = {
         "total": sum(renewal_counts.values()),
         "portfolio_value": sum(renewal_values.values(), Decimal("0")),
-        "value_at_risk": sum((renewal_values[state] for state in action_states), Decimal("0")),
-        "action_required": sum(renewal_counts[state] for state in action_states),
     }
+    critical_action_contract_queryset = _critical_contracts_requiring_action(
+        active_contract_queryset,
+        services=service_queryset,
+    )
+    critical_action_counts = Counter(
+        dict(
+            critical_action_contract_queryset.values("_dashboard_renewal_state")
+            .annotate(total=Count("pk"))
+            .values_list("_dashboard_renewal_state", "total")
+        )
+    )
+    critical_action_total = sum(critical_action_counts.values())
     contract_candidates = active_contract_queryset.select_related("unit", "supplier").prefetch_related(
         "assignments"
     )
     action_contracts = _bounded_records(
         contract_candidates,
-        Q(_dashboard_renewal_state__in=action_states),
+        Q(_dashboard_renewal_state__in=CONTRACT_ACTION_STATES),
         ordering=(F("current_end_date").asc(nulls_last=True), "number", "year"),
     )
-    value_at_risk = contract_metrics["value_at_risk"]
     current_value = contract_metrics["portfolio_value"]
 
     contract_ids = contract_queryset.order_by().values("pk")
@@ -2516,19 +2555,19 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "format": "number",
         },
         {
-            "label": "Valor contratual em risco",
-            "value": value_at_risk,
-            "detail": f"{contract_metrics['action_required']} contrato(s) exigem ação",
+            "label": "Contratos críticos exigindo ação",
+            "value": critical_action_total,
+            "detail": (
+                f"{critical_action_counts[RenewalState.URGENT]} urgente(s) · "
+                f"{critical_action_counts[RenewalState.EXPIRED]} vencido(s) · "
+                f"{critical_action_counts[RenewalState.NO_DATE]} sem data"
+            ),
             "icon": "contracts",
-            "tone": "danger" if contract_metrics["action_required"] else "default",
-            "url": reverse("management:contract-list"),
-            "value_url": _filtered_url(
-                "management:contract-list", focus="action-required"
-            ),
-            "detail_url": _filtered_url(
-                "management:contract-list", focus="action-required"
-            ),
-            "format": "currency",
+            "tone": "danger" if critical_action_total else "default",
+            "url": _filtered_url("management:contract-list", focus="critical-action"),
+            "value_url": _filtered_url("management:contract-list", focus="critical-action"),
+            "detail_url": _filtered_url("management:contract-list", focus="critical-action"),
+            "format": "number",
         },
     ]
 
@@ -2693,6 +2732,35 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         },
     ]
 
+    from work.models import ProjectStatus as WorkProjectStatus
+    from work.models import TaskStatus as WorkTaskStatus
+    from work.permissions import can_claim_task, project_queryset_for_user, task_queryset_for_user
+
+    work_projects = project_queryset_for_user(user).exclude(
+        status__in=[WorkProjectStatus.COMPLETED, WorkProjectStatus.CANCELLED]
+    ).prefetch_related("tasks")
+    work_tasks = task_queryset_for_user(user)
+    if selected_unit is not None:
+        work_projects = work_projects.filter(unit=selected_unit)
+        work_tasks = work_tasks.filter(unit=selected_unit)
+    active_projects = list(work_projects.filter(status=WorkProjectStatus.ACTIVE))
+    work_summary = {
+        "active_projects": len(active_projects),
+        "attention_projects": sum(
+            project.health in {"OVERDUE", "ATTENTION"} for project in active_projects
+        ),
+        "own_overdue_tasks": work_tasks.filter(
+            assignee=user,
+            due_date__lt=today,
+        )
+        .exclude(status__in=[WorkTaskStatus.DONE, WorkTaskStatus.CANCELLED])
+        .count(),
+        "available_pools": sum(
+            can_claim_task(user, task)
+            for task in work_tasks.filter(assignee__isnull=True, status=WorkTaskStatus.TODO)
+        ),
+    }
+
     return {
         "filters": {
             "units": units,
@@ -2744,5 +2812,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "jobs_dead": jobs_dead,
             "can_view_jobs": can_view_jobs,
         },
+        "work_summary": work_summary,
         "generated_at": timezone.localtime(),
     }

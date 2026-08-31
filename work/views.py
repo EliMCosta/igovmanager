@@ -1,0 +1,805 @@
+from __future__ import annotations
+
+from datetime import timedelta
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import content_disposition_header
+from django.views.decorators.http import require_POST
+
+from core.audit import audit_request_id, audit_source
+from core.models import AuditEvent, CapabilityCode, OrganizationUnit
+from core.permissions import has_capability
+
+from .forms import (
+    AttachmentForm,
+    ChecklistItemForm,
+    CommentForm,
+    ProjectForm,
+    ProjectMemberForm,
+    ReasonForm,
+    TaskAssignmentForm,
+    TaskForm,
+    TaskPoolPolicyForm,
+)
+from .models import (
+    TERMINAL_TASK_STATUSES,
+    Project,
+    ProjectStatus,
+    Task,
+    TaskAttachment,
+    TaskChecklistItem,
+    TaskComment,
+    TaskKind,
+    TaskOrigin,
+    TaskPoolPolicy,
+    TaskStatus,
+    WorkPriority,
+)
+from .permissions import (
+    can_claim_task,
+    can_manage_project,
+    can_manage_task,
+    can_view_project_detail,
+    can_view_project_summary,
+    can_view_task,
+    project_queryset_for_user,
+    task_queryset_for_user,
+)
+from .services import (
+    add_attachment,
+    add_checklist_item,
+    add_comment,
+    add_project_member,
+    assign_task,
+    claim_task,
+    configure_pool_policy,
+    create_project,
+    create_task,
+    follow_task,
+    remove_attachment,
+    remove_project_member,
+    return_task_to_pool,
+    toggle_checklist_item,
+    transition_project,
+    transition_task,
+    update_project,
+    update_task,
+)
+
+
+def _page(request: HttpRequest, records, *, per_page: int = 30):
+    return Paginator(records, per_page).get_page(request.GET.get("page"))
+
+
+def _validation_text(exc: ValidationError) -> str:
+    if hasattr(exc, "message_dict"):
+        return " ".join(
+            str(message)
+            for messages_list in exc.message_dict.values()
+            for message in messages_list
+        )
+    return " ".join(exc.messages)
+
+
+def _add_form_error(form, exc: ValidationError) -> None:
+    form.add_error(None, _validation_text(exc))
+
+
+def _task_for_user(user, pk) -> Task:
+    task = get_object_or_404(
+        Task.objects.select_related(
+            "project",
+            "project__manager",
+            "unit",
+            "assignee",
+            "required_role",
+            "required_capability",
+        ),
+        pk=pk,
+    )
+    if not can_view_task(user, task):
+        raise PermissionDenied
+    return task
+
+
+@login_required
+def project_list(request: HttpRequest) -> HttpResponse:
+    queryset = project_queryset_for_user(request.user).prefetch_related("tasks", "memberships")
+    management_unit = getattr(request, "management_unit_scope", None)
+    if management_unit is not None:
+        queryset = queryset.filter(unit=management_unit)
+    query = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "").strip()
+    health = request.GET.get("health", "").strip()
+    unit_id = request.GET.get("unit", "").strip()
+    if query:
+        detailed_ids = project_queryset_for_user(request.user, detail=True).values("pk")
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(title__icontains=query)
+            | Q(pk__in=detailed_ids, description__icontains=query)
+        )
+    if status in ProjectStatus.values:
+        queryset = queryset.filter(status=status)
+    else:
+        status = ""
+    if unit_id:
+        queryset = queryset.filter(unit_id=unit_id)
+    projects = list(queryset)
+    if health in {"OVERDUE", "ATTENTION", "ON_TRACK"}:
+        projects = [project for project in projects if project.health == health]
+    else:
+        health = ""
+    for project in projects:
+        project.detail_visible = can_view_project_detail(request.user, project)
+    context = {
+        "page": _page(request, projects),
+        "query": query,
+        "selected_status": status,
+        "selected_health": health,
+        "selected_unit": unit_id,
+        "statuses": ProjectStatus.choices,
+        "units": OrganizationUnit.objects.filter(active=True),
+        "can_create": has_capability(request.user, CapabilityCode.PROJECTS_MANAGE),
+    }
+    return render(request, "management/project_list.html", context)
+
+
+@login_required
+def project_create(request: HttpRequest) -> HttpResponse:
+    form = ProjectForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            project = create_project(actor=request.user, **form.cleaned_data)
+        except ValidationError as exc:
+            _add_form_error(form, exc)
+        else:
+            messages.success(request, "Projeto criado.")
+            return redirect("management:project-detail", pk=project.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Novo projeto",
+            "eyebrow": "Portfólio",
+            "description": "Defina o escopo, o gestor e o período planejado.",
+            "cancel_url": reverse("management:project-list"),
+        },
+    )
+
+
+@login_required
+def project_detail(request: HttpRequest, pk) -> HttpResponse:
+    project = get_object_or_404(
+        Project.objects.select_related("unit", "manager").prefetch_related(
+            "memberships__user",
+            "memberships__unit",
+            "tasks__assignee",
+            "tasks__unit",
+            "activities__actor",
+        ),
+        pk=pk,
+    )
+    if not can_view_project_summary(request.user, project):
+        raise PermissionDenied
+    detailed = can_view_project_detail(request.user, project)
+    visible_tasks = (
+        [task for task in project.tasks.all() if can_view_task(request.user, task)]
+        if detailed
+        else []
+    )
+    context = {
+        "project": project,
+        "detailed": detailed,
+        "can_manage": can_manage_project(request.user, project),
+        "can_create_task": detailed
+        and (
+            project.manager_id == request.user.pk
+            or has_capability(
+                request.user,
+                CapabilityCode.TASKS_MANAGE,
+                unit_id=str(project.unit_id) if project.unit_id else "",
+            )
+        ),
+        "member_form": ProjectMemberForm(),
+        "visible_tasks": visible_tasks,
+    }
+    return render(request, "management/project_detail.html", context)
+
+
+@login_required
+def project_edit(request: HttpRequest, pk) -> HttpResponse:
+    project = get_object_or_404(Project, pk=pk)
+    if not can_manage_project(request.user, project):
+        raise PermissionDenied
+    form = ProjectForm(request.POST or None, instance=project)
+    if request.method == "POST" and form.is_valid():
+        try:
+            project = update_project(actor=request.user, project=project, **form.cleaned_data)
+        except ValidationError as exc:
+            _add_form_error(form, exc)
+        else:
+            messages.success(request, "Projeto atualizado.")
+            return redirect("management:project-detail", pk=project.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"Editar {project.code}",
+            "eyebrow": "Projeto",
+            "cancel_url": reverse("management:project-detail", args=[project.pk]),
+        },
+    )
+
+
+@login_required
+@require_POST
+def project_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
+    project = get_object_or_404(Project, pk=pk)
+    status_by_action = {
+        "activate": ProjectStatus.ACTIVE,
+        "pause": ProjectStatus.PAUSED,
+        "complete": ProjectStatus.COMPLETED,
+        "cancel": ProjectStatus.CANCELLED,
+    }
+    target = status_by_action.get(action)
+    if target is None:
+        raise Http404
+    try:
+        transition_project(
+            actor=request.user,
+            project=project,
+            target_status=target,
+            justification=request.POST.get("justification", ""),
+        )
+    except ValidationError as exc:
+        messages.error(request, _validation_text(exc))
+    else:
+        messages.success(request, "Situação do projeto atualizada.")
+    return redirect("management:project-detail", pk=project.pk)
+
+
+@login_required
+@require_POST
+def project_member_add(request: HttpRequest, pk) -> HttpResponse:
+    project = get_object_or_404(Project, pk=pk)
+    form = ProjectMemberForm(request.POST)
+    if form.is_valid():
+        try:
+            add_project_member(actor=request.user, project=project, **form.cleaned_data)
+        except ValidationError as exc:
+            messages.error(request, _validation_text(exc))
+        else:
+            messages.success(request, "Participante adicionado.")
+    else:
+        messages.error(request, "Revise os dados do participante.")
+    return redirect("management:project-detail", pk=project.pk)
+
+
+@login_required
+@require_POST
+def project_member_remove(request: HttpRequest, pk, member_pk) -> HttpResponse:
+    project = get_object_or_404(Project, pk=pk)
+    member = get_object_or_404(project.memberships, pk=member_pk)
+    try:
+        remove_project_member(actor=request.user, member=member)
+    except ValidationError as exc:
+        messages.error(request, _validation_text(exc))
+    else:
+        messages.success(request, "Participante removido.")
+    return redirect("management:project-detail", pk=project.pk)
+
+
+@login_required
+def task_list(request: HttpRequest) -> HttpResponse:
+    tasks = task_queryset_for_user(request.user)
+    tab = request.GET.get("tab", "mine").strip()
+    legacy_group = request.GET.get("group", "").strip()
+    if "tab" not in request.GET and legacy_group == "follow":
+        tab = "following"
+    if tab not in {"mine", "pools", "following", "managed", "operation"}:
+        tab = "mine"
+    if tab == "mine":
+        tasks = tasks.filter(assignee=request.user).exclude(origin=TaskOrigin.OPERATION)
+    elif tab == "pools":
+        candidates = [
+            task.pk
+            for task in tasks.filter(assignee__isnull=True).exclude(origin=TaskOrigin.OPERATION)
+            if can_claim_task(request.user, task)
+        ]
+        tasks = tasks.filter(pk__in=candidates).exclude(origin=TaskOrigin.OPERATION)
+    elif tab == "following":
+        tasks = tasks.filter(followers__user=request.user).exclude(origin=TaskOrigin.OPERATION)
+    elif tab == "managed":
+        managed_ids = [task.pk for task in tasks if can_manage_task(request.user, task)]
+        tasks = tasks.filter(pk__in=managed_ids).exclude(origin=TaskOrigin.OPERATION)
+    else:
+        tasks = tasks.filter(origin=TaskOrigin.OPERATION)
+
+    management_unit = getattr(request, "management_unit_scope", None)
+    if management_unit is not None:
+        tasks = tasks.filter(unit=management_unit)
+
+    query = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "").strip()
+    priority = request.GET.get("priority", "").strip()
+    project_id = request.GET.get("project", "").strip()
+    domain = request.GET.get("domain", "").strip()
+    kind = request.GET.get("kind", "").strip()
+    due = request.GET.get("due", "").strip()
+    if query:
+        tasks = tasks.filter(Q(title__icontains=query) | Q(description__icontains=query))
+    if status in TaskStatus.values:
+        tasks = tasks.filter(status=status)
+    else:
+        status = ""
+        tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
+    if priority in WorkPriority.values:
+        tasks = tasks.filter(priority=priority)
+    else:
+        priority = ""
+    if project_id:
+        tasks = tasks.filter(project_id=project_id)
+    if domain:
+        tasks = tasks.filter(domain=domain)
+    if legacy_group == "execute":
+        tasks = tasks.filter(kind=TaskKind.EXECUTE)
+    elif legacy_group == "review":
+        tasks = tasks.filter(kind=TaskKind.REVIEW)
+    if kind in TaskKind.values:
+        tasks = tasks.filter(kind=kind)
+    elif kind:
+        kind = ""
+    today = timezone.localdate()
+    if due == "overdue":
+        tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(due_date__lt=today)
+    elif due == "soon":
+        tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(
+            due_date__range=(today, today + timedelta(days=14))
+        )
+    elif due != "":
+        due = ""
+
+    accessible = task_queryset_for_user(request.user)
+    open_tasks = accessible.exclude(status__in=TERMINAL_TASK_STATUSES)
+    context = {
+        "page": _page(request, tasks.distinct()),
+        "selected_tab": tab,
+        "query": query,
+        "selected_status": status,
+        "selected_priority": priority,
+        "selected_project": project_id,
+        "selected_domain": domain,
+        "selected_kind": kind,
+        "selected_due": due,
+        "statuses": TaskStatus.choices,
+        "priorities": WorkPriority.choices,
+        "projects": project_queryset_for_user(request.user, detail=True),
+        "domains": accessible.exclude(domain="").values_list("domain", flat=True).distinct(),
+        "kinds": TaskKind.choices,
+        "can_manage_pools": has_capability(request.user, CapabilityCode.TASKS_MANAGE),
+        "counters": {
+            "open": open_tasks.count(),
+            "overdue": open_tasks.filter(due_date__lt=today).count(),
+            "blocked": open_tasks.filter(status=TaskStatus.BLOCKED).count(),
+        },
+    }
+    return render(request, "management/task_list.html", context)
+
+
+@login_required
+def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
+    project = None
+    if project_pk:
+        project = get_object_or_404(Project, pk=project_pk)
+        if not (
+            can_view_project_detail(request.user, project)
+            and (
+                project.manager_id == request.user.pk
+                or has_capability(
+                    request.user,
+                    CapabilityCode.TASKS_MANAGE,
+                    unit_id=str(project.unit_id) if project.unit_id else "",
+                )
+            )
+        ):
+            raise PermissionDenied
+    form = TaskForm(request.POST or None, actor=request.user, project=project)
+    form.fields["project"].queryset = project_queryset_for_user(request.user, detail=True).exclude(
+        status__in=[ProjectStatus.COMPLETED, ProjectStatus.CANCELLED]
+    )
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data.copy()
+        if project:
+            data["project"] = project
+        try:
+            task = create_task(actor=request.user, **data)
+        except ValidationError as exc:
+            _add_form_error(form, exc)
+        else:
+            messages.success(request, "Tarefa criada.")
+            return redirect("management:task-detail", pk=task.pk)
+    cancel_url = (
+        reverse("management:project-detail", args=[project.pk])
+        if project
+        else reverse("management:task-list")
+    )
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Nova tarefa",
+            "eyebrow": "Gestão",
+            "description": "A tarefa pode ser pessoal, distribuída ou destinada a um pool funcional.",
+            "cancel_url": cancel_url,
+        },
+    )
+
+
+@login_required
+def task_detail(request: HttpRequest, pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    task = (
+        Task.objects.select_related(
+            "project", "project__manager", "unit", "assignee", "required_role", "required_capability"
+        )
+        .prefetch_related(
+            "checklist__completed_by",
+            "followers__user",
+            "comments__author",
+            "comments__attachments",
+            "attachments__uploaded_by",
+            "activities__actor",
+        )
+        .get(pk=task.pk)
+    )
+    context = {
+        "task": task,
+        "can_manage": can_manage_task(request.user, task),
+        "can_claim": can_claim_task(request.user, task),
+        "can_execute": task.assignee_id == request.user.pk,
+        "is_following": task.followers.filter(user=request.user).exists(),
+        "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}),
+        "reason_form": ReasonForm(),
+        "checklist_form": ChecklistItemForm(),
+        "comment_form": CommentForm(),
+        "attachment_form": AttachmentForm(),
+        "can_edit_content": not task.is_terminal
+        and (task.assignee_id == request.user.pk or can_manage_task(request.user, task)),
+        "can_edit_task": not task.source_managed
+        and not task.is_terminal
+        and (
+            (
+                task.project_id is None
+                and task.created_by_id == request.user.pk
+                and task.assignee_id == request.user.pk
+            )
+            or can_manage_task(request.user, task)
+        ),
+    }
+    for attachment in task.attachments.all():
+        attachment.can_remove = bool(
+            not task.is_terminal
+            and (
+                attachment.uploaded_by_id == request.user.pk
+                or context["can_manage"]
+            )
+        )
+    context["task_level_attachments"] = [
+        attachment for attachment in task.attachments.all() if attachment.comment_id is None
+    ]
+    for comment in task.comments.all():
+        comment.can_attach = bool(
+            not task.is_terminal
+            and (
+                comment.author_id == request.user.pk
+                or task.assignee_id == request.user.pk
+                or context["can_manage"]
+            )
+        )
+        for attachment in comment.attachments.all():
+            attachment.can_remove = bool(
+                not task.is_terminal
+                and (
+                    attachment.uploaded_by_id == request.user.pk
+                    or context["can_manage"]
+                )
+            )
+    return render(request, "management/task_detail.html", context)
+
+
+@login_required
+def task_edit(request: HttpRequest, pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    self_owned = bool(
+        task.project_id is None
+        and task.created_by_id == request.user.pk
+        and task.assignee_id == request.user.pk
+    )
+    if task.source_managed or (not self_owned and not can_manage_task(request.user, task)):
+        raise PermissionDenied
+    form = TaskForm(request.POST or None, instance=task, actor=request.user)
+    for field in ("assignee", "required_role", "required_capability"):
+        form.fields[field].disabled = True
+    if request.method == "POST" and form.is_valid():
+        data = {
+            key: value
+            for key, value in form.cleaned_data.items()
+            if key not in {"assignee", "required_role", "required_capability"}
+        }
+        try:
+            task = update_task(actor=request.user, task=task, **data)
+        except ValidationError as exc:
+            _add_form_error(form, exc)
+        else:
+            messages.success(request, "Tarefa atualizada.")
+            return redirect("management:task-detail", pk=task.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Editar tarefa",
+            "eyebrow": "Gestão",
+            "cancel_url": reverse("management:task-detail", args=[task.pk]),
+        },
+    )
+
+
+@login_required
+@require_POST
+def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    try:
+        transition_task(
+            actor=request.user,
+            task=task,
+            action=action,
+            justification=request.POST.get("justification", ""),
+        )
+    except ValidationError as exc:
+        messages.error(request, _validation_text(exc))
+    else:
+        messages.success(request, "Situação da tarefa atualizada.")
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_claim(request: HttpRequest, pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    try:
+        claim_task(actor=request.user, task=task)
+    except ValidationError as exc:
+        messages.error(request, _validation_text(exc))
+    else:
+        messages.success(request, "Tarefa assumida.")
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_assign(request: HttpRequest, pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    form = TaskAssignmentForm(request.POST)
+    if form.is_valid():
+        try:
+            assign_task(actor=request.user, task=task, assignee=form.cleaned_data["assignee"])
+        except ValidationError as exc:
+            messages.error(request, _validation_text(exc))
+        else:
+            messages.success(request, "Responsável atualizado.")
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_return(request: HttpRequest, pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    form = ReasonForm(request.POST)
+    if form.is_valid():
+        try:
+            return_task_to_pool(
+                actor=request.user,
+                task=task,
+                justification=form.cleaned_data["justification"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _validation_text(exc))
+        else:
+            messages.success(request, "Tarefa devolvida ao pool.")
+    else:
+        messages.error(request, "Informe a justificativa da devolução.")
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_follow(request: HttpRequest, pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    enabled = request.POST.get("enabled", "1") == "1"
+    follow_task(actor=request.user, task=task, enabled=enabled)
+    messages.success(request, "Acompanhamento atualizado.")
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_comment(request: HttpRequest, pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    form = CommentForm(request.POST)
+    if form.is_valid():
+        add_comment(actor=request.user, task=task, body=form.cleaned_data["body"])
+        messages.success(request, "Comentário adicionado.")
+    else:
+        messages.error(request, "Escreva um comentário.")
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_checklist_add(request: HttpRequest, pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    form = ChecklistItemForm(request.POST)
+    if form.is_valid():
+        try:
+            add_checklist_item(actor=request.user, task=task, title=form.cleaned_data["title"])
+        except ValidationError as exc:
+            messages.error(request, _validation_text(exc))
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_checklist_toggle(request: HttpRequest, pk, item_pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    item = get_object_or_404(TaskChecklistItem, pk=item_pk, task=task)
+    try:
+        toggle_checklist_item(actor=request.user, item=item)
+    except ValidationError as exc:
+        messages.error(request, _validation_text(exc))
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_attachment_add(request: HttpRequest, pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    form = AttachmentForm(request.POST, request.FILES)
+    if form.is_valid():
+        comment = None
+        if request.POST.get("comment"):
+            comment = get_object_or_404(
+                TaskComment,
+                pk=request.POST["comment"],
+                task=task,
+            )
+        try:
+            add_attachment(
+                actor=request.user,
+                task=task,
+                upload=form.cleaned_data["file"],
+                comment=comment,
+            )
+        except ValidationError as exc:
+            messages.error(request, _validation_text(exc))
+        else:
+            messages.success(request, "Anexo adicionado.")
+    else:
+        messages.error(request, "Selecione um arquivo válido.")
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+def task_attachment_download(request: HttpRequest, pk, attachment_pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    attachment = get_object_or_404(TaskAttachment, pk=attachment_pk, task=task, removed_at__isnull=True)
+    if not attachment.file:
+        raise Http404
+    AuditEvent.append(
+        action="DOWNLOAD",
+        object_type="work.taskattachment",
+        object_id=str(attachment.pk),
+        actor=request.user,
+        source=audit_source.get(),
+        request_id=audit_request_id.get(),
+        metadata={"task_id": str(task.pk), "sha256": attachment.sha256},
+    )
+    response = FileResponse(attachment.file.open("rb"), content_type="application/octet-stream")
+    response["Content-Disposition"] = content_disposition_header(True, attachment.original_name)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+@require_POST
+def task_attachment_remove(request: HttpRequest, pk, attachment_pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    attachment = get_object_or_404(TaskAttachment, pk=attachment_pk, task=task)
+    try:
+        remove_attachment(actor=request.user, attachment=attachment)
+    except ValidationError as exc:
+        messages.error(request, _validation_text(exc))
+    else:
+        messages.success(request, "Anexo retirado.")
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+def pool_policy_list(request: HttpRequest) -> HttpResponse:
+    if not has_capability(request.user, CapabilityCode.TASKS_MANAGE):
+        raise PermissionDenied
+    query = request.GET.get("q", "").strip()
+    claim = request.GET.get("claim", "").strip()
+    policies = TaskPoolPolicy.objects.select_related(
+        "unit", "required_role", "required_capability", "configured_by"
+    )
+    allowed_ids = [
+        policy.pk
+        for policy in policies
+        if has_capability(
+            request.user,
+            CapabilityCode.TASKS_MANAGE,
+            unit_id=str(policy.unit_id) if policy.unit_id else "",
+        )
+    ]
+    policies = policies.filter(pk__in=allowed_ids)
+    if query:
+        policies = policies.filter(
+            Q(unit__code__icontains=query)
+            | Q(required_role__name__icontains=query)
+            | Q(required_capability__name__icontains=query)
+        )
+    if claim in {"open", "closed"}:
+        policies = policies.filter(self_claim_enabled=claim == "open")
+    else:
+        claim = ""
+    return render(
+        request,
+        "management/pool_policy_list.html",
+        {"page": _page(request, policies), "query": query, "selected_claim": claim},
+    )
+
+
+@login_required
+def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    policy = get_object_or_404(TaskPoolPolicy, pk=pk) if pk else None
+    if policy is not None and not has_capability(
+        request.user,
+        CapabilityCode.TASKS_MANAGE,
+        unit_id=str(policy.unit_id) if policy.unit_id else "",
+    ):
+        raise PermissionDenied
+    if policy is None and not has_capability(request.user, CapabilityCode.TASKS_MANAGE):
+        raise PermissionDenied
+    form = TaskPoolPolicyForm(request.POST or None, instance=policy)
+    if request.method == "POST" and form.is_valid():
+        try:
+            policy = configure_pool_policy(actor=request.user, **form.cleaned_data)
+        except ValidationError as exc:
+            _add_form_error(form, exc)
+        else:
+            messages.success(request, "Política de pool salva.")
+            return redirect("management:pool-policy-list")
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Política de pool",
+            "eyebrow": "Tarefas",
+            "cancel_url": reverse("management:pool-policy-list"),
+        },
+    )

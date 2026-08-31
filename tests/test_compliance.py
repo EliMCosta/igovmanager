@@ -134,7 +134,7 @@ from governance.models import (
     Service,
     ServiceType,
 )
-from governance.services.dashboard import build_personal_tasks
+from governance.services.dashboard import collect_open_responsibilities
 
 
 def _passive_pdf_bytes() -> bytes:
@@ -1597,7 +1597,7 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
         assert any(
             item["url"]
             == reverse("compliance:finding-detail", args=[unanswered_finding.pk])
-            for item in build_personal_tasks(owner, raw_domain="conformidade")["tasks"]
+            for item in collect_open_responsibilities(owner, raw_domain="conformidade")["tasks"]
         )
 
         finding = create_external_finding(
@@ -2242,7 +2242,7 @@ def test_pre_report_diligence_is_linked_reviewed_sent_and_closed(
             "compliance:external-audit-diligence-detail",
             args=[overdue_diligence.pk],
         )
-        for item in build_personal_tasks(owner)["tasks"]
+        for item in collect_open_responsibilities(owner)["tasks"]
     )
 
     create_diligence_artifact(
@@ -2759,7 +2759,10 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     assert dashboard_response.context["late_responses"] == 1
     assert dashboard_response.context["late_remediations"] == 1
     assert dashboard_response.context["late_diligences"] == 1
-    assert [item["type"] for item in dashboard_response.context["my_followups"]] == [
+    assert [
+        item.source_snapshot["type_label"]
+        for item in dashboard_response.context["my_followups"]
+    ] == [
         "Diligência externa",
         "Providência interna",
         "Providência externa",
@@ -2777,7 +2780,10 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
         )
     limited_dashboard = client.get(reverse("compliance:compliance-dashboard"))
     assert len(limited_dashboard.context["my_followups"]) == 8
-    assert limited_dashboard.context["my_followups"][0]["type"] == "Diligência externa"
+    assert (
+        limited_dashboard.context["my_followups"][0].source_snapshot["type_label"]
+        == "Diligência externa"
+    )
 
     effective_response = client.get(
         reverse("compliance:effective-control-list"),
@@ -2805,14 +2811,13 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
 
     task_response = client.get(
         reverse("management:task-list"),
-        {"domain": "conformidade", "kind": "followup"},
+        {"domain": "conformidade"},
     )
     assert task_response.status_code == 200
-    assert {item["type_label"] for item in task_response.context["page"].object_list} == {
-        "Diligência externa",
-        "Providência interna",
-        "Providência externa",
-    }
+    assert {
+        item.title.split(" · ", 1)[0]
+        for item in task_response.context["page"].object_list
+    } == {"Achado", "Avaliação", "Diligência", "Providência"}
 
 
 @pytest.mark.django_db

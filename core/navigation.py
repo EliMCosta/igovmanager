@@ -56,7 +56,7 @@ BRANCHES = {
 
 ITEMS = {
     "dashboard": NavigationItem("dashboard", "Visão geral", "management:dashboard"),
-    "tasks": NavigationItem("tasks", "Minhas pendências", "management:task-list"),
+    "tasks": NavigationItem("tasks", "Tarefas", "management:task-list", "management"),
     "notifications": NavigationItem("notifications", "Notificações", "management:notification-list"),
     "governance-overview": NavigationItem(
         "governance-overview",
@@ -163,6 +163,7 @@ ITEMS = {
         "management",
     ),
     "topology": NavigationItem("topology", "Topologia e impacto", "management:topology", "management"),
+    "projects": NavigationItem("projects", "Projetos", "management:project-list", "portfolio"),
     "services": NavigationItem("services", "Serviços", "management:service-list", "portfolio"),
     "processes": NavigationItem("processes", "Processos", "management:process-list", "portfolio"),
     "suppliers": NavigationItem("suppliers", "Fornecedores", "management:supplier-list", "portfolio"),
@@ -227,7 +228,9 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:objective-list",
         "management:page-list",
         "management:planning-list",
+        "management:pool-policy-list",
         "management:process-list",
+        "management:project-list",
         "management:publication-list",
         "management:publication-source-list",
         "management:reference-value-list",
@@ -280,6 +283,39 @@ def _routes(
 _route("management", "dashboard", "dashboard")
 _route("management", "unit-scope-select", "dashboard")
 _route("management", "task-list", "tasks")
+_route("management", "task-create", "tasks", "Nova tarefa")
+_route("management", "task-detail", "tasks", "Tarefa", label_source="task.title")
+_route("management", "task-edit", "tasks", "Editar tarefa")
+_routes(
+    "management",
+    "tasks",
+    (
+        "task-transition",
+        "task-claim",
+        "task-assign",
+        "task-return",
+        "task-follow",
+        "task-comment",
+        "task-checklist-add",
+        "task-checklist-toggle",
+        "task-attachment-add",
+        "task-attachment-download",
+        "task-attachment-remove",
+    ),
+)
+_route("management", "pool-policy-list", "tasks", "Políticas de pool")
+_route("management", "pool-policy-create", "tasks", "Nova política de pool")
+_route("management", "pool-policy-edit", "tasks", "Editar política de pool")
+_route("management", "project-list", "projects")
+_route("management", "project-create", "projects", "Novo projeto")
+_route("management", "project-detail", "projects", "Projeto", label_source="project.code")
+_route("management", "project-edit", "projects", "Editar projeto")
+_route("management", "project-task-create", "projects", "Nova tarefa")
+_routes(
+    "management",
+    "projects",
+    ("project-transition", "project-member-add", "project-member-remove"),
+)
 _routes("management", "notifications", ("notification-list", "notification-read"))
 _route("management", "notification-list", "notifications")
 _route("management", "notification-read", "notifications", "Notificação")

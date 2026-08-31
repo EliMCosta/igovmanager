@@ -35,6 +35,7 @@ urlpatterns = [
         name="api-docs",
     ),
     path("api/v1/conformidade/", include("compliance.api_urls")),
+    path("api/v1/", include("work.api_urls")),
     path("api/v1/", include("governance.api_urls")),
     path("api/v1/integracoes/", include("integrations.urls")),
 ]

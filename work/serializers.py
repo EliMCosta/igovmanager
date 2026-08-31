@@ -1,0 +1,375 @@
+from __future__ import annotations
+
+from django.contrib.auth import get_user_model
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+
+from .models import (
+    Project,
+    ProjectMember,
+    Task,
+    TaskAttachment,
+    TaskChecklistItem,
+    TaskComment,
+    TaskFollower,
+    TaskPoolPolicy,
+)
+from .permissions import can_view_project_detail, can_view_task
+
+
+class UserSummarySerializer(serializers.ModelSerializer):
+    display_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = get_user_model()
+        fields = ["id", "username", "display_name"]
+
+    def get_display_name(self, obj) -> str:
+        return obj.get_full_name() or obj.get_username()
+
+
+class ProjectMemberSerializer(serializers.ModelSerializer):
+    user_detail = UserSummarySerializer(source="user", read_only=True)
+
+    class Meta:
+        model = ProjectMember
+        fields = ["id", "user", "user_detail", "unit", "added_by", "created_at"]
+        read_only_fields = ["id", "added_by", "created_at"]
+
+
+class TaskChecklistItemSerializer(serializers.ModelSerializer):
+    completed = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = TaskChecklistItem
+        fields = [
+            "id",
+            "title",
+            "position",
+            "completed",
+            "completed_at",
+            "completed_by",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class TaskAttachmentSerializer(serializers.ModelSerializer):
+    download_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TaskAttachment
+        fields = [
+            "id",
+            "comment",
+            "original_name",
+            "mime_type",
+            "size",
+            "sha256",
+            "uploaded_by",
+            "created_at",
+            "removed_at",
+            "download_url",
+        ]
+        read_only_fields = fields
+
+    def get_download_url(self, obj) -> str:
+        if not obj.available:
+            return ""
+        request = self.context.get("request")
+        path = f"/api/v1/tarefas/{obj.task_id}/anexos/{obj.pk}/download/"
+        return request.build_absolute_uri(path) if request else path
+
+
+class TaskCommentSerializer(serializers.ModelSerializer):
+    author_detail = UserSummarySerializer(source="author", read_only=True)
+    attachments = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TaskComment
+        fields = ["id", "author", "author_detail", "body", "attachments", "created_at"]
+        read_only_fields = fields
+
+    @extend_schema_field(TaskAttachmentSerializer(many=True))
+    def get_attachments(self, obj) -> list[dict]:
+        return TaskAttachmentSerializer(
+            obj.attachments.all(),
+            many=True,
+            context=self.context,
+        ).data
+
+
+class TaskFollowerSerializer(serializers.ModelSerializer):
+    user_detail = UserSummarySerializer(source="user", read_only=True)
+
+    class Meta:
+        model = TaskFollower
+        fields = ["id", "user", "user_detail", "created_at"]
+        read_only_fields = fields
+
+
+class TaskSummarySerializer(serializers.ModelSerializer):
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    priority_label = serializers.CharField(source="get_priority_display", read_only=True)
+
+    class Meta:
+        model = Task
+        fields = [
+            "id",
+            "title",
+            "status",
+            "status_label",
+            "priority",
+            "priority_label",
+            "assignee",
+            "due_date",
+            "source_managed",
+        ]
+
+
+class TaskRequirementSerializer(serializers.Serializer):
+    type = serializers.ChoiceField(choices=["ROLE", "CAPABILITY"])
+    code = serializers.CharField()
+    label = serializers.CharField()
+
+
+class ProjectSerializer(serializers.ModelSerializer):
+    progress = serializers.IntegerField(source="progress_percent", read_only=True)
+    health = serializers.CharField(read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    priority_label = serializers.CharField(source="get_priority_display", read_only=True)
+    team = ProjectMemberSerializer(source="memberships", many=True, read_only=True)
+    tasks = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Project
+        fields = [
+            "id",
+            "code",
+            "title",
+            "description",
+            "unit",
+            "manager",
+            "priority",
+            "priority_label",
+            "planned_start",
+            "planned_end",
+            "status",
+            "status_label",
+            "status_note",
+            "progress",
+            "health",
+            "team",
+            "tasks",
+            "created_by",
+            "updated_by",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "status",
+            "status_note",
+            "created_by",
+            "updated_by",
+            "created_at",
+            "updated_at",
+        ]
+
+    @extend_schema_field(TaskSummarySerializer(many=True))
+    def get_tasks(self, obj) -> list[dict]:
+        request = self.context.get("request")
+        if request is None:
+            return []
+        visible = [task for task in obj.tasks.all() if can_view_task(request.user, task)]
+        return TaskSummarySerializer(visible, many=True).data
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if request and not can_view_project_detail(request.user, instance):
+            data["description"] = ""
+            data["team"] = []
+            data["tasks"] = []
+        return data
+
+    def validate(self, attrs):
+        if self.instance:
+            if "code" in attrs and attrs["code"].strip().upper() != self.instance.code:
+                raise serializers.ValidationError({"code": "O código do projeto é imutável."})
+            if "unit" in attrs and attrs["unit"] != self.instance.unit:
+                raise serializers.ValidationError(
+                    {"unit": "A unidade líder do projeto é imutável."}
+                )
+        return attrs
+
+
+class TaskSerializer(serializers.ModelSerializer):
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    priority_label = serializers.CharField(source="get_priority_display", read_only=True)
+    origin_label = serializers.CharField(source="get_origin_display", read_only=True)
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+    requirement = serializers.SerializerMethodField()
+    overdue = serializers.BooleanField(source="is_overdue", read_only=True)
+    checklist = TaskChecklistItemSerializer(many=True, read_only=True)
+    followers = TaskFollowerSerializer(many=True, read_only=True)
+    comments = TaskCommentSerializer(many=True, read_only=True)
+    attachments = TaskAttachmentSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Task
+        fields = [
+            "id",
+            "project",
+            "unit",
+            "title",
+            "description",
+            "priority",
+            "priority_label",
+            "status",
+            "status_label",
+            "kind",
+            "kind_label",
+            "origin",
+            "origin_label",
+            "domain",
+            "start_date",
+            "due_date",
+            "overdue",
+            "assignee",
+            "required_role",
+            "required_capability",
+            "requirement",
+            "status_note",
+            "claimed_at",
+            "closed_at",
+            "source_type",
+            "source_object_id",
+            "source_url",
+            "source_managed",
+            "checklist",
+            "followers",
+            "comments",
+            "attachments",
+            "created_by",
+            "updated_by",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "status",
+            "origin",
+            "domain",
+            "status_note",
+            "claimed_at",
+            "closed_at",
+            "source_type",
+            "source_object_id",
+            "source_url",
+            "source_managed",
+            "created_by",
+            "updated_by",
+            "created_at",
+            "updated_at",
+        ]
+
+    @extend_schema_field(TaskRequirementSerializer(allow_null=True))
+    def get_requirement(self, obj) -> dict | None:
+        if obj.required_role_id:
+            return {"type": "ROLE", "code": obj.required_role_id, "label": obj.required_role.name}
+        if obj.required_capability_id:
+            return {
+                "type": "CAPABILITY",
+                "code": obj.required_capability_id,
+                "label": obj.required_capability.name,
+            }
+        return None
+
+    def validate(self, attrs):
+        role = attrs.get("required_role", getattr(self.instance, "required_role", None))
+        capability = attrs.get(
+            "required_capability", getattr(self.instance, "required_capability", None)
+        )
+        assignee = attrs.get("assignee", getattr(self.instance, "assignee", None))
+        if role and capability:
+            raise serializers.ValidationError("Selecione papel ou capacidade, nunca ambos.")
+        if not assignee and not (role or capability):
+            raise serializers.ValidationError("Informe responsável ou função requerida.")
+        if self.instance:
+            if self.instance.source_managed and attrs:
+                raise serializers.ValidationError(
+                    "Campos controlados pela origem não podem ser alterados por PATCH."
+                )
+            controlled = {"assignee", "required_role", "required_capability"} & set(attrs)
+            if controlled:
+                raise serializers.ValidationError(
+                    "Use as ações próprias de atribuição e devolução ao pool."
+                )
+        return attrs
+
+
+class TaskPoolPolicySerializer(serializers.ModelSerializer):
+    requirement = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TaskPoolPolicy
+        fields = [
+            "id",
+            "unit",
+            "required_role",
+            "required_capability",
+            "requirement",
+            "self_claim_enabled",
+            "configured_by",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "configured_by", "created_at", "updated_at"]
+
+    @extend_schema_field(TaskRequirementSerializer())
+    def get_requirement(self, obj) -> dict:
+        if obj.required_role_id:
+            return {"type": "ROLE", "code": obj.required_role_id, "label": obj.required_role.name}
+        return {
+            "type": "CAPABILITY",
+            "code": obj.required_capability_id,
+            "label": obj.required_capability.name,
+        }
+
+    def validate(self, attrs):
+        role = attrs.get("required_role", getattr(self.instance, "required_role", None))
+        capability = attrs.get(
+            "required_capability", getattr(self.instance, "required_capability", None)
+        )
+        if bool(role) == bool(capability):
+            raise serializers.ValidationError("Selecione exatamente um papel ou uma capacidade.")
+        if self.instance:
+            immutable = {"unit", "required_role", "required_capability"} & set(attrs)
+            if immutable:
+                raise serializers.ValidationError(
+                    "Escopo e requisito da política são imutáveis; crie outra política."
+                )
+        return attrs
+
+
+class ReasonInputSerializer(serializers.Serializer):
+    justification = serializers.CharField(required=False, allow_blank=True)
+
+
+class AssignmentInputSerializer(serializers.Serializer):
+    assignee = serializers.PrimaryKeyRelatedField(
+        queryset=get_user_model().objects.filter(is_active=True)
+    )
+
+
+class CommentInputSerializer(serializers.Serializer):
+    body = serializers.CharField()
+
+
+class ChecklistInputSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=240)
+
+
+class FollowInputSerializer(serializers.Serializer):
+    enabled = serializers.BooleanField(default=True)

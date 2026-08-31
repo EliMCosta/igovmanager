@@ -45,6 +45,20 @@ def schedule_periodic_jobs() -> int:
     )
     created += int(was_created)
 
+    _, was_created = BackgroundJob.enqueue(
+        "work.reconcile",
+        unique_key=f"work-reconcile:{today}",
+        priority=44,
+    )
+    created += int(was_created)
+
+    _, was_created = BackgroundJob.enqueue(
+        "work.deadline_alerts",
+        unique_key=f"work-deadline-alerts:{today}",
+        priority=46,
+    )
+    created += int(was_created)
+
     from integrations.models import GLPIConnection
 
     now = timezone.now()

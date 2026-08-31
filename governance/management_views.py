@@ -204,10 +204,10 @@ from governance.models import (
 )
 from governance.services.contracts import scoped_suppliers
 from governance.services.dashboard import (
+    _critical_contracts_requiring_action,
     _with_contract_renewal_state,
     _with_indicator_result,
     build_management_dashboard,
-    build_personal_tasks,
 )
 from governance.services.guiding_documents import (
     approve_revision,
@@ -481,28 +481,6 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     selected = getattr(request, "management_unit_scope", None)
     context = build_management_dashboard(request.user, str(selected.pk) if selected else "")
     return render(request, "management/dashboard.html", context)
-
-
-@login_required
-def task_list(request: HttpRequest) -> HttpResponse:
-    selected = getattr(request, "management_unit_scope", None)
-    context = build_personal_tasks(
-        request.user,
-        str(selected.pk) if selected else "",
-        request.GET.get("domain", ""),
-        request.GET.get("group", ""),
-        request.GET.get("kind", ""),
-    )
-    page = _page(request, context.pop("tasks"))
-    context["page"] = page
-    context["page_groups"] = [
-        {
-            **group,
-            "items": [item for item in page.object_list if item["group"] == group["key"]],
-        }
-        for group in context["task_groups"]
-    ]
-    return render(request, "management/task_list.html", context)
 
 
 @login_required
@@ -1260,12 +1238,14 @@ def supplier_edit(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def contract_list(request: HttpRequest) -> HttpResponse:
+    today = timezone.localdate()
+    renewal_settings = GovernanceSettings.load()
     queryset = _with_contract_renewal_state(
         scope_queryset(
-        Contract.objects.select_related("supplier", "unit").prefetch_related("assignments"), request.user
+            Contract.objects.select_related("supplier", "unit").prefetch_related("assignments"), request.user
         ),
-        today=timezone.localdate(),
-        settings=GovernanceSettings.load(),
+        today=today,
+        settings=renewal_settings,
     )
     query = request.GET.get("q", "").strip()
     state = request.GET.get("state", "").strip()
@@ -1275,13 +1255,13 @@ def contract_list(request: HttpRequest) -> HttpResponse:
         state = ""
     if horizon not in {"", "90", "180", "365"}:
         horizon = ""
-    if focus not in {"", "active", "action-required"}:
+    if focus not in {"", "active", "action-required", "critical-action"}:
         focus = ""
     if query:
         queryset = queryset.filter(
             Q(number__icontains=query) | Q(object__icontains=query) | Q(supplier__legal_name__icontains=query)
         )
-    if focus in {"active", "action-required"}:
+    if focus in {"active", "action-required", "critical-action"}:
         queryset = queryset.filter(active=True)
     if focus == "action-required":
         queryset = queryset.filter(
@@ -1292,18 +1272,24 @@ def contract_list(request: HttpRequest) -> HttpResponse:
                 RenewalState.NO_DATE,
             ]
         )
+    elif focus == "critical-action":
+        queryset = _critical_contracts_requiring_action(
+            queryset,
+            services=scope_queryset(Service.objects.all(), request.user),
+        )
     if state:
         queryset = queryset.filter(_dashboard_renewal_state=state)
     if horizon:
         queryset = queryset.filter(
-            current_end_date__gte=timezone.localdate(),
-            current_end_date__lte=timezone.localdate() + timedelta(days=int(horizon)),
+            current_end_date__gte=today,
+            current_end_date__lte=today + timedelta(days=int(horizon)),
         )
     summary_value = queryset.aggregate(value=Sum("current_value"))["value"]
     page = _page(request, queryset)
     focus_labels = {
         "active": "contratos ativos",
         "action-required": "contratos ativos que exigem ação de renovação",
+        "critical-action": "contratos críticos que exigem ação",
     }
     horizon_labels = {
         "90": "vigência nos próximos 90 dias",
@@ -1328,6 +1314,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
                 [
                     ("active", "Ativos"),
                     ("action-required", "Ativos que exigem ação"),
+                    ("critical-action", "Críticos que exigem ação"),
                 ],
                 empty_label="Histórico completo",
             ),
@@ -4824,15 +4811,19 @@ def role_assignment_delete(request: HttpRequest, pk) -> HttpResponse:
         "role": assignment.role_id,
         "unit": str(assignment.unit_id) if assignment.unit_id else None,
     }
-    with transaction.atomic():
-        assignment.delete()
-        AuditEvent.append(
-            action="settings.role-assignment.removed",
-            object_type="RoleAssignment",
-            object_id=str(pk),
-            actor=request.user,
-            before=before,
-        )
+    try:
+        with transaction.atomic():
+            assignment.delete()
+            AuditEvent.append(
+                action="settings.role-assignment.removed",
+                object_type="RoleAssignment",
+                object_id=str(pk),
+                actor=request.user,
+                before=before,
+            )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("management:user-detail", pk=user_id)
     messages.success(request, "Atribuição local removida.")
     return redirect("management:user-detail", pk=user_id)
 

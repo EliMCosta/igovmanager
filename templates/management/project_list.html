@@ -1,0 +1,38 @@
+{% extends "management/base.html" %}
+{% block title %}Projetos{% endblock %}
+{% block content %}
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">Portfólio</span><h1>Projetos</h1><p>Visão consolidada de execução, saúde e progresso do portfólio.</p></div>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'management:project-create' %}">Novo projeto</a>{% endif %}
+</div>
+<div class="panel mb-4">
+  <form method="get" class="row g-3 align-items-end" aria-label="Filtrar projetos">
+    <div class="col-lg-4"><label class="form-label" for="project-q">Pesquisar</label><input class="form-control" id="project-q" name="q" value="{{ query }}" placeholder="Código, título ou descrição"></div>
+    <div class="col-lg-2"><label class="form-label" for="project-status">Situação</label><select class="form-select" id="project-status" name="status"><option value="">Todas</option>{% for value,label in statuses %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-lg-2"><label class="form-label" for="project-health">Saúde</label><select class="form-select" id="project-health" name="health"><option value="">Todas</option><option value="OVERDUE"{% if selected_health == 'OVERDUE' %} selected{% endif %}>Atrasado</option><option value="ATTENTION"{% if selected_health == 'ATTENTION' %} selected{% endif %}>Atenção</option><option value="ON_TRACK"{% if selected_health == 'ON_TRACK' %} selected{% endif %}>Em dia</option></select></div>
+    <div class="col-lg-2"><label class="form-label" for="project-unit">Unidade</label><select class="form-select" id="project-unit" name="unit"><option value="">Todas</option>{% for unit in units %}<option value="{{ unit.pk }}"{% if selected_unit == unit.pk|stringformat:'s' %} selected{% endif %}>{{ unit.code }}</option>{% endfor %}</select></div>
+    <div class="col-lg-2"><button class="btn btn-outline-primary w-100" type="submit">Filtrar</button></div>
+  </form>
+</div>
+<section class="panel">
+  <div class="table-responsive operational-table">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Projeto</th><th>Unidade líder</th><th>Situação</th><th>Saúde</th><th>Progresso</th><th>Fim planejado</th><th></th></tr></thead>
+      <tbody>
+        {% for project in page %}
+        <tr>
+          <td data-label="Projeto"><strong>{{ project.code }}</strong><br>{{ project.title }}</td>
+          <td data-label="Unidade líder">{{ project.unit.code|default:"Institucional" }}</td>
+          <td data-label="Situação">{{ project.get_status_display }}</td>
+          <td data-label="Saúde"><span class="badge text-bg-{% if project.health == 'OVERDUE' %}danger{% elif project.health == 'ATTENTION' %}warning{% else %}success{% endif %}">{% if project.health == 'OVERDUE' %}Atrasado{% elif project.health == 'ATTENTION' %}Atenção{% elif project.health == 'ON_TRACK' %}Em dia{% else %}{{ project.get_status_display }}{% endif %}</span></td>
+          <td data-label="Progresso"><div class="progress" role="progressbar" aria-label="Progresso de {{ project.code }}" aria-valuenow="{{ project.progress_percent }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width: {{ project.progress_percent }}%">{{ project.progress_percent }}%</div></div></td>
+          <td data-label="Fim planejado"><time datetime="{{ project.planned_end|date:'Y-m-d' }}">{{ project.planned_end|date:"d/m/Y" }}</time></td>
+          <td><a class="btn btn-sm btn-outline-{% if project.detail_visible %}primary{% else %}secondary{% endif %}" href="{% url 'management:project-detail' project.pk %}">{% if project.detail_visible %}Detalhes{% else %}Resumo{% endif %}</a></td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="py-5 text-center text-muted">Nenhum projeto encontrado.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% include "management/_pagination.html" %}
+{% endblock %}

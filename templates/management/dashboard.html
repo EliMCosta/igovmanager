@@ -20,6 +20,16 @@
   <div class="alert alert-danger">Há {{ system_alerts.jobs_dead }} trabalho{{ system_alerts.jobs_dead|pluralize }} com erro definitivo na <a class="alert-link" href="{% url 'management:job-list' %}?status=DEAD">fila de processamento</a>.</div>
 {% endif %}
 
+<section class="mb-4" aria-labelledby="work-summary-title">
+  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">Projetos e tarefas</span><h2 id="work-summary-title">Trabalho em andamento</h2></div></div>
+  <div class="row g-3">
+    <div class="col-sm-6 col-xl-3"><a class="task-counter-link" href="{% url 'management:project-list' %}?status=ACTIVE"><article class="metric-card compact"><span>Projetos ativos</span><strong>{{ work_summary.active_projects }}</strong></article></a></div>
+    <div class="col-sm-6 col-xl-3"><a class="task-counter-link" href="{% url 'management:project-list' %}?health=ATTENTION"><article class="metric-card compact metric-attention"><span>Projetos em atenção</span><strong>{{ work_summary.attention_projects }}</strong></article></a></div>
+    <div class="col-sm-6 col-xl-3"><a class="task-counter-link" href="{% url 'management:task-list' %}?tab=mine&amp;due=overdue"><article class="metric-card compact"><span>Minhas tarefas vencidas</span><strong>{{ work_summary.own_overdue_tasks }}</strong></article></a></div>
+    <div class="col-sm-6 col-xl-3"><a class="task-counter-link" href="{% url 'management:task-list' %}?tab=pools"><article class="metric-card compact"><span>Pools disponíveis</span><strong>{{ work_summary.available_pools }}</strong></article></a></div>
+  </div>
+</section>
+
 <section aria-labelledby="executive-pulse-title" class="mb-4">
   <h2 class="visually-hidden" id="executive-pulse-title">Pulso executivo</h2>
   <div class="row g-3">

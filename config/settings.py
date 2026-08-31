@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "core.apps.CoreConfig",
+    "work.apps.WorkConfig",
     "governance.apps.GovernanceConfig",
     "compliance.apps.ComplianceConfig",
     "integrations.apps.IntegrationsConfig",

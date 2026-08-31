@@ -166,6 +166,8 @@ from compliance.services.workflow import (
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode, JobStatus
 from core.permissions import has_role
+from work.models import TERMINAL_TASK_STATUSES, TaskKind
+from work.permissions import task_queryset_for_user
 
 
 def _error_message(exc: ValidationError) -> str:
@@ -305,47 +307,15 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         status__in={FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED}
     )
     open_diligences = diligences.filter(status__in=open_diligence_statuses)
-    my_diligences = list(
-        open_diligences.filter(owner=request.user)
-        .select_related("engagement__program")
-        .order_by("response_due_date", "reference")
-    )
-    my_actions = list(
-        FindingAction.objects.filter(finding__in=findings, owner=request.user)
-        .exclude(status=FindingActionStatus.COMPLETED)
-        .select_related("finding__program")
-        .order_by("due_date", "title")
-    )
-    my_followups = sorted(
-        [
-            {
-                "type": "Diligência externa",
-                "title": f"{item.reference} — {item.title}",
-                "program": item.engagement.program,
-                "due_date": item.response_due_date,
-                "status": "Atrasada" if item.overdue else item.get_status_display(),
-                "overdue": item.overdue,
-                "url": reverse("compliance:external-audit-diligence-detail", args=[item.pk]),
-            }
-            for item in my_diligences
-        ]
-        + [
-            {
-                "type": (
-                    "Providência interna"
-                    if item.finding.assessment_id
-                    else "Providência externa"
-                ),
-                "title": item.title,
-                "program": item.finding.program,
-                "due_date": item.due_date,
-                "status": "Atrasada" if item.overdue else item.get_status_display(),
-                "overdue": item.overdue,
-                "url": reverse("compliance:finding-detail", args=[item.finding_id]),
-            }
-            for item in my_actions
-        ],
-        key=lambda item: (item["due_date"], item["type"], item["title"]),
+    my_followups = list(
+        task_queryset_for_user(request.user)
+        .filter(
+            assignee=request.user,
+            domain="conformidade",
+            kind=TaskKind.FOLLOW_UP,
+        )
+        .exclude(status__in=TERMINAL_TASK_STATUSES)
+        .order_by("due_date", "title")[:8]
     )
     open_finding_count = open_findings.count()
     open_diligence_count = open_diligences.count()
@@ -420,7 +390,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         .distinct()
         .count(),
         "late_diligences": open_diligences.filter(response_due_date__lt=today).count(),
-        "my_followups": my_followups[:8],
+        "my_followups": my_followups,
         "my_assessments": operational_assessments.filter(executor=request.user)
         .order_by("-program_control__control__weight", "due_date")[:8],
         "programs": programs[:8],
@@ -457,7 +427,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
                 "compliance:effective-control-list", maturity="target-defined"
             ),
             "my_followups": _filtered_url(
-                "management:task-list", domain="conformidade", kind="followup"
+                "management:task-list", domain="conformidade", kind=TaskKind.FOLLOW_UP
             ),
         },
     }

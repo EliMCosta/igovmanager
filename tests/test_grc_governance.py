@@ -59,7 +59,7 @@ from governance.models import (
     PublicationState,
 )
 from governance.services import publication as publication_service
-from governance.services.dashboard import build_personal_tasks
+from governance.services.dashboard import collect_open_responsibilities
 from governance.services.guiding_documents import (
     approve_revision,
     inspect_guiding_document_pdf,
@@ -818,7 +818,7 @@ def test_returned_normative_revision_remains_in_submitter_tasks(unit, user_facto
     revision.controls.clear()
     revision.controls.add(control)
 
-    tasks = build_personal_tasks(submitter, raw_domain="documentos-direcionadores")["tasks"]
+    tasks = collect_open_responsibilities(submitter, raw_domain="documentos-direcionadores")["tasks"]
 
     assert [(item["url"], item["state"]) for item in tasks] == [
         (reverse("management:guiding-document-detail", args=[document.pk]), "Corrigir e reenviar")

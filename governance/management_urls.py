@@ -2,13 +2,87 @@ from django.urls import path
 
 from compliance import views as compliance_views
 from governance import management_views as views
+from work import views as work_views
 
 app_name = "management"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("escopo/unidade/", views.management_unit_scope_select, name="unit-scope-select"),
-    path("pendencias/", views.task_list, name="task-list"),
+    path("tarefas/", work_views.task_list, name="task-list"),
+    path("tarefas/nova/", work_views.task_create, name="task-create"),
+    path("tarefas/<uuid:pk>/", work_views.task_detail, name="task-detail"),
+    path("tarefas/<uuid:pk>/editar/", work_views.task_edit, name="task-edit"),
+    path(
+        "tarefas/<uuid:pk>/transicao/<str:action>/",
+        work_views.task_transition,
+        name="task-transition",
+    ),
+    path("tarefas/<uuid:pk>/assumir/", work_views.task_claim, name="task-claim"),
+    path("tarefas/<uuid:pk>/atribuir/", work_views.task_assign, name="task-assign"),
+    path("tarefas/<uuid:pk>/devolver/", work_views.task_return, name="task-return"),
+    path("tarefas/<uuid:pk>/acompanhar/", work_views.task_follow, name="task-follow"),
+    path("tarefas/<uuid:pk>/comentar/", work_views.task_comment, name="task-comment"),
+    path(
+        "tarefas/<uuid:pk>/checklist/adicionar/",
+        work_views.task_checklist_add,
+        name="task-checklist-add",
+    ),
+    path(
+        "tarefas/<uuid:pk>/checklist/<uuid:item_pk>/alternar/",
+        work_views.task_checklist_toggle,
+        name="task-checklist-toggle",
+    ),
+    path(
+        "tarefas/<uuid:pk>/anexos/adicionar/",
+        work_views.task_attachment_add,
+        name="task-attachment-add",
+    ),
+    path(
+        "tarefas/<uuid:pk>/anexos/<uuid:attachment_pk>/download/",
+        work_views.task_attachment_download,
+        name="task-attachment-download",
+    ),
+    path(
+        "tarefas/<uuid:pk>/anexos/<uuid:attachment_pk>/retirar/",
+        work_views.task_attachment_remove,
+        name="task-attachment-remove",
+    ),
+    path("tarefas/politicas-pool/", work_views.pool_policy_list, name="pool-policy-list"),
+    path(
+        "tarefas/politicas-pool/nova/",
+        work_views.pool_policy_edit,
+        name="pool-policy-create",
+    ),
+    path(
+        "tarefas/politicas-pool/<uuid:pk>/editar/",
+        work_views.pool_policy_edit,
+        name="pool-policy-edit",
+    ),
+    path("projetos/", work_views.project_list, name="project-list"),
+    path("projetos/novo/", work_views.project_create, name="project-create"),
+    path("projetos/<uuid:pk>/", work_views.project_detail, name="project-detail"),
+    path("projetos/<uuid:pk>/editar/", work_views.project_edit, name="project-edit"),
+    path(
+        "projetos/<uuid:project_pk>/tarefas/nova/",
+        work_views.task_create,
+        name="project-task-create",
+    ),
+    path(
+        "projetos/<uuid:pk>/transicao/<str:action>/",
+        work_views.project_transition,
+        name="project-transition",
+    ),
+    path(
+        "projetos/<uuid:pk>/equipe/adicionar/",
+        work_views.project_member_add,
+        name="project-member-add",
+    ),
+    path(
+        "projetos/<uuid:pk>/equipe/<uuid:member_pk>/remover/",
+        work_views.project_member_remove,
+        name="project-member-remove",
+    ),
     path("notificacoes/", views.notification_list, name="notification-list"),
     path("notificacoes/<uuid:pk>/ler/", views.notification_read, name="notification-read"),
     path("fila/", views.job_list, name="job-list"),

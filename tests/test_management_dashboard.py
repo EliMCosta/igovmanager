@@ -40,6 +40,8 @@ from governance.models import (
     ContinuityPlanStatus,
     Contract,
     ContractObligation,
+    ContractStatus,
+    Criticality,
     EvaluationState,
     GovernanceRisk,
     GovernanceSettings,
@@ -57,12 +59,14 @@ from governance.models import (
     PerformanceIndicator,
     ReferenceValue,
     ReferenceValueKind,
+    RelationKind,
     RiskResponse,
     RiskStatus,
     Service,
     ServiceType,
     Supplier,
     SupplierEvaluation,
+    TopologyEdge,
 )
 from governance.services.dashboard import SCOPE_PRIORITY_LIMIT, _balanced_priorities
 
@@ -143,7 +147,7 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
     assert "Nenhuma prioridade crítica identificada neste escopo" in body
     assert "Prioridades pessoais" not in body
     assert "Meu trabalho" not in body
-    assert "Minhas pendências" in body
+    assert "Minhas tarefas vencidas" in body
 
 
 @pytest.mark.django_db
@@ -171,7 +175,7 @@ def test_management_dashboard_keeps_empty_scope_query_budget(client, unit, user_
         response = client.get(reverse("management:dashboard"))
 
     assert response.status_code == 200
-    assert len(queries) <= 45
+    assert len(queries) <= 50
 
 
 @pytest.mark.django_db
@@ -307,6 +311,7 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
         service_type=ServiceType.BUSINESS,
         description="Portal institucional",
         unit=unit,
+        criticality=Criticality.CRITICAL,
     )
     indicator = PerformanceIndicator.objects.create(
         code="DISP",
@@ -368,13 +373,21 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
         current_end_date=today - timedelta(days=1),
         current_value=Decimal("100.00"),
     )
+    TopologyEdge.objects.create(
+        source=service.topology_node,
+        target=active.topology_node,
+        relation=RelationKind.SUPPORTED_BY,
+    )
     client.force_login(owner)
 
     response = client.get(reverse("management:dashboard"))
 
     assert response.context["charts"]["risk_matrix"]["total"] == 1
     assert response.context["charts"]["renewals"]["total"] == 1
-    assert _kpi(response, "Valor contratual em risco")["value"] == Decimal("100.00")
+    contract_kpi = _kpi(response, "Contratos críticos exigindo ação")
+    assert contract_kpi["value"] == 1
+    assert contract_kpi["format"] == "number"
+    assert "Valor contratual em risco" not in response.content.decode()
     indicator_segments = {
         item["key"]: item["count"] for item in response.context["charts"]["indicators"]["segments"]
     }
@@ -547,6 +560,164 @@ def test_contract_list_combines_renewal_state_with_expiration_horizon(
     assert response.context["filter_total"] == 1
     assert "Iniciar renovação" in response.context["active_filter"]
     assert "vigência nos próximos 180 dias" in response.context["active_filter"]
+
+
+@pytest.mark.django_db
+def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
+    client,
+    unit,
+    other_unit,
+    user_factory,
+):
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Fornecedor de serviços críticos")
+    today = timezone.localdate()
+    settings = GovernanceSettings.load()
+    settings.start_renewal_days = 180
+    settings.urgent_renewal_days = 120
+    settings.save()
+
+    def create_service(
+        name, *, service_unit=unit, criticality=Criticality.CRITICAL, lifecycle=Lifecycle.ACTIVE
+    ):
+        return Service.objects.create(
+            name=name,
+            service_type=ServiceType.TECHNICAL,
+            description=f"Serviço {name}",
+            unit=service_unit,
+            criticality=criticality,
+            lifecycle=lifecycle,
+        )
+
+    def create_contract(
+        number,
+        *,
+        end_date,
+        contract_unit=unit,
+        status=ContractStatus.NORMAL,
+        active=True,
+    ):
+        contract = Contract.objects.create(
+            number=number,
+            year=today.year,
+            object=f"Contrato {number}",
+            supplier=supplier,
+            unit=contract_unit,
+            status=status,
+            active=active,
+        )
+        Contract.objects.filter(pk=contract.pk).update(
+            current_end_date=end_date,
+            current_value=Decimal("100.00"),
+        )
+        return contract
+
+    critical_root = Service.objects.create(
+        name="Serviço crítico de negócio",
+        service_type=ServiceType.BUSINESS,
+        description="Serviço crítico raiz",
+        unit=unit,
+        criticality=Criticality.CRITICAL,
+    )
+    critical_dependency = create_service("Dependência crítica")
+    high_service = create_service("Serviço alto", criticality=Criticality.HIGH)
+    retired_critical_service = create_service(
+        "Serviço crítico retirado",
+        lifecycle=Lifecycle.RETIRED,
+    )
+    other_critical_service = create_service(
+        "Serviço crítico fora do escopo",
+        service_unit=other_unit,
+    )
+    TopologyEdge.objects.create(
+        source=critical_root.topology_node,
+        target=critical_dependency.topology_node,
+        relation=RelationKind.DEPENDS_ON,
+    )
+
+    start = create_contract("CRITICAL-START", end_date=today + timedelta(days=150))
+    urgent = create_contract("CRITICAL-URGENT", end_date=today + timedelta(days=100))
+    expired = create_contract("CRITICAL-EXPIRED", end_date=today - timedelta(days=1))
+    no_date = create_contract("CRITICAL-NO-DATE", end_date=None)
+    renewing = create_contract(
+        "CRITICAL-RENEWING",
+        end_date=today - timedelta(days=10),
+        status=ContractStatus.RENEWING,
+    )
+    renewal_started = create_contract(
+        "CRITICAL-RENEWAL-STARTED",
+        end_date=today - timedelta(days=10),
+    )
+    Contract.objects.filter(pk=renewal_started.pk).update(renewal_started_at=today - timedelta(days=20))
+    on_track = create_contract("CRITICAL-ON-TRACK", end_date=today + timedelta(days=181))
+    inactive = create_contract(
+        "CRITICAL-INACTIVE",
+        end_date=today + timedelta(days=100),
+        active=False,
+    )
+    high_only = create_contract("HIGH-URGENT", end_date=today + timedelta(days=100))
+    retired_only = create_contract("RETIRED-URGENT", end_date=today + timedelta(days=100))
+    outside_scope = create_contract(
+        "OTHER-URGENT",
+        end_date=today + timedelta(days=100),
+        contract_unit=other_unit,
+    )
+
+    for contract in [
+        start,
+        urgent,
+        expired,
+        no_date,
+        renewing,
+        renewal_started,
+        on_track,
+        inactive,
+    ]:
+        TopologyEdge.objects.create(
+            source=critical_dependency.topology_node,
+            target=contract.topology_node,
+            relation=RelationKind.SUPPORTED_BY,
+        )
+    TopologyEdge.objects.create(
+        source=high_service.topology_node,
+        target=high_only.topology_node,
+        relation=RelationKind.SUPPORTED_BY,
+    )
+    TopologyEdge.objects.create(
+        source=retired_critical_service.topology_node,
+        target=retired_only.topology_node,
+        relation=RelationKind.SUPPORTED_BY,
+    )
+    TopologyEdge.objects.create(
+        source=other_critical_service.topology_node,
+        target=outside_scope.topology_node,
+        relation=RelationKind.SUPPORTED_BY,
+    )
+    client.force_login(viewer)
+
+    dashboard = client.get(reverse("management:dashboard"))
+    kpi = _kpi(dashboard, "Contratos críticos exigindo ação")
+
+    assert kpi["value"] == 4
+    assert kpi["detail"] == "1 urgente(s) · 1 vencido(s) · 1 sem data"
+    assert kpi["tone"] == "danger"
+    assert kpi["format"] == "number"
+    assert kpi["url"] == kpi["value_url"] == kpi["detail_url"]
+
+    filtered = client.get(kpi["value_url"])
+
+    assert filtered.status_code == 200
+    assert filtered.context["filter_total"] == kpi["value"]
+    assert {item.pk for item in filtered.context["page"].object_list} == {
+        start.pk,
+        urgent.pk,
+        expired.pk,
+        no_date.pk,
+    }
+    assert filtered.context["active_filter"] == "contratos críticos que exigem ação"
+    assert '<option value="critical-action" selected>Críticos que exigem ação</option>' in (
+        filtered.content.decode()
+    )
 
 
 @pytest.mark.django_db
@@ -796,8 +967,8 @@ def test_finding_action_owner_sees_compliance_task_without_compliance_role(
     dashboard_response = client.get(reverse("management:dashboard"))
 
     assert task_response.status_code == 200
-    assert [item["url"] for item in task_response.context["page"]] == [finding_url]
-    assert [item["title"] for item in task_response.context["page"]] == [
+    assert [item.source_url for item in task_response.context["page"]] == [finding_url]
+    assert [item.title for item in task_response.context["page"]] == [
         f"Providência · {action.title}"
     ]
     assert dashboard_response.context["charts"]["compliance"]["state"] != "restricted"

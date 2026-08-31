@@ -1,0 +1,429 @@
+from __future__ import annotations
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import FileResponse
+from django.utils.http import content_disposition_header
+from drf_spectacular.utils import extend_schema
+from rest_framework import parsers, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
+from rest_framework.response import Response
+
+from core.audit import audit_request_id, audit_source
+from core.models import AuditEvent, CapabilityCode
+from core.permissions import has_capability
+
+from .models import Project, Task, TaskAttachment, TaskChecklistItem, TaskComment, TaskPoolPolicy
+from .permissions import (
+    can_manage_project,
+    project_queryset_for_user,
+    task_queryset_for_user,
+)
+from .serializers import (
+    AssignmentInputSerializer,
+    ChecklistInputSerializer,
+    CommentInputSerializer,
+    FollowInputSerializer,
+    ProjectMemberSerializer,
+    ProjectSerializer,
+    ReasonInputSerializer,
+    TaskPoolPolicySerializer,
+    TaskSerializer,
+)
+from .services import (
+    TaskClaimConflict,
+    add_attachment,
+    add_checklist_item,
+    add_comment,
+    add_project_member,
+    assign_task,
+    claim_task,
+    configure_pool_policy,
+    create_project,
+    create_task,
+    follow_task,
+    remove_attachment,
+    remove_project_member,
+    return_task_to_pool,
+    toggle_checklist_item,
+    transition_project,
+    transition_task,
+    update_project,
+    update_task,
+)
+
+
+def _validation_detail(exc: DjangoValidationError):
+    return exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+
+
+def _run(function, /, *args, **kwargs):
+    try:
+        return function(*args, **kwargs)
+    except TaskClaimConflict:
+        raise
+    except DjangoValidationError as exc:
+        raise ValidationError(_validation_detail(exc)) from exc
+
+
+class ProjectViewSet(viewsets.ModelViewSet):
+    serializer_class = ProjectSerializer
+    http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Project.objects.none()
+        return project_queryset_for_user(self.request.user).prefetch_related(
+            "memberships__user", "memberships__unit", "tasks__assignee"
+        )
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        project = _run(create_project, actor=request.user, **serializer.validated_data)
+        return Response(self.get_serializer(project).data, status=status.HTTP_201_CREATED)
+
+    def update(self, request, *args, **kwargs):
+        project = self.get_object()
+        if not can_manage_project(request.user, project):
+            raise PermissionDenied("Você não pode administrar este projeto.")
+        serializer = self.get_serializer(project, data=request.data, partial=kwargs.get("partial", False))
+        serializer.is_valid(raise_exception=True)
+        project = _run(
+            update_project,
+            actor=request.user,
+            project=project,
+            **serializer.validated_data,
+        )
+        return Response(self.get_serializer(project).data)
+
+    def destroy(self, request, *args, **kwargs):
+        raise MethodNotAllowed("DELETE")
+
+    @action(detail=True, methods=["post"], url_path="equipe")
+    def add_member(self, request, pk=None):
+        project = self.get_object()
+        serializer = ProjectMemberSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        member = _run(
+            add_project_member,
+            actor=request.user,
+            project=project,
+            user=serializer.validated_data["user"],
+            unit=serializer.validated_data["unit"],
+        )
+        return Response(ProjectMemberSerializer(member).data, status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True,
+        methods=["delete"],
+        url_path=r"equipe/(?P<member_pk>[0-9a-f-]+)",
+    )
+    def remove_member(self, request, pk=None, member_pk=None):
+        project = self.get_object()
+        member = project.memberships.filter(pk=member_pk).first()
+        if member is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        _run(remove_project_member, actor=request.user, member=member)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def _transition(self, request, target):
+        payload = ReasonInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        project = _run(
+            transition_project,
+            actor=request.user,
+            project=self.get_object(),
+            target_status=target,
+            justification=payload.validated_data.get("justification", ""),
+        )
+        return Response(self.get_serializer(project).data)
+
+    @action(detail=True, methods=["post"])
+    def activate(self, request, pk=None):
+        return self._transition(request, "ACTIVE")
+
+    @action(detail=True, methods=["post"])
+    def pause(self, request, pk=None):
+        return self._transition(request, "PAUSED")
+
+    @action(detail=True, methods=["post"])
+    def complete(self, request, pk=None):
+        return self._transition(request, "COMPLETED")
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        return self._transition(request, "CANCELLED")
+
+
+class TaskViewSet(viewsets.ModelViewSet):
+    serializer_class = TaskSerializer
+    parser_classes = [parsers.JSONParser, parsers.FormParser, parsers.MultiPartParser]
+    http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Task.objects.none()
+        return task_queryset_for_user(self.request.user).prefetch_related(
+            "checklist__completed_by",
+            "followers__user",
+            "comments__author",
+            "attachments",
+        )
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        task = _run(create_task, actor=request.user, **serializer.validated_data)
+        return Response(self.get_serializer(task).data, status=status.HTTP_201_CREATED)
+
+    def update(self, request, *args, **kwargs):
+        task = self.get_object()
+        serializer = self.get_serializer(task, data=request.data, partial=kwargs.get("partial", False))
+        serializer.is_valid(raise_exception=True)
+        task = _run(update_task, actor=request.user, task=task, **serializer.validated_data)
+        return Response(self.get_serializer(task).data)
+
+    def destroy(self, request, *args, **kwargs):
+        raise MethodNotAllowed("DELETE")
+
+    @action(detail=True, methods=["post"])
+    def claim(self, request, pk=None):
+        try:
+            task = claim_task(actor=request.user, task=self.get_object())
+        except TaskClaimConflict as exc:
+            return Response(
+                {"detail": _validation_detail(exc)},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except DjangoValidationError as exc:
+            raise ValidationError(_validation_detail(exc)) from exc
+        return Response(self.get_serializer(task).data)
+
+    @action(detail=True, methods=["post"])
+    def assign(self, request, pk=None):
+        payload = AssignmentInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        task = _run(
+            assign_task,
+            actor=request.user,
+            task=self.get_object(),
+            assignee=payload.validated_data["assignee"],
+        )
+        return Response(self.get_serializer(task).data)
+
+    @action(detail=True, methods=["post"], url_path="return-to-pool")
+    def return_to_pool(self, request, pk=None):
+        payload = ReasonInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        task = _run(
+            return_task_to_pool,
+            actor=request.user,
+            task=self.get_object(),
+            justification=payload.validated_data.get("justification", ""),
+        )
+        return Response(self.get_serializer(task).data)
+
+    def _transition(self, request, action_name):
+        payload = ReasonInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        task = _run(
+            transition_task,
+            actor=request.user,
+            task=self.get_object(),
+            action=action_name,
+            justification=payload.validated_data.get("justification", ""),
+        )
+        return Response(self.get_serializer(task).data)
+
+    @action(detail=True, methods=["post"])
+    def start(self, request, pk=None):
+        return self._transition(request, "start")
+
+    @action(detail=True, methods=["post"])
+    def wait(self, request, pk=None):
+        return self._transition(request, "wait")
+
+    @action(detail=True, methods=["post"])
+    def block(self, request, pk=None):
+        return self._transition(request, "block")
+
+    @action(detail=True, methods=["post"])
+    def done(self, request, pk=None):
+        return self._transition(request, "done")
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        return self._transition(request, "cancel")
+
+    @action(detail=True, methods=["post"])
+    def reopen(self, request, pk=None):
+        return self._transition(request, "reopen")
+
+    @action(detail=True, methods=["post"])
+    def follow(self, request, pk=None):
+        payload = FollowInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        _run(
+            follow_task,
+            actor=request.user,
+            task=self.get_object(),
+            enabled=payload.validated_data["enabled"],
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"])
+    def comments(self, request, pk=None):
+        payload = CommentInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        comment = _run(
+            add_comment,
+            actor=request.user,
+            task=self.get_object(),
+            body=payload.validated_data["body"],
+        )
+        return Response({"id": comment.pk, "body": comment.body}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="checklist")
+    def checklist_add(self, request, pk=None):
+        payload = ChecklistInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        item = _run(
+            add_checklist_item,
+            actor=request.user,
+            task=self.get_object(),
+            title=payload.validated_data["title"],
+        )
+        return Response({"id": item.pk, "title": item.title}, status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=r"checklist/(?P<item_pk>[0-9a-f-]+)/toggle",
+    )
+    def checklist_toggle(self, request, pk=None, item_pk=None):
+        task = self.get_object()
+        item = TaskChecklistItem.objects.filter(pk=item_pk, task=task).first()
+        if item is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        item = _run(toggle_checklist_item, actor=request.user, item=item)
+        return Response({"id": item.pk, "completed": item.completed})
+
+    @extend_schema(request={"multipart/form-data": {"type": "object"}})
+    @action(detail=True, methods=["post"], url_path="anexos")
+    def attachment_add(self, request, pk=None):
+        upload = request.FILES.get("file")
+        if upload is None:
+            raise ValidationError({"file": "Envie um arquivo."})
+        comment = None
+        comment_id = request.data.get("comment")
+        if comment_id:
+            comment = TaskComment.objects.filter(
+                pk=comment_id,
+                task=self.get_object(),
+            ).first()
+            if comment is None:
+                raise ValidationError({"comment": "Comentário inválido para esta tarefa."})
+        attachment = _run(
+            add_attachment,
+            actor=request.user,
+            task=self.get_object(),
+            upload=upload,
+            comment=comment,
+        )
+        return Response({"id": attachment.pk}, status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True,
+        methods=["get"],
+        url_path=r"anexos/(?P<attachment_pk>[0-9a-f-]+)/download",
+    )
+    def attachment_download(self, request, pk=None, attachment_pk=None):
+        task = self.get_object()
+        attachment = TaskAttachment.objects.filter(
+            pk=attachment_pk, task=task, removed_at__isnull=True
+        ).first()
+        if attachment is None or not attachment.file:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        AuditEvent.append(
+            action="DOWNLOAD",
+            object_type="work.taskattachment",
+            object_id=str(attachment.pk),
+            actor=request.user,
+            source=audit_source.get(),
+            request_id=audit_request_id.get(),
+            metadata={"task_id": str(task.pk), "sha256": attachment.sha256},
+        )
+        response = FileResponse(attachment.file.open("rb"), content_type="application/octet-stream")
+        response["Content-Disposition"] = content_disposition_header(
+            True, attachment.original_name
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    @action(
+        detail=True,
+        methods=["delete"],
+        url_path=r"anexos/(?P<attachment_pk>[0-9a-f-]+)",
+    )
+    def attachment_remove(self, request, pk=None, attachment_pk=None):
+        task = self.get_object()
+        attachment = TaskAttachment.objects.filter(pk=attachment_pk, task=task).first()
+        if attachment is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        _run(remove_attachment, actor=request.user, attachment=attachment)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TaskPoolPolicyViewSet(viewsets.ModelViewSet):
+    serializer_class = TaskPoolPolicySerializer
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return TaskPoolPolicy.objects.none()
+        policies = TaskPoolPolicy.objects.select_related(
+            "unit", "required_role", "required_capability", "configured_by"
+        )
+        allowed = [
+            policy.pk
+            for policy in policies
+            if has_capability(
+                self.request.user,
+                CapabilityCode.TASKS_MANAGE,
+                unit_id=str(policy.unit_id) if policy.unit_id else "",
+            )
+        ]
+        return policies.filter(pk__in=allowed)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        policy = _run(
+            configure_pool_policy,
+            actor=request.user,
+            **serializer.validated_data,
+        )
+        return Response(self.get_serializer(policy).data, status=status.HTTP_201_CREATED)
+
+    def update(self, request, *args, **kwargs):
+        policy = self.get_object()
+        serializer = self.get_serializer(
+            policy, data=request.data, partial=kwargs.get("partial", False)
+        )
+        serializer.is_valid(raise_exception=True)
+        policy = _run(
+            configure_pool_policy,
+            actor=request.user,
+            unit=policy.unit,
+            required_role=policy.required_role,
+            required_capability=policy.required_capability,
+            self_claim_enabled=serializer.validated_data.get(
+                "self_claim_enabled", policy.self_claim_enabled
+            ),
+        )
+        return Response(self.get_serializer(policy).data)
+
+    def destroy(self, request, *args, **kwargs):
+        raise MethodNotAllowed("DELETE")
