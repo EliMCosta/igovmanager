@@ -337,6 +337,7 @@ _routes(
         "planning-content-create",
         "planning-content-edit",
         "planning-content-delete",
+        "planning-indicator-commitment-sync",
         "planning-need-create",
         "planning-need-edit",
         "planning-need-alignment-create",

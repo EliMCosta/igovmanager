@@ -94,7 +94,7 @@ test("arquiteto cria e edita serviço no escopo TIC", async ({ page }) => {
     .getByLabel("Descrição")
     .fill("Criado pelo fluxo real do Playwright.");
   await page
-    .getByLabel("Unidade", { exact: true })
+    .locator("#id_unit")
     .selectOption({ label: "TIC — Tecnologia da Informação e Comunicação" });
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
@@ -401,23 +401,54 @@ test("planejamento vigente percorre elaboração, três portas e publicação", 
     },
     201,
   );
+  await resetSession(page);
+  await login(page, "admin.local");
+  const referenceValues = await apiList(
+    page,
+    "/api/v1/configuracoes/listas/",
+  );
+  const indicatorUnit = referenceValues.find(
+    (item) => item.kind === "INDICATOR_UNIT" && item.code === "PERCENT",
+  );
+  expect(indicatorUnit).toBeTruthy();
+  const canonicalIndicator = await apiMutation(
+    page,
+    "post",
+    "/api/v1/governanca/indicadores/",
+    {
+      code: `IND-${suffix}`,
+      name: "Disponibilidade",
+      description: "Disponibilidade dos serviços críticos.",
+      unit: null,
+      owner: admin.id,
+      objective: objective.objective,
+      unit_of_measure: indicatorUnit.id,
+      management_level: "STRATEGIC",
+      nature: "OUTCOME",
+      calculation_method: "Minutos disponíveis sobre minutos previstos.",
+      direction: "AT_LEAST",
+      target_value: "99.9000",
+      warning_value: "99.0000",
+      periodicity: cycle.monitoring_cadence,
+      deduction_rule: "",
+      weight: "100.00",
+      active: true,
+    },
+    201,
+  );
+  await resetSession(page);
+  await login(page, "bruno.governanca");
   const indicator = await apiMutation(
     page,
     "post",
-    "/api/v1/governanca/planejamento/indicadores/",
+    "/api/v1/governanca/planejamento/compromissos-indicadores/",
     {
       plan_revision: revision.id,
       objective: objective.id,
-      code: "IND-001",
-      name: "Disponibilidade",
-      description: "Disponibilidade dos serviços críticos.",
-      calculation_method: "Minutos disponíveis sobre minutos previstos.",
-      unit_of_measure: "%",
-      direction: "HIGHER",
+      indicator: canonicalIndicator.id,
       baseline_value: "99.0000",
       target_value: "99.9000",
       target_date: relativeDate(90),
-      owner: admin.id,
       visibility: "PUBLIC",
       sort_order: 10,
     },
@@ -436,7 +467,7 @@ test("planejamento vigente percorre elaboração, três portas e publicação", 
       target_date: relativeDate(120),
       owner: admin.id,
       strategic_objective: objective.id,
-      indicators: [indicator.id],
+      indicator_commitments: [indicator.id],
       visibility: "PUBLIC",
       sort_order: 10,
     },

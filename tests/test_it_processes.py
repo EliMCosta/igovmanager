@@ -370,6 +370,8 @@ def test_indicator_and_continuity_accept_exactly_one_process_or_service(unit, us
         unit=unit,
         owner=owner,
         process=process,
+        management_level="OPERATIONAL",
+        nature="PROCESS",
         unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "HOURS"),
         direction=IndicatorDirection.AT_MOST,
         target_value=Decimal("4"),

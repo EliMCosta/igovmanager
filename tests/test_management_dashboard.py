@@ -320,6 +320,8 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
         unit=unit,
         owner=owner,
         service=service,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
         unit_of_measure=_reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("99.5"),

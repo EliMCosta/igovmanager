@@ -54,7 +54,7 @@ from governance.models import (
     PlanningDecisionOutcome,
     PlanningFoundationRevision,
     PlanningGuidingDocument,
-    PlanningIndicatorUpdate,
+    PlanningIndicatorCommitment,
     PlanningNeed,
     PlanningNeedAlignment,
     PlanningNeedCampaign,
@@ -156,7 +156,9 @@ FIELD_LABELS = {
     "lifecycle": "Ciclo de vida",
     "likelihood": "Probabilidade (1–5)",
     "measurements": "Medições aprovadas",
+    "management_level": "Nível de gestão",
     "name": "Nome",
+    "nature": "Natureza",
     "mandate": "Mandato e autoridade",
     "navigation_order": "Ordem de navegação",
     "next_review": "Próxima revisão",
@@ -378,9 +380,11 @@ FIELD_DESCRIPTIONS = {
     "lifecycle": "Selecione a etapa atual do ciclo de vida do serviço.",
     "likelihood": "Avalie a probabilidade de falha ou impacto da mudança, de 1 a 5.",
     "measurements": "Selecione as medições aprovadas que fundamentam a fiscalização.",
+    "management_level": "Classifique o uso do indicador como estratégico, tático ou operacional.",
     "mandate": "Descreva a finalidade, a autoridade e as atribuições da instância de governança.",
     "members": "Selecione os membros ativos que compõem a instância de governança.",
     "name": "Informe o nome que identifica este registro.",
+    "nature": "Classifique o que o indicador mede na cadeia de valor público.",
     "navigation_order": "Informe a posição da página no menu; números menores aparecem primeiro.",
     "next_review": "Informe a data programada para a próxima revisão.",
     "notes": "Acrescente observações relevantes que não se encaixem nos demais campos.",
@@ -1309,7 +1313,28 @@ class GovernanceRiskForm(StyledModelForm):
 class PerformanceIndicatorForm(StyledModelForm):
     class Meta:
         model = PerformanceIndicator
-        fields = "__all__"
+        fields = [
+            "code",
+            "name",
+            "description",
+            "management_level",
+            "nature",
+            "unit",
+            "owner",
+            "service",
+            "process",
+            "contract",
+            "objective",
+            "calculation_method",
+            "unit_of_measure",
+            "direction",
+            "target_value",
+            "warning_value",
+            "periodicity",
+            "deduction_rule",
+            "weight",
+            "active",
+        ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
             "calculation_method": forms.Textarea(attrs={"rows": 4}),
@@ -1332,6 +1357,7 @@ class IndicatorMeasurementForm(StyledModelForm):
             "return_reason",
             "approved_by",
             "approved_at",
+            "source_monitoring_period",
         ]
         widgets = {
             "period_start": forms.DateInput(attrs={"type": "date"}),
@@ -1906,11 +1932,61 @@ class PlanningActionUpdateForm(StyledModelForm):
         widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
 
 
-class PlanningIndicatorUpdateForm(StyledModelForm):
-    class Meta:
-        model = PlanningIndicatorUpdate
-        fields = ["indicator", "actual_value", "narrative", "evidence_url"]
-        widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
+class PlanningIndicatorMeasurementForm(forms.Form):
+    commitment = forms.ModelChoiceField(
+        queryset=PlanningIndicatorCommitment.objects.none(),
+        label="Compromisso do indicador",
+    )
+    existing_measurement = forms.ModelChoiceField(
+        queryset=IndicatorMeasurement.objects.none(),
+        required=False,
+        label="Medição aprovada existente",
+        help_text="Selecione uma medição aprovada ou informe um novo valor abaixo.",
+    )
+    actual_value = forms.DecimalField(
+        required=False,
+        max_digits=20,
+        decimal_places=4,
+        label="Novo valor apurado",
+    )
+    deduction_amount = forms.DecimalField(
+        required=False,
+        max_digits=18,
+        decimal_places=2,
+        min_value=0,
+        initial=0,
+        label="Glosa",
+    )
+    source_reference = forms.CharField(required=False, max_length=180, label="Fonte")
+    evidence_url = forms.URLField(required=False, label="Endereço da evidência")
+    notes = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), label="Notas")
+    narrative = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        label="Narrativa do acompanhamento",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.Select):
+                field.widget.attrs.setdefault("class", "form-select")
+            else:
+                field.widget.attrs.setdefault("class", "form-control")
+
+    def clean(self):
+        cleaned = super().clean()
+        existing = cleaned.get("existing_measurement")
+        actual = cleaned.get("actual_value")
+        if existing and actual is not None:
+            raise forms.ValidationError(
+                "Selecione uma medição aprovada ou informe um novo valor, não ambos."
+            )
+        if not existing and actual is None:
+            raise forms.ValidationError(
+                "Selecione uma medição aprovada ou informe o novo valor apurado."
+            )
+        return cleaned
 
 
 class PlanningBudgetExecutionForm(StyledModelForm):

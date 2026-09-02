@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4
@@ -11,7 +12,7 @@ from django.utils import timezone
 
 CURRENT_SCHEMA_TARGET = [
     ("core", "0011_work_capabilities"),
-    ("governance", "0022_published_snapshot_metadata"),
+    ("governance", "0023_unified_indicator_portfolio"),
     ("compliance", "0010_program_campaign_closure"),
     ("integrations", "0004_unique_external_local_owner"),
     ("work", "0001_initial"),
@@ -294,6 +295,447 @@ def test_objective_consolidation_migration_preserves_relations_and_groups_versio
     MigrationExecutor(connection).migrate(
         [("governance", "0021_guiding_documents_cascade_schema")]
     )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_unified_indicator_migration_preserves_snapshots_and_converts_measurements():
+    old_target = [("governance", "0022_published_snapshot_metadata")]
+    new_target = [("governance", "0023_unified_indicator_portfolio")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_target)
+    old_apps = executor.loader.project_state(old_target).apps
+
+    User = old_apps.get_model("auth", "User")
+    Unit = old_apps.get_model("core", "OrganizationUnit")
+    ReferenceValue = old_apps.get_model("governance", "ReferenceValue")
+    Body = old_apps.get_model("governance", "GovernanceBody")
+    Service = old_apps.get_model("governance", "Service")
+    Objective = old_apps.get_model("governance", "ICTStrategicObjective")
+    ObjectiveVersion = old_apps.get_model(
+        "governance", "ICTStrategicObjectiveVersion"
+    )
+    PerformanceIndicator = old_apps.get_model("governance", "PerformanceIndicator")
+    Template = old_apps.get_model("governance", "PlanningTemplate")
+    Cycle = old_apps.get_model("governance", "PlanningCycle")
+    Foundation = old_apps.get_model("governance", "PlanningFoundationRevision")
+    Plan = old_apps.get_model("governance", "ICTPlan")
+    Revision = old_apps.get_model("governance", "ICTPlanRevision")
+    PlanningIndicator = old_apps.get_model("governance", "PlanningIndicator")
+    MonitoringPeriod = old_apps.get_model("governance", "PlanningMonitoringPeriod")
+    PlanningIndicatorUpdate = old_apps.get_model(
+        "governance", "PlanningIndicatorUpdate"
+    )
+    PlanningDecision = old_apps.get_model("governance", "PlanningDecision")
+
+    owner = User.objects.create(username="indicator-migration-owner", is_active=True)
+    reviewer = User.objects.create(username="indicator-migration-reviewer", is_active=True)
+    unit = Unit.objects.create(code="IND-MIG", name="Unidade da migração")
+    measure_unit = ReferenceValue.objects.create(
+        kind="INDICATOR_UNIT",
+        code="MIG-PERCENT",
+        label="%",
+        description="",
+    )
+    body = Body.objects.create(
+        code="IND-MIG-BODY",
+        name="Comitê da migração",
+        mandate="Deliberar.",
+        chair=reviewer,
+    )
+    service = Service.objects.create(
+        name="Serviço da migração",
+        slug="servico-indicador-migracao",
+        service_type="BUSINESS",
+        description="Serviço usado na classificação.",
+        audience="Interna",
+        request_instructions="",
+        request_url="",
+        service_hours="",
+        support_contact="",
+        unit=unit,
+    )
+    objective = Objective.objects.create(code="OETIC-MIG", unit=unit)
+    template = Template.objects.create(
+        code="IND-MIG-TPL",
+        name="Template da migração",
+        description="",
+    )
+    cycle = Cycle.objects.create(
+        code="IND-MIG-CYCLE",
+        title="Ciclo da migração",
+        slug="indicador-migracao",
+        mode="SEPARATE",
+        scope="SELECTED_UNITS",
+        template=template,
+        owner=owner,
+        preparation_body=body,
+        inventory_body=body,
+        final_body=body,
+        monitoring_cadence="MONTHLY",
+        created_by=owner,
+    )
+    cycle.covered_units.add(unit)
+    foundation = Foundation.objects.create(
+        cycle=cycle,
+        revision=1,
+        state="READY",
+        methodology="Método.",
+        organizational_strategies="Estratégia.",
+        work_plan="Plano.",
+        work_start=date(2026, 1, 1),
+        work_end=date(2026, 6, 30),
+        previous_plan_results="Resultados.",
+        ict_organization="Organização.",
+        execution_capacity="Capacidade.",
+        preparation_hash="a" * 64,
+        diagnosis_hash="b" * 64,
+        created_by=owner,
+    )
+    plan = Plan.objects.create(
+        cycle=cycle,
+        kind="PETI",
+        code="PETI-IND-MIG",
+        title="PETI da migração",
+        slug="peti-indicador-migracao",
+    )
+    frozen_snapshot = {
+        "public": {"indicators": [{"code": "LEGACY", "target": "95.0000"}]},
+        "restricted": {"marker": "não alterar"},
+    }
+    frozen_bytes = json.dumps(
+        frozen_snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode()
+    revision = Revision.objects.create(
+        plan=plan,
+        foundation=foundation,
+        revision=1,
+        start_date=date(2026, 1, 1),
+        end_date=date(2026, 12, 31),
+        next_review=date(2026, 6, 30),
+        state="APPROVED",
+        presentation="Apresentação.",
+        introduction="Introdução.",
+        terms_and_abbreviations="",
+        snapshot=frozen_snapshot,
+        snapshot_sha256="c" * 64,
+        created_by=owner,
+        approved_by=reviewer,
+        approved_at=timezone.now(),
+    )
+    objective_version = ObjectiveVersion.objects.create(
+        objective=objective,
+        plan_revision=revision,
+        origin="PLANNING",
+        visibility="PUBLIC",
+        sort_order=100,
+        title="Objetivo da migração",
+        description="Descrição.",
+        target_description="Resultado.",
+        start_date=revision.start_date,
+        target_date=revision.end_date,
+        owner=owner,
+    )
+    linked_canonical = PerformanceIndicator.objects.create(
+        code="LINKED-MIG",
+        name="Indicador central vinculado",
+        description="Classificação pelo serviço.",
+        unit=unit,
+        owner=owner,
+        objective=objective,
+        unit_of_measure=measure_unit,
+        direction="AT_LEAST",
+        target_value=Decimal("90"),
+        periodicity="MONTHLY",
+        calculation_method="Cálculo central.",
+    )
+    service_canonical = PerformanceIndicator.objects.create(
+        code="SERVICE-MIG",
+        name="Indicador central de serviço",
+        description="Classificação operacional de produto.",
+        unit=unit,
+        owner=owner,
+        service=service,
+        unit_of_measure=measure_unit,
+        direction="AT_LEAST",
+        target_value=Decimal("90"),
+        periodicity="MONTHLY",
+        calculation_method="Cálculo do serviço.",
+    )
+    linked_commitment = PlanningIndicator.objects.create(
+        plan_revision=revision,
+        objective=objective_version,
+        linked_indicator=linked_canonical,
+        code="PLAN-LINKED-MIG",
+        name="Definição aceita no plano",
+        description="Snapshot aceito.",
+        calculation_method="Cálculo aceito.",
+        unit_of_measure="%",
+        direction="HIGHER",
+        target_value=Decimal("92"),
+        target_date=date(2026, 12, 31),
+        owner=owner,
+        visibility="PUBLIC",
+    )
+    unlinked_commitment = PlanningIndicator.objects.create(
+        plan_revision=revision,
+        objective=objective_version,
+        code="PLAN-NEW-MIG",
+        name="Indicador novo do plano",
+        description="Criar canônico.",
+        calculation_method="Cálculo novo.",
+        unit_of_measure="%",
+        direction="EXACT",
+        target_value=Decimal("100"),
+        target_date=date(2026, 12, 31),
+        owner=owner,
+        visibility="PUBLIC",
+    )
+    second_revision = Revision.objects.create(
+        plan=plan,
+        foundation=foundation,
+        revision=2,
+        predecessor=revision,
+        start_date=date(2026, 1, 1),
+        end_date=date(2026, 12, 31),
+        next_review=date(2026, 9, 30),
+        state="DRAFT",
+        presentation="Apresentação revisada.",
+        introduction="Introdução revisada.",
+        terms_and_abbreviations="",
+        created_by=owner,
+    )
+    second_objective_version = ObjectiveVersion.objects.create(
+        objective=objective,
+        plan_revision=second_revision,
+        origin="PLANNING",
+        visibility="PUBLIC",
+        sort_order=100,
+        title="Objetivo revisado da migração",
+        description="Descrição revisada.",
+        target_description="Resultado revisado.",
+        start_date=second_revision.start_date,
+        target_date=second_revision.end_date,
+        owner=owner,
+    )
+    repeated_commitment = PlanningIndicator.objects.create(
+        plan_revision=second_revision,
+        objective=second_objective_version,
+        code="PLAN-NEW-MIG",
+        name="Indicador revisado do plano",
+        description="Reutilizar o canônico da revisão mais recente.",
+        calculation_method="Cálculo revisado.",
+        unit_of_measure="%",
+        direction="LOWER",
+        target_value=Decimal("98"),
+        target_date=date(2026, 12, 31),
+        owner=owner,
+        visibility="PUBLIC",
+    )
+    pdti_plan = Plan.objects.create(
+        cycle=cycle,
+        kind="PDTI",
+        code="PDTI-IND-MIG",
+        title="PDTI da migração",
+        slug="pdti-indicador-migracao",
+    )
+    pdti_revision = Revision.objects.create(
+        plan=pdti_plan,
+        foundation=foundation,
+        revision=1,
+        strategic_plan_revision=revision,
+        start_date=date(2026, 1, 1),
+        end_date=date(2026, 12, 31),
+        next_review=date(2026, 6, 30),
+        state="DRAFT",
+        presentation="Apresentação tática.",
+        introduction="Introdução tática.",
+        terms_and_abbreviations="",
+        created_by=owner,
+    )
+    pdti_local_objective = ObjectiveVersion.objects.create(
+        objective=objective,
+        plan_revision=pdti_revision,
+        origin="PLANNING",
+        visibility="PUBLIC",
+        sort_order=100,
+        title="Cópia local legada do objetivo",
+        description="Definição local que deve apontar de volta ao PETI.",
+        target_description="Resultado tático.",
+        start_date=pdti_revision.start_date,
+        target_date=pdti_revision.end_date,
+        owner=owner,
+    )
+    pdti_commitment = PlanningIndicator.objects.create(
+        plan_revision=pdti_revision,
+        objective=pdti_local_objective,
+        code="PDTI-NEW-MIG",
+        name="Indicador tático migrado",
+        description="Compromisso próprio do PDTI.",
+        calculation_method="Cálculo tático.",
+        unit_of_measure="%",
+        direction="HIGHER",
+        target_value=Decimal("80"),
+        target_date=date(2026, 12, 31),
+        owner=owner,
+        visibility="PUBLIC",
+    )
+    period = MonitoringPeriod.objects.create(
+        plan_revision=revision,
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 1, 31),
+        due_date=date(2026, 2, 15),
+        state="APPROVED",
+        submitted_by=owner,
+        submitted_at=timezone.now(),
+        decision_recorder=reviewer,
+    )
+    old_update = PlanningIndicatorUpdate.objects.create(
+        period=period,
+        indicator=unlinked_commitment,
+        actual_value=Decimal("100"),
+        narrative="Resultado preservado.",
+        evidence_url="https://example.invalid/evidencia-migrada",
+        updated_by=owner,
+    )
+    returned_period = MonitoringPeriod.objects.create(
+        plan_revision=revision,
+        period_start=date(2026, 2, 1),
+        period_end=date(2026, 2, 28),
+        due_date=date(2026, 3, 15),
+        state="RETURNED",
+        submitted_by=owner,
+        submitted_at=timezone.now(),
+        decision_recorder=reviewer,
+    )
+    PlanningDecision.objects.create(
+        gate="MONITORING_REPORT",
+        monitoring_period=returned_period,
+        body=body,
+        outcome="RETURNED",
+        reference="ATA-IND-MIG-RETURN",
+        decided_on=date(2026, 3, 10),
+        opinion="Corrigir a memória de cálculo migrada.",
+        evidence_url="https://example.invalid/ata-retorno-migrada",
+        snapshot_hash="d" * 64,
+        submitted_by=owner,
+        recorded_by=reviewer,
+    )
+    returned_update = PlanningIndicatorUpdate.objects.create(
+        period=returned_period,
+        indicator=unlinked_commitment,
+        actual_value=Decimal("97"),
+        narrative="Resultado devolvido preservado.",
+        evidence_url="",
+        updated_by=owner,
+    )
+    open_period = MonitoringPeriod.objects.create(
+        plan_revision=revision,
+        period_start=date(2026, 3, 1),
+        period_end=date(2026, 3, 31),
+        due_date=date(2026, 4, 15),
+        state="OPEN",
+    )
+    open_update = PlanningIndicatorUpdate.objects.create(
+        period=open_period,
+        indicator=unlinked_commitment,
+        actual_value=Decimal("96"),
+        narrative="Rascunho migrado.",
+        evidence_url="",
+        updated_by=owner,
+    )
+    ids = {
+        "revision": revision.pk,
+        "linked_canonical": linked_canonical.pk,
+        "linked_commitment": linked_commitment.pk,
+        "service_canonical": service_canonical.pk,
+        "unlinked_commitment": unlinked_commitment.pk,
+        "repeated_commitment": repeated_commitment.pk,
+        "pdti_commitment": pdti_commitment.pk,
+        "peti_objective_version": objective_version.pk,
+        "period": period.pk,
+        "update": old_update.pk,
+        "returned_period": returned_period.pk,
+        "returned_update": returned_update.pk,
+        "open_period": open_period.pk,
+        "open_update": open_update.pk,
+        "unit": unit.pk,
+    }
+
+    executor = MigrationExecutor(connection)
+    executor.migrate(new_target)
+    apps = executor.loader.project_state(new_target).apps
+    NewRevision = apps.get_model("governance", "ICTPlanRevision")
+    NewIndicator = apps.get_model("governance", "PerformanceIndicator")
+    Commitment = apps.get_model("governance", "PlanningIndicatorCommitment")
+    Link = apps.get_model("governance", "PlanningIndicatorMeasurement")
+
+    migrated_revision = NewRevision.objects.get(pk=ids["revision"])
+    migrated_bytes = json.dumps(
+        migrated_revision.snapshot,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode()
+    assert migrated_bytes == frozen_bytes
+    linked = NewIndicator.objects.get(pk=ids["linked_canonical"])
+    assert (linked.management_level, linked.nature) == ("STRATEGIC", "OUTCOME")
+    service_indicator = NewIndicator.objects.get(pk=ids["service_canonical"])
+    assert (service_indicator.management_level, service_indicator.nature) == (
+        "OPERATIONAL",
+        "OUTPUT",
+    )
+    linked_plan = Commitment.objects.get(pk=ids["linked_commitment"])
+    assert linked_plan.indicator_id == linked.pk
+    assert linked_plan.definition_snapshot["code"] == "PLAN-LINKED-MIG"
+    assert linked_plan.definition_snapshot["name"] == "Definição aceita no plano"
+    assert linked_plan.definition_hash != linked.definition_hash
+    created_plan = Commitment.objects.get(pk=ids["unlinked_commitment"])
+    created = created_plan.indicator
+    assert (created.management_level, created.nature) == ("STRATEGIC", "OUTCOME")
+    assert created.unit_id == ids["unit"]
+    assert created.direction == "AT_MOST"
+    assert created.unit_of_measure.label == "%"
+    repeated_plan = Commitment.objects.get(pk=ids["repeated_commitment"])
+    assert repeated_plan.indicator_id == created.pk
+    assert created_plan.definition_snapshot["name"] == "Indicador novo do plano"
+    assert created_plan.definition_snapshot["direction"]["code"] == "EXACT"
+    assert repeated_plan.definition_snapshot["name"] == "Indicador revisado do plano"
+    assert repeated_plan.definition_snapshot["direction"]["code"] == "AT_MOST"
+    assert repeated_plan.definition_hash == created.definition_hash
+    migrated_pdti = Commitment.objects.select_related("indicator").get(
+        pk=ids["pdti_commitment"]
+    )
+    assert migrated_pdti.objective_id == ids["peti_objective_version"]
+    assert migrated_pdti.indicator.management_level == "TACTICAL"
+    measurement_link = Link.objects.select_related("measurement").get(pk=ids["update"])
+    assert measurement_link.commitment_id == created_plan.pk
+    assert measurement_link.measurement.actual_value == Decimal("100")
+    assert measurement_link.measurement.state == "APPROVED"
+    assert measurement_link.measurement.source_monitoring_period_id == ids["period"]
+    assert (
+        measurement_link.measurement.evidence_url
+        == "https://example.invalid/evidencia-migrada"
+    )
+    returned_link = Link.objects.select_related("measurement").get(
+        pk=ids["returned_update"]
+    )
+    assert returned_link.measurement.state == "RETURNED"
+    assert returned_link.measurement.source_monitoring_period_id == ids[
+        "returned_period"
+    ]
+    assert returned_link.measurement.submitted_by_id == owner.pk
+    assert returned_link.measurement.reviewer_id == reviewer.pk
+    assert returned_link.measurement.returned_by_id == reviewer.pk
+    assert (
+        returned_link.measurement.return_reason
+        == "Corrigir a memória de cálculo migrada."
+    )
+    open_link = Link.objects.select_related("measurement").get(pk=ids["open_update"])
+    assert open_link.measurement.state == "DRAFT"
+    assert open_link.measurement.source_monitoring_period_id == ids["open_period"]
+    assert open_link.measurement.submitted_by_id is None
+    assert open_link.measurement.submitted_at is None
+    assert open_link.measurement.reviewer_id is None
 
 
 @pytest.mark.django_db(transaction=True)

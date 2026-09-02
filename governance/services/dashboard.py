@@ -96,6 +96,7 @@ from governance.models import (
     TopologyReachability,
 )
 from governance.services.objectives import objective_catalog, objective_dashboard_summary
+from governance.services.planning import visible_indicator_measurements_for_units
 
 ATTENTION_HORIZON_DAYS = 30
 SCOPE_PRIORITY_LIMIT = 12
@@ -466,10 +467,14 @@ def _bounded_records(
     return list(queryset.filter(priority_filter).order_by(*ordering)[:SCOPE_PRIORITY_LIMIT])
 
 
-def _with_indicator_result(queryset):
-    latest_measurement = IndicatorMeasurement.objects.filter(
-        indicator_id=OuterRef("pk"),
-        state=MeasurementState.APPROVED,
+def _with_indicator_result(queryset, user, visible_cycle_unit_ids):
+    latest_measurement = visible_indicator_measurements_for_units(
+        IndicatorMeasurement.objects.filter(
+            indicator_id=OuterRef("pk"),
+            state=MeasurementState.APPROVED,
+        ),
+        user,
+        visible_cycle_unit_ids,
     ).order_by("-period_end", "-approved_at", "-pk")
     return (
         queryset.annotate(
@@ -485,6 +490,10 @@ def _with_indicator_result(queryset):
                 ),
                 When(
                     Q(direction=IndicatorDirection.AT_MOST) & Q(_dashboard_actual__lte=F("target_value")),
+                    then=Value(MeasurementResult.MET),
+                ),
+                When(
+                    Q(direction=IndicatorDirection.EXACT) & Q(_dashboard_actual=F("target_value")),
                     then=Value(MeasurementResult.MET),
                 ),
                 When(
@@ -934,7 +943,9 @@ def _workflow_task_candidates(
                     state__in=[MeasurementState.DRAFT, MeasurementState.RETURNED],
                 )
                 | Q(submitted_by=user, state=MeasurementState.REVIEW)
-            ).select_related("indicator__unit", "reviewer", "submitted_by", "measured_by"),
+            )
+            .filter(source_monitoring_period__isnull=True)
+            .select_related("indicator__unit", "reviewer", "submitted_by", "measured_by"),
             selected_unit,
             unit_ids,
             field="indicator__unit_id",
@@ -1395,7 +1406,9 @@ def collect_open_responsibilities(
                     PerformanceIndicator.objects.filter(active=True, owner=user),
                     selected_unit,
                     unit_ids,
-                )
+                ),
+                user,
+                access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES),
             )
             .filter(
                 _dashboard_result__in=[
@@ -1732,7 +1745,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     )
 
     indicator_queryset = _with_indicator_result(
-        _scoped(PerformanceIndicator.objects.filter(active=True), selected_unit, unit_ids)
+        _scoped(PerformanceIndicator.objects.filter(active=True), selected_unit, unit_ids),
+        user,
+        access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES),
     )
     indicator_counts = Counter(
         dict(

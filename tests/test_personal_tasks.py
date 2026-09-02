@@ -239,6 +239,8 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         unit=unit,
         owner=author,
         service=service,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
         unit_of_measure=ReferenceValue.objects.get(
             kind=ReferenceValueKind.INDICATOR_UNIT,
             code="PERCENT",

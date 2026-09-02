@@ -204,6 +204,11 @@ urlpatterns = [
         name="planning-content-delete",
     ),
     path(
+        "governanca/planejamento/compromissos-indicadores/<uuid:pk>/sincronizar/",
+        views.planning_indicator_commitment_sync,
+        name="planning-indicator-commitment-sync",
+    ),
+    path(
         "governanca/planejamento/objetivos-tic/<uuid:objective_pk>/alinhamentos/novo/",
         views.planning_ict_alignment_edit,
         name="planning-ict-alignment-create",

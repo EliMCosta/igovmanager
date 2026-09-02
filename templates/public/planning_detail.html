@@ -21,6 +21,7 @@
     </dl>
     {% with content=snapshot.payload.content %}
       {% if content.objectives %}<h2 class="h5 mt-4">Objetivos Estratégicos de TIC (OETICs)</h2><ul>{% for item in content.objectives %}<li><strong>{{ item.code }}</strong> — {{ item.title }}</li>{% endfor %}</ul>{% endif %}
+      {% if content.indicators %}<h2 class="h5 mt-4">Indicadores e metas públicas</h2><div class="table-responsive"><table class="table"><thead><tr><th>Indicador</th><th>Classificação</th><th>Meta do plano</th><th>Prazo</th></tr></thead><tbody>{% for item in content.indicators %}<tr><td><strong>{{ item.code }} — {{ item.name }}</strong></td><td>{{ item.management_level.label }} · {{ item.nature.label }}</td><td>{{ item.target|ptbr_number }} {{ item.unit }}</td><td>{{ item.target_date|ptbr_date }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
       {% if content.actions %}<h2 class="h5 mt-4">Ações</h2><ul>{% for item in content.actions %}<li><strong>{{ item.code }}</strong> — {{ item.title }} ({{ item.planned_end|ptbr_date }})</li>{% endfor %}</ul>{% endif %}
     {% endwith %}
     <h2 class="h5 mt-4">Histórico de publicação</h2>

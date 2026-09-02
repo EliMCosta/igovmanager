@@ -52,8 +52,8 @@ from governance.models import (
     PlanningFoundationSection,
     PlanningGoal,
     PlanningGuidingDocument,
-    PlanningIndicator,
-    PlanningIndicatorUpdate,
+    PlanningIndicatorCommitment,
+    PlanningIndicatorMeasurement,
     PlanningMilestone,
     PlanningMonitoringPeriod,
     PlanningNeed,
@@ -334,9 +334,12 @@ class PlanningObjectiveUpdateSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
 
 
-class PlanningIndicatorUpdateSerializer(serializers.ModelSerializer):
+class PlanningIndicatorMeasurementSerializer(serializers.ModelSerializer):
+    result = serializers.CharField(read_only=True)
+    result_label = serializers.CharField(read_only=True)
+
     class Meta:
-        model = PlanningIndicatorUpdate
+        model = PlanningIndicatorMeasurement
         fields = "__all__"
         read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
 
@@ -529,9 +532,19 @@ class PlanningNeedAlignmentSerializer(
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class PlanningIndicatorSerializer(PlanningStrategicThemeSerializer):
+class PlanningIndicatorCommitmentSerializer(PlanningStrategicThemeSerializer):
+    definition_stale = serializers.BooleanField(read_only=True)
+
     class Meta(PlanningStrategicThemeSerializer.Meta):
-        model = PlanningIndicator
+        model = PlanningIndicatorCommitment
+        read_only_fields = [
+            "id",
+            "definition_snapshot",
+            "definition_hash",
+            "definition_stale",
+            "created_at",
+            "updated_at",
+        ]
 
 
 class PlanningGoalSerializer(PlanningStrategicThemeSerializer):
@@ -1240,7 +1253,7 @@ class PerformanceIndicatorSerializer(ValidatedModelSerializer):
     class Meta:
         model = PerformanceIndicator
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "definition_hash", "created_at", "updated_at"]
 
 
 class IndicatorMeasurementSerializer(ValidatedModelSerializer):
@@ -1260,6 +1273,7 @@ class IndicatorMeasurementSerializer(ValidatedModelSerializer):
             "created_at",
             "updated_at",
             "measured_by",
+            "source_monitoring_period",
             "state",
             "reviewer",
             "submitted_by",

@@ -22,6 +22,9 @@ from core.models import (
     RoleAssignment,
 )
 from governance.models import (
+    AcceptanceRecommendation,
+    Contract,
+    ContractPerformanceReview,
     GovernanceBody,
     GuidingDocument,
     GuidingDocumentKind,
@@ -35,9 +38,15 @@ from governance.models import (
     ICTPlanRevisionState,
     ICTStrategicObjective,
     ICTStrategicObjectiveVersion,
+    IndicatorDirection,
+    IndicatorManagementLevel,
+    IndicatorMeasurement,
+    IndicatorNature,
+    IndicatorPeriodicity,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
     ITProcess,
+    PerformanceIndicator,
     PlanningAction,
     PlanningActionStatus,
     PlanningActionUpdate,
@@ -51,8 +60,7 @@ from governance.models import (
     PlanningFoundationState,
     PlanningGoal,
     PlanningGuidingDocument,
-    PlanningIndicator,
-    PlanningIndicatorDirection,
+    PlanningIndicatorCommitment,
     PlanningMode,
     PlanningMonitoringState,
     PlanningNeed,
@@ -79,7 +87,9 @@ from governance.models import (
     ReferenceValue,
     ReferenceValueKind,
     Service,
+    Supplier,
 )
+from governance.services.dashboard import collect_open_responsibilities
 from governance.services.files import inspect_safe_pdf
 from governance.services.guiding_documents import (
     approve_revision as approve_guiding_document_revision,
@@ -92,6 +102,14 @@ from governance.services.guiding_documents import (
     submit_revision as submit_guiding_document_revision,
 )
 from governance.services.objectives import objective_catalog, resolve_objective_definition
+from governance.services.oversight import (
+    approve_contract_review,
+    reassign_contract_review,
+    submit_contract_review,
+)
+from governance.services.oversight import (
+    submit_measurement as submit_individual_measurement,
+)
 from governance.services.planning import (
     _plan_content_hash,
     clone_annual_cycle,
@@ -105,19 +123,27 @@ from governance.services.planning import (
     ensure_monitor_contributor,
     generate_plan_artifacts,
     initialize_cycle,
+    monitoring_payload,
     open_need_campaign,
     register_legacy_plan,
     scoped_planning_cycles,
     score_need,
+    set_planning_indicator_measurement,
     submit_inventory,
     submit_monitoring_period,
     submit_need,
     submit_plan_revision,
     submit_work_plan,
+    sync_indicator_commitment,
     triage_need,
     upload_signed_artifact,
 )
-from governance.services.publication import approve, prepare_draft, submit_for_review
+from governance.services.publication import (
+    approve,
+    prepare_draft,
+    resource_payload,
+    submit_for_review,
+)
 
 
 def _future_year(value: date, years: int) -> date:
@@ -435,19 +461,36 @@ def _strategic_content(
         contribution="O OETIC transforma o resultado institucional em disponibilidade mensurável.",
         visibility=PlanningVisibility.PUBLIC,
     )
-    indicator = PlanningIndicator.objects.create(
+    unit_of_measure, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.INDICATOR_UNIT,
+        code="PERCENT",
+        defaults={"label": "%"},
+    )
+    indicator_code = "IND-001" if code == "OBJ-001" else f"IND-{code}"
+    canonical, _ = PerformanceIndicator.objects.get_or_create(
+        unit=None,
+        code=indicator_code,
+        defaults={
+            "name": "Disponibilidade",
+            "description": "Disponibilidade consolidada dos serviços críticos.",
+            "owner": manager,
+            "objective": identity,
+            "unit_of_measure": unit_of_measure,
+            "management_level": IndicatorManagementLevel.STRATEGIC,
+            "nature": IndicatorNature.OUTCOME,
+            "direction": IndicatorDirection.AT_LEAST,
+            "target_value": Decimal("99.9000"),
+            "periodicity": revision.plan.cycle.monitoring_cadence,
+            "calculation_method": "Minutos disponíveis divididos pelos minutos previstos.",
+        },
+    )
+    indicator = PlanningIndicatorCommitment.objects.create(
         plan_revision=revision,
         objective=objective,
-        code="IND-001",
-        name="Disponibilidade",
-        description="Disponibilidade consolidada dos serviços críticos.",
-        calculation_method="Minutos disponíveis divididos pelos minutos previstos.",
-        unit_of_measure="%",
-        direction=PlanningIndicatorDirection.HIGHER,
+        indicator=canonical,
         baseline_value=Decimal("99.0000"),
         target_value=Decimal("99.9000"),
         target_date=revision.start_date + timedelta(days=90),
-        owner=manager,
         visibility=PlanningVisibility.PUBLIC,
     )
     return objective, indicator
@@ -465,7 +508,7 @@ def _tactical_content(revision, objective, indicator, need, manager):
         strategic_objective=objective,
         visibility=PlanningVisibility.PUBLIC,
     )
-    goal.indicators.add(indicator)
+    goal.indicator_commitments.add(indicator)
     action = PlanningAction.objects.create(
         plan_revision=revision,
         goal=goal,
@@ -653,9 +696,9 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     )
     goal = action.goal
     hash_with_indicator_mapping = _plan_content_hash(revision)
-    goal.indicators.clear()
+    goal.indicator_commitments.clear()
     assert _plan_content_hash(revision) != hash_with_indicator_mapping
-    goal.indicators.add(indicator)
+    goal.indicator_commitments.add(indicator)
     restricted_action = PlanningAction.objects.create(
         plan_revision=revision,
         goal=goal,
@@ -797,7 +840,20 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     objective.objective.refresh_from_db()
     assert objective.objective.status == "PLANNED"
     assert objective.objective.progress_percent == 0
+    indicator_measurement = set_planning_indicator_measurement(
+        period,
+        manager,
+        commitment=indicator,
+        actual_value=Decimal("99.7500"),
+        narrative="Disponibilidade apurada no período.",
+    )
     submit_monitoring_period(period, manager, approver)
+    indicator_measurement.measurement.refresh_from_db()
+    assert indicator_measurement.measurement.state == "REVIEW"
+    assert not collect_open_responsibilities(
+        approver,
+        raw_domain="indicadores",
+    )["tasks"]
     period.refresh_from_db()
     assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" in str(
         period.snapshot["restricted"]
@@ -819,6 +875,8 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert monitoring_page.status_code == 200
     assert b"ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in monitoring_page.content
     decide_monitoring_period(period, approver, **_decision("ATA-MONITORAMENTO"))
+    indicator_measurement.measurement.refresh_from_db()
+    assert indicator_measurement.measurement.state == "APPROVED"
     period.refresh_from_db()
     assert period.state == "APPROVED"
     objective.objective.refresh_from_db()
@@ -852,6 +910,13 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
             progress_percent=progress,
             narrative="Atualização cronológica do objetivo.",
             updated_by=manager,
+        )
+        set_planning_indicator_measurement(
+            candidate,
+            manager,
+            commitment=indicator,
+            actual_value=Decimal("99.8000"),
+            narrative="Atualização completa do indicador.",
         )
 
     later_period = remaining_periods[1]
@@ -946,7 +1011,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
 
 
 @pytest.mark.django_db
-def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(unit, user_factory):
+def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit, user_factory):
     manager = user_factory(superuser=True, username="separate.manager")
     approver = user_factory(superuser=True, username="separate.approver")
     cycle = _cycle(
@@ -976,6 +1041,53 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(unit, user_f
 
     peti_v2 = _revision(peti, foundation, manager, predecessor=peti_v1)
     objective_v2, indicator_v2 = _strategic_content(peti_v2, manager, changed=True)
+    duplicate_code_objective = ICTStrategicObjective.objects.create(
+        code=objective_v2.code,
+        unit=unit,
+    )
+    duplicate_code_objective_version = ICTStrategicObjectiveVersion.objects.create(
+        objective=duplicate_code_objective,
+        plan_revision=peti_v2,
+        origin=ICTObjectiveDefinitionOrigin.PLANNING,
+        title="Objetivo homônimo de outra unidade",
+        description="Comprova que o realinhamento usa a identidade do objetivo.",
+        target_description="Preservar o vínculo com o objetivo canônico correto.",
+        start_date=peti_v2.start_date,
+        target_date=peti_v2.end_date,
+        owner=manager,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    ICTObjectiveAlignment.objects.create(
+        ict_objective_version=duplicate_code_objective_version,
+        institutional_objective_version=(
+            objective_v2.institutional_alignments.get().institutional_objective_version
+        ),
+        contribution="O objetivo homônimo mantém alinhamento institucional próprio.",
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    duplicate_code_indicator = PerformanceIndicator.objects.create(
+        code=indicator_v2.indicator.code,
+        name="Indicador homônimo de outra unidade",
+        description="Comprova que o realinhamento usa a identidade canônica.",
+        unit=unit,
+        owner=manager,
+        objective=duplicate_code_objective,
+        unit_of_measure=indicator_v2.indicator.unit_of_measure,
+        management_level=IndicatorManagementLevel.STRATEGIC,
+        nature=IndicatorNature.OUTCOME,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("95"),
+        periodicity=cycle.monitoring_cadence,
+        calculation_method="Cálculo do indicador homônimo.",
+    )
+    duplicate_code_commitment = PlanningIndicatorCommitment.objects.create(
+        plan_revision=peti_v2,
+        objective=duplicate_code_objective_version,
+        indicator=duplicate_code_indicator,
+        target_value=Decimal("95"),
+        target_date=peti_v2.end_date,
+        visibility=PlanningVisibility.PUBLIC,
+    )
     pdti_v2 = _revision(
         pdti,
         foundation,
@@ -985,6 +1097,29 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(unit, user_f
     )
     goal_v2, indicator_for_goal = objective_v1, indicator_v1
     _tactical_content(pdti_v2, goal_v2, indicator_for_goal, need, manager)
+    pdti_indicator = PerformanceIndicator.objects.create(
+        code="IND-PDTI-LOCAL",
+        name="Indicador tático próprio do PDTI",
+        description="Indicador usado para validar a revisão anual do PDTI.",
+        unit=unit,
+        owner=manager,
+        objective=objective_v1.objective,
+        unit_of_measure=indicator_v1.indicator.unit_of_measure,
+        management_level=IndicatorManagementLevel.TACTICAL,
+        nature=IndicatorNature.PROCESS,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("85"),
+        periodicity=cycle.monitoring_cadence,
+        calculation_method="Percentual de execução tática.",
+    )
+    pdti_commitment = PlanningIndicatorCommitment.objects.create(
+        plan_revision=pdti_v2,
+        objective=objective_v1,
+        indicator=pdti_indicator,
+        target_value=Decimal("85"),
+        target_date=pdti_v2.end_date,
+        visibility=PlanningVisibility.PUBLIC,
+    )
     pdti_v2.presentation = "Planejamento tático revisado para o novo período."
     pdti_v2.save()
     submit_plan_revision(pdti_v2, manager, approver)
@@ -1002,6 +1137,22 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(unit, user_f
     assert pdti_v2.state == ICTPlanRevisionState.RETURNED
     assert pdti_v2.strategic_plan_revision == peti_v2
     assert retargeted_goal.strategic_objective == objective_v2
+    assert list(retargeted_goal.indicator_commitments.all()) == [indicator_v2]
+    assert duplicate_code_commitment not in retargeted_goal.indicator_commitments.all()
+    pdti_commitment.refresh_from_db()
+    assert pdti_commitment.objective == objective_v2
+    manager.set_unusable_password()
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    strategy_page = client.get(
+        reverse("management:planning-cycle-detail", args=[cycle.pk]),
+        {"tab": "strategy"},
+    )
+    assert strategy_page.status_code == 200
+    assert reverse(
+        "management:planning-content-create",
+        args=["indicador", pdti_v2.pk],
+    ) in strategy_page.content.decode()
 
     submit_plan_revision(pdti_v2, manager, approver)
     decide_plan_revision(pdti_v2, approver, **_decision("ATA-PDTI-2"))
@@ -1016,8 +1167,6 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(unit, user_f
         changed=True,
         code="OBJ-NOVO",
     )
-    indicator_v3.code = "IND-NOVO"
-    indicator_v3.save()
     pdti_v3 = _revision(
         pdti,
         foundation,
@@ -1034,12 +1183,87 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(unit, user_f
     stale_goal = PlanningGoal.objects.get(plan_revision=pdti_v3, code="META-001")
     assert pdti_v3.strategic_plan_revision == peti_v2
     assert stale_goal.strategic_objective == objective_v2
-    assert list(stale_goal.indicators.all()) == [indicator_v2]
+    assert list(stale_goal.indicator_commitments.all()) == [indicator_v2]
 
     pdti_v3.strategic_plan_revision = peti_v3
     pdti_v3.save()
     with pytest.raises(ValidationError, match="OETIC inválido"):
         submit_plan_revision(pdti_v3, manager, approver)
+
+
+@pytest.mark.django_db
+def test_annual_clone_preserves_pdti_commitment_to_peti_objective(
+    unit,
+    user_factory,
+):
+    manager = user_factory(superuser=True, username="pdti.clone.manager")
+    approver = user_factory(superuser=True, username="pdti.clone.approver")
+    cycle = _cycle(
+        mode=PlanningMode.SEPARATE,
+        manager=manager,
+        approver=approver,
+        suffix="PDTI-CLONE",
+    )
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    peti = cycle.plans.get(kind=ICTPlanKind.PETI)
+    peti_revision = _revision(peti, foundation, manager)
+    objective, strategic_commitment = _strategic_content(peti_revision, manager)
+    submit_plan_revision(peti_revision, manager, approver)
+    decide_plan_revision(peti_revision, approver, **_decision("ATA-PETI-CLONE"))
+    peti_revision.refresh_from_db()
+
+    pdti = cycle.plans.get(kind=ICTPlanKind.PDTI)
+    pdti_revision = _revision(
+        pdti,
+        foundation,
+        manager,
+        strategic=peti_revision,
+    )
+    _tactical_content(
+        pdti_revision,
+        objective,
+        strategic_commitment,
+        need,
+        manager,
+    )
+    pdti_indicator = PerformanceIndicator.objects.create(
+        code="IND-PDTI-CLONE",
+        name="Indicador tático clonado",
+        description="Indicador usado para validar a revisão anual do PDTI.",
+        unit=unit,
+        owner=manager,
+        objective=objective.objective,
+        unit_of_measure=strategic_commitment.indicator.unit_of_measure,
+        management_level=IndicatorManagementLevel.TACTICAL,
+        nature=IndicatorNature.PROCESS,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("85"),
+        periodicity=cycle.monitoring_cadence,
+        calculation_method="Percentual de execução tática.",
+    )
+    PlanningIndicatorCommitment.objects.create(
+        plan_revision=pdti_revision,
+        objective=objective,
+        indicator=pdti_indicator,
+        target_value=Decimal("85"),
+        target_date=pdti_revision.end_date,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    submit_plan_revision(pdti_revision, manager, approver)
+    decide_plan_revision(pdti_revision, approver, **_decision("ATA-PDTI-CLONE"))
+
+    cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager)
+    cloned_pdti = next(
+        item for item in cloned_revisions if item.plan.kind == ICTPlanKind.PDTI
+    )
+    cloned_pdti_commitment = PlanningIndicatorCommitment.objects.get(
+        plan_revision=cloned_pdti,
+        indicator=pdti_indicator,
+    )
+    assert cloned_foundation.predecessor == foundation
+    assert cloned_pdti.predecessor == pdti_revision
+    assert cloned_pdti.strategic_plan_revision == peti_revision
+    assert cloned_pdti_commitment.objective == objective
 
 
 @pytest.mark.django_db
@@ -2100,6 +2324,448 @@ def test_legacy_plan_is_immutable_publishable_and_not_monitored(
     with pytest.raises(ValidationError, match="imutáveis"):
         revision.introduction = "Alteração indevida"
         revision.save()
+
+
+@pytest.mark.django_db
+def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_provisional(
+    client, unit, user_factory
+):
+    manager = user_factory(superuser=True, username="commitment.manager")
+    approver = user_factory(superuser=True, username="commitment.approver")
+    outsider = user_factory(
+        role=Role.GOVERNANCE_MANAGER,
+        username="commitment.outsider",
+    )
+    contract_reviewer = user_factory(
+        role=Role.CONTRACT_MANAGER,
+        unit=unit,
+        username="commitment.contract.reviewer",
+    )
+    restricted_blind_admin = user_factory(
+        role=Role.ADMIN,
+        unit=unit,
+        username="commitment.contract.admin",
+    )
+    backup_approver = user_factory(
+        superuser=True,
+        username="commitment.backup.approver",
+    )
+    cycle = _cycle(
+        mode=PlanningMode.SEPARATE,
+        manager=manager,
+        approver=approver,
+        unit=unit,
+        suffix="INDICATOR-RULES",
+    )
+    foundation, _need = _approved_foundation(cycle, manager, approver, unit)
+    peti = cycle.plans.get(kind=ICTPlanKind.PETI)
+    revision = _revision(peti, foundation, manager)
+    objective, commitment = _strategic_content(revision, manager)
+    commitment.target_value = Decimal("99.0000")
+    commitment.visibility = PlanningVisibility.RESTRICTED
+    commitment.save()
+
+    wrong_cadence = PerformanceIndicator.objects.create(
+        code="IND-WRONG-CADENCE",
+        name="Indicador com cadência incompatível",
+        description="Não pode ser vinculado ao ciclo.",
+        unit=None,
+        owner=manager,
+        objective=objective.objective,
+        unit_of_measure=commitment.indicator.unit_of_measure,
+        management_level=IndicatorManagementLevel.STRATEGIC,
+        nature=IndicatorNature.OUTCOME,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("90"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Cálculo mensal.",
+    )
+    with pytest.raises(ValidationError, match="periodicidade"):
+        PlanningIndicatorCommitment.objects.create(
+            plan_revision=revision,
+            objective=objective,
+            indicator=wrong_cadence,
+            target_value=Decimal("90"),
+            target_date=revision.end_date,
+        )
+
+    wrong_level = PerformanceIndicator.objects.create(
+        code="IND-WRONG-LEVEL",
+        name="Indicador operacional no PETI",
+        description="Nível incompatível.",
+        unit=None,
+        owner=manager,
+        objective=objective.objective,
+        unit_of_measure=commitment.indicator.unit_of_measure,
+        management_level=IndicatorManagementLevel.OPERATIONAL,
+        nature=IndicatorNature.PROCESS,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("90"),
+        periodicity=cycle.monitoring_cadence,
+        calculation_method="Cálculo.",
+    )
+    with pytest.raises(ValidationError, match="PETI aceita somente"):
+        PlanningIndicatorCommitment.objects.create(
+            plan_revision=revision,
+            objective=objective,
+            indicator=wrong_level,
+            target_value=Decimal("90"),
+            target_date=revision.end_date,
+        )
+
+    supplier = Supplier.objects.create(legal_name="Fornecedor do indicador restrito")
+    contract = Contract.objects.create(
+        number="77",
+        year=2026,
+        object="Serviço medido no planejamento",
+        supplier=supplier,
+        unit=unit,
+    )
+    contract_indicator = PerformanceIndicator.objects.create(
+        code="IND-CONTRACT-RESTRICTED",
+        name="Indicador contratual restrito",
+        description="Indicador usado para validar consumidores do acompanhamento.",
+        unit=unit,
+        owner=manager,
+        contract=contract,
+        unit_of_measure=commitment.indicator.unit_of_measure,
+        management_level=IndicatorManagementLevel.STRATEGIC,
+        nature=IndicatorNature.INPUT,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("95"),
+        periodicity=cycle.monitoring_cadence,
+        calculation_method="Cálculo contratual consolidado.",
+    )
+    contract_commitment = PlanningIndicatorCommitment.objects.create(
+        plan_revision=revision,
+        objective=objective,
+        indicator=contract_indicator,
+        target_value=Decimal("95"),
+        target_date=revision.end_date,
+        visibility=PlanningVisibility.RESTRICTED,
+    )
+
+    accepted_hash = commitment.definition_hash
+    accepted_name = commitment.indicator.name
+    manager.first_name = "Gestora"
+    manager.last_name = "Renomeada"
+    manager.save(update_fields=["first_name", "last_name"])
+    commitment.indicator.name = "Nome alterado apenas em memória"
+    commitment.indicator.active = False
+    commitment.indicator.save(update_fields=["active"])
+    commitment.indicator.refresh_from_db()
+    commitment.refresh_from_db()
+    assert commitment.indicator.name == accepted_name
+    assert commitment.indicator.definition_hash == accepted_hash
+    assert not commitment.definition_stale
+
+    commitment.indicator.active = True
+    commitment.indicator.description = "Definição canônica revisada pelo gestor de indicadores."
+    commitment.indicator.save()
+    commitment.refresh_from_db()
+    assert commitment.definition_stale
+    assert commitment.definition_hash == accepted_hash
+    with pytest.raises(ValidationError, match="Aceite a definição atual"):
+        submit_plan_revision(revision, manager, approver)
+    sync_indicator_commitment(commitment, manager)
+    commitment.refresh_from_db()
+    assert not commitment.definition_stale
+    manager.set_unusable_password()
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    strategy_page = client.get(
+        reverse("management:planning-cycle-detail", args=[cycle.pk]),
+        {"tab": "strategy"},
+    )
+    strategy_body = strategy_page.content.decode()
+    assert reverse(
+        "management:planning-content-edit",
+        args=["indicador", revision.pk, commitment.pk],
+    ) in strategy_body
+    assert reverse(
+        "management:planning-content-delete",
+        args=["indicador", commitment.pk],
+    ) in strategy_body
+    commitment.indicator.active = False
+    commitment.indicator.save(update_fields=["active"])
+    edit_page = client.get(
+        reverse(
+            "management:planning-content-edit",
+            args=["indicador", revision.pk, commitment.pk],
+        )
+    )
+    assert edit_page.status_code == 200
+    assert commitment.indicator_id in {
+        item.pk for item in edit_page.context["form"].fields["indicator"].queryset
+    }
+    commitment.indicator.active = True
+    commitment.indicator.save(update_fields=["active"])
+
+    submit_plan_revision(revision, manager, approver)
+    decide_plan_revision(revision, approver, **_decision("ATA-INDICATOR-RULES"))
+    revision.refresh_from_db()
+    frozen_snapshot = revision.snapshot
+
+    commitment.indicator.direction = IndicatorDirection.AT_MOST
+    commitment.indicator.save(update_fields=["direction"])
+
+    pdti = cycle.plans.get(kind=ICTPlanKind.PDTI)
+    pdti_revision = _revision(
+        pdti,
+        foundation,
+        manager,
+        strategic=revision,
+    )
+    with pytest.raises(ValidationError, match="PDTI"):
+        PlanningIndicatorCommitment.objects.create(
+            plan_revision=pdti_revision,
+            objective=objective,
+            indicator=commitment.indicator,
+            target_value=Decimal("99"),
+            target_date=pdti_revision.end_date,
+        )
+
+    period = revision.monitoring_periods.order_by("period_start").first()
+    approved_measurement = IndicatorMeasurement.objects.create(
+        indicator=commitment.indicator,
+        period_start=period.period_start,
+        period_end=period.period_end,
+        actual_value=Decimal("99.5000"),
+        measured_by=manager,
+        state="APPROVED",
+        approved_by=approver,
+        approved_at=timezone.now(),
+    )
+    link = set_planning_indicator_measurement(
+        period,
+        manager,
+        commitment=commitment,
+        existing_measurement=approved_measurement,
+        narrative="Medição central reutilizada.",
+    )
+    contract_link = set_planning_indicator_measurement(
+        period,
+        manager,
+        commitment=contract_commitment,
+        actual_value=Decimal("96"),
+        narrative="Medição contratual restrita.",
+    )
+    IndicatorMeasurement.objects.filter(pk=contract_link.measurement_id).update(
+        state="APPROVED",
+        approved_by=approver,
+        approved_at=timezone.now(),
+    )
+    assert approved_measurement.result == "MET"
+    assert link.result == "MET"
+    assert link.measurement_id == approved_measurement.pk
+    IndicatorMeasurement.objects.filter(pk=approved_measurement.pk).update(
+        source_monitoring_period=period
+    )
+    revision.monitoring_periods.filter(pk=period.pk).update(
+        state=PlanningMonitoringState.APPROVED
+    )
+    approved_measurement.refresh_from_db()
+    contract_review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=period.period_start.replace(day=1),
+        prepared_by=manager,
+        summary="Fiscalização baseada no acompanhamento restrito.",
+        gross_amount=Decimal("1000"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    contract_review.measurements.add(contract_link.measurement)
+    with pytest.raises(ValidationError, match="fora do escopo visível"):
+        submit_contract_review(contract_review, manager, contract_reviewer)
+    submit_contract_review(contract_review, manager, approver)
+    with pytest.raises(ValidationError, match="fora do escopo visível"):
+        reassign_contract_review(
+            contract_review,
+            manager,
+            contract_reviewer,
+            reason="Redistribuição sem acesso ao conteúdo restrito.",
+        )
+    with pytest.raises(ValidationError, match="fora do escopo visível"):
+        reassign_contract_review(
+            contract_review,
+            restricted_blind_admin,
+            backup_approver,
+            reason="Administrador sem acesso ao conteúdo restrito.",
+        )
+    approve_contract_review(contract_review, approver)
+    client.force_login(contract_reviewer)
+    assert client.get(
+        f"/api/v1/fiscalizacoes-contratuais/{contract_review.pk}/"
+    ).status_code == 404
+    contract_page = client.get(
+        reverse("management:contract-detail", args=[contract.pk])
+    )
+    assert contract_page.status_code == 200
+    assert contract_review.pk not in {
+        item.pk for item in contract_page.context["performance_reviews"]
+    }
+    with pytest.raises(ValidationError, match="ao menos uma medição aprovada"):
+        resource_payload(commitment.indicator)
+    accepted_monitoring = monitoring_payload(period)
+    commitment.indicator.code = "IND-CANONICAL-RENAMED"
+    commitment.indicator.save(update_fields=["code"])
+    assert monitoring_payload(period) == accepted_monitoring
+    assert accepted_monitoring["indicators"][0]["code"] == "IND-001"
+    manager.set_unusable_password()
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    monitoring_page = client.get(
+        reverse("management:planning-monitoring-detail", args=[period.pk])
+    )
+    assert monitoring_page.status_code == 200
+    assert "IND-001" in monitoring_page.content.decode()
+    assert "IND-CANONICAL-RENAMED" not in monitoring_page.content.decode()
+    strategy_page = client.get(
+        reverse("management:planning-cycle-detail", args=[cycle.pk]),
+        {"tab": "strategy"},
+    )
+    assert strategy_page.status_code == 200
+    assert "IND-001" in strategy_page.content.decode()
+    assert "IND-CANONICAL-RENAMED" not in strategy_page.content.decode()
+
+    provisional_period = revision.monitoring_periods.order_by("period_start")[1]
+    provisional_link = set_planning_indicator_measurement(
+        provisional_period,
+        manager,
+        commitment=commitment,
+        actual_value=Decimal("98.5000"),
+        source_reference="RESTRICTED-PLANNING-SOURCE",
+        narrative="Medição provisória que será cancelada.",
+    )
+    with pytest.raises(ValidationError, match="originadas no planejamento"):
+        submit_individual_measurement(
+            provisional_link.measurement,
+            manager,
+            approver,
+        )
+    edit_response = client.get(
+        reverse(
+            "management:planning-monitoring-update-edit",
+            args=[provisional_period.pk, "indicator", provisional_link.pk],
+        )
+    )
+    assert edit_response.status_code == 200
+    assert edit_response.context["form"].fields["commitment"].disabled
+    indicator_page = client.get(
+        reverse("management:indicator-detail", args=[commitment.indicator_id])
+    )
+    assert indicator_page.status_code == 200
+    assert provisional_link.measurement_id in {
+        item.pk for item in indicator_page.context["measurements"]
+    }
+    assert commitment.pk in {
+        item.pk for item in indicator_page.context["commitments"]
+    }
+
+    client.force_login(outsider)
+    assert client.get(
+        f"/api/v1/governanca/medicoes/{provisional_link.measurement_id}/"
+    ).status_code == 404
+    indicator_page = client.get(
+        reverse("management:indicator-detail", args=[commitment.indicator_id])
+    )
+    assert indicator_page.status_code == 200
+    assert provisional_link.measurement_id not in {
+        item.pk for item in indicator_page.context["measurements"]
+    }
+    assert not list(indicator_page.context["commitments"])
+    indicator_list = client.get(reverse("management:indicator-list"))
+    listed_indicator = next(
+        item
+        for item in indicator_list.context["page"]
+        if item.pk == commitment.indicator_id
+    )
+    assert listed_indicator.dashboard_actual is None
+    assert listed_indicator.dashboard_result == "NO_DATA"
+
+    second_revision = _revision(
+        peti,
+        foundation,
+        manager,
+        predecessor=revision,
+    )
+    second_objective, _second_commitment = _strategic_content(
+        second_revision,
+        manager,
+    )
+    reusable_commitment = PlanningIndicatorCommitment.objects.create(
+        plan_revision=second_revision,
+        objective=second_objective,
+        indicator=commitment.indicator,
+        target_value=Decimal("99.0000"),
+        target_date=second_revision.end_date,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    broadened_contract_commitment = PlanningIndicatorCommitment.objects.create(
+        plan_revision=second_revision,
+        objective=second_objective,
+        indicator=contract_indicator,
+        target_value=Decimal("95.0000"),
+        target_date=second_revision.end_date,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    with pytest.raises(ValidationError, match="compromisso.*imutável"):
+        set_planning_indicator_measurement(
+            provisional_period,
+            manager,
+            commitment=reusable_commitment,
+            existing_link=provisional_link,
+            actual_value=Decimal("97.0000"),
+        )
+    submit_plan_revision(second_revision, manager, approver)
+    decide_plan_revision(second_revision, approver, **_decision("ATA-INDICATOR-RULES-2"))
+    contributor_role = AccessRole.objects.create(
+        code="PLAN_RESTRICTED_MEASURE_TEST",
+        name="Contribuidor sem acesso restrito",
+    )
+    contributor_role.capabilities.add(
+        Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE)
+    )
+    RoleAssignment.objects.create(
+        user=outsider,
+        role=contributor_role,
+        unit=unit,
+    )
+    forbidden_edit = client.get(
+        reverse(
+            "management:planning-monitoring-update-edit",
+            args=[provisional_period.pk, "indicator", provisional_link.pk],
+        )
+    )
+    assert forbidden_edit.status_code == 403
+    commitment.indicator.owner = outsider
+    commitment.indicator.save(update_fields=["owner"])
+    matching_period = second_revision.monitoring_periods.get(
+        period_start=period.period_start,
+        period_end=period.period_end,
+    )
+    with pytest.raises(ValidationError, match="ampliar a visibilidade"):
+        set_planning_indicator_measurement(
+            matching_period,
+            manager,
+            commitment=broadened_contract_commitment,
+            existing_measurement=contract_link.measurement,
+        )
+    with pytest.raises(PermissionDenied, match="fora do seu escopo"):
+        set_planning_indicator_measurement(
+            matching_period,
+            outsider,
+            commitment=reusable_commitment,
+            existing_measurement=approved_measurement,
+        )
+    provisional_period.refresh_from_db()
+    provisional_link.measurement.refresh_from_db()
+    revision.refresh_from_db()
+    assert revision.state == ICTPlanRevisionState.SUPERSEDED
+    assert provisional_period.state == PlanningMonitoringState.CANCELLED
+    assert provisional_link.measurement.state == "CANCELLED"
+    approved_measurement.refresh_from_db()
+    assert approved_measurement.state == "APPROVED"
+    assert revision.snapshot == frozen_snapshot
 
 
 def test_safe_pdf_rejects_active_and_encrypted_content():

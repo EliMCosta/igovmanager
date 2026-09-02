@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from core.models import CapabilityCode, NotificationSeverity, Role
@@ -47,6 +48,45 @@ CRITICALITY_SCORE = {
     Criticality.HIGH: 4,
     Criticality.CRITICAL: 5,
 }
+
+
+def _ensure_contract_measurements_visible(review: ContractPerformanceReview, user) -> None:
+    if visible_contract_reviews(
+        ContractPerformanceReview.objects.filter(pk=review.pk),
+        user,
+        {str(review.contract.unit_id)},
+    ).exists():
+        return
+    raise ValidationError(
+        "Uma medição vinculada está fora do escopo visível da fiscalização."
+    )
+
+
+def visible_contract_reviews(queryset, user, visible_unit_ids: set[str] | None):
+    from governance.services.planning import visible_indicator_measurements_for_units
+
+    measurements = IndicatorMeasurement.objects.all()
+    if visible_unit_ids is not None:
+        measurements = measurements.filter(indicator__unit_id__in=visible_unit_ids)
+    visible_measurement_ids = visible_indicator_measurements_for_units(
+        measurements,
+        user,
+        visible_unit_ids,
+    ).values("pk")
+    through = ContractPerformanceReview.measurements.through
+    invisible_measurements = through.objects.filter(
+        contractperformancereview_id=OuterRef("pk")
+    ).exclude(indicatormeasurement_id__in=visible_measurement_ids)
+    return queryset.annotate(
+        _has_invisible_measurement=Exists(invisible_measurements)
+    ).filter(_has_invisible_measurement=False)
+
+
+def _ensure_individual_measurement(measurement: IndicatorMeasurement) -> None:
+    if measurement.source_monitoring_period_id:
+        raise ValidationError(
+            "Medições originadas no planejamento são geridas pelo período de origem."
+        )
 
 
 def _impact_score(services: list, processes: list, conflict_count: int) -> int:
@@ -359,11 +399,13 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
         .select_related("indicator", "measured_by")
         .get(pk=measurement.pk)
     )
+    _ensure_individual_measurement(measurement)
     if measurement.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
         raise ValidationError("Somente uma medição editável pode ser submetida.")
     if measurement.measured_by_id != actor.pk:
         raise ValidationError("Somente quem registrou a medição pode submetê-la.")
-    if not has_role(actor, *INDICATOR_WRITE_ROLES, unit_id=str(measurement.indicator.unit_id)):
+    unit_id = str(measurement.indicator.unit_id) if measurement.indicator.unit_id else ""
+    if not has_role(actor, *INDICATOR_WRITE_ROLES, unit_id=unit_id):
         raise ValidationError("O usuário não pode submeter medições neste escopo.")
     validate_reviewer(
         reviewer,
@@ -395,6 +437,7 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
         .select_related("indicator", "measured_by", "reviewer")
         .get(pk=measurement.pk)
     )
+    _ensure_individual_measurement(measurement)
     if measurement.state != MeasurementState.REVIEW:
         raise ValidationError("Somente uma medição em revisão pode ser devolvida.")
     require_assigned_reviewer(
@@ -431,6 +474,7 @@ def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMe
         .select_related("indicator", "measured_by", "reviewer")
         .get(pk=measurement.pk)
     )
+    _ensure_individual_measurement(measurement)
     if measurement.state != MeasurementState.REVIEW:
         raise ValidationError("Somente uma medição em revisão pode ser aprovada.")
     require_assigned_reviewer(
@@ -465,9 +509,11 @@ def reassign_measurement(
         .select_related("indicator", "reviewer")
         .get(pk=measurement.pk)
     )
+    _ensure_individual_measurement(measurement)
     if measurement.state != MeasurementState.REVIEW:
         raise ValidationError("Somente uma medição em revisão pode ser reatribuída.")
-    if not has_role(actor, Role.ADMIN, unit_id=str(measurement.indicator.unit_id)):
+    unit_id = str(measurement.indicator.unit_id) if measurement.indicator.unit_id else ""
+    if not has_role(actor, Role.ADMIN, unit_id=unit_id):
         raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
     reason = reason.strip()
     if not reason:
@@ -518,6 +564,8 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
         unit_id=review.contract.unit_id,
         exclude_user_ids={review.prepared_by_id},
     )
+    _ensure_contract_measurements_visible(review, actor)
+    _ensure_contract_measurements_visible(review, reviewer)
     review.state = MeasurementState.REVIEW
     review.reviewer = reviewer
     review.submitted_by = actor
@@ -553,6 +601,7 @@ def return_contract_review(
         unit_id=review.contract.unit_id,
         exclude_user_ids={review.prepared_by_id},
     )
+    _ensure_contract_measurements_visible(review, actor)
     reason = reason.strip()
     if not reason:
         raise ValidationError("Informe o motivo da devolução.")
@@ -589,6 +638,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
         unit_id=review.contract.unit_id,
         exclude_user_ids={review.prepared_by_id},
     )
+    _ensure_contract_measurements_visible(review, actor)
     measurements = list(review.measurements.select_related("indicator", "approved_by"))
     if any(item.state != MeasurementState.APPROVED for item in measurements):
         raise ValidationError("Todas as medições vinculadas devem estar aprovadas.")
@@ -669,6 +719,8 @@ def reassign_contract_review(
         unit_id=review.contract.unit_id,
         exclude_user_ids={review.prepared_by_id},
     )
+    _ensure_contract_measurements_visible(review, actor)
+    _ensure_contract_measurements_visible(review, reviewer)
     previous_id = review.reviewer_id
     if previous_id == reviewer.pk:
         raise ValidationError("Selecione um revisor diferente do atual.")

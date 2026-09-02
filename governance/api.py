@@ -81,8 +81,7 @@ from governance.models import (
     PlanningFoundationSection,
     PlanningGoal,
     PlanningGuidingDocument,
-    PlanningIndicator,
-    PlanningIndicatorUpdate,
+    PlanningIndicatorCommitment,
     PlanningMilestone,
     PlanningMonitoringPeriod,
     PlanningNeed,
@@ -149,8 +148,8 @@ from governance.serializers import (
     PlanningFoundationSectionSerializer,
     PlanningGoalSerializer,
     PlanningGuidingDocumentSerializer,
-    PlanningIndicatorSerializer,
-    PlanningIndicatorUpdateSerializer,
+    PlanningIndicatorCommitmentSerializer,
+    PlanningIndicatorMeasurementSerializer,
     PlanningMilestoneSerializer,
     PlanningMonitoringPeriodSerializer,
     PlanningNeedAlignmentSerializer,
@@ -214,6 +213,7 @@ from governance.services.oversight import (
     submit_contract_review,
     submit_measurement,
     submit_supplier_evaluation,
+    visible_contract_reviews,
 )
 from governance.services.planning import (
     can_view_cycle,
@@ -236,13 +236,17 @@ from governance.services.planning import (
     register_legacy_plan,
     scoped_planning_cycles,
     score_need,
+    set_planning_indicator_measurement,
     submit_inventory,
     submit_monitoring_period,
     submit_need,
     submit_plan_revision,
     submit_work_plan,
+    sync_indicator_commitment,
     triage_need,
     upload_signed_artifact,
+    visible_indicator_measurements,
+    visible_indicator_measurements_for_units,
     withdraw_artifact,
 )
 from governance.services.publication import (
@@ -562,8 +566,42 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
         "reassign": (Role.ADMIN,),
     }
 
+    def get_queryset(self):
+        unit_ids = (
+            None
+            if globally_scoped(self.request.user)
+            else permitted_unit_ids(self.request.user)
+        )
+        return visible_contract_reviews(
+            super().get_queryset(),
+            self.request.user,
+            unit_ids,
+        )
+
+    def _check_measurements(self, serializer):
+        measurements = serializer.validated_data.get("measurements")
+        if measurements is None:
+            return
+        contract = serializer.validated_data.get("contract")
+        if contract is None and serializer.instance is not None:
+            contract = serializer.instance.contract
+        allowed = visible_indicator_measurements_for_units(
+            IndicatorMeasurement.objects.filter(
+                indicator__contract=contract,
+                state=MeasurementState.APPROVED,
+            ),
+            self.request.user,
+            {str(contract.unit_id)},
+        )
+        allowed_ids = set(allowed.values_list("pk", flat=True))
+        if any(item.pk not in allowed_ids for item in measurements):
+            raise PermissionDenied(
+                "Uma medição vinculada está fora do escopo visível da fiscalização."
+            )
+
     def perform_create(self, serializer):
         self._check_contract_scope(serializer)
+        self._check_measurements(serializer)
         serializer.save(prepared_by=self.request.user)
 
     def perform_update(self, serializer):
@@ -571,6 +609,7 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
             raise PermissionDenied("Somente fiscalizações editáveis podem ser alteradas.")
         if serializer.instance.prepared_by_id != self.request.user.pk:
             raise PermissionDenied("Somente quem preparou a fiscalização pode alterá-la.")
+        self._check_measurements(serializer)
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
@@ -1511,17 +1550,25 @@ class ICTObjectiveAlignmentViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
 
-class PlanningIndicatorViewSet(PlanningPlanContentViewSet):
-    queryset = PlanningIndicator.objects.select_related(
-        "plan_revision__plan__cycle", "objective", "owner"
+class PlanningIndicatorCommitmentViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningIndicatorCommitment.objects.select_related(
+        "plan_revision__plan__cycle", "objective", "indicator"
     )
-    serializer_class = PlanningIndicatorSerializer
+    serializer_class = PlanningIndicatorCommitmentSerializer
+
+    @decorators.action(detail=True, methods=["post"], url_path="sincronizar")
+    def sync_definition(self, request, pk=None):
+        try:
+            commitment = sync_indicator_commitment(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(commitment).data)
 
 
 class PlanningGoalViewSet(PlanningPlanContentViewSet):
     queryset = PlanningGoal.objects.select_related(
         "plan_revision__plan__cycle", "strategic_objective", "owner"
-    ).prefetch_related("indicators")
+    ).prefetch_related("indicator_commitments")
     serializer_class = PlanningGoalSerializer
 
 
@@ -1628,23 +1675,39 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="atualizar-indicador")
     def update_indicator(self, request, pk=None):
         period = self.get_object()
-        indicator_id = request.data.get("indicator")
-        indicator = get_object_or_404(PlanningIndicator, pk=indicator_id)
-        ensure_monitor_contributor(
-            request.user, period.plan_revision.plan.cycle, owner_id=indicator.owner_id
+        commitment = get_object_or_404(
+            PlanningIndicatorCommitment,
+            pk=request.data.get("commitment"),
         )
-        instance = PlanningIndicatorUpdate.objects.filter(
-            period=period, indicator=indicator
-        ).first()
-        payload = request.data.copy()
-        payload["period"] = str(period.pk)
-        serializer = PlanningIndicatorUpdateSerializer(instance, data=payload)
-        serializer.is_valid(raise_exception=True)
+        measurement_id = request.data.get("measurement")
+        existing_measurement = (
+            get_object_or_404(IndicatorMeasurement, pk=measurement_id)
+            if measurement_id
+            else None
+        )
+        if existing_measurement is not None and request.data.get("actual_value") not in {
+            None,
+            "",
+        }:
+            raise serializers.ValidationError(
+                "Informe measurement ou actual_value, não ambos."
+            )
         try:
-            item = serializer.save(updated_by=request.user)
+            item = set_planning_indicator_measurement(
+                period,
+                request.user,
+                commitment=commitment,
+                existing_measurement=existing_measurement,
+                actual_value=request.data.get("actual_value"),
+                deduction_amount=request.data.get("deduction_amount", 0),
+                source_reference=request.data.get("source_reference", ""),
+                evidence_url=request.data.get("evidence_url", ""),
+                notes=request.data.get("notes", ""),
+                narrative=request.data.get("narrative", ""),
+            )
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
-        return response.Response(PlanningIndicatorUpdateSerializer(item).data)
+        return response.Response(PlanningIndicatorMeasurementSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="atualizar-orcamento")
     def update_budget(self, request, pk=None):
@@ -2097,14 +2160,27 @@ class PerformanceIndicatorViewSet(ScopedModelViewSet):
     write_roles = (CapabilityCode.INDICATORS_MANAGE,)
 
     def perform_update(self, serializer):
-        protected = {"direction", "target_value", "warning_value", "unit_of_measure", "periodicity"}
-        if self.get_object().measurements.filter(
+        protected = {
+            "unit",
+            "service",
+            "process",
+            "contract",
+            "objective",
+            "direction",
+            "target_value",
+            "warning_value",
+            "unit_of_measure",
+            "periodicity",
+            "calculation_method",
+        }
+        current = self.get_object()
+        if current.measurements.filter(
             state=MeasurementState.APPROVED
         ).exists() and protected & set(serializer.validated_data):
             changed = {
                 name
                 for name in protected & set(serializer.validated_data)
-                if serializer.validated_data[name] != getattr(serializer.instance, name)
+                if serializer.validated_data[name] != getattr(current, name)
             }
             if changed:
                 raise PermissionDenied("A definição de um indicador medido é imutável; crie uma nova versão.")
@@ -2128,14 +2204,26 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         roles = None
         if self.request.method not in permissions.SAFE_METHODS:
             roles = _required_write_roles(self)
-        return scope_queryset(super().get_queryset(), self.request.user, "indicator__unit_id", roles=roles)
+        queryset = scope_queryset(
+            super().get_queryset(),
+            self.request.user,
+            "indicator__unit_id",
+            roles=roles,
+        )
+        return visible_indicator_measurements(queryset, self.request.user)
 
     def _check_indicator(self, serializer):
         indicator = serializer.validated_data.get("indicator")
         if indicator is None and serializer.instance is not None:
             indicator = serializer.instance.indicator
+        if serializer.instance is None and indicator is not None and not indicator.active:
+            raise serializers.ValidationError(
+                {"indicator": "Selecione um indicador ativo para registrar a medição."}
+            )
         if not indicator or not has_role(
-            self.request.user, *self.write_roles, unit_id=str(indicator.unit_id)
+            self.request.user,
+            *self.write_roles,
+            unit_id="" if indicator.unit_id is None else str(indicator.unit_id),
         ):
             raise PermissionDenied("O indicador está fora do seu escopo.")
 
@@ -2144,6 +2232,8 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         serializer.save(measured_by=self.request.user)
 
     def perform_update(self, serializer):
+        if serializer.instance.source_monitoring_period_id:
+            raise PermissionDenied("Medições do planejamento são editadas no período de origem.")
         if serializer.instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
             raise PermissionDenied("Somente medições editáveis podem ser alteradas.")
         if serializer.instance.measured_by_id != self.request.user.pk:
@@ -2152,6 +2242,8 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         serializer.save()
 
     def perform_destroy(self, instance):
+        if instance.source_monitoring_period_id:
+            raise PermissionDenied("Medições do planejamento são geridas pelo período de origem.")
         if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
             raise PermissionDenied("Somente medições editáveis podem ser excluídas.")
         if instance.measured_by_id != self.request.user.pk:
@@ -2161,6 +2253,8 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
         measurement = self.get_object()
+        if measurement.source_monitoring_period_id:
+            raise PermissionDenied("A medição será submetida com o período de planejamento.")
         reviewer = _request_reviewer(
             request,
             roles=(CapabilityCode.INDICATORS_REVIEW,),
@@ -2175,9 +2269,12 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
     def return_item(self, request, pk=None):
+        measurement = self.get_object()
+        if measurement.source_monitoring_period_id:
+            raise PermissionDenied("A medição será decidida com o período de planejamento.")
         try:
             measurement = return_measurement(
-                self.get_object(), request.user, reason=_request_reason(request)
+                measurement, request.user, reason=_request_reason(request)
             )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
@@ -2186,6 +2283,8 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
         measurement = self.get_object()
+        if measurement.source_monitoring_period_id:
+            raise PermissionDenied("A medição será decidida com o período de planejamento.")
         try:
             measurement = approve_measurement(measurement, request.user)
         except DjangoValidationError as exc:
@@ -2195,6 +2294,8 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def reassign(self, request, pk=None):
         measurement = self.get_object()
+        if measurement.source_monitoring_period_id:
+            raise PermissionDenied("O revisor é definido pelo período de planejamento.")
         reviewer = _request_reviewer(
             request,
             roles=(CapabilityCode.INDICATORS_REVIEW,),

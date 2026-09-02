@@ -86,7 +86,7 @@ from governance.forms import (
     PlanningDecisionForm,
     PlanningFoundationForm,
     PlanningGuidingDocumentForm,
-    PlanningIndicatorUpdateForm,
+    PlanningIndicatorMeasurementForm,
     PlanningLegacyPlanForm,
     PlanningNeedAlignmentForm,
     PlanningNeedCampaignForm,
@@ -142,7 +142,9 @@ from governance.models import (
     ImportBatch,
     ImportRowStatus,
     ImportStatus,
+    IndicatorManagementLevel,
     IndicatorMeasurement,
+    IndicatorNature,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
     InstitutionalPage,
@@ -166,8 +168,8 @@ from governance.models import (
     PlanningFoundationState,
     PlanningGoal,
     PlanningGuidingDocument,
-    PlanningIndicator,
-    PlanningIndicatorUpdate,
+    PlanningIndicatorCommitment,
+    PlanningIndicatorMeasurement,
     PlanningMilestone,
     PlanningMonitoringPeriod,
     PlanningNeed,
@@ -245,8 +247,10 @@ from governance.services.oversight import (
     submit_contract_review,
     submit_measurement,
     submit_supplier_evaluation,
+    visible_contract_reviews,
 )
 from governance.services.planning import (
+    applicable_indicator_commitments,
     can_update_monitoring_item,
     can_view_cycle,
     clone_annual_cycle,
@@ -268,13 +272,18 @@ from governance.services.planning import (
     register_legacy_plan,
     scoped_planning_cycles,
     score_need,
+    set_planning_indicator_measurement,
     submit_inventory,
     submit_monitoring_period,
     submit_need,
     submit_plan_revision,
     submit_work_plan,
+    sync_indicator_commitment,
     triage_need,
     upload_signed_artifact,
+    visible_indicator_commitments,
+    visible_indicator_measurements,
+    visible_indicator_measurements_for_units,
     withdraw_artifact,
 )
 from governance.services.publication import (
@@ -446,7 +455,8 @@ def _limit_form_units(form, user, *roles: str) -> None:
 
 def _check_unit(user, unit_id, *roles: str) -> None:
     required = roles if all(role in CapabilityCode.values for role in roles) else (Role.ADMIN, *roles)
-    if not has_role(user, *required, unit_id=str(unit_id)):
+    scoped_unit_id = "" if unit_id is None else str(unit_id)
+    if not has_role(user, *required, unit_id=scoped_unit_id):
         raise PermissionDenied
 
 
@@ -1472,18 +1482,26 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
                 "financial_entries",
                 "obligations",
                 "indicators",
-                "performance_reviews__prepared_by",
-                "performance_reviews__reviewer",
-                "performance_reviews__submitted_by",
-                "performance_reviews__returned_by",
-                "performance_reviews__approved_by",
-                "performance_reviews__measurements",
             ),
             request.user,
         ),
         pk=pk,
     )
-    performance_reviews = list(contract.performance_reviews.all())
+    performance_reviews = list(
+        visible_contract_reviews(
+            ContractPerformanceReview.objects.filter(contract=contract)
+            .select_related(
+                "prepared_by",
+                "reviewer",
+                "submitted_by",
+                "returned_by",
+                "approved_by",
+            )
+            .prefetch_related("measurements"),
+            request.user,
+            {str(contract.unit_id)},
+        )
+    )
     _attach_contract_review_workflows(request.user, performance_reviews)
     return render(
         request,
@@ -1600,16 +1618,23 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
         Contract.objects.select_related("supplier", "unit"),
         request.user,
     )
-    reviews = ContractPerformanceReview.objects.filter(
-        contract__in=visible_contracts,
-    ).select_related(
-        "contract__supplier",
-        "contract__unit",
-        "prepared_by",
-        "reviewer",
-        "submitted_by",
-        "returned_by",
-        "approved_by",
+    visible_unit_ids = {
+        str(value) for value in visible_contracts.values_list("unit_id", flat=True)
+    }
+    reviews = visible_contract_reviews(
+        ContractPerformanceReview.objects.filter(
+            contract__in=visible_contracts,
+        ).select_related(
+            "contract__supplier",
+            "contract__unit",
+            "prepared_by",
+            "reviewer",
+            "submitted_by",
+            "returned_by",
+            "approved_by",
+        ),
+        request.user,
+        visible_unit_ids,
     )
 
     selected_state = request.GET.get("state", "").strip()
@@ -1625,7 +1650,6 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
         reviews = reviews.filter(state=selected_state)
     else:
         selected_state = ""
-    visible_unit_ids = {str(value) for value in visible_contracts.values_list("unit_id", flat=True)}
     if selected_unit in visible_unit_ids:
         reviews = reviews.filter(contract__unit_id=selected_unit)
     else:
@@ -1682,7 +1706,16 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
     contract = get_object_or_404(Contract, pk=pk)
     _check_unit(request.user, contract.unit_id, *CONTRACT_WRITE_ROLES)
     review = (
-        get_object_or_404(ContractPerformanceReview, pk=review_pk, contract=contract) if review_pk else None
+        get_object_or_404(
+            visible_contract_reviews(
+                ContractPerformanceReview.objects.filter(contract=contract),
+                request.user,
+                {str(contract.unit_id)},
+            ),
+            pk=review_pk,
+        )
+        if review_pk
+        else None
     )
     if review:
         if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
@@ -1690,9 +1723,13 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
         if review.prepared_by_id != request.user.pk:
             raise PermissionDenied("Somente quem preparou a fiscalização pode alterá-la.")
     form = ContractPerformanceReviewForm(request.POST or None, instance=review)
-    form.fields["measurements"].queryset = IndicatorMeasurement.objects.filter(
-        indicator__contract=contract,
-        state=MeasurementState.APPROVED,
+    form.fields["measurements"].queryset = visible_indicator_measurements_for_units(
+        IndicatorMeasurement.objects.filter(
+            indicator__contract=contract,
+            state=MeasurementState.APPROVED,
+        ),
+        request.user,
+        {str(contract.unit_id)},
     ).select_related("indicator")
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
@@ -1870,14 +1907,6 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
     objectives = objective_catalog(request.user)
     decisions = list(_scoped(GovernanceDecision.objects.select_related("unit", "owner"), request))
     risks = list(_scoped(GovernanceRisk.objects.select_related("unit", "owner", "category"), request))
-    indicators = list(
-        _scoped(
-            PerformanceIndicator.objects.select_related("unit", "owner", "unit_of_measure").prefetch_related(
-                "measurements"
-            ),
-            request,
-        )
-    )
     changes = list(_scoped(ChangeAssessment.objects.select_related("unit", "owner", "change_type"), request))
     plans = list(
         _scoped(
@@ -1929,12 +1958,6 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
     )
     posture = compliance_posture(scoped_programs(request.user))
     objective_summary = objective_dashboard_summary(request.user, today=timezone.localdate())
-    missed_indicators = 0
-    for indicator in indicators:
-        approved = [item for item in indicator.measurements.all() if item.state == MeasurementState.APPROVED]
-        indicator.latest_measurement = max(approved, key=lambda item: item.period_end, default=None)
-        if indicator.latest_measurement and indicator.latest_measurement.result == "MISSED":
-            missed_indicators += 1
     context = {
         "summary": {
             "objectives": sum(objective_summary["counts"].values()),
@@ -1959,7 +1982,6 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
             "high_risks": sum(
                 item.status != RiskStatus.CLOSED and item.residual_score >= 12 for item in risks
             ),
-            "missed_indicators": missed_indicators,
             "changes_waiting": sum(item.status == ChangeStatus.ASSESSED for item in changes),
             "continuity_overdue": sum(item.review_overdue for item in plans),
             "supplier_actions": sum(
@@ -1981,7 +2003,6 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
         "objectives": objectives[:8],
         "decisions": decisions[:8],
         "risks": sorted(risks, key=lambda item: item.residual_score, reverse=True)[:8],
-        "indicators": indicators[:8],
         "changes": changes[:8],
         "plans": plans[:8],
         "guiding_documents": guiding_documents[:8],
@@ -3170,19 +3191,58 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def indicator_list(request: HttpRequest) -> HttpResponse:
+    base_queryset = _scoped(
+        PerformanceIndicator.objects.select_related("unit", "owner", "unit_of_measure"),
+        request,
+    )
+    matrix_counts = {
+        (level, nature): total
+        for level, nature, total in base_queryset.filter(active=True)
+        .values("management_level", "nature")
+        .annotate(total=Count("pk"))
+        .values_list("management_level", "nature", "total")
+    }
+    matrix = [
+        {
+            "code": level,
+            "label": label,
+            "cells": [
+                {
+                    "code": nature,
+                    "label": nature_label,
+                    "count": matrix_counts.get((level, nature), 0),
+                    "url": (
+                        f"{reverse('management:indicator-list')}?focus=active"
+                        f"&level={level}&nature={nature}"
+                    ),
+                }
+                for nature, nature_label in IndicatorNature.choices
+            ],
+        }
+        for level, label in IndicatorManagementLevel.choices
+    ]
     queryset = _with_indicator_result(
-        _scoped(
-            PerformanceIndicator.objects.select_related("unit", "owner", "unit_of_measure"),
-            request,
-        )
+        base_queryset,
+        request.user,
+        (
+            None
+            if globally_scoped(request.user, GOVERNANCE_READ_CAPABILITIES)
+            else permitted_unit_ids(request.user, GOVERNANCE_READ_CAPABILITIES)
+        ),
     )
     query = request.GET.get("q", "").strip()
     focus = request.GET.get("focus", "").strip()
     result = request.GET.get("result", "").strip()
-    if focus not in {"", "active", "attention", "measured"}:
+    level = request.GET.get("level", "").strip()
+    nature = request.GET.get("nature", "").strip()
+    if focus not in {"", "active", "inactive", "attention", "measured"}:
         focus = ""
     if result not in {"", *MeasurementResult.values, "NO_DATA"}:
         result = ""
+    if level not in {"", *IndicatorManagementLevel.values}:
+        level = ""
+    if nature not in {"", *IndicatorNature.values}:
+        nature = ""
     if query:
         queryset = queryset.filter(
             Q(code__icontains=query)
@@ -3190,9 +3250,17 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
             | Q(description__icontains=query)
             | Q(unit__code__icontains=query)
             | Q(unit__name__icontains=query)
+            | Q(service__name__icontains=query)
+            | Q(process__code__icontains=query)
+            | Q(process__name__icontains=query)
+            | Q(contract__number__icontains=query)
+            | Q(contract__object__icontains=query)
+            | Q(objective__code__icontains=query)
         )
-    if focus in {"active", "attention", "measured"} or result:
+    if focus in {"active", "attention", "measured"}:
         queryset = queryset.filter(active=True)
+    elif focus == "inactive":
+        queryset = queryset.filter(active=False)
     if focus == "attention":
         queryset = queryset.filter(
             _dashboard_result__in=[MeasurementResult.WARNING, MeasurementResult.MISSED]
@@ -3201,6 +3269,10 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.exclude(_dashboard_result="NO_DATA")
     if result:
         queryset = queryset.filter(_dashboard_result=result)
+    if level:
+        queryset = queryset.filter(management_level=level)
+    if nature:
+        queryset = queryset.filter(nature=nature)
     page = _page(request, queryset)
     result_labels = {**dict(MeasurementResult.choices), "NO_DATA": "Sem medição aprovada"}
     for item in page:
@@ -3210,6 +3282,7 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
         item.dashboard_result_label = result_labels[item._dashboard_result]
     labels = {
         "active": "indicadores ativos",
+        "inactive": "indicadores inativos",
         "attention": "indicadores ativos em atenção",
         "measured": "indicadores ativos com medição aprovada",
     }
@@ -3230,6 +3303,7 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
                 focus,
                 [
                     ("active", "Ativos"),
+                    ("inactive", "Inativos"),
                     ("attention", "Ativos em atenção"),
                     ("measured", "Ativos com medição aprovada"),
                 ],
@@ -3242,11 +3316,27 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
                 [*MeasurementResult.choices, ("NO_DATA", "Sem medição aprovada")],
                 empty_label="Todos os resultados",
             ),
+            choice_filter(
+                "level",
+                "Nível",
+                level,
+                IndicatorManagementLevel.choices,
+                empty_label="Todos os níveis",
+            ),
+            choice_filter(
+                "nature",
+                "Natureza",
+                nature,
+                IndicatorNature.choices,
+                empty_label="Todas as naturezas",
+            ),
         ],
         active_labels=[
             f'busca: “{query}”' if query else None,
             labels.get(focus),
             result_labels.get(result),
+            dict(IndicatorManagementLevel.choices).get(level),
+            dict(IndicatorNature.choices).get(nature),
         ],
     )
     return render(
@@ -3257,6 +3347,10 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "focus": focus,
             "result": result,
+            "level": level,
+            "nature": nature,
+            "matrix": matrix,
+            "nature_choices": IndicatorNature.choices,
             **filters,
         },
     )
@@ -3271,8 +3365,25 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
     _limit_form_units(form, request.user, *INDICATOR_WRITE_ROLES)
     _limit_linked_choices(form, request, *INDICATOR_WRITE_ROLES)
     if request.method == "POST" and form.is_valid():
+        _check_unit(
+            request.user,
+            form.cleaned_data["unit"].pk if form.cleaned_data.get("unit") else None,
+            *INDICATOR_WRITE_ROLES,
+        )
         if indicator and indicator.measurements.filter(state=MeasurementState.APPROVED).exists():
-            protected = {"direction", "target_value", "warning_value", "unit_of_measure", "periodicity"}
+            protected = {
+                "unit",
+                "service",
+                "process",
+                "contract",
+                "objective",
+                "direction",
+                "target_value",
+                "warning_value",
+                "unit_of_measure",
+                "periodicity",
+                "calculation_method",
+            }
             if protected & set(form.changed_data):
                 form.add_error(
                     None,
@@ -3288,7 +3399,7 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
             return redirect("management:indicator-detail", pk=item.pk)
     return render(
         request,
-        "management/form.html",
+        "management/indicator_form.html",
         {
             "form": form,
             "title": "Indicador",
@@ -3308,18 +3419,24 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
         _scoped(
             PerformanceIndicator.objects.select_related(
                 "unit", "owner", "unit_of_measure", "service", "process", "contract", "objective"
-            ).prefetch_related(
-                "measurements__measured_by",
-                "measurements__reviewer",
-                "measurements__submitted_by",
-                "measurements__returned_by",
-                "measurements__approved_by",
             ),
             request,
         ),
         pk=pk,
     )
-    measurements = list(indicator.measurements.all())
+    measurements = list(
+        visible_indicator_measurements(
+            indicator.measurements.select_related(
+                "measured_by",
+                "reviewer",
+                "submitted_by",
+                "returned_by",
+                "approved_by",
+                "source_monitoring_period",
+            ),
+            request.user,
+        )
+    )
     for measurement in measurements:
         measurement.workflow = _workflow_actions(
             request.user,
@@ -3327,12 +3444,16 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
             reviewer=measurement.reviewer,
             review_state=MeasurementState.REVIEW,
             roles=INDICATOR_REVIEW_ROLES,
-            unit_id=indicator.unit_id,
+            unit_id="" if indicator.unit_id is None else indicator.unit_id,
             can_edit=(
+                not measurement.source_monitoring_period_id
+                and
                 measurement.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
                 and measurement.measured_by_id == request.user.pk
             ),
             can_submit=(
+                not measurement.source_monitoring_period_id
+                and
                 measurement.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
                 and measurement.measured_by_id == request.user.pk
             ),
@@ -3344,10 +3465,18 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
         {
             "indicator": indicator,
             "measurements": measurements,
+            "commitments": visible_indicator_commitments(
+                indicator.planning_commitments.select_related(
+                    "indicator",
+                    "objective",
+                    "plan_revision__plan__cycle",
+                ),
+                request.user,
+            ),
             "can_publish": has_role(
                 request.user,
                 CapabilityCode.PUBLICATIONS_PREPARE,
-                unit_id=str(indicator.unit_id),
+                unit_id="" if indicator.unit_id is None else str(indicator.unit_id),
             ),
         },
     )
@@ -3355,7 +3484,9 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @roles_required(*INDICATOR_WRITE_ROLES)
 def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpResponse:
-    indicator = get_object_or_404(PerformanceIndicator, pk=pk, active=True)
+    indicator = get_object_or_404(PerformanceIndicator, pk=pk)
+    if measurement_pk is None and not indicator.active:
+        raise PermissionDenied("Não é possível medir um indicador inativo.")
     _check_unit(request.user, indicator.unit_id, *INDICATOR_WRITE_ROLES)
     measurement = (
         get_object_or_404(IndicatorMeasurement, pk=measurement_pk, indicator=indicator)
@@ -3363,6 +3494,8 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         else None
     )
     if measurement:
+        if measurement.source_monitoring_period_id:
+            raise PermissionDenied("Medições originadas no planejamento são editadas no período.")
         if measurement.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
             raise PermissionDenied("Somente medições editáveis podem ser alteradas.")
         if measurement.measured_by_id != request.user.pk:
@@ -6371,7 +6504,9 @@ def planning_cycle_detail(request: HttpRequest, pk) -> HttpResponse:
             )
             revision.ui_indicators = list(
                 _planning_visible_items(
-                    PlanningIndicator.objects.filter(plan_revision=revision),
+                    PlanningIndicatorCommitment.objects.filter(
+                        plan_revision=revision
+                    ).select_related("indicator", "objective"),
                     request.user,
                     cycle,
                 )
@@ -6626,7 +6761,11 @@ _PLANNING_CONTENT = {
         "plan_revision",
         "Objetivo Estratégico de TIC (OETIC)",
     ),
-    "indicador": (PlanningIndicator, "plan_revision", "Indicador do plano"),
+    "indicador": (
+        PlanningIndicatorCommitment,
+        "plan_revision",
+        "Compromisso de indicador",
+    ),
     "meta": (PlanningGoal, "plan_revision", "Meta do plano"),
     "acao": (PlanningAction, "plan_revision", "Ação do plano"),
     "marco": (PlanningMilestone, "plan_revision", "Marco da ação"),
@@ -6687,7 +6826,9 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
     strategic_revision = parent.strategic_plan_revision or parent
     querysets = {
         "theme": PlanningStrategicTheme.objects.filter(plan_revision=parent),
-        "objective": ICTStrategicObjectiveVersion.objects.filter(plan_revision=parent),
+        "objective": ICTStrategicObjectiveVersion.objects.filter(
+            plan_revision=parent.strategic_plan_revision or parent
+        ),
         "strategic_objective": ICTStrategicObjectiveVersion.objects.filter(
             plan_revision=strategic_revision
         ),
@@ -6697,12 +6838,40 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
             campaign__foundation=parent.foundation,
             state=PlanningNeedState.ACCEPTED,
         ),
-        "indicators": PlanningIndicator.objects.filter(plan_revision__in=[parent, strategic_revision]),
+        "indicator_commitments": PlanningIndicatorCommitment.objects.filter(
+            plan_revision__in=[parent, strategic_revision]
+        ),
         "template_section": parent.plan.cycle.template.optional_sections.filter(active=True),
     }
     for field, queryset in querysets.items():
         if field in form.fields:
             form.fields[field].queryset = queryset
+    if "indicator" in form.fields:
+        current_indicator_id = getattr(form.instance, "indicator_id", None)
+        indicators = PerformanceIndicator.objects.filter(
+            periodicity=parent.plan.cycle.monitoring_cadence,
+        ).filter(
+            Q(active=True) | Q(pk=current_indicator_id)
+        )
+        if parent.plan.kind == "PETI":
+            indicators = indicators.filter(
+                management_level=IndicatorManagementLevel.STRATEGIC
+            )
+        elif parent.plan.kind == "PDTI":
+            indicators = indicators.filter(
+                management_level__in=[
+                    IndicatorManagementLevel.TACTICAL,
+                    IndicatorManagementLevel.OPERATIONAL,
+                ]
+            )
+        if parent.plan.cycle.scope != "INSTITUTIONAL":
+            indicators = indicators.filter(
+                Q(unit__isnull=True)
+                | Q(unit__in=parent.plan.cycle.covered_units.all())
+            )
+        form.fields["indicator"].queryset = indicators.select_related(
+            "unit", "unit_of_measure"
+        )
     for field, model in (("services", Service), ("processes", ITProcess), ("contracts", Contract)):
         if field in form.fields:
             form.fields[field].queryset = _scoped(model.objects.all(), request)
@@ -6822,6 +6991,25 @@ def planning_content_delete(request: HttpRequest, kind: str, pk) -> HttpResponse
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect(_planning_cycle_tab_url(cycle.pk, _PLANNING_CONTENT_TABS[kind]))
+
+
+@roles_required(CapabilityCode.PLANNING_MANAGE)
+@require_POST
+def planning_indicator_commitment_sync(request: HttpRequest, pk) -> HttpResponse:
+    commitment = get_object_or_404(
+        PlanningIndicatorCommitment.objects.select_related(
+            "plan_revision__plan__cycle", "indicator"
+        ),
+        pk=pk,
+    )
+    try:
+        sync_indicator_commitment(commitment, request.user)
+        messages.success(request, "Definição atual do indicador aceita na minuta.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect(
+        _planning_cycle_tab_url(commitment.plan_revision.plan.cycle_id, "strategy")
+    )
 
 
 @roles_required(CapabilityCode.PLANNING_MANAGE)
@@ -7446,7 +7634,9 @@ def planning_monitoring_detail(request: HttpRequest, pk) -> HttpResponse:
         "objective_version__objective"
     )
     action_updates = period.action_updates.select_related("action")
-    indicator_updates = period.indicator_updates.select_related("indicator")
+    indicator_updates = period.indicator_measurements.select_related(
+        "commitment__indicator__unit_of_measure", "measurement"
+    )
     budget_updates = period.budget_updates.select_related("budget_item")
     risk_updates = period.risk_updates.select_related("risk")
     if not restricted:
@@ -7457,7 +7647,7 @@ def planning_monitoring_detail(request: HttpRequest, pk) -> HttpResponse:
             action__visibility=PlanningVisibility.RESTRICTED
         )
         indicator_updates = indicator_updates.exclude(
-            indicator__visibility=PlanningVisibility.RESTRICTED
+            commitment__visibility=PlanningVisibility.RESTRICTED
         )
         budget_updates = budget_updates.exclude(
             budget_item__visibility=PlanningVisibility.RESTRICTED
@@ -7498,7 +7688,11 @@ _MONITORING_FORMS = {
         "objective_version",
     ),
     "action": (PlanningActionUpdate, PlanningActionUpdateForm, "action"),
-    "indicator": (PlanningIndicatorUpdate, PlanningIndicatorUpdateForm, "indicator"),
+    "indicator": (
+        PlanningIndicatorMeasurement,
+        PlanningIndicatorMeasurementForm,
+        "commitment",
+    ),
     "budget": (PlanningBudgetExecution, PlanningBudgetExecutionForm, "budget_item"),
     "risk": (PlanningRiskUpdate, PlanningRiskUpdateForm, "risk"),
 }
@@ -7518,17 +7712,116 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
     )
     model, form_class, target_field = _MONITORING_FORMS[kind]
     item = get_object_or_404(model, pk=pk, period=period) if pk else None
+    revision = period.plan_revision
+    if item is not None:
+        target = getattr(item, target_field)
+        if (
+            target.visibility == PlanningVisibility.RESTRICTED
+            and not can_view_cycle(request.user, revision.plan.cycle, restricted=True)
+        ):
+            raise PermissionDenied("O item de acompanhamento é restrito.")
+        owner_id = getattr(target, "owner_id", None)
+        if target_field == "budget_item" and target.action_id:
+            owner_id = target.action.owner_id
+        if target_field == "commitment":
+            owner_id = target.indicator.owner_id
+        ensure_monitor_contributor(
+            request.user,
+            revision.plan.cycle,
+            owner_id=owner_id,
+        )
+    if kind == "indicator":
+        commitments = applicable_indicator_commitments(revision).select_related(
+            "indicator", "indicator__unit_of_measure"
+        )
+        if not can_view_cycle(request.user, revision.plan.cycle, restricted=True):
+            commitments = commitments.exclude(visibility=PlanningVisibility.RESTRICTED)
+        initial = None
+        if item is not None:
+            initial = {
+                "commitment": item.commitment,
+                "narrative": item.narrative,
+            }
+            if item.measurement.state == MeasurementState.APPROVED:
+                initial["existing_measurement"] = item.measurement
+            else:
+                initial.update(
+                    {
+                        "actual_value": item.measurement.actual_value,
+                        "deduction_amount": item.measurement.deduction_amount,
+                        "source_reference": item.measurement.source_reference,
+                        "evidence_url": item.measurement.evidence_url,
+                        "notes": item.measurement.notes,
+                    }
+                )
+        form = form_class(request.POST or None, initial=initial)
+        form.fields["commitment"].queryset = commitments
+        if item is not None:
+            form.fields["commitment"].disabled = True
+        existing_measurements = visible_indicator_measurements(
+            IndicatorMeasurement.objects.filter(
+                indicator_id__in=commitments.values("indicator_id"),
+                period_start=period.period_start,
+                period_end=period.period_end,
+                state=MeasurementState.APPROVED,
+            ),
+            request.user,
+        )
+        if item is not None and item.measurement.state == MeasurementState.APPROVED:
+            existing_measurements = IndicatorMeasurement.objects.filter(
+                Q(pk__in=existing_measurements.values("pk"))
+                | Q(pk=item.measurement_id)
+            )
+        form.fields["existing_measurement"].queryset = existing_measurements.select_related(
+            "indicator", "indicator__unit_of_measure"
+        )
+        if request.method == "POST" and form.is_valid():
+            values = form.cleaned_data
+            try:
+                set_planning_indicator_measurement(
+                    period,
+                    request.user,
+                    commitment=values["commitment"],
+                    existing_link=item,
+                    existing_measurement=values.get("existing_measurement"),
+                    actual_value=values.get("actual_value"),
+                    deduction_amount=values.get("deduction_amount") or 0,
+                    source_reference=values.get("source_reference", ""),
+                    evidence_url=values.get("evidence_url", ""),
+                    notes=values.get("notes", ""),
+                    narrative=values.get("narrative", ""),
+                )
+            except (ValidationError, PermissionDenied) as exc:
+                form.add_error(
+                    None,
+                    _error_message(exc) if isinstance(exc, ValidationError) else str(exc),
+                )
+            else:
+                messages.success(request, "Medição do acompanhamento registrada.")
+                return redirect("management:planning-monitoring-detail", pk=period.pk)
+        return render(
+            request,
+            "management/form.html",
+            {
+                "form": form,
+                "title": "Medição de indicador",
+                "cancel_url": reverse(
+                    "management:planning-monitoring-detail", args=[period.pk]
+                ),
+                "navigation_cycle": revision.plan.cycle,
+                "navigation_period": period,
+                "navigation_period_label": (
+                    f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}"
+                ),
+            },
+        )
     form = form_class(request.POST or None, instance=item)
     form.instance.period = period
-    revision = period.plan_revision
     target_querysets = {
         "objective_version": ICTStrategicObjectiveVersion.objects.filter(
             plan_revision=revision
         ),
         "action": PlanningAction.objects.filter(plan_revision=revision),
-        "indicator": PlanningIndicator.objects.filter(
-            plan_revision__in=[revision, revision.strategic_plan_revision]
-        ),
         "budget_item": PlanningBudgetItem.objects.filter(plan_revision=revision),
         "risk": PlanningRisk.objects.filter(plan_revision=revision),
     }

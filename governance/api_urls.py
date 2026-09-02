@@ -37,7 +37,7 @@ from governance.api import (
     PlanningFoundationSectionViewSet,
     PlanningGoalViewSet,
     PlanningGuidingDocumentViewSet,
-    PlanningIndicatorViewSet,
+    PlanningIndicatorCommitmentViewSet,
     PlanningMilestoneViewSet,
     PlanningMonitoringPeriodViewSet,
     PlanningNeedAlignmentViewSet,
@@ -131,7 +131,10 @@ router.register(
     "governanca/planejamento/alinhamentos-necessidades-oei",
     PlanningNeedAlignmentViewSet,
 )
-router.register("governanca/planejamento/indicadores", PlanningIndicatorViewSet)
+router.register(
+    "governanca/planejamento/compromissos-indicadores",
+    PlanningIndicatorCommitmentViewSet,
+)
 router.register("governanca/planejamento/metas", PlanningGoalViewSet)
 router.register("governanca/planejamento/marcos", PlanningMilestoneViewSet)
 router.register("governanca/planejamento/pessoal", PlanningPersonnelActionViewSet)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -452,6 +453,8 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
         unit=unit,
         owner=owner,
         service=service,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
         unit_of_measure=ReferenceValue.objects.get(
             kind=ReferenceValueKind.INDICATOR_UNIT,
             code="PERCENT",
@@ -494,6 +497,8 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
         "code",
         "name",
         "description",
+        "management_level",
+        "nature",
         "scope",
         "unit",
         "unit_of_measure",
@@ -501,6 +506,14 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
         "target",
         "periodicity",
         "last_measurement",
+    }
+    assert first_snapshot.payload["management_level"] == {
+        "code": "OPERATIONAL",
+        "label": "Operacional",
+    }
+    assert first_snapshot.payload["nature"] == {
+        "code": "OUTPUT",
+        "label": "Produto",
     }
     assert {
         "period_start",
@@ -543,6 +556,54 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
 
 
 @pytest.mark.django_db
+def test_legacy_indicator_snapshot_is_unfiltered_and_omitted_by_classification_filter(
+    client, user_factory
+):
+    editor = user_factory(role=Role.EDITOR)
+    publication = Publication.objects.create(
+        resource_type=PublicationResource.INDICATOR,
+        resource_id=uuid4(),
+        slug="indicador-legado-sem-classificacao",
+        title="Indicador legado sem classificação",
+        state=PublicationState.PUBLISHED,
+        draft_payload={},
+        created_by=editor,
+        updated_by=editor,
+    )
+    PublishedSnapshot.objects.create(
+        publication=publication,
+        revision=1,
+        slug=publication.slug,
+        title=publication.title,
+        payload={
+            "code": "LEGACY-KPI",
+            "name": "Indicador legado sem classificação",
+            "description": "Snapshot editorial anterior à classificação.",
+            "periodicity": "Mensal",
+            "unit_of_measure": "%",
+            "direction": "Quanto maior, melhor",
+            "target": "90.0000",
+            "last_measurement": {
+                "period_start": "2026-01-01",
+                "period_end": "2026-01-31",
+                "value": "91.0000",
+                "result": "Meta atendida",
+            },
+        },
+        approved_by=editor,
+    )
+
+    unfiltered = client.get(reverse("public:indicators"))
+    assert unfiltered.status_code == 200
+    assert "Indicador legado sem classificação" in unfiltered.content.decode()
+    filtered = client.get(
+        reverse("public:indicators"),
+        {"level": "STRATEGIC", "nature": "OUTCOME"},
+    )
+    assert filtered.status_code == 200
+    assert "Indicador legado sem classificação" not in filtered.content.decode()
+
+@pytest.mark.django_db
 def test_indicator_publication_slugs_are_unique_across_units(
     unit,
     other_unit,
@@ -570,6 +631,8 @@ def test_indicator_publication_slugs_are_unique_across_units(
             unit=target_unit,
             owner=owner,
             service=service,
+            management_level="OPERATIONAL",
+            nature="OUTPUT",
             unit_of_measure=unit_of_measure,
             direction=IndicatorDirection.AT_LEAST,
             target_value=Decimal("99"),

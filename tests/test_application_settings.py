@@ -28,7 +28,7 @@ from integrations.models import ExternalEntityType, ExternalMapping, GLPIConnect
 
 CURRENT_SCHEMA_TARGET = [
     ("core", "0011_work_capabilities"),
-    ("governance", "0022_published_snapshot_metadata"),
+    ("governance", "0023_unified_indicator_portfolio"),
     ("compliance", "0010_program_campaign_closure"),
     ("integrations", "0004_unique_external_local_owner"),
     ("work", "0001_initial"),

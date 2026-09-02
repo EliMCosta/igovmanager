@@ -2626,59 +2626,104 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
         return super().delete(*args, **kwargs)
 
 
-class PlanningIndicatorDirection(models.TextChoices):
-    HIGHER = "HIGHER", "Maior é melhor"
-    LOWER = "LOWER", "Menor é melhor"
-    EXACT = "EXACT", "Valor exato"
-
-
-class PlanningIndicator(ICTPlanRevisionContent):
+class PlanningIndicatorCommitment(ICTPlanRevisionContent):
     objective = models.ForeignKey(
         ICTStrategicObjectiveVersion,
         on_delete=models.PROTECT,
-        related_name="planning_indicators",
+        related_name="indicator_commitments",
     )
-    code = models.CharField(max_length=60)
-    name = models.CharField(max_length=220)
-    description = models.TextField()
-    calculation_method = models.TextField()
-    unit_of_measure = models.CharField(max_length=100)
-    direction = models.CharField(max_length=8, choices=PlanningIndicatorDirection.choices)
+    indicator = models.ForeignKey(
+        "PerformanceIndicator",
+        on_delete=models.PROTECT,
+        related_name="planning_commitments",
+    )
     baseline_value = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
     target_value = models.DecimalField(max_digits=18, decimal_places=4)
     target_date = models.DateField()
-    owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name="owned_planning_indicators",
-    )
-    linked_indicator = models.ForeignKey(
-        "PerformanceIndicator",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="planning_indicator_definitions",
-    )
+    definition_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+    definition_hash = models.CharField(max_length=64, blank=True, editable=False)
 
     class Meta(ICTPlanRevisionContent.Meta):
         constraints = [
             models.UniqueConstraint(
-                fields=["plan_revision", "code"], name="uniq_planning_indicator_code"
+                fields=["plan_revision", "indicator"],
+                name="uniq_planning_indicator_commitment",
             )
         ]
 
     def clean(self) -> None:
-        if self.objective_id and self.objective.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"objective": "O objetivo deve pertencer à mesma revisão."})
+        if self.objective_id and self.plan_revision_id:
+            revision = self.plan_revision
+            expected_revision_id = (
+                revision.strategic_plan_revision_id
+                if revision.plan.kind == ICTPlanKind.PDTI
+                else revision.pk
+            )
+            if self.objective.plan_revision_id != expected_revision_id:
+                raise ValidationError(
+                    {"objective": "O objetivo deve pertencer à revisão estratégica aplicável."}
+                )
         if self.target_date and not (
             self.plan_revision.start_date <= self.target_date <= self.plan_revision.end_date
         ):
             raise ValidationError({"target_date": "A meta deve estar dentro da vigência do plano."})
+        if self.indicator_id and self.plan_revision_id:
+            kind = self.plan_revision.plan.kind
+            level = self.indicator.management_level
+            previous_indicator_id = (
+                type(self).objects.filter(pk=self.pk)
+                .values_list("indicator_id", flat=True)
+                .first()
+                if self.pk
+                else None
+            )
+            if (
+                not self.indicator.active
+                and (self._state.adding or previous_indicator_id != self.indicator_id)
+            ):
+                raise ValidationError({"indicator": "Selecione um indicador ativo."})
+            if kind == ICTPlanKind.PETI and level != IndicatorManagementLevel.STRATEGIC:
+                raise ValidationError({"indicator": "O PETI aceita somente indicadores estratégicos."})
+            if kind == ICTPlanKind.PDTI and level not in {
+                IndicatorManagementLevel.TACTICAL,
+                IndicatorManagementLevel.OPERATIONAL,
+            }:
+                raise ValidationError(
+                    {"indicator": "Compromissos próprios do PDTI devem ser táticos ou operacionais."}
+                )
+            if self.indicator.periodicity != self.plan_revision.plan.cycle.monitoring_cadence:
+                raise ValidationError(
+                    {"indicator": "A periodicidade do indicador deve coincidir com a cadência do plano."}
+                )
+            cycle = self.plan_revision.plan.cycle
+            if (
+                cycle.scope != PlanningScope.INSTITUTIONAL
+                and self.indicator.unit_id
+                and not cycle.covered_units.filter(pk=self.indicator.unit_id).exists()
+            ):
+                raise ValidationError(
+                    {"indicator": "O indicador está fora do escopo organizacional do ciclo."}
+                )
+
+    def sync_definition(self) -> None:
+        self.definition_snapshot = self.indicator.definition_snapshot()
+        self.definition_hash = self.indicator.definition_hash
+
+    @property
+    def definition_stale(self) -> bool:
+        return bool(self.definition_hash and self.definition_hash != self.indicator.definition_hash)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        self.code = self.code.strip().upper()
+        if self.indicator_id and (
+            not self.definition_hash
+            or self.definition_snapshot.get("id") != str(self.indicator_id)
+        ):
+            self.sync_definition()
         self.full_clean()
         super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.indicator.code} — {self.indicator.name}"
 
 
 class PlanningGoal(ICTPlanRevisionContent):
@@ -2697,8 +2742,8 @@ class PlanningGoal(ICTPlanRevisionContent):
         on_delete=models.PROTECT,
         related_name="goals",
     )
-    indicators = models.ManyToManyField(
-        PlanningIndicator, blank=True, related_name="goals"
+    indicator_commitments = models.ManyToManyField(
+        PlanningIndicatorCommitment, blank=True, related_name="goals"
     )
 
     class Meta(ICTPlanRevisionContent.Meta):
@@ -2722,7 +2767,7 @@ class PlanningGoal(ICTPlanRevisionContent):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
-        self.full_clean(exclude=["indicators"])
+        self.full_clean(exclude=["indicator_commitments"])
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -3364,26 +3409,34 @@ class PlanningActionUpdate(TimeStampedUUIDModel):
         return super().delete(*args, **kwargs)
 
 
-class PlanningIndicatorUpdate(TimeStampedUUIDModel):
+class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
     period = models.ForeignKey(
-        PlanningMonitoringPeriod, on_delete=models.CASCADE, related_name="indicator_updates"
+        PlanningMonitoringPeriod,
+        on_delete=models.CASCADE,
+        related_name="indicator_measurements",
     )
-    indicator = models.ForeignKey(
-        PlanningIndicator, on_delete=models.PROTECT, related_name="measurements"
+    commitment = models.ForeignKey(
+        PlanningIndicatorCommitment,
+        on_delete=models.PROTECT,
+        related_name="monitoring_measurements",
     )
-    actual_value = models.DecimalField(max_digits=18, decimal_places=4)
+    measurement = models.ForeignKey(
+        "IndicatorMeasurement",
+        on_delete=models.PROTECT,
+        related_name="planning_links",
+    )
     narrative = models.TextField(blank=True)
-    evidence_url = models.URLField(blank=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
-        related_name="planning_indicator_updates",
+        related_name="planning_indicator_measurements",
     )
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["period", "indicator"], name="uniq_planning_period_indicator_update"
+                fields=["period", "commitment"],
+                name="uniq_planning_period_indicator_measurement",
             )
         ]
 
@@ -3391,8 +3444,75 @@ class PlanningIndicatorUpdate(TimeStampedUUIDModel):
         revision_ids = {self.period.plan_revision_id}
         if self.period.plan_revision.strategic_plan_revision_id:
             revision_ids.add(self.period.plan_revision.strategic_plan_revision_id)
-        if self.indicator_id and self.indicator.plan_revision_id not in revision_ids:
-            raise ValidationError({"indicator": "O indicador não pertence ao plano monitorado."})
+        if self.commitment_id and self.commitment.plan_revision_id not in revision_ids:
+            raise ValidationError({"commitment": "O compromisso não pertence ao plano monitorado."})
+        if self.measurement_id and self.commitment_id:
+            if self.measurement.indicator_id != self.commitment.indicator_id:
+                raise ValidationError({"measurement": "A medição pertence a outro indicador."})
+            if (
+                self.measurement.period_start != self.period.period_start
+                or self.measurement.period_end != self.period.period_end
+            ):
+                raise ValidationError(
+                    {"measurement": "A medição deve cobrir exatamente o período monitorado."}
+                )
+            if (
+                self.measurement.state != MeasurementState.APPROVED
+                and self.measurement.source_monitoring_period_id != self.period_id
+            ):
+                raise ValidationError(
+                    {"measurement": "Somente uma medição aprovada ou criada neste período pode ser usada."}
+                )
+            source_period_id = self.measurement.source_monitoring_period_id
+            if source_period_id and source_period_id != self.period_id:
+                source_link = (
+                    type(self).objects.filter(
+                        period_id=source_period_id,
+                        measurement_id=self.measurement_id,
+                    )
+                    .select_related(
+                        "commitment",
+                        "period__plan_revision__plan",
+                    )
+                    .first()
+                )
+                if (
+                    source_link is None
+                    or source_link.period.state != PlanningMonitoringState.APPROVED
+                ):
+                    raise ValidationError(
+                        {"measurement": "A origem de planejamento da medição não está aprovada."}
+                    )
+                source_cycle_id = source_link.period.plan_revision.plan.cycle_id
+                target_cycle_id = self.period.plan_revision.plan.cycle_id
+                if (
+                    source_cycle_id != target_cycle_id
+                    and source_link.commitment.visibility != PlanningVisibility.PUBLIC
+                ):
+                    raise ValidationError(
+                        {
+                            "measurement": (
+                                "Somente medições públicas podem ser reutilizadas em outro ciclo."
+                            )
+                        }
+                    )
+                visibility_rank = {
+                    PlanningVisibility.PUBLIC: 0,
+                    PlanningVisibility.INTERNAL: 1,
+                    PlanningVisibility.RESTRICTED: 2,
+                }
+                if (
+                    source_cycle_id == target_cycle_id
+                    and visibility_rank[self.commitment.visibility]
+                    < visibility_rank[source_link.commitment.visibility]
+                ):
+                    raise ValidationError(
+                        {
+                            "measurement": (
+                                "A reutilização não pode ampliar a visibilidade da medição."
+                            )
+                        }
+                    )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
@@ -3407,6 +3527,21 @@ class PlanningIndicatorUpdate(TimeStampedUUIDModel):
         }:
             raise ValidationError("O período não aceita exclusões.")
         return super().delete(*args, **kwargs)
+
+    @property
+    def result(self) -> str:
+        actual = self.measurement.actual_value
+        target = self.commitment.target_value
+        direction = self.commitment.definition_snapshot["direction"]["code"]
+        if direction == IndicatorDirection.AT_LEAST:
+            return MeasurementResult.MET if actual >= target else MeasurementResult.MISSED
+        if direction == IndicatorDirection.AT_MOST:
+            return MeasurementResult.MET if actual <= target else MeasurementResult.MISSED
+        return MeasurementResult.MET if actual == target else MeasurementResult.MISSED
+
+    @property
+    def result_label(self) -> str:
+        return MeasurementResult(self.result).label
 
 
 class PlanningBudgetExecution(TimeStampedUUIDModel):
@@ -4117,21 +4252,61 @@ class GovernanceRisk(TimeStampedUUIDModel):
 class IndicatorDirection(models.TextChoices):
     AT_LEAST = "AT_LEAST", "Quanto maior, melhor"
     AT_MOST = "AT_MOST", "Quanto menor, melhor"
+    EXACT = "EXACT", "Valor exato"
 
 
 class IndicatorPeriodicity(models.TextChoices):
     MONTHLY = "MONTHLY", "Mensal"
+    BIMONTHLY = "BIMONTHLY", "Bimestral"
     QUARTERLY = "QUARTERLY", "Trimestral"
     SEMIANNUAL = "SEMIANNUAL", "Semestral"
     ANNUAL = "ANNUAL", "Anual"
     ON_DEMAND = "ON_DEMAND", "Sob demanda"
 
 
+class IndicatorManagementLevel(models.TextChoices):
+    STRATEGIC = "STRATEGIC", "Estratégico"
+    TACTICAL = "TACTICAL", "Tático"
+    OPERATIONAL = "OPERATIONAL", "Operacional"
+
+
+class IndicatorNature(models.TextChoices):
+    INPUT = "INPUT", "Insumo"
+    PROCESS = "PROCESS", "Processo"
+    OUTPUT = "OUTPUT", "Produto"
+    OUTCOME = "OUTCOME", "Resultado"
+    IMPACT = "IMPACT", "Impacto"
+
+
 class PerformanceIndicator(TimeStampedUUIDModel):
+    DEFINITION_FIELDS = (
+        "code",
+        "name",
+        "description",
+        "unit_id",
+        "owner_id",
+        "service_id",
+        "process_id",
+        "contract_id",
+        "objective_id",
+        "unit_of_measure_id",
+        "direction",
+        "periodicity",
+        "calculation_method",
+        "management_level",
+        "nature",
+    )
+
     code = models.CharField(max_length=40)
     name = models.CharField(max_length=220)
     description = models.TextField()
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="indicators")
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="indicators",
+    )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_indicators"
     )
@@ -4157,6 +4332,8 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         related_name="indicators",
         limit_choices_to={"kind": ReferenceValueKind.INDICATOR_UNIT},
     )
+    management_level = models.CharField(max_length=12, choices=IndicatorManagementLevel.choices)
+    nature = models.CharField(max_length=12, choices=IndicatorNature.choices)
     direction = models.CharField(max_length=12, choices=IndicatorDirection.choices)
     target_value = models.DecimalField(max_digits=20, decimal_places=4)
     warning_value = models.DecimalField(max_digits=20, decimal_places=4, null=True, blank=True)
@@ -4170,11 +4347,21 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
     )
     active = models.BooleanField(default=True)
+    definition_hash = models.CharField(max_length=64, editable=False)
 
     class Meta:
         ordering = ["code", "name"]
         constraints = [
-            models.UniqueConstraint(fields=["unit", "code"], name="uniq_indicator_unit_code"),
+            models.UniqueConstraint(
+                fields=["unit", "code"],
+                condition=models.Q(unit__isnull=False),
+                name="uniq_indicator_unit_code",
+            ),
+            models.UniqueConstraint(
+                fields=["code"],
+                condition=models.Q(unit__isnull=True),
+                name="uniq_global_indicator_code",
+            ),
             models.CheckConstraint(
                 condition=(
                     models.Q(
@@ -4235,22 +4422,108 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         }
         if linked_units and linked_units != {self.unit_id}:
             raise ValidationError("Indicador e objetos vinculados devem pertencer à mesma unidade.")
+        if self.unit_id is None and any([self.service_id, self.process_id, self.contract_id]):
+            raise ValidationError("Indicadores institucionais devem estar vinculados a um objetivo global.")
+        if self.direction == IndicatorDirection.EXACT and self.warning_value is not None:
+            raise ValidationError(
+                {"warning_value": "Indicadores de valor exato não usam faixa de atenção."}
+            )
         if self.warning_value is not None:
             if self.direction == IndicatorDirection.AT_LEAST and self.warning_value > self.target_value:
                 raise ValidationError({"warning_value": "O alerta deve ser menor ou igual à meta."})
             if self.direction == IndicatorDirection.AT_MOST and self.warning_value < self.target_value:
                 raise ValidationError({"warning_value": "O alerta deve ser maior ou igual à meta."})
 
+    def definition_snapshot(self) -> dict[str, Any]:
+        if self.service_id:
+            scope = {"type": "SERVICE", "id": str(self.service_id), "label": self.service.name}
+        elif self.process_id:
+            scope = {"type": "PROCESS", "id": str(self.process_id), "label": str(self.process)}
+        elif self.contract_id:
+            scope = {
+                "type": "CONTRACT",
+                "id": str(self.contract_id),
+                "label": self.contract.display_number,
+            }
+        else:
+            scope = {"type": "OBJECTIVE", "id": str(self.objective_id), "label": str(self.objective)}
+        return {
+            "id": str(self.pk),
+            "code": self.code,
+            "name": self.name,
+            "description": self.description,
+            "unit_id": str(self.unit_id) if self.unit_id else "",
+            "unit": self.unit.code if self.unit_id else "",
+            "owner_id": str(self.owner_id),
+            "owner": self.owner.get_full_name() or self.owner.get_username(),
+            "scope": scope,
+            "unit_of_measure": {
+                "id": str(self.unit_of_measure_id),
+                "label": self.unit_of_measure.label,
+            },
+            "management_level": {
+                "code": self.management_level,
+                "label": self.get_management_level_display(),
+            },
+            "nature": {"code": self.nature, "label": self.get_nature_display()},
+            "direction": {"code": self.direction, "label": self.get_direction_display()},
+            "periodicity": {
+                "code": self.periodicity,
+                "label": self.get_periodicity_display(),
+            },
+            "calculation_method": self.calculation_method,
+        }
+
+    def _definition_digest(
+        self,
+        values: dict[str, Any] | None = None,
+    ) -> str:
+        values = values or {
+            field: getattr(self, field) for field in self.DEFINITION_FIELDS
+        }
+        payload = {
+            field: (
+                str(value) if field.endswith("_id") and value is not None else value
+            )
+            for field, value in values.items()
+            if value is not None
+        }
+        return hashlib.sha256(
+            json.dumps(
+                payload,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode()
+        ).hexdigest()
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
+        update_fields = kwargs.get("update_fields")
+        requested_attnames: set[str] | None = None
+        if update_fields is not None:
+            attname_by_field = {
+                alias: field.attname
+                for field in self._meta.concrete_fields
+                for alias in (field.name, field.attname)
+            }
+            requested_attnames = {
+                attname_by_field.get(field, field) for field in update_fields
+            }
         previous = (
             PerformanceIndicator.objects.filter(pk=self.pk)
             .values(
-                "direction",
+                "unit_id",
+                "service_id",
+                "process_id",
+                "contract_id",
+                "objective_id",
                 "target_value",
                 "warning_value",
                 "unit_of_measure_id",
+                "direction",
                 "periodicity",
+                "calculation_method",
             )
             .first()
             if self.pk
@@ -4258,16 +4531,40 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         )
         if previous and self.measurements.filter(state=MeasurementState.APPROVED).exists():
             current = {
-                "direction": self.direction,
+                "unit_id": self.unit_id,
+                "service_id": self.service_id,
+                "process_id": self.process_id,
+                "contract_id": self.contract_id,
+                "objective_id": self.objective_id,
                 "target_value": self.target_value,
                 "warning_value": self.warning_value,
                 "unit_of_measure_id": self.unit_of_measure_id,
+                "direction": self.direction,
                 "periodicity": self.periodicity,
+                "calculation_method": self.calculation_method,
             }
             if previous != current:
                 raise ValidationError(
                     "A definição de um indicador com medições aprovadas é imutável; crie uma nova versão."
                 )
+        self.full_clean(exclude=["definition_hash"])
+        definition_fields = set(self.DEFINITION_FIELDS)
+        definition_changed = (
+            requested_attnames is None
+            or self._state.adding
+            or bool(requested_attnames & definition_fields)
+        )
+        if definition_changed:
+            definition_values = None
+            if self.pk and requested_attnames is not None:
+                definition_values = PerformanceIndicator.objects.values(
+                    *self.DEFINITION_FIELDS
+                ).get(pk=self.pk)
+                for field in requested_attnames & definition_fields:
+                    definition_values[field] = getattr(self, field)
+            self.definition_hash = self._definition_digest(definition_values)
+            if update_fields is not None:
+                kwargs["update_fields"] = set(update_fields) | {"definition_hash"}
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -4279,6 +4576,7 @@ class MeasurementState(models.TextChoices):
     REVIEW = "REVIEW", "Em revisão"
     RETURNED = "RETURNED", "Devolvida"
     APPROVED = "APPROVED", "Aprovada"
+    CANCELLED = "CANCELLED", "Cancelada"
 
 
 class MeasurementResult(models.TextChoices):
@@ -4296,6 +4594,13 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
     source_reference = models.CharField(max_length=180, blank=True)
     evidence_url = models.URLField(blank=True)
     notes = models.TextField(blank=True)
+    source_monitoring_period = models.ForeignKey(
+        PlanningMonitoringPeriod,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="created_indicator_measurements",
+    )
     measured_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="indicator_measurements"
     )
@@ -4349,16 +4654,24 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             raise ValidationError({"period_end": "O fim do período não pode anteceder o início."})
         if self.state == MeasurementState.APPROVED and not self.approved_by_id:
             raise ValidationError({"approved_by": "Uma medição aprovada deve registrar o aprovador."})
+        if self.state == MeasurementState.CANCELLED and not self.source_monitoring_period_id:
+            raise ValidationError("Somente medições originadas no planejamento podem ser canceladas.")
+        if self.source_monitoring_period_id and (
+            self.period_start != self.source_monitoring_period.period_start
+            or self.period_end != self.source_monitoring_period.period_end
+        ):
+            raise ValidationError("A medição deve cobrir exatamente seu período de origem.")
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         previous = IndicatorMeasurement.objects.filter(pk=self.pk).only("state").first() if self.pk else None
-        if previous and previous.state == MeasurementState.APPROVED:
-            raise ValidationError("Medições aprovadas são imutáveis.")
+        if previous and previous.state in {MeasurementState.APPROVED, MeasurementState.CANCELLED}:
+            raise ValidationError("Medições aprovadas ou canceladas são imutáveis.")
+        self.full_clean()
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        if self.state == MeasurementState.APPROVED:
-            raise ValidationError("Medições aprovadas não podem ser excluídas.")
+        if self.state in {MeasurementState.APPROVED, MeasurementState.CANCELLED}:
+            raise ValidationError("Medições aprovadas ou canceladas não podem ser excluídas.")
         return super().delete(*args, **kwargs)
 
     @property
@@ -4371,15 +4684,25 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             if warning is not None and self.actual_value >= warning:
                 return MeasurementResult.WARNING
             return MeasurementResult.MISSED
-        if self.actual_value <= target:
+        if self.indicator.direction == IndicatorDirection.AT_MOST and self.actual_value <= target:
             return MeasurementResult.MET
-        if warning is not None and self.actual_value <= warning:
+        if (
+            self.indicator.direction == IndicatorDirection.AT_MOST
+            and warning is not None
+            and self.actual_value <= warning
+        ):
             return MeasurementResult.WARNING
+        if self.indicator.direction == IndicatorDirection.EXACT and self.actual_value == target:
+            return MeasurementResult.MET
         return MeasurementResult.MISSED
 
     @property
     def result_label(self) -> str:
         return MeasurementResult(self.result).label
+
+    @property
+    def approval_source(self) -> str:
+        return "PLANNING" if self.source_monitoring_period_id else "INDIVIDUAL"
 
     def __str__(self) -> str:
         return f"{self.indicator.code}: {self.period_start:%d/%m/%Y}–{self.period_end:%d/%m/%Y}"

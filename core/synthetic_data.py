@@ -896,6 +896,8 @@ def _seed_governance(context: SyntheticContext) -> None:
         owner=diego,
         contract=context.contracts["normal"],
         unit_of_measure=indicator_unit,
+        management_level="OPERATIONAL",
+        nature="INPUT",
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("99.9000"),
         warning_value=Decimal("99.5000"),

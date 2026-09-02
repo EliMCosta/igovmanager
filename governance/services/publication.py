@@ -35,7 +35,11 @@ from governance.models import (
     Service,
     Supplier,
 )
-from governance.services.planning import preferred_public_artifact, scoped_planning_cycles
+from governance.services.planning import (
+    preferred_public_artifact,
+    publicly_visible_indicator_measurements,
+    scoped_planning_cycles,
+)
 from governance.services.review_support import (
     notify,
     record_transition,
@@ -272,7 +276,9 @@ def resource_payload(
         )
     if isinstance(resource, PerformanceIndicator):
         latest = (
-            resource.measurements.filter(state=MeasurementState.APPROVED)
+            publicly_visible_indicator_measurements(
+                resource.measurements.filter(state=MeasurementState.APPROVED)
+            )
             .order_by("-period_end", "-approved_at", "-pk")
             .first()
         )
@@ -294,8 +300,16 @@ def resource_payload(
                 "name": resource.name,
                 "description": resource.description,
                 "scope": scope,
-                "unit": resource.unit.code,
+                "unit": resource.unit.code if resource.unit_id else "Institucional",
                 "unit_of_measure": resource.unit_of_measure.label,
+                "management_level": {
+                    "code": resource.management_level,
+                    "label": resource.get_management_level_display(),
+                },
+                "nature": {
+                    "code": resource.nature,
+                    "label": resource.get_nature_display(),
+                },
                 "direction": resource.get_direction_display(),
                 "target": _json_value(resource.target_value),
                 "periodicity": resource.get_periodicity_display(),

@@ -17,6 +17,8 @@ from governance.models import (
     GuidingDocumentRevisionState,
     GuidingDocumentVisibility,
     ICTPlanRevision,
+    IndicatorManagementLevel,
+    IndicatorNature,
     PlanningArtifact,
     PlanningArtifactKind,
     PlanningArtifactState,
@@ -428,6 +430,18 @@ def indicators(request: HttpRequest) -> HttpResponse:
     query = _public_query(request)
     if query is None:
         return _invalid_search_response(request)
+    level = request.GET.get("level", "").strip()
+    nature = request.GET.get("nature", "").strip()
+    if level not in {"", *IndicatorManagementLevel.values}:
+        level = ""
+    if nature not in {"", *IndicatorNature.values}:
+        nature = ""
+    if level:
+        indicator_snapshots = indicator_snapshots.filter(
+            payload__management_level__code=level
+        )
+    if nature:
+        indicator_snapshots = indicator_snapshots.filter(payload__nature__code=nature)
     indicator_snapshots = _search_snapshots(indicator_snapshots, query)
     page = Paginator(indicator_snapshots, 12).get_page(request.GET.get("page"))
     context = {
@@ -437,6 +451,10 @@ def indicators(request: HttpRequest) -> HttpResponse:
         "indicators": page,
         "page": page,
         "query": query,
+        "level": level,
+        "nature": nature,
+        "level_choices": IndicatorManagementLevel.choices,
+        "nature_choices": IndicatorNature.choices,
     }
     return _cache_response(request, render(request, "public/indicators.html", context))
 

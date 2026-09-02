@@ -85,7 +85,7 @@
   </tbody></table>
   <h3>Indicadores</h3>
   <table><thead><tr><th>Indicador</th><th>Objetivo</th><th>Meta</th><th>Data</th></tr></thead><tbody>
-    {% for item in snapshot.indicators %}<tr><td>{{ item.code }} — {{ item.name }}</td><td>{{ item.objective }}</td><td>{{ item.target }} {{ item.unit }}</td><td>{{ item.target_date }}</td></tr>{% empty %}<tr><td colspan="4" class="omitted">Nenhum indicador público nesta seção.</td></tr>{% endfor %}
+    {% for item in snapshot.indicators %}<tr><td>{{ item.code }} — {{ item.name }}<br><small>{{ item.management_level.label }} · {{ item.nature.label }}</small></td><td>{{ item.objective }}</td><td>{{ item.target }} {{ item.unit }}</td><td>{{ item.target_date }}</td></tr>{% empty %}<tr><td colspan="4" class="omitted">Nenhum indicador público nesta seção.</td></tr>{% endfor %}
   </tbody></table>
   {% endif %}
 

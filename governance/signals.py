@@ -188,7 +188,7 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
             allowed_revision_ids.add(
                 instance.plan_revision.strategic_plan_revision_id
             )
-        if instance.indicators.model.objects.filter(
+        if instance.indicator_commitments.model.objects.filter(
             pk__in=kwargs.get("pk_set") or set()
         ).exclude(plan_revision_id__in=allowed_revision_ids).exists():
             raise ValidationError(
@@ -199,7 +199,7 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
 for planning_sender in (
     ICTStrategicObjectiveVersion.services.through,
     ICTStrategicObjectiveVersion.processes.through,
-    PlanningGoal.indicators.through,
+    PlanningGoal.indicator_commitments.through,
     PlanningAction.needs.through,
     PlanningAction.services.through,
     PlanningAction.processes.through,

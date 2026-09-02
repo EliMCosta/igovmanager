@@ -37,7 +37,9 @@ from governance.models import (
     ICTStrategicObjective,
     ICTStrategicObjectiveVersion,
     IndicatorDirection,
+    IndicatorManagementLevel,
     IndicatorMeasurement,
+    IndicatorNature,
     IndicatorPeriodicity,
     MeasurementResult,
     MeasurementState,
@@ -251,6 +253,8 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
         unit=unit,
         owner=measurer,
         service=service,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
         unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("99.50"),
@@ -283,6 +287,20 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
     with pytest.raises(ValidationError):
         measurement.save()
     indicator.target_value = Decimal("99.60")
+    with pytest.raises(ValidationError):
+        indicator.save()
+    indicator.refresh_from_db()
+    indicator.direction = IndicatorDirection.AT_MOST
+    with pytest.raises(ValidationError):
+        indicator.save()
+    indicator.refresh_from_db()
+    alternate_service = Service.objects.create(
+        name="Portal institucional alternativo",
+        service_type=ServiceType.BUSINESS,
+        description="Outro serviço do mesmo escopo.",
+        unit=unit,
+    )
+    indicator.service = alternate_service
     with pytest.raises(ValidationError):
         indicator.save()
     client.force_login(measurer)
@@ -326,6 +344,8 @@ def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(
         unit=unit,
         owner=author,
         service=service,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
         unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("95"),
@@ -373,6 +393,8 @@ def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited
         unit=unit,
         owner=author,
         service=service,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
         unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("95"),
@@ -475,6 +497,8 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
         unit=unit,
         owner=inspector,
         contract=contract,
+        management_level="OPERATIONAL",
+        nature="INPUT",
         unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("99.90"),
@@ -1223,6 +1247,8 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
         unit=unit,
         owner=measurer,
         service=service,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
         unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("95"),
@@ -1256,6 +1282,34 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
     response = client.post(f"/api/v1/governanca/medicoes/{measurement_id}/approve/")
     assert response.status_code == 200
     assert response.json()["state"] == MeasurementState.APPROVED
+
+    indicator.active = False
+    indicator.save(update_fields=["active"])
+    client.force_login(measurer)
+    inactive_response = client.post(
+        "/api/v1/governanca/medicoes/",
+        {
+            "indicator": str(indicator.pk),
+            "period_start": (
+                timezone.localdate().replace(day=1) - timedelta(days=60)
+            ).isoformat(),
+            "period_end": (
+                timezone.localdate().replace(day=1) - timedelta(days=1)
+            ).isoformat(),
+            "actual_value": "96.0000",
+            "deduction_amount": "0.00",
+        },
+        content_type="application/json",
+    )
+    assert inactive_response.status_code == 400
+    assert "ativo" in str(inactive_response.json())
+    inactive_detail = client.get(
+        reverse("management:indicator-detail", args=[indicator.pk])
+    )
+    assert inactive_detail.status_code == 200
+    assert reverse(
+        "management:measurement-create", args=[indicator.pk]
+    ) not in inactive_detail.content.decode()
 
 
 @pytest.mark.django_db
@@ -1315,3 +1369,131 @@ def test_change_api_uses_submit_and_terminal_decision_actions(client, unit, user
     )
     assert rejected.status_code == 200
     assert rejected.json()["status"] == ChangeStatus.REJECTED
+
+
+@pytest.mark.django_db
+def test_indicator_classification_exact_bimonthly_and_institutional_scope(
+    client, unit, user_factory
+):
+    manager = user_factory(
+        role=Role.GOVERNANCE_MANAGER, username="indicator.portfolio.manager"
+    )
+    unit_of_measure = reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT")
+    global_objective = ICTStrategicObjective.objects.create(code="OETIC-GLOBAL", unit=None)
+    indicator = PerformanceIndicator.objects.create(
+        code="KPI-EXACT",
+        name="Conformidade exata",
+        description="Indicador institucional com valor exato.",
+        unit=None,
+        owner=manager,
+        objective=global_objective,
+        unit_of_measure=unit_of_measure,
+        management_level=IndicatorManagementLevel.STRATEGIC,
+        nature=IndicatorNature.IMPACT,
+        direction=IndicatorDirection.EXACT,
+        target_value=Decimal("100"),
+        periodicity=IndicatorPeriodicity.BIMONTHLY,
+        calculation_method="Percentual consolidado no bimestre.",
+    )
+    assert len(indicator.definition_hash) == 64
+    initial_hash = indicator.definition_hash
+    indicator.name = "Conformidade institucional exata"
+    indicator.save()
+    assert indicator.definition_hash != initial_hash
+
+    missed = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("99.9999"),
+        measured_by=manager,
+    )
+    assert missed.result == MeasurementResult.MISSED
+    met = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1) - timedelta(days=60),
+        period_end=timezone.localdate().replace(day=1) - timedelta(days=1),
+        actual_value=Decimal("100"),
+        measured_by=manager,
+    )
+    assert met.result == MeasurementResult.MET
+    indicator.warning_value = Decimal("99")
+    with pytest.raises(ValidationError, match="não usam faixa"):
+        indicator.full_clean()
+
+    unit_objective = ICTStrategicObjective.objects.create(code="OETIC-UNIT", unit=unit)
+    same_code_in_unit = PerformanceIndicator.objects.create(
+        code="KPI-EXACT",
+        name="Conformidade da unidade",
+        description="Mesmo código em escopo organizacional distinto.",
+        unit=unit,
+        owner=manager,
+        objective=unit_objective,
+        unit_of_measure=unit_of_measure,
+        management_level=IndicatorManagementLevel.TACTICAL,
+        nature=IndicatorNature.OUTCOME,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("95"),
+        periodicity=IndicatorPeriodicity.BIMONTHLY,
+        calculation_method="Percentual da unidade no bimestre.",
+    )
+    assert same_code_in_unit.pk != indicator.pk
+    duplicate = PerformanceIndicator(
+        code="KPI-EXACT",
+        name="Duplicado global",
+        description="Não deve salvar.",
+        unit=None,
+        owner=manager,
+        objective=global_objective,
+        unit_of_measure=unit_of_measure,
+        management_level=IndicatorManagementLevel.STRATEGIC,
+        nature=IndicatorNature.OUTCOME,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("90"),
+        periodicity=IndicatorPeriodicity.BIMONTHLY,
+        calculation_method="Cálculo.",
+    )
+    with pytest.raises(ValidationError):
+        duplicate.save()
+
+    client.force_login(manager)
+    filtered = client.get(
+        reverse("management:indicator-list"),
+        {"level": "STRATEGIC", "nature": "IMPACT", "focus": "active"},
+    )
+    assert filtered.status_code == 200
+    assert list(filtered.context["page"]) == [indicator]
+    assert filtered.context["matrix"][0]["cells"][4]["count"] == 1
+
+
+@pytest.mark.django_db
+def test_indicator_api_requires_level_and_nature(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Serviço da classificação obrigatória",
+        service_type=ServiceType.BUSINESS,
+        description="Serviço",
+        unit=unit,
+    )
+    client.force_login(manager)
+    response = client.post(
+        "/api/v1/governanca/indicadores/",
+        {
+            "code": "REQUIRED-CLASS",
+            "name": "Classificação obrigatória",
+            "description": "Teste do contrato da API.",
+            "unit": str(unit.pk),
+            "owner": manager.pk,
+            "service": str(service.pk),
+            "unit_of_measure": str(
+                reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT").pk
+            ),
+            "direction": IndicatorDirection.AT_LEAST,
+            "target_value": "95.0000",
+            "periodicity": IndicatorPeriodicity.MONTHLY,
+            "calculation_method": "Cálculo.",
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert {"management_level", "nature"} <= response.json()["error"]["detail"].keys()
