@@ -5,7 +5,7 @@ from functools import wraps
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required as django_login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -107,6 +107,7 @@ from compliance.permissions import (
     can_review_program,
     can_view_program,
     ensure_program_access,
+    is_audit_user,
     scoped_assessments,
     scoped_evidence,
     scoped_external_audit_diligences,
@@ -199,6 +200,18 @@ def _program_action_options(programs, route_name: str, *, show_baseline: bool = 
             }
         )
     return options
+
+
+def login_required(view):
+    """Require authentication and keep independent auditors read-only."""
+    @django_login_required
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and is_audit_user(request.user):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+
+    return wrapped
 
 
 def compliance_access(view):
@@ -3285,6 +3298,8 @@ def report_list(request: HttpRequest) -> HttpResponse:
 @login_required
 def report_request(request: HttpRequest, program_pk) -> HttpResponse:
     program = _program_for_user(request, program_pk)
+    if request.method == "POST" and is_audit_user(request.user):
+        raise PermissionDenied
     form = ReportRequestForm(request.POST or None, program=program)
     if request.method == "POST" and form.is_valid():
         report = form.save(commit=False)
@@ -3317,6 +3332,14 @@ def report_download(request: HttpRequest, pk) -> HttpResponse:
     ensure_program_access(request.user, report.program)
     if report.status != ReportStatus.READY or not report.file:
         raise Http404
+    AuditEvent.append(
+        action="DOWNLOAD",
+        object_type="compliance.compliancereport",
+        object_id=str(report.pk),
+        actor=request.user,
+        source="WEB",
+        metadata={"filename": report.filename, "sha256": report.sha256},
+    )
     content_type = "application/pdf" if report.format == "PDF" else "text/csv; charset=utf-8"
     response = FileResponse(report.file.open("rb"), content_type=content_type)
     response["Content-Disposition"] = content_disposition_header(True, report.filename)

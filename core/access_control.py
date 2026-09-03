@@ -102,6 +102,7 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.JOBS_VIEW,
             CapabilityCode.AUDIT_VIEW,
             CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+            CapabilityCode.COMPLIANCE_ASSURANCE_READ,
         },
     ),
     Role.VIEWER: (

@@ -39,7 +39,10 @@
       </div>
     </nav>
   </header>
-  <main id="conteudo" tabindex="-1">{% block content %}{% endblock %}</main>
+  <main id="conteudo" tabindex="-1">
+    {% if messages %}<div class="container pt-3">{% include "_messages.html" %}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
   <footer class="public-footer">
     <div class="container d-flex flex-wrap align-items-center justify-content-between gap-3">
       <div class="footer-brand">

@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.urls import reverse
 
+from compliance.models import ProgramControl
 from core.models import (
     AUDITOR_INCOMPATIBLE_CAPABILITIES,
     CAPABILITY_METADATA,
@@ -63,6 +64,7 @@ from governance.models import (
     PlanningTeamMember,
     Publication,
     ReferenceValue,
+    RiskPolicy,
     Service,
     Supplier,
     SupplierEvaluation,
@@ -1299,14 +1301,123 @@ class PlanningNeedAlignmentForm(StyledModelForm):
 
 
 class GovernanceRiskForm(StyledModelForm):
+    accepted_until = forms.DateField(
+        label="Validade da aceitação",
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+    rationale = forms.CharField(
+        label="Justificativa da avaliação",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 4}),
+    )
+    program_control_ids = forms.ModelMultipleChoiceField(
+        label="Controles de conformidade relacionados",
+        queryset=ProgramControl.objects.none(),
+        required=False,
+        widget=forms.SelectMultiple,
+    )
+    field_descriptions = {
+        "accepted_until": "Informe até quando a aceitação do risco permanece válida.",
+        "rationale": "Registre a justificativa da avaliação ou da aceitação do risco.",
+        "program_control_ids": "Selecione os controles de conformidade que tratam este risco.",
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # UUID PKs are pre-populated on unsaved instances; only load state for saved risks.
+        if self.instance and self.instance.pk and not self.instance._state.adding:
+            self.fields["program_control_ids"].initial = self.instance.program_controls.values_list(
+                "pk", flat=True
+            )
+            accepted_until = (
+                self.instance.assessments.filter(response="ACCEPT")
+                .values_list("accepted_until", flat=True)
+                .first()
+            )
+            if accepted_until:
+                self.fields["accepted_until"].initial = accepted_until
+            rationale = self.instance.assessments.values_list("rationale", flat=True).first()
+            if rationale:
+                self.fields["rationale"].initial = rationale
+
+    def clean(self):
+        cleaned = super().clean()
+        unit = cleaned.get("unit")
+        controls = cleaned.get("program_control_ids") or []
+        if unit and any(control.baseline.program.unit_id != unit.pk for control in controls):
+            self.add_error(
+                "program_control_ids",
+                "Os controles relacionados devem pertencer à mesma unidade do risco.",
+            )
+        if cleaned.get("response") == "ACCEPT" and not cleaned.get("accepted_until"):
+            self.add_error(
+                "accepted_until",
+                "A aceitação deve possuir prazo de validade.",
+            )
+        if cleaned.get("response") == "ACCEPT" and not cleaned.get("rationale", "").strip():
+            self.add_error("rationale", "Justifique a aceitação do risco.")
+        return cleaned
+
     class Meta:
         model = GovernanceRisk
-        fields = "__all__"
+        fields = [
+            "code",
+            "title",
+            "description",
+            "category",
+            "unit",
+            "owner",
+            "probability",
+            "impact",
+            "residual_probability",
+            "residual_impact",
+            "response",
+            "treatment_plan",
+            "due_date",
+            "next_review",
+            "status",
+            "services",
+            "processes",
+            "contracts",
+        ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "treatment_plan": forms.Textarea(attrs={"rows": 4}),
             "due_date": forms.DateInput(attrs={"type": "date"}),
             "next_review": forms.DateInput(attrs={"type": "date"}),
+        }
+
+
+class RiskPolicyForm(StyledModelForm):
+    field_descriptions = {
+        "version": "Informe o número sequencial da versão da política.",
+        "medium_threshold": "Pontuação a partir da qual o risco é classificado como médio.",
+        "high_threshold": "Pontuação a partir da qual o risco é classificado como alto.",
+        "critical_threshold": "Pontuação a partir da qual o risco é classificado como crítico.",
+        "appetite_limit": "Pontuação máxima que a organização aceita assumir sem tratamento.",
+        "tolerance_limit": "Pontuação máxima tolerada com monitoramento da governança.",
+        "escalation_threshold": "Pontuação a partir da qual o risco deve ser escalado à direção.",
+    }
+
+    class Meta:
+        model = RiskPolicy
+        fields = [
+            "version",
+            "medium_threshold",
+            "high_threshold",
+            "critical_threshold",
+            "appetite_limit",
+            "tolerance_limit",
+            "escalation_threshold",
+            "effective_from",
+            "next_review",
+            "notes",
+        ]
+        widgets = {
+            "effective_from": forms.DateInput(attrs={"type": "date"}),
+            "next_review": forms.DateInput(attrs={"type": "date"}),
+            "notes": forms.Textarea(attrs={"rows": 4}),
         }
 
 

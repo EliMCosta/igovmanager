@@ -135,7 +135,9 @@ class SecurityHeadersMiddleware:
         response = self.get_response(request)
         response.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            # sha256 do script inline em templates/_messages.html (foco p/ leitores de tela)
+            "default-src 'self'; script-src 'self' 'sha256-3nQKolFsNFQw0tJFPchgOQv9iRBp+slkY9SHvw117AI='; "
+            "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
             "base-uri 'self'; form-action 'self'",
         )

@@ -121,6 +121,7 @@ class CapabilityCode(models.TextChoices):
     PUBLICATIONS_PREPARE = "publication.content.prepare", "Preparar publicações"
     PUBLICATIONS_REVIEW = "publication.content.review", "Revisar e publicar conteúdo"
     COMPLIANCE_VIEW = "compliance.access", "Acessar conformidade"
+    COMPLIANCE_ASSURANCE_READ = "compliance.assurance.read", "Consultar evidências de conformidade"
     COMPLIANCE_PROGRAMS_MANAGE = "compliance.programs.manage", "Gerenciar programas e baselines"
     COMPLIANCE_PROGRAMS_REVIEW = "compliance.programs.review", "Revisar programas e avaliações"
     COMPLIANCE_EXTERNAL_AUDIT_MANAGE = (
@@ -223,6 +224,10 @@ CAPABILITY_METADATA = {
     CapabilityCode.PUBLICATIONS_PREPARE: (CapabilityCategory.PUBLICATION, "Preparar conteúdo público."),
     CapabilityCode.PUBLICATIONS_REVIEW: (CapabilityCategory.PUBLICATION, "Aprovar e retirar publicações."),
     CapabilityCode.COMPLIANCE_VIEW: (CapabilityCategory.COMPLIANCE, "Consultar o módulo de conformidade."),
+    CapabilityCode.COMPLIANCE_ASSURANCE_READ: (
+        CapabilityCategory.COMPLIANCE,
+        "Consultar registros, evidências e relatórios de conformidade para asseguração independente.",
+    ),
     CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE: (
         CapabilityCategory.COMPLIANCE,
         "Configurar programas, baselines, campanhas e controles.",

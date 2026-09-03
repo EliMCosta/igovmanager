@@ -19,8 +19,6 @@
         <h1>Configurar autenticador</h1>
         <p>Leia o QR Code com seu aplicativo autenticador ou cadastre a chave manualmente. Depois, confirme o primeiro código gerado.</p>
 
-        {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}{% endif %}
-
         <div class="text-center my-4">
           <img class="img-fluid border rounded bg-white p-2" src="{% url 'totp-setup-qr' %}" alt="QR Code para cadastrar o autenticador TOTP" width="280" height="280">
         </div>

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
@@ -1987,9 +1988,22 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(
     client.force_login(audit_user)
     management_response = client.get(reverse("management:dashboard"))
     assert management_response.status_code == 200
-    assert reverse("compliance:compliance-dashboard") not in management_response.content.decode()
-    assert client.get(reverse("compliance:compliance-dashboard")).status_code == 403
-    assert client.get("/api/v1/conformidade/relatorios-auditoria/").status_code == 403
+    # Independent auditors hold the assurance-read capability: read-only access.
+    assert reverse("compliance:compliance-dashboard") in management_response.content.decode()
+    assert client.get(reverse("compliance:compliance-dashboard")).status_code == 200
+    assert client.get("/api/v1/conformidade/relatorios-auditoria/").status_code == 200
+    engagement_attempt = client.post(
+        "/api/v1/conformidade/auditorias-externas/",
+        {
+            "program": str(program.pk),
+            "reference": "AUD-API-AUDITOR",
+            "title": "Tentativa indevida",
+            "audit_firm": "Auditoria Contratada Ltda.",
+            "scope": "Escopo contratado.",
+            "starts_on": timezone.localdate().isoformat(),
+        },
+    )
+    assert engagement_attempt.status_code == 403
 
     client.force_login(second_line)
     with override_settings(MEDIA_ROOT=tmp_path):
@@ -2374,8 +2388,15 @@ def test_pre_report_diligence_is_linked_reviewed_sent_and_closed(
     assert detail.status_code == 200
     assert "PROTOCOLO-DIL-001" in detail.content.decode()
     client.force_login(audit_user)
+    # Assurance-read grants visibility of the diligence, never write access.
     assert (
         client.get(reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            reverse("compliance:external-audit-diligence-response-submit", args=[diligence.pk])
+        ).status_code
         == 403
     )
 
@@ -2866,3 +2887,30 @@ def test_api_enforces_unit_scope_assignment_access_and_viewer_read_only(
     response = client.get("/api/v1/conformidade/avaliacoes/")
     assert response.status_code == 200
     assert [entry["id"] for entry in response.json()["results"]] == [str(assessment.pk)]
+
+
+@pytest.mark.django_db
+def test_report_download_is_audited_for_web_and_api(tmp_path, client, user_factory):
+    manager = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="DOWN", name="Downloads auditados")
+    report = ComplianceReport(
+        program=program,
+        format=ReportFormat.CSV,
+        requested_by=manager,
+        status="READY",
+        filename="relatorio-down.csv",
+        sha256="a" * 64,
+    )
+    with override_settings(MEDIA_ROOT=tmp_path):
+        report.file.save("relatorio-down.csv", ContentFile(b"programa;baseline"), save=True)
+
+        client.force_login(manager)
+        web_response = client.get(reverse("compliance:report-download", args=[report.pk]))
+        assert web_response.status_code == 200
+        api_response = client.get(f"/api/v1/conformidade/relatorios/{report.pk}/download/")
+        assert api_response.status_code == 200
+
+    assert set(
+        AuditEvent.objects.filter(action="DOWNLOAD", object_id=str(report.pk))
+        .values_list("source", flat=True)
+    ) == {"WEB", "API"}

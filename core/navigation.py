@@ -235,6 +235,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:publication-source-list",
         "management:reference-value-list",
         "management:risk-list",
+        "management:risk-policy-list",
         "management:service-list",
         "management:supplier-evaluation-list",
         "management:supplier-list",
@@ -597,6 +598,10 @@ _route("management", "risk-list", "risks")
 _route("management", "risk-create", "risks", "Novo risco")
 _route("management", "risk-detail", "risks", "Risco", label_source="risk.title")
 _route("management", "risk-edit", "risks", "Editar risco")
+_route("management", "risk-policy-list", "risks", "Políticas de risco")
+_route("management", "risk-policy-create", "risks", "Nova política")
+_route("management", "risk-policy-edit", "risks", "Editar política")
+_route("management", "risk-policy-approve", "risks", "Aprovar política")
 _route("management", "indicator-list", "indicators")
 _route("management", "indicator-create", "indicators", "Novo indicador")
 _route("management", "indicator-detail", "indicators", "Indicador", label_source="indicator.name")

@@ -1,0 +1,13 @@
+{% if messages %}
+  <div id="flash-messages" tabindex="-1" aria-live="polite">
+    {% for message in messages %}
+      {# 40 = ERROR → "danger" do Bootstrap; o admin usa o "error" padrão do Django #}
+      <div class="alert alert-{% if message.level == 40 %}danger{% else %}{{ message.level_tag }}{% endif %} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+      </div>
+    {% endfor %}
+  </div>
+  {# role="alert" presente no HTML inicial é ignorado por Firefox/VoiceOver; o foco garante o anúncio #}
+  <script>document.getElementById('flash-messages').focus()</script>
+{% endif %}

@@ -49,6 +49,7 @@ from governance.models import (
     GovernanceBody,
     GovernanceDecision,
     GovernanceRisk,
+    GovernanceRiskAssessment,
     GuidingDocument,
     GuidingDocumentKind,
     GuidingDocumentRevision,
@@ -103,6 +104,7 @@ from governance.models import (
     PlanningVisibility,
     Publication,
     ReferenceValue,
+    RiskPolicy,
     Service,
     Supplier,
     SupplierEvaluation,
@@ -123,6 +125,8 @@ from governance.serializers import (
     FinancialEntrySerializer,
     GovernanceBodySerializer,
     GovernanceDecisionSerializer,
+    GovernanceRiskAssessmentInputSerializer,
+    GovernanceRiskAssessmentSerializer,
     GovernanceRiskSerializer,
     GuidingDocumentRevisionSerializer,
     GuidingDocumentSerializer,
@@ -169,6 +173,7 @@ from governance.serializers import (
     PublicationSerializer,
     ReferenceValueSerializer,
     ResponsibleSerializer,
+    RiskPolicySerializer,
     RoleAssignmentSerializer,
     ServiceSerializer,
     SupplierEvaluationSerializer,
@@ -260,6 +265,14 @@ from governance.services.publication import (
     withdraw,
 )
 from governance.services.review_support import reviewer_queryset
+from governance.services.risks import (
+    approve_risk_policy,
+    assess_risk,
+    ensure_risk_treatment_owner,
+    record_risk_snapshot,
+    risk_control_posture,
+    set_risk_controls,
+)
 from governance.services.topology import (
     dependency_matrix,
     graph_payload,
@@ -2122,9 +2135,66 @@ class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
 
+class RiskPolicyViewSet(viewsets.ModelViewSet):
+    queryset = RiskPolicy.objects.select_related("created_by", "approved_by")
+    serializer_class = RiskPolicySerializer
+    permission_classes = [RolePermission]
+    write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
+
+    def perform_create(self, serializer):
+        if not has_role(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+            raise PermissionDenied
+        policy = RiskPolicy(
+            **serializer.validated_data,
+            created_by=self.request.user,
+        )
+        try:
+            policy.full_clean()
+            policy.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        AuditEvent.append(
+            action="RISK_POLICY_CREATED",
+            object_type="governance.riskpolicy",
+            object_id=str(policy.pk),
+            actor=self.request.user,
+            source="API",
+            metadata={"version": policy.version},
+        )
+        serializer.instance = policy
+
+    def perform_update(self, serializer):
+        policy = self.get_object()
+        if not has_role(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+            raise PermissionDenied
+        if policy.state != "DRAFT":
+            _raise_planning_validation(
+                DjangoValidationError("Políticas aprovadas ou substituídas são imutáveis.")
+            )
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        if not has_role(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+            raise PermissionDenied
+        if instance.state != "DRAFT":
+            raise PermissionDenied
+        instance.delete()
+
+    @decorators.action(detail=True, methods=["post"])
+    def aprovar(self, request, pk=None):
+        try:
+            policy = approve_risk_policy(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(self.get_serializer(policy).data)
+
+
 class GovernanceRiskViewSet(ScopedModelViewSet):
     queryset = GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
-        "services", "processes", "contracts"
+        "services", "processes", "contracts", "program_controls__control", "assessments"
     )
     serializer_class = GovernanceRiskSerializer
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
@@ -2143,13 +2213,87 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
             if any(not allowed.filter(pk=item.pk).exists() for item in values):
                 raise PermissionDenied("Um objeto relacionado está fora do seu escopo.")
 
+        controls = getattr(serializer, "_program_controls", None)
+        if controls is not None:
+            unit = serializer.validated_data.get("unit")
+            if unit is None and serializer.instance is not None:
+                unit = serializer.instance.unit
+            if unit is None or any(control.baseline.program.unit_id != unit.pk for control in controls):
+                raise serializers.ValidationError(
+                    {"program_control_ids": "Os controles devem pertencer à unidade do risco."}
+                )
+
     def perform_create(self, serializer):
         self._check_relations(serializer)
-        super().perform_create(serializer)
+        try:
+            with transaction.atomic():
+                item = serializer.save()
+                controls = getattr(serializer, "_program_controls", None)
+                if controls is not None:
+                    set_risk_controls(item, self.request.user, controls)
+                record_risk_snapshot(
+                    item,
+                    self.request.user,
+                    decision="INITIAL",
+                    rationale=getattr(serializer, "_rationale", ""),
+                    accepted_until=getattr(serializer, "_accepted_until", None),
+                )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        serializer.instance = item
 
     def perform_update(self, serializer):
         self._check_relations(serializer)
-        super().perform_update(serializer)
+        ensure_risk_treatment_owner(
+            self.request.user,
+            serializer.instance,
+            {
+                **serializer.validated_data,
+                "_acceptance_changed": hasattr(serializer, "_accepted_until")
+                or hasattr(serializer, "_rationale"),
+            },
+        )
+        try:
+            with transaction.atomic():
+                item = serializer.save()
+                controls = getattr(serializer, "_program_controls", None)
+                if controls is not None:
+                    set_risk_controls(item, self.request.user, controls)
+                accepted_until = getattr(serializer, "_accepted_until", None)
+                if accepted_until is None and item.response == "ACCEPT":
+                    accepted_until = item.assessments.values_list("accepted_until", flat=True).first()
+                record_risk_snapshot(
+                    item,
+                    self.request.user,
+                    rationale=getattr(serializer, "_rationale", ""),
+                    accepted_until=accepted_until,
+                )
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        serializer.instance = item
+
+    @decorators.action(detail=True, methods=["get"])
+    def historico(self, request, pk=None):
+        history = GovernanceRiskAssessment.objects.filter(risk=self.get_object()).select_related(
+            "policy", "assessed_by"
+        )
+        return response.Response(GovernanceRiskAssessmentSerializer(history, many=True).data)
+
+    @decorators.action(detail=True, methods=["get"])
+    def postura(self, request, pk=None):
+        return response.Response(risk_control_posture(self.get_object()))
+
+    @decorators.action(detail=True, methods=["post"])
+    def reavaliar(self, request, pk=None):
+        risk = self.get_object()
+        input_serializer = GovernanceRiskAssessmentInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        values = input_serializer.validated_data
+        try:
+            assessment = assess_risk(risk, request.user, **values)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(GovernanceRiskAssessmentSerializer(assessment).data, status=status.HTTP_201_CREATED)
 
 
 class PerformanceIndicatorViewSet(ScopedModelViewSet):

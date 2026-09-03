@@ -86,6 +86,7 @@ from governance.models import (
     PublicationResource,
     PublicationState,
     RenewalState,
+    RiskPolicy,
     RiskStatus,
     Service,
     Supplier,
@@ -153,6 +154,13 @@ FINAL_FINDING_STATUSES = (
     FindingStatus.INTERNALLY_COMPLETED,
     FindingStatus.CLOSED,
 )
+
+
+def _risk_policy_thresholds() -> tuple[int, int, int]:
+    policy = RiskPolicy.current()
+    if policy is None:
+        return 6, 12, 20
+    return policy.medium_threshold, policy.high_threshold, policy.critical_threshold
 
 
 class _DashboardAccess:
@@ -618,7 +626,10 @@ def _personal_task_candidates(
             )
         )
     for item in records.get("risks", []):
-        if item.owner_id != user.pk or (item.residual_score < 12 and not item.review_overdue):
+        _, high_threshold, _ = _risk_policy_thresholds()
+        if item.owner_id != user.pk or (
+            item.residual_score < high_threshold and not item.review_overdue
+        ):
             continue
         candidates.append(
             _priority_item(
@@ -1387,6 +1398,7 @@ def collect_open_responsibilities(
             .select_related("unit")
         )
     if enabled("riscos"):
+        _, high_threshold, _ = _risk_policy_thresholds()
         records["risks"] = list(
             _scoped(GovernanceRisk.objects.exclude(status=RiskStatus.CLOSED), selected_unit, unit_ids)
             .filter(owner=user)
@@ -1396,7 +1408,7 @@ def collect_open_responsibilities(
                     output_field=IntegerField(),
                 )
             )
-            .filter(Q(_dashboard_score__gte=12) | Q(next_review__lt=today))
+            .filter(Q(_dashboard_score__gte=high_threshold) | Q(next_review__lt=today))
             .select_related("unit")
         )
     if enabled("indicadores"):
@@ -1686,6 +1698,7 @@ def collect_open_responsibilities(
 def build_management_dashboard(user, raw_unit: str = "") -> dict:
     today = timezone.localdate()
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
+    medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds()
     access = _DashboardAccess(user)
     unit_ids = access.unit_ids()
     units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids)
@@ -1725,7 +1738,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             output_field=IntegerField(),
         )
     )
-    risk_priority_filter = Q(_dashboard_score__gte=12) | Q(next_review__lt=today)
+    risk_priority_filter = Q(_dashboard_score__gte=high_threshold) | Q(next_review__lt=today)
     risks = _bounded_records(
         risk_queryset.select_related("unit", "owner", "category"),
         risk_priority_filter,
@@ -1741,7 +1754,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     )
     open_risk_count = sum(risk_cells.values())
     high_risk_count = sum(
-        count for (probability, impact), count in risk_cells.items() if probability * impact >= 12
+        count
+        for (probability, impact), count in risk_cells.items()
+        if probability * impact >= high_threshold
     )
 
     indicator_queryset = _with_indicator_result(
@@ -2020,7 +2035,13 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         for probability in range(1, 6):
             score = probability * impact
             tone = (
-                "danger" if score >= 20 else "warning" if score >= 12 else "info" if score >= 6 else "success"
+                "danger"
+                if score >= critical_threshold
+                else "warning"
+                if score >= high_threshold
+                else "info"
+                if score >= medium_threshold
+                else "success"
             )
             cells.append(
                 {
@@ -2285,7 +2306,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 )
             )
     for item in risks:
-        if item.residual_score < 12 and not item.review_overdue:
+        if item.residual_score < high_threshold and not item.review_overdue:
             continue
         priorities.append(
             _priority_item(

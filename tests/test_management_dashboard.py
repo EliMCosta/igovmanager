@@ -175,7 +175,8 @@ def test_management_dashboard_keeps_empty_scope_query_budget(client, unit, user_
         response = client.get(reverse("management:dashboard"))
 
     assert response.status_code == 200
-    assert len(queries) <= 50
+    # 50 + risk-policy threshold lookups (RiskPolicy.current()).
+    assert len(queries) <= 52
 
 
 @pytest.mark.django_db

@@ -55,6 +55,7 @@ from governance.api import (
     PublicationViewSet,
     ReferenceValueViewSet,
     ResponsibleViewSet,
+    RiskPolicyViewSet,
     RoleAssignmentViewSet,
     ServiceViewSet,
     SupplierEvaluationViewSet,
@@ -89,6 +90,7 @@ router.register(
 )
 router.register("governanca/documentos-direcionadores", GuidingDocumentViewSet)
 router.register("governanca/riscos", GovernanceRiskViewSet)
+router.register("governanca/politicas-risco", RiskPolicyViewSet, basename="risk-policy")
 router.register("governanca/indicadores", PerformanceIndicatorViewSet)
 router.register("governanca/medicoes", IndicatorMeasurementViewSet)
 router.register("governanca/mudancas", ChangeAssessmentViewSet)

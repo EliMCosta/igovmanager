@@ -27,8 +27,8 @@ from governance.models import GovernanceBody, ServiceType
 from integrations.models import ExternalEntityType, ExternalMapping, GLPIConnection, GLPIVersion
 
 CURRENT_SCHEMA_TARGET = [
-    ("core", "0011_work_capabilities"),
-    ("governance", "0023_unified_indicator_portfolio"),
+    ("core", "0013_alter_capability_code"),
+    ("governance", "0024_risk_governance"),
     ("compliance", "0010_program_campaign_closure"),
     ("integrations", "0004_unique_external_local_owner"),
     ("work", "0001_initial"),

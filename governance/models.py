@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -4172,7 +4172,133 @@ class RiskStatus(models.TextChoices):
     CLOSED = "CLOSED", "Encerrado"
 
 
-def risk_level(score: int) -> str:
+class RiskPolicyState(models.TextChoices):
+    DRAFT = "DRAFT", "Rascunho"
+    APPROVED = "APPROVED", "Aprovada"
+    SUPERSEDED = "SUPERSEDED", "Substituída"
+
+
+def default_risk_policy_review_date() -> date:
+    return timezone.localdate() + timedelta(days=365)
+
+
+class RiskPolicy(TimeStampedUUIDModel):
+    """The institution-wide risk scale and decision boundaries."""
+
+    version = models.PositiveIntegerField(unique=True)
+    state = models.CharField(max_length=12, choices=RiskPolicyState.choices, default=RiskPolicyState.DRAFT)
+    medium_threshold = models.PositiveSmallIntegerField(
+        default=6, validators=[MinValueValidator(2), MaxValueValidator(25)]
+    )
+    high_threshold = models.PositiveSmallIntegerField(
+        default=12, validators=[MinValueValidator(3), MaxValueValidator(25)]
+    )
+    critical_threshold = models.PositiveSmallIntegerField(
+        default=20, validators=[MinValueValidator(4), MaxValueValidator(25)]
+    )
+    appetite_limit = models.PositiveSmallIntegerField(
+        default=6, validators=[MinValueValidator(1), MaxValueValidator(25)]
+    )
+    tolerance_limit = models.PositiveSmallIntegerField(
+        default=12, validators=[MinValueValidator(1), MaxValueValidator(25)]
+    )
+    escalation_threshold = models.PositiveSmallIntegerField(
+        default=12, validators=[MinValueValidator(1), MaxValueValidator(25)]
+    )
+    effective_from = models.DateField(default=timezone.localdate)
+    next_review = models.DateField(default=default_risk_policy_review_date)
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_risk_policies",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="approved_risk_policies",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-version"]
+
+    def clean(self) -> None:
+        if not self.version:
+            raise ValidationError({"version": "Informe a versão da política."})
+        if not self.medium_threshold < self.high_threshold < self.critical_threshold:
+            raise ValidationError(
+                "Os limiares devem seguir a ordem médio < alto < crítico."
+            )
+        if self.appetite_limit > self.tolerance_limit:
+            raise ValidationError({"tolerance_limit": "A tolerância não pode ser menor que o apetite."})
+        if self.escalation_threshold < self.tolerance_limit:
+            raise ValidationError(
+                {"escalation_threshold": "A escalada não pode ocorrer abaixo da tolerância."
+                }
+            )
+        if self.next_review < self.effective_from:
+            raise ValidationError({"next_review": "A revisão deve ocorrer após a vigência."})
+        if self.state == RiskPolicyState.APPROVED and not self.approved_by_id and self.version != 1:
+            raise ValidationError({"approved_by": "Uma política aprovada deve registrar o aprovador."})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).first()
+            if previous and previous.state in {
+                RiskPolicyState.APPROVED,
+                RiskPolicyState.SUPERSEDED,
+            }:
+                tracked_fields = (
+                    "version",
+                    "state",
+                    "medium_threshold",
+                    "high_threshold",
+                    "critical_threshold",
+                    "appetite_limit",
+                    "tolerance_limit",
+                    "escalation_threshold",
+                    "effective_from",
+                    "next_review",
+                    "notes",
+                    "created_by_id",
+                    "approved_by_id",
+                    "approved_at",
+                )
+                if any(getattr(previous, field) != getattr(self, field) for field in tracked_fields):
+                    raise ValidationError("Políticas aprovadas ou substituídas são imutáveis.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def current(cls):
+        return (
+            cls.objects.filter(
+                state=RiskPolicyState.APPROVED,
+                effective_from__lte=timezone.localdate(),
+            )
+            .order_by("-effective_from", "-version")
+            .first()
+        )
+
+    def level_for_score(self, score: int) -> str:
+        if score >= self.critical_threshold:
+            return "Crítico"
+        if score >= self.high_threshold:
+            return "Alto"
+        if score >= self.medium_threshold:
+            return "Médio"
+        return "Baixo"
+
+
+def risk_level(score: int, policy: RiskPolicy | None = None) -> str:
+    policy = policy or RiskPolicy.current()
+    if policy:
+        return policy.level_for_score(score)
     if score >= 20:
         return "Crítico"
     if score >= 12:
@@ -4210,6 +4336,12 @@ class GovernanceRisk(TimeStampedUUIDModel):
     services = models.ManyToManyField(Service, blank=True, related_name="risks")
     processes = models.ManyToManyField(ITProcess, blank=True, related_name="risks")
     contracts = models.ManyToManyField(Contract, blank=True, related_name="risks")
+    program_controls = models.ManyToManyField(
+        "compliance.ProgramControl",
+        through="GovernanceRiskControl",
+        blank=True,
+        related_name="governance_risks",
+    )
 
     class Meta:
         ordering = ["status", "-impact", "-probability", "code"]
@@ -4247,6 +4379,99 @@ class GovernanceRisk(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
+
+
+class GovernanceRiskControl(TimeStampedUUIDModel):
+    risk = models.ForeignKey(GovernanceRisk, on_delete=models.CASCADE, related_name="control_links")
+    program_control = models.ForeignKey(
+        "compliance.ProgramControl", on_delete=models.PROTECT, related_name="risk_links"
+    )
+    linked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="linked_risk_controls"
+    )
+
+    class Meta:
+        ordering = ["risk", "program_control"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["risk", "program_control"], name="uniq_governance_risk_program_control"
+            )
+        ]
+
+    def clean(self) -> None:
+        if self.risk_id and self.program_control_id:
+            program_unit_id = self.program_control.baseline.program.unit_id
+            if program_unit_id != self.risk.unit_id:
+                raise ValidationError(
+                    {"program_control": "O controle deve pertencer à unidade do risco."}
+                )
+            if self.program_control.baseline.state != "ACTIVE":
+                raise ValidationError(
+                    {"program_control": "O controle deve pertencer a um baseline ativo."}
+                )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class RiskAssessmentDecision(models.TextChoices):
+    MIGRATION = "MIGRATION", "Migração"
+    INITIAL = "INITIAL", "Avaliação inicial"
+    REASSESSMENT = "REASSESSMENT", "Reavaliação"
+    TREATMENT = "TREATMENT", "Tratamento"
+    ACCEPTANCE = "ACCEPTANCE", "Aceitação"
+    CLOSURE = "CLOSURE", "Encerramento"
+
+
+class GovernanceRiskAssessment(TimeStampedUUIDModel):
+    """Immutable record of a management risk assessment or treatment decision."""
+
+    risk = models.ForeignKey(GovernanceRisk, on_delete=models.PROTECT, related_name="assessments")
+    policy = models.ForeignKey(RiskPolicy, on_delete=models.PROTECT, related_name="risk_assessments")
+    decision = models.CharField(max_length=16, choices=RiskAssessmentDecision.choices)
+    assessed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="risk_assessments"
+    )
+    inherent_probability = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    inherent_impact = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    residual_probability = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    residual_impact = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    response = models.CharField(max_length=12, choices=RiskResponse.choices)
+    treatment_plan = models.TextField()
+    due_date = models.DateField(null=True, blank=True)
+    next_review = models.DateField()
+    status = models.CharField(max_length=12, choices=RiskStatus.choices)
+    rationale = models.TextField(blank=True)
+    accepted_until = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def clean(self) -> None:
+        if self.policy_id and self.policy.state != RiskPolicyState.APPROVED:
+            raise ValidationError({"policy": "A avaliação deve usar uma política aprovada."})
+        if self.response == RiskResponse.ACCEPT and not self.accepted_until:
+            raise ValidationError({"accepted_until": "A aceitação deve possuir prazo de validade."})
+        if self.decision == RiskAssessmentDecision.ACCEPTANCE and not self.rationale.strip():
+            raise ValidationError({"rationale": "Justifique a aceitação do risco."})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise ValidationError("O histórico de riscos é imutável.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        raise ValidationError("O histórico de riscos não pode ser excluído.")
 
 
 class IndicatorDirection(models.TextChoices):

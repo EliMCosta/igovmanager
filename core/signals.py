@@ -112,6 +112,8 @@ def audit_login_failure(sender, credentials, request, **kwargs) -> None:
 
 
 def should_audit(instance) -> bool:
+    if type(instance).__module__ == "__fake__":  # historical models inside migrations
+        return False
     if isinstance(
         instance,
         (

@@ -1422,6 +1422,14 @@ class ReportViewSet(
         report = self.get_object()
         if report.status != "READY" or not report.file:
             raise ValidationError("O relatório ainda não está disponível.")
+        AuditEvent.append(
+            action="DOWNLOAD",
+            object_type="compliance.compliancereport",
+            object_id=str(report.pk),
+            actor=request.user,
+            source="API",
+            metadata={"filename": report.filename, "sha256": report.sha256},
+        )
         content_type = "application/pdf" if report.format == "PDF" else "text/csv; charset=utf-8"
         response = FileResponse(report.file.open("rb"), content_type=content_type)
         response["Content-Disposition"] = content_disposition_header(True, report.filename)

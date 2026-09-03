@@ -6,6 +6,7 @@ from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from compliance.models import ProgramControl
 from core.models import (
     AUDITOR_INCOMPATIBLE_CAPABILITIES,
     AccessRole,
@@ -27,6 +28,7 @@ from governance.models import (
     GovernanceBody,
     GovernanceDecision,
     GovernanceRisk,
+    GovernanceRiskAssessment,
     GuidingDocument,
     GuidingDocumentKind,
     GuidingDocumentRevision,
@@ -73,6 +75,10 @@ from governance.models import (
     Publication,
     PublishedSnapshot,
     ReferenceValue,
+    RiskAssessmentDecision,
+    RiskPolicy,
+    RiskResponse,
+    RiskStatus,
     Service,
     Supplier,
     SupplierEvaluation,
@@ -1227,16 +1233,171 @@ class InstitutionalObjectiveVersionSerializer(
         validators = []
 
 
+class RiskPolicySerializer(ValidatedModelSerializer):
+    state_label = serializers.CharField(source="get_state_display", read_only=True)
+
+    class Meta:
+        model = RiskPolicy
+        fields = [
+            "id",
+            "version",
+            "state",
+            "state_label",
+            "medium_threshold",
+            "high_threshold",
+            "critical_threshold",
+            "appetite_limit",
+            "tolerance_limit",
+            "escalation_threshold",
+            "effective_from",
+            "next_review",
+            "notes",
+            "created_by",
+            "approved_by",
+            "approved_at",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "state",
+            "state_label",
+            "created_by",
+            "approved_by",
+            "approved_at",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class GovernanceRiskAssessmentSerializer(serializers.ModelSerializer):
+    decision_label = serializers.CharField(source="get_decision_display", read_only=True)
+    response_label = serializers.CharField(source="get_response_display", read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+
+    class Meta:
+        model = GovernanceRiskAssessment
+        fields = [
+            "id",
+            "risk",
+            "policy",
+            "decision",
+            "decision_label",
+            "assessed_by",
+            "inherent_probability",
+            "inherent_impact",
+            "residual_probability",
+            "residual_impact",
+            "response",
+            "response_label",
+            "treatment_plan",
+            "due_date",
+            "next_review",
+            "status",
+            "status_label",
+            "rationale",
+            "accepted_until",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class GovernanceRiskAssessmentInputSerializer(serializers.Serializer):
+    decision = serializers.ChoiceField(choices=RiskAssessmentDecision.choices)
+    rationale = serializers.CharField(required=False, allow_blank=True)
+    accepted_until = serializers.DateField(required=False, allow_null=True)
+    inherent_probability = serializers.IntegerField(min_value=1, max_value=5, required=False)
+    inherent_impact = serializers.IntegerField(min_value=1, max_value=5, required=False)
+    residual_probability = serializers.IntegerField(min_value=1, max_value=5, required=False)
+    residual_impact = serializers.IntegerField(min_value=1, max_value=5, required=False)
+    response = serializers.ChoiceField(choices=RiskResponse.choices, required=False)
+    treatment_plan = serializers.CharField(required=False)
+    due_date = serializers.DateField(required=False, allow_null=True)
+    next_review = serializers.DateField(required=False)
+    status = serializers.ChoiceField(choices=RiskStatus.choices, required=False)
+
+
 class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedModelSerializer):
     inherent_score = serializers.IntegerField(read_only=True)
     residual_score = serializers.IntegerField(read_only=True)
     inherent_level = serializers.CharField(read_only=True)
     residual_level = serializers.CharField(read_only=True)
     review_overdue = serializers.BooleanField(read_only=True)
+    program_controls = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    program_control_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=ProgramControl.objects.all(),
+        required=False,
+        write_only=True,
+    )
+    accepted_until = serializers.DateField(required=False, allow_null=True, write_only=True)
+    rationale = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    policy_version = serializers.SerializerMethodField()
+    latest_assessment = serializers.SerializerMethodField()
+    posture = serializers.SerializerMethodField()
+
+    def validate(self, attrs):
+        controls = attrs.pop("program_control_ids", serializers.empty)
+        accepted_until = attrs.pop("accepted_until", serializers.empty)
+        rationale = attrs.pop("rationale", serializers.empty)
+        if controls is not serializers.empty:
+            self._program_controls = controls
+        if accepted_until is not serializers.empty:
+            self._accepted_until = accepted_until
+        if rationale is not serializers.empty:
+            self._rationale = rationale
+        return super().validate(attrs)
+
+    def get_policy_version(self, obj):
+        policy = RiskPolicy.current()
+        return policy.version if policy else None
+
+    def get_latest_assessment(self, obj):
+        item = obj.assessments.select_related("policy", "assessed_by").first()
+        return GovernanceRiskAssessmentSerializer(item).data if item else None
+
+    def get_posture(self, obj):
+        from governance.services.risks import risk_control_posture
+
+        return risk_control_posture(obj)
 
     class Meta:
         model = GovernanceRisk
-        fields = "__all__"
+        fields = [
+            "id",
+            "created_at",
+            "updated_at",
+            "code",
+            "title",
+            "description",
+            "category",
+            "unit",
+            "owner",
+            "probability",
+            "impact",
+            "inherent_score",
+            "inherent_level",
+            "residual_probability",
+            "residual_impact",
+            "residual_score",
+            "residual_level",
+            "response",
+            "treatment_plan",
+            "due_date",
+            "next_review",
+            "review_overdue",
+            "status",
+            "services",
+            "processes",
+            "contracts",
+            "program_controls",
+            "program_control_ids",
+            "accepted_until",
+            "rationale",
+            "policy_version",
+            "latest_assessment",
+            "posture",
+        ]
         read_only_fields = [
             "id",
             "created_at",
@@ -1246,6 +1407,10 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "inherent_level",
             "residual_level",
             "review_overdue",
+            "program_controls",
+            "policy_version",
+            "latest_assessment",
+            "posture",
         ]
 
 

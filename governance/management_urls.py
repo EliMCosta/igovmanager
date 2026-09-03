@@ -447,6 +447,22 @@ urlpatterns = [
     path("governanca/riscos/novo/", views.risk_edit, name="risk-create"),
     path("governanca/riscos/<uuid:pk>/", views.risk_detail, name="risk-detail"),
     path("governanca/riscos/<uuid:pk>/editar/", views.risk_edit, name="risk-edit"),
+    path("governanca/riscos/politicas/", views.risk_policy_list, name="risk-policy-list"),
+    path(
+        "governanca/riscos/politicas/nova/",
+        views.risk_policy_edit,
+        name="risk-policy-create",
+    ),
+    path(
+        "governanca/riscos/politicas/<uuid:pk>/editar/",
+        views.risk_policy_edit,
+        name="risk-policy-edit",
+    ),
+    path(
+        "governanca/riscos/politicas/<uuid:pk>/aprovar/",
+        views.risk_policy_approve,
+        name="risk-policy-approve",
+    ),
     path("governanca/indicadores/", views.indicator_list, name="indicator-list"),
     path("governanca/indicadores/novo/", views.indicator_edit, name="indicator-create"),
     path("governanca/indicadores/<uuid:pk>/", views.indicator_detail, name="indicator-detail"),
