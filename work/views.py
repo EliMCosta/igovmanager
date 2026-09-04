@@ -112,7 +112,9 @@ def _task_for_user(user, pk) -> Task:
 
 @login_required
 def project_list(request: HttpRequest) -> HttpResponse:
-    queryset = project_queryset_for_user(request.user).prefetch_related("tasks", "memberships")
+    queryset = project_queryset_for_user(request.user).select_related(
+        "institutional_objective"
+    ).prefetch_related("tasks", "memberships")
     management_unit = getattr(request, "management_unit_scope", None)
     if management_unit is not None:
         queryset = queryset.filter(unit=management_unit)
@@ -180,7 +182,7 @@ def project_create(request: HttpRequest) -> HttpResponse:
 @login_required
 def project_detail(request: HttpRequest, pk) -> HttpResponse:
     project = get_object_or_404(
-        Project.objects.select_related("unit", "manager").prefetch_related(
+        Project.objects.select_related("unit", "manager", "institutional_objective").prefetch_related(
             "memberships__user",
             "memberships__unit",
             "tasks__assignee",

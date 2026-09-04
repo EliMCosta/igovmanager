@@ -43,8 +43,10 @@ from governance.models import (
     ICTStrategicObjective,
     ICTStrategicObjectiveVersion,
     IndicatorMeasurement,
+    InstitutionalIndicatorTarget,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
+    InstitutionalTheme,
     InstitutionalPage,
     ITProcess,
     PerformanceIndicator,
@@ -446,6 +448,15 @@ FIELD_DESCRIPTIONS = {
     "signed_at": "Informe a data em que o instrumento contratual foi assinado.",
     "slug": "Informe o trecho curto e único que fará parte do endereço da página.",
     "sort_order": "Informe a ordem de exibição; números menores aparecem primeiro.",
+    "mission": "Registre a missão declarada no plano institucional.",
+    "vision": "Registre a visão de futuro declarada no plano institucional.",
+    "values": "Registre os valores institucionais, um por linha.",
+    "theme": (
+        "Selecione o tema ou eixo estratégico do plano institucional que agrupa este OEI."
+    ),
+    "institutional_objective": (
+        "Selecione o OEI do plano institucional ao qual o registro se vincula."
+    ),
     "source": "Selecione o item que será a origem desta relação de topologia.",
     "source_kind": "Escolha uma única fonte oficial: arquivo PDF ou endereço eletrônico.",
     "source_reference": "Informe a fonte usada para comprovar ou calcular a medição.",
@@ -1049,6 +1060,9 @@ class GuidingDocumentRevisionForm(StyledModelForm):
         fields = [
             "title",
             "summary",
+            "mission",
+            "vision",
+            "values",
             "issuer",
             "reference",
             "jurisdiction",
@@ -1065,6 +1079,9 @@ class GuidingDocumentRevisionForm(StyledModelForm):
         ]
         widgets = {
             "summary": forms.Textarea(attrs={"rows": 5}),
+            "mission": forms.Textarea(attrs={"rows": 3}),
+            "vision": forms.Textarea(attrs={"rows": 3}),
+            "values": forms.Textarea(attrs={"rows": 4}),
             "published_on": forms.DateInput(attrs={"type": "date"}),
             "effective_from": forms.DateInput(attrs={"type": "date"}),
             "effective_to": forms.DateInput(attrs={"type": "date"}),
@@ -1082,6 +1099,9 @@ class GuidingDocumentRevisionForm(StyledModelForm):
             self.fields.pop("controls")
             self.control_picker = None
             return
+        self.fields.pop("mission")
+        self.fields.pop("vision")
+        self.fields.pop("values")
         from compliance.models import SCFControl
 
         release_id = (
@@ -1199,6 +1219,7 @@ class InstitutionalObjectiveVersionForm(StyledModelForm):
             "title",
             "description",
             "expected_outcome",
+            "theme",
             "visibility",
             "sort_order",
         ]
@@ -1206,6 +1227,7 @@ class InstitutionalObjectiveVersionForm(StyledModelForm):
             "title": "Título",
             "description": "Descrição",
             "expected_outcome": "Resultado esperado",
+            "theme": "Tema ou eixo estratégico",
             "visibility": "Visibilidade",
             "sort_order": "Ordem de exibição",
         }
@@ -1232,6 +1254,43 @@ class InstitutionalObjectiveVersionForm(StyledModelForm):
             )
         data["new_code"] = code
         return data
+
+
+class InstitutionalThemeForm(StyledModelForm):
+    class Meta:
+        model = InstitutionalTheme
+        fields = ["code", "title", "description", "visibility", "sort_order"]
+        labels = {
+            "code": "Código",
+            "title": "Título",
+            "description": "Descrição",
+            "visibility": "Visibilidade",
+            "sort_order": "Ordem de exibição",
+        }
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+class InstitutionalIndicatorTargetForm(StyledModelForm):
+    class Meta:
+        model = InstitutionalIndicatorTarget
+        fields = ["indicator", "fiscal_year", "target_value"]
+        labels = {
+            "indicator": "Indicador (resultado-chave)",
+            "fiscal_year": "Exercício",
+            "target_value": "Meta",
+        }
+
+    def __init__(self, *args, objective_version=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if objective_version is not None:
+            self.fields["indicator"].queryset = (
+                PerformanceIndicator.objects.filter(
+                    institutional_objective_id=objective_version.objective_id,
+                    active=True,
+                ).order_by("code")
+            )
 
 
 class PlanningGuidingDocumentForm(StyledModelForm):
@@ -1436,6 +1495,7 @@ class PerformanceIndicatorForm(StyledModelForm):
             "process",
             "contract",
             "objective",
+            "institutional_objective",
             "calculation_method",
             "unit_of_measure",
             "direction",

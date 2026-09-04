@@ -63,8 +63,10 @@ from governance.models import (
     ImportBatch,
     ImportStatus,
     IndicatorMeasurement,
+    InstitutionalIndicatorTarget,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
+    InstitutionalTheme,
     InstitutionalPage,
     ITProcess,
     MeasurementState,
@@ -137,8 +139,10 @@ from governance.serializers import (
     ICTStrategicObjectiveVersionSerializer,
     ImportBatchSerializer,
     IndicatorMeasurementSerializer,
+    InstitutionalIndicatorTargetSerializer,
     InstitutionalObjectiveSerializer,
     InstitutionalObjectiveVersionSerializer,
+    InstitutionalThemeSerializer,
     ITProcessSerializer,
     OrganizationUnitSerializer,
     PerformanceIndicatorSerializer,
@@ -184,7 +188,7 @@ from governance.serializers import (
 from governance.services.contracts import scoped_suppliers
 from governance.services.guiding_documents import (
     approve_revision,
-    clone_institutional_objectives,
+    clone_institutional_content,
     inspect_guiding_document_pdf,
     reassign_revision,
     return_revision,
@@ -1900,7 +1904,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                 document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
                 and document.current_revision_id
             ):
-                clone_institutional_objectives(document.current_revision, revision)
+                clone_institutional_content(document.current_revision, revision)
         return response.Response(
             self.get_serializer(revision).data,
             status=status.HTTP_201_CREATED,
@@ -2086,6 +2090,20 @@ class InstitutionalObjectiveViewSet(viewsets.ReadOnlyModelViewSet):
         return self.queryset.filter(document__in=documents)
 
 
+def _ensure_institutional_revision(user, revision) -> None:
+    if not has_role(
+        user,
+        CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+        unit_id=str(revision.document.unit_id or ""),
+    ):
+        raise PermissionDenied("O plano institucional está fora do seu escopo.")
+    if revision.state not in {
+        GuidingDocumentRevisionState.DRAFT,
+        GuidingDocumentRevisionState.RETURNED,
+    }:
+        raise serializers.ValidationError("O conteúdo desta revisão é imutável.")
+
+
 class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
     queryset = InstitutionalObjectiveVersion.objects.select_related(
         "objective__document", "document_revision__document"
@@ -2101,17 +2119,7 @@ class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
         return self.queryset.filter(document_revision__document__in=documents)
 
     def _ensure_revision(self, revision):
-        if not has_role(
-            self.request.user,
-            CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
-            unit_id=str(revision.document.unit_id or ""),
-        ):
-            raise PermissionDenied("O plano institucional está fora do seu escopo.")
-        if revision.state not in {
-            GuidingDocumentRevisionState.DRAFT,
-            GuidingDocumentRevisionState.RETURNED,
-        }:
-            raise serializers.ValidationError("Os OEIs desta revisão são imutáveis.")
+        _ensure_institutional_revision(self.request.user, revision)
 
     def perform_create(self, serializer):
         self._ensure_revision(serializer.validated_data["document_revision"])
@@ -2129,6 +2137,87 @@ class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         self._ensure_revision(instance.document_revision)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+
+class InstitutionalThemeViewSet(viewsets.ModelViewSet):
+    queryset = InstitutionalTheme.objects.select_related("document_revision__document")
+    serializer_class = InstitutionalThemeSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        documents = _scoped_guiding_document_queryset(
+            GuidingDocument.objects.filter(kind=GuidingDocumentKind.INSTITUTIONAL_PLAN),
+            self.request.user,
+        )
+        return self.queryset.filter(document_revision__document__in=documents)
+
+    def perform_create(self, serializer):
+        _ensure_institutional_revision(
+            self.request.user, serializer.validated_data["document_revision"]
+        )
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        _ensure_institutional_revision(self.request.user, serializer.instance.document_revision)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        _ensure_institutional_revision(self.request.user, instance.document_revision)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+
+class InstitutionalIndicatorTargetViewSet(viewsets.ModelViewSet):
+    queryset = InstitutionalIndicatorTarget.objects.select_related(
+        "institutional_objective_version__document_revision__document", "indicator"
+    )
+    serializer_class = InstitutionalIndicatorTargetSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        documents = _scoped_guiding_document_queryset(
+            GuidingDocument.objects.filter(kind=GuidingDocumentKind.INSTITUTIONAL_PLAN),
+            self.request.user,
+        )
+        return self.queryset.filter(
+            institutional_objective_version__document_revision__document__in=documents
+        )
+
+    def _ensure_version(self, version):
+        _ensure_institutional_revision(
+            self.request.user, version.document_revision
+        )
+
+    def perform_create(self, serializer):
+        self._ensure_version(
+            serializer.validated_data["institutional_objective_version"]
+        )
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        self._ensure_version(serializer.instance.institutional_objective_version)
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_destroy(self, instance):
+        self._ensure_version(instance.institutional_objective_version)
         try:
             instance.delete()
         except DjangoValidationError as exc:

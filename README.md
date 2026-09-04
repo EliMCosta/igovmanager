@@ -11,8 +11,8 @@ O projeto é distribuído sob a licença [AGPL-3.0](LICENSE).
 - catálogo hierárquico de processos de TI e catálogo de serviços;
 - relações canônicas entre processos, serviços, componentes e contratos na topologia;
 - RBAC global ou por unidade organizacional;
-- documentos direcionadores versionados, incluindo planos institucionais e seus OEIs;
-- planejamento PETI/PDTI com cascata OEI → OETIC → meta → ação → necessidade;
+- documentos direcionadores versionados, incluindo planos institucionais (PEI) com missão, visão, valores, temas/eixos, OEIs e metas anuais de indicadores;
+- planejamento PETI/PDTI com cascata OEI → OETIC → meta → ação → necessidade e visão OKR (tema → objetivo → resultados-chave);
 - OETICs, decisões, riscos, indicadores e medições;
 - avaliação de mudanças com snapshot de impacto e conflitos de janela;
 - planos e exercícios de continuidade baseados em RTO/RPO;

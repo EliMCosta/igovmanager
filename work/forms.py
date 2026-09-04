@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.db.models import F, Q
 
 from core.models import AccessRole, Capability, OrganizationUnit
+from governance.models import InstitutionalObjective
 
 from .models import Project, ProjectMember, Task, TaskPoolPolicy
 
@@ -35,6 +37,7 @@ class ProjectForm(StyledModelForm):
             "unit",
             "manager",
             "priority",
+            "institutional_objective",
             "planned_start",
             "planned_end",
         ]
@@ -45,6 +48,7 @@ class ProjectForm(StyledModelForm):
             "unit": "Unidade líder",
             "manager": "Gestor",
             "priority": "Prioridade",
+            "institutional_objective": "OEI preponderante (PEI)",
             "planned_start": "Início planejado",
             "planned_end": "Fim planejado",
         }
@@ -60,6 +64,19 @@ class ProjectForm(StyledModelForm):
         self.fields["manager"].queryset = get_user_model().objects.filter(is_active=True).order_by(
             "first_name", "last_name", "username"
         )
+        approved_oeis = InstitutionalObjective.objects.filter(
+            document__current_revision__isnull=False,
+            versions__document_revision_id=F("document__current_revision_id"),
+        )
+        selected_id = getattr(self.instance, "institutional_objective_id", None)
+        if selected_id:
+            approved_oeis = InstitutionalObjective.objects.filter(
+                Q(pk__in=approved_oeis.values("pk")) | Q(pk=selected_id)
+            )
+        self.fields["institutional_objective"].queryset = approved_oeis.distinct().order_by(
+            "code"
+        )
+        self.fields["institutional_objective"].required = False
         if self.instance and self.instance.pk:
             self.fields["code"].disabled = True
             self.fields["unit"].disabled = True

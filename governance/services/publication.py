@@ -225,6 +225,11 @@ def resource_payload(
             raise ValidationError(
                 "Somente uma revisão aprovada de documento direcionador publicável pode ser preparada."
             )
+        public_theme_codes = {
+            theme.pk: theme.code
+            for theme in revision.institutional_themes.all()
+            if theme.visibility == PlanningVisibility.PUBLIC
+        }
         return (
             PublicationResource.GUIDING_DOCUMENT,
             resource.slug,
@@ -246,6 +251,26 @@ def resource_payload(
                 "source_sha256": revision.source_sha256,
                 "has_file": bool(revision.file),
                 "controls": list(revision.controls.order_by("code").values_list("code", flat=True)),
+                "mission": revision.mission,
+                "vision": revision.vision,
+                "values": revision.values,
+                "institutional_themes": [
+                    (
+                        {
+                            "code": theme.code,
+                            "title": theme.title,
+                            "description": theme.description,
+                            "sort_order": theme.sort_order,
+                        }
+                        if theme.visibility == PlanningVisibility.PUBLIC
+                        else {
+                            "redacted": True,
+                            "marker": "Conteúdo não público omitido.",
+                            "sort_order": theme.sort_order,
+                        }
+                    )
+                    for theme in revision.institutional_themes.order_by("sort_order", "code")
+                ],
                 "institutional_objectives": [
                     (
                         {
@@ -253,6 +278,19 @@ def resource_payload(
                             "title": item.title,
                             "description": item.description,
                             "expected_outcome": item.expected_outcome,
+                            "theme": public_theme_codes.get(item.theme_id, ""),
+                            "key_results": [
+                                {
+                                    "indicator": target.indicator.code,
+                                    "indicator_name": target.indicator.name,
+                                    "fiscal_year": target.fiscal_year,
+                                    "target_value": _json_value(target.target_value),
+                                    "unit": target.indicator.unit_of_measure.label,
+                                }
+                                for target in item.indicator_targets.select_related(
+                                    "indicator__unit_of_measure"
+                                ).order_by("indicator__code", "fiscal_year")
+                            ],
                             "sort_order": item.sort_order,
                         }
                         if item.visibility == PlanningVisibility.PUBLIC
@@ -290,6 +328,8 @@ def resource_payload(
             scope = f"Processo: {resource.process.name}"
         elif resource.contract_id:
             scope = f"Contrato: {resource.contract.display_number}"
+        elif resource.institutional_objective_id:
+            scope = f"Objetivo institucional: {resource.institutional_objective.code}"
         else:
             scope = f"Objetivo: {resource.objective.code} — {resource.objective.title}"
         return (

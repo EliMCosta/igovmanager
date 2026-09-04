@@ -40,8 +40,10 @@ from governance.models import (
     ICTStrategicObjectiveVersion,
     ImportBatch,
     IndicatorMeasurement,
+    InstitutionalIndicatorTarget,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
+    InstitutionalTheme,
     ITProcess,
     PerformanceIndicator,
     PlanningAction,
@@ -1224,6 +1226,7 @@ class InstitutionalObjectiveVersionSerializer(
             "title",
             "description",
             "expected_outcome",
+            "theme",
             "sort_order",
             "visibility",
             "created_at",
@@ -1231,6 +1234,38 @@ class InstitutionalObjectiveVersionSerializer(
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
         validators = []
+
+
+class InstitutionalThemeSerializer(ValidatedModelSerializer):
+    class Meta:
+        model = InstitutionalTheme
+        fields = [
+            "id",
+            "document_revision",
+            "code",
+            "title",
+            "description",
+            "sort_order",
+            "visibility",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class InstitutionalIndicatorTargetSerializer(ValidatedModelSerializer):
+    class Meta:
+        model = InstitutionalIndicatorTarget
+        fields = [
+            "id",
+            "institutional_objective_version",
+            "indicator",
+            "fiscal_year",
+            "target_value",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
 
 
 class RiskPolicySerializer(ValidatedModelSerializer):

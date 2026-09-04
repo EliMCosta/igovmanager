@@ -23,8 +23,10 @@ from governance.api import (
     ICTStrategicObjectiveViewSet,
     ImportBatchViewSet,
     IndicatorMeasurementViewSet,
+    InstitutionalIndicatorTargetViewSet,
     InstitutionalObjectiveVersionViewSet,
     InstitutionalObjectiveViewSet,
+    InstitutionalThemeViewSet,
     InstrumentViewSet,
     ITProcessViewSet,
     OrganizationUnitViewSet,
@@ -87,6 +89,14 @@ router.register(
 router.register(
     "governanca/documentos-direcionadores/objetivos-institucionais-versoes",
     InstitutionalObjectiveVersionViewSet,
+)
+router.register(
+    "governanca/documentos-direcionadores/temas-institucionais",
+    InstitutionalThemeViewSet,
+)
+router.register(
+    "governanca/documentos-direcionadores/metas-institucionais",
+    InstitutionalIndicatorTargetViewSet,
 )
 router.register("governanca/documentos-direcionadores", GuidingDocumentViewSet)
 router.register("governanca/riscos", GovernanceRiskViewSet)

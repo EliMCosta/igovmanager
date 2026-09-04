@@ -12,7 +12,19 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import CharField, Count, F, Max, OuterRef, Prefetch, Q, Subquery, Sum, Value
+from django.db.models import (
+    CharField,
+    Count,
+    F,
+    Max,
+    OuterRef,
+    Prefetch,
+    ProtectedError,
+    Q,
+    Subquery,
+    Sum,
+    Value,
+)
 from django.forms import modelform_factory
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -80,7 +92,9 @@ from governance.forms import (
     ICTStrategicObjectiveVersionForm,
     ImportUploadForm,
     IndicatorMeasurementForm,
+    InstitutionalIndicatorTargetForm,
     InstitutionalObjectiveVersionForm,
+    InstitutionalThemeForm,
     InstitutionalPageForm,
     ITProcessForm,
     OrganizationUnitForm,
@@ -151,8 +165,10 @@ from governance.models import (
     IndicatorManagementLevel,
     IndicatorMeasurement,
     IndicatorNature,
+    InstitutionalIndicatorTarget,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
+    InstitutionalTheme,
     InstitutionalPage,
     ITProcess,
     Lifecycle,
@@ -221,7 +237,7 @@ from governance.services.dashboard import (
 )
 from governance.services.guiding_documents import (
     approve_revision,
-    clone_institutional_objectives,
+    clone_institutional_content,
     inspect_guiding_document_pdf,
     reassign_revision,
     return_revision,
@@ -1905,6 +1921,12 @@ def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
         form.fields["objective"].queryset = ICTStrategicObjective.objects.filter(
             pk__in=[item.pk for item in objective_catalog(request.user)]
         )
+    if "institutional_objective" in form.fields:
+        form.fields["institutional_objective"].queryset = (
+            InstitutionalObjective.objects.filter(
+                document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN
+            ).order_by("document__code", "code")
+        )
     if "decision_body" in form.fields:
         current_body_id = getattr(form.instance, "decision_body_id", None)
         form.fields["decision_body"].queryset = _scoped_governance_records(
@@ -2651,6 +2673,26 @@ def guiding_document_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
+def _latest_approved_measurements_by_year(indicator_ids: list) -> dict:
+    """Mapa (indicador, exercício) → última medição aprovada daquele exercício."""
+    if not indicator_ids:
+        return {}
+    latest: dict = {}
+    measurements = (
+        IndicatorMeasurement.objects.filter(
+            indicator_id__in=indicator_ids,
+            state=MeasurementState.APPROVED,
+        )
+        .select_related("indicator")
+        .order_by("period_end", "period_start")
+    )
+    for measurement in measurements:
+        anchor = measurement.period_end or measurement.period_start
+        if anchor:
+            latest[(measurement.indicator_id, anchor.year)] = measurement
+    return latest
+
+
 @login_required
 def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
     item = _guiding_document_for_user(request, pk)
@@ -2666,12 +2708,64 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
         ).prefetch_related(
             "controls",
             "institutional_objective_versions__objective",
+            "institutional_objective_versions__theme",
+            "institutional_objective_versions__indicator_targets__indicator__unit_of_measure",
+            "institutional_themes",
         )
     )
-    for revision in revisions:
-        revision.ui_institutional_objectives = list(
-            revision.institutional_objective_versions.all()
+    if item.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
+        objective_ids = {
+            version.objective_id
+            for revision in revisions
+            for version in revision.institutional_objective_versions.all()
+        }
+        projects_by_objective: dict = {}
+        if objective_ids:
+            from work.models import Project, ProjectStatus
+
+            for project in (
+                Project.objects.filter(institutional_objective_id__in=objective_ids)
+                .exclude(status=ProjectStatus.CANCELLED)
+                .order_by("planned_end")
+            ):
+                projects_by_objective.setdefault(
+                    project.institutional_objective_id, []
+                ).append(project)
+        approved_measurements = _latest_approved_measurements_by_year(
+            [
+                target.indicator_id
+                for revision in revisions
+                for version in revision.institutional_objective_versions.all()
+                for target in version.indicator_targets.all()
+            ]
         )
+    else:
+        projects_by_objective = {}
+        approved_measurements = {}
+    for revision in revisions:
+        versions = list(revision.institutional_objective_versions.all())
+        revision.ui_institutional_objectives = versions
+        revision.ui_institutional_themes = list(revision.institutional_themes.all())
+        theme_groups: list[tuple] = []
+        for theme in revision.ui_institutional_themes:
+            themed = [version for version in versions if version.theme_id == theme.pk]
+            if themed:
+                theme_groups.append((theme, themed))
+        unthemed = [version for version in versions if version.theme_id is None]
+        if unthemed:
+            theme_groups.append((None, unthemed))
+        revision.ui_theme_groups = theme_groups
+        for version in versions:
+            version.ui_krs = [
+                {
+                    "target": target,
+                    "measurement": approved_measurements.get(
+                        (target.indicator_id, target.fiscal_year)
+                    ),
+                }
+                for target in version.indicator_targets.all()
+            ]
+            version.ui_projects = projects_by_objective.get(version.objective_id, [])
         revision.workflow = _workflow_actions(
             request.user,
             state=revision.state,
@@ -2847,7 +2941,7 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
                     and document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
                     and document.current_revision_id
                 ):
-                    clone_institutional_objectives(document.current_revision, saved)
+                    clone_institutional_content(document.current_revision, saved)
                 if previous_file and saved.file.name != previous_file:
                     transaction.on_commit(lambda: previous_storage.delete(previous_file))
             messages.success(request, "Revisão do documento salva como rascunho.")
@@ -2981,6 +3075,9 @@ def institutional_objective_version_edit(
         else None
     )
     form = InstitutionalObjectiveVersionForm(request.POST or None, instance=item)
+    form.fields["theme"].queryset = revision.institutional_themes.order_by(
+        "sort_order", "code"
+    )
     if item is None:
         used_ids = revision.institutional_objective_versions.values_list(
             "objective_id", flat=True
@@ -3042,6 +3139,149 @@ def institutional_objective_version_delete(request: HttpRequest, pk) -> HttpResp
         messages.error(request, _error_message(exc))
     else:
         messages.success(request, "Objetivo Estratégico Institucional removido.")
+    return redirect("management:guiding-document-detail", pk=document.pk)
+
+
+@roles_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+def institutional_theme_edit(request: HttpRequest, revision_pk, pk=None) -> HttpResponse:
+    revision = get_object_or_404(
+        GuidingDocumentRevision.objects.select_related("document"),
+        pk=revision_pk,
+        document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+    )
+    document = _guiding_document_for_user(request, revision.document_id, manage=True)
+    if revision.state not in {
+        GuidingDocumentRevisionState.DRAFT,
+        GuidingDocumentRevisionState.RETURNED,
+    }:
+        raise PermissionDenied("Os temas desta revisão são imutáveis.")
+    item = (
+        get_object_or_404(InstitutionalTheme, pk=pk, document_revision=revision)
+        if pk
+        else None
+    )
+    form = InstitutionalThemeForm(request.POST or None, instance=item)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save(commit=False)
+        saved.document_revision = revision
+        try:
+            saved.save()
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Tema estratégico salvo.")
+            return redirect("management:guiding-document-detail", pk=document.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Tema ou eixo estratégico do PEI",
+            "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
+        },
+    )
+
+
+@roles_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@require_POST
+def institutional_theme_delete(request: HttpRequest, pk) -> HttpResponse:
+    item = get_object_or_404(
+        InstitutionalTheme.objects.select_related("document_revision__document"),
+        pk=pk,
+    )
+    document = _guiding_document_for_user(
+        request, item.document_revision.document_id, manage=True
+    )
+    try:
+        item.delete()
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    except ProtectedError:
+        messages.error(
+            request,
+            "O tema possui OEIs vinculados; desvincule-os antes de excluir.",
+        )
+    else:
+        messages.success(request, "Tema estratégico removido.")
+    return redirect("management:guiding-document-detail", pk=document.pk)
+
+
+@roles_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+def institutional_indicator_target_edit(
+    request: HttpRequest,
+    version_pk,
+    pk=None,
+) -> HttpResponse:
+    version = get_object_or_404(
+        InstitutionalObjectiveVersion.objects.select_related(
+            "document_revision__document", "objective"
+        ),
+        pk=version_pk,
+        document_revision__document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+    )
+    document = _guiding_document_for_user(
+        request, version.document_revision.document_id, manage=True
+    )
+    if version.document_revision.state not in {
+        GuidingDocumentRevisionState.DRAFT,
+        GuidingDocumentRevisionState.RETURNED,
+    }:
+        raise PermissionDenied("As metas desta revisão são imutáveis.")
+    item = (
+        get_object_or_404(
+            InstitutionalIndicatorTarget,
+            pk=pk,
+            institutional_objective_version=version,
+        )
+        if pk
+        else None
+    )
+    form = InstitutionalIndicatorTargetForm(
+        request.POST or None,
+        instance=item,
+        objective_version=version,
+    )
+    if request.method == "POST" and form.is_valid():
+        saved = form.save(commit=False)
+        saved.institutional_objective_version = version
+        try:
+            saved.save()
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Meta anual do indicador salva.")
+            return redirect("management:guiding-document-detail", pk=document.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"Meta anual (KR) do OEI {version.objective.code}",
+            "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
+        },
+    )
+
+
+@roles_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@require_POST
+def institutional_indicator_target_delete(request: HttpRequest, pk) -> HttpResponse:
+    item = get_object_or_404(
+        InstitutionalIndicatorTarget.objects.select_related(
+            "institutional_objective_version__document_revision__document"
+        ),
+        pk=pk,
+    )
+    document = _guiding_document_for_user(
+        request,
+        item.institutional_objective_version.document_revision.document_id,
+        manage=True,
+    )
+    try:
+        item.delete()
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, "Meta anual do indicador removida.")
     return redirect("management:guiding-document-detail", pk=document.pk)
 
 
@@ -3364,7 +3604,9 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def indicator_list(request: HttpRequest) -> HttpResponse:
     base_queryset = _scoped(
-        PerformanceIndicator.objects.select_related("unit", "owner", "unit_of_measure"),
+        PerformanceIndicator.objects.select_related(
+            "unit", "owner", "unit_of_measure", "institutional_objective"
+        ),
         request,
     )
     matrix_counts = {
@@ -3549,6 +3791,7 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 "process",
                 "contract",
                 "objective",
+                "institutional_objective",
                 "direction",
                 "target_value",
                 "warning_value",
@@ -3590,7 +3833,14 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
     indicator = get_object_or_404(
         _scoped(
             PerformanceIndicator.objects.select_related(
-                "unit", "owner", "unit_of_measure", "service", "process", "contract", "objective"
+                "unit",
+                "owner",
+                "unit_of_measure",
+                "service",
+                "process",
+                "contract",
+                "objective",
+                "institutional_objective",
             ),
             request,
         ),
@@ -6683,6 +6933,20 @@ def planning_cycle_detail(request: HttpRequest, pk) -> HttpResponse:
                     cycle,
                 )
             )
+            commitment_measurements = _latest_approved_measurements_by_year(
+                [item.indicator_id for item in revision.ui_indicators]
+            )
+            for item in revision.ui_indicators:
+                item.ui_last_measurement = None
+                for year in range(revision.start_date.year, revision.end_date.year + 1):
+                    measurement = commitment_measurements.get(
+                        (item.indicator_id, year)
+                    )
+                    if measurement is not None and (
+                        item.ui_last_measurement is None
+                        or measurement.period_end > item.ui_last_measurement.period_end
+                    ):
+                        item.ui_last_measurement = measurement
             revision.ui_goals = list(
                 _planning_visible_items(
                     PlanningGoal.objects.filter(plan_revision=revision),

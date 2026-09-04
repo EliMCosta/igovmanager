@@ -443,6 +443,39 @@ urlpatterns = [
         views.institutional_objective_version_delete,
         name="institutional-objective-delete",
     ),
+    path(
+        "governanca/documentos-direcionadores/revisoes/<uuid:revision_pk>/temas/novo/",
+        views.institutional_theme_edit,
+        name="institutional-theme-create",
+    ),
+    path(
+        "governanca/documentos-direcionadores/revisoes/<uuid:revision_pk>/"
+        "temas/<uuid:pk>/editar/",
+        views.institutional_theme_edit,
+        name="institutional-theme-edit",
+    ),
+    path(
+        "governanca/documentos-direcionadores/temas/<uuid:pk>/excluir/",
+        views.institutional_theme_delete,
+        name="institutional-theme-delete",
+    ),
+    path(
+        "governanca/documentos-direcionadores/objetivos-institucionais/<uuid:version_pk>/"
+        "metas/nova/",
+        views.institutional_indicator_target_edit,
+        name="institutional-target-create",
+    ),
+    path(
+        "governanca/documentos-direcionadores/objetivos-institucionais/<uuid:version_pk>/"
+        "metas/<uuid:pk>/editar/",
+        views.institutional_indicator_target_edit,
+        name="institutional-target-edit",
+    ),
+    path(
+        "governanca/documentos-direcionadores/metas/<uuid:pk>/excluir/",
+        views.institutional_indicator_target_delete,
+        name="institutional-target-delete",
+    ),
     path("governanca/riscos/", views.risk_list, name="risk-list"),
     path("governanca/riscos/novo/", views.risk_edit, name="risk-create"),
     path("governanca/riscos/<uuid:pk>/", views.risk_detail, name="risk-detail"),

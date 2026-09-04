@@ -170,6 +170,7 @@ def create_project(
     planned_end,
     unit=None,
     priority="NORMAL",
+    institutional_objective=None,
 ) -> Project:
     if not has_capability(
         actor,
@@ -186,6 +187,7 @@ def create_project(
         planned_end=planned_end,
         unit=unit,
         priority=priority,
+        institutional_objective=institutional_objective,
         created_by=actor,
         updated_by=actor,
     )
@@ -212,6 +214,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         "priority",
         "planned_start",
         "planned_end",
+        "institutional_objective",
     }
     before_manager = project.manager_id
     for field, value in changes.items():

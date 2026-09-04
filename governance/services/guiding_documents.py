@@ -25,7 +25,9 @@ from governance.models import (
     GuidingDocumentRevision,
     GuidingDocumentRevisionState,
     GuidingDocumentSourceKind,
+    InstitutionalIndicatorTarget,
     InstitutionalObjectiveVersion,
+    InstitutionalTheme,
     Publication,
     PublicationResource,
     PublicationState,
@@ -74,6 +76,20 @@ def revision_content_hash(revision: GuidingDocumentRevision) -> str:
         "source_kind": revision.source_kind,
         "source_url": revision.url if revision.source_kind == GuidingDocumentSourceKind.LINK else "",
         "source_sha256": revision.source_sha256,
+        "mission": revision.mission,
+        "vision": revision.vision,
+        "values": revision.values,
+        "institutional_themes": [
+            {
+                "identity": str(item.pk),
+                "code": item.code,
+                "title": item.title,
+                "description": item.description,
+                "sort_order": item.sort_order,
+                "visibility": item.visibility,
+            }
+            for item in revision.institutional_themes.order_by("sort_order", "code")
+        ],
         "institutional_objectives": [
             {
                 "identity": str(item.objective_id),
@@ -81,8 +97,19 @@ def revision_content_hash(revision: GuidingDocumentRevision) -> str:
                 "title": item.title,
                 "description": item.description,
                 "expected_outcome": item.expected_outcome,
+                "theme": str(item.theme_id or ""),
                 "sort_order": item.sort_order,
                 "visibility": item.visibility,
+                "targets": [
+                    {
+                        "indicator": str(target.indicator_id),
+                        "fiscal_year": target.fiscal_year,
+                        "target_value": str(target.target_value),
+                    }
+                    for target in item.indicator_targets.order_by(
+                        "indicator__code", "fiscal_year"
+                    )
+                ],
             }
             for item in revision.institutional_objective_versions.select_related(
                 "objective"
@@ -141,24 +168,70 @@ def validate_revision_content(revision: GuidingDocumentRevision) -> None:
         raise ValidationError("Todos os controles devem pertencer ao catálogo SCF selecionado.")
 
 
-def clone_institutional_objectives(
+def recompute_review_content_hashes() -> int:
+    """Refresh stored hashes for revisions in REVIEW after hash-payload changes.
+
+    Uses QuerySet.update to bypass submission immutability on content_hash.
+    Returns the number of revisions updated. Safe to call from data migrations.
+    """
+    updated = 0
+    revisions = GuidingDocumentRevision.objects.filter(
+        state=GuidingDocumentRevisionState.REVIEW
+    ).select_related("document")
+    now = timezone.now()
+    for revision in revisions:
+        new_hash = revision_content_hash(revision)
+        if revision.content_hash != new_hash:
+            GuidingDocumentRevision.objects.filter(pk=revision.pk).update(
+                content_hash=new_hash,
+                updated_at=now,
+            )
+            updated += 1
+    return updated
+
+
+def clone_institutional_content(
     source: GuidingDocumentRevision,
     target: GuidingDocumentRevision,
 ) -> None:
     if source.document_id != target.document_id:
         raise ValidationError("As revisões devem pertencer ao mesmo plano institucional.")
     if target.state != GuidingDocumentRevisionState.DRAFT:
-        raise ValidationError("OEIs só podem ser clonados para uma revisão em rascunho.")
+        raise ValidationError("O conteúdo institucional só pode ser clonado para uma revisão em rascunho.")
+    theme_map: dict = {}
+    for theme in source.institutional_themes.all():
+        theme_map[theme.pk] = InstitutionalTheme.objects.create(
+            document_revision=target,
+            code=theme.code,
+            title=theme.title,
+            description=theme.description,
+            sort_order=theme.sort_order,
+            visibility=theme.visibility,
+        )
+    vigency_start = target.effective_from.year if target.effective_from else None
+    vigency_end = target.effective_to.year if target.effective_to else None
     for item in source.institutional_objective_versions.select_related("objective"):
-        InstitutionalObjectiveVersion.objects.create(
+        clone = InstitutionalObjectiveVersion.objects.create(
             objective=item.objective,
             document_revision=target,
             title=item.title,
             description=item.description,
             expected_outcome=item.expected_outcome,
+            theme=theme_map.get(item.theme_id),
             sort_order=item.sort_order,
             visibility=item.visibility,
         )
+        for target_row in item.indicator_targets.all():
+            if vigency_start is not None and target_row.fiscal_year < vigency_start:
+                continue
+            if vigency_end is not None and target_row.fiscal_year > vigency_end:
+                continue
+            InstitutionalIndicatorTarget.objects.create(
+                institutional_objective_version=clone,
+                indicator=target_row.indicator,
+                fiscal_year=target_row.fiscal_year,
+                target_value=target_row.target_value,
+            )
 
 
 @transaction.atomic

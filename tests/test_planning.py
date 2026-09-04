@@ -95,7 +95,7 @@ from governance.services.guiding_documents import (
     approve_revision as approve_guiding_document_revision,
 )
 from governance.services.guiding_documents import (
-    clone_institutional_objectives,
+    clone_institutional_content,
     save_revision_source,
 )
 from governance.services.guiding_documents import (
@@ -1442,7 +1442,7 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
         created_by=manager,
     )
     save_revision_source(current_revision, url=current_revision.url)
-    clone_institutional_objectives(
+    clone_institutional_content(
         previous_institutional_revision,
         current_revision,
     )

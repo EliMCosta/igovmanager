@@ -127,10 +127,14 @@ from governance.models import (
     ICTStrategicObjective,
     ICTStrategicObjectiveVersion,
     IndicatorDirection,
+    IndicatorManagementLevel,
     IndicatorMeasurement,
+    IndicatorNature,
     IndicatorPeriodicity,
+    InstitutionalIndicatorTarget,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
+    InstitutionalTheme,
     InstitutionalPage,
     InstrumentType,
     ITProcess,
@@ -824,6 +828,9 @@ def _seed_governance(context: SyntheticContext) -> None:
         revision=1,
         title="Plano Estratégico Institucional 2026–2029",
         summary="Direciona os resultados institucionais que a TIC deve apoiar.",
+        mission="Prover soluções que desenvolvam a organização com eficiência e transparência.",
+        vision="Ser referência em gestão pública orientada a resultados digitais.",
+        values="Integridade\nInovação\nTransparência\nEficiência",
         issuer="Administração superior",
         reference="PEI-ACE-2026-2029",
         jurisdiction="Institucional",
@@ -837,6 +844,24 @@ def _seed_governance(context: SyntheticContext) -> None:
         created_by=bruno,
     )
     save_revision_source(institutional_revision, url=institutional_revision.url)
+    society_theme = _checked(
+        InstitutionalTheme,
+        document_revision=institutional_revision,
+        code="SOCIEDADE",
+        title="Sociedade e resultados institucionais",
+        description="Perspectiva de resultados para a sociedade atendida.",
+        sort_order=10,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    _checked(
+        InstitutionalTheme,
+        document_revision=institutional_revision,
+        code="PESSOAS-TI",
+        title="Pessoas, inovação e tecnologia",
+        description="Perspectiva de capacidades e tecnologia que sustentam a estratégia.",
+        sort_order=20,
+        visibility=PlanningVisibility.PUBLIC,
+    )
     institutional_objective = _checked(
         InstitutionalObjective,
         document=institutional_plan,
@@ -849,8 +874,32 @@ def _seed_governance(context: SyntheticContext) -> None:
         title="Elevar a continuidade e a confiança nos serviços institucionais",
         description="Assegurar serviços prioritários resilientes, seguros e orientados a valor.",
         expected_outcome="Serviços prioritários com disponibilidade e recuperação demonstradas.",
+        theme=society_theme,
         visibility=PlanningVisibility.PUBLIC,
     )
+    institutional_indicator = _checked(
+        PerformanceIndicator,
+        code="ACE-IND-ENTREGAS",
+        name="Percentual de entregas estratégicas pactuadas realizadas",
+        description="Entregas estratégicas realizadas sobre as pactuadas no exercício.",
+        owner=bruno,
+        institutional_objective=institutional_objective,
+        unit_of_measure=context.references[(ReferenceValueKind.INDICATOR_UNIT, "PERCENTUAL")],
+        management_level=IndicatorManagementLevel.STRATEGIC,
+        nature=IndicatorNature.OUTCOME,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("85.0000"),
+        periodicity=IndicatorPeriodicity.ANNUAL,
+        calculation_method="Entregas realizadas divididas pelas entregas pactuadas, em percentual.",
+    )
+    for offset, target in ((0, "85.0000"), (1, "90.0000"), (2, "95.0000")):
+        _checked(
+            InstitutionalIndicatorTarget,
+            institutional_objective_version=institutional_objective_version,
+            indicator=institutional_indicator,
+            fiscal_year=context.today.year + offset,
+            target_value=Decimal(target),
+        )
     institutional_revision = submit_revision(institutional_revision, bruno, admin)
     institutional_revision = approve_revision(institutional_revision, admin)
     context.institutional_plan_revision = institutional_revision
@@ -1895,6 +1944,8 @@ def _dataset_counts() -> dict[str, int]:
         "contracts": Contract.objects.count(),
         "guiding_documents": GuidingDocument.objects.count(),
         "institutional_objectives": InstitutionalObjectiveVersion.objects.count(),
+        "institutional_themes": InstitutionalTheme.objects.count(),
+        "institutional_indicator_targets": InstitutionalIndicatorTarget.objects.count(),
         "planning_guiding_documents": PlanningGuidingDocument.objects.count(),
         "need_alignments": PlanningNeedAlignment.objects.count(),
         "planning_cycles": PlanningCycle.objects.count(),
@@ -1928,6 +1979,8 @@ def verify_synthetic_data() -> dict[str, int]:
         "contracts": 5,
         "guiding_documents": 3,
         "institutional_objectives": 1,
+        "institutional_themes": 2,
+        "institutional_indicator_targets": 3,
         "planning_guiding_documents": 1,
         "need_alignments": 1,
         "planning_cycles": 1,

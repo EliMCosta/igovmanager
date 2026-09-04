@@ -2,7 +2,7 @@
 {% block title %}{{ project.code }}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">Projeto</span><h1>{{ project.code }} — {{ project.title }}</h1><p>{{ project.get_status_display }} · {{ project.unit.code|default:"Institucional" }}</p></div>
+  <div><span class="eyebrow text-primary">Projeto</span><h1>{{ project.code }} — {{ project.title }}</h1><p>{{ project.get_status_display }} · {{ project.unit.code|default:"Institucional" }}{% if project.institutional_objective %} · OEI {{ project.institutional_objective.code }}{% endif %}</p></div>
   {% if can_manage or can_create_task %}<div class="d-flex gap-2 flex-wrap">{% if can_manage %}<a class="btn btn-outline-primary" href="{% url 'management:project-edit' project.pk %}">Editar</a>{% endif %}{% if can_create_task %}<a class="btn btn-primary" href="{% url 'management:project-task-create' project.pk %}">Nova tarefa</a>{% endif %}</div>{% endif %}
 </div>
 

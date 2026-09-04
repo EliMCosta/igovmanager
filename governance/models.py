@@ -3799,6 +3799,9 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
         "created_by_id",
         "submitted_by_id",
         "submitted_at",
+        "mission",
+        "vision",
+        "values",
     )
 
     document = models.ForeignKey(
@@ -3814,6 +3817,15 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
     )
     title = models.CharField(max_length=255)
     summary = models.TextField()
+    mission = models.TextField(
+        blank=True, help_text="Missão do plano institucional (PEI)."
+    )
+    vision = models.TextField(
+        blank=True, help_text="Visão de futuro do plano institucional (PEI)."
+    )
+    values = models.TextField(
+        blank=True, help_text="Valores institucionais, um por linha (PEI)."
+    )
     issuer = models.CharField(max_length=255)
     reference = models.CharField(max_length=180)
     jurisdiction = models.CharField(max_length=180, blank=True)
@@ -4033,6 +4045,74 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
         return f"{self.document.code} · revisão {self.revision} — {self.title}"
 
 
+class InstitutionalTheme(TimeStampedUUIDModel):
+    """Eixo, perspectiva ou tema estratégico que agrupa os OEIs de uma revisão do PEI."""
+
+    document_revision = models.ForeignKey(
+        GuidingDocumentRevision,
+        on_delete=models.CASCADE,
+        related_name="institutional_themes",
+    )
+    code = models.CharField(max_length=60)
+    title = models.CharField(max_length=220)
+    description = models.TextField()
+    sort_order = models.PositiveSmallIntegerField(default=100)
+    visibility = models.CharField(
+        max_length=12,
+        choices=PlanningVisibility.choices,
+        default=PlanningVisibility.INTERNAL,
+    )
+
+    class Meta:
+        ordering = ["sort_order", "code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["document_revision", "code"],
+                name="uniq_institutional_theme_code",
+            )
+        ]
+
+    def clean(self) -> None:
+        self.code = self.code.strip().upper()
+        if not self.document_revision_id:
+            return
+        if self.document_revision.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
+            raise ValidationError(
+                {"document_revision": "Temas só podem integrar planos institucionais."}
+            )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.code = self.code.strip().upper()
+        if not self._state.adding:
+            previous = type(self).objects.get(pk=self.pk)
+            if previous.document_revision_id != self.document_revision_id:
+                raise ValidationError("A revisão do tema é imutável.")
+        revision_state = GuidingDocumentRevision.objects.filter(
+            pk=self.document_revision_id
+        ).values_list("state", flat=True).first()
+        if revision_state not in {
+            GuidingDocumentRevisionState.DRAFT,
+            GuidingDocumentRevisionState.RETURNED,
+        }:
+            raise ValidationError("Temas só podem mudar em uma revisão editável.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        revision_state = GuidingDocumentRevision.objects.values_list(
+            "state", flat=True
+        ).get(pk=self.document_revision_id)
+        if revision_state not in {
+            GuidingDocumentRevisionState.DRAFT,
+            GuidingDocumentRevisionState.RETURNED,
+        }:
+            raise ValidationError("Temas só podem ser excluídos de uma revisão editável.")
+        return super().delete(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.code} — {self.title}"
+
+
 class InstitutionalObjective(TimeStampedUUIDModel):
     """Stable identity for an OEI throughout revisions of one institutional plan."""
 
@@ -4091,6 +4171,13 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
     title = models.CharField(max_length=220)
     description = models.TextField()
     expected_outcome = models.TextField()
+    theme = models.ForeignKey(
+        InstitutionalTheme,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="objectives",
+    )
     sort_order = models.PositiveSmallIntegerField(default=100)
     visibility = models.CharField(
         max_length=12,
@@ -4108,6 +4195,8 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
         ]
 
     def clean(self) -> None:
+        if not self.document_revision_id or not self.objective_id:
+            return
         if self.document_revision.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
             raise ValidationError(
                 {"document_revision": "OEIs só podem integrar planos institucionais."}
@@ -4116,6 +4205,8 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
             raise ValidationError(
                 {"objective": "O OEI deve pertencer ao mesmo plano institucional."}
             )
+        if self.theme_id and self.theme.document_revision_id != self.document_revision_id:
+            raise ValidationError({"theme": "O tema deve pertencer à mesma revisão."})
         revision_state = GuidingDocumentRevision.objects.filter(
             pk=self.document_revision_id
         ).values_list("state", flat=True).first()
@@ -4156,6 +4247,86 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return f"{self.objective.code} — {self.title}"
+
+
+class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
+    """Meta anual de um indicador de OEI: o resultado-chave quantitativo com prazo (OKR)."""
+
+    institutional_objective_version = models.ForeignKey(
+        InstitutionalObjectiveVersion,
+        on_delete=models.CASCADE,
+        related_name="indicator_targets",
+    )
+    indicator = models.ForeignKey(
+        "PerformanceIndicator",
+        on_delete=models.PROTECT,
+        related_name="institutional_targets",
+    )
+    fiscal_year = models.PositiveSmallIntegerField()
+    target_value = models.DecimalField(max_digits=20, decimal_places=4)
+
+    class Meta:
+        ordering = ["institutional_objective_version", "indicator__code", "fiscal_year"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["institutional_objective_version", "indicator", "fiscal_year"],
+                name="uniq_institutional_indicator_target",
+            )
+        ]
+
+    def clean(self) -> None:
+        if not self.institutional_objective_version_id or not self.indicator_id:
+            return
+        if self.indicator.institutional_objective_id != self.institutional_objective_version.objective_id:
+            raise ValidationError(
+                {"indicator": "O indicador deve estar vinculado a este OEI."}
+            )
+        revision = self.institutional_objective_version.document_revision
+        if revision.effective_from and self.fiscal_year < revision.effective_from.year:
+            raise ValidationError(
+                {"fiscal_year": "O exercício não pode anteceder o início da vigência do plano."}
+            )
+        if revision.effective_to and self.fiscal_year > revision.effective_to.year:
+            raise ValidationError(
+                {"fiscal_year": "O exercício não pode superar o término da vigência do plano."}
+            )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            previous = type(self).objects.get(pk=self.pk)
+            if (
+                previous.institutional_objective_version_id
+                != self.institutional_objective_version_id
+            ):
+                raise ValidationError("A versão do OEI da meta é imutável.")
+        revision_state = GuidingDocumentRevision.objects.filter(
+            pk=self.institutional_objective_version.document_revision_id
+        ).values_list("state", flat=True).first()
+        if revision_state not in {
+            GuidingDocumentRevisionState.DRAFT,
+            GuidingDocumentRevisionState.RETURNED,
+        }:
+            raise ValidationError("Metas só podem mudar em uma revisão editável.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        revision_state = GuidingDocumentRevision.objects.values_list(
+            "state", flat=True
+        ).get(
+            pk=self.institutional_objective_version.document_revision_id
+        )
+        if revision_state not in {
+            GuidingDocumentRevisionState.DRAFT,
+            GuidingDocumentRevisionState.RETURNED,
+        }:
+            raise ValidationError("Metas só podem ser excluídas de uma revisão editável.")
+        return super().delete(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return (
+            f"{self.indicator.code} {self.fiscal_year} — {self.target_value}"
+        )
 
 
 class RiskResponse(models.TextChoices):
@@ -4514,6 +4685,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         "process_id",
         "contract_id",
         "objective_id",
+        "institutional_objective_id",
         "unit_of_measure_id",
         "direction",
         "periodicity",
@@ -4550,6 +4722,14 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="indicators",
+    )
+    institutional_objective = models.ForeignKey(
+        InstitutionalObjective,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="indicators",
+        help_text="OEI do plano institucional (PEI) ao qual o indicador serve de resultado-chave.",
     )
     unit_of_measure = models.ForeignKey(
         ReferenceValue,
@@ -4594,24 +4774,35 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                         process__isnull=True,
                         contract__isnull=True,
                         objective__isnull=True,
+                        institutional_objective__isnull=True,
                     )
                     | models.Q(
                         service__isnull=True,
                         process__isnull=False,
                         contract__isnull=True,
                         objective__isnull=True,
+                        institutional_objective__isnull=True,
                     )
                     | models.Q(
                         service__isnull=True,
                         process__isnull=True,
                         contract__isnull=False,
                         objective__isnull=True,
+                        institutional_objective__isnull=True,
                     )
                     | models.Q(
                         service__isnull=True,
                         process__isnull=True,
                         contract__isnull=True,
                         objective__isnull=False,
+                        institutional_objective__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        process__isnull=True,
+                        contract__isnull=True,
+                        objective__isnull=True,
+                        institutional_objective__isnull=False,
                     )
                 ),
                 name="indicator_exactly_one_scope",
@@ -4628,12 +4819,18 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         if (
             sum(
                 bool(value)
-                for value in [self.service_id, self.process_id, self.contract_id, self.objective_id]
+                for value in [
+                    self.service_id,
+                    self.process_id,
+                    self.contract_id,
+                    self.objective_id,
+                    self.institutional_objective_id,
+                ]
             )
             != 1
         ):
             raise ValidationError(
-                "Vincule o indicador a exatamente um processo, serviço, contrato ou objetivo."
+                "Vincule o indicador a exatamente um processo, serviço, contrato, objetivo ou OEI."
             )
         linked_units = {
             value
@@ -4647,8 +4844,19 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         }
         if linked_units and linked_units != {self.unit_id}:
             raise ValidationError("Indicador e objetos vinculados devem pertencer à mesma unidade.")
-        if self.unit_id is None and any([self.service_id, self.process_id, self.contract_id]):
+        if self.unit_id is None and any(
+            [self.service_id, self.process_id, self.contract_id]
+        ):
             raise ValidationError("Indicadores institucionais devem estar vinculados a um objetivo global.")
+        if self.institutional_objective_id:
+            if self.unit_id:
+                raise ValidationError(
+                    "Indicadores de OEI são institucionais e não pertencem a uma unidade."
+                )
+            if self.management_level != IndicatorManagementLevel.STRATEGIC:
+                raise ValidationError(
+                    "Indicadores de OEI devem ter nível de gestão estratégico."
+                )
         if self.direction == IndicatorDirection.EXACT and self.warning_value is not None:
             raise ValidationError(
                 {"warning_value": "Indicadores de valor exato não usam faixa de atenção."}
@@ -4669,6 +4877,12 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                 "type": "CONTRACT",
                 "id": str(self.contract_id),
                 "label": self.contract.display_number,
+            }
+        elif self.institutional_objective_id:
+            scope = {
+                "type": "INSTITUTIONAL_OBJECTIVE",
+                "id": str(self.institutional_objective_id),
+                "label": str(self.institutional_objective),
             }
         else:
             scope = {"type": "OBJECTIVE", "id": str(self.objective_id), "label": str(self.objective)}
@@ -4743,6 +4957,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                 "process_id",
                 "contract_id",
                 "objective_id",
+                "institutional_objective_id",
                 "target_value",
                 "warning_value",
                 "unit_of_measure_id",
@@ -4761,6 +4976,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                 "process_id": self.process_id,
                 "contract_id": self.contract_id,
                 "objective_id": self.objective_id,
+                "institutional_objective_id": self.institutional_objective_id,
                 "target_value": self.target_value,
                 "warning_value": self.warning_value,
                 "unit_of_measure_id": self.unit_of_measure_id,

@@ -581,6 +581,42 @@ _route(
     "guiding_documents",
     "Excluir Objetivo Estratégico Institucional",
 )
+_route(
+    "management",
+    "institutional-theme-create",
+    "guiding_documents",
+    "Novo tema estratégico do PEI",
+)
+_route(
+    "management",
+    "institutional-theme-edit",
+    "guiding_documents",
+    "Editar tema estratégico do PEI",
+)
+_route(
+    "management",
+    "institutional-theme-delete",
+    "guiding_documents",
+    "Excluir tema estratégico do PEI",
+)
+_route(
+    "management",
+    "institutional-target-create",
+    "guiding_documents",
+    "Nova meta anual de indicador do PEI",
+)
+_route(
+    "management",
+    "institutional-target-edit",
+    "guiding_documents",
+    "Editar meta anual de indicador do PEI",
+)
+_route(
+    "management",
+    "institutional-target-delete",
+    "guiding_documents",
+    "Excluir meta anual de indicador do PEI",
+)
 _routes(
     "management",
     "guiding_documents",

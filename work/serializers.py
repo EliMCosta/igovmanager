@@ -157,6 +157,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             "status",
             "status_label",
             "status_note",
+            "institutional_objective",
             "progress",
             "health",
             "team",

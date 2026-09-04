@@ -576,6 +576,8 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
             "expected_outcome": (
                 "Serviços prioritários com qualidade demonstrada."
             ),
+            "theme": "",
+            "key_results": [],
             "sort_order": 10,
         },
         {
