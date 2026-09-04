@@ -2226,7 +2226,7 @@ def objective_list(request: HttpRequest) -> HttpResponse:
             ).casefold()
         ]
     if focus in {"current", "open", "attention"}:
-        items = [item for item in items if item.definition_state in {"CURRENT", "UNPLANNED"}]
+        items = [item for item in items if item.definition_state == "CURRENT"]
     if focus in {"open", "attention"}:
         items = [
             item
@@ -7391,7 +7391,6 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                             unit=form.cleaned_data.get("new_unit"),
                         )
                     saved.objective = objective
-                    saved.origin = "PLANNING"
                 saved.save()
                 form.save_m2m()
         except ValidationError as exc:

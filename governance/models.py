@@ -822,7 +822,6 @@ class ICTStrategicObjective(TimeStampedUUIDModel):
             "owner", "plan_revision__plan__cycle"
         ).prefetch_related("services", "processes")
         active = definitions.filter(
-            origin="PLANNING",
             plan_revision__state__in=["APPROVED", "SUPERSEDED"],
             start_date__lte=today,
             target_date__gte=today,
@@ -830,17 +829,12 @@ class ICTStrategicObjective(TimeStampedUUIDModel):
         if active:
             return active
         ended = definitions.filter(
-            origin="PLANNING",
             plan_revision__state__in=["APPROVED", "SUPERSEDED"],
             target_date__lt=today,
         ).order_by("-target_date", "-plan_revision__approved_at").first()
         if ended:
             return ended
-        legacy = definitions.filter(origin="LEGACY").first()
-        if legacy:
-            return legacy
         return definitions.filter(
-            origin="PLANNING",
             plan_revision__state="APPROVED",
             start_date__gt=today,
         ).order_by("start_date", "plan_revision__approved_at").first()
@@ -2355,11 +2349,6 @@ class PlanningStrategicTheme(ICTPlanRevisionContent):
         return f"{self.code} — {self.title}"
 
 
-class ICTObjectiveDefinitionOrigin(models.TextChoices):
-    LEGACY = "LEGACY", "Legado fora de plano"
-    PLANNING = "PLANNING", "Planejamento de TIC"
-
-
 class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
     objective = models.ForeignKey(
         ICTStrategicObjective,
@@ -2369,14 +2358,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
     plan_revision = models.ForeignKey(
         ICTPlanRevision,
         on_delete=models.CASCADE,
-        null=True,
-        blank=True,
         related_name="ict_objective_versions",
-    )
-    origin = models.CharField(
-        max_length=12,
-        choices=ICTObjectiveDefinitionOrigin.choices,
-        default=ICTObjectiveDefinitionOrigin.PLANNING,
     )
     visibility = models.CharField(
         max_length=12,
@@ -2419,37 +2401,13 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["plan_revision", "objective"],
-                condition=models.Q(plan_revision__isnull=False),
                 name="uniq_planning_objective_identity",
-            ),
-            models.UniqueConstraint(
-                fields=["objective"],
-                condition=models.Q(origin=ICTObjectiveDefinitionOrigin.LEGACY),
-                name="uniq_legacy_objective_definition",
-            ),
-            models.CheckConstraint(
-                condition=(
-                    models.Q(
-                        origin=ICTObjectiveDefinitionOrigin.LEGACY,
-                        plan_revision__isnull=True,
-                        theme__isnull=True,
-                    )
-                    | models.Q(
-                        origin=ICTObjectiveDefinitionOrigin.PLANNING,
-                        plan_revision__isnull=False,
-                    )
-                ),
-                name="objective_definition_origin_parent",
             ),
         ]
 
     def clean(self) -> None:
         if self.target_date and self.start_date and self.target_date < self.start_date:
             raise ValidationError({"target_date": "A data-alvo não pode anteceder o início."})
-        if self.origin == ICTObjectiveDefinitionOrigin.LEGACY:
-            if self.plan_revision_id or self.theme_id:
-                raise ValidationError("Uma definição legada não pertence a uma revisão de plano.")
-            return
         if not self.plan_revision_id:
             raise ValidationError({"plan_revision": "Vincule a definição a uma revisão de plano."})
         if self.plan_revision.state not in {
@@ -2485,8 +2443,6 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             previous = type(self).objects.select_related("plan_revision").get(pk=self.pk)
-            if previous.origin == ICTObjectiveDefinitionOrigin.LEGACY:
-                raise ValidationError("Definições legadas são imutáveis.")
             if previous.plan_revision.state not in {
                 ICTPlanRevisionState.DRAFT,
                 ICTPlanRevisionState.RETURNED,
@@ -2496,14 +2452,10 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
                 raise ValidationError("A identidade do objetivo não pode ser alterada.")
             if previous.plan_revision_id != self.plan_revision_id:
                 raise ValidationError("A revisão da definição não pode ser alterada.")
-            if previous.origin != self.origin:
-                raise ValidationError("A origem da definição não pode ser alterada.")
         self.full_clean()
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        if self.origin == ICTObjectiveDefinitionOrigin.LEGACY:
-            raise ValidationError("Definições legadas não podem ser excluídas.")
         plan_state = ICTPlanRevision.objects.values_list("state", flat=True).get(
             pk=self.plan_revision_id
         )
@@ -2583,10 +2535,6 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
         ict_version = ICTStrategicObjectiveVersion.objects.select_related(
             "plan_revision"
         ).get(pk=self.ict_objective_version_id)
-        if ict_version.origin != ICTObjectiveDefinitionOrigin.PLANNING:
-            raise ValidationError(
-                {"ict_objective_version": "Alinhamentos estruturados exigem um OETIC de plano."}
-            )
         if ict_version.plan_revision.state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,

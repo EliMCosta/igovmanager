@@ -3,6 +3,8 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+from datetime import timedelta
+from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -11,6 +13,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import CommandError
+from django.urls import reverse
 
 import core.synthetic_data as synthetic
 from compliance.models import (
@@ -47,14 +50,21 @@ from core.models import (
 from governance.models import (
     Contract,
     ContractObligation,
+    ICTPlanRevisionState,
+    ICTStrategicObjectiveVersion,
     ObligationStatus,
+    PlanningArtifactKind,
+    PlanningArtifactState,
     PlanningCycle,
+    PlanningFoundationState,
     PlanningGuidingDocument,
     PlanningNeedAlignment,
+    PlanningNeedCampaignState,
     Publication,
     PublicationState,
     Supplier,
 )
+from governance.services.planning import generate_plan_artifacts
 from integrations.models import GLPIConnection, GLPIVersion
 
 
@@ -324,7 +334,7 @@ def test_local_seed_failure_rolls_back_all_domain_rows(monkeypatch):
 
 
 @pytest.mark.django_db
-def test_small_scf_fixture_seeds_representative_domain_invariants(monkeypatch, tmp_path, settings):
+def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkeypatch, tmp_path, settings):
     settings.MEDIA_ROOT = tmp_path / "media"
     monkeypatch.setenv("ACCEPTANCE_ADMIN_PASSWORD", "GovTicDemo!2026")
     _units, admin = _bootstrap_units_and_role_admin()
@@ -370,6 +380,45 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(monkeypatch, t
     assert context.planning_plan.title == "PETI/PDTI 2026–2027"
     assert context.institutional_plan_revision.document.kind == "INSTITUTIONAL_PLAN"
     assert context.institutional_objective_version.code == "OEI-01"
+    seeded_objective = ICTStrategicObjectiveVersion.objects.get(objective__code="ACE-OBJ-01")
+    revision = seeded_objective.plan_revision
+    assert revision.state == ICTPlanRevisionState.APPROVED
+    assert seeded_objective.title == "Elevar a confiabilidade dos serviços digitais"
+    assert context.planning_plan.current_revision_id == revision.pk
+    assert context.planning_cycle.current_foundation_id == revision.foundation_id
+    assert revision.foundation.state == PlanningFoundationState.READY
+    assert revision.foundation.need_campaign.state == PlanningNeedCampaignState.CONSOLIDATED
+    assert revision.approved_by_id != revision.submitted_by_id
+    assert revision.decisions.get().snapshot_hash == revision.content_hash
+    assert len(revision.snapshot_sha256) == 64
+    assert set(revision.snapshot) == {"restricted", "internal", "public"}
+    assert revision.snapshot["public"]["objectives"][0]["code"] == "ACE-OBJ-01"
+    periods = list(revision.monitoring_periods.order_by("period_start"))
+    assert len(periods) > 1
+    assert periods[0].period_start == revision.start_date
+    assert periods[-1].period_end == revision.end_date
+    assert all(
+        following.period_start == previous.period_end + timedelta(days=1)
+        for previous, following in pairwise(periods)
+    )
+    client.force_login(context.users["bruno.governanca"])
+    monitoring_response = client.get(
+        reverse("management:planning-cycle-detail", args=[context.planning_cycle.pk]),
+        {"tab": "execution"},
+    )
+    assert monitoring_response.status_code == 200
+    assert reverse(
+        "management:planning-monitoring-detail", args=[periods[0].pk]
+    ) in monitoring_response.content.decode()
+    generated = generate_plan_artifacts(revision)
+    assert set(generated) == {
+        PlanningArtifactKind.GENERATED_INTERNAL,
+        PlanningArtifactKind.GENERATED_PUBLIC,
+    }
+    for artifact in revision.artifacts.all():
+        assert artifact.state == PlanningArtifactState.READY
+        with artifact.file.open("rb") as content:
+            assert content.read(5) == b"%PDF-"
     assert PlanningGuidingDocument.objects.filter(
         foundation__cycle=context.planning_cycle,
         document_revision=context.institutional_plan_revision,

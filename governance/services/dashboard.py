@@ -280,10 +280,12 @@ def _scoped(queryset, selected_unit, unit_ids: set[str] | None, field: str = "un
 
 
 def _dashboard_objectives(user, selected_unit=None) -> list[ICTStrategicObjective]:
+    # Vigências encerradas continuam como pendência: o objetivo vencido
+    # permanece em atenção até ser formalmente alcançado ou cancelado.
     objectives = [
         item
         for item in objective_catalog(user)
-        if item.definition_state in {"CURRENT", "UNPLANNED"}
+        if item.definition_state in {"CURRENT", "ENDED"}
     ]
     if selected_unit is not None:
         objectives = [item for item in objectives if item.unit_id == selected_unit.pk]

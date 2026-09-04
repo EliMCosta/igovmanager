@@ -28,7 +28,6 @@ from governance.models import (
     GuidingDocumentRevisionState,
     GuidingDocumentVisibility,
     ICTObjectiveAlignment,
-    ICTObjectiveDefinitionOrigin,
     ICTPlan,
     ICTPlanKind,
     ICTPlanOrigin,
@@ -2278,7 +2277,6 @@ def _validate_objective_version_overlaps(
         conflict = (
             ICTStrategicObjectiveVersion.objects.filter(
                 objective_id=version.objective_id,
-                origin=ICTObjectiveDefinitionOrigin.PLANNING,
                 plan_revision__state__in=[
                     ICTPlanRevisionState.APPROVED,
                     ICTPlanRevisionState.SUPERSEDED,

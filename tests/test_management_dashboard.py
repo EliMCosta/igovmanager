@@ -45,9 +45,7 @@ from governance.models import (
     EvaluationState,
     GovernanceRisk,
     GovernanceSettings,
-    ICTObjectiveDefinitionOrigin,
     ICTStrategicObjective,
-    ICTStrategicObjectiveVersion,
     IndicatorDirection,
     IndicatorMeasurement,
     IndicatorPeriodicity,
@@ -69,6 +67,7 @@ from governance.models import (
     TopologyEdge,
 )
 from governance.services.dashboard import SCOPE_PRIORITY_LIMIT, _balanced_priorities
+from tests.planning_helpers import planned_objective
 
 
 def _reference(kind: str, code: str) -> ReferenceValue:
@@ -89,7 +88,7 @@ def _select_unit(client, unit, *, next_url=None):
     )
 
 
-def _legacy_objective(
+def _planned_objective(
     *,
     code,
     title,
@@ -102,23 +101,18 @@ def _legacy_objective(
     target_description,
     progress_percent,
 ):
-    objective = ICTStrategicObjective.objects.create(
+    return planned_objective(
         code=code,
-        unit=unit,
-        status=status,
-        progress_percent=progress_percent,
-    )
-    ICTStrategicObjectiveVersion.objects.create(
-        objective=objective,
-        origin=ICTObjectiveDefinitionOrigin.LEGACY,
         title=title,
         description=description,
+        unit=unit,
         owner=owner,
         start_date=start_date,
         target_date=target_date,
+        status=status,
         target_description=target_description,
+        progress_percent=progress_percent,
     )
-    return objective
 
 
 @pytest.mark.django_db
@@ -985,14 +979,14 @@ def test_dashboard_scope_priorities_include_assigned_and_unassigned_attention_it
     other = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     today = timezone.localdate()
     for code, responsible in [("MINE", owner), ("OTHER", other)]:
-        _legacy_objective(
+        _planned_objective(
             code=code,
             title=f"Objetivo {code}",
             description="Objetivo em atenção",
             unit=unit,
             owner=responsible,
             start_date=today - timedelta(days=30),
-            target_date=today - timedelta(days=1),
+            target_date=today + timedelta(days=5),
             status=ObjectiveStatus.AT_RISK,
             target_description="Recuperar o objetivo",
             progress_percent=25,
@@ -1316,7 +1310,7 @@ def test_dashboard_bounds_loaded_priority_records(client, unit, user_factory, mo
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     today = timezone.localdate()
     for index in range(SCOPE_PRIORITY_LIMIT * 3):
-        _legacy_objective(
+        _planned_objective(
                 code=f"BOUND-{index:02d}",
                 title=f"Objetivo {index:02d}",
                 description="Objetivo usado para validar o limite de carregamento.",

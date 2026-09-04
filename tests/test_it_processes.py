@@ -16,9 +16,6 @@ from governance.models import (
     Criticality,
     ExerciseOutcome,
     GovernanceRisk,
-    ICTObjectiveDefinitionOrigin,
-    ICTStrategicObjective,
-    ICTStrategicObjectiveVersion,
     IndicatorDirection,
     IndicatorPeriodicity,
     ITProcess,
@@ -41,25 +38,15 @@ from governance.services.topology import (
     process_services,
     set_process_services,
 )
+from tests.planning_helpers import planned_objective
 
 
 def reference(kind: str, code: str) -> ReferenceValue:
     return ReferenceValue.objects.get(kind=kind, code=code)
 
 
-def legacy_objective(*, code, title, description, unit, owner, start_date, target_date, target_description):
-    objective = ICTStrategicObjective.objects.create(code=code, unit=unit)
-    ICTStrategicObjectiveVersion.objects.create(
-        objective=objective,
-        origin=ICTObjectiveDefinitionOrigin.LEGACY,
-        title=title,
-        description=description,
-        owner=owner,
-        start_date=start_date,
-        target_date=target_date,
-        target_description=target_description,
-    )
-    return objective
+def governance_objective(*, processes=(), **kwargs):
+    return planned_objective(processes=processes, **kwargs)
 
 
 def make_process(unit, owner, *, code="PRC-1", name="Gestão de incidentes", **kwargs) -> ITProcess:
@@ -552,7 +539,7 @@ def test_process_publication_exposes_only_public_fields_and_published_services(c
 def test_process_detail_shows_governance_links(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     process = make_process(unit, owner)
-    objective = legacy_objective(
+    governance_objective(
         code="OBJ-1",
         title="Melhorar a operação",
         description="Objetivo relacionado.",
@@ -561,8 +548,8 @@ def test_process_detail_shows_governance_links(client, unit, user_factory):
         start_date=timezone.localdate(),
         target_date=timezone.localdate() + timedelta(days=180),
         target_description="Operação aprimorada.",
+        processes=[process],
     )
-    objective.versions.get().processes.add(process)
     risk = GovernanceRisk.objects.create(
         code="RIS-1",
         title="Interrupção do processo",
@@ -592,7 +579,7 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
 ):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     process = make_process(unit, owner, code="PRC-PRIVATE", name="Processo reservado TIC")
-    objective = legacy_objective(
+    objective = governance_objective(
         code="OBJ-PRIVATE",
         title="Objetivo reservado ADM",
         description="Objetivo de outra unidade.",
@@ -601,8 +588,8 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
         start_date=timezone.localdate(),
         target_date=timezone.localdate() + timedelta(days=180),
         target_description="Resultado reservado.",
+        processes=[process],
     )
-    objective.versions.get().processes.add(process)
     risk = GovernanceRisk.objects.create(
         code="RIS-PRIVATE",
         title="Risco reservado ADM",

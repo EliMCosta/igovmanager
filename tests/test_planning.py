@@ -6,9 +6,10 @@ from io import BytesIO
 from urllib.parse import urlsplit
 
 import pytest
+from django.contrib import admin as django_admin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.urls import resolve, reverse
 from django.utils import timezone
 from pypdf import PdfWriter
@@ -21,6 +22,7 @@ from core.models import (
     Role,
     RoleAssignment,
 )
+from governance.admin import ICTStrategicObjectiveAdmin
 from governance.models import (
     AcceptanceRecommendation,
     Contract,
@@ -32,7 +34,6 @@ from governance.models import (
     GuidingDocumentSourceKind,
     GuidingDocumentVisibility,
     ICTObjectiveAlignment,
-    ICTObjectiveDefinitionOrigin,
     ICTPlanKind,
     ICTPlanRevision,
     ICTPlanRevisionState,
@@ -440,7 +441,6 @@ def _strategic_content(
     objective = ICTStrategicObjectiveVersion.objects.create(
         objective=identity,
         plan_revision=revision,
-        origin=ICTObjectiveDefinitionOrigin.PLANNING,
         title="Elevar a confiabilidade digital",
         description=(
             "Descrição estratégica revisada." if changed else "Reduzir interrupções relevantes."
@@ -1048,7 +1048,6 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
     duplicate_code_objective_version = ICTStrategicObjectiveVersion.objects.create(
         objective=duplicate_code_objective,
         plan_revision=peti_v2,
-        origin=ICTObjectiveDefinitionOrigin.PLANNING,
         title="Objetivo homônimo de outra unidade",
         description="Comprova que o realinhamento usa a identidade do objetivo.",
         target_description="Preservar o vínculo com o objetivo canônico correto.",
@@ -1593,8 +1592,7 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(
         version = ICTStrategicObjectiveVersion.objects.create(
             objective=identity,
             plan_revision=revision,
-            origin=ICTObjectiveDefinitionOrigin.PLANNING,
-            title=f"Definição {number}",
+                title=f"Definição {number}",
             description=f"Descrição {number}",
             target_description=f"Resultado {number}",
             start_date=start + timedelta(days=offset),
@@ -1638,7 +1636,6 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(
             introduction="Definição futura.",
             created_by=manager,
         ),
-        origin=ICTObjectiveDefinitionOrigin.PLANNING,
         title="Definição futura",
         description="Ainda não vigente.",
         target_description="Resultado futuro.",
@@ -1733,29 +1730,35 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(
         suffix="OBJECTIVE-API",
     )
     foundation, _ = _approved_foundation(cycle, manager, approver, unit)
-    revision = _revision(
-        cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED),
-        foundation,
-        manager,
-    )
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
     client.force_login(manager)
     versions_url = "/api/v1/governanca/planejamento/objetivos-tic-versoes/"
+    # Identidade existente precisa estar no catálogo (definição aprovada em uma
+    # revisão anterior) para poder ser reutilizada em nova revisão do plano.
+    plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
+    approved_revision = _revision(plan, foundation, manager)
     existing_identity = ICTStrategicObjective.objects.create(
         code="API-EXISTENTE",
         unit=unit,
     )
     ICTStrategicObjectiveVersion.objects.create(
         objective=existing_identity,
-        origin=ICTObjectiveDefinitionOrigin.LEGACY,
-        title="Objetivo legado incorporável",
-        description="Definição legada.",
-        target_description="Resultado legado.",
-        start_date=revision.start_date,
-        target_date=revision.end_date,
+        plan_revision=approved_revision,
+        title="Objetivo incorporável",
+        description="Definição aprovada na revisão anterior.",
+        target_description="Resultado aprovado.",
+        start_date=approved_revision.start_date,
+        target_date=approved_revision.end_date,
         owner=manager,
     )
+    ICTPlanRevision.objects.filter(pk=approved_revision.pk).update(
+        state=ICTPlanRevisionState.APPROVED,
+        approved_by=manager,
+        approved_at=timezone.now(),
+    )
+    revision = _revision(plan, foundation, manager, predecessor=approved_revision)
+    assert existing_identity.pk in {item.pk for item in objective_catalog(manager)}
     incorporated_response = client.post(
         versions_url,
         {
@@ -2773,3 +2776,41 @@ def test_safe_pdf_rejects_active_and_encrypted_content():
         inspect_safe_pdf(_blank_pdf(javascript=True), document_label="ata")
     with pytest.raises(ValidationError, match="criptografado"):
         inspect_safe_pdf(_blank_pdf(encrypted=True), document_label="ata")
+
+
+@pytest.mark.django_db
+def test_objective_definition_requires_plan_revision(client, unit, user_factory):
+    manager = user_factory(superuser=True, username="objective.no.plan.manager")
+    approver = user_factory(superuser=True, username="objective.no.plan.approver")
+    cycle = _cycle(
+        mode=PlanningMode.CONSOLIDATED,
+        manager=manager,
+        approver=approver,
+        unit=unit,
+        suffix="NO-PLAN",
+    )
+    foundation, _ = _approved_foundation(cycle, manager, approver, unit)
+    revision = _revision(cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED), foundation, manager)
+    identity = ICTStrategicObjective.objects.create(code="SEM-PLANO", unit=unit)
+
+    definition = ICTStrategicObjectiveVersion(
+        objective=identity,
+        title="Objetivo apócrifo",
+        description="Definição sem revisão de plano.",
+        target_description="Resultado sem plano.",
+        start_date=revision.start_date,
+        target_date=revision.end_date,
+        owner=manager,
+    )
+    with pytest.raises(ValidationError, match="revisão de plano"):
+        definition.save()
+    with pytest.raises(IntegrityError):
+        ICTStrategicObjectiveVersion.objects.bulk_create([definition])
+
+
+@pytest.mark.django_db
+def test_admin_cannot_create_bare_objective_identities(rf, user_factory):
+    request = rf.get("/admin/governance/ictstrategicobjective/add/")
+    request.user = user_factory(superuser=True, username="objective.admin.check")
+    admin_instance = ICTStrategicObjectiveAdmin(ICTStrategicObjective, django_admin.site)
+    assert admin_instance.has_add_permission(request) is False

@@ -6,13 +6,14 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from django.core.exceptions import FieldDoesNotExist
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
 CURRENT_SCHEMA_TARGET = [
     ("core", "0013_alter_capability_code"),
-    ("governance", "0026_recompute_review_content_hashes"),
+    ("governance", "0027_objectives_require_plan"),
     ("compliance", "0010_program_campaign_closure"),
     ("integrations", "0004_unique_external_local_owner"),
     ("work", "0002_project_institutional_objective"),
@@ -295,6 +296,15 @@ def test_objective_consolidation_migration_preserves_relations_and_groups_versio
     MigrationExecutor(connection).migrate(
         [("governance", "0021_guiding_documents_cascade_schema")]
     )
+    # O indicador deixa de apontar para o objetivo legado para que a subida de
+    # volta ao schema atual (0027 exclui objetivos fora de plano e bloqueia
+    # indicadores escopados a eles) não encontre dados órfãos no teardown.
+    cleanup_apps = MigrationExecutor(connection).loader.project_state(
+        [("governance", "0021_guiding_documents_cascade_schema")]
+    ).apps
+    cleanup_apps.get_model("governance", "PerformanceIndicator").objects.filter(
+        pk=ids["operational_indicator"]
+    ).update(objective=None, service_id=ids["service"])
 
 
 @pytest.mark.django_db(transaction=True)
@@ -1113,3 +1123,405 @@ def test_guiding_document_cascade_migration_preserves_history_and_assignments():
     assert migrated_audit.object_type == "governance.normativerevision"
     assert migrated_audit.entry_hash == "6" * 64
     MigrationExecutor(connection).migrate(new_targets)
+
+
+def _seed_apocryphal_objectives(apps):
+    """Cria, no estado 0026, um OETIC planejado e um apócrifo (origin=LEGACY).
+
+    O apócrifo recebe decisão de governança e acompanhamento de monitoria para
+    exercitar a limpeza de referências durante a migração, inclusive dos
+    descendentes protegidos do planejamento.
+    """
+    User = apps.get_model("auth", "User")
+    Unit = apps.get_model("core", "OrganizationUnit")
+    ReferenceValue = apps.get_model("governance", "ReferenceValue")
+    Body = apps.get_model("governance", "GovernanceBody")
+    Decision = apps.get_model("governance", "GovernanceDecision")
+    PerformanceIndicator = apps.get_model("governance", "PerformanceIndicator")
+    Template = apps.get_model("governance", "PlanningTemplate")
+    Cycle = apps.get_model("governance", "PlanningCycle")
+    Foundation = apps.get_model("governance", "PlanningFoundationRevision")
+    Plan = apps.get_model("governance", "ICTPlan")
+    Revision = apps.get_model("governance", "ICTPlanRevision")
+    Identity = apps.get_model("governance", "ICTStrategicObjective")
+    Version = apps.get_model("governance", "ICTStrategicObjectiveVersion")
+    Period = apps.get_model("governance", "PlanningMonitoringPeriod")
+    Update = apps.get_model("governance", "PlanningObjectiveUpdate")
+    Commitment = apps.get_model("governance", "PlanningIndicatorCommitment")
+    IndicatorMeasurement = apps.get_model("governance", "IndicatorMeasurement")
+    MeasurementLink = apps.get_model("governance", "PlanningIndicatorMeasurement")
+    Goal = apps.get_model("governance", "PlanningGoal")
+    Action = apps.get_model("governance", "PlanningAction")
+    ActionUpdate = apps.get_model("governance", "PlanningActionUpdate")
+    Milestone = apps.get_model("governance", "PlanningMilestone")
+    BudgetItem = apps.get_model("governance", "PlanningBudgetItem")
+    BudgetExecution = apps.get_model("governance", "PlanningBudgetExecution")
+    Risk = apps.get_model("governance", "PlanningRisk")
+    RiskUpdate = apps.get_model("governance", "PlanningRiskUpdate")
+
+    owner = User.objects.create(username="apocryphal-owner")
+    unit = Unit.objects.create(code="MIG-APOCRIFO", name="Unidade da migração de objetivos")
+    body = Body.objects.create(
+        code="BODY-APOCRIFO",
+        name="Comitê da migração de objetivos",
+        mandate="Deliberar.",
+        chair=owner,
+    )
+    template = Template.objects.create(
+        code="TPL-APOCRIFO",
+        name="Template da migração de objetivos",
+        description="",
+    )
+    cycle = Cycle.objects.create(
+        code="CYCLE-APOCRIFO",
+        title="Ciclo da migração de objetivos",
+        mode="CONSOLIDATED",
+        scope="INSTITUTIONAL",
+        template=template,
+        owner=owner,
+        preparation_body=body,
+        inventory_body=body,
+        final_body=body,
+        created_by=owner,
+    )
+    plan = Plan.objects.create(
+        cycle=cycle,
+        kind="CONSOLIDATED",
+        code="PLAN-APOCRIFO",
+        title="Plano consolidado da migração",
+    )
+    foundation = Foundation.objects.create(
+        cycle=cycle,
+        revision=1,
+        methodology="Método.",
+        organizational_strategies="Estratégia.",
+        work_plan="Plano de trabalho.",
+        work_start=date(2026, 1, 1),
+        work_end=date(2026, 6, 30),
+        previous_plan_results="Resultados.",
+        ict_organization="TIC.",
+        execution_capacity="Capacidade.",
+        created_by=owner,
+    )
+    revision = Revision.objects.create(
+        plan=plan,
+        foundation=foundation,
+        revision=1,
+        start_date=date(2026, 1, 1),
+        end_date=date(2029, 12, 31),
+        next_review=date(2028, 12, 31),
+        presentation="Apresentação.",
+        introduction="Introdução.",
+        created_by=owner,
+    )
+    planned_identity = Identity.objects.create(code="OETIC-PLAN-MIG", unit=unit)
+    planned_version = Version.objects.create(
+        objective=planned_identity,
+        plan_revision=revision,
+        origin="PLANNING",
+        title="Objetivo planejado",
+        description="Definição vinculada ao plano.",
+        target_description="Resultado planejado.",
+        start_date=date(2026, 1, 1),
+        target_date=date(2029, 12, 31),
+        owner=owner,
+    )
+    apocryphal_identity = Identity.objects.create(code="OETIC-LEG-MIG", unit=unit)
+    apocryphal_version = Version.objects.create(
+        objective=apocryphal_identity,
+        origin="LEGACY",
+        title="Objetivo apócrifo",
+        description="Definição fora de plano.",
+        target_description="Resultado fora de plano.",
+        start_date=date(2026, 1, 1),
+        target_date=date(2027, 12, 31),
+        owner=owner,
+    )
+    decision = Decision.objects.create(
+        reference="DEC-APOCRIFO",
+        title="Decisão vinculada ao apócrifo",
+        unit=unit,
+        decision_body=body,
+        decided_on=date(2026, 3, 1),
+        decision="Decidir.",
+        rationale="Histórico.",
+        owner=owner,
+        objective=apocryphal_identity,
+        evidence_url="",
+    )
+    period = Period.objects.create(
+        plan_revision=revision,
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 3, 31),
+        due_date=date(2026, 4, 10),
+    )
+    update = Update.objects.create(
+        period=period,
+        objective_version=apocryphal_version,
+        status="AT_RISK",
+        progress_percent=40,
+        narrative="Acompanhamento do objetivo apócrifo.",
+        updated_by=owner,
+    )
+    indicator_unit = ReferenceValue.objects.create(
+        kind="INDICATOR_UNIT",
+        code="PERCENT-APOCRYPHAL",
+        label="Percentual",
+        description="",
+    )
+    indicator = PerformanceIndicator.objects.create(
+        code="KPI-APOCRYPHAL",
+        name="Indicador do objetivo apócrifo",
+        description="Indicador usado para exercitar a limpeza de monitoria.",
+        direction="AT_LEAST",
+        target_value=Decimal("90.00"),
+        periodicity="QUARTERLY",
+        calculation_method="Cálculo.",
+        owner=owner,
+        unit=unit,
+        unit_of_measure=indicator_unit,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        definition_hash="a" * 64,
+        objective=planned_identity,
+    )
+    commitment = Commitment.objects.create(
+        plan_revision=revision,
+        objective=apocryphal_version,
+        indicator=indicator,
+        target_value=Decimal("90.00"),
+        target_date=date(2027, 12, 31),
+        definition_snapshot={},
+        definition_hash="a" * 64,
+    )
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=period.period_start,
+        period_end=period.period_end,
+        actual_value=Decimal("88.00"),
+        measured_by=owner,
+    )
+    measurement_link = MeasurementLink.objects.create(
+        period=period,
+        commitment=commitment,
+        measurement=measurement,
+        updated_by=owner,
+    )
+    goal = Goal.objects.create(
+        plan_revision=revision,
+        code="META-APOCRYPHAL",
+        title="Meta do objetivo apócrifo",
+        description="Meta descendente.",
+        target_description="Resultado.",
+        target_date=date(2027, 12, 31),
+        owner=owner,
+        strategic_objective=apocryphal_version,
+    )
+    action = Action.objects.create(
+        plan_revision=revision,
+        goal=goal,
+        code="ACAO-APOCRYPHAL",
+        title="Ação do objetivo apócrifo",
+        description="Ação descendente.",
+        owner=owner,
+        planned_start=date(2026, 1, 1),
+        planned_end=date(2027, 12, 31),
+    )
+    milestone = Milestone.objects.create(
+        plan_revision=revision,
+        action=action,
+        title="Marco descendente",
+        due_date=date(2027, 6, 30),
+        acceptance_criteria="Critério.",
+    )
+    budget_item = BudgetItem.objects.create(
+        plan_revision=revision,
+        action=action,
+        fiscal_year=2026,
+        category="Infraestrutura",
+        planned_amount=Decimal("100.00"),
+    )
+    budget_execution = BudgetExecution.objects.create(
+        period=period,
+        budget_item=budget_item,
+        committed_amount=Decimal("100.00"),
+        executed_amount=Decimal("50.00"),
+        updated_by=owner,
+    )
+    risk = Risk.objects.create(
+        plan_revision=revision,
+        action=action,
+        code="RISCO-APOCRYPHAL",
+        title="Risco descendente",
+        description="Risco.",
+        probability=2,
+        impact=3,
+        response="ACCEPT",
+        treatment="Monitorar.",
+        owner=owner,
+        due_date=date(2027, 6, 30),
+    )
+    risk_update = RiskUpdate.objects.create(
+        period=period,
+        risk=risk,
+        status="OPEN",
+        probability=2,
+        impact=3,
+        narrative="Atualização do risco.",
+        updated_by=owner,
+    )
+    action_update = ActionUpdate.objects.create(
+        period=period,
+        action=action,
+        status="PLANNED",
+        progress_percent=0,
+        narrative="Atualização da ação.",
+        updated_by=owner,
+    )
+    return {
+        "owner": owner.pk,
+        "planned_identity": planned_identity.pk,
+        "planned_version": planned_version.pk,
+        "apocryphal_identity": apocryphal_identity.pk,
+        "apocryphal_version": apocryphal_version.pk,
+        "decision": decision.pk,
+        "period": period.pk,
+        "update": update.pk,
+        "commitment": commitment.pk,
+        "measurement": measurement.pk,
+        "measurement_link": measurement_link.pk,
+        "goal": goal.pk,
+        "action": action.pk,
+        "milestone": milestone.pk,
+        "budget_item": budget_item.pk,
+        "budget_execution": budget_execution.pk,
+        "risk": risk.pk,
+        "risk_update": risk_update.pk,
+        "action_update": action_update.pk,
+    }
+
+
+@pytest.mark.django_db(transaction=True)
+def test_objectives_require_plan_migration_deletes_apocryphal_definitions():
+    old_target = [("governance", "0026_recompute_review_content_hashes")]
+    new_target = [("governance", "0027_objectives_require_plan")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_target)
+    old_apps = executor.loader.project_state(old_target).apps
+
+    ids = _seed_apocryphal_objectives(old_apps)
+    # Executor novo: o loader do original ainda marca 0027 como aplicada.
+    MigrationExecutor(connection).migrate(new_target)
+    new_apps = MigrationExecutor(connection).loader.project_state(new_target).apps
+    NewIdentity = new_apps.get_model("governance", "ICTStrategicObjective")
+    NewVersion = new_apps.get_model("governance", "ICTStrategicObjectiveVersion")
+    NewDecision = new_apps.get_model("governance", "GovernanceDecision")
+    NewUpdate = new_apps.get_model("governance", "PlanningObjectiveUpdate")
+    NewPeriod = new_apps.get_model("governance", "PlanningMonitoringPeriod")
+    NewCommitment = new_apps.get_model("governance", "PlanningIndicatorCommitment")
+    NewIndicatorMeasurement = new_apps.get_model("governance", "IndicatorMeasurement")
+    NewMeasurementLink = new_apps.get_model("governance", "PlanningIndicatorMeasurement")
+    NewGoal = new_apps.get_model("governance", "PlanningGoal")
+    NewAction = new_apps.get_model("governance", "PlanningAction")
+    NewActionUpdate = new_apps.get_model("governance", "PlanningActionUpdate")
+    NewMilestone = new_apps.get_model("governance", "PlanningMilestone")
+    NewBudgetItem = new_apps.get_model("governance", "PlanningBudgetItem")
+    NewBudgetExecution = new_apps.get_model("governance", "PlanningBudgetExecution")
+    NewRisk = new_apps.get_model("governance", "PlanningRisk")
+    NewRiskUpdate = new_apps.get_model("governance", "PlanningRiskUpdate")
+
+    assert not NewIdentity.objects.filter(pk=ids["apocryphal_identity"]).exists()
+    assert not NewVersion.objects.filter(pk=ids["apocryphal_version"]).exists()
+    assert NewVersion.objects.filter(pk=ids["planned_version"]).exists()
+    assert NewIdentity.objects.filter(pk=ids["planned_identity"]).exists()
+    assert NewDecision.objects.get(pk=ids["decision"]).objective_id is None
+    assert not NewUpdate.objects.filter(pk=ids["update"]).exists()
+    assert NewPeriod.objects.filter(pk=ids["period"]).exists()
+    for model, key in (
+        (NewCommitment, "commitment"),
+        (NewMeasurementLink, "measurement_link"),
+        (NewGoal, "goal"),
+        (NewAction, "action"),
+        (NewActionUpdate, "action_update"),
+        (NewMilestone, "milestone"),
+        (NewBudgetItem, "budget_item"),
+        (NewBudgetExecution, "budget_execution"),
+        (NewRisk, "risk"),
+        (NewRiskUpdate, "risk_update"),
+    ):
+        assert not model.objects.filter(pk=ids[key]).exists()
+    assert NewIndicatorMeasurement.objects.filter(pk=ids["measurement"]).exists()
+    with pytest.raises(FieldDoesNotExist):
+        NewVersion._meta.get_field("origin")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_objectives_require_plan_migration_blocks_on_indicators_scoped_to_apocryphal():
+    old_target = [("governance", "0026_recompute_review_content_hashes")]
+    new_target = [("governance", "0027_objectives_require_plan")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_target)
+    old_apps = executor.loader.project_state(old_target).apps
+
+    ids = _seed_apocryphal_objectives(old_apps)
+    User = old_apps.get_model("auth", "User")
+    Unit = old_apps.get_model("core", "OrganizationUnit")
+    ReferenceValue = old_apps.get_model("governance", "ReferenceValue")
+    Service = old_apps.get_model("governance", "Service")
+    Identity = old_apps.get_model("governance", "ICTStrategicObjective")
+    Indicator = old_apps.get_model("governance", "PerformanceIndicator")
+
+    owner = User.objects.get(pk=ids["owner"])
+    unit = Unit.objects.get(code="MIG-APOCRIFO")
+    indicator_unit = ReferenceValue.objects.create(
+        kind="INDICATOR_UNIT",
+        code="PERCENT-APOCRIFO",
+        label="Percentual",
+        description="",
+    )
+    service = Service.objects.create(
+        name="Serviço do indicador bloqueante",
+        slug="servico-indicador-bloqueante",
+        service_type="BUSINESS",
+        description="Serviço para reescopar o indicador.",
+        audience="Interna",
+        request_instructions="",
+        request_url="",
+        service_hours="",
+        support_contact="",
+        unit=unit,
+    )
+    Indicator.objects.create(
+        code="KPI-BLOQUEIO",
+        name="Indicador escopado ao apócrifo",
+        description="Indicador cujo único escopo é o objetivo fora de plano.",
+        direction="AT_LEAST",
+        target_value=Decimal("90.00"),
+        periodicity="MONTHLY",
+        calculation_method="Cálculo.",
+        deduction_rule="",
+        owner=owner,
+        unit=unit,
+        unit_of_measure=indicator_unit,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        definition_hash="c" * 64,
+        objective=Identity.objects.get(pk=ids["apocryphal_identity"]),
+    )
+
+    with pytest.raises(RuntimeError, match="KPI-BLOQUEIO"):
+        MigrationExecutor(connection).migrate(new_target)
+
+    blocked = Indicator.objects.get(code="KPI-BLOQUEIO")
+    blocked.objective = None
+    blocked.service = service
+    blocked.save()
+    MigrationExecutor(connection).migrate(new_target)
+    new_apps = MigrationExecutor(connection).loader.project_state(new_target).apps
+    NewVersion = new_apps.get_model("governance", "ICTStrategicObjectiveVersion")
+    NewIndicator = new_apps.get_model("governance", "PerformanceIndicator")
+    assert NewVersion.objects.count() == 1
+    assert NewVersion.objects.filter(plan_revision__isnull=True).exists() is False
+    migrated_indicator = NewIndicator.objects.get(code="KPI-BLOQUEIO")
+    assert migrated_indicator.objective_id is None
+    assert migrated_indicator.service_id == service.pk

@@ -22,9 +22,6 @@ from compliance.models import (
 )
 from core.models import Notification, Role, RoleAssignment
 from governance.models import (
-    ICTObjectiveDefinitionOrigin,
-    ICTStrategicObjective,
-    ICTStrategicObjectiveVersion,
     IndicatorDirection,
     IndicatorMeasurement,
     IndicatorPeriodicity,
@@ -38,6 +35,7 @@ from governance.models import (
     ServiceType,
 )
 from governance.services.oversight import return_measurement, submit_measurement
+from tests.planning_helpers import planned_objective
 
 
 def _select_unit(client, unit, *, next_url=None):
@@ -51,23 +49,16 @@ def _select_unit(client, unit, *, next_url=None):
 
 
 def _objective(*, code, unit, owner, due_date, status=ObjectiveStatus.AT_RISK):
-    objective = ICTStrategicObjective.objects.create(
+    today = timezone.localdate()
+    return planned_objective(
         code=code,
         unit=unit,
+        owner=owner,
         status=status,
         progress_percent=100 if status == ObjectiveStatus.ACHIEVED else 25,
-    )
-    ICTStrategicObjectiveVersion.objects.create(
-        objective=objective,
-        origin=ICTObjectiveDefinitionOrigin.LEGACY,
-        title=f"Objetivo {code}",
-        description="Objetivo usado para validar minhas pendências.",
-        target_description="Concluir o objetivo.",
-        start_date=due_date - timedelta(days=30),
+        start_date=min(due_date, today) - timedelta(days=30),
         target_date=due_date,
-        owner=owner,
     )
-    return objective
 
 
 @pytest.mark.django_db

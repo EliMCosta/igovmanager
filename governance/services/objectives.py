@@ -3,17 +3,11 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import date
 
-from django.db.models import Case, Count, DateField, Exists, OuterRef, Prefetch, Q, Subquery, When
+from django.db.models import Count, DateField, Exists, OuterRef, Prefetch, Q, Subquery
 from django.utils import timezone
 
-from core.permissions import (
-    GOVERNANCE_READ_CAPABILITIES,
-    active_unit_scope_id,
-    globally_scoped,
-    permitted_unit_ids,
-)
+from core.permissions import active_unit_scope_id
 from governance.models import (
-    ICTObjectiveDefinitionOrigin,
     ICTPlanRevisionState,
     ICTStrategicObjective,
     ICTStrategicObjectiveVersion,
@@ -29,7 +23,7 @@ def _definition_queryset(user):
     restricted_cycle_ids = {cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)}
     queryset = (
         ICTStrategicObjectiveVersion.objects.filter(
-            Q(origin=ICTObjectiveDefinitionOrigin.LEGACY) | Q(plan_revision__plan__cycle_id__in=cycle_ids)
+            plan_revision__plan__cycle_id__in=cycle_ids
         )
         .select_related(
             "owner",
@@ -42,13 +36,9 @@ def _definition_queryset(user):
         queryset = queryset.filter(
             ~Q(visibility=PlanningVisibility.RESTRICTED)
             | Q(plan_revision__plan__cycle_id__in=restricted_cycle_ids)
-            | Q(origin=ICTObjectiveDefinitionOrigin.LEGACY)
         )
     else:
-        queryset = queryset.exclude(
-            origin=ICTObjectiveDefinitionOrigin.PLANNING,
-            visibility=PlanningVisibility.RESTRICTED,
-        )
+        queryset = queryset.exclude(visibility=PlanningVisibility.RESTRICTED)
     return queryset
 
 
@@ -62,16 +52,11 @@ def resolve_objective_definition(
     planning = [
         item
         for item in definitions
-        if item.origin == ICTObjectiveDefinitionOrigin.PLANNING
-        and item.plan_revision.state in {ICTPlanRevisionState.APPROVED, ICTPlanRevisionState.SUPERSEDED}
+        if item.plan_revision.state in {ICTPlanRevisionState.APPROVED, ICTPlanRevisionState.SUPERSEDED}
     ]
     active = [item for item in planning if item.start_date <= today <= item.target_date]
     ended = [item for item in planning if item.target_date < today]
     upcoming = [item for item in planning if item.start_date > today]
-    legacy = next(
-        (item for item in definitions if item.origin == ICTObjectiveDefinitionOrigin.LEGACY),
-        None,
-    )
 
     if active:
         current = max(
@@ -91,9 +76,6 @@ def resolve_objective_definition(
             ),
         )
         state = "ENDED"
-    elif legacy:
-        current = legacy
-        state = "UNPLANNED"
     else:
         current = None
         state = "UPCOMING" if upcoming else "DRAFT"
@@ -136,17 +118,9 @@ def objective_catalog(
         )
     )
 
-    global_access = globally_scoped(user, GOVERNANCE_READ_CAPABILITIES)
-    unit_ids = permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
     result = []
     for objective in queryset:
-        definitions = objective._visible_definitions
-        unit_visible = global_access or objective.unit_id is None or str(objective.unit_id) in unit_ids
-        planning_visible = any(item.origin == ICTObjectiveDefinitionOrigin.PLANNING for item in definitions)
-        legacy_visible = unit_visible and any(
-            item.origin == ICTObjectiveDefinitionOrigin.LEGACY for item in definitions
-        )
-        if not planning_visible and not legacy_visible:
+        if not objective._visible_definitions:
             continue
         resolved = resolve_objective_definition(objective, today=today)
         if resolved.resolved_definition is not None or resolved.next_definition is not None:
@@ -190,43 +164,17 @@ def objective_dashboard_summary(
     ]
     active = visible.filter(
         objective_id=OuterRef("pk"),
-        origin=ICTObjectiveDefinitionOrigin.PLANNING,
         plan_revision__state__in=planning_states,
         start_date__lte=today,
         target_date__gte=today,
     ).order_by("-start_date", "-plan_revision__approved_at")
-    ended = visible.filter(
-        objective_id=OuterRef("pk"),
-        origin=ICTObjectiveDefinitionOrigin.PLANNING,
-        plan_revision__state__in=planning_states,
-        target_date__lt=today,
-    )
-    legacy = visible.filter(
-        objective_id=OuterRef("pk"),
-        origin=ICTObjectiveDefinitionOrigin.LEGACY,
-    ).order_by("created_at")
-
-    global_access = globally_scoped(user, GOVERNANCE_READ_CAPABILITIES)
-    unit_ids = permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
-    legacy_scope = Q(unit__isnull=True) | Q(unit_id__in=unit_ids)
-    if global_access:
-        legacy_scope = Q()
 
     identities = (
-        identities.annotate(
-            _has_active=Exists(active),
-            _has_ended=Exists(ended),
-            _has_legacy=Exists(legacy),
-        )
-        .filter(Q(_has_active=True) | (Q(_has_legacy=True, _has_ended=False) & legacy_scope))
+        identities.annotate(_has_active=Exists(active))
+        .filter(_has_active=True)
         .annotate(
-            _current_target=Case(
-                When(_has_active=True, then=Subquery(active.values("target_date")[:1])),
-                When(
-                    _has_legacy=True,
-                    _has_ended=False,
-                    then=Subquery(legacy.values("target_date")[:1]),
-                ),
+            _current_target=Subquery(
+                active.values("target_date")[:1],
                 output_field=DateField(),
             )
         )

@@ -33,9 +33,7 @@ from governance.models import (
     EvaluationState,
     ExerciseOutcome,
     GovernanceRisk,
-    ICTObjectiveDefinitionOrigin,
     ICTStrategicObjective,
-    ICTStrategicObjectiveVersion,
     IndicatorDirection,
     IndicatorManagementLevel,
     IndicatorMeasurement,
@@ -77,6 +75,7 @@ from governance.services.oversight import (
     submit_supplier_evaluation,
 )
 from governance.services.review_support import notify
+from tests.planning_helpers import planned_objective
 
 
 def reference(kind: str, code: str) -> ReferenceValue:
@@ -199,15 +198,12 @@ def test_risk_scores_and_objective_rules(client, unit, user_factory):
         objective.full_clean()
     objective.status = ObjectiveStatus.ACTIVE
     objective.full_clean()
-    objective.save()
-    ICTStrategicObjectiveVersion.objects.create(
-        objective=objective,
-        origin=ICTObjectiveDefinitionOrigin.LEGACY,
+    objective = planned_objective(
+        code="OBJ-1",
+        unit=unit,
+        owner=owner,
         title="Elevar a resiliência",
         description="Objetivo institucional",
-        owner=owner,
-        start_date=timezone.localdate(),
-        target_date=timezone.localdate() + timedelta(days=365),
         target_description="Todos os serviços críticos testados",
     )
 

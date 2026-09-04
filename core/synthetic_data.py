@@ -121,9 +121,10 @@ from governance.models import (
     GuidingDocumentRevisionState,
     GuidingDocumentSourceKind,
     GuidingDocumentVisibility,
-    ICTObjectiveDefinitionOrigin,
+    ICTObjectiveAlignment,
     ICTPlan,
     ICTPlanKind,
+    ICTPlanRevision,
     ICTStrategicObjective,
     ICTStrategicObjectiveVersion,
     IndicatorDirection,
@@ -134,8 +135,8 @@ from governance.models import (
     InstitutionalIndicatorTarget,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
-    InstitutionalTheme,
     InstitutionalPage,
+    InstitutionalTheme,
     InstrumentType,
     ITProcess,
     Lifecycle,
@@ -143,16 +144,27 @@ from governance.models import (
     ObjectiveStatus,
     ObligationStatus,
     PerformanceIndicator,
+    PlanningAction,
+    PlanningBudgetItem,
+    PlanningCriticalSuccessFactor,
     PlanningCycle,
+    PlanningDecisionOutcome,
     PlanningFoundationRevision,
+    PlanningGoal,
     PlanningGuidingDocument,
+    PlanningIndicatorCommitment,
     PlanningMode,
     PlanningNeed,
     PlanningNeedAlignment,
     PlanningNeedCampaign,
     PlanningNeedCategory,
+    PlanningNeedState,
+    PlanningPersonnelAction,
     PlanningPrinciple,
+    PlanningPriorityCriterion,
     PlanningReferenceDocument,
+    PlanningRisk,
+    PlanningRiskResponse,
     PlanningScope,
     PlanningTeamMember,
     PlanningTeamRole,
@@ -199,6 +211,20 @@ from governance.services.oversight import (
     submit_measurement,
     submit_supplier_evaluation,
 )
+from governance.services.planning import (
+    close_need_campaign,
+    consolidate_need_campaign,
+    decide_inventory,
+    decide_plan_revision,
+    decide_work_plan,
+    open_need_campaign,
+    score_need,
+    submit_inventory,
+    submit_need,
+    submit_plan_revision,
+    submit_work_plan,
+    triage_need,
+)
 from governance.services.publication import (
     approve,
     prepare_draft,
@@ -218,7 +244,7 @@ from integrations.models import (
     WebhookState,
 )
 
-DATASET_VERSION = "2026.2-realistic-v5"
+DATASET_VERSION = "2026.2-realistic-v6"
 DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
 CURRENT_PLANNING_CODE = "ACE-PETIPDTI-2026"
@@ -724,26 +750,6 @@ def _seed_governance(context: SyntheticContext) -> None:
         active=True,
     )
     body.members.add(bruno, diego, admin, elena)
-    objective = _checked(
-        ICTStrategicObjective,
-        code="ACE-OBJ-01",
-        unit=tic,
-        status=ObjectiveStatus.AT_RISK,
-        progress_percent=62,
-    )
-    objective_definition = _checked(
-        ICTStrategicObjectiveVersion,
-        objective=objective,
-        origin=ICTObjectiveDefinitionOrigin.LEGACY,
-        title="Elevar a confiabilidade dos serviços digitais",
-        description="Reduzir interrupções e melhorar a experiência dos usuários.",
-        target_description="Atingir disponibilidade consolidada de 99,9%.",
-        start_date=context.today - timedelta(days=180),
-        target_date=context.today + timedelta(days=185),
-        owner=bruno,
-    )
-    objective_definition.services.add(context.services["cidadao"])
-    objective_definition.processes.add(context.processes["parent"])
     GovernanceDecision.objects.create(
         reference="CGTIC-ACE-2026-01",
         title="Priorizar recuperação do portal de serviços",
@@ -755,7 +761,6 @@ def _seed_governance(context: SyntheticContext) -> None:
         owner=bruno,
         due_date=context.today - timedelta(days=10),
         status=DecisionStatus.IN_PROGRESS,
-        objective=objective,
         evidence_url="https://sei.example.invalid/decisoes/ace-01",
     )
     risk_category = context.references[(ReferenceValueKind.RISK_CATEGORY, "CIBER")]
@@ -1139,6 +1144,13 @@ def _seed_governance(context: SyntheticContext) -> None:
 def _seed_planning(context: SyntheticContext) -> None:
     bruno = context.users["bruno.governanca"]
     katia = context.users["katia.tic"]
+    approver = context.users["admin.local"]
+    decision_values = {
+        "outcome": PlanningDecisionOutcome.APPROVED,
+        "decided_on": context.today,
+        "opinion": "Aprovado pelo colegiado para execução e acompanhamento.",
+        "evidence_url": "https://sei.example.invalid/decisoes/planejamento-ace",
+    }
     body = GovernanceBody.objects.get(code="CGTIC-ACE")
     template = PlanningTemplate.objects.get(code="SISP")
     contributor_role, _ = AccessRole.objects.update_or_create(
@@ -1170,6 +1182,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         inventory_body=body,
         final_body=body,
         created_by=bruno,
+        monitoring_cadence=IndicatorPeriodicity.MONTHLY,
     )
     PlanningTeamMember.objects.create(
         cycle=cycle,
@@ -1203,9 +1216,9 @@ def _seed_planning(context: SyntheticContext) -> None:
         work_plan="Preparar, diagnosticar, planejar, deliberar e publicar o plano consolidado.",
         work_start=context.today,
         work_end=context.today + timedelta(days=120),
-        previous_plan_results="Avaliação do plano anterior em preparação.",
+        previous_plan_results="O plano anterior ampliou a disponibilidade dos serviços prioritários.",
         ict_organization="Unidade de TIC central com responsáveis por arquitetura e contratos.",
-        execution_capacity="Capacidade inicial em levantamento pelas oficinas de diagnóstico.",
+        execution_capacity="Equipe de infraestrutura disponível para executar a redundância priorizada.",
         created_by=bruno,
     )
     PlanningReferenceDocument.objects.create(
@@ -1230,6 +1243,18 @@ def _seed_planning(context: SyntheticContext) -> None:
         document_revision=context.institutional_plan_revision,
         visibility=PlanningVisibility.PUBLIC,
     )
+    submit_work_plan(foundation, bruno, approver)
+    foundation = decide_work_plan(
+        foundation, approver, reference="CGTIC-ACE-TRABALHO", **decision_values
+    )
+    criterion = _checked(
+        PlanningPriorityCriterion,
+        foundation=foundation,
+        code="CONTINUIDADE",
+        name="Continuidade dos serviços",
+        description="Contribuição para a disponibilidade dos serviços prioritários.",
+        weight=Decimal("100.00"),
+    )
     campaign = PlanningNeedCampaign.objects.create(
         foundation=foundation,
         title="Coleta de necessidades para 2026–2027",
@@ -1238,6 +1263,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         ends_on=context.today + timedelta(days=30),
         created_by=bruno,
     )
+    open_need_campaign(campaign, bruno)
     need = PlanningNeed.objects.create(
         campaign=campaign,
         code="NEC-TIC-001",
@@ -1256,6 +1282,151 @@ def _seed_planning(context: SyntheticContext) -> None:
         rationale="A necessidade materializa a continuidade definida pelo OEI-01.",
         visibility=PlanningVisibility.PUBLIC,
     )
+    submit_need(need, katia)
+    triage_need(need, bruno, outcome=PlanningNeedState.ACCEPTED)
+    close_need_campaign(campaign, bruno)
+    score_need(need, bruno, {criterion.code: (5, "Serviço crítico ao cidadão.")})
+    campaign = consolidate_need_campaign(campaign, bruno)
+    submit_inventory(foundation, bruno, approver)
+    foundation = decide_inventory(
+        foundation, approver, reference="CGTIC-ACE-INVENTARIO", **decision_values
+    )
+
+    plan_revision = _checked(
+        ICTPlanRevision,
+        plan=plan,
+        foundation=foundation,
+        revision=1,
+        start_date=context.today - timedelta(days=180),
+        end_date=context.today + timedelta(days=185),
+        next_review=context.today + timedelta(days=30),
+        presentation="Planejamento consolidado orientado à confiabilidade dos serviços.",
+        introduction="Revisão aprovada para manter o OETIC vigente no catálogo de aceite.",
+        terms_and_abbreviations="TIC — Tecnologia da Informação e Comunicação.",
+        narrative_visibility=PlanningVisibility.PUBLIC,
+        created_by=bruno,
+    )
+    objective = _checked(
+        ICTStrategicObjective,
+        code="ACE-OBJ-01",
+        unit=context.units["TIC"],
+        status=ObjectiveStatus.AT_RISK,
+        progress_percent=62,
+    )
+    GovernanceDecision.objects.filter(reference="CGTIC-ACE-2026-01").update(
+        objective=objective,
+    )
+    objective_version = _checked(
+        ICTStrategicObjectiveVersion,
+        objective=objective,
+        plan_revision=plan_revision,
+        title="Elevar a confiabilidade dos serviços digitais",
+        description="Reduzir interrupções e melhorar a experiência dos usuários.",
+        target_description="Atingir disponibilidade consolidada de 99,9%.",
+        start_date=plan_revision.start_date,
+        target_date=plan_revision.end_date,
+        owner=bruno,
+        visibility=PlanningVisibility.PUBLIC,
+        sort_order=10,
+    )
+    objective_version.services.add(context.services["cidadao"])
+    objective_version.processes.add(context.processes["parent"])
+    ICTObjectiveAlignment.objects.create(
+        ict_objective_version=objective_version,
+        institutional_objective_version=context.institutional_objective_version,
+        contribution="Aumentar a disponibilidade dos serviços prioritários ao cidadão.",
+        visibility=PlanningVisibility.PUBLIC,
+        sort_order=10,
+    )
+    commitment = _checked(
+        PlanningIndicatorCommitment,
+        plan_revision=plan_revision,
+        objective=objective_version,
+        indicator=context.indicator,
+        baseline_value=Decimal("99.7000"),
+        target_value=Decimal("99.9000"),
+        target_date=plan_revision.end_date,
+        visibility=PlanningVisibility.PUBLIC,
+        sort_order=10,
+    )
+    goal = _checked(
+        PlanningGoal,
+        plan_revision=plan_revision,
+        code="ACE-META-01",
+        title="Garantir disponibilidade dos serviços prioritários",
+        description="Eliminar pontos únicos de falha na plataforma de serviços.",
+        target_description="Atingir disponibilidade de 99,9%.",
+        target_date=plan_revision.end_date,
+        owner=bruno,
+        strategic_objective=objective_version,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    goal.indicator_commitments.add(commitment)
+    action = _checked(
+        PlanningAction,
+        plan_revision=plan_revision,
+        goal=goal,
+        code="ACE-ACAO-01",
+        title="Implantar redundância na plataforma de serviços",
+        description="Distribuir componentes críticos e testar a recuperação do portal.",
+        owner=bruno,
+        planned_start=plan_revision.start_date,
+        planned_end=plan_revision.end_date,
+        estimated_cost=Decimal("100000.00"),
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    action.needs.add(need)
+    action.services.add(context.services["cidadao"])
+    action.processes.add(context.processes["parent"])
+    _checked(
+        PlanningPersonnelAction,
+        plan_revision=plan_revision,
+        code="ACE-PESSOAL-01",
+        title="Capacitar a equipe em recuperação de serviços",
+        competency_gap="Operação de ambientes redundantes.",
+        planned_response="Treinamento e exercício de recuperação da plataforma.",
+        owner=bruno,
+        due_date=context.today + timedelta(days=60),
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    _checked(
+        PlanningBudgetItem,
+        plan_revision=plan_revision,
+        action=action,
+        fiscal_year=context.today.year,
+        category="Infraestrutura",
+        funding_source="Orçamento institucional",
+        planned_amount=action.estimated_cost,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    _checked(
+        PlanningCriticalSuccessFactor,
+        plan_revision=plan_revision,
+        title="Disponibilidade da equipe e dos recursos",
+        description="Reservar capacidade técnica e orçamento para a implantação da redundância.",
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    _checked(
+        PlanningRisk,
+        plan_revision=plan_revision,
+        action=action,
+        code="ACE-RISCO-01",
+        title="Atraso na implantação da redundância",
+        description="A indisponibilidade de componentes pode comprometer o cronograma.",
+        probability=3,
+        impact=4,
+        response=PlanningRiskResponse.MITIGATE,
+        treatment="Antecipar aquisições e testar os componentes antes da implantação.",
+        owner=bruno,
+        due_date=context.today + timedelta(days=90),
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    submit_plan_revision(plan_revision, bruno, approver)
+    decide_plan_revision(
+        plan_revision, approver, reference="CGTIC-ACE-PLANO", **decision_values
+    )
+    cycle.refresh_from_db()
+    plan.refresh_from_db()
     context.campaign = campaign
     context.planning_cycle = cycle
     context.planning_plan = plan
@@ -1949,6 +2120,9 @@ def _dataset_counts() -> dict[str, int]:
         "planning_guiding_documents": PlanningGuidingDocument.objects.count(),
         "need_alignments": PlanningNeedAlignment.objects.count(),
         "planning_cycles": PlanningCycle.objects.count(),
+        "planning_objectives": ICTStrategicObjectiveVersion.objects.filter(
+            plan_revision__plan__cycle__code=CURRENT_PLANNING_CODE
+        ).count(),
         "publications": Publication.objects.count(),
         "snapshots": PublishedSnapshot.objects.count(),
         "programs": ComplianceProgram.objects.count(),
@@ -1984,6 +2158,7 @@ def verify_synthetic_data() -> dict[str, int]:
         "planning_guiding_documents": 1,
         "need_alignments": 1,
         "planning_cycles": 1,
+        "planning_objectives": 1,
         "publications": 10,
         "snapshots": 7,
         "programs": 2,

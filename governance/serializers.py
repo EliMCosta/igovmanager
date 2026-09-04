@@ -33,7 +33,6 @@ from governance.models import (
     GuidingDocumentKind,
     GuidingDocumentRevision,
     ICTObjectiveAlignment,
-    ICTObjectiveDefinitionOrigin,
     ICTPlan,
     ICTPlanRevision,
     ICTStrategicObjective,
@@ -478,7 +477,6 @@ class ICTStrategicObjectiveVersionSerializer(
             validated_data["objective"] = ICTStrategicObjective.objects.create(
                 **self.new_objective_values
             )
-        validated_data["origin"] = ICTObjectiveDefinitionOrigin.PLANNING
         return super().create(validated_data)
 
     class Meta:
@@ -501,11 +499,10 @@ class ICTStrategicObjectiveVersionSerializer(
             "processes",
             "visibility",
             "sort_order",
-            "origin",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "origin", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
         validators = []
 
 
@@ -998,7 +995,6 @@ class ICTStrategicObjectiveSerializer(serializers.ModelSerializer):
             services = scope_queryset(services, request.user)
         return {
             "id": str(definition.pk),
-            "origin": definition.origin,
             "plan_revision": str(definition.plan_revision_id or ""),
             "title": definition.title,
             "description": definition.description,
