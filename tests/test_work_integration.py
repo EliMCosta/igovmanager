@@ -557,7 +557,7 @@ def test_comment_attachment_is_private_audited_and_immutable_after_close(
     assert response["Content-Disposition"].startswith("attachment;")
     assert response["X-Content-Type-Options"] == "nosniff"
     assert response["Cache-Control"] == "private, no-store"
-    response.close()
+    assert b"".join(response.streaming_content) == content
 
     transition_task(actor=actor, task=task, action="done")
     with pytest.raises(ValidationError, match="imutáveis"):

@@ -85,7 +85,7 @@ test("conformidade conecta todas as listas do trabalho de primeira e segunda lin
   ).toBeVisible();
 });
 
-test("planejamento oferece entrada local e oito fases contínuas", async ({
+test("planejamento oferece entrada local e seis áreas do planejamento", async ({
   page,
 }) => {
   await login(page, "bruno.governanca");
@@ -98,10 +98,10 @@ test("planejamento oferece entrada local e oito fases contínuas", async ({
 
   await page.getByRole("link", { name: /ACE-PETIPDTI-2026/ }).first().click();
   const phases = page.getByRole("navigation", { name: "Fases do planejamento" });
-  await expect(phases.getByRole("link")).toHaveCount(8);
+  await expect(phases.getByRole("link")).toHaveCount(6);
   await expect(phases.locator('[aria-current="page"]')).toHaveCount(1);
-  await phases.getByRole("link", { name: "Estratégia", exact: true }).click();
-  await expect(phases.locator('[aria-current="page"]')).toHaveText("Estratégia");
+  await phases.getByRole("link", { name: "Plano", exact: true }).click();
+  await expect(phases.locator('[aria-current="page"]')).toHaveText("Plano");
   await expect(
     page.locator('a[href*="/gestao/governanca/planejamento/objetivos-tic/"]').first(),
   ).toBeVisible();

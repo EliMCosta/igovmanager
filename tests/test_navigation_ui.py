@@ -512,7 +512,7 @@ def test_breadcrumbs_resolve_plan_period_indicator_and_continuity_parents():
     plan_breadcrumbs = _breadcrumbs(plan_form)
     assert plan_breadcrumbs.index("PETI-PDTI-2027") < plan_breadcrumbs.index("PDTI-2027")
     assert (
-        f'href="{reverse("management:planning-cycle-detail", args=[cycle_id])}?tab=strategy">'
+        f'href="{reverse("management:planning-cycle-detail", args=[cycle_id])}?tab=plan&amp;section=strategy">'
         "PDTI-2027</a>"
     ) in plan_breadcrumbs
 

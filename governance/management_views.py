@@ -94,8 +94,8 @@ from governance.forms import (
     IndicatorMeasurementForm,
     InstitutionalIndicatorTargetForm,
     InstitutionalObjectiveVersionForm,
-    InstitutionalThemeForm,
     InstitutionalPageForm,
+    InstitutionalThemeForm,
     ITProcessForm,
     OrganizationUnitForm,
     PerformanceIndicatorForm,
@@ -168,8 +168,8 @@ from governance.models import (
     InstitutionalIndicatorTarget,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
-    InstitutionalTheme,
     InstitutionalPage,
+    InstitutionalTheme,
     ITProcess,
     Lifecycle,
     MeasurementResult,
@@ -198,6 +198,7 @@ from governance.models import (
     PlanningNeedAlignment,
     PlanningNeedCampaign,
     PlanningNeedCampaignState,
+    PlanningNeedDisposition,
     PlanningNeedState,
     PlanningObjectiveUpdate,
     PlanningPersonnelAction,
@@ -274,8 +275,6 @@ from governance.services.oversight import (
     visible_contract_reviews,
 )
 from governance.services.planning import (
-    applicable_indicator_commitments,
-    can_update_monitoring_item,
     can_view_cycle,
     clone_annual_cycle,
     close_need_campaign,
@@ -287,6 +286,7 @@ from governance.services.planning import (
     ensure_cycle_manager,
     ensure_cycle_update_scope,
     ensure_monitor_contributor,
+    ensure_need_alignment_editor,
     ensure_need_campaign_collecting,
     ensure_need_contributor,
     initialize_cycle,
@@ -2713,6 +2713,12 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
             "institutional_themes",
         )
     )
+    selected_revision = None
+    if request.GET.get("revision"):
+        selected_revision = next((r for r in revisions if str(r.pk) == request.GET["revision"]), None)
+        if selected_revision is None:
+            raise Http404("Revisão inexistente neste documento.")
+        revisions = [selected_revision]
     if item.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
         objective_ids = {
             version.objective_id
@@ -2721,16 +2727,15 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
         }
         projects_by_objective: dict = {}
         if objective_ids:
-            from work.models import Project, ProjectStatus
+            from work.models import ProjectStatus
+            from work.permissions import project_queryset_for_user
 
             for project in (
-                Project.objects.filter(institutional_objective_id__in=objective_ids)
+                project_queryset_for_user(request.user).filter(institutional_objective_id__in=objective_ids)
                 .exclude(status=ProjectStatus.CANCELLED)
                 .order_by("planned_end")
             ):
-                projects_by_objective.setdefault(
-                    project.institutional_objective_id, []
-                ).append(project)
+                projects_by_objective.setdefault(project.institutional_objective_id, []).append(project)
         approved_measurements = _latest_approved_measurements_by_year(
             [
                 target.indicator_id
@@ -2759,9 +2764,7 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
             version.ui_krs = [
                 {
                     "target": target,
-                    "measurement": approved_measurements.get(
-                        (target.indicator_id, target.fiscal_year)
-                    ),
+                    "measurement": approved_measurements.get((target.indicator_id, target.fiscal_year)),
                 }
                 for target in version.indicator_targets.all()
             ]
@@ -2804,6 +2807,8 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/guiding_document_detail.html",
         {
             "item": item,
+            "selected_revision": selected_revision,
+            "display_revision": selected_revision or item.current_revision,
             "revisions": revisions,
             "can_manage": has_role(
                 request.user,
@@ -6716,8 +6721,13 @@ def integration_reconcile(request: HttpRequest, pk, choice: str) -> HttpResponse
     return redirect("management:integration-mapping-detail", pk=pk)
 
 
-def _planning_cycle_tab_url(cycle_pk, tab: str) -> str:
-    return f"{reverse('management:planning-cycle-detail', args=[cycle_pk])}?tab={tab}"
+def _planning_cycle_tab_url(cycle_pk, tab: str, revision=None, foundation=None) -> str:
+    from governance.services.planning_workspace import cycle_url
+
+    section = None
+    if tab in {"strategy", "actions", "resources", "approvals"}:
+        section, tab = tab, "plan"
+    return cycle_url(cycle_pk, tab, revision=revision, section=section, foundation=foundation)
 
 
 @login_required
@@ -6871,201 +6881,12 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-def _planning_visible_items(queryset, user, cycle):
-    if can_view_cycle(user, cycle, restricted=True):
-        return queryset
-    return queryset.exclude(visibility=PlanningVisibility.RESTRICTED)
-
-
 @login_required
 def planning_cycle_detail(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.planning_workspace import workspace
+
     cycle = get_object_or_404(scoped_planning_cycles(request.user), pk=pk)
-    foundations = list(
-        cycle.foundation_revisions.select_related("predecessor", "submitted_by").prefetch_related(
-            "decisions", "priority_criteria"
-        )
-    )
-    foundation = next(
-        (item for item in foundations if item.state != PlanningFoundationState.READY),
-        cycle.current_foundation,
-    )
-    plans = list(
-        cycle.plans.select_related("current_revision").prefetch_related(
-            "revisions__artifacts", "revisions__decisions", "revisions__monitoring_periods"
-        )
-    )
-    for plan in plans:
-        plan.ui_revisions = list(plan.revisions.all())
-        plan.ui_has_open = any(
-            revision.state
-            in {
-                ICTPlanRevisionState.DRAFT,
-                ICTPlanRevisionState.REVIEW,
-                ICTPlanRevisionState.RETURNED,
-            }
-            for revision in plan.ui_revisions
-        )
-        for revision in plan.ui_revisions:
-            revision.ui_themes = list(
-                _planning_visible_items(
-                    PlanningStrategicTheme.objects.filter(plan_revision=revision),
-                    request.user,
-                    cycle,
-                )
-            )
-            revision.ui_objectives = list(
-                _planning_visible_items(
-                    ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision).select_related(
-                        "objective"
-                    ).prefetch_related(
-                        "institutional_alignments__institutional_objective_version__objective"
-                    ),
-                    request.user,
-                    cycle,
-                )
-            )
-            revision.ui_indicators = list(
-                _planning_visible_items(
-                    PlanningIndicatorCommitment.objects.filter(
-                        plan_revision=revision
-                    ).select_related("indicator", "objective"),
-                    request.user,
-                    cycle,
-                )
-            )
-            commitment_measurements = _latest_approved_measurements_by_year(
-                [item.indicator_id for item in revision.ui_indicators]
-            )
-            for item in revision.ui_indicators:
-                item.ui_last_measurement = None
-                for year in range(revision.start_date.year, revision.end_date.year + 1):
-                    measurement = commitment_measurements.get(
-                        (item.indicator_id, year)
-                    )
-                    if measurement is not None and (
-                        item.ui_last_measurement is None
-                        or measurement.period_end > item.ui_last_measurement.period_end
-                    ):
-                        item.ui_last_measurement = measurement
-            revision.ui_goals = list(
-                _planning_visible_items(
-                    PlanningGoal.objects.filter(plan_revision=revision),
-                    request.user,
-                    cycle,
-                )
-            )
-            revision.ui_actions = list(
-                _planning_visible_items(
-                    PlanningAction.objects.filter(plan_revision=revision),
-                    request.user,
-                    cycle,
-                )
-            )
-            revision.ui_budgets = list(
-                _planning_visible_items(
-                    PlanningBudgetItem.objects.filter(plan_revision=revision),
-                    request.user,
-                    cycle,
-                )
-            )
-            revision.ui_risks = list(
-                _planning_visible_items(
-                    PlanningRisk.objects.filter(plan_revision=revision),
-                    request.user,
-                    cycle,
-                )
-            )
-    needs = PlanningNeed.objects.none()
-    campaign = None
-    if foundation:
-        campaign = getattr(foundation, "need_campaign", None)
-        if campaign:
-            needs = _planning_visible_items(
-                campaign.needs.select_related("unit", "requester", "merged_into").prefetch_related(
-                    "scores__criterion",
-                    "institutional_alignments__institutional_objective_version__objective",
-                ),
-                request.user,
-                cycle,
-            )
-    return render(
-        request,
-        "management/planning_cycle_detail.html",
-        {
-            "cycle": cycle,
-            "foundation": foundation,
-            "foundations": foundations,
-            "plans": plans,
-            "campaign": campaign,
-            "needs": needs,
-            "tab": request.GET.get("tab", "overview"),
-            "can_manage": _planning_can_manage(request.user, cycle),
-            "can_approve": _planning_has_scope(
-                request.user, cycle, CapabilityCode.PLANNING_APPROVE
-            ),
-            "can_monitor": _planning_has_scope(
-                request.user, cycle, CapabilityCode.PLANNING_MONITOR
-            ),
-            "can_publish": _planning_has_scope(
-                request.user, cycle, CapabilityCode.PUBLICATIONS_PREPARE
-            ),
-            "can_view_restricted": can_view_cycle(request.user, cycle, restricted=True),
-            "team_members": _planning_visible_items(
-                cycle.team_memberships.filter(active=True).select_related("user", "unit"),
-                request.user,
-                cycle,
-            ),
-            "references": (
-                _planning_visible_items(
-                    PlanningReferenceDocument.objects.filter(foundation=foundation),
-                    request.user,
-                    cycle,
-                )
-                if foundation
-                else []
-            ),
-            "guiding_documents": (
-                _planning_visible_items(
-                    PlanningGuidingDocument.objects.filter(foundation=foundation)
-                    .select_related("document_revision__document")
-                    .prefetch_related(
-                        "document_revision__institutional_objective_versions__objective"
-                    ),
-                    request.user,
-                    cycle,
-                )
-                if foundation
-                else []
-            ),
-            "principles": (
-                _planning_visible_items(
-                    PlanningPrinciple.objects.filter(foundation=foundation),
-                    request.user,
-                    cycle,
-                )
-                if foundation
-                else []
-            ),
-            "swot_items": (
-                _planning_visible_items(
-                    PlanningSWOTItem.objects.filter(foundation=foundation),
-                    request.user,
-                    cycle,
-                )
-                if foundation
-                else []
-            ),
-            "criteria": (
-                _planning_visible_items(
-                    PlanningPriorityCriterion.objects.filter(foundation=foundation),
-                    request.user,
-                    cycle,
-                )
-                if foundation
-                else []
-            ),
-        },
-    )
+    return render(request, "management/planning_cycle_detail.html", workspace(request, cycle))
 
 
 @roles_required(CapabilityCode.PLANNING_MANAGE)
@@ -7110,14 +6931,31 @@ def planning_team_member_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpRe
 def planning_foundation_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpResponse:
     cycle = get_object_or_404(PlanningCycle, pk=cycle_pk)
     ensure_cycle_manager(request.user, cycle)
-    foundation = (
-        get_object_or_404(PlanningFoundationRevision, pk=pk, cycle=cycle) if pk else None
-    )
-    if foundation is None and cycle.foundation_revisions.exclude(
-        state=PlanningFoundationState.READY
-    ).exists():
+    foundation = get_object_or_404(PlanningFoundationRevision, pk=pk, cycle=cycle) if pk else None
+    if (
+        foundation is None
+        and cycle.foundation_revisions.exclude(state=PlanningFoundationState.READY).exists()
+    ):
         raise PermissionDenied("O ciclo já possui uma base em elaboração.")
+    diagnosis = request.GET.get("phase") == "diagnosis"
+    destination = "needs" if diagnosis else "preparation"
     form = PlanningFoundationForm(request.POST or None, instance=foundation)
+    fields = (
+        PlanningFoundationRevision.DIAGNOSIS_FIELDS
+        if diagnosis
+        else PlanningFoundationRevision.PREPARATION_FIELDS
+    )
+    for name in list(form.fields):
+        if name not in fields:
+            form.fields.pop(name)
+    if foundation:
+        allowed = (
+            {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"}
+            if diagnosis
+            else {"PREPARATION_DRAFT", "PREPARATION_RETURNED"}
+        )
+        if foundation.state not in allowed:
+            raise PermissionDenied("Esta etapa não está editável.")
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -7131,7 +6969,7 @@ def planning_foundation_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpRes
                     item.created_by = request.user
                 item.save()
             messages.success(request, "Base comum do planejamento salva.")
-            return redirect(_planning_cycle_tab_url(cycle.pk, "preparation"))
+            return redirect(_planning_cycle_tab_url(cycle.pk, destination, foundation=foundation))
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
     return render(
@@ -7139,8 +6977,8 @@ def planning_foundation_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpRes
         "management/form.html",
         {
             "form": form,
-            "title": "Preparação e diagnóstico",
-            "cancel_url": _planning_cycle_tab_url(cycle.pk, "preparation"),
+            "title": "Diagnóstico" if diagnosis else "Preparação",
+            "cancel_url": _planning_cycle_tab_url(cycle.pk, destination, foundation=foundation),
             "navigation_cycle": cycle,
         },
     )
@@ -7202,6 +7040,7 @@ _PLANNING_CONTENT = {
         "plan_revision",
         "Compromisso de indicador",
     ),
+    "destinacao": (PlanningNeedDisposition, "plan_revision", "Destinação da necessidade"),
     "meta": (PlanningGoal, "plan_revision", "Meta do plano"),
     "acao": (PlanningAction, "plan_revision", "Ação do plano"),
     "marco": (PlanningMilestone, "plan_revision", "Marco da ação"),
@@ -7220,20 +7059,21 @@ _PLANNING_CONTENT_TABS = {
     "documento-direcionador": "preparation",
     "referencia": "preparation",
     "principio": "preparation",
-    "swot": "preparation",
+    "swot": "needs",
     "secao-base": "preparation",
     "criterio": "needs",
     "tema": "strategy",
     "objetivo": "strategy",
     "indicador": "strategy",
     "secao-plano": "strategy",
+    "destinacao": "actions",
     "meta": "actions",
     "acao": "actions",
     "marco": "actions",
-    "pessoal": "actions",
-    "orcamento": "actions",
-    "fator-critico": "actions",
-    "risco": "actions",
+    "pessoal": "resources",
+    "orcamento": "resources",
+    "fator-critico": "resources",
+    "risco": "resources",
 }
 
 
@@ -7241,14 +7081,18 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
     if parent_field == "foundation":
         if "document_revision" in form.fields:
             today = timezone.localdate()
-            current_ids = GuidingDocument.objects.filter(
-                kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
-                current_revision__state=GuidingDocumentRevisionState.APPROVED,
-                current_revision__effective_from__lte=today,
-            ).filter(
-                Q(current_revision__effective_to__isnull=True)
-                | Q(current_revision__effective_to__gte=today)
-            ).values("current_revision_id")
+            current_ids = (
+                GuidingDocument.objects.filter(
+                    kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+                    current_revision__state=GuidingDocumentRevisionState.APPROVED,
+                    current_revision__effective_from__lte=today,
+                )
+                .filter(
+                    Q(current_revision__effective_to__isnull=True)
+                    | Q(current_revision__effective_to__gte=today)
+                )
+                .values("current_revision_id")
+            )
             form.fields["document_revision"].queryset = (
                 GuidingDocumentRevision.objects.filter(pk__in=current_ids)
                 .select_related("document")
@@ -7256,43 +7100,45 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
             )
         if "template_section" in form.fields:
             form.fields["template_section"].queryset = parent.cycle.template.optional_sections.filter(
-                active=True
+                active=True, phase="DIAGNOSIS" if request.GET.get("phase") == "diagnosis" else "PREPARATION", applies_to__isnull=True
             )
         return
     strategic_revision = parent.strategic_plan_revision or parent
+    needs = PlanningNeed.objects.filter(
+        campaign__foundation=parent.foundation,
+        state=PlanningNeedState.ACCEPTED,
+    )
+    if not can_view_cycle(request.user, parent.plan.cycle, restricted=True):
+        needs = needs.exclude(visibility=PlanningVisibility.RESTRICTED)
     querysets = {
         "theme": PlanningStrategicTheme.objects.filter(plan_revision=parent),
         "objective": ICTStrategicObjectiveVersion.objects.filter(
             plan_revision=parent.strategic_plan_revision or parent
         ),
-        "strategic_objective": ICTStrategicObjectiveVersion.objects.filter(
-            plan_revision=strategic_revision
-        ),
+        "strategic_objective": ICTStrategicObjectiveVersion.objects.filter(plan_revision=strategic_revision),
         "goal": PlanningGoal.objects.filter(plan_revision=parent),
         "action": PlanningAction.objects.filter(plan_revision=parent),
-        "needs": PlanningNeed.objects.filter(
-            campaign__foundation=parent.foundation,
-            state=PlanningNeedState.ACCEPTED,
-        ),
+        "need": needs,
+        "needs": needs,
         "indicator_commitments": PlanningIndicatorCommitment.objects.filter(
             plan_revision__in=[parent, strategic_revision]
         ),
-        "template_section": parent.plan.cycle.template.optional_sections.filter(active=True),
+        "template_section": parent.plan.cycle.template.optional_sections.filter(active=True, phase__in=["STRATEGY", "PLANNING"]).filter(Q(applies_to=parent.plan.kind) | Q(applies_to__isnull=True)),
     }
     for field, queryset in querysets.items():
         if field in form.fields:
             form.fields[field].queryset = queryset
+    if "linked_risk" in form.fields:
+        form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
+    if "governance_risks" in form.fields:
+        form.fields["governance_risks"].queryset = _scoped(GovernanceRisk.objects.all(), request)
     if "indicator" in form.fields:
         current_indicator_id = getattr(form.instance, "indicator_id", None)
         indicators = PerformanceIndicator.objects.filter(
             periodicity=parent.plan.cycle.monitoring_cadence,
-        ).filter(
-            Q(active=True) | Q(pk=current_indicator_id)
-        )
+        ).filter(Q(active=True) | Q(pk=current_indicator_id))
         if parent.plan.kind == "PETI":
-            indicators = indicators.filter(
-                management_level=IndicatorManagementLevel.STRATEGIC
-            )
+            indicators = indicators.filter(management_level=IndicatorManagementLevel.STRATEGIC)
         elif parent.plan.kind == "PDTI":
             indicators = indicators.filter(
                 management_level__in=[
@@ -7302,12 +7148,9 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
             )
         if parent.plan.cycle.scope != "INSTITUTIONAL":
             indicators = indicators.filter(
-                Q(unit__isnull=True)
-                | Q(unit__in=parent.plan.cycle.covered_units.all())
+                Q(unit__isnull=True) | Q(unit__in=parent.plan.cycle.covered_units.all())
             )
-        form.fields["indicator"].queryset = indicators.select_related(
-            "unit", "unit_of_measure"
-        )
+        form.fields["indicator"].queryset = indicators.select_related("unit", "unit_of_measure")
     for field, model in (("services", Service), ("processes", ITProcess), ("contracts", Contract)):
         if field in form.fields:
             form.fields[field].queryset = _scoped(model.objects.all(), request)
@@ -7315,13 +7158,19 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
 
 @roles_required(CapabilityCode.PLANNING_MANAGE)
 def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -> HttpResponse:
+    from governance.services.planning_workspace import planning_form_sections
     if kind not in _PLANNING_CONTENT:
         raise Http404
     model, parent_field, title = _PLANNING_CONTENT[kind]
     parent_model = PlanningFoundationRevision if parent_field == "foundation" else ICTPlanRevision
     parent = get_object_or_404(parent_model, pk=parent_pk)
     cycle = parent.cycle if parent_field == "foundation" else parent.plan.cycle
-    parent_url = _planning_cycle_tab_url(cycle.pk, _PLANNING_CONTENT_TABS[kind])
+    parent_url = _planning_cycle_tab_url(
+        cycle.pk,
+        "needs" if kind == "secao-base" and request.GET.get("phase") == "diagnosis" else _PLANNING_CONTENT_TABS[kind],
+        revision=parent if parent_field == "plan_revision" else None,
+        foundation=parent if parent_field == "foundation" else None,
+    )
     ensure_cycle_manager(request.user, cycle)
     item = get_object_or_404(model, pk=pk, **{parent_field: parent}) if pk else None
     exclude = [parent_field]
@@ -7336,6 +7185,9 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     initial = {}
     if model is ICTStrategicObjectiveVersion and item is None:
         initial = {"start_date": parent.start_date, "target_date": parent.end_date}
+    for field in ("strategic_objective", "goal", "action"):
+        if request.GET.get(field):
+            initial[field] = request.GET[field]
     form = form_class(request.POST or None, instance=item, initial=initial)
     if model is ICTStrategicObjectiveVersion and item is None:
         mode = request.GET.get("mode")
@@ -7346,14 +7198,15 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             form.fields.pop("new_code")
             form.fields.pop("new_unit")
             form.fields["existing_objective"].required = True
+    setattr(form.instance, parent_field, parent)
     _limit_planning_content_form(form, parent, parent_field, request)
     if model is PlanningGuidingDocument and item is None:
-        selected_ids = PlanningGuidingDocument.objects.filter(
-            foundation=parent
-        ).values_list("document_revision_id", flat=True)
-        form.fields["document_revision"].queryset = form.fields[
-            "document_revision"
-        ].queryset.exclude(pk__in=selected_ids)
+        selected_ids = PlanningGuidingDocument.objects.filter(foundation=parent).values_list(
+            "document_revision_id", flat=True
+        )
+        form.fields["document_revision"].queryset = form.fields["document_revision"].queryset.exclude(
+            pk__in=selected_ids
+        )
     if model is ICTStrategicObjectiveVersion and item is None:
         available = objective_catalog(request.user)
         covered_ids = set(parent.plan.cycle.covered_units.values_list("pk", flat=True))
@@ -7371,9 +7224,9 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                 request.user,
                 roles=(CapabilityCode.PLANNING_MANAGE,),
             )
-        linked_ids = ICTStrategicObjectiveVersion.objects.filter(
-            plan_revision=parent
-        ).values_list("objective_id", flat=True)
+        linked_ids = ICTStrategicObjectiveVersion.objects.filter(plan_revision=parent).values_list(
+            "objective_id", flat=True
+        )
         if "existing_objective" in form.fields:
             form.fields["existing_objective"].queryset = ICTStrategicObjective.objects.filter(
                 pk__in=[objective.pk for objective in available]
@@ -7403,6 +7256,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         "management/form.html",
         {
             "form": form,
+            "form_sections": planning_form_sections(form),
             "title": title,
             "cancel_url": parent_url,
             "navigation_cycle": cycle,
@@ -7423,18 +7277,28 @@ def planning_content_delete(request: HttpRequest, kind: str, pk) -> HttpResponse
     try:
         item.delete()
         messages.success(request, "Conteúdo removido.")
-    except ValidationError as exc:
-        messages.error(request, _error_message(exc))
-    return redirect(_planning_cycle_tab_url(cycle.pk, _PLANNING_CONTENT_TABS[kind]))
+    except (ValidationError, ProtectedError) as exc:
+        messages.error(
+            request,
+            _error_message(exc)
+            if isinstance(exc, ValidationError)
+            else "Remova primeiro os vínculos dependentes deste item.",
+        )
+    return redirect(
+        _planning_cycle_tab_url(
+            cycle.pk,
+            "needs" if kind == "secao-base" and item.template_section.phase == "DIAGNOSIS" else _PLANNING_CONTENT_TABS[kind],
+            revision=parent if parent_field == "plan_revision" else None,
+            foundation=parent if parent_field == "foundation" else None,
+        )
+    )
 
 
 @roles_required(CapabilityCode.PLANNING_MANAGE)
 @require_POST
 def planning_indicator_commitment_sync(request: HttpRequest, pk) -> HttpResponse:
     commitment = get_object_or_404(
-        PlanningIndicatorCommitment.objects.select_related(
-            "plan_revision__plan__cycle", "indicator"
-        ),
+        PlanningIndicatorCommitment.objects.select_related("plan_revision__plan__cycle", "indicator"),
         pk=pk,
     )
     try:
@@ -7442,9 +7306,7 @@ def planning_indicator_commitment_sync(request: HttpRequest, pk) -> HttpResponse
         messages.success(request, "Definição atual do indicador aceita na minuta.")
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
-    return redirect(
-        _planning_cycle_tab_url(commitment.plan_revision.plan.cycle_id, "strategy")
-    )
+    return redirect(_planning_cycle_tab_url(commitment.plan_revision.plan.cycle_id, "strategy", revision=commitment.plan_revision))
 
 
 @roles_required(CapabilityCode.PLANNING_MANAGE)
@@ -7454,9 +7316,7 @@ def planning_ict_alignment_edit(
     pk=None,
 ) -> HttpResponse:
     objective = get_object_or_404(
-        ICTStrategicObjectiveVersion.objects.select_related(
-            "plan_revision__plan__cycle", "objective"
-        ),
+        ICTStrategicObjectiveVersion.objects.select_related("plan_revision__plan__cycle", "objective"),
         pk=objective_pk,
     )
     cycle = objective.plan_revision.plan.cycle
@@ -7471,6 +7331,7 @@ def planning_ict_alignment_edit(
         else None
     )
     form = ICTObjectiveAlignmentForm(request.POST or None, instance=item)
+    form.instance.ict_objective_version = objective
     queryset = InstitutionalObjectiveVersion.objects.filter(
         document_revision__planning_sources__foundation=objective.plan_revision.foundation
     ).select_related("objective", "document_revision__document")
@@ -7492,14 +7353,14 @@ def planning_ict_alignment_edit(
             form.add_error(None, _error_message(exc))
         else:
             messages.success(request, "Alinhamento OEI → OETIC salvo.")
-            return redirect(_planning_cycle_tab_url(cycle.pk, "strategy"))
+            return redirect(_planning_cycle_tab_url(cycle.pk, "strategy", revision=objective.plan_revision))
     return render(
         request,
         "management/form.html",
         {
             "form": form,
             "title": f"Alinhamento institucional do OETIC {objective.code}",
-            "cancel_url": _planning_cycle_tab_url(cycle.pk, "strategy"),
+            "cancel_url": _planning_cycle_tab_url(cycle.pk, "strategy", revision=objective.plan_revision),
             "navigation_cycle": cycle,
         },
     )
@@ -7509,9 +7370,7 @@ def planning_ict_alignment_edit(
 @require_POST
 def planning_ict_alignment_delete(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(
-        ICTObjectiveAlignment.objects.select_related(
-            "ict_objective_version__plan_revision__plan__cycle"
-        ),
+        ICTObjectiveAlignment.objects.select_related("ict_objective_version__plan_revision__plan__cycle"),
         pk=pk,
     )
     cycle = item.ict_objective_version.plan_revision.plan.cycle
@@ -7522,7 +7381,7 @@ def planning_ict_alignment_delete(request: HttpRequest, pk) -> HttpResponse:
         messages.error(request, _error_message(exc))
     else:
         messages.success(request, "Alinhamento OEI → OETIC removido.")
-    return redirect(_planning_cycle_tab_url(cycle.pk, "strategy"))
+    return redirect(_planning_cycle_tab_url(cycle.pk, "strategy", revision=item.ict_objective_version.plan_revision))
 
 
 @login_required
@@ -7532,30 +7391,20 @@ def planning_need_alignment_edit(
     pk=None,
 ) -> HttpResponse:
     need = get_object_or_404(
-        PlanningNeed.objects.select_related(
-            "campaign__foundation__cycle", "unit", "requester"
-        ),
+        PlanningNeed.objects.select_related("campaign__foundation__cycle", "unit", "requester"),
         pk=need_pk,
     )
     cycle = need.campaign.foundation.cycle
-    ensure_need_contributor(request.user, need.campaign, need.unit)
-    if need.requester_id != request.user.pk or need.state not in {
-        PlanningNeedState.DRAFT,
-        PlanningNeedState.RETURNED,
-    }:
-        raise PermissionDenied("O alinhamento da necessidade não está editável por você.")
-    item = (
-        get_object_or_404(PlanningNeedAlignment, pk=pk, need=need) if pk else None
-    )
+    ensure_need_alignment_editor(request.user, need)
+    item = get_object_or_404(PlanningNeedAlignment, pk=pk, need=need) if pk else None
     form = PlanningNeedAlignmentForm(request.POST or None, instance=item)
+    form.instance.need = need
     queryset = InstitutionalObjectiveVersion.objects.filter(
         document_revision__planning_sources__foundation=need.campaign.foundation
     ).select_related("objective", "document_revision__document")
     if item is None:
         queryset = queryset.exclude(
-            pk__in=need.institutional_alignments.values_list(
-                "institutional_objective_version_id", flat=True
-            )
+            pk__in=need.institutional_alignments.values_list("institutional_objective_version_id", flat=True)
         )
     form.fields["institutional_objective_version"].queryset = queryset.order_by(
         "document_revision__document__code", "sort_order", "objective__code"
@@ -7564,7 +7413,7 @@ def planning_need_alignment_edit(
         saved = form.save(commit=False)
         saved.need = need
         try:
-            ensure_need_campaign_collecting(need.campaign)
+            ensure_need_alignment_editor(request.user, need)
             saved.save()
         except (ValidationError, PermissionDenied) as exc:
             form.add_error(
@@ -7573,14 +7422,14 @@ def planning_need_alignment_edit(
             )
         else:
             messages.success(request, "Alinhamento da necessidade ao OEI salvo.")
-            return redirect(_planning_cycle_tab_url(cycle.pk, "needs"))
+            return redirect(_planning_cycle_tab_url(cycle.pk, "needs", foundation=need.campaign.foundation))
     return render(
         request,
         "management/form.html",
         {
             "form": form,
             "title": f"Alinhamento institucional da necessidade {need.code}",
-            "cancel_url": _planning_cycle_tab_url(cycle.pk, "needs"),
+            "cancel_url": _planning_cycle_tab_url(cycle.pk, "needs", foundation=need.campaign.foundation),
             "navigation_cycle": cycle,
         },
     )
@@ -7597,16 +7446,14 @@ def planning_need_alignment_delete(request: HttpRequest, pk) -> HttpResponse:
     )
     need = item.need
     cycle = need.campaign.foundation.cycle
-    ensure_need_contributor(request.user, need.campaign, need.unit)
-    if need.requester_id != request.user.pk:
-        raise PermissionDenied
+    ensure_need_alignment_editor(request.user, need)
     try:
         item.delete()
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
         messages.success(request, "Alinhamento da necessidade removido.")
-    return redirect(_planning_cycle_tab_url(cycle.pk, "needs"))
+    return redirect(_planning_cycle_tab_url(cycle.pk, "needs", foundation=need.campaign.foundation))
 
 
 @login_required
@@ -7636,7 +7483,7 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
         if need is None:
             item.requester = request.user
         try:
-            ensure_need_campaign_collecting(campaign)
+            ensure_need_campaign_collecting(campaign, need=need)
             ensure_need_contributor(request.user, campaign, item.unit)
             item.save()
             form.save_m2m()
@@ -7644,18 +7491,14 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
             form.add_error(None, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
         else:
             messages.success(request, "Necessidade salva como rascunho.")
-            return redirect(
-                _planning_cycle_tab_url(campaign.foundation.cycle_id, "needs")
-            )
+            return redirect(_planning_cycle_tab_url(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation))
     return render(
         request,
         "management/form.html",
         {
             "form": form,
             "title": "Necessidade de TIC",
-            "cancel_url": _planning_cycle_tab_url(
-                campaign.foundation.cycle_id, "needs"
-            ),
+            "cancel_url": _planning_cycle_tab_url(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation),
             "navigation_cycle": campaign.foundation.cycle,
         },
     )
@@ -7711,15 +7554,13 @@ def planning_need_action(request: HttpRequest, pk, action: str) -> HttpResponse:
         messages.success(request, "Necessidade atualizada.")
     except (ValidationError, ValueError) as exc:
         messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
-    return redirect(f"{reverse('management:planning-cycle-detail', args=[cycle.pk])}?tab=needs")
+    return redirect(_planning_cycle_tab_url(cycle.pk, "needs", foundation=need.campaign.foundation))
 
 
 @roles_required(CapabilityCode.PLANNING_MANAGE)
 @require_POST
 def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpResponse:
-    foundation = get_object_or_404(
-        PlanningFoundationRevision.objects.select_related("cycle"), pk=pk
-    )
+    foundation = get_object_or_404(PlanningFoundationRevision.objects.select_related("cycle"), pk=pk)
     ensure_cycle_manager(request.user, foundation.cycle)
     try:
         if action in {"submit-work", "submit-inventory"}:
@@ -7745,26 +7586,24 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
         messages.error(request, message)
     destination_tab = {
         "submit-work": "preparation",
-        "submit-inventory": "approvals",
+        "submit-inventory": "needs",
         "open-campaign": "needs",
         "close-campaign": "needs",
         "consolidate-campaign": "needs",
     }[action]
-    return redirect(_planning_cycle_tab_url(foundation.cycle_id, destination_tab))
+    return redirect(_planning_cycle_tab_url(foundation.cycle_id, destination_tab, foundation=foundation))
 
 
 @login_required
 def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpResponse:
-    foundation = get_object_or_404(
-        PlanningFoundationRevision.objects.select_related("cycle"), pk=pk
-    )
+    foundation = get_object_or_404(PlanningFoundationRevision.objects.select_related("cycle"), pk=pk)
     if not _planning_has_scope(request.user, foundation.cycle, CapabilityCode.PLANNING_APPROVE):
         raise PermissionDenied
     if gate not in {"work", "inventory"}:
         raise Http404
     parent_url = _planning_cycle_tab_url(
         foundation.cycle_id,
-        "preparation" if gate == "work" else "approvals",
+        "preparation" if gate == "work" else "needs",
     )
     form = PlanningDecisionForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
@@ -7815,6 +7654,12 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
         plan__kind="PETI",
         state=ICTPlanRevisionState.APPROVED,
     )
+    if revision is None:
+        form.instance.plan = plan
+        form.instance.foundation = plan.cycle.current_foundation
+        form.instance.predecessor = plan.current_revision
+        form.instance.revision = (plan.revisions.aggregate(value=Max("revision"))["value"] or 0) + 1
+        form.instance.created_by = request.user
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
         if revision is None:
@@ -7829,14 +7674,14 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
             form.add_error(None, _error_message(exc))
         else:
             messages.success(request, "Revisão do plano salva.")
-            return redirect(_planning_cycle_tab_url(plan.cycle_id, "strategy"))
+            return redirect(_planning_cycle_tab_url(plan.cycle_id, "strategy", revision=item))
     return render(
         request,
         "management/form.html",
         {
             "form": form,
             "title": f"Revisão de {plan.code}",
-            "cancel_url": _planning_cycle_tab_url(plan.cycle_id, "strategy"),
+            "cancel_url": _planning_cycle_tab_url(plan.cycle_id, "strategy", revision=revision),
             "navigation_cycle": plan.cycle,
             "navigation_plan": plan,
         },
@@ -7858,7 +7703,7 @@ def planning_plan_submit(request: HttpRequest, pk) -> HttpResponse:
         messages.success(request, "Minuta enviada para deliberação.")
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
-    return redirect(_planning_cycle_tab_url(revision.plan.cycle_id, "approvals"))
+    return redirect(_planning_cycle_tab_url(revision.plan.cycle_id, "approvals", revision=revision))
 
 
 @login_required
@@ -7884,18 +7729,14 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
             form.add_error(None, _error_message(exc))
         else:
             messages.success(request, "Deliberação da minuta registrada.")
-            return redirect(
-                _planning_cycle_tab_url(revision.plan.cycle_id, "approvals")
-            )
+            return redirect(_planning_cycle_tab_url(revision.plan.cycle_id, "approvals", revision=revision))
     return render(
         request,
         "management/form.html",
         {
             "form": form,
             "title": f"Deliberação de {revision.plan.code}",
-            "cancel_url": _planning_cycle_tab_url(
-                revision.plan.cycle_id, "approvals"
-            ),
+            "cancel_url": _planning_cycle_tab_url(revision.plan.cycle_id, "approvals", revision=revision),
             "navigation_cycle": revision.plan.cycle,
             "navigation_plan": revision.plan,
             "multipart": True,
@@ -7904,15 +7745,55 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
 
 
 @roles_required(CapabilityCode.PLANNING_MANAGE)
-@require_POST
 def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
+    from django import forms
+
     cycle = get_object_or_404(PlanningCycle, pk=pk)
-    try:
-        clone_annual_cycle(cycle, request.user)
-        messages.success(request, "Revisão anual clonada com a linhagem preservada.")
-    except ValidationError as exc:
-        messages.error(request, _error_message(exc))
-    return redirect("management:planning-cycle-detail", pk=cycle.pk)
+    ensure_cycle_manager(request.user, cycle)
+
+    class AnnualForm(forms.Form):
+        starts_on = forms.DateField(
+            label="Início da nova coleta",
+            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}),
+        )
+        ends_on = forms.DateField(
+            label="Fim da nova coleta",
+            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}),
+        )
+
+    form = AnnualForm(
+        request.POST or None,
+        initial={"starts_on": timezone.localdate(), "ends_on": timezone.localdate() + timedelta(days=30)},
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            clone_annual_cycle(
+                cycle,
+                request.user,
+                campaign_starts_on=form.cleaned_data["starts_on"],
+                campaign_ends_on=form.cleaned_data["ends_on"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Revisão anual iniciada com a linhagem preservada.")
+            return redirect("management:planning-cycle-detail", pk=cycle.pk)
+    sources = "; ".join(
+        f"{p.code}: revisão {p.current_revision.revision}, vigência de {p.current_revision.start_date:%d/%m/%Y} a {p.current_revision.end_date:%d/%m/%Y}, revisão prevista em {p.current_revision.next_review:%d/%m/%Y}"
+        for p in cycle.plans.select_related("current_revision")
+        if p.current_revision
+    )
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Iniciar revisão anual",
+            "description": f"Origem: {sources}. Mudanças na preparação exigem reavaliar as três aprovações; mudanças no diagnóstico, inventário e plano; mudanças no PETI, PETI e PDTI. Conteúdo idêntico pode reaproveitar a decisão anterior.",
+            "cancel_url": reverse("management:planning-cycle-detail", args=[cycle.pk]),
+            "navigation_cycle": cycle,
+        },
+    )
 
 
 @roles_required(CapabilityCode.PLANNING_MANAGE)
@@ -8052,67 +7933,34 @@ def planning_artifact_download(request: HttpRequest, pk) -> HttpResponse:
 
 
 @login_required
+def planning_decision_evidence(request: HttpRequest, pk) -> HttpResponse:
+    from governance.models import PlanningDecision
+
+    decision = get_object_or_404(PlanningDecision, pk=pk)
+    cycle = decision.foundation.cycle if decision.foundation_id else decision.plan_revision.plan.cycle if decision.plan_revision_id else decision.monitoring_period.plan_revision.plan.cycle
+    if not can_view_cycle(request.user, cycle, restricted=True):
+        raise PermissionDenied("A evidência integral exige acesso ao conteúdo restrito do ciclo.")
+    if not decision.evidence:
+        raise Http404("A decisão possui evidência externa.")
+    response = FileResponse(decision.evidence.open("rb"), as_attachment=True, filename=decision.evidence_name or "evidencia.pdf", content_type="application/pdf")
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
 def planning_monitoring_detail(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.planning_workspace import monitoring_workspace
+
     period = get_object_or_404(
-        PlanningMonitoringPeriod.objects.select_related(
-            "plan_revision__plan__cycle"
-        ).prefetch_related("decisions"),
+        PlanningMonitoringPeriod.objects.select_related("plan_revision__plan__cycle"),
         pk=pk,
         plan_revision__plan__cycle__in=scoped_planning_cycles(request.user),
     )
-    restricted = can_view_cycle(
-        request.user,
-        period.plan_revision.plan.cycle,
-        restricted=True,
-    )
-    objective_updates = period.objective_updates.select_related(
-        "objective_version__objective"
-    )
-    action_updates = period.action_updates.select_related("action")
-    indicator_updates = period.indicator_measurements.select_related(
-        "commitment__indicator__unit_of_measure", "measurement"
-    )
-    budget_updates = period.budget_updates.select_related("budget_item")
-    risk_updates = period.risk_updates.select_related("risk")
-    if not restricted:
-        objective_updates = objective_updates.exclude(
-            objective_version__visibility=PlanningVisibility.RESTRICTED
-        )
-        action_updates = action_updates.exclude(
-            action__visibility=PlanningVisibility.RESTRICTED
-        )
-        indicator_updates = indicator_updates.exclude(
-            commitment__visibility=PlanningVisibility.RESTRICTED
-        )
-        budget_updates = budget_updates.exclude(
-            budget_item__visibility=PlanningVisibility.RESTRICTED
-        )
-        risk_updates = risk_updates.exclude(
-            risk__visibility=PlanningVisibility.RESTRICTED
-        )
     return render(
         request,
         "management/planning_monitoring_detail.html",
-        {
-            "period": period,
-            "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
-            "objective_updates": objective_updates,
-            "action_updates": action_updates,
-            "indicator_updates": indicator_updates,
-            "budget_updates": budget_updates,
-            "risk_updates": risk_updates,
-            "can_update": can_update_monitoring_item(
-                request.user,
-                period.plan_revision.plan.cycle,
-                owner_id=request.user.pk,
-            ),
-            "can_monitor": _planning_has_scope(
-                request.user, period.plan_revision.plan.cycle, CapabilityCode.PLANNING_MONITOR
-            ),
-            "can_approve": _planning_has_scope(
-                request.user, period.plan_revision.plan.cycle, CapabilityCode.PLANNING_APPROVE
-            ),
-        },
+        monitoring_workspace(period, request.user, mine=request.GET.get("mine") == "1"),
     )
 
 
@@ -8138,6 +7986,8 @@ _MONITORING_FORMS = {
     CapabilityCode.PLANNING_CONTRIBUTE,
 )
 def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=None) -> HttpResponse:
+    from governance.services.planning_workspace import monitoring_targets
+
     if kind not in _MONITORING_FORMS:
         raise Http404
     period = get_object_or_404(
@@ -8147,12 +7997,14 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
     )
     model, form_class, target_field = _MONITORING_FORMS[kind]
     item = get_object_or_404(model, pk=pk, period=period) if pk else None
+    return_url = reverse("management:planning-monitoring-detail", args=[period.pk])
+    if request.GET.get("mine") == "1":
+        return_url += "?mine=1"
     revision = period.plan_revision
     if item is not None:
         target = getattr(item, target_field)
-        if (
-            target.visibility == PlanningVisibility.RESTRICTED
-            and not can_view_cycle(request.user, revision.plan.cycle, restricted=True)
+        if target.visibility == PlanningVisibility.RESTRICTED and not can_view_cycle(
+            request.user, revision.plan.cycle, restricted=True
         ):
             raise PermissionDenied("O item de acompanhamento é restrito.")
         owner_id = getattr(target, "owner_id", None)
@@ -8166,12 +8018,12 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
             owner_id=owner_id,
         )
     if kind == "indicator":
-        commitments = applicable_indicator_commitments(revision).select_related(
+        commitments = monitoring_targets(period, kind, request.user, editable_only=True).select_related(
             "indicator", "indicator__unit_of_measure"
         )
         if not can_view_cycle(request.user, revision.plan.cycle, restricted=True):
             commitments = commitments.exclude(visibility=PlanningVisibility.RESTRICTED)
-        initial = None
+        initial = {"commitment": request.GET.get("target")} if request.GET.get("target") else None
         if item is not None:
             initial = {
                 "commitment": item.commitment,
@@ -8204,8 +8056,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         )
         if item is not None and item.measurement.state == MeasurementState.APPROVED:
             existing_measurements = IndicatorMeasurement.objects.filter(
-                Q(pk__in=existing_measurements.values("pk"))
-                | Q(pk=item.measurement_id)
+                Q(pk__in=existing_measurements.values("pk")) | Q(pk=item.measurement_id)
             )
         form.fields["existing_measurement"].queryset = existing_measurements.select_related(
             "indicator", "indicator__unit_of_measure"
@@ -8233,39 +8084,28 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                 )
             else:
                 messages.success(request, "Medição do acompanhamento registrada.")
-                return redirect("management:planning-monitoring-detail", pk=period.pk)
+                return redirect(return_url)
         return render(
             request,
             "management/form.html",
             {
                 "form": form,
                 "title": "Medição de indicador",
-                "cancel_url": reverse(
-                    "management:planning-monitoring-detail", args=[period.pk]
-                ),
+                "cancel_url": return_url,
                 "navigation_cycle": revision.plan.cycle,
                 "navigation_period": period,
-                "navigation_period_label": (
-                    f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}"
-                ),
+                "navigation_period_label": (f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}"),
             },
         )
-    form = form_class(request.POST or None, instance=item)
+    form = form_class(
+        request.POST or None,
+        instance=item,
+        initial={target_field: request.GET.get("target")} if request.GET.get("target") else None,
+    )
     form.instance.period = period
-    target_querysets = {
-        "objective_version": ICTStrategicObjectiveVersion.objects.filter(
-            plan_revision=revision
-        ),
-        "action": PlanningAction.objects.filter(plan_revision=revision),
-        "budget_item": PlanningBudgetItem.objects.filter(plan_revision=revision),
-        "risk": PlanningRisk.objects.filter(plan_revision=revision),
-    }
-    if not can_view_cycle(request.user, revision.plan.cycle, restricted=True):
-        target_querysets = {
-            key: queryset.exclude(visibility=PlanningVisibility.RESTRICTED)
-            for key, queryset in target_querysets.items()
-        }
-    form.fields[target_field].queryset = target_querysets[target_field]
+    form.fields[target_field].queryset = monitoring_targets(period, kind, request.user, editable_only=True)
+    if item is not None:
+        form.fields[target_field].disabled = True
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         saved.period = period
@@ -8285,14 +8125,14 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
             form.add_error(None, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
         else:
             messages.success(request, "Atualização provisória registrada.")
-            return redirect("management:planning-monitoring-detail", pk=period.pk)
+            return redirect(return_url)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
             "title": "Atualização de acompanhamento",
-            "cancel_url": reverse("management:planning-monitoring-detail", args=[period.pk]),
+            "cancel_url": return_url,
             "navigation_cycle": period.plan_revision.plan.cycle,
             "navigation_period": period,
             "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
@@ -8361,3 +8201,24 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
             "multipart": True,
         },
     )
+
+
+@roles_required(CapabilityCode.PLANNING_MANAGE)
+@require_POST
+def planning_need_disposition(request, revision_pk, need_pk):
+    from governance.services.planning import set_need_disposition
+
+    revision = get_object_or_404(ICTPlanRevision, pk=revision_pk)
+    need = get_object_or_404(PlanningNeed, pk=need_pk)
+    try:
+        set_need_disposition(
+            revision,
+            need,
+            request.user,
+            state=request.POST.get("state", ""),
+            reason=request.POST.get("reason", ""),
+        )
+        messages.success(request, "Destinação registrada.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect(_planning_cycle_tab_url(revision.plan.cycle_id, "actions", revision=revision))

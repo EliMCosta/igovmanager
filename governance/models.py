@@ -12,7 +12,7 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
@@ -1836,14 +1836,21 @@ class PlanningNeedAlignment(TimeStampedUUIDModel):
         ]
 
     def clean(self) -> None:
+        if not self.need_id or not self.institutional_objective_version_id:
+            return
         if not self.rationale.strip():
             raise ValidationError({"rationale": "Informe a justificativa do alinhamento."})
-        need_state = PlanningNeed.objects.filter(pk=self.need_id).values_list(
-            "state", flat=True
-        ).first()
+        if (
+            self.need.campaign.state == PlanningNeedCampaignState.CONSOLIDATED
+            or self.need.campaign.foundation.state
+            in {PlanningFoundationState.INVENTORY_REVIEW, PlanningFoundationState.READY}
+        ):
+            raise ValidationError("O alinhamento do inventário consolidado é imutável.")
+        need_state = PlanningNeed.objects.filter(pk=self.need_id).values_list("state", flat=True).first()
         if need_state not in {
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
+            PlanningNeedState.SUBMITTED,
         }:
             raise ValidationError("O alinhamento de uma necessidade submetida é imutável.")
         foundation = self.need.campaign.foundation
@@ -1859,7 +1866,10 @@ class PlanningNeedAlignment(TimeStampedUUIDModel):
                 }
             )
 
+    @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
+        PlanningNeedCampaign.objects.select_for_update().get(pk=self.need.campaign_id)
+        self.need = PlanningNeed.objects.select_for_update().get(pk=self.need_id)
         self.rationale = self.rationale.strip()
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
@@ -1868,13 +1878,21 @@ class PlanningNeedAlignment(TimeStampedUUIDModel):
         self.full_clean()
         super().save(*args, **kwargs)
 
+    @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
-        need_state = PlanningNeed.objects.values_list("state", flat=True).get(
-            pk=self.need_id
-        )
+        PlanningNeedCampaign.objects.select_for_update().get(pk=self.need.campaign_id)
+        self.need = PlanningNeed.objects.select_for_update().get(pk=self.need_id)
+        if (
+            self.need.campaign.state == PlanningNeedCampaignState.CONSOLIDATED
+            or self.need.campaign.foundation.state
+            in {PlanningFoundationState.INVENTORY_REVIEW, PlanningFoundationState.READY}
+        ):
+            raise ValidationError("O alinhamento do inventário consolidado é imutável.")
+        need_state = PlanningNeed.objects.values_list("state", flat=True).get(pk=self.need_id)
         if need_state not in {
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
+            PlanningNeedState.SUBMITTED,
         }:
             raise ValidationError("O alinhamento de uma necessidade submetida é imutável.")
         return super().delete(*args, **kwargs)
@@ -2078,6 +2096,8 @@ class ICTPlanRevision(TimeStampedUUIDModel):
         "introduction",
         "terms_and_abbreviations",
         "narrative_visibility",
+        "no_personnel_reason",
+        "no_budget_reason",
     )
     plan = models.ForeignKey(ICTPlan, on_delete=models.PROTECT, related_name="revisions")
     foundation = models.ForeignKey(
@@ -2120,6 +2140,12 @@ class ICTPlanRevision(TimeStampedUUIDModel):
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+    )
+    no_personnel_reason = models.TextField(
+        blank=True, verbose_name="Sem previsão adicional de pessoal — justificativa"
+    )
+    no_budget_reason = models.TextField(
+        blank=True, verbose_name="Sem previsão orçamentária adicional — justificativa"
     )
     content_hash = models.CharField(max_length=64, blank=True, editable=False)
     snapshot_sha256 = models.CharField(max_length=64, blank=True, editable=False)
@@ -2312,7 +2338,9 @@ class ICTPlanRevisionContent(TimeStampedUUIDModel):
         abstract = True
         ordering = ["sort_order", "created_at"]
 
+    @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
+        self.plan_revision = ICTPlanRevision.objects.select_for_update().get(pk=self.plan_revision_id)
         if self.plan_revision.state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
@@ -2320,13 +2348,58 @@ class ICTPlanRevisionContent(TimeStampedUUIDModel):
             raise ValidationError("O conteúdo do plano não pode ser alterado neste estado.")
         super().save(*args, **kwargs)
 
+    @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
+        self.plan_revision = ICTPlanRevision.objects.select_for_update().get(pk=self.plan_revision_id)
         if self.plan_revision.state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
             raise ValidationError("O conteúdo do plano não pode ser excluído neste estado.")
         return super().delete(*args, **kwargs)
+
+
+class PlanningNeedDispositionState(models.TextChoices):
+    PENDING = "PENDING", "Pendente"
+    INCLUDED = "INCLUDED", "Incluída"
+    DEFERRED = "DEFERRED", "Adiada"
+
+
+class PlanningNeedDisposition(ICTPlanRevisionContent):
+    need = models.ForeignKey(PlanningNeed, on_delete=models.PROTECT, related_name="dispositions")
+    state = models.CharField(
+        max_length=12,
+        choices=PlanningNeedDispositionState.choices,
+        default=PlanningNeedDispositionState.PENDING,
+    )
+    reason = models.TextField(blank=True, verbose_name="Justificativa")
+
+    class Meta(ICTPlanRevisionContent.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["plan_revision", "need"], name="uniq_plan_need_disposition")
+        ]
+
+    def clean(self):
+        if not self.plan_revision_id or not self.need_id:
+            return
+        if self.plan_revision.plan.kind == ICTPlanKind.PETI:
+            raise ValidationError("A destinação das necessidades pertence ao PDTI ou plano consolidado.")
+        if (
+            self.need.campaign.foundation_id != self.plan_revision.foundation_id
+            or self.need.state != PlanningNeedState.ACCEPTED
+        ):
+            raise ValidationError("Selecione uma necessidade aceita da base desta revisão.")
+        if self.state == PlanningNeedDispositionState.DEFERRED and not self.reason.strip():
+            raise ValidationError({"reason": "Justifique o adiamento da necessidade."})
+        self.visibility = self.need.visibility
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            previous = type(self).objects.get(pk=self.pk)
+            if previous.plan_revision_id != self.plan_revision_id or previous.need_id != self.need_id:
+                raise ValidationError("A revisão e a necessidade da decisão são imutáveis.")
+        self.full_clean()
+        super().save(*args, **kwargs)
 
 
 class PlanningStrategicTheme(ICTPlanRevisionContent):
@@ -2421,20 +2494,23 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
             raise ValidationError(
                 {
                     "plan_revision": (
-                        "Objetivos Estratégicos de TIC (OETICs) pertencem ao PETI "
-                        "ou ao plano consolidado."
+                        "Objetivos Estratégicos de TIC (OETICs) pertencem ao PETI ou ao plano consolidado."
                     )
                 }
             )
-        if not (
-            self.plan_revision.start_date <= self.start_date <= self.target_date <= self.plan_revision.end_date
+        if self.start_date and self.target_date and not (
+            self.plan_revision.start_date
+            <= self.start_date
+            <= self.target_date
+            <= self.plan_revision.end_date
         ):
             raise ValidationError(
                 {"target_date": "O período do objetivo deve estar contido na vigência do plano."}
             )
         cycle = self.plan_revision.plan.cycle
         if (
-            self.objective.unit_id
+            self.objective_id
+            and self.objective.unit_id
             and cycle.scope == PlanningScope.SELECTED_UNITS
             and not cycle.covered_units.filter(pk=self.objective.unit_id).exists()
         ):
@@ -3208,6 +3284,18 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
                 name="uniq_planning_monitoring_period",
             )
         ]
+
+    @property
+    def is_overdue(self) -> bool:
+        return bool(
+            self.due_date
+            and self.due_date < timezone.localdate()
+            and self.state in {
+                PlanningMonitoringState.OPEN,
+                PlanningMonitoringState.REVIEW,
+                PlanningMonitoringState.RETURNED,
+            }
+        )
 
     def clean(self) -> None:
         if (

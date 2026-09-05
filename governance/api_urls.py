@@ -44,6 +44,7 @@ from governance.api import (
     PlanningMonitoringPeriodViewSet,
     PlanningNeedAlignmentViewSet,
     PlanningNeedCampaignViewSet,
+    PlanningNeedDispositionViewSet,
     PlanningNeedViewSet,
     PlanningPersonnelActionViewSet,
     PlanningPlanSectionViewSet,
@@ -172,5 +173,7 @@ router.register("topologia/nos", TopologyNodeViewSet)
 router.register("topologia/relacoes", TopologyEdgeViewSet)
 router.register("publicacoes", PublicationViewSet)
 router.register("importacoes", ImportBatchViewSet)
+
+router.register("governanca/planejamento/destinacoes", PlanningNeedDispositionViewSet)
 
 urlpatterns = router.urls

@@ -18,6 +18,13 @@
         </ul>
       </div>
     {% endif %}
+    {% if form_sections %}
+      {% for group in form_sections %}
+      {% if group.secondary %}<details class="form-section"><summary class="h5">{{ group.title }}</summary>{% else %}<section class="form-section"><h2>{{ group.title }}</h2>{% endif %}
+      <div class="form-fields-grid">{% for field in group.fields %}{% include "management/_form_field.html" %}{% endfor %}</div>
+      {% if group.secondary %}</details>{% else %}</section>{% endif %}
+      {% endfor %}
+    {% else %}
     <section class="form-section" aria-labelledby="form-main-title">
       <h2 id="form-main-title">Dados principais</h2>
       <div class="form-fields-grid">
@@ -40,6 +47,7 @@
         {% endfor %}
       </div>
     </section>
+    {% endif %}
     <div class="form-actions-sticky">
       <button class="btn btn-primary" type="submit"{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ submit_label|default:"Salvar" }}</button>
       <a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</a>

@@ -9,6 +9,7 @@ from django.db.models.deletion import ProtectedError
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import decorators, permissions, response, serializers, status, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -66,8 +67,8 @@ from governance.models import (
     InstitutionalIndicatorTarget,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
-    InstitutionalTheme,
     InstitutionalPage,
+    InstitutionalTheme,
     ITProcess,
     MeasurementState,
     PerformanceIndicator,
@@ -91,6 +92,7 @@ from governance.models import (
     PlanningNeedAlignment,
     PlanningNeedCampaign,
     PlanningNeedCampaignState,
+    PlanningNeedDisposition,
     PlanningNeedState,
     PlanningObjectiveUpdate,
     PlanningPersonnelAction,
@@ -162,6 +164,7 @@ from governance.serializers import (
     PlanningMonitoringPeriodSerializer,
     PlanningNeedAlignmentSerializer,
     PlanningNeedCampaignSerializer,
+    PlanningNeedDispositionSerializer,
     PlanningNeedSerializer,
     PlanningObjectiveUpdateSerializer,
     PlanningPersonnelActionSerializer,
@@ -236,6 +239,7 @@ from governance.services.planning import (
     ensure_cycle_manager,
     ensure_cycle_update_scope,
     ensure_monitor_contributor,
+    ensure_need_alignment_editor,
     ensure_need_campaign_collecting,
     ensure_need_contributor,
     initialize_cycle,
@@ -284,6 +288,7 @@ from governance.services.topology import (
     impacted_it_processes,
     scoped_topology_nodes,
 )
+from work.serializers import ProjectSerializer
 
 
 def _required_write_roles(view) -> tuple[str, ...]:
@@ -1264,7 +1269,7 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
         }:
             raise PermissionDenied("A necessidade não está editável por você.")
         try:
-            ensure_need_campaign_collecting(campaign)
+            ensure_need_campaign_collecting(campaign, need=item)
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
@@ -1362,13 +1367,10 @@ class PlanningNeedAlignmentViewSet(viewsets.ModelViewSet):
         )
 
     def _ensure_need(self, need):
-        ensure_need_contributor(self.request.user, need.campaign, need.unit)
-        if need.requester_id != self.request.user.pk or need.state not in {
-            PlanningNeedState.DRAFT,
-            PlanningNeedState.RETURNED,
-        }:
-            raise PermissionDenied("O alinhamento da necessidade não está editável por você.")
-        ensure_need_campaign_collecting(need.campaign)
+        try:
+            ensure_need_alignment_editor(self.request.user, need)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
 
     def perform_create(self, serializer):
         self._ensure_need(serializer.validated_data["need"])
@@ -1434,6 +1436,42 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
             instance.delete()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
+
+
+    @extend_schema(responses=inline_serializer(name="PlanningProjectReference", many=True, fields={
+        "id": serializers.UUIDField(), "code": serializers.CharField(), "title": serializers.CharField(),
+        "status": serializers.CharField(), "progress_percent": serializers.IntegerField(), "planned_end": serializers.DateField(),
+    }))
+    @extend_schema(methods=["POST"], request=inline_serializer(name="PlanningProjectLinkCommand", fields={
+        "project": serializers.UUIDField(), "operation": serializers.ChoiceField(choices=["link", "remove"], default="link"),
+    }))
+    @decorators.action(detail=True, methods=["get", "post"], url_path="projetos")
+    def projects(self, request, pk=None):
+        from work.planning import action_for_user, eligible_projects, link_project, project_references
+        action = action_for_user(request.user, self.get_object().pk)
+        if request.method == "POST":
+            field = serializers.PrimaryKeyRelatedField(queryset=eligible_projects(action, request.user))
+            project = field.run_validation(request.data.get("project"))
+            operation = request.data.get("operation", "link")
+            if operation not in {"link", "remove"}:
+                raise serializers.ValidationError({"operation": "Informe link ou remove."})
+            try:
+                link_project(actor=request.user, action=action, project=project, remove=operation == "remove")
+            except DjangoValidationError as exc:
+                _raise_planning_validation(exc)
+        return response.Response([{"id": str(p.pk), "code": p.code, "title": p.title, "status": p.status, "progress_percent": p.progress_percent, "planned_end": p.planned_end} for p in project_references(action, request.user)])
+
+    @extend_schema(request=ProjectSerializer, responses={201: inline_serializer(name="PlanningProjectCreated", fields={"id": serializers.UUIDField(), "code": serializers.CharField()})})
+    @decorators.action(detail=True, methods=["post"], url_path="criar-projeto")
+    def create_project(self, request, pk=None):
+        from work.planning import create_linked_project
+        serializer = ProjectSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        try:
+            project = create_linked_project(actor=request.user, action=self.get_object(), **serializer.validated_data)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response({"id": str(project.pk), "code": project.code}, status=201)
 
 
 class PlanningPlanContentViewSet(viewsets.ModelViewSet):
@@ -3437,3 +3475,24 @@ class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
             priority=30,
         )
         return response.Response({"job_id": job.pk}, status=status.HTTP_202_ACCEPTED)
+
+
+class PlanningNeedDispositionViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningNeedDisposition.objects.select_related("plan_revision__plan__cycle", "need")
+    serializer_class = PlanningNeedDispositionSerializer
+
+
+    def perform_create(self, serializer):
+        from governance.services.planning import set_need_disposition
+        try:
+            serializer.instance = set_need_disposition(serializer.validated_data["plan_revision"], serializer.validated_data["need"], self.request.user, state=serializer.validated_data.get("state", "PENDING"), reason=serializer.validated_data.get("reason", ""))
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+
+    def perform_update(self, serializer):
+        from governance.services.planning import set_need_disposition
+        item = serializer.instance
+        try:
+            serializer.instance = set_need_disposition(item.plan_revision, item.need, self.request.user, state=serializer.validated_data.get("state", item.state), reason=serializer.validated_data.get("reason", item.reason))
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)

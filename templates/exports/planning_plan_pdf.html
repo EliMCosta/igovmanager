@@ -121,5 +121,9 @@
 
   {% for section in snapshot.sections %}<h2>{{ section.title }}</h2><p>{{ section.body|linebreaksbr }}</p>{% endfor %}
   <footer>Checksum semântico: {{ content_hash }}</footer>
+
+{% if snapshot.need_dispositions %}<h2>Destinação das necessidades</h2>{% for item in snapshot.need_dispositions %}<p>{{ item.need }} · {% if item.state == 'INCLUDED' %}Incluída{% elif item.state == 'DEFERRED' %}Adiada{% else %}Pendente{% endif %} · {{ item.reason }}</p>{% endfor %}{% endif %}
+{% if snapshot.resource_declarations.personnel %}<h3>Sem previsão adicional de pessoal</h3><p>{{ snapshot.resource_declarations.personnel }}</p>{% endif %}
+{% if snapshot.resource_declarations.budget %}<h3>Sem previsão orçamentária adicional</h3><p>{{ snapshot.resource_declarations.budget }}</p>{% endif %}
 </body>
 </html>

@@ -46,8 +46,8 @@ from governance.models import (
     InstitutionalIndicatorTarget,
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
-    InstitutionalTheme,
     InstitutionalPage,
+    InstitutionalTheme,
     ITProcess,
     PerformanceIndicator,
     PlanningActionUpdate,
@@ -87,6 +87,31 @@ def _user_acts_in_unit(user, unit) -> bool:
 
 
 FIELD_LABELS = {
+    "theme": "Tema estratégico",
+    "acceptance_criteria": "Critérios de aceite",
+    "baseline_progress_percent": "Progresso inicial (%)",
+    "baseline_status": "Situação inicial",
+    "baseline_value": "Valor de referência",
+    "competency_gap": "Necessidade de capacitação ou pessoal",
+    "document_revision": "Revisão do documento institucional",
+    "estimated_cost": "Custo estimado",
+    "estimated_people": "Quantidade estimada de pessoas",
+    "funding_source": "Fonte de recursos",
+    "goal": "Meta",
+    "linked_risk": "Risco corporativo relacionado",
+    "need": "Necessidade",
+    "planned_amount": "Valor previsto",
+    "planned_response": "Resposta planejada",
+    "reason": "Justificativa",
+    "state": "Situação",
+    "strategic_objective": "Objetivo estratégico de TIC",
+    "template_section": "Seção do modelo",
+    "treatment": "Tratamento do risco",
+    "linked_indicators": "Indicadores relacionados",
+    "indicator_commitments": "Metas dos indicadores",
+    "needs": "Necessidades atendidas",
+    "governance_risks": "Riscos corporativos relacionados",
+
     "achieved_rpo_hours": "RPO alcançado (horas)",
     "achieved_rto_hours": "RTO alcançado (horas)",
     "action_due": "Prazo das ações",
@@ -299,6 +324,30 @@ FIELD_LABELS = {
 }
 
 FIELD_DESCRIPTIONS = {
+    "acceptance_criteria": "Descreva as condições que comprovarão a entrega do marco.",
+    "baseline_progress_percent": "Informe o progresso conhecido no início da revisão.",
+    "baseline_status": "Registre a situação de referência que será congelada no plano.",
+    "baseline_value": "Informe o valor inicial do indicador para comparar com a meta.",
+    "competency_gap": "Descreva as competências ou a capacidade que precisam ser desenvolvidas.",
+    "document_revision": "Selecione a revisão institucional vigente que fundamenta este planejamento.",
+    "estimated_cost": "Informe a estimativa de custo da ação.",
+    "estimated_people": "Informe quantas pessoas estão previstas para esta resposta.",
+    "funding_source": "Identifique a origem prevista dos recursos orçamentários.",
+    "goal": "Selecione a meta à qual esta ação contribuirá.",
+    "linked_risk": "Vincule um risco existente para consulta; sua avaliação no plano permanece independente.",
+    "need": "Selecione uma necessidade aceita no inventário desta revisão.",
+    "planned_amount": "Informe o valor orçamentário previsto para este item e exercício.",
+    "planned_response": "Descreva como a necessidade de pessoal ou capacitação será atendida.",
+    "reason": "Explique os motivos da decisão para orientar sua revisão futura.",
+    "state": "Selecione a situação deste registro.",
+    "strategic_objective": "Selecione o OETIC que orienta esta meta.",
+    "template_section": "Escolha a seção do modelo à qual este conteúdo pertence.",
+    "treatment": "Descreva as medidas previstas para tratar este risco.",
+    "linked_indicators": "Vincule os indicadores existentes que ajudam a acompanhar a ação.",
+    "indicator_commitments": "Selecione os compromissos de indicadores associados a esta meta.",
+    "needs": "Selecione as necessidades aceitas que serão atendidas por esta ação.",
+    "governance_risks": "Selecione riscos existentes para manter a rastreabilidade da ação.",
+
     "approval_body": "Selecione a instância de governança que aprova esta revisão normativa.",
     "achieved_rpo_hours": "Informe a perda máxima de dados observada no exercício, em horas.",
     "achieved_rto_hours": "Informe o tempo necessário para restabelecer o serviço no exercício, em horas.",
@@ -451,12 +500,8 @@ FIELD_DESCRIPTIONS = {
     "mission": "Registre a missão declarada no plano institucional.",
     "vision": "Registre a visão de futuro declarada no plano institucional.",
     "values": "Registre os valores institucionais, um por linha.",
-    "theme": (
-        "Selecione o tema ou eixo estratégico do plano institucional que agrupa este OEI."
-    ),
-    "institutional_objective": (
-        "Selecione o OEI do plano institucional ao qual o registro se vincula."
-    ),
+    "theme": ("Selecione o tema ou eixo estratégico do plano institucional que agrupa este OEI."),
+    "institutional_objective": ("Selecione o OEI do plano institucional ao qual o registro se vincula."),
     "source": "Selecione o item que será a origem desta relação de topologia.",
     "source_kind": "Escolha uma única fonte oficial: arquivo PDF ou endereço eletrônico.",
     "source_reference": "Informe a fonte usada para comprovar ou calcular a medição.",
@@ -544,6 +589,8 @@ class StyledModelForm(forms.ModelForm):
         labels = FIELD_LABELS | self.field_labels
         descriptions = FIELD_DESCRIPTIONS | self.field_descriptions
         for field in self.fields.values():
+            if isinstance(field.widget, forms.DateInput) and field.widget.input_type == "date":
+                field.widget.format = "%Y-%m-%d"
             if isinstance(field.widget, forms.Textarea) and str(field.widget.attrs.get("rows")) == "10":
                 field.widget.attrs["rows"] = 4
             if isinstance(field.widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)):
@@ -917,6 +964,9 @@ class ContractPerformanceReviewForm(StyledModelForm):
 
 class ICTStrategicObjectiveVersionForm(StyledModelForm):
     field_descriptions = {
+        "existing_objective": "Reutilize a identidade de um objetivo já cadastrado no catálogo.",
+        "new_code": "Informe um código único somente se estiver criando um novo objetivo.",
+        "new_unit": "Selecione a unidade do novo objetivo ou deixe vazio para abrangência institucional.",
         "theme": "Selecione o tema estratégico desta definição, quando aplicável.",
     }
     existing_objective = forms.ModelChoiceField(
@@ -960,14 +1010,14 @@ class ICTStrategicObjectiveVersionForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance and self.instance.pk:
+        if self.instance and not self.instance._state.adding:
             self.fields.pop("existing_objective")
             self.fields.pop("new_code")
             self.fields.pop("new_unit")
 
     def clean(self):
         cleaned = super().clean()
-        if self.instance and self.instance.pk:
+        if self.instance and not self.instance._state.adding:
             return cleaned
         existing = cleaned.get("existing_objective")
         code = cleaned.get("new_code", "").strip().upper()
@@ -1901,6 +1951,11 @@ class PlanningNeedForm(StyledModelForm):
 
 
 class ICTPlanRevisionForm(StyledModelForm):
+    field_descriptions = {
+        "no_personnel_reason": "Justifique por que a equipe existente é suficiente, quando não houver previsão adicional de pessoal.",
+        "no_budget_reason": "Justifique por que os recursos existentes são suficientes, quando não houver orçamento adicional.",
+    }
+
     class Meta:
         model = ICTPlanRevision
         fields = [
@@ -1912,6 +1967,8 @@ class ICTPlanRevisionForm(StyledModelForm):
             "introduction",
             "terms_and_abbreviations",
             "narrative_visibility",
+            "no_personnel_reason",
+            "no_budget_reason",
         ]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}),

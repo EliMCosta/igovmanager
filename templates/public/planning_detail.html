@@ -31,4 +31,8 @@
   </div>
   <a class="btn btn-outline-primary mt-4" href="{% url 'public:planning' %}">← Voltar ao planejamento</a>
 </section>
+
+{% if snapshot.payload.content.need_dispositions %}<h2>Destinação das necessidades</h2>{% for item in snapshot.payload.content.need_dispositions %}<p>{{ item.need }} · {% if item.state == 'INCLUDED' %}Incluída{% elif item.state == 'DEFERRED' %}Adiada{% else %}Pendente{% endif %} · {{ item.reason }}</p>{% endfor %}{% endif %}
+{% if snapshot.payload.content.resource_declarations.personnel %}<h3>Sem previsão adicional de pessoal</h3><p>{{ snapshot.payload.content.resource_declarations.personnel }}</p>{% endif %}
+{% if snapshot.payload.content.resource_declarations.budget %}<h3>Sem previsão orçamentária adicional</h3><p>{{ snapshot.payload.content.resource_declarations.budget }}</p>{% endif %}
 {% endblock %}

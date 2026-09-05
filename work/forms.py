@@ -13,6 +13,8 @@ from .models import Project, ProjectMember, Task, TaskPoolPolicy
 class StyledFormMixin:
     def _style_fields(self):
         for field in self.fields.values():
+            if isinstance(field.widget, forms.DateInput) and field.widget.input_type == "date":
+                field.widget.format = "%Y-%m-%d"
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", "form-check-input")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
@@ -77,7 +79,7 @@ class ProjectForm(StyledModelForm):
             "code"
         )
         self.fields["institutional_objective"].required = False
-        if self.instance and self.instance.pk:
+        if self.instance and not self.instance._state.adding:
             self.fields["code"].disabled = True
             self.fields["unit"].disabled = True
 

@@ -46,8 +46,10 @@
   --bs-secondary-color: var(--gov-muted);
   --bs-body-color: var(--gov-ink);
   --bs-body-font-family: "Public Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --bs-link-color: #12685c;
-  --bs-link-hover-color: #0a463f;
+  --bs-link-color: var(--gov-ink);
+  --bs-link-color-rgb: 23, 37, 35;
+  --bs-link-hover-color: var(--gov-ink);
+  --bs-link-hover-color-rgb: 23, 37, 35;
   --bs-border-color: var(--gov-border);
   --bs-border-radius: var(--gov-radius-sm);
 }
@@ -114,8 +116,13 @@ p {
 
 a {
   font-weight: 560;
+  text-decoration: none;
   text-decoration-thickness: .075em;
   text-underline-offset: .2em;
+}
+
+a:where(:hover, :focus-visible):not(.btn) {
+  text-decoration: underline;
 }
 
 button,
@@ -608,7 +615,6 @@ main:focus-visible {
   gap: .35rem;
   align-items: center;
   flex: 0 0 auto;
-  text-decoration: none;
 }
 
 .section-heading > a:hover,
@@ -693,8 +699,7 @@ main:focus-visible {
 }
 
 .metric-card small a {
-  color: inherit;
-  text-decoration: none;
+  color: var(--bs-link-color);
   text-decoration-thickness: .08em;
   text-underline-offset: .16em;
 }
@@ -847,7 +852,7 @@ main:focus-visible {
   margin-top: auto;
   padding-top: 1rem;
   border-top: 1px solid #edf1f0;
-  color: var(--gov-primary);
+  color: var(--bs-link-color);
   font-size: .9rem;
   font-weight: 690;
 }
@@ -1242,9 +1247,8 @@ textarea.form-control {
 }
 
 .table td a:not(.btn) {
-  color: #0e6357;
+  color: var(--bs-link-color);
   font-weight: 650;
-  text-decoration: none;
 }
 
 .table td a:not(.btn):hover {
@@ -1660,15 +1664,14 @@ textarea.form-control {
   flex: 0 0 auto;
   border: 1px solid var(--gov-border);
   border-radius: .65rem;
-  color: var(--gov-ink-soft);
+  color: var(--bs-link-color);
   background: #fff;
-  text-decoration: none;
   transition: color .15s ease, border-color .15s ease, background-color .15s ease;
 }
 
 .notification-link:hover {
   border-color: #a5c4be;
-  color: var(--gov-primary);
+  color: var(--bs-link-color);
   background: var(--gov-primary-soft);
 }
 
@@ -1785,14 +1788,13 @@ textarea.form-control {
 }
 
 .management-breadcrumbs a {
-  color: var(--gov-primary);
+  color: var(--bs-link-color);
   font-weight: 620;
-  text-decoration: none;
 }
 
 .management-breadcrumbs a:hover,
 .management-breadcrumbs a:focus {
-  color: var(--gov-primary-deep);
+  color: var(--bs-link-color);
   text-decoration: underline;
   text-underline-offset: .18em;
 }
@@ -1820,20 +1822,19 @@ textarea.form-control {
   flex: 0 0 auto;
   padding: .72rem .82rem;
   border-radius: .55rem .55rem 0 0;
-  color: var(--gov-muted);
+  color: var(--bs-link-color);
   font-size: .82rem;
   font-weight: 650;
-  text-decoration: none;
 }
 
 .module-navigation-row a:hover,
 .module-navigation-row a:focus-visible {
-  color: var(--gov-primary-deep);
+  color: var(--bs-link-color);
   background: var(--gov-primary-soft);
 }
 
 .module-navigation-row a.active {
-  color: var(--gov-primary-deep);
+  color: var(--bs-link-color);
   background: #fff;
   box-shadow: inset 0 -3px var(--gov-accent);
 }
@@ -1941,7 +1942,7 @@ textarea.form-control {
 }
 
 .workflow-hint a {
-  color: var(--gov-primary-dark);
+  color: var(--bs-link-color);
   font-weight: 680;
 }
 
@@ -2011,13 +2012,12 @@ textarea.form-control {
   flex-direction: column;
   padding: .65rem .7rem;
   border-radius: .55rem;
-  color: var(--gov-ink-soft);
-  text-decoration: none;
+  color: var(--bs-link-color);
 }
 
 .creation-menu-popover a:hover,
 .creation-menu-popover a:focus {
-  color: var(--gov-primary-dark);
+  color: var(--bs-link-color);
   background: var(--gov-primary-soft);
 }
 
@@ -2111,9 +2111,8 @@ textarea.form-control {
 }
 
 .dashboard-kpi .metric-card-top > a {
-  color: var(--gov-muted);
+  color: var(--bs-link-color);
   font-weight: 650;
-  text-decoration: none;
 }
 
 .dashboard-kpi .metric-card-top > a:hover {
@@ -2248,12 +2247,11 @@ textarea.form-control {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: .5rem;
-  color: inherit;
-  text-decoration: none;
+  color: var(--bs-link-color);
 }
 
 .dashboard-legend li > a:hover {
-  color: var(--gov-primary);
+  color: var(--bs-link-color);
   text-decoration: underline;
 }
 
@@ -2322,8 +2320,7 @@ textarea.form-control {
 
 .dashboard-donut a,
 .dashboard-coverage-ring a {
-  color: inherit;
-  text-decoration: none;
+  color: var(--bs-link-color);
 }
 
 .dashboard-donut a:hover,
@@ -2375,7 +2372,6 @@ textarea.form-control {
   color: var(--gov-ink);
   font-size: .85rem;
   font-weight: 760;
-  text-decoration: none;
 }
 
 .dashboard-risk-matrix td a:focus-visible {
@@ -2512,15 +2508,17 @@ textarea.form-control {
   text-transform: none;
 }
 
-.dashboard-domain-card dt a,
 .dashboard-domain-card dt > span {
   color: var(--gov-muted);
+}
+
+.dashboard-domain-card dt a,
+.dashboard-domain-card dt > span {
   font-size: .76rem;
-  text-decoration: none;
 }
 
 .dashboard-domain-card dt a:hover {
-  color: var(--gov-primary);
+  color: var(--bs-link-color);
   text-decoration: underline;
 }
 
@@ -2537,12 +2535,11 @@ textarea.form-control {
 }
 
 .dashboard-domain-card dd a {
-  color: inherit;
-  text-decoration: none;
+  color: var(--bs-link-color);
 }
 
 .dashboard-domain-card dd a:hover {
-  color: var(--gov-primary);
+  color: var(--bs-link-color);
   text-decoration: underline;
 }
 
@@ -2625,7 +2622,6 @@ textarea.form-control {
   padding-top: .9rem;
   border-top: 1px solid var(--gov-border);
   font-size: .78rem;
-  text-decoration: none;
 }
 
 .dashboard-count {
@@ -2683,7 +2679,6 @@ textarea.form-control {
   align-items: center;
   padding: .85rem 0;
   border-top: 1px solid var(--gov-border);
-  text-decoration: none;
 }
 
 .dashboard-task-list > a:first-child {
@@ -2691,7 +2686,7 @@ textarea.form-control {
 }
 
 .dashboard-task-list > a:hover strong {
-  color: var(--gov-primary);
+  color: var(--bs-link-color);
   text-decoration: underline;
 }
 
@@ -2701,7 +2696,7 @@ textarea.form-control {
 }
 
 .dashboard-task-list strong {
-  color: var(--gov-ink-soft);
+  color: var(--bs-link-color);
   font-size: .82rem;
 }
 
@@ -2834,7 +2829,7 @@ textarea.form-control {
 }
 
 .error-summary a {
-  color: inherit;
+  color: var(--bs-link-color);
   font-weight: 650;
 }
 
@@ -3148,6 +3143,13 @@ textarea.form-control {
   font-size: .86rem;
 }
 
+.version-row-danger,
+.version-row-danger a,
+.version-row-danger span,
+.version-row-danger small {
+  color: var(--gov-danger);
+}
+
 .topology-graph {
   width: 100%;
   min-height: 38rem;
@@ -3403,20 +3405,19 @@ textarea.form-control {
   .module-navigation-mobile nav a {
     padding: .68rem .7rem;
     border-radius: .5rem;
-    color: var(--gov-ink-soft);
+    color: var(--bs-link-color);
     font-size: .82rem;
     font-weight: 620;
-    text-decoration: none;
   }
 
   .module-navigation-mobile nav a:hover,
   .module-navigation-mobile nav a:focus-visible {
-    color: var(--gov-primary-deep);
+    color: var(--bs-link-color);
     background: var(--gov-primary-soft);
   }
 
   .module-navigation-mobile nav a.active {
-    color: var(--gov-primary-deep);
+    color: var(--bs-link-color);
     background: var(--gov-primary-soft);
     box-shadow: inset 3px 0 var(--gov-accent);
   }

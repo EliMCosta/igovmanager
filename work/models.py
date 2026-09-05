@@ -690,3 +690,16 @@ class ProjectActivity(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError("Atividades do histórico não podem ser excluídas.")
+
+
+class PlanningActionProjectLink(TimeStampedUUIDModel):
+    action = models.ForeignKey(
+        "governance.PlanningAction", on_delete=models.PROTECT, related_name="project_links"
+    )
+    project = models.ForeignKey(Project, on_delete=models.PROTECT, related_name="planning_action_links")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["action", "project"], name="uniq_planning_action_project")
+        ]

@@ -62,6 +62,7 @@ from governance.models import (
     PlanningNeed,
     PlanningNeedAlignment,
     PlanningNeedCampaign,
+    PlanningNeedDisposition,
     PlanningObjectiveUpdate,
     PlanningPersonnelAction,
     PlanningPlanSection,
@@ -208,9 +209,7 @@ class ICTPlanSerializer(serializers.ModelSerializer):
         read_only_fields = [field.name for field in ICTPlan._meta.fields]
 
 
-class ICTPlanRevisionSerializer(
-    ImmutableParentSerializerMixin, serializers.ModelSerializer
-):
+class ICTPlanRevisionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("plan",)
 
     state_label = serializers.CharField(source="get_state_display", read_only=True)
@@ -218,13 +217,13 @@ class ICTPlanRevisionSerializer(
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get("request")
-        restricted = bool(
-            request and can_view_cycle(request.user, instance.plan.cycle, restricted=True)
-        )
+        restricted = bool(request and can_view_cycle(request.user, instance.plan.cycle, restricted=True))
         if instance.narrative_visibility == "RESTRICTED" and not restricted:
             data["presentation"] = ""
             data["introduction"] = ""
             data["terms_and_abbreviations"] = ""
+            data["no_personnel_reason"] = ""
+            data["no_budget_reason"] = ""
         if instance.snapshot:
             key = "restricted" if restricted else "internal"
             data["snapshot"] = instance.snapshot.get(key, {})
@@ -1592,3 +1591,12 @@ class SupplierEvaluationSerializer(ValidatedModelSerializer):
             "action_evidence_url",
             "overall_score",
         ]
+
+
+class PlanningNeedDispositionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
+    immutable_parent_fields = ("plan_revision", "need")
+
+    class Meta:
+        model = PlanningNeedDisposition
+        fields = "__all__"
+        read_only_fields = ("visibility", "created_at", "updated_at")

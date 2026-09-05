@@ -174,7 +174,7 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
         if not instance.plan_revision_id:
             return
     plan_revision_id = instance.plan_revision_id
-    plan_state = ICTPlanRevision.objects.values_list("state", flat=True).get(
+    plan_state = ICTPlanRevision.objects.select_for_update().values_list("state", flat=True).get(
         pk=plan_revision_id
     )
     if plan_state not in {

@@ -1,0 +1,3 @@
+{% load govtic %}
+{% planning_relations planning_object request.user as planning_links %}
+{% if planning_links %}<section class="panel mt-4"><h2>Vínculos com o planejamento de TIC</h2>{% for link in planning_links %}<div class="version-row"><a href="{{ link.url }}">{{ link.title }}</a><span class="d-block">{{ link.context }}</span></div>{% endfor %}</section>{% endif %}

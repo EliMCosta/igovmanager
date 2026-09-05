@@ -805,3 +805,110 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "cancel_url": reverse("management:pool-policy-list"),
         },
     )
+
+
+@login_required
+def planning_action_projects(request, pk):
+    from django import forms
+
+    from core.permissions import globally_scoped, permitted_unit_ids
+    from governance.services.planning_workspace import cycle_url, managers
+    from work.planning import action_for_user, eligible_projects, link_project, project_references
+
+    action = action_for_user(request.user, pk)
+    cycle = action.plan_revision.plan.cycle
+    editable = managers(request.user, cycle) and action.plan_revision.state in {
+        "DRAFT",
+        "RETURNED",
+        "APPROVED",
+    }
+
+    class LinkForm(forms.Form):
+        project = forms.ModelChoiceField(
+            label="Projeto",
+            queryset=eligible_projects(action, request.user),
+            widget=forms.Select(attrs={"class": "form-select"}),
+        )
+
+    form = LinkForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            link_project(
+                actor=request.user,
+                action=action,
+                project=form.cleaned_data["project"],
+                remove=request.POST.get("operation") == "remove",
+            )
+        except ValidationError as exc:
+            form.add_error(None, _validation_text(exc))
+        else:
+            messages.success(request, "Vínculos de execução atualizados.")
+            return redirect("management:planning-action-projects", pk=action.pk)
+    predecessors = (
+        project_references(action.predecessor_action, request.user) if action.predecessor_action_id else []
+    )
+    return render(
+        request,
+        "management/planning_action_projects.html",
+        {
+            "action": action,
+            "projects": project_references(action, request.user),
+            "predecessor_projects": predecessors,
+            "form": form,
+            "editable": editable,
+            "can_create": editable and (globally_scoped(request.user, capability=CapabilityCode.PROJECTS_MANAGE) or bool(permitted_unit_ids(request.user, capability=CapabilityCode.PROJECTS_MANAGE))),
+            "navigation_cycle": cycle,
+            "cancel_url": cycle_url(cycle, "plan", revision=action.plan_revision, section="actions"),
+        },
+    )
+
+
+@login_required
+def planning_action_project_create(request, pk):
+    from core.permissions import globally_scoped, permitted_unit_ids, scope_queryset
+    from work.planning import action_for_user, create_linked_project
+
+    action = action_for_user(request.user, pk, edit=True)
+    cycle = action.plan_revision.plan.cycle
+    global_creation = globally_scoped(request.user, capability=CapabilityCode.PROJECTS_MANAGE)
+    unit_ids = permitted_unit_ids(request.user, capability=CapabilityCode.PROJECTS_MANAGE)
+    if not global_creation and not unit_ids:
+        raise PermissionDenied("Você não possui permissão para criar projetos.")
+    initial = {
+        "title": action.title,
+        "description": action.description,
+        "manager": action.owner_id,
+        "planned_start": action.planned_start,
+        "planned_end": action.planned_end,
+    }
+    oei_ids = list(action.goal.strategic_objective.institutional_alignments.values_list("institutional_objective_version__objective_id", flat=True))
+    if len(oei_ids) == 1:
+        initial["institutional_objective"] = oei_ids[0]
+    unit = cycle.covered_units.first() if cycle.scope != "INSTITUTIONAL" else None
+    if unit:
+        initial["unit"] = unit
+    form = ProjectForm(request.POST or None, initial=initial)
+    if cycle.scope != "INSTITUTIONAL":
+        form.fields["unit"].queryset = form.fields["unit"].queryset.filter(pk__in=cycle.covered_units.values("pk"))
+        form.fields["unit"].required = True
+    if not global_creation:
+        form.fields["unit"].queryset = form.fields["unit"].queryset.filter(pk__in=unit_ids)
+        form.fields["unit"].required = True
+    form.fields["institutional_objective"].queryset = scope_queryset(form.fields["institutional_objective"].queryset, request.user, field="document__unit_id")
+    if request.method == "POST" and form.is_valid():
+        try:
+            project = create_linked_project(actor=request.user, action=action, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, _validation_text(exc))
+        else:
+            return redirect("management:project-detail", pk=project.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Criar projeto para " + action.code,
+            "cancel_url": reverse("management:planning-action-projects", args=[action.pk]),
+            "navigation_cycle": cycle,
+        },
+    )

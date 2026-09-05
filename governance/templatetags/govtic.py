@@ -228,3 +228,43 @@ def status_class(value: str) -> str:
     ):
         return "success"
     return "secondary"
+
+
+@register.simple_tag
+def planning_relations(item, user):
+    from django.db.models import Q
+
+    from governance.models import PlanningAction, PlanningNeed, PlanningRisk
+    from governance.services.planning import scoped_planning_cycles
+    from governance.services.planning_workspace import cycle_url, visible
+    from work.models import Project
+
+    if item is None:
+        return []
+    label = item._meta.model_name
+    relations = {"service": "services", "itprocess": "processes", "contract": "contracts", "governancerisk": "governance_risks"}
+    cycles = scoped_planning_cycles(user)
+    actions = PlanningAction.objects.filter(plan_revision__plan__cycle__in=cycles).select_related("plan_revision__plan__cycle")
+    if isinstance(item, Project):
+        actions = actions.filter(project_links__project=item)
+    elif label in relations:
+        condition = Q(**{relations[label]: item})
+        if label == "governancerisk":
+            condition |= Q(plan_risks__linked_risk=item)
+        actions = actions.filter(condition)
+    else:
+        return []
+    result = []
+    for action in actions.distinct():
+        if visible(PlanningAction.objects.filter(pk=action.pk), user, action.plan_revision.plan.cycle).exists():
+            result.append({"title": str(action), "context": f"{action.plan_revision.plan.code} · revisão {action.plan_revision.revision}", "url": cycle_url(action.plan_revision.plan.cycle, "plan", revision=action.plan_revision, section="actions") + "#item-" + str(action.pk)})
+    if label in {"service", "itprocess", "contract"}:
+        needs = PlanningNeed.objects.filter(campaign__foundation__cycle__in=cycles, **{relations[label]: item}).select_related("campaign__foundation__cycle")
+        for need in needs.distinct():
+            if visible(PlanningNeed.objects.filter(pk=need.pk), user, need.campaign.foundation.cycle).exists():
+                result.append({"title": str(need), "context": "Necessidade · " + need.campaign.foundation.cycle.code, "url": cycle_url(need.campaign.foundation.cycle, "needs", foundation=need.campaign.foundation) + "#need-" + str(need.pk)})
+    if label == "governancerisk":
+        for risk in PlanningRisk.objects.filter(linked_risk=item, plan_revision__plan__cycle__in=cycles).select_related("plan_revision__plan__cycle"):
+            if visible(PlanningRisk.objects.filter(pk=risk.pk), user, risk.plan_revision.plan.cycle).exists():
+                result.append({"title": risk.title, "context": "Risco do plano · " + risk.plan_revision.plan.code, "url": cycle_url(risk.plan_revision.plan.cycle, "plan", revision=risk.plan_revision, section="resources") + "#item-" + str(risk.pk)})
+    return result

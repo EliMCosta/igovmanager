@@ -46,4 +46,5 @@
     <ol class="list-group list-group-numbered list-group-flush">{% for activity in project.activities.all %}<li class="list-group-item"><strong>{{ activity.created_at|date:"d/m/Y H:i" }}</strong> · {{ activity.description }}{% if activity.actor %} — {{ activity.actor.get_full_name|default:activity.actor.username }}{% endif %}</li>{% empty %}<li class="list-group-item text-muted">Sem eventos.</li>{% endfor %}</ol>
   </section>
 {% endif %}
+{% include "management/_planning_relations.html" with planning_object=project %}
 {% endblock %}

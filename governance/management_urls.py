@@ -7,6 +7,21 @@ from work import views as work_views
 app_name = "management"
 
 urlpatterns = [
+    path(
+        "governanca/planejamento/revisoes/<uuid:revision_pk>/necessidades/<uuid:need_pk>/destinacao/",
+        views.planning_need_disposition,
+        name="planning-need-disposition",
+    ),
+    path(
+        "governanca/planejamento/acoes/<uuid:pk>/projetos/",
+        work_views.planning_action_projects,
+        name="planning-action-projects",
+    ),
+    path(
+        "governanca/planejamento/acoes/<uuid:pk>/projetos/novo/",
+        work_views.planning_action_project_create,
+        name="planning-action-project-create",
+    ),
     path("", views.dashboard, name="dashboard"),
     path("escopo/unidade/", views.management_unit_scope_select, name="unit-scope-select"),
     path("tarefas/", work_views.task_list, name="task-list"),
@@ -214,8 +229,7 @@ urlpatterns = [
         name="planning-ict-alignment-create",
     ),
     path(
-        "governanca/planejamento/objetivos-tic/<uuid:objective_pk>/"
-        "alinhamentos/<uuid:pk>/editar/",
+        "governanca/planejamento/objetivos-tic/<uuid:objective_pk>/alinhamentos/<uuid:pk>/editar/",
         views.planning_ict_alignment_edit,
         name="planning-ict-alignment-edit",
     ),
@@ -240,8 +254,7 @@ urlpatterns = [
         name="planning-need-alignment-create",
     ),
     path(
-        "governanca/planejamento/necessidades/<uuid:need_pk>/"
-        "alinhamentos/<uuid:pk>/editar/",
+        "governanca/planejamento/necessidades/<uuid:need_pk>/alinhamentos/<uuid:pk>/editar/",
         views.planning_need_alignment_edit,
         name="planning-need-alignment-edit",
     ),
@@ -310,6 +323,7 @@ urlpatterns = [
         views.planning_artifact_download,
         name="planning-artifact-download",
     ),
+    path("governanca/planejamento/deliberacoes/<uuid:pk>/evidencia/", views.planning_decision_evidence, name="planning-decision-evidence"),
     path(
         "governanca/planejamento/monitoramentos/<uuid:pk>/",
         views.planning_monitoring_detail,
@@ -427,8 +441,7 @@ urlpatterns = [
         name="guiding-document-revision-download",
     ),
     path(
-        "governanca/documentos-direcionadores/revisoes/<uuid:revision_pk>/"
-        "objetivos-institucionais/novo/",
+        "governanca/documentos-direcionadores/revisoes/<uuid:revision_pk>/objetivos-institucionais/novo/",
         views.institutional_objective_version_edit,
         name="institutional-objective-create",
     ),
@@ -449,8 +462,7 @@ urlpatterns = [
         name="institutional-theme-create",
     ),
     path(
-        "governanca/documentos-direcionadores/revisoes/<uuid:revision_pk>/"
-        "temas/<uuid:pk>/editar/",
+        "governanca/documentos-direcionadores/revisoes/<uuid:revision_pk>/temas/<uuid:pk>/editar/",
         views.institutional_theme_edit,
         name="institutional-theme-edit",
     ),
@@ -460,8 +472,7 @@ urlpatterns = [
         name="institutional-theme-delete",
     ),
     path(
-        "governanca/documentos-direcionadores/objetivos-institucionais/<uuid:version_pk>/"
-        "metas/nova/",
+        "governanca/documentos-direcionadores/objetivos-institucionais/<uuid:version_pk>/metas/nova/",
         views.institutional_indicator_target_edit,
         name="institutional-target-create",
     ),
@@ -659,14 +670,22 @@ urlpatterns = [
     path("configuracoes/papeis/<str:code>/", views.access_role_detail, name="access-role-detail"),
     path("configuracoes/papeis/<str:code>/editar/", views.access_role_edit, name="access-role-edit"),
     path("configuracoes/papeis/<str:code>/clonar/", views.access_role_clone, name="access-role-clone"),
-    path("configuracoes/papeis/<str:code>/desativar/", views.access_role_deactivate, name="access-role-deactivate"),
+    path(
+        "configuracoes/papeis/<str:code>/desativar/",
+        views.access_role_deactivate,
+        name="access-role-deactivate",
+    ),
     path("configuracoes/atribuicoes/nova/", views.role_assignment_edit, name="role-assignment-create"),
     path(
         "configuracoes/atribuicoes/<uuid:pk>/editar/",
         views.role_assignment_edit,
         name="role-assignment-edit",
     ),
-    path("configuracoes/atribuicoes/<uuid:pk>/remover/", views.role_assignment_delete, name="role-assignment-delete"),
+    path(
+        "configuracoes/atribuicoes/<uuid:pk>/remover/",
+        views.role_assignment_delete,
+        name="role-assignment-delete",
+    ),
     path("configuracoes/listas/", views.reference_value_list, name="reference-value-list"),
     path("configuracoes/listas/novo/", views.reference_value_edit, name="reference-value-create"),
     path(
@@ -732,7 +751,11 @@ urlpatterns = [
     path("configuracoes/integracoes/glpi/nova/", views.integration_edit, name="integration-create"),
     path("configuracoes/integracoes/glpi/<uuid:pk>/", views.integration_edit, name="integration-edit"),
     path("configuracoes/integracoes/glpi/<uuid:pk>/testar/", views.integration_test, name="integration-test"),
-    path("configuracoes/integracoes/glpi/<uuid:pk>/sincronizar/", views.integration_sync, name="integration-sync"),
+    path(
+        "configuracoes/integracoes/glpi/<uuid:pk>/sincronizar/",
+        views.integration_sync,
+        name="integration-sync",
+    ),
     path(
         "configuracoes/integracoes/mapeamentos/<uuid:pk>/",
         views.integration_mapping_detail,

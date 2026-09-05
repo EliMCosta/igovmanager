@@ -158,6 +158,7 @@ from governance.models import (
     PlanningNeedAlignment,
     PlanningNeedCampaign,
     PlanningNeedCategory,
+    PlanningNeedDisposition,
     PlanningNeedState,
     PlanningPersonnelAction,
     PlanningPrinciple,
@@ -1283,7 +1284,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         visibility=PlanningVisibility.PUBLIC,
     )
     submit_need(need, katia)
-    triage_need(need, bruno, outcome=PlanningNeedState.ACCEPTED)
+    need = triage_need(need, bruno, outcome=PlanningNeedState.ACCEPTED)
     close_need_campaign(campaign, bruno)
     score_need(need, bruno, {criterion.code: (5, "Serviço crítico ao cidadão.")})
     campaign = consolidate_need_campaign(campaign, bruno)
@@ -1421,6 +1422,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         due_date=context.today + timedelta(days=90),
         visibility=PlanningVisibility.PUBLIC,
     )
+    _checked(PlanningNeedDisposition, plan_revision=plan_revision, need=need, state="INCLUDED", visibility=need.visibility)
     submit_plan_revision(plan_revision, bruno, approver)
     decide_plan_revision(
         plan_revision, approver, reference="CGTIC-ACE-PLANO", **decision_values

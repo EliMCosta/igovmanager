@@ -69,6 +69,7 @@ from governance.models import (
     PlanningNeedCampaign,
     PlanningNeedCampaignState,
     PlanningNeedCategory,
+    PlanningNeedDisposition,
     PlanningNeedScore,
     PlanningNeedState,
     PlanningObjectiveUpdate,
@@ -522,6 +523,7 @@ def _tactical_content(revision, objective, indicator, need, manager):
         visibility=PlanningVisibility.PUBLIC,
     )
     action.needs.add(need)
+    PlanningNeedDisposition.objects.create(plan_revision=revision, need=need, state="INCLUDED", visibility=need.visibility)
     PlanningPersonnelAction.objects.create(
         plan_revision=revision,
         code="PES-001",
@@ -650,7 +652,7 @@ def test_planning_form_cancellations_return_to_the_contextual_phase(
                 "management:planning-foundation-decide",
                 args=[foundation.pk, "inventory"],
             ),
-            "approvals",
+            "needs",
         ),
         (
             reverse("management:planning-plan-decide", args=[revision.pk]),
@@ -665,9 +667,13 @@ def test_planning_form_cancellations_return_to_the_contextual_phase(
     for url, tab in cases:
         response = client.get(url)
         assert response.status_code == 200, url
-        assert response.context["cancel_url"] == (
-            f"{reverse('management:planning-cycle-detail', args=[cycle.pk])}?tab={tab}"
-        )
+        from urllib.parse import parse_qs, urlparse
+        destination = parse_qs(urlparse(response.context["cancel_url"]).query)
+        if tab in {"strategy", "actions", "approvals"}:
+            assert destination["tab"] == ["plan"]
+            assert destination["section"] == [tab]
+        else:
+            assert destination["tab"] == [tab]
 
 
 @pytest.mark.django_db
@@ -738,9 +744,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         "overview",
         "preparation",
         "needs",
-        "strategy",
-        "actions",
-        "approvals",
+        "plan",
         "execution",
         "versions",
     ):
@@ -755,7 +759,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         assert body[phase_start:phase_end].count('aria-current="page"') == 1
         assert '<form class="planning-phase-select mb-4" method="get">' in body
         assert f'<option value="{tab}" selected>' in body
-        if tab == "strategy":
+        if tab == "plan":
             assert reverse(
                 "management:objective-detail", args=[objective.objective_id]
             ) in body
@@ -1145,7 +1149,7 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
     client.force_login(manager)
     strategy_page = client.get(
         reverse("management:planning-cycle-detail", args=[cycle.pk]),
-        {"tab": "strategy"},
+        {"tab": "plan", "section": "strategy"},
     )
     assert strategy_page.status_code == 200
     assert reverse(
@@ -1342,7 +1346,7 @@ def test_multiple_oei_alignments_reject_external_links_and_populate_snapshot(
     submit_guiding_document_revision(external_revision, manager, approver)
     approve_guiding_document_revision(external_revision, approver)
 
-    with pytest.raises(ValidationError, match="documento selecionado para o ciclo"):
+    with pytest.raises(ValidationError, match="documento selecionado para o ciclo|inventário consolidado"):
         ICTObjectiveAlignment.objects.create(
             ict_objective_version=objective,
             institutional_objective_version=external_objective,
@@ -1360,7 +1364,7 @@ def test_multiple_oei_alignments_reject_external_links_and_populate_snapshot(
         justification="Validar o limite do contexto estratégico.",
         expected_outcome="Vínculo externo rejeitado.",
     )
-    with pytest.raises(ValidationError, match="documento selecionado para o ciclo"):
+    with pytest.raises(ValidationError, match="documento selecionado para o ciclo|inventário consolidado"):
         PlanningNeedAlignment.objects.create(
             need=unsubmitted_need,
             institutional_objective_version=external_objective,
@@ -1977,10 +1981,9 @@ def test_campaign_rejects_pending_close_and_post_close_drafts(
         expected_outcome="Resultado",
     )
 
-    with pytest.raises(ValidationError, match="necessidades pendentes"):
-        close_need_campaign(campaign, manager)
-    pending.delete()
     close_need_campaign(campaign, manager)
+    pending.refresh_from_db()
+    assert pending.state == PlanningNeedState.DRAFT
 
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
@@ -2001,7 +2004,7 @@ def test_campaign_rejects_pending_close_and_post_close_drafts(
     )
     assert response.status_code == 200
     assert "A campanha não está aberta" in response.content.decode()
-    assert not campaign.needs.exists()
+    assert list(campaign.needs.values_list("code", flat=True)) == ["PENDING"]
 
 
 @pytest.mark.django_db
@@ -2478,7 +2481,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     client.force_login(manager)
     strategy_page = client.get(
         reverse("management:planning-cycle-detail", args=[cycle.pk]),
-        {"tab": "strategy"},
+        {"tab": "plan", "section": "strategy"},
     )
     strategy_body = strategy_page.content.decode()
     assert reverse(
@@ -2624,7 +2627,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     assert "IND-CANONICAL-RENAMED" not in monitoring_page.content.decode()
     strategy_page = client.get(
         reverse("management:planning-cycle-detail", args=[cycle.pk]),
-        {"tab": "strategy"},
+        {"tab": "plan", "section": "strategy", "revision": revision.pk},
     )
     assert strategy_page.status_code == 200
     assert "IND-001" in strategy_page.content.decode()

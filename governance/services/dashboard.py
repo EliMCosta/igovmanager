@@ -150,6 +150,7 @@ def _filtered_url(route_name: str, **filters) -> str:
     url = reverse(route_name)
     return f"{url}?{query}" if query else url
 
+
 FINAL_FINDING_STATUSES = (
     FindingStatus.INTERNALLY_COMPLETED,
     FindingStatus.CLOSED,
@@ -1022,7 +1023,9 @@ def _workflow_task_candidates(
             )
 
     if enabled("documentos-direcionadores"):
-        visible_instruments = _scoped_guiding_documents(user, selected_unit, _DashboardAccess(user)).values("pk")
+        visible_instruments = _scoped_guiding_documents(user, selected_unit, _DashboardAccess(user)).values(
+            "pk"
+        )
         revisions = (
             GuidingDocumentRevision.objects.filter(document_id__in=visible_instruments)
             .filter(
@@ -1180,27 +1183,39 @@ def _workflow_task_candidates(
             )
 
     if enabled("planejamento"):
-        foundations = PlanningFoundationRevision.objects.filter(
-            Q(cycle__owner=user)
-            | Q(cycle__team_memberships__user=user, cycle__team_memberships__active=True)
-            | Q(submitted_by=user)
-            | Q(decision_recorder=user)
-        ).select_related("cycle", "submitted_by", "decision_recorder").distinct()
-        plan_revisions = ICTPlanRevision.objects.filter(
-            Q(plan__cycle__owner=user)
-            | Q(plan__cycle__team_memberships__user=user, plan__cycle__team_memberships__active=True)
-            | Q(submitted_by=user)
-            | Q(decision_recorder=user)
-        ).select_related("plan__cycle", "submitted_by", "decision_recorder").distinct()
-        periods = PlanningMonitoringPeriod.objects.filter(
-            Q(plan_revision__plan__cycle__owner=user)
-            | Q(
-                plan_revision__plan__cycle__team_memberships__user=user,
-                plan_revision__plan__cycle__team_memberships__active=True,
+        foundations = (
+            PlanningFoundationRevision.objects.filter(
+                Q(cycle__owner=user)
+                | Q(cycle__team_memberships__user=user, cycle__team_memberships__active=True)
+                | Q(submitted_by=user)
+                | Q(decision_recorder=user)
             )
-            | Q(submitted_by=user)
-            | Q(decision_recorder=user)
-        ).select_related("plan_revision__plan__cycle", "submitted_by", "decision_recorder").distinct()
+            .select_related("cycle", "submitted_by", "decision_recorder")
+            .distinct()
+        )
+        plan_revisions = (
+            ICTPlanRevision.objects.filter(
+                Q(plan__cycle__owner=user)
+                | Q(plan__cycle__team_memberships__user=user, plan__cycle__team_memberships__active=True)
+                | Q(submitted_by=user)
+                | Q(decision_recorder=user)
+            )
+            .select_related("plan__cycle", "submitted_by", "decision_recorder")
+            .distinct()
+        )
+        periods = (
+            PlanningMonitoringPeriod.objects.filter(
+                Q(plan_revision__plan__cycle__owner=user)
+                | Q(
+                    plan_revision__plan__cycle__team_memberships__user=user,
+                    plan_revision__plan__cycle__team_memberships__active=True,
+                )
+                | Q(submitted_by=user)
+                | Q(decision_recorder=user)
+            )
+            .select_related("plan_revision__plan__cycle", "submitted_by", "decision_recorder")
+            .distinct()
+        )
         needs = PlanningNeed.objects.filter(requester=user).select_related(
             "campaign__foundation__cycle", "unit"
         )
@@ -1209,8 +1224,7 @@ def _workflow_task_candidates(
                 Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units=selected_unit)
             )
             plan_revisions = plan_revisions.filter(
-                Q(plan__cycle__scope="INSTITUTIONAL")
-                | Q(plan__cycle__covered_units=selected_unit)
+                Q(plan__cycle__scope="INSTITUTIONAL") | Q(plan__cycle__covered_units=selected_unit)
             )
             periods = periods.filter(
                 Q(plan_revision__plan__cycle__scope="INSTITUTIONAL")
@@ -1235,7 +1249,7 @@ def _workflow_task_candidates(
                 title=f"{item.cycle.code} · base comum {item.revision}",
                 unit=selected_unit,
                 state=state,
-                url=f"{reverse('management:planning-cycle-detail', args=[item.cycle_id])}?tab=preparation",
+                url=f"{reverse('management:planning-cycle-detail', args=[item.cycle_id])}?tab={'needs' if item.state in {PlanningFoundationState.DIAGNOSIS_DRAFT, PlanningFoundationState.INVENTORY_REVIEW, PlanningFoundationState.INVENTORY_RETURNED} else 'preparation'}&foundation={item.pk}",
                 group=group,
                 urgency=urgency,
             )
@@ -1260,7 +1274,7 @@ def _workflow_task_candidates(
                 title=f"{item.plan.code} · revisão {item.revision}",
                 unit=selected_unit,
                 state=state,
-                url=f"{reverse('management:planning-cycle-detail', args=[item.plan.cycle_id])}?tab=approvals",
+                url=f"{reverse('management:planning-cycle-detail', args=[item.plan.cycle_id])}?tab=plan&section=approvals&revision={item.pk}",
                 group=group,
                 urgency=urgency,
             )
@@ -1289,16 +1303,16 @@ def _workflow_task_candidates(
                 group=group,
                 urgency=urgency,
             )
-        for item in needs.filter(
-            state__in=[PlanningNeedState.DRAFT, PlanningNeedState.RETURNED]
-        ):
+        for item in needs.filter(state__in=[PlanningNeedState.DRAFT, PlanningNeedState.RETURNED]):
+            if item.state == PlanningNeedState.DRAFT and (item.campaign.state != "OPEN" or item.campaign.ends_on < timezone.localdate()):
+                continue
             append(
                 identity=f"planning-need:{item.pk}",
                 domain="Planejamento de TIC",
                 title=f"{item.code} · {item.title}",
                 unit=item.unit,
                 state=item.get_state_display(),
-                url=f"{reverse('management:planning-cycle-detail', args=[item.campaign.foundation.cycle_id])}?tab=needs",
+                url=f"{reverse('management:planning-cycle-detail', args=[item.campaign.foundation.cycle_id])}?tab=needs&foundation={item.campaign.foundation_id}#need-{item.pk}",
                 group="execute",
                 urgency=0 if item.state == PlanningNeedState.RETURNED else 2,
             )

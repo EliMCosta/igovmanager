@@ -327,6 +327,10 @@ _routes(
     "management",
     "planning",
     (
+        "planning-need-disposition",
+        "planning-decision-evidence",
+        "planning-action-projects",
+        "planning-action-project-create",
         "planning-cycle-create",
         "planning-cycle-detail",
         "planning-cycle-edit",
@@ -378,14 +382,14 @@ _planning_strategy_plan_parent = BreadcrumbSpec(
     "management:planning-cycle-detail",
     label_source="navigation_plan.code",
     url_arg_sources=("navigation_cycle.pk",),
-    url_query="?tab=strategy",
+    url_query="?tab=plan&section=strategy",
 )
 _planning_approval_plan_parent = BreadcrumbSpec(
     "Plano",
     "management:planning-cycle-detail",
     label_source="navigation_plan.code",
     url_arg_sources=("navigation_cycle.pk",),
-    url_query="?tab=approvals",
+    url_query="?tab=plan&section=approvals",
 )
 _planning_versions_plan_parent = BreadcrumbSpec(
     "Plano",

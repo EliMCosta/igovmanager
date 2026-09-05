@@ -31,4 +31,5 @@
   <div class="panel-heading"><h2>Processos suportados</h2><a href="{% url 'management:topology' %}?root={{ service.topology_node.pk }}">Ver impacto</a></div>
   {% for item in processes %}<div class="person-row"><a href="{% url 'management:process-detail' item.process.pk %}">{{ item.label }}</a><span>{{ item.process.get_criticality_display }}</span></div>{% empty %}<p>Nenhum processo relacionado.</p>{% endfor %}
 </section>
+{% include "management/_planning_relations.html" with planning_object=service %}
 {% endblock %}

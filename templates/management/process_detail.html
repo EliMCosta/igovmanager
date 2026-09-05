@@ -39,4 +39,5 @@
   <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Indicadores</h2><a href="{% url 'management:indicator-list' %}">Ver todos</a></div>{% for item in process.indicators.all %}<div class="person-row"><a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a><span>Meta {{ item.target_value }} {{ item.unit_of_measure.label }}</span></div>{% empty %}<p>Nenhum indicador.</p>{% endfor %}</section></div>
   <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Continuidade</h2><a href="{% url 'management:continuity-list' %}">Ver planos</a></div>{% for item in process.continuity_plans.all %}<div class="person-row"><a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a><span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum plano.</p>{% endfor %}</section></div>
 </div>
+{% include "management/_planning_relations.html" with planning_object=process %}
 {% endblock %}

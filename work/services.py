@@ -385,7 +385,7 @@ def create_task(
 
 @transaction.atomic
 def update_task(*, actor, task: Task, **changes) -> Task:
-    task = Task.objects.select_for_update().select_related("project").get(pk=task.pk)
+    task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     if task.is_terminal:
         raise ValidationError("Tarefas encerradas são imutáveis.")
     if task.source_managed:
@@ -429,7 +429,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
 
 @transaction.atomic
 def assign_task(*, actor, task: Task, assignee) -> Task:
-    task = Task.objects.select_for_update().select_related(
+    task = Task.objects.select_for_update(of=("self",)).select_related(
         "project", "required_role", "required_capability"
     ).get(pk=task.pk)
     if task.is_terminal:
@@ -468,7 +468,7 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
 
 @transaction.atomic
 def claim_task(*, actor, task: Task) -> Task:
-    task = Task.objects.select_for_update().select_related(
+    task = Task.objects.select_for_update(of=("self",)).select_related(
         "project", "required_role", "required_capability"
     ).get(pk=task.pk)
     if task.assignee_id:
@@ -492,7 +492,7 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
     justification = justification.strip()
     if not justification:
         raise ValidationError("Informe a justificativa da devolução.")
-    task = Task.objects.select_for_update().select_related("project").get(pk=task.pk)
+    task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     if task.is_terminal:
         raise ValidationError("Tarefa encerrada não pode voltar ao pool.")
     if not (task.required_role_id or task.required_capability_id):
@@ -528,7 +528,7 @@ def _require_assignee(actor, task: Task) -> None:
 def transition_task(
     *, actor, task: Task, action: str, justification: str = ""
 ) -> Task:
-    task = Task.objects.select_for_update().select_related("project").get(pk=task.pk)
+    task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     action = action.strip().casefold()
     justification = justification.strip()
     previous = task.status

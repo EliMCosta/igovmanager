@@ -573,6 +573,9 @@ test("planejamento vigente percorre elaboração, três portas e publicação", 
 
   await resetSession(page);
   await login(page, "bruno.governanca");
+  await apiMutation(page, "post", "/api/v1/governanca/planejamento/destinacoes/", {
+    plan_revision: revision.id, need: need.id, state: "INCLUDED", reason: "Prioridade do plano",
+  }, 201);
   await apiMutation(
     page,
     "post",
