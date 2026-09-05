@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from uuid import UUID
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
@@ -351,6 +352,10 @@ def task_list(request: HttpRequest) -> HttpResponse:
     else:
         priority = ""
     if project_id:
+        try:
+            project_id = str(UUID(project_id))
+        except ValueError as exc:
+            raise BadRequest("Projeto inválido.") from exc
         tasks = tasks.filter(project_id=project_id)
     if domain:
         tasks = tasks.filter(domain=domain)
@@ -417,9 +422,6 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         ):
             raise PermissionDenied
     form = TaskForm(request.POST or None, actor=request.user, project=project)
-    form.fields["project"].queryset = project_queryset_for_user(request.user, detail=True).exclude(
-        status__in=[ProjectStatus.COMPLETED, ProjectStatus.CANCELLED]
-    )
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data.copy()
         if project:
@@ -682,9 +684,13 @@ def task_attachment_add(request: HttpRequest, pk) -> HttpResponse:
     if form.is_valid():
         comment = None
         if request.POST.get("comment"):
+            try:
+                comment_id = UUID(request.POST["comment"])
+            except ValueError as exc:
+                raise BadRequest("Comentário inválido.") from exc
             comment = get_object_or_404(
                 TaskComment,
-                pk=request.POST["comment"],
+                pk=comment_id,
                 task=task,
             )
         try:

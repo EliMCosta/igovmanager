@@ -28,13 +28,14 @@ from integrations.sync import (
 @job_handler("glpi.sync_connection")
 def sync_connection(payload: dict) -> dict:
     connection = GLPIConnection.objects.get(pk=payload["connection_id"], enabled=True)
-    client = client_for(connection)
+    client = None
     processed = 0
     pushed = 0
     pages = 0
     deadline = time.monotonic() + settings.GLPI_SYNC_MAX_SECONDS
     seen_pages = set()
     try:
+        client = client_for(connection)
         for entity_type, item_type in SYNC_RESOURCES:
             start = 0
             while True:
@@ -89,7 +90,8 @@ def sync_connection(payload: dict) -> dict:
         connection.save(update_fields=["last_error", "updated_at"])
         raise
     finally:
-        close_client(client)
+        if client is not None:
+            close_client(client)
     return {"processed": processed, "pushed": pushed}
 
 
@@ -116,8 +118,9 @@ def process_webhook(payload: dict) -> dict:
         event.save(update_fields=["state", "error", "processed_at"])
         raise ValueError(event.error)
     entity_type, item_type = resolved
-    client = client_for(event.connection)
+    client = None
     try:
+        client = client_for(event.connection)
         incoming = client.get(item_type, external_id)
         incoming = {**incoming, "id": incoming.get("id") or external_id}
         mapping = sync_external_item(
@@ -134,7 +137,8 @@ def process_webhook(payload: dict) -> dict:
         event.save(update_fields=["state", "error", "processed_at"])
         raise
     finally:
-        close_client(client)
+        if client is not None:
+            close_client(client)
     with transaction.atomic():
         event.state = WebhookState.PROCESSED
         event.processed_at = timezone.now()

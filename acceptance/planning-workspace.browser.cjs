@@ -5,6 +5,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'pt-BR' });
+  await context.tracing.start({screenshots:true,snapshots:true,sources:true});
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on('dialog', d => d.accept());
@@ -138,12 +139,19 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.locator('body')).toContainText('resultados aprovados');
     await link('Voltar ao plano');await area('Plano');await section('Metas e ações');
     await page.screenshot({path:'/artifacts/'+data.mode+'-desktop.png',fullPage:true,animations:'disabled'});
+    await page.setViewportSize({width:768,height:1000});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth)).toBe(false);
+    await page.screenshot({path:'/artifacts/'+data.mode+'-tablet.png',fullPage:true,animations:'disabled'});
     await page.setViewportSize({width:390,height:844});
     await expect(page.getByLabel('Fase do planejamento')).toBeVisible();
-    await page.getByLabel('Fase do planejamento').selectOption('overview');
-    await expect(page).toHaveURL(/tab=overview/);
-    await page.getByLabel('Fase do planejamento').selectOption('plan');
-    await expect(page).toHaveURL(/tab=plan/);
+    await Promise.all([
+      page.waitForURL(/tab=overview/, {waitUntil:'load'}),
+      page.getByLabel('Fase do planejamento').selectOption('overview'),
+    ]);
+    await Promise.all([
+      page.waitForURL(/tab=plan/, {waitUntil:'load'}),
+      page.getByLabel('Fase do planejamento').selectOption('plan'),
+    ]);
     await section('Metas e ações');
     const overflow = await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);
     expect(overflow,'A tela deve caber na largura do celular').toBe(false);
@@ -155,6 +163,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     expect(errors).toEqual([]);
     console.log(JSON.stringify({cycleUrl,mode:data.mode}));
   } catch(e) {
+    await context.tracing.stop({path:'/artifacts/'+data.mode+'-trace.zip'});
     await page.screenshot({path:'/artifacts/'+data.mode+'-failure.png',fullPage:true,animations:'disabled'});
     console.error(page.url());console.error((await page.locator('main').innerText()).slice(-7000));throw e;
   } finally {await browser.close();}

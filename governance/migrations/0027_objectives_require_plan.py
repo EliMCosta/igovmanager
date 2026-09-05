@@ -81,6 +81,10 @@ def eliminate_apocryphal_objectives(apps, schema_editor):
     legacy.delete()
     # GovernançaDecision.objective é SET_NULL: decisões perdem o vínculo automaticamente.
     Identity.objects.filter(pk__in=doomed_identities, versions__isnull=True).delete()
+    if schema_editor.connection.vendor == "postgresql":
+        # Finish deferred cascade checks before changing the version table.
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        schema_editor.execute("SET CONSTRAINTS ALL DEFERRED")
 
 
 def noop_reverse(apps, schema_editor):

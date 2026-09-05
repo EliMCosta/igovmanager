@@ -572,6 +572,10 @@ def migrate_indicator_portfolio(apps, schema_editor):
             "Migração das medições de planejamento interrompida:\n- "
             + "\n- ".join(measurement_conflicts)
         )
+    if schema_editor.connection.vendor == "postgresql":
+        # Resolve deferred references before removing the migrated columns.
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        schema_editor.execute("SET CONSTRAINTS ALL DEFERRED")
 
 
 class Migration(migrations.Migration):

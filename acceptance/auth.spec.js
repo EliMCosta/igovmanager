@@ -36,6 +36,7 @@ test("administrador local entra sem LDAP e possui administração global", async
 test("contingência faz cadastro TOTP real e exige o código no novo login", async ({
   page,
 }) => {
+  test.setTimeout(90000);
   const cachedSecret = fs.existsSync(secretPath)
     ? fs.readFileSync(secretPath, "utf8").trim()
     : "";
@@ -61,7 +62,10 @@ test("contingência faz cadastro TOTP real e exige o código no novo login", asy
     );
   }
   await expectManagementHome(page);
+  const usedToken = token(activeSecret);
   await page.context().clearCookies();
+  // The credential prevents replay of the enrollment or previous login counter.
+  await expect.poll(() => token(activeSecret), { timeout: 35000 }).not.toBe(usedToken);
   await login(page, "contingencia", { totp: token(activeSecret) });
   await expectManagementHome(page);
 });
@@ -107,10 +111,10 @@ test("papéis TIC e ADM limitam as ações mutáveis ao escopo atribuído", asyn
 }) => {
   await login(page, "katia.tic");
   await page.goto("/gestao/servicos/novo/");
-  const unitOptions = page.getByLabel("Unidade", { exact: true }).locator("option");
+  const unitOptions = page.getByRole("combobox", { name: /^Unidade obrigatório$/ }).locator("option");
   await expect(unitOptions).toHaveCount(2);
   await expect(unitOptions.nth(1)).toContainText("TIC");
-  await expect(page.getByLabel("Unidade", { exact: true })).not.toContainText("ADM");
+  await expect(page.getByRole("combobox", { name: /^Unidade obrigatório$/ })).not.toContainText("ADM");
   await page.context().clearCookies();
 
   await login(page, "fabio.fiscal");

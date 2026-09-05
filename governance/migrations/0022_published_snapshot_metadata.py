@@ -5,6 +5,12 @@ from django.db import migrations, models
 
 
 def populate_snapshot_metadata(apps, schema_editor):
+    if schema_editor.connection.vendor == "postgresql":
+        # This atomic migration backfills the checksum format. The table lock
+        # prevents concurrent writes; rollback also restores the trigger on error.
+        schema_editor.execute(
+            "ALTER TABLE governance_publishedsnapshot DISABLE TRIGGER govtic_snapshot_immutable"
+        )
     PublishedSnapshot = apps.get_model("governance", "PublishedSnapshot")
     snapshots = PublishedSnapshot.objects.select_related("publication").all()
     pending = []
@@ -30,6 +36,10 @@ def populate_snapshot_metadata(apps, schema_editor):
     if pending:
         PublishedSnapshot.objects.bulk_update(
             pending, ["slug", "title", "search_text", "checksum"]
+        )
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute(
+            "ALTER TABLE governance_publishedsnapshot ENABLE TRIGGER govtic_snapshot_immutable"
         )
 
 

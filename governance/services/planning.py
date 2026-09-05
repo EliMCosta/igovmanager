@@ -2465,7 +2465,7 @@ def _retarget_dependent_pdti(
     if revision.plan.kind != ICTPlanKind.PETI or not revision.predecessor_id:
         return
     submitted_pdti_revisions = list(
-        ICTPlanRevision.objects.select_for_update()
+        ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related("plan", "submitted_by")
         .filter(
             plan__cycle=revision.plan.cycle,

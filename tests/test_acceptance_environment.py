@@ -164,7 +164,7 @@ def test_acceptance_compose_defaults_to_complete_automatic_initialization():
     initializer = (project_root / "deploy/acceptance/init.sh").read_text(encoding="utf-8")
     bundled_catalog = project_root / "fixtures/scf.csv"
 
-    assert "${ACCEPTANCE_SCF_SOURCE:-./fixtures/scf.csv}:/fixtures/scf.csv:ro,Z" in compose
+    assert "${ACCEPTANCE_SCF_SOURCE:-./fixtures/scf.csv}:/fixtures/scf.csv:ro,z" in compose
     assert "SCF_CSV_PATH: /fixtures/scf.csv" in compose
     with bundled_catalog.open("rb") as source:
         assert hashlib.file_digest(source, "sha256").hexdigest() == synthetic.EXPECTED_SCF_SHA256
@@ -289,7 +289,7 @@ def test_acceptance_glpi_mapping_is_explicit_and_cannot_be_rebound():
 @pytest.mark.django_db
 def test_matching_dataset_marker_is_reused_and_stale_marker_fails(monkeypatch):
     admin = get_user_model().objects.create_user(username="admin.local")
-    marker = AuditEvent.append(
+    AuditEvent.append(
         action=synthetic.DATASET_ACTION,
         object_type="acceptance.dataset",
         object_id=synthetic.DATASET_OBJECT_ID,
@@ -311,7 +311,7 @@ def test_matching_dataset_marker_is_reused_and_stale_marker_fails(monkeypatch):
     with pytest.raises(CommandError, match="não está íntegra.*down -v"):
         synthetic.load_synthetic_data("unused.csv")
 
-    AuditEvent.objects.filter(pk=marker.pk).update(metadata={"dataset_version": "obsolete"})
+    monkeypatch.setattr(synthetic, "DATASET_VERSION", "next-review-version")
     with pytest.raises(CommandError, match="down -v"):
         synthetic.load_synthetic_data("unused.csv")
 

@@ -169,6 +169,13 @@ def migrate_baseline_requirements_and_rasci(apps, schema_editor):
         )
         Baseline.objects.filter(pk=baseline.pk).update(snapshot_hash=_baseline_snapshot_hash(items))
 
+    if schema_editor.connection.vendor == "postgresql":
+        # Check the copied rows before adding indexes on their tables. Deferred
+        # foreign-key trigger events otherwise prevent PostgreSQL schema changes.
+        with schema_editor.connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            cursor.execute("SET CONSTRAINTS ALL DEFERRED")
+
 
 class Migration(migrations.Migration):
     dependencies = [

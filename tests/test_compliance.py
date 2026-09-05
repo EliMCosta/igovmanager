@@ -300,6 +300,129 @@ def configured_baseline(program, release, control, actor, *, parent_revision=Non
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("destination", ["other_unit", "institutional"])
+def test_program_api_cannot_move_draft_outside_management_scope(
+    client, unit, other_unit, user_factory, destination
+):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    parent = ComplianceProgram.objects.create(code="PARENT", name="Institucional")
+    program = ComplianceProgram.objects.create(code="LOCAL", name="Local", unit=unit, parent=parent)
+    client.force_login(manager)
+    changes = {"unit": str(other_unit.pk)} if destination == "other_unit" else {"unit": None, "parent": None}
+    response = client.patch(
+        f"/api/v1/conformidade/programas/{program.pk}/", changes, content_type="application/json"
+    )
+    assert response.status_code == 403
+    program.refresh_from_db()
+    assert program.unit == unit
+    assert program.parent == parent
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("endpoint", "parameter"),
+    [("dominios", "release"), ("controles", "release"), ("fontes", "release")],
+)
+def test_catalog_filters_reject_malformed_identifiers(client, user_factory, endpoint, parameter):
+    client.force_login(user_factory(role=Role.ADMIN))
+    response = client.get(f"/api/v1/conformidade/{endpoint}/", {parameter: "invalid-uuid"})
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_baseline_adoption_rejects_invalid_identifier_without_creating_revision(client, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="ADOPT", name="Adotar catálogo")
+    client.force_login(manager)
+    response = client.post(f"/api/v1/conformidade/programas/{program.pk}/adotar/", {"release": "invalid"})
+    assert response.status_code == 400
+    assert not program.baselines.exists()
+
+
+@pytest.mark.django_db
+def test_compliance_api_campaign_review_recovery_and_report_job(client, catalog_factory, user_factory):
+    from compliance.jobs import report_generate
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    release, control, _ = catalog_factory()
+    program = ComplianceProgram.objects.create(code="API-JOURNEY", name="Ciclo completo")
+    baseline, item = configured_baseline(program, release, control, manager)
+    client.force_login(manager)
+    base = "/api/v1/conformidade/"
+    assert client.post(base + f"baselines/{baseline.pk}/ativar/").status_code == 200
+    response = client.post(
+        base + "campanhas/",
+        {
+            "program": str(program.pk),
+            "name": "Campanha via API",
+            "starts_on": str(timezone.localdate()),
+            "due_date": str(timezone.localdate() + timedelta(days=30)),
+            "controls": [str(item.pk)],
+            "reviewer": reviewer.pk,
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 201
+    campaign = program.campaigns.get(pk=response.json()["id"])
+    assessment = campaign.assessments.get()
+    url = base + f"avaliacoes/{assessment.pk}/"
+    assert client.post(url + "submeter/").status_code == 400
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.DRAFT
+    response = client.patch(
+        url,
+        {
+            "result": ConformityResult.CONFORMS,
+            "actual_maturity": 3,
+            "justification": "Controle implementado",
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert client.post(url + "submeter/").status_code == 400
+    evidence = client.post(
+        base + "evidencias/",
+        {
+            "assessment": str(assessment.pk),
+            "title": "Registro de execução",
+            "url": "https://evidence.example/record",
+        },
+    )
+    assert evidence.status_code == 201
+    assert client.post(url + "submeter/").status_code == 200
+    assert (
+        client.patch(
+            url, {"justification": "Alteração indevida"}, content_type="application/json"
+        ).status_code
+        == 403
+    )
+    client.force_login(reviewer)
+    assert client.post(url + "devolver/", {"notes": ""}).status_code == 400
+    assert client.post(url + "devolver/", {"notes": "Detalhar a execução"}).status_code == 200
+    client.force_login(manager)
+    assert (
+        client.patch(
+            url, {"justification": "Execução detalhada"}, content_type="application/json"
+        ).status_code
+        == 200
+    )
+    assert client.post(url + "submeter/").status_code == 200
+    client.force_login(reviewer)
+    assert client.post(url + "aprovar/", {"notes": "Evidência conferida"}).status_code == 200
+    assert client.post(url + "aprovar/", {"notes": "Duplicada"}).status_code == 400
+    campaign.refresh_from_db()
+    assert campaign.status == CampaignStatus.COMPLETED
+    report = client.post(base + "relatorios/", {"program": str(program.pk), "format": ReportFormat.PDF})
+    assert report.status_code == 201
+    result = report_generate({"report_id": report.json()["id"]})
+    assert result["sha256"]
+    download = client.get(base + f"relatorios/{report.json()['id']}/download/")
+    assert download.status_code == 200
+    assert b"".join(download.streaming_content).startswith(b"%PDF")
+
+
+@pytest.mark.django_db
 def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle(
     catalog_factory, user_factory
 ):

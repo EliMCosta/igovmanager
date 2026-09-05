@@ -140,7 +140,7 @@ test("fiscal e editor entram diretamente nas novas listas consolidadas", async (
   ).toHaveAttribute("aria-current", "page");
 });
 
-test("auditor independente opera rastreabilidade sem acessar conformidade", async ({
+test("auditor independente consulta rastreabilidade e conformidade sem ações operacionais", async ({
   page,
 }) => {
   await login(page, "hugo.auditor");
@@ -154,8 +154,9 @@ test("auditor independente opera rastreabilidade sem acessar conformidade", asyn
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   }
 
-  const forbidden = await page.goto("/gestao/conformidade/");
-  expect(forbidden.status()).toBe(403);
+  const assurance = await page.goto("/gestao/conformidade/");
+  expect(assurance.status()).toBe(200);
+  await expect(page.getByRole("link", { name: "Novo programa", exact: true })).toHaveCount(0);
 });
 
 test("leitor não recebe ações de mutação", async ({ page }) => {

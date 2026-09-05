@@ -3,6 +3,10 @@
 .venv
 .pytest_cache
 .ruff_cache
+test-results
+playwright-report
+.coverage
+htmlcov
 node_modules
 staticfiles
 private-media

@@ -8,6 +8,7 @@ from core.models import AccessRole, Capability, OrganizationUnit
 from governance.models import InstitutionalObjective
 
 from .models import Project, ProjectMember, Task, TaskPoolPolicy
+from .permissions import project_queryset_for_user
 
 
 class StyledFormMixin:
@@ -135,7 +136,8 @@ class TaskForm(StyledModelForm):
 
     def __init__(self, *args, actor=None, project=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["project"].queryset = Project.objects.exclude(
+        projects = project_queryset_for_user(actor, detail=True) if actor else Project.objects.none()
+        self.fields["project"].queryset = projects.exclude(
             status__in=["COMPLETED", "CANCELLED"]
         ).order_by("code")
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
@@ -148,7 +150,7 @@ class TaskForm(StyledModelForm):
             self.fields["project"].initial = project
             self.fields["project"].disabled = True
             self.fields["unit"].initial = project.unit
-        if actor and not self.is_bound and not project and not self.instance.pk:
+        if actor and not self.is_bound and not project and self.instance._state.adding:
             self.fields["assignee"].initial = actor
 
     def clean(self):

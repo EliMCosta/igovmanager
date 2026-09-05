@@ -205,6 +205,6 @@ test("notificações viram e-mail no Mailpit e trabalhos permanecem auditáveis"
   ).toBeVisible();
   await page.goto("/gestao/auditoria/?q=ACCEPTANCE_SYNTHETIC_DATA_LOADED");
   await expect(
-    page.getByText("ACCEPTANCE_SYNTHETIC_DATA_LOADED"),
+    page.getByRole("cell", { name: "ACCEPTANCE_SYNTHETIC_DATA_LOADED", exact: true }),
   ).toBeVisible();
 });

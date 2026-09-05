@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
-from rest_framework import mixins, status, viewsets
+from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -173,7 +173,7 @@ class DomainViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         queryset = SCFDomain.objects.select_related("release")
         if release := self.request.query_params.get("release"):
-            queryset = queryset.filter(release_id=release)
+            queryset = queryset.filter(release_id=serializers.UUIDField().run_validation(release))
         return queryset
 
 
@@ -189,7 +189,7 @@ class ControlViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
             "threat_references",
         )
         if release := self.request.query_params.get("release"):
-            queryset = queryset.filter(release_id=release)
+            queryset = queryset.filter(release_id=serializers.UUIDField().run_validation(release))
         if domain := self.request.query_params.get("domain"):
             queryset = queryset.filter(domain__code=domain)
         if query := self.request.query_params.get("q"):
@@ -204,7 +204,7 @@ class ReferenceSourceViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewS
     def get_queryset(self):
         queryset = SCFReferenceSource.objects.all()
         if release := self.request.query_params.get("release"):
-            queryset = queryset.filter(release_id=release)
+            queryset = queryset.filter(release_id=serializers.UUIDField().run_validation(release))
         return queryset
 
 
@@ -238,6 +238,8 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
         for field, value in serializer.validated_data.items():
             if field not in {"services", "processes", "contracts"}:
                 setattr(item, field, value)
+        if not can_manage_program(self.request.user, item):
+            raise PermissionDenied
         try:
             item.full_clean()
         except DjangoValidationError as exc:
@@ -257,10 +259,12 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
         release_id = request.data.get("release")
         if not release_id:
             raise ValidationError({"release": "Informe a versão SCF."})
-        release = get_object_or_404(SCFCatalogRelease, pk=release_id)
+        release = get_object_or_404(SCFCatalogRelease, pk=serializers.UUIDField().run_validation(release_id))
         parent = None
         if request.data.get("parent_revision"):
-            parent = get_object_or_404(BaselineRevision, pk=request.data["parent_revision"])
+            parent = get_object_or_404(
+                BaselineRevision, pk=serializers.UUIDField().run_validation(request.data["parent_revision"])
+            )
         try:
             baseline, warnings = create_next_baseline(
                 program, release, request.user, parent_revision=parent, notes=request.data.get("notes", "")

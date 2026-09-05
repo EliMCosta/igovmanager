@@ -89,7 +89,7 @@ services:
     volumes:
       - acceptance_ldap_data:/var/lib/ldap
       - acceptance_ldap_config:/etc/ldap/slapd.d
-      - ./deploy/ldap-demo/ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom:ro,Z
+      - ./deploy/ldap-demo/ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom:ro,z
     healthcheck:
       test:
         [
@@ -149,7 +149,7 @@ services:
       GLPI10_E2E_USER_TOKEN: ${GLPI10_E2E_USER_TOKEN:-govtic-e2e-user-token}
     volumes:
       - acceptance_glpi_data:/var/glpi
-      - ./deploy/acceptance/bootstrap-glpi.php:/acceptance/bootstrap-glpi.php:ro,Z
+      - ./deploy/acceptance/bootstrap-glpi.php:/acceptance/bootstrap-glpi.php:ro,z
     depends_on:
       glpi:
         condition: service_healthy
@@ -162,7 +162,7 @@ services:
         aliases:
           - glpi-tls.local
     volumes:
-      - ./deploy/acceptance/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+      - ./deploy/acceptance/Caddyfile:/etc/caddy/Caddyfile:ro,z
     depends_on:
       glpi:
         condition: service_healthy
@@ -195,7 +195,7 @@ services:
     volumes:
       - acceptance_static_data:/app/staticfiles
       - acceptance_private_media:/app/private-media
-      - ${ACCEPTANCE_SCF_SOURCE:-./fixtures/scf.csv}:/fixtures/scf.csv:ro,Z
+      - ${ACCEPTANCE_SCF_SOURCE:-./fixtures/scf.csv}:/fixtures/scf.csv:ro,z
     depends_on:
       postgres:
         condition: service_healthy
@@ -247,8 +247,8 @@ services:
     ports:
       - "127.0.0.1:${ACCEPTANCE_HTTP_PORT:-8080}:8080"
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro,Z
-      - ./nginx/proxy_locations.inc:/etc/nginx/conf.d/proxy_locations.inc:ro,Z
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro,z
+      - ./nginx/proxy_locations.inc:/etc/nginx/conf.d/proxy_locations.inc:ro,z
       - acceptance_static_data:/app/staticfiles:ro
       - acceptance_nginx_cache:/var/cache/nginx/govtic
     depends_on:

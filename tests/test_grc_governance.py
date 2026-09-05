@@ -98,7 +98,7 @@ def _catalog(user, suffix="1"):
         question="As responsabilidades estão definidas?",
         weight=5,
         maturity_criteria={str(level): f"Nível {level}" for level in range(6)},
-        content_hash=("f" * 63) + suffix,
+        content_hash=suffix.rjust(64, "f"),
     )
     return release, control
 

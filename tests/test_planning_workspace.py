@@ -422,7 +422,7 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
         ),
     }
     root = Path(__file__).resolve().parents[1]
-    artifacts = root / "test-results" / ("planning-workspace-" + mode.lower())
+    artifacts = Path(os.environ.get("GOVTIC_TEST_ARTIFACTS", root / "test-results")) / ("planning-workspace-" + mode.lower())
     artifacts.mkdir(parents=True, exist_ok=True)
     command = [
         "podman",
@@ -441,7 +441,7 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
         "/app",
         "-e",
         "NODE_PATH=/work/node_modules",
-        "localhost/govtic-playwright:1.62.1",
+        os.environ.get("GOVTIC_PLAYWRIGHT_IMAGE", "localhost/govtic-playwright:1.62.1"),
         "node",
         "acceptance/planning-workspace.browser.cjs",
     ]

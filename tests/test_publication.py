@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import DatabaseError, connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -40,6 +41,23 @@ from governance.services.publication import (
     submit_for_review,
     withdraw,
 )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field", ["slug", "title", "search_text"])
+def test_postgresql_protects_published_metadata(contract, unit, user_factory, field):
+    if connection.vendor != "postgresql":
+        pytest.skip("Database trigger regression requires PostgreSQL.")
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    publication = prepare_draft(contract, editor)
+    submit_for_review(publication, editor, publisher)
+    snapshot = approve(publication, publisher)
+    original = getattr(snapshot, field)
+    with pytest.raises(DatabaseError, match="immutable"), transaction.atomic():
+        PublishedSnapshot.objects.filter(pk=snapshot.pk).update(**{field: "tampered"})
+    snapshot.refresh_from_db()
+    assert getattr(snapshot, field) == original
 
 
 @pytest.fixture
@@ -303,16 +321,21 @@ def test_public_routes_and_titles_come_from_the_approved_snapshot(
 
 @pytest.mark.django_db
 def test_withdrawal_advances_public_last_modified_validator(
-    client, contract, unit, user_factory
+    client, contract, unit, user_factory, monkeypatch
 ):
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     publication = prepare_draft(contract, editor)
     submit_for_review(publication, editor, publisher)
-    snapshot = approve(publication, publisher)
-    PublishedSnapshot.objects.filter(pk=snapshot.pk).update(
-        published_at=timezone.now() - timedelta(days=1)
-    )
+    now = timezone.now()
+    with monkeypatch.context() as clock:
+        clock.setattr(timezone, "now", lambda: now - timedelta(days=1))
+        clock.setattr(
+            PublishedSnapshot._meta.get_field("published_at"),
+            "get_default",
+            lambda: now - timedelta(days=1),
+        )
+        approve(publication, publisher)
     before = client.get(reverse("public:contracts"))["Last-Modified"]
 
     withdraw(publication, publisher, reason="Retirada imediata")

@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import FileResponse
 from django.utils.http import content_disposition_header
 from drf_spectacular.utils import extend_schema
-from rest_framework import parsers, status, viewsets
+from rest_framework import parsers, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -110,7 +110,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             actor=request.user,
             project=project,
             user=serializer.validated_data["user"],
-            unit=serializer.validated_data["unit"],
+            unit=serializer.validated_data.get("unit"),
         )
         return Response(ProjectMemberSerializer(member).data, status=status.HTTP_201_CREATED)
 
@@ -318,6 +318,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         comment = None
         comment_id = request.data.get("comment")
         if comment_id:
+            comment_id = serializers.UUIDField().run_validation(comment_id)
             comment = TaskComment.objects.filter(
                 pk=comment_id,
                 task=self.get_object(),
