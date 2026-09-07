@@ -84,9 +84,7 @@ def _page(request: HttpRequest, records, *, per_page: int = 30):
 def _validation_text(exc: ValidationError) -> str:
     if hasattr(exc, "message_dict"):
         return " ".join(
-            str(message)
-            for messages_list in exc.message_dict.values()
-            for message in messages_list
+            str(message) for messages_list in exc.message_dict.values() for message in messages_list
         )
     return " ".join(exc.messages)
 
@@ -117,9 +115,11 @@ def _task_for_user(user, pk) -> Task:
 
 @login_required
 def project_list(request: HttpRequest) -> HttpResponse:
-    queryset = project_queryset_for_user(request.user).select_related(
-        "institutional_objective"
-    ).prefetch_related("tasks", "memberships")
+    queryset = (
+        project_queryset_for_user(request.user)
+        .select_related("institutional_objective")
+        .prefetch_related("tasks", "memberships")
+    )
     queryset = apply_active_unit_scope(queryset, request.user)
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
@@ -202,7 +202,8 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     detailed = can_view_project_detail(request.user, project)
     visible_tasks = (
         [
-            task for task in project.tasks.all()
+            task
+            for task in project.tasks.all()
             if can_view_task(request.user, task) and (scope is None or scope.contains(task.unit_id))
         ]
         if detailed
@@ -313,7 +314,7 @@ def project_member_remove(request: HttpRequest, pk, member_pk) -> HttpResponse:
 
 @login_required
 def task_list(request: HttpRequest) -> HttpResponse:
-    tasks = task_queryset_for_user(request.user)
+    tasks = Task.objects.all()
     tab = request.GET.get("tab", "mine").strip()
     legacy_group = request.GET.get("group", "").strip()
     if "tab" not in request.GET and legacy_group == "follow":
@@ -323,17 +324,11 @@ def task_list(request: HttpRequest) -> HttpResponse:
     if tab == "mine":
         tasks = tasks.filter(assignee=request.user).exclude(origin=TaskOrigin.OPERATION)
     elif tab == "pools":
-        candidates = [
-            task.pk
-            for task in tasks.filter(assignee__isnull=True).exclude(origin=TaskOrigin.OPERATION)
-            if can_claim_task(request.user, task)
-        ]
-        tasks = tasks.filter(pk__in=candidates).exclude(origin=TaskOrigin.OPERATION)
+        tasks = tasks.filter(assignee__isnull=True).exclude(origin=TaskOrigin.OPERATION)
     elif tab == "following":
         tasks = tasks.filter(followers__user=request.user).exclude(origin=TaskOrigin.OPERATION)
     elif tab == "managed":
-        managed_ids = [task.pk for task in tasks if can_manage_task(request.user, task)]
-        tasks = tasks.filter(pk__in=managed_ids).exclude(origin=TaskOrigin.OPERATION)
+        tasks = tasks.exclude(origin=TaskOrigin.OPERATION)
     else:
         tasks = tasks.filter(origin=TaskOrigin.OPERATION)
 
@@ -383,7 +378,12 @@ def task_list(request: HttpRequest) -> HttpResponse:
     elif due != "":
         due = ""
 
-    accessible = apply_active_unit_scope(task_queryset_for_user(request.user), request.user)
+    tasks = task_queryset_for_user(
+        request.user, tasks, claimable_only=tab == "pools", managed_only=tab == "managed"
+    )
+    accessible = task_queryset_for_user(
+        request.user, apply_active_unit_scope(Task.objects.all(), request.user)
+    )
     open_tasks = accessible.exclude(status__in=TERMINAL_TASK_STATUSES)
     context = {
         "page": _page(request, tasks.distinct()),
@@ -397,7 +397,9 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "selected_due": due,
         "statuses": TaskStatus.choices,
         "priorities": WorkPriority.choices,
-        "projects": apply_active_unit_scope(project_queryset_for_user(request.user, detail=True), request.user),
+        "projects": apply_active_unit_scope(
+            project_queryset_for_user(request.user, detail=True), request.user
+        ),
         "domains": accessible.exclude(domain="").values_list("domain", flat=True).distinct(),
         "kinds": TaskKind.choices,
         "can_manage_pools": has_capability(request.user, CapabilityCode.TASKS_MANAGE),
@@ -500,11 +502,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     }
     for attachment in task.attachments.all():
         attachment.can_remove = bool(
-            not task.is_terminal
-            and (
-                attachment.uploaded_by_id == request.user.pk
-                or context["can_manage"]
-            )
+            not task.is_terminal and (attachment.uploaded_by_id == request.user.pk or context["can_manage"])
         )
     context["task_level_attachments"] = [
         attachment for attachment in task.attachments.all() if attachment.comment_id is None
@@ -521,10 +519,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         for attachment in comment.attachments.all():
             attachment.can_remove = bool(
                 not task.is_terminal
-                and (
-                    attachment.uploaded_by_id == request.user.pk
-                    or context["can_manage"]
-                )
+                and (attachment.uploaded_by_id == request.user.pk or context["can_manage"])
             )
     return render(request, "management/task_detail.html", context)
 
@@ -868,7 +863,11 @@ def planning_action_projects(request, pk):
             "predecessor_projects": predecessors,
             "form": form,
             "editable": editable,
-            "can_create": editable and (globally_scoped(request.user, capability=CapabilityCode.PROJECTS_MANAGE) or bool(permitted_unit_ids(request.user, capability=CapabilityCode.PROJECTS_MANAGE))),
+            "can_create": editable
+            and (
+                globally_scoped(request.user, capability=CapabilityCode.PROJECTS_MANAGE)
+                or bool(permitted_unit_ids(request.user, capability=CapabilityCode.PROJECTS_MANAGE))
+            ),
             "navigation_cycle": cycle,
             "cancel_url": cycle_url(cycle, "plan", revision=action.plan_revision, section="actions"),
         },
@@ -893,7 +892,11 @@ def planning_action_project_create(request, pk):
         "planned_start": action.planned_start,
         "planned_end": action.planned_end,
     }
-    oei_ids = list(action.goal.strategic_objective.institutional_alignments.values_list("institutional_objective_version__objective_id", flat=True))
+    oei_ids = list(
+        action.goal.strategic_objective.institutional_alignments.values_list(
+            "institutional_objective_version__objective_id", flat=True
+        )
+    )
     if len(oei_ids) == 1:
         initial["institutional_objective"] = oei_ids[0]
     unit = cycle.covered_units.first() if cycle.scope != "INSTITUTIONAL" else None
@@ -901,12 +904,16 @@ def planning_action_project_create(request, pk):
         initial["unit"] = unit
     form = ProjectForm(request.POST or None, initial=initial)
     if cycle.scope != "INSTITUTIONAL":
-        form.fields["unit"].queryset = form.fields["unit"].queryset.filter(pk__in=cycle.covered_units.values("pk"))
+        form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
+            pk__in=cycle.covered_units.values("pk")
+        )
         form.fields["unit"].required = True
     if not global_creation:
         form.fields["unit"].queryset = form.fields["unit"].queryset.filter(pk__in=unit_ids)
         form.fields["unit"].required = True
-    form.fields["institutional_objective"].queryset = scope_queryset(form.fields["institutional_objective"].queryset, request.user, field="document__unit_id")
+    form.fields["institutional_objective"].queryset = scope_queryset(
+        form.fields["institutional_objective"].queryset, request.user, field="document__unit_id"
+    )
     if request.method == "POST" and form.is_valid():
         try:
             project = create_linked_project(actor=request.user, action=action, **form.cleaned_data)

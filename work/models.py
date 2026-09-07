@@ -163,18 +163,21 @@ class Project(TimeStampedUUIDModel):
                 raise ValidationError({"code": "O código do projeto é imutável."})
             if previous and previous.unit_id != self.unit_id:
                 raise ValidationError({"unit": "A unidade líder do projeto é imutável."})
-            if self.planned_start and self.planned_end and self.tasks.filter(
-                Q(start_date__lt=self.planned_start)
-                | Q(start_date__gt=self.planned_end)
-                | Q(due_date__lt=self.planned_start)
-                | Q(due_date__gt=self.planned_end)
-            ).exists():
-                raise ValidationError(
-                    "O novo período deixaria tarefas fora das datas planejadas do projeto."
-                )
-            if self.status in TERMINAL_PROJECT_STATUSES and self.tasks.exclude(
-                status__in=TERMINAL_TASK_STATUSES
-            ).exists():
+            if (
+                self.planned_start
+                and self.planned_end
+                and self.tasks.filter(
+                    Q(start_date__lt=self.planned_start)
+                    | Q(start_date__gt=self.planned_end)
+                    | Q(due_date__lt=self.planned_start)
+                    | Q(due_date__gt=self.planned_end)
+                ).exists()
+            ):
+                raise ValidationError("O novo período deixaria tarefas fora das datas planejadas do projeto.")
+            if (
+                self.status in TERMINAL_PROJECT_STATUSES
+                and self.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
+            ):
                 raise ValidationError(
                     {"status": "Encerre ou desvincule todas as tarefas abertas antes do projeto."}
                 )
@@ -231,15 +234,11 @@ class ProjectMember(TimeStampedUUIDModel):
 
     class Meta:
         ordering = ["project", "user__first_name", "user__username"]
-        constraints = [
-            models.UniqueConstraint(fields=["project", "user"], name="uniq_work_project_member")
-        ]
+        constraints = [models.UniqueConstraint(fields=["project", "user"], name="uniq_work_project_member")]
 
     def clean(self) -> None:
         if self.user_id and not _user_acts_in_scope(self.user, self.unit_id):
-            raise ValidationError(
-                {"user": "O membro deve estar ativo e atuar na unidade que representa."}
-            )
+            raise ValidationError({"user": "O membro deve estar ativo e atuar na unidade que representa."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -248,9 +247,11 @@ class ProjectMember(TimeStampedUUIDModel):
     def delete(self, *args: Any, **kwargs: Any):
         if self.project.manager_id == self.user_id:
             raise ValidationError("Transfira a gestão antes de remover o gestor da equipe.")
-        if self.project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(
-            assignee_id=self.user_id
-        ).exists():
+        if (
+            self.project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
+            .filter(assignee_id=self.user_id)
+            .exists()
+        ):
             raise ValidationError("Reatribua as tarefas abertas antes de remover o membro.")
         return super().delete(*args, **kwargs)
 
@@ -333,7 +334,19 @@ class Task(TimeStampedUUIDModel):
     )
 
     class Meta:
-        ordering = ["status", "-priority", "due_date", "title"]
+        ordering = [
+            "status",
+            models.Case(
+                models.When(priority=WorkPriority.URGENT, then=models.Value(0)),
+                models.When(priority=WorkPriority.HIGH, then=models.Value(1)),
+                models.When(priority=WorkPriority.NORMAL, then=models.Value(2)),
+                models.When(priority=WorkPriority.LOW, then=models.Value(3)),
+                output_field=models.IntegerField(),
+            ),
+            "due_date",
+            "title",
+            "pk",
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=~(Q(required_role__isnull=False) & Q(required_capability__isnull=False)),
@@ -399,21 +412,20 @@ class Task(TimeStampedUUIDModel):
         if self.assignee_id and not self.assignee.is_active:
             raise ValidationError({"assignee": "O responsável deve estar ativo."})
         if not self._assignee_meets_requirement():
-            raise ValidationError(
-                {"assignee": "O responsável não possui a função requerida neste escopo."}
-            )
+            raise ValidationError({"assignee": "O responsável não possui a função requerida neste escopo."})
         if self.start_date and self.due_date and self.due_date < self.start_date:
             raise ValidationError({"due_date": "O prazo não pode anteceder a data inicial."})
         if self.project_id:
-            allowed_units = {self.project.unit_id, *self.project.memberships.values_list("unit_id", flat=True)}
+            allowed_units = {
+                self.project.unit_id,
+                *self.project.memberships.values_list("unit_id", flat=True),
+            }
             if self.unit_id not in allowed_units:
                 raise ValidationError(
                     {"unit": "A unidade executora deve estar representada na equipe do projeto."}
                 )
             if self.status not in TERMINAL_TASK_STATUSES and self.project.status in TERMINAL_PROJECT_STATUSES:
-                raise ValidationError(
-                    {"project": "Projeto encerrado não pode possuir tarefa aberta."}
-                )
+                raise ValidationError({"project": "Projeto encerrado não pode possuir tarefa aberta."})
             if self.start_date and not (
                 self.project.planned_start <= self.start_date <= self.project.planned_end
             ):
@@ -423,12 +435,12 @@ class Task(TimeStampedUUIDModel):
             if self.due_date and not (
                 self.project.planned_start <= self.due_date <= self.project.planned_end
             ):
-                raise ValidationError(
-                    {"due_date": "O prazo deve estar dentro do período do projeto."}
-                )
-            if self.assignee_id and self.assignee_id != self.project.manager_id and not self.project.memberships.filter(
-                user_id=self.assignee_id
-            ).exists():
+                raise ValidationError({"due_date": "O prazo deve estar dentro do período do projeto."})
+            if (
+                self.assignee_id
+                and self.assignee_id != self.project.manager_id
+                and not self.project.memberships.filter(user_id=self.assignee_id).exists()
+            ):
                 raise ValidationError({"assignee": "O responsável deve integrar a equipe do projeto."})
         if self.source_managed and not self.source_key:
             raise ValidationError({"source_key": "Tarefa gerenciada por módulo exige chave de origem."})
@@ -530,9 +542,7 @@ class TaskChecklistItem(TimeStampedUUIDModel):
 
     class Meta:
         ordering = ["position", "created_at"]
-        constraints = [
-            models.UniqueConstraint(fields=["task", "position"], name="uniq_task_check_position")
-        ]
+        constraints = [models.UniqueConstraint(fields=["task", "position"], name="uniq_task_check_position")]
 
     @property
     def completed(self) -> bool:
@@ -563,9 +573,7 @@ class TaskFollower(TimeStampedUUIDModel):
     )
 
     class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["task", "user"], name="uniq_work_task_follower")
-        ]
+        constraints = [models.UniqueConstraint(fields=["task", "user"], name="uniq_work_task_follower")]
 
 
 class TaskComment(TimeStampedUUIDModel):

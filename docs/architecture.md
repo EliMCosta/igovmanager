@@ -18,7 +18,7 @@ flowchart LR
 
 Não há broker externo. Trabalhos, tentativas, travas e resultados são persistidos no PostgreSQL.
 
-Os fluxos de negócio implementados estão em [Fluxos da plataforma](fluxos.md).
+Os objetivos e critérios estão em [Histórias de usuário](historias-de-usuario.md), os relacionamentos em [Modelagem de dados](modelagem-de-dados.md), e as trajetórias de entrada e saída em [Fluxo de dados](fluxo-de-dados.md). As transições de negócio estão em [Fluxos da plataforma](fluxos.md).
 
 ## Módulos
 
@@ -27,13 +27,16 @@ Os fluxos de negócio implementados estão em [Fluxos da plataforma](fluxos.md).
 | `config` | Configuração Django, URLs, WSGI e ASGI. |
 | `core` | Unidades organizacionais, RBAC, autenticação LDAP/local, auditoria, notificações e fila de trabalhos. |
 | `governance` | Serviços, documentos direcionadores, planejamento PETI/PDTI, OEIs, OETICs, decisões, riscos, indicadores, mudanças, continuidade, fornecedores, contratos, topologia, publicação, importação e exportação. |
+| `compliance` | Catálogo SCF, programas, baselines, controles, campanhas, avaliações, evidências, achados, auditorias externas, diligências e relatórios. |
+| `work` | Projetos, equipes, tarefas manuais e derivadas, pools por papel/capacidade, colaboração e vínculos operacionais com ações de planejamento. |
 | `integrations` | Clientes GLPI 10/11, webhooks, mapeamentos, sincronização e conciliação de conflitos. |
 | `templates` e `static` | Interfaces pública e de gestão, com Bootstrap, HTMX e Cytoscape empacotados localmente. |
 
 ## Interfaces
 
-- Portal público em `/`, `/servicos/`, `/fornecedores/`, `/contratos/`, `/documentos-direcionadores/`, `/indicadores/`, `/governanca/` e `/planejamento/`.
+- Portal público em `/`, `/servicos/`, `/processos/`, `/fornecedores/`, `/contratos/`, `/documentos-direcionadores/`, `/indicadores/`, `/governanca/<slug>/` e `/planejamento/`.
 - Interface autenticada em `/gestao/`.
+- Conformidade em `/gestao/conformidade/`; projetos e tarefas em `/gestao/projetos/` e `/gestao/tarefas/`.
 - Login, logout e saúde em `/conta/`.
 - API autenticada e paginada em `/api/v1/`.
 - OpenAPI e Swagger autenticados em `/api/v1/schema/` e `/api/v1/docs/`.
@@ -45,16 +48,18 @@ As entidades principais usam UUID. Eventos de auditoria, linhas importadas e web
 
 | Área | Entidades e garantias principais |
 | --- | --- |
-| Acesso | `OrganizationUnit` e `RoleAssignment`, com papel global ou limitado a uma unidade. |
+| Acesso | `OrganizationUnit`, `AccessRole`, `Capability` e `RoleAssignment`, com capacidades agrupadas em papéis e atribuição global ou limitada a uma unidade. |
 | Catálogo | `Service`, `Supplier` e `Contract`; sinais mantêm seus nós de topologia correspondentes. |
 | Contratos | Instrumentos, responsáveis, obrigações, lançamentos financeiros e fiscalizações mensais; valor e vigência atuais são derivados dos instrumentos. |
 | Documentos direcionadores | `GuidingDocument` e suas revisões preservam fonte, hash, vigência e aprovação. Planos institucionais (PEI) versionam missão, visão, valores, temas/eixos, OEIs e metas anuais de indicadores (resultados-chave), sem SCF; os demais tipos exigem controles do mesmo catálogo SCF. |
 | Governança | OETICs, decisões, riscos e indicadores com escopo organizacional, responsáveis, prazos e evidências. Indicadores estratégicos podem ter como escopo um OEI, reutilizando todo o fluxo de medições. |
 | Planejamento de TIC | `PlanningCycle` mantém a identidade estável; revisões da base comum e de PETI/PDTI conservam a cascata documento institucional → OEI → OETIC → meta → ação → necessidade, linhagem, hashes semânticos, snapshots aprovados, decisões, artefatos e períodos de acompanhamento. Ciclos consolidados possuem um plano; ciclos separados possuem exatamente PETI e PDTI, com precedência e vigência validadas. A visão OKR (tema → objetivo → resultados-chave com meta e prazo) é apresentada no PEI e nas revisões de plano, e projetos do `work` podem declarar o OEI preponderante que atendem. |
 | Mudanças | Avaliações referenciam o registro do GLPI e preservam um snapshot do impacto, risco, conflitos de janela e decisão. |
-| Continuidade | Planos vinculados aos serviços registram estratégia, aprovação, revisão e exercícios frente ao RTO/RPO. |
+| Continuidade | Planos vinculados a serviços ou processos registram estratégia, aprovação, revisão e exercícios frente ao RTO/RPO. |
 | Fornecedores | Avaliações periódicas registram qualidade, prazos, suporte, conformidade e planos de melhoria. |
 | Cadastros auxiliares | Unidades, responsáveis, papéis e listas configuráveis alimentam os campos de seleção. |
+| Conformidade | Catálogo SCF versionado, programas e baselines; avaliações com revisão independente, evidências privadas, achados, diligências e relatórios. |
+| Trabalho | `Project`, `ProjectMember` e `Task`; tarefas pessoais ou de projeto, pools elegíveis e tarefas derivadas reconciliadas com os módulos de origem. |
 | Topologia | `TopologyEdge` armazena as arestas e `TopologyReachability` o fecho transitivo para impacto e matriz. Ciclos e combinações inválidas são rejeitados. |
 | Publicação | `Publication` representa o fluxo editorial e `PublishedSnapshot` contém a versão pública imutável. Rascunhos nunca alimentam o portal. |
 | Integração | `ExternalMapping` conserva a identidade GLPI/local, baselines e conflitos; `WebhookEvent` garante idempotência por entrega. |
@@ -63,7 +68,7 @@ As entidades principais usam UUID. Eventos de auditoria, linhas importadas e web
 
 ## Escopo de acesso
 
-Os papéis são `ADMIN`, `GOVERNANCE_MANAGER`, `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR`, `EDITOR`, `PUBLISHER`, `AUDITOR` e `VIEWER`.
+Os papéis padrão são `ADMIN`, `GOVERNANCE_MANAGER`, `COMPLIANCE_MANAGER`, `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR`, `EDITOR`, `PUBLISHER`, `AUDITOR` e `VIEWER`. `AccessRole` também permite papéis personalizados, compostos a partir do catálogo protegido de capacidades. Papéis padrão são protegidos, e combinações incompatíveis de auditoria e gestão de conformidade são recusadas.
 
 Uma atribuição sem unidade é global; uma atribuição com unidade vale somente para aquela unidade. Escopo de leitura e escopo de escrita são calculados separadamente: possuir leitura em uma unidade não amplia um papel de escrita mantido em outra. A conta superusuária local é uma conta de contingência e ignora o RBAC normal.
 
@@ -75,7 +80,7 @@ Documentos direcionadores usam `governance.guiding_documents.manage` e `governan
 
 O worker executa `manage.py runworker` e segue este ciclo:
 
-1. A cada minuto, agenda alertas contratuais e sincronizações GLPI, usando trava consultiva no PostgreSQL para evitar agendamento duplicado.
+1. A cada minuto, verifica o agendamento de alertas contratuais, documentos, planejamento e tarefas, rotinas de conformidade, reconciliação de tarefas e sincronizações GLPI. Chaves por dia ou janela e trava consultiva no PostgreSQL evitam agendamento duplicado.
 2. Recupera trabalhos cuja trava expirou.
 3. Reivindica um trabalho pronto com `SELECT ... FOR UPDATE`; no PostgreSQL usa `SKIP LOCKED`.
 4. Executa o handler registrado e persiste o resultado.
@@ -133,5 +138,5 @@ Respostas anônimas recebem cache público e validadores HTTP. Respostas com ses
 - Cookies de sessão e CSRF são `Secure` fora de debug. O aplicativo adiciona CSP, `Permissions-Policy`, proteção contra framing, HSTS e demais cabeçalhos Django.
 - A conta local superusuária exige senha e TOTP individual cadastrado pela interface no primeiro acesso; o cadastro depende de autorização explícita criada pelo comando administrativo e nenhuma rota protegida é liberada antes da confirmação. LDAP deve validar TLS em produção.
 - O segredo TOTP e as credenciais e tokens GLPI são ocultados da API e da auditoria, mas atualmente ficam armazenados em campos comuns do banco. O acesso ao PostgreSQL e aos backups deve ser tratado como acesso a segredos. Cofre externo ou criptografia em nível de aplicação exigem uma decisão arquitetural futura.
-- A suíte automatizada usa SQLite. Travas consultivas, `SKIP LOCKED`, triggers de imutabilidade, extensões e CTEs do PostgreSQL precisam de validação adicional em um ambiente de integração antes de uma liberação de produção.
+- A suíte padrão usa SQLite; `config.postgres_test_settings` permite regressões em PostgreSQL com banco descartável. Travas consultivas, `SKIP LOCKED`, triggers de imutabilidade, extensões e CTEs do PostgreSQL precisam de validação adicional em um ambiente de integração antes de uma liberação de produção.
 - A fila no banco atende à escala atual, mas não oferece isolamento e recursos de um broker dedicado.

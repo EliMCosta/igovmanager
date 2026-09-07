@@ -213,3 +213,23 @@ def test_glpi_10_uses_app_and_user_tokens(mock_request):
     )
     assert mock_request.call_args.kwargs["headers"]["App-Token"] == "app"
     assert mock_request.call_args.kwargs["headers"]["Authorization"] == "user_token user"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("body", [b"\xff", b'{"name":"\xff"}'])
+def test_webhook_rejects_invalid_encoding(client, connection, body):
+    timestamp = str(int(datetime.now(tz=UTC).timestamp()))
+    signature = hmac.new(
+        connection.webhook_secret.encode(), body + timestamp.encode(), hashlib.sha256
+    ).hexdigest()
+    response = client.post(
+        reverse("integrations:glpi-webhook", args=[connection.pk]),
+        body,
+        content_type="application/json",
+        HTTP_X_GLPI_TIMESTAMP=timestamp,
+        HTTP_X_GLPI_SIGNATURE=signature,
+    )
+    assert response.status_code == 400
+    assert response.json() == {"error": "JSON inválido."}
+    assert not WebhookEvent.objects.exists()
+    assert not BackgroundJob.objects.filter(job_type="glpi.process_webhook").exists()

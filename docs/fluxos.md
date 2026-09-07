@@ -1,6 +1,6 @@
 # Fluxos principais da plataforma
 
-Estes diagramas descrevem os fluxos implementados no GovTIC. Correspondem aos BPMN em `diagramas_bpmn/` (gerados por `tools/generate_bpmn_diagrams.mjs`).
+Estes diagramas Mermaid descrevem os fluxos implementados no GovTIC. Para objetivos e critérios, consulte [Histórias de usuário](historias-de-usuario.md); para trajetórias técnicas de entrada, persistência e saída, consulte [Fluxo de dados](fluxo-de-dados.md).
 
 Notação Mermaid usada aqui:
 
@@ -30,6 +30,7 @@ Azul-claro marca atividade de usuário; laranja-claro, atividade de sistema.
 11. [Importações, exportações e fila persistente](#11-importações-exportações-e-fila-persistente)
 12. [Sincronização e webhook do GLPI](#12-sincronização-e-webhook-do-glpi)
 13. [Planejamento PETI/PDTI](#13-planejamento-petipdti)
+14. [Projetos e tarefas](#14-projetos-e-tarefas)
 
 ## 1. Catálogo de serviços, processos e topologia
 
@@ -861,3 +862,35 @@ flowchart LR
 ```
 
 Na revisão anual, a base e o conteúdo estruturado são clonados. Mudança na preparação invalida todas as portas; mudança no diagnóstico invalida inventário e minutas; mudança no PETI invalida PETI e PDTI; mudança apenas no PDTI exige somente sua porta final. Atualizações de execução nunca criam revisão documental. Planos históricos guardam metadados, decisão e PDF seguro, podem ser publicados e usados como predecessores, mas não recebem estrutura nem acompanhamento retroativo.
+
+## 14. Projetos e tarefas
+
+**Atores:** gestor de projeto, executor, usuário elegível ao pool e módulos de origem.
+
+```mermaid
+flowchart TB
+    Start[Demanda de trabalho] --> Origin{Origem}
+    Origin -->|Manual| Create[Criar tarefa pessoal ou de projeto]
+    Origin -->|Módulo ou operação| Reconcile[Reconciliar por chave de origem]
+    Create --> Target{Destinação}
+    Reconcile --> Target
+    Target -->|Pessoa| Assigned[Responsável atribuído]
+    Target -->|Papel ou capacidade| Pool[Pool de usuários elegíveis]
+    Pool --> Claim[Assumir tarefa com validação de escopo]
+    Claim --> Assigned
+    Assigned --> Execute[Executar e registrar colaboração]
+    Execute --> Managed{Gerenciada pela origem?}
+    Managed -->|Não| Close[Concluir ou cancelar conforme regras]
+    Managed -->|Sim| Source[Resolver no módulo de origem]
+    Source --> Sync[Reconciliação atualiza a tarefa]
+    Close --> History[Preservar atividades e histórico]
+    Sync --> History
+```
+
+- Estados de tarefa: `TODO`, `IN_PROGRESS`, `WAITING`, `BLOCKED`, `DONE` e `CANCELLED`. Transições dependem da origem, do estado e das permissões.
+- Tarefas de projeto respeitam período, equipe e unidade executora. Não é possível encerrar projeto com tarefas abertas.
+- Comentários, checklist, seguidores e anexos apoiam a execução; decisões formais permanecem no domínio de origem.
+- Atribuições de tarefas derivadas só alteram campos expressamente permitidos pelos adaptadores. A resolução da pendência de origem determina o encerramento da tarefa.
+- Ações do planejamento podem se vincular a projetos por `PlanningActionProjectLink`, sem modificar o snapshot aprovado.
+
+Fontes: [serviços](../work/services.py), [reconciliação](../work/reconciliation.py), [planejamento e projetos](../work/planning.py). Histórias relacionadas: HU-06 e HU-07 em [Histórias de usuário](historias-de-usuario.md).

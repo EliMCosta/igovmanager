@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 
 from core.models import CapabilityCode, RoleAssignment
-from core.permissions import globally_scoped, has_capability, permitted_unit_ids
+from core.permissions import has_capability
 
 from .adapters import source_can_view
 from .models import (
@@ -14,7 +14,6 @@ from .models import (
     Task,
     TaskOrigin,
     TaskPoolPolicy,
-    TaskStatus,
 )
 
 
@@ -50,10 +49,7 @@ def can_create_project(user, unit_id) -> bool:
 def can_view_project_detail(user, project: Project) -> bool:
     if not user.is_authenticated or not user.is_active:
         return False
-    return bool(
-        can_manage_project(user, project)
-        or project.memberships.filter(user=user).exists()
-    )
+    return bool(can_manage_project(user, project) or project.memberships.filter(user=user).exists())
 
 
 def can_view_project_summary(user, project: Project) -> bool:
@@ -130,9 +126,7 @@ def pool_eligible_user_ids(
     if task.required_role_id:
         assignments = assignments.filter(role_id=task.required_role_id)
     else:
-        assignments = assignments.filter(
-            role__capabilities__code=task.required_capability_id
-        )
+        assignments = assignments.filter(role__capabilities__code=task.required_capability_id)
     if exclude_assignment_id:
         assignments = assignments.exclude(pk=exclude_assignment_id)
     if exclude_role_id:
@@ -213,8 +207,17 @@ def can_view_task(user, task: Task) -> bool:
     return can_manage_task(user, task) or can_claim_task(user, task)
 
 
-def task_queryset_for_user(user) -> QuerySet[Task]:
-    queryset = Task.objects.select_related(
+def task_queryset_for_user(
+    user,
+    queryset: QuerySet[Task] | None = None,
+    *,
+    claimable_only: bool = False,
+    managed_only: bool = False,
+) -> QuerySet[Task]:
+    """Filter ordinary access in SQL; keep pool and source rules with their owners."""
+    if queryset is None:
+        queryset = Task.objects.all()
+    queryset = queryset.select_related(
         "project",
         "project__manager",
         "unit",
@@ -222,22 +225,51 @@ def task_queryset_for_user(user) -> QuerySet[Task]:
         "required_role",
         "required_capability",
     ).prefetch_related("project__memberships", "followers")
-    if user.is_superuser:
+    if not user.is_authenticated or not user.is_active:
+        return queryset.none()
+    if user.is_superuser and not (claimable_only or managed_only):
         return queryset
-    unit_ids = permitted_unit_ids(user, capability=CapabilityCode.TASKS_MANAGE)
-    managed = Q()
-    if globally_scoped(user, capability=CapabilityCode.TASKS_MANAGE):
+
+    managed = Q(project__manager=user)
+    if user.is_superuser:
         managed = Q(pk__isnull=False)
-    elif unit_ids:
-        managed = Q(unit_id__in=unit_ids)
-    candidates = queryset.filter(
+    else:
+        management_assignments = RoleAssignment.objects.filter(
+            Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
+            user=user,
+            role__active=True,
+            role__capabilities__code=CapabilityCode.TASKS_MANAGE,
+        )
+        managed |= Q(Exists(management_assignments))
+    direct = (
         Q(assignee=user)
         | Q(followers__user=user)
-        | Q(project__manager=user)
         | Q(project__memberships__user=user)
         | Q(origin=TaskOrigin.OPERATION)
         | managed
-        | Q(assignee__isnull=True, status=TaskStatus.TODO)
-    ).distinct()
-    allowed_ids = [task.pk for task in candidates if can_view_task(user, task)]
-    return queryset.filter(pk__in=allowed_ids)
+    )
+    pools = Q(assignee__isnull=True) & ~Q(status__in=TERMINAL_TASK_STATUSES)
+    if claimable_only:
+        candidates = queryset.filter(pools).distinct()
+        direct = Q(pk__in=[])
+    elif managed_only:
+        candidates = queryset.filter(managed).distinct()
+        direct = managed
+    else:
+        candidates = queryset.filter(direct | pools).distinct()
+
+    # Manual tasks with direct access remain lazy and are paginated by the database.
+    # Only source-managed tasks and unclaimed pools need per-object checks.
+    automatic_access = direct & Q(source_managed=False)
+    checked = candidates.exclude(automatic_access)
+    allowed_ids = []
+    for task in checked.iterator(chunk_size=200):
+        if claimable_only:
+            allowed = can_claim_task(user, task) and source_can_view(user=user, task=task)
+        elif managed_only:
+            allowed = can_manage_task(user, task)
+        else:
+            allowed = can_view_task(user, task)
+        if allowed:
+            allowed_ids.append(task.pk)
+    return candidates.filter(automatic_access | Q(pk__in=allowed_ids))

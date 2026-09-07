@@ -15,6 +15,8 @@ O projeto é distribuído sob a licença [AGPL-3.0](LICENSE).
 - planejamento PETI/PDTI com cascata OEI → OETIC → meta → ação → necessidade e visão OKR (tema → objetivo → resultados-chave);
 - OETICs, decisões, riscos, indicadores e medições;
 - avaliação de mudanças com snapshot de impacto e conflitos de janela;
+- conformidade com catálogo SCF, baselines, avaliações, evidências e auditorias externas;
+- projetos, equipes e tarefas integradas às responsabilidades dos módulos;
 - planos e exercícios de continuidade baseados em RTO/RPO;
 - gestão contratual, financeira e de fornecedores;
 - publicação editorial com segregação entre editor e publicador;
@@ -301,6 +303,8 @@ npm run build
 | `config/` | Configuração, URLs, WSGI e ASGI. |
 | `core/` | Autenticação, unidades, RBAC, auditoria, notificações e fila. |
 | `governance/` | Processos, serviços, governança, contratos, topologia e publicação. |
+| `compliance/` | Catálogo SCF, programas, avaliações, evidências, achados e auditorias externas. |
+| `work/` | Projetos, equipes, tarefas, pools e integração com planejamento e demais módulos. |
 | `integrations/` | GLPI, webhooks, sincronização e conciliação. |
 | `templates/` e `static/` | Interfaces pública e autenticada. |
 | `deploy/` e `nginx/` | Inicialização, backup, restauração, proxy e diretório LDAP de demonstração. |
@@ -310,7 +314,11 @@ npm run build
 ## Documentação
 
 - [Visão geral da documentação](docs/README.md)
+- [Histórias de usuário e critérios de aceitação](docs/historias-de-usuario.md)
 - [Arquitetura](docs/architecture.md)
+- [Modelagem de dados](docs/modelagem-de-dados.md)
+- [Fluxo de dados](docs/fluxo-de-dados.md)
+- [Fluxos de negócio](docs/fluxos.md)
 - [Desenvolvimento e testes](docs/development.md)
 - [Operação, backup e restauração](docs/operations.md)
 - [Decisões arquiteturais](docs/adr/README.md)

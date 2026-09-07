@@ -45,7 +45,7 @@ def glpi_webhook(request: HttpRequest, connection_id) -> HttpResponse:
         return JsonResponse({"error": "Assinatura inválida."}, status=401)
     try:
         payload = json.loads(request.body or b"{}")
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, UnicodeDecodeError):
         return JsonResponse({"error": "JSON inválido."}, status=400)
     if not isinstance(payload, dict):
         return JsonResponse({"error": "O payload deve ser um objeto JSON."}, status=400)
@@ -53,8 +53,7 @@ def glpi_webhook(request: HttpRequest, connection_id) -> HttpResponse:
     if configured_item_type:
         payload["itemtype"] = configured_item_type
     delivery_id = request.headers.get("X-GLPI-Delivery") or str(
-        payload.get("delivery_id")
-        or hashlib.sha256(request.body + timestamp.encode()).hexdigest()
+        payload.get("delivery_id") or hashlib.sha256(request.body + timestamp.encode()).hexdigest()
     )
     if len(delivery_id) > 255:
         return JsonResponse({"error": "Identificador de entrega muito longo."}, status=400)

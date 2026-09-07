@@ -51,11 +51,13 @@ Cobertura com linhas ausentes:
 
 ```bash
 ./.venv/bin/python -m pytest \
-  --cov=core --cov=governance --cov=integrations \
+  --cov=core --cov=governance --cov=compliance --cov=work --cov=integrations \
   --cov-report=term-missing:skip-covered
 ```
 
 As integrações GLPI são verificadas com clientes simulados. Testes de carga em `tests/load/` usam k6 e devem apontar apenas para ambientes autorizados.
+
+Há também configuração para regressões em PostgreSQL em `config.postgres_test_settings`. Ela exige `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_TEST_DB`, com nome iniciado por `test_govtic_`. Use um banco de testes descartável e selecione essa configuração com `--ds=config.postgres_test_settings` no pytest. Isso permite validar garantias que SQLite não reproduz, como triggers e travas concorrentes.
 
 ## Verificações antes de enviar uma mudança
 
