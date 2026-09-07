@@ -75,7 +75,7 @@ from governance.services.oversight import (
     submit_supplier_evaluation,
 )
 from governance.services.review_support import notify
-from tests.planning_helpers import planned_objective
+from tests.planning_helpers import plan_execution, planned_objective
 
 
 def reference(kind: str, code: str) -> ReferenceValue:
@@ -258,6 +258,7 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
         periodicity=IndicatorPeriodicity.MONTHLY,
         calculation_method="Horas disponíveis divididas pelas horas previstas.",
     )
+    plan_execution(indicator=indicator)
     measurement = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate().replace(day=1),
@@ -272,6 +273,7 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
     assert rejected_delete.status_code == 403
     assert IndicatorMeasurement.objects.filter(pk=measurement.pk).exists()
     assert measurement.result == MeasurementResult.WARNING
+    plan_execution(indicator=measurement.indicator)
     submit_measurement(measurement, measurer, approver)
     with pytest.raises(ValidationError):
         approve_measurement(measurement, measurer)
@@ -348,6 +350,7 @@ def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(
         periodicity=IndicatorPeriodicity.MONTHLY,
         calculation_method="Apuração manual.",
     )
+    plan_execution(indicator=indicator)
     measurement = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate().replace(day=1),
@@ -356,6 +359,7 @@ def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(
         measured_by=author,
     )
 
+    plan_execution(indicator=measurement.indicator)
     submit_measurement(measurement, author, reviewer)
     client.force_login(reviewer)
     approved = client.post(
@@ -397,6 +401,7 @@ def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited
         periodicity=IndicatorPeriodicity.MONTHLY,
         calculation_method="Apuração manual.",
     )
+    plan_execution(indicator=indicator)
     measurement = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate().replace(day=1),
@@ -405,6 +410,7 @@ def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited
         measured_by=author,
     )
 
+    plan_execution(indicator=measurement.indicator)
     submit_measurement(measurement, author, first_reviewer)
     with pytest.raises(ValidationError, match="revisor designado"):
         approve_measurement(measurement, second_reviewer)
@@ -433,6 +439,7 @@ def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited
 
     measurement.source_reference = "Relatório operacional 08/2026"
     measurement.save(update_fields=["source_reference", "updated_at"])
+    plan_execution(indicator=measurement.indicator)
     submit_measurement(measurement, author, first_reviewer)
     approve_measurement(measurement, first_reviewer)
     measurement.refresh_from_db()
@@ -503,6 +510,7 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
         calculation_method="Apuração consolidada do GLPI pelo fiscal.",
         deduction_rule="Glosa informada pelo fiscal.",
     )
+    plan_execution(indicator=indicator)
     measurement = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate().replace(day=1),
@@ -511,6 +519,7 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
         deduction_amount=Decimal("125.50"),
         measured_by=inspector,
     )
+    plan_execution(indicator=measurement.indicator)
     submit_measurement(measurement, inspector, approver)
     approve_measurement(measurement, approver)
     review = ContractPerformanceReview.objects.create(
@@ -872,6 +881,7 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
     approve_continuity_plan(plan, approver)
     plan.refresh_from_db()
     assert plan.status == "APPROVED"
+    plan_execution(continuity=plan)
     exercise = ContinuityExercise.objects.create(
         plan=plan,
         exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
@@ -1006,12 +1016,14 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
     )
     submit_continuity_plan(plan, owner, reviewer)
     approve_continuity_plan(plan, reviewer)
+    plan_execution(continuity=plan)
     completed_exercise = ContinuityExercise.objects.create(
         plan=plan,
         exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
         scheduled_for=timezone.localdate(),
         led_by=owner,
     )
+    plan_execution(continuity=plan)
     cancelled_exercise = ContinuityExercise.objects.create(
         plan=plan,
         exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
@@ -1027,6 +1039,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
     assert ContinuityExercise.objects.filter(pk=completed_exercise.pk).exists()
 
     with pytest.raises(ValidationError, match="data futura"):
+        plan_execution(continuity=completed_exercise.plan)
         complete_continuity_exercise(
             completed_exercise,
             owner,
@@ -1034,6 +1047,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
             occurred_on=timezone.localdate() + timedelta(days=1),
         )
     with pytest.raises(ValidationError, match="não pode anteceder a execução"):
+        plan_execution(continuity=completed_exercise.plan)
         complete_continuity_exercise(
             completed_exercise,
             owner,
@@ -1045,6 +1059,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
     completed_exercise.refresh_from_db()
     assert completed_exercise.outcome == ExerciseOutcome.PLANNED
 
+    plan_execution(continuity=completed_exercise.plan)
     complete_continuity_exercise(
         completed_exercise,
         owner,
@@ -1267,6 +1282,7 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
     measurement_id = response.json()["id"]
     assert IndicatorMeasurement.objects.get(pk=measurement_id).measured_by == measurer
 
+    plan_execution(indicator=indicator)
     submitted = client.post(
         f"/api/v1/governanca/medicoes/{measurement_id}/submit/",
         {"reviewer": str(approver.pk)},
@@ -1397,6 +1413,7 @@ def test_indicator_classification_exact_bimonthly_and_institutional_scope(
     indicator.save()
     assert indicator.definition_hash != initial_hash
 
+    plan_execution(indicator=indicator)
     missed = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate().replace(day=1),
@@ -1405,6 +1422,7 @@ def test_indicator_classification_exact_bimonthly_and_institutional_scope(
         measured_by=manager,
     )
     assert missed.result == MeasurementResult.MISSED
+    plan_execution(indicator=indicator)
     met = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate().replace(day=1) - timedelta(days=60),

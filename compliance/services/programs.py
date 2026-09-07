@@ -266,7 +266,7 @@ def _snapshot_hash(items: list[ProgramControl]) -> str:
     ).hexdigest()
 
 
-def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
+def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = True) -> list[dict]:
     baseline = BaselineRevision.objects.select_related("program", "parent_revision").get(pk=baseline.pk)
     items = list(
         baseline.controls.select_related("control", "owner").prefetch_related(
@@ -356,6 +356,14 @@ def baseline_readiness(baseline: BaselineRevision) -> list[dict]:
         ("Maturidade-alvo definida", maturity_issues, "Defina a maturidade-alvo de cada controle."),
         ("Cadência definida", cadence_issues, "Resolva as cadências ainda não definidas."),
     ]
+    if include_planning:
+        from governance.services.pdca import require_baseline
+        try:
+            require_baseline(baseline)
+            planning_issue = 0
+        except ValidationError:
+            planning_issue = 1
+        definitions.append(("Planejamento aprovado ou início urgente autorizado", planning_issue, "Vincule o baseline a um compromisso e aprove o plano ou registre autorização urgente."))
     return [
         {
             "label": label,
@@ -438,6 +446,9 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         if item.next_due is None and item.cadence != ControlCadence.ON_DEMAND:
             item.next_due = timezone.localdate()
             item.save(update_fields=["next_due", "updated_at"])
+    from governance.services.pdca import require_baseline
+
+    require_baseline(baseline)
     now = timezone.now()
     superseded = list(
         BaselineRevision.objects.filter(program=baseline.program, state=BaselineState.ACTIVE).exclude(

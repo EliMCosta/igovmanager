@@ -51,7 +51,7 @@
             <td data-label="Glosa">{{ item.deduction_amount|brl }}</td>
             <td data-label="Fonte/evidência">{% if item.evidence_url %}<a href="{{ item.evidence_url }}" rel="noopener">Abrir</a>{% else %}{{ item.source_reference|default:"—" }}{% endif %}</td>
             <td data-label="Origem da aprovação">{% if item.source_monitoring_period_id %}<a href="{% url 'management:planning-monitoring-detail' item.source_monitoring_period_id %}">Período de acompanhamento</a>{% else %}Fluxo individual{% endif %}</td>
-            <td data-label="Estado"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
+            <td data-label="Estado"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span>{% if item.legacy_unplanned %}<small class="d-block">Registro anterior ao planejamento integrado; planeje as próximas medições.</small>{% endif %}</td>
             <td data-label="Ações">
               {% url 'management:measurement-edit' indicator.pk item.pk as edit_url %}
               {% url 'management:measurement-submit' item.pk as submit_url %}

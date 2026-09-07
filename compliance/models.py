@@ -334,6 +334,7 @@ class BaselineState(models.TextChoices):
 
 
 class BaselineRevision(TimeStampedUUIDModel):
+    legacy_unplanned = models.BooleanField(default=False, editable=False)
     program = models.ForeignKey(ComplianceProgram, on_delete=models.PROTECT, related_name="baselines")
     release = models.ForeignKey(SCFCatalogRelease, on_delete=models.PROTECT, related_name="program_baselines")
     parent_revision = models.ForeignKey(
@@ -403,14 +404,16 @@ class DraftBaselineComponent:
     def _ensure_draft_baseline(self) -> None:
         if not self.baseline_id:
             return
-        state = BaselineRevision.objects.values_list("state", flat=True).get(pk=self.baseline_id)
+        state = BaselineRevision.objects.select_for_update().values_list("state", flat=True).get(pk=self.baseline_id)
         if state != BaselineState.DRAFT:
             raise ValidationError("Os componentes de um baseline ativo são imutáveis.")
 
+    @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
         self._ensure_draft_baseline()
         super().save(*args, **kwargs)
 
+    @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
         self._ensure_draft_baseline()
         return super().delete(*args, **kwargs)

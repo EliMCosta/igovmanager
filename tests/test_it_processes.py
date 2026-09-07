@@ -38,7 +38,7 @@ from governance.services.topology import (
     process_services,
     set_process_services,
 )
-from tests.planning_helpers import planned_objective
+from tests.planning_helpers import plan_execution, planned_objective
 
 
 def reference(kind: str, code: str) -> ReferenceValue:
@@ -385,6 +385,7 @@ def test_indicator_and_continuity_accept_exactly_one_process_or_service(unit, us
     )
     plan.full_clean()
     plan.save()
+    plan_execution(continuity=plan)
     exercise = ContinuityExercise.objects.create(
         plan=plan,
         exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),

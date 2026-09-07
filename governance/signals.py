@@ -246,3 +246,40 @@ def protect_planning_cycle_scope(
         raise ValidationError("Edite a abrangência a partir do ciclo de planejamento.")
     if instance.plans.exists():
         raise ValidationError("A abrangência do ciclo é imutável após inicializar os planos.")
+
+
+@receiver(pre_save, sender="work.Project")
+@receiver(pre_save, sender="governance.GovernanceRisk")
+@receiver(pre_save, sender="governance.ContinuityExercise")
+@receiver(pre_save, sender="governance.IndicatorMeasurement")
+def enforce_planned_execution(sender, instance, raw=False, **kwargs):
+    if raw:
+        return
+    from governance.services import pdca
+
+    previous = sender.objects.filter(pk=instance.pk).first() if not instance._state.adding else None
+    name = sender.__name__
+    if (
+        name == "Project"
+        and instance.status == "ACTIVE"
+        and (previous is None or previous.status not in {"ACTIVE", "PAUSED"})
+    ):
+        pdca.require_project(instance)
+    elif (
+        name == "GovernanceRisk"
+        and instance.status == "TREATING"
+        and (previous is None or previous.status != "TREATING")
+    ):
+        pdca.require_risk(instance)
+    elif name == "ContinuityExercise" and instance.outcome not in {"PLANNED", "CANCELLED"}:
+        if (previous is None or previous.outcome == "PLANNED") and not (
+            previous and previous.legacy_unplanned
+        ):
+            pdca.require_continuity(instance.plan)
+    elif name == "IndicatorMeasurement" and instance.state in {"REVIEW", "APPROVED"}:
+        if (previous is None or previous.state in {"DRAFT", "RETURNED"}) and not (
+            previous and previous.legacy_unplanned
+        ):
+            pdca.require_indicator(
+                instance.indicator, monitoring_period=instance.source_monitoring_period
+            )

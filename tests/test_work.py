@@ -10,6 +10,7 @@ from django.utils import timezone
 from core.models import CapabilityCode, Role
 from core.permissions import has_capability
 from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
+from tests.planning_helpers import plan_execution
 from work.models import ProjectStatus, Task, TaskOrigin, TaskStatus
 from work.services import (
     TaskClaimConflict,
@@ -50,6 +51,7 @@ def test_project_task_checklist_and_terminal_rules(unit, user_factory):
         planned_start=today,
         planned_end=today + timedelta(days=30),
     )
+    plan_execution(project=project)
     transition_project(actor=admin, project=project, target_status=ProjectStatus.ACTIVE)
     task = create_task(
         actor=manager,

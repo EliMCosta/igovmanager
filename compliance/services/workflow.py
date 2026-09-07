@@ -157,6 +157,9 @@ def start_campaign(
         raise ValidationError("O programa precisa possuir um baseline ativo.")
     if due_date < starts_on:
         raise ValidationError("O prazo deve ser posterior ao início.")
+    from governance.services.pdca import require_baseline
+
+    require_baseline(baseline, on_date=starts_on)
     queryset = baseline.controls.select_related("control", "owner").filter(owner__isnull=False)
     queryset = _without_effective_exceptions(queryset, starts_on)
     if program.unit_id:
@@ -612,6 +615,7 @@ def schedule_compliance_work() -> dict:
             status=CampaignStatus.CANCELLED,
         ).values_list("program_id", "baseline_id")
     )
+    planning_coverage = {}
     for item in due_items:
         if (item.baseline.program_id, item.baseline_id) in cancelled_recurrences:
             continue
@@ -630,6 +634,16 @@ def schedule_compliance_work() -> dict:
                     link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
                     severity=NotificationSeverity.CRITICAL,
                 )
+            continue
+        from governance.services.pdca import require_baseline
+        if item.baseline_id not in planning_coverage:
+            try:
+                require_baseline(item.baseline, on_date=today)
+                planning_coverage[item.baseline_id] = ""
+            except ValidationError as exc:
+                planning_coverage[item.baseline_id] = " ".join(exc.messages)
+        if planning_coverage[item.baseline_id]:
+            _notify(item.owner, key=f"compliance-planning-required:{item.baseline_id}:{today}:{item.owner_id}", title="Avaliação interna depende de planejamento", message=planning_coverage[item.baseline_id], link="/gestao/governanca/planejamento/", severity=NotificationSeverity.WARNING)
             continue
         campaign, _ = AssessmentCampaign.objects.get_or_create(
             program=item.baseline.program,

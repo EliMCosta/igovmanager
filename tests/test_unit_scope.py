@@ -31,6 +31,7 @@ from governance.services.contracts import scoped_suppliers
 from governance.services.planning import scoped_planning_cycles
 from governance.services.publication import scoped_publications
 from governance.services.topology import scoped_topology_nodes
+from tests.planning_helpers import plan_execution
 from work.models import Project, ProjectStatus, Task
 
 pytestmark = pytest.mark.django_db
@@ -204,8 +205,11 @@ def test_work_counts_lists_and_details_share_scope(client, user_factory, scope_t
     for key, unit in {**scope_tree, "institutional": None}.items():
         projects[key] = Project.objects.create(
             code=key, title=key, description=key, unit=unit, manager=user, created_by=user, updated_by=user,
-            planned_start=today - timedelta(days=10), planned_end=today + timedelta(days=30), status=ProjectStatus.ACTIVE,
+            planned_start=today - timedelta(days=10), planned_end=today + timedelta(days=30), status=ProjectStatus.PLANNED,
         )
+        plan_execution(project=projects[key])
+        projects[key].status = ProjectStatus.ACTIVE
+        projects[key].save()
         tasks[key] = Task.objects.create(
             title=key, unit=unit, project=projects[key], assignee=user, due_date=today - timedelta(days=1),
         )

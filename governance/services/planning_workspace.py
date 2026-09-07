@@ -43,6 +43,9 @@ GROUPS = {
         ("secao-plano", m.PlanningPlanSection, "Textos complementares"),
     ),
     "actions": (
+        ("anexo", m.PlanningAnnex, "Anexos temáticos"),
+        ("proposta-melhoria", m.PlanningImprovementProposal, "Propostas de melhoria recebidas"),
+        ("compromisso", m.PlanningManagementCommitment, "Compromissos de controles e continuidade"),
         ("meta", m.PlanningGoal, "Metas"),
         ("acao", m.PlanningAction, "Ações"),
         ("marco", m.PlanningMilestone, "Marcos"),
@@ -153,6 +156,10 @@ def content_groups(key, parent, user, cycle, editable):
         field = "foundation" if key in {"preparation", "needs"} else "plan_revision"
         rows = []
         items = model.objects.filter(**{field: parent})
+        if kind == "compromisso" and not domain.can_view_cycle(user, cycle, restricted=True):
+            items = items.exclude(action__visibility="RESTRICTED").exclude(
+                action__annex__visibility="RESTRICTED"
+            )
         if kind == "secao-base":
             items = (
                 items.filter(template_section__phase="DIAGNOSIS")
@@ -222,6 +229,8 @@ def content_groups(key, parent, user, cycle, editable):
                 "rows": rows,
                 "parent": parent,
                 "editable": editable,
+                "creatable": kind != "proposta-melhoria",
+                "deletable": kind != "proposta-melhoria",
                 "query": "?phase=diagnosis" if kind == "secao-base" and key == "needs" else "",
             }
         )

@@ -35,7 +35,7 @@ from governance.models import (
     ServiceType,
 )
 from governance.services.oversight import return_measurement, submit_measurement
-from tests.planning_helpers import planned_objective
+from tests.planning_helpers import plan_execution, planned_objective
 
 
 def _select_unit(client, unit, *, next_url=None):
@@ -241,6 +241,7 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         periodicity=IndicatorPeriodicity.MONTHLY,
         calculation_method="Apuração manual.",
     )
+    plan_execution(indicator=indicator)
     measurement = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate().replace(day=1),
@@ -256,6 +257,7 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
     )
     assert [item.description for item in draft.context["page"]] == ["Completar e enviar"]
 
+    plan_execution(indicator=measurement.indicator)
     submit_measurement(measurement, author, reviewer)
     Notification.objects.all().delete()
     following = client.get(

@@ -17,7 +17,7 @@ from compliance.models import (
 
 def _ensure_draft(instance) -> None:
     baseline_id = instance.baseline_id
-    state = BaselineRevision.objects.values_list("state", flat=True).get(pk=baseline_id)
+    state = BaselineRevision.objects.select_for_update().values_list("state", flat=True).get(pk=baseline_id)
     if state != BaselineState.DRAFT:
         raise ValidationError("Os relacionamentos de um baseline ativo são imutáveis.")
 

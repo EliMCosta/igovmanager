@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Role
+from tests.planning_helpers import plan_execution
 from work.models import ProjectMember, TaskAttachment
 from work.services import create_project, create_task
 
@@ -220,6 +221,7 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
     assert response.status_code == 201
     project = Project.objects.get(pk=response.json()["id"])
     url = f"/api/v1/projetos/{project.pk}/"
+    plan_execution(project=project)
     assert client.post(url + "activate/").status_code == 200
     task = create_task(actor=admin, title="Entrega", project=project, assignee=admin)
     before = project.activities.count()
@@ -227,6 +229,7 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
     assert project.activities.count() == before
     assert client.post(url + "pause/", {"justification": "Replanejamento"}).status_code == 200
     assert client.post(f"/api/v1/tarefas/{task.pk}/start/").status_code == 400
+    plan_execution(project=project)
     assert client.post(url + "activate/").status_code == 200
     assert client.post(f"/api/v1/tarefas/{task.pk}/done/").status_code == 200
     assert client.post(url + "complete/").status_code == 200

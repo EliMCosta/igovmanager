@@ -1,0 +1,327 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from drf_spectacular.utils import extend_schema
+from rest_framework import permissions, serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from compliance.permissions import scoped_programs
+from core.permissions import scope_queryset
+from governance import models as m
+from governance.api import PlanningPlanContentViewSet
+from governance.pdca_views import visible_actions
+from governance.serializers import PlanningContentSerializer
+from governance.services import pdca
+from governance.services.planning import can_view_cycle, ensure_cycle_monitor, scoped_planning_cycles
+
+
+class AnnexSerializer(PlanningContentSerializer):
+    class Meta(PlanningContentSerializer.Meta):
+        model = m.PlanningAnnex
+
+
+class CommitmentSerializer(PlanningContentSerializer):
+    class Meta(PlanningContentSerializer.Meta):
+        model = m.PlanningManagementCommitment
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        user = self.context["request"].user
+        revision = attrs.get("plan_revision") or self.instance.plan_revision
+        action_item = attrs.get("action") or getattr(self.instance, "action", None)
+        if action_item and not visible_actions(revision, user).filter(pk=action_item.pk).exists():
+            raise serializers.ValidationError({"action": "A ação não está disponível nesta revisão."})
+        baseline = attrs.get("baseline")
+        if baseline and not scoped_programs(user).filter(pk=baseline.program_id).exists():
+            raise serializers.ValidationError({"baseline": "O baseline está fora do seu acesso."})
+        continuity = attrs.get("continuity_plan")
+        if (
+            continuity
+            and not scope_queryset(m.ContinuityPlan.objects.all(), user).filter(pk=continuity.pk).exists()
+        ):
+            raise serializers.ValidationError({"continuity_plan": "O plano está fora do seu acesso."})
+        return attrs
+
+
+class PlanningAnnexViewSet(PlanningPlanContentViewSet):
+    queryset = m.PlanningAnnex.objects.select_related("plan_revision__plan__cycle")
+    serializer_class = AnnexSerializer
+
+
+class ProposalSerializer(PlanningContentSerializer):
+    class Meta(PlanningContentSerializer.Meta):
+        model = m.PlanningImprovementProposal
+        read_only_fields = [*PlanningContentSerializer.Meta.read_only_fields, "improvement", "description"]
+
+
+class PlanningProposalViewSet(PlanningPlanContentViewSet):
+    queryset = m.PlanningImprovementProposal.objects.select_related("plan_revision__plan__cycle")
+    serializer_class = ProposalSerializer
+    http_method_names = ["get", "patch", "head", "options"]
+
+
+class CopySerializer(serializers.Serializer):
+    controls = serializers.ListField(child=serializers.UUIDField(), allow_empty=False)
+    rationale = serializers.CharField()
+
+
+class CopyResultSerializer(serializers.Serializer):
+    selected = serializers.IntegerField()
+    created = serializers.IntegerField()
+
+
+class PlanningCommitmentViewSet(PlanningPlanContentViewSet):
+    queryset = m.PlanningManagementCommitment.objects.select_related(
+        "plan_revision__plan__cycle", "action", "baseline"
+    )
+    serializer_class = CommitmentSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        user = self.request.user
+        restricted_ids = [
+            cycle.pk for cycle in scoped_planning_cycles(user) if can_view_cycle(user, cycle, restricted=True)
+        ]
+        from django.db.models import Q
+
+        return queryset.filter(
+            Q(plan_revision__plan__cycle_id__in=restricted_ids)
+            | (~Q(action__visibility="RESTRICTED") & ~Q(action__annex__visibility="RESTRICTED"))
+        )
+
+    @extend_schema(request=CopySerializer, responses=CopyResultSerializer)
+    @action(detail=True, methods=["post"], url_path="copiar-controles")
+    def copy_controls(self, request, pk=None):
+        item = self.get_object()
+        values = CopySerializer(data=request.data)
+        values.is_valid(raise_exception=True)
+        if not item.baseline_id:
+            raise serializers.ValidationError("O compromisso não possui baseline.")
+        try:
+            result = pdca.copy_catalog_controls(
+                actor=request.user,
+                revision=item.plan_revision,
+                baseline=item.baseline,
+                control_ids=values.validated_data["controls"],
+                rationale=values.validated_data["rationale"],
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return Response(result)
+
+
+class AuthorizationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = m.PlanningExecutionAuthorization
+        fields = "__all__"
+        read_only_fields = [
+            "requested_by",
+            "recorded_by",
+            "reference",
+            "evidence_url",
+            "decision",
+            "decided_at",
+            "snapshot",
+        ]
+
+
+class AuthorizationDecisionSerializer(serializers.Serializer):
+    approve = serializers.BooleanField()
+    reference = serializers.CharField()
+    evidence_url = serializers.URLField()
+
+
+class PlanningActionAccessMixin:
+    permission_classes = [permissions.IsAuthenticated]
+    action_path = "action"
+
+    def get_queryset(self):
+        user = self.request.user
+        cycles = scoped_planning_cycles(user)
+        actions = m.PlanningAction.objects.filter(plan_revision__plan__cycle__in=cycles)
+        restricted_ids = [cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)]
+        from django.db.models import Q
+
+        actions = actions.filter(
+            Q(plan_revision__plan__cycle_id__in=restricted_ids)
+            | (
+                ~Q(visibility="RESTRICTED")
+                & ~Q(annex__visibility="RESTRICTED")
+                & ~Q(management_commitments__visibility="RESTRICTED")
+            )
+        )
+        return self.queryset.filter(**{f"{self.action_path}__in": actions})
+
+    def check_action(self, action_item):
+        revision = action_item.plan_revision
+        if (
+            not scoped_planning_cycles(self.request.user).filter(pk=revision.plan.cycle_id).exists()
+            or not visible_actions(revision, self.request.user).filter(pk=action_item.pk).exists()
+        ):
+            raise serializers.ValidationError("O compromisso está fora do seu acesso.")
+
+
+class PlanningAuthorizationViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):
+    queryset = m.PlanningExecutionAuthorization.objects.select_related("action__plan_revision__plan__cycle")
+    serializer_class = AuthorizationSerializer
+    http_method_names = ["get", "post", "head", "options"]
+
+    def perform_create(self, serializer):
+        self.check_action(serializer.validated_data["action"])
+        try:
+            serializer.instance = pdca.request_authorization(
+                actor=self.request.user, **serializer.validated_data
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+
+    @extend_schema(request=AuthorizationDecisionSerializer, responses=AuthorizationSerializer)
+    @action(detail=True, methods=["post"], url_path="deliberar")
+    def decide(self, request, pk=None):
+        values = AuthorizationDecisionSerializer(data=request.data)
+        values.is_valid(raise_exception=True)
+        try:
+            item = pdca.decide_authorization(
+                actor=request.user, authorization=self.get_object(), **values.validated_data
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return Response(self.get_serializer(item).data)
+
+
+class ReviewSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = m.PlanningManagementReview
+        fields = "__all__"
+        read_only_fields = ["updated_by"]
+
+
+class PlanningReviewViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):
+    queryset = m.PlanningManagementReview.objects.select_related(
+        "period__plan_revision__plan__cycle", "action"
+    )
+    serializer_class = ReviewSerializer
+
+    def _save(self, serializer):
+        action_item = serializer.validated_data.get("action") or serializer.instance.action
+        period = serializer.validated_data.get("period") or serializer.instance.period
+        self.check_action(action_item)
+        ensure_cycle_monitor(self.request.user, action_item.plan_revision.plan.cycle)
+        if serializer.instance and (
+            serializer.instance.action_id != action_item.pk or serializer.instance.period_id != period.pk
+        ):
+            raise serializers.ValidationError("Uma análise não pode mudar de ação ou período.")
+        try:
+            serializer.save(updated_by=self.request.user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+
+    def perform_create(self, serializer):
+        self._save(serializer)
+
+    def perform_update(self, serializer):
+        self._save(serializer)
+
+    def perform_destroy(self, instance):
+        ensure_cycle_monitor(self.request.user, instance.action.plan_revision.plan.cycle)
+        try:
+            instance.delete()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+
+
+class ImprovementSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = m.PlanningImprovement
+        fields = "__all__"
+        read_only_fields = ["verified_by", "verification", "completed_at"]
+
+
+class VerificationSerializer(serializers.Serializer):
+    verification = serializers.CharField()
+
+
+class PlanningImprovementViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):
+    queryset = m.PlanningImprovement.objects.select_related("review__action__plan_revision__plan__cycle")
+    action_path = "review__action"
+    serializer_class = ImprovementSerializer
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    @transaction.atomic
+    def _save(self, serializer):
+        from work.permissions import task_queryset_for_user
+
+        review = serializer.validated_data.get("review") or serializer.instance.review
+        self.check_action(review.action)
+        ensure_cycle_monitor(self.request.user, review.action.plan_revision.plan.cycle)
+        if serializer.instance and serializer.instance.review_id != review.pk:
+            raise serializers.ValidationError("A melhoria não pode mudar de análise.")
+        task = serializer.validated_data.get("task")
+        if task and not task_queryset_for_user(self.request.user).filter(pk=task.pk).exists():
+            raise serializers.ValidationError({"task": "A tarefa está fora do seu acesso."})
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+
+    def perform_create(self, serializer):
+        self._save(serializer)
+
+    def perform_update(self, serializer):
+        self._save(serializer)
+
+    @extend_schema(request=VerificationSerializer, responses=ImprovementSerializer)
+    @action(detail=True, methods=["post"], url_path="verificar")
+    def verify(self, request, pk=None):
+        values = VerificationSerializer(data=request.data)
+        values.is_valid(raise_exception=True)
+        try:
+            item = pdca.verify_improvement(
+                actor=request.user, improvement=self.get_object(), **values.validated_data
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return Response(self.get_serializer(item).data)
+
+
+class PDCASerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    management = serializers.JSONField()
+    coverage = serializers.JSONField()
+
+
+class PlanningPDCAViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = m.ICTPlanRevision.objects.select_related("plan__cycle")
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = PDCASerializer
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        return self.queryset.filter(plan__cycle__in=scoped_planning_cycles(self.request.user))
+
+    def get_serializer(self, instance=None, *args, **kwargs):
+        if instance is not None:
+            many = kwargs.get("many", False)
+            items = instance if many else [instance]
+            payloads = []
+            for revision in items:
+                restricted = can_view_cycle(self.request.user, revision.plan.cycle, restricted=True)
+                management = (
+                    revision.snapshot.get("restricted" if restricted else "internal", {}).get(
+                        "management", {}
+                    )
+                    if revision.state in {"APPROVED", "SUPERSEDED"}
+                    else pdca.management_payload(revision, restricted=restricted)
+                )
+                payloads.append(
+                    {
+                        "id": revision.pk,
+                        "management": management,
+                        "coverage": [
+                            pdca.action_coverage(item)
+                            for item in visible_actions(revision, self.request.user)
+                        ],
+                    }
+                )
+            instance = payloads if many else payloads[0]
+        return super().get_serializer(instance, *args, **kwargs)

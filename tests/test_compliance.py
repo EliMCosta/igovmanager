@@ -136,6 +136,7 @@ from governance.models import (
     ServiceType,
 )
 from governance.services.dashboard import collect_open_responsibilities
+from tests.planning_helpers import plan_execution
 
 
 def _passive_pdf_bytes() -> bytes:
@@ -350,6 +351,7 @@ def test_compliance_api_campaign_review_recovery_and_report_job(client, catalog_
     baseline, item = configured_baseline(program, release, control, manager)
     client.force_login(manager)
     base = "/api/v1/conformidade/"
+    plan_execution(baseline=baseline)
     assert client.post(base + f"baselines/{baseline.pk}/ativar/").status_code == 200
     response = client.post(
         base + "campanhas/",
@@ -432,9 +434,11 @@ def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle
     program = ComplianceProgram.objects.create(code="CICLO", name="Programa de ciclo completo")
     baseline, _ = configured_baseline(program, release, control, manager)
 
+    plan_execution(baseline=baseline)
     readiness = baseline_readiness(baseline)
     assert readiness
     assert all(item["ready"] for item in readiness)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     campaign = start_campaign(
         program=program,
@@ -504,6 +508,7 @@ def test_cancelled_campaign_freezes_test_runs_and_evidence(
         procedure="Inspecionar a configuração.",
         expected_result="Configuração adequada.",
     )
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     campaign = start_campaign(
         program=program,
@@ -563,6 +568,7 @@ def test_scheduler_does_not_create_work_for_an_archived_program(
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="ARCH-SCHED", name="Programa arquivado")
     baseline, item = configured_baseline(program, release, control, manager)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     archive_program(program, manager, reason="Programa substituído.")
 
@@ -581,6 +587,7 @@ def test_scheduler_replaces_cancelled_work_without_overdue_alerts(
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="CANCEL-SCHED", name="Campanha cancelada")
     baseline, item = configured_baseline(program, release, control, manager)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     yesterday = timezone.localdate() - timedelta(days=1)
     cancelled = start_campaign(
@@ -613,6 +620,7 @@ def test_scheduler_does_not_recreate_a_same_day_cancelled_recurrence(
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="CANCEL-TODAY", name="Recorrência do dia")
     baseline, item = configured_baseline(program, release, control, manager)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
 
     first = schedule_compliance_work()
@@ -689,6 +697,7 @@ def test_campaign_api_requires_explicit_controls_from_the_active_baseline(
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="API-CAMP", name="Campanha pela API")
     baseline, item = configured_baseline(program, release, control, manager)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     client.force_login(manager)
     payload = {
@@ -755,6 +764,7 @@ def test_campaign_rejects_mixed_local_and_central_control_selection(
     central_item.cadence = ControlCadence.ANNUAL
     central_item.execution_mode = ExecutionMode.CENTRAL
     central_item.save()
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     campaign_args = {
         "program": program,
@@ -992,6 +1002,7 @@ def test_baseline_activation_validates_configuration_and_becomes_immutable(catal
     item.target_maturity = 4
     item.cadence = ControlCadence.ANNUAL
     item.save()
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     baseline.refresh_from_db()
     assert baseline.state == BaselineState.ACTIVE
@@ -1070,6 +1081,7 @@ def test_explicit_unit_adoption_and_central_result_inheritance(
     parent_baseline, parent_item = configured_baseline(
         institutional, release, control, executor, mode=ExecutionMode.CENTRAL
     )
+    plan_execution(baseline=parent_baseline)
     activate_baseline(parent_baseline, executor)
     campaign = start_campaign(
         program=institutional,
@@ -1117,6 +1129,7 @@ def test_explicit_unit_adoption_and_central_result_inheritance(
     child_item = child_baseline.controls.get()
     assert child_item.inherited and child_item.execution_mode == ExecutionMode.CENTRAL
     assert child_item.tests.get().name == "Teste institucional"
+    plan_execution(baseline=child_baseline)
     activate_baseline(child_baseline, unit_manager)
     child.refresh_from_db()
     assert inherited_result(child_item).pk == assessment.pk
@@ -1152,6 +1165,7 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
     global_manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     institutional = ComplianceProgram.objects.create(code="INST", name="Institucional")
     parent, _ = configured_baseline(institutional, release, control, global_manager)
+    plan_execution(baseline=parent)
     activate_baseline(parent, global_manager)
     unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     RoleAssignment.objects.create(user=unit_manager, role=Role.GOVERNANCE_MANAGER, unit=None)
@@ -1160,6 +1174,7 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
     item = baseline.controls.get()
     item.owner = unit_manager
     item.save()
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, unit_manager)
     exception = ControlException(
         program_control=item,
@@ -1202,6 +1217,7 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="INST", name="Institucional")
     baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
     campaign = start_campaign(
         program=program,
@@ -1251,10 +1267,12 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     ready_program = ComplianceProgram.objects.create(code="READY", name="Programa preparado")
     baseline, _ = configured_baseline(ready_program, release, control, manager)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     unready_program = ComplianceProgram.objects.create(code="SETUP", name="Programa sem baseline")
     archived_program = ComplianceProgram.objects.create(code="ARCH", name="Programa arquivado")
     archived_baseline, _ = configured_baseline(archived_program, release, control, manager)
+    plan_execution(baseline=archived_baseline)
     activate_baseline(archived_baseline, manager)
     archive_program(archived_program, manager, reason="Programa substituído.")
     client.force_login(manager)
@@ -1444,6 +1462,7 @@ def test_assessment_approval_advances_due_date_after_owner_role_is_removed(
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="OWNER-ROLE", name="Alteração de papel")
     baseline, item = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
     campaign = start_campaign(
         program=program,
@@ -1478,6 +1497,7 @@ def test_finding_requires_second_line_validation(client, catalog_factory, user_f
     verifier = user_factory(role=Role.COMPLIANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="INST", name="Institucional")
     baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
     campaign = start_campaign(
         program=program,
@@ -2532,6 +2552,7 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="INST", name="Institucional")
     baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
     campaign = start_campaign(
         program=program,
@@ -2624,6 +2645,7 @@ def test_scheduler_does_not_duplicate_open_assessments(catalog_factory, user_fac
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="INST", name="Institucional")
     baseline, item = configured_baseline(program, release, control, executor, mode=ExecutionMode.CENTRAL)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
     item.refresh_from_db()
     assert item.next_due == timezone.localdate()
@@ -2636,6 +2658,7 @@ def test_scheduler_does_not_duplicate_open_assessments(catalog_factory, user_fac
         parent_revision=baseline,
         mode=ExecutionMode.CENTRAL,
     )
+    plan_execution(baseline=child_baseline)
     activate_baseline(child_baseline, executor)
     first = schedule_compliance_work()
     second = schedule_compliance_work()
@@ -2652,6 +2675,7 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="INST", name="Institucional")
     baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
     campaign = start_campaign(
         program=program,
@@ -2802,6 +2826,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     today = timezone.localdate()
     program = ComplianceProgram.objects.create(code="TRACE", name="Programa rastreável")
     baseline, program_control = configured_baseline(program, release, control, owner)
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, owner)
 
     cancelled_campaign = start_campaign(
@@ -2976,6 +3001,7 @@ def test_api_enforces_unit_scope_assignment_access_and_viewer_read_only(
     institutional_manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     institutional = ComplianceProgram.objects.create(code="INST", name="Institucional")
     parent, _ = configured_baseline(institutional, release, control, institutional_manager)
+    plan_execution(baseline=parent)
     activate_baseline(parent, institutional_manager)
     local = ComplianceProgram.objects.create(code="LOCAL", name="Local", unit=unit, parent=institutional)
     other = ComplianceProgram.objects.create(
@@ -2997,6 +3023,7 @@ def test_api_enforces_unit_scope_assignment_access_and_viewer_read_only(
     item.execution_mode = ExecutionMode.LOCAL
     item.owner = unrelated
     item.save()
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     campaign = start_campaign(
         program=local,

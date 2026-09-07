@@ -2341,6 +2341,8 @@ class ICTPlanRevisionContent(TimeStampedUUIDModel):
     @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.plan_revision = ICTPlanRevision.objects.select_for_update().get(pk=self.plan_revision_id)
+        if getattr(self, "annex_id", None) and self.annex.plan_revision_id != self.plan_revision_id:
+            raise ValidationError("O anexo deve pertencer à mesma revisão do plano.")
         if self.plan_revision.state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
@@ -2351,6 +2353,8 @@ class ICTPlanRevisionContent(TimeStampedUUIDModel):
     @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
         self.plan_revision = ICTPlanRevision.objects.select_for_update().get(pk=self.plan_revision_id)
+        if getattr(self, "annex_id", None) and self.annex.plan_revision_id != self.plan_revision_id:
+            raise ValidationError("O anexo deve pertencer à mesma revisão do plano.")
         if self.plan_revision.state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
@@ -2807,6 +2811,7 @@ class PlanningActionStatus(models.TextChoices):
 
 
 class PlanningAction(ICTPlanRevisionContent):
+    annex = models.ForeignKey("governance.PlanningAnnex", on_delete=models.PROTECT, null=True, blank=True, related_name="actions", verbose_name="Anexo temático")
     goal = models.ForeignKey(PlanningGoal, on_delete=models.PROTECT, related_name="actions")
     predecessor_action = models.ForeignKey(
         "self",
@@ -2851,6 +2856,12 @@ class PlanningAction(ICTPlanRevisionContent):
         ]
 
     def clean(self) -> None:
+        if self.annex_id:
+            visibility_levels = {"PUBLIC": 0, "INTERNAL": 1, "RESTRICTED": 2}
+            if self.annex.plan_revision_id != self.plan_revision_id:
+                raise ValidationError({"annex": "O anexo deve pertencer à mesma revisão."})
+            if visibility_levels[self.visibility] < visibility_levels[self.annex.visibility]:
+                raise ValidationError({"visibility": "A ação deve preservar a visibilidade do anexo."})
         if self.goal_id and self.goal.plan_revision_id != self.plan_revision_id:
             raise ValidationError({"goal": "A meta deve pertencer à mesma revisão."})
         if self.planned_end and self.planned_start and self.planned_end < self.planned_start:
@@ -5063,6 +5074,7 @@ class MeasurementResult(models.TextChoices):
 
 
 class IndicatorMeasurement(TimeStampedUUIDModel):
+    legacy_unplanned = models.BooleanField(default=False, editable=False)
     indicator = models.ForeignKey(PerformanceIndicator, on_delete=models.CASCADE, related_name="measurements")
     period_start = models.DateField()
     period_end = models.DateField()
@@ -5623,6 +5635,7 @@ class ExerciseOutcome(models.TextChoices):
 
 
 class ContinuityExercise(TimeStampedUUIDModel):
+    legacy_unplanned = models.BooleanField(default=False, editable=False)
     plan = models.ForeignKey(ContinuityPlan, on_delete=models.CASCADE, related_name="exercises")
     exercise_type = models.ForeignKey(
         ReferenceValue,
@@ -6263,3 +6276,13 @@ class ExportRequest(TimeStampedUUIDModel):
             and self.content
             and (self.expires_at is None or self.expires_at >= timezone.now())
         )
+
+
+from governance.pdca_models import (  # noqa: E402, F401
+    PlanningAnnex,
+    PlanningExecutionAuthorization,
+    PlanningImprovement,
+    PlanningImprovementProposal,
+    PlanningManagementCommitment,
+    PlanningManagementReview,
+)

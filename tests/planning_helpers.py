@@ -155,3 +155,85 @@ def planned_objective(
 
     reconcile_responsibilities({owner.pk})
     return objective
+
+
+def plan_execution(*, baseline=None, indicator=None, continuity=None, project=None):
+    """Seed an approved commitment for tests of downstream domain behavior.
+
+    Approval itself is exercised through the real workflow in test_pdca.py.
+    This factory does not change, disable or mock the execution gates.
+    """
+    from governance import models as m
+    from governance.services import pdca
+    from work.models import PlanningActionProjectLink
+
+    if baseline and m.PlanningManagementCommitment.objects.filter(baseline=baseline).exists():
+        return
+    if continuity and m.PlanningManagementCommitment.objects.filter(continuity_plan=continuity).exists():
+        return
+    if indicator and m.PlanningAction.objects.filter(linked_indicators=indicator).exists():
+        return
+    if project and PlanningActionProjectLink.objects.filter(project=project).exists():
+        return
+    m.PlanningTemplate.objects.get_or_create(code="SISP", defaults={"name": "SISP", "is_default": True})
+    planner = get_user_model().objects.create_user(username=_unique("planejador"))
+    RoleAssignment.objects.create(user=planner, role=Role.GOVERNANCE_MANAGER)
+    start = (
+        min(timezone.localdate() - timedelta(days=366), project.planned_start)
+        if project
+        else timezone.localdate() - timedelta(days=366)
+    )
+    end = (
+        max(timezone.localdate() + timedelta(days=1464), project.planned_end)
+        if project
+        else timezone.localdate() + timedelta(days=1464)
+    )
+    objective = planned_objective(code=_unique("EXEC"), owner=planner, start_date=start, target_date=end)
+    version = objective.versions.get()
+    revision = version.plan_revision
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="DRAFT")
+    revision.refresh_from_db()
+    goal = m.PlanningGoal.objects.create(
+        plan_revision=revision,
+        strategic_objective=version,
+        code="EXEC",
+        title="Executar compromisso",
+        description="Compromisso planejado para o teste de domínio.",
+        target_description="Resultado verificado",
+        target_date=end,
+        owner=planner,
+    )
+    action = m.PlanningAction.objects.create(
+        plan_revision=revision,
+        goal=goal,
+        code="EXEC",
+        title="Executar compromisso",
+        description="Executar e avaliar",
+        owner=planner,
+        planned_start=start,
+        planned_end=end,
+    )
+    if baseline or continuity:
+        m.PlanningManagementCommitment.objects.create(
+            plan_revision=revision,
+            action=action,
+            baseline=baseline,
+            continuity_plan=continuity,
+            scope="Escopo do cenário de teste",
+            expected_result="Resultado esperado",
+            verification_method="Verificação com evidências",
+            resources="Recursos disponíveis",
+        )
+    if indicator:
+        action.linked_indicators.add(indicator)
+    if project:
+        PlanningActionProjectLink.objects.create(action=action, project=project, created_by=planner)
+    payload = {"management": pdca.management_payload(revision)}
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(
+        state="APPROVED",
+        snapshot={
+            "restricted": payload,
+            "internal": payload,
+            "public": {"management": {"annexes": [], "commitments": []}},
+        },
+    )

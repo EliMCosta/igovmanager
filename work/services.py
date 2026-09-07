@@ -524,6 +524,24 @@ def _require_assignee(actor, task: Task) -> None:
         raise PermissionDenied("Somente o responsável atual pode executar esta ação.")
 
 
+def _require_task_planning(task: Task) -> None:
+    if not task.project_id or task.project.legacy_unplanned:
+        return
+    started = task.status in {TaskStatus.IN_PROGRESS, TaskStatus.WAITING}
+    if task.status == TaskStatus.BLOCKED:
+        latest = task.activities.filter(
+            event_type="STATUS_CHANGED",
+            metadata__to__in=[TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.WAITING],
+        ).order_by("-created_at").first()
+        started = latest is not None and latest.metadata["to"] != TaskStatus.TODO
+    if not started:
+        from governance.services.pdca import require_project
+
+        if task.project.status != ProjectStatus.ACTIVE:
+            raise ValidationError("Ative o projeto antes de executar a tarefa.")
+        require_project(task.project)
+
+
 @transaction.atomic
 def transition_task(
     *, actor, task: Task, action: str, justification: str = ""
@@ -539,6 +557,7 @@ def transition_task(
             raise ValidationError("Ative o projeto antes de iniciar a tarefa.")
         if task.status not in {TaskStatus.TODO, TaskStatus.WAITING, TaskStatus.BLOCKED}:
             raise ValidationError("Somente tarefas pendentes podem ser iniciadas ou retomadas.")
+        _require_task_planning(task)
         task.status = TaskStatus.IN_PROGRESS
         task.status_note = ""
     elif action == "wait":
@@ -576,6 +595,7 @@ def transition_task(
             raise ValidationError("Esta tarefa não pode ser concluída.")
         if task.checklist.filter(completed_at__isnull=True).exists():
             raise ValidationError("Conclua todos os itens do checklist.")
+        _require_task_planning(task)
         task.status = TaskStatus.DONE
         task.closed_at = timezone.now()
         task.status_note = justification

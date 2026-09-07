@@ -1,0 +1,389 @@
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+
+from compliance.models import BaselineRevision, ComplianceProgram, SCFCatalogRelease, SCFControl, SCFDomain
+from compliance.permissions import scoped_programs
+from core.permissions import scope_queryset
+from governance import models as m
+from governance.forms import StyledModelForm
+from governance.services import pdca
+from governance.services.planning import (
+    can_view_cycle,
+    ensure_cycle_manager,
+    ensure_cycle_monitor,
+    scoped_planning_cycles,
+)
+
+
+def revision_for_user(user, pk, *, edit=False):
+    revision = get_object_or_404(
+        m.ICTPlanRevision.objects.select_related("plan__cycle__final_body"),
+        pk=pk,
+        plan__cycle__in=scoped_planning_cycles(user),
+    )
+    if edit:
+        ensure_cycle_manager(user, revision.plan.cycle)
+        if revision.state not in {"DRAFT", "RETURNED"}:
+            raise PermissionDenied("A revisão não está em elaboração.")
+    return revision
+
+
+def visible_actions(revision, user):
+    queryset = m.PlanningAction.objects.filter(plan_revision=revision).select_related("annex", "owner")
+    if not can_view_cycle(user, revision.plan.cycle, restricted=True):
+        queryset = (
+            queryset.exclude(visibility="RESTRICTED")
+            .exclude(annex__visibility="RESTRICTED")
+            .exclude(management_commitments__visibility="RESTRICTED")
+        )
+    return queryset
+
+
+def limit_commitment_form(form, revision, user):
+    if "annex" in form.fields:
+        form.fields["annex"].queryset = pdca.visible_content(
+            m.PlanningAnnex.objects.filter(plan_revision=revision),
+            restricted=can_view_cycle(user, revision.plan.cycle, restricted=True),
+        )
+    if "baseline" in form.fields:
+        form.fields["baseline"].queryset = BaselineRevision.objects.filter(
+            program__in=scoped_programs(user)
+        ).select_related("program", "release")
+    if "continuity_plan" in form.fields:
+        form.fields["continuity_plan"].queryset = scope_queryset(m.ContinuityPlan.objects.all(), user)
+
+
+class BaselinePlanningForm(forms.Form):
+    program = forms.ModelChoiceField(label="Programa", queryset=ComplianceProgram.objects.none())
+    release = forms.ModelChoiceField(label="Versão SCF", queryset=SCFCatalogRelease.objects.all())
+    parent_revision = forms.ModelChoiceField(
+        label="Baseline institucional a herdar",
+        queryset=BaselineRevision.objects.filter(state="ACTIVE", program__unit__isnull=True),
+        required=False,
+    )
+    action = forms.ModelChoiceField(label="Ação planejada", queryset=m.PlanningAction.objects.none())
+    scope = forms.CharField(label="Escopo", widget=forms.Textarea)
+    expected_result = forms.CharField(label="Resultado esperado", widget=forms.Textarea)
+    verification_method = forms.CharField(label="Como avaliar", widget=forms.Textarea)
+    resources = forms.CharField(label="Recursos ou justificativa de dispensa", widget=forms.Textarea)
+
+
+class CopyControlsForm(forms.Form):
+    controls = forms.ModelMultipleChoiceField(
+        label="Controles SCF", queryset=SCFControl.objects.none(), widget=forms.CheckboxSelectMultiple
+    )
+    rationale = forms.CharField(label="Justificativa de adoção", widget=forms.Textarea)
+
+
+class AuthorizationForm(forms.Form):
+    action = forms.ModelChoiceField(label="Compromisso / ação", queryset=m.PlanningAction.objects.none())
+    justification = forms.CharField(label="Justificativa da urgência", widget=forms.Textarea)
+    scope = forms.CharField(label="Escopo autorizado", widget=forms.Textarea)
+    regularize_by = forms.DateField(label="Regularizar até", widget=forms.DateInput(attrs={"type": "date"}))
+
+
+class AuthorizationDecisionForm(forms.Form):
+    approve = forms.TypedChoiceField(
+        label="Decisão",
+        choices=[("yes", "Autorizar"), ("no", "Recusar")],
+        coerce=lambda value: value == "yes",
+    )
+    reference = forms.CharField(label="Referência da deliberação", max_length=180)
+    evidence_url = forms.URLField(label="Evidência da deliberação")
+
+
+class ReviewForm(StyledModelForm):
+    class Meta:
+        model = m.PlanningManagementReview
+        fields = ["action", "analysis", "has_deviation", "disposition", "rationale"]
+
+
+class ImprovementForm(StyledModelForm):
+    class Meta:
+        model = m.PlanningImprovement
+        fields = ["description", "owner", "due_date", "task"]
+
+
+class VerificationForm(forms.Form):
+    verification = forms.CharField(label="Verificação do resultado", widget=forms.Textarea)
+
+
+def form_response(request, form, title, revision):
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": title,
+            "cancel_url": reverse("management:planning-pdca", args=[revision.pk]),
+            "navigation_cycle": revision.plan.cycle,
+        },
+    )
+
+
+@login_required
+def workspace(request, pk):
+    revision = revision_for_user(request.user, pk)
+    actions = list(visible_actions(revision, request.user))
+    for action_item in actions:
+        action_item.planning_coverage = pdca.action_coverage(action_item)
+    restricted = can_view_cycle(request.user, revision.plan.cycle, restricted=True)
+    commitments = pdca.visible_content(
+        m.PlanningManagementCommitment.objects.filter(
+            plan_revision=revision, action__in=actions
+        ).select_related("action__owner", "baseline__program", "continuity_plan"),
+        restricted=restricted,
+    )
+    periods = revision.monitoring_periods.all()
+    period = (
+        get_object_or_404(periods, pk=request.GET["period"])
+        if request.GET.get("period")
+        else (
+            periods.filter(
+                period_start__lte=timezone.localdate(), period_end__gte=timezone.localdate()
+            ).first()
+            or periods.filter(state__in=["OPEN", "RETURNED"]).order_by("period_start").first()
+            or periods.order_by("-period_end").first()
+        )
+    )
+    reviews = (
+        period.management_reviews.filter(action__in=actions).prefetch_related("improvements__owner")
+        if period
+        else []
+    )
+    can_manage = False
+    can_monitor = False
+    try:
+        ensure_cycle_manager(request.user, revision.plan.cycle)
+        can_manage = True
+    except PermissionDenied:
+        pass
+    try:
+        ensure_cycle_monitor(request.user, revision.plan.cycle)
+        can_monitor = True
+    except PermissionDenied:
+        pass
+    return render(
+        request,
+        "management/planning_pdca.html",
+        {
+            "revision": revision,
+            "actions": actions,
+            "commitments": commitments,
+            "periods": periods,
+            "period": period,
+            "reviews": reviews,
+            "evidence": (
+                period.snapshot.get("restricted" if restricted else "internal", {}).get(
+                    "management_evidence", []
+                )
+                if period and period.state in {"REVIEW", "APPROVED"}
+                else pdca.monitoring_evidence(period, restricted=restricted)
+                if period
+                else []
+            ),
+            "authorizations": m.PlanningExecutionAuthorization.objects.filter(
+                action__in=actions
+            ).select_related("action", "requested_by", "recorded_by"),
+            "previous_improvements": pdca.management_payload(revision, restricted=restricted)[
+                "previous_improvements"
+            ],
+            "can_manage": can_manage,
+            "can_monitor": can_monitor,
+            "editable": can_manage and revision.state in {"DRAFT", "RETURNED"},
+            "navigation_cycle": revision.plan.cycle,
+        },
+    )
+
+
+@login_required
+def baseline_create(request, pk):
+    from compliance.services.programs import create_next_baseline
+
+    revision = revision_for_user(request.user, pk, edit=True)
+    form = BaselinePlanningForm(request.POST or None)
+    form.fields["program"].queryset = scoped_programs(request.user).exclude(status="ARCHIVED")
+    form.fields["action"].queryset = visible_actions(revision, request.user)
+    form.fields["parent_revision"].queryset = BaselineRevision.objects.filter(
+        program__in=scoped_programs(request.user), state="ACTIVE", program__unit__isnull=True
+    )
+    if request.method == "POST" and form.is_valid():
+        values = form.cleaned_data.copy()
+        try:
+            with transaction.atomic():
+                baseline, warnings = create_next_baseline(
+                    values.pop("program"),
+                    values.pop("release"),
+                    request.user,
+                    parent_revision=values.pop("parent_revision"),
+                )
+                m.PlanningManagementCommitment.objects.create(
+                    plan_revision=revision, baseline=baseline, **values
+                )
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            for warning in warnings:
+                messages.warning(request, warning)
+            return redirect("management:planning-copy-controls", pk=revision.pk, baseline_pk=baseline.pk)
+    return form_response(request, form, "Criar baseline do ciclo planejado", revision)
+
+
+@login_required
+def copy_controls(request, pk, baseline_pk):
+    revision = revision_for_user(request.user, pk, edit=True)
+    baseline = get_object_or_404(
+        BaselineRevision,
+        pk=baseline_pk,
+        program__in=scoped_programs(request.user),
+        planning_commitments__plan_revision=revision,
+    )
+    controls = SCFControl.objects.filter(release=baseline.release).select_related("domain").order_by("code")
+    if request.GET.get("q"):
+        query = request.GET["q"]
+        controls = controls.filter(
+            Q(code__icontains=query) | Q(title__icontains=query) | Q(description__icontains=query)
+        )
+    if request.GET.get("domain"):
+        domain = get_object_or_404(SCFDomain, pk=request.GET["domain"], release=baseline.release)
+        controls = controls.filter(domain=domain)
+    page = Paginator(controls, 50).get_page(request.GET.get("page"))
+    form = CopyControlsForm(request.POST or None)
+    form.fields["controls"].queryset = SCFControl.objects.filter(release=baseline.release)
+    if request.method == "POST" and form.is_valid():
+        try:
+            result = pdca.copy_catalog_controls(
+                actor=request.user,
+                revision=revision,
+                baseline=baseline,
+                control_ids=[item.pk for item in form.cleaned_data["controls"]],
+                rationale=form.cleaned_data["rationale"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            messages.success(
+                request, f"{result['created']} controles adicionados; configurações existentes preservadas."
+            )
+            return redirect(request.get_full_path())
+    return render(
+        request,
+        "management/planning_copy_controls.html",
+        {
+            "revision": revision,
+            "baseline": baseline,
+            "page": page,
+            "form": form,
+            "domains": SCFDomain.objects.filter(release=baseline.release),
+            "navigation_cycle": revision.plan.cycle,
+        },
+    )
+
+
+@login_required
+def authorization_request(request, pk):
+    revision = revision_for_user(request.user, pk, edit=True)
+    form = AuthorizationForm(request.POST or None)
+    form.fields["action"].queryset = visible_actions(revision, request.user)
+    if request.method == "POST" and form.is_valid():
+        try:
+            pdca.request_authorization(actor=request.user, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("management:planning-pdca", pk=pk)
+    return form_response(request, form, "Solicitar início urgente", revision)
+
+
+@login_required
+def authorization_decide(request, pk, authorization_pk):
+    revision = revision_for_user(request.user, pk)
+    authorization = get_object_or_404(
+        m.PlanningExecutionAuthorization,
+        pk=authorization_pk,
+        action__in=visible_actions(revision, request.user),
+    )
+    form = AuthorizationDecisionForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            pdca.decide_authorization(actor=request.user, authorization=authorization, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("management:planning-pdca", pk=pk)
+    return form_response(request, form, "Deliberar início urgente", revision)
+
+
+@login_required
+def review_edit(request, pk, period_pk, review_pk=None):
+    revision = revision_for_user(request.user, pk)
+    ensure_cycle_monitor(request.user, revision.plan.cycle)
+    period = get_object_or_404(m.PlanningMonitoringPeriod, pk=period_pk, plan_revision=revision)
+    instance = (
+        get_object_or_404(
+            m.PlanningManagementReview,
+            pk=review_pk,
+            period=period,
+            action__in=visible_actions(revision, request.user),
+        )
+        if review_pk
+        else m.PlanningManagementReview(period=period, updated_by=request.user)
+    )
+    form = ReviewForm(request.POST or None, instance=instance)
+    form.fields["action"].queryset = visible_actions(revision, request.user)
+    if request.method == "POST" and form.is_valid():
+        try:
+            instance = form.save(commit=False)
+            instance.updated_by = request.user
+            instance.save()
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect(reverse("management:planning-pdca", args=[pk]) + f"?period={period.pk}")
+    return form_response(request, form, "Verificar resultados e registrar decisão", revision)
+
+
+@login_required
+def improvement_create(request, pk, review_pk):
+    from work.permissions import task_queryset_for_user
+
+    revision = revision_for_user(request.user, pk)
+    ensure_cycle_monitor(request.user, revision.plan.cycle)
+    review = get_object_or_404(
+        m.PlanningManagementReview, pk=review_pk, action__in=visible_actions(revision, request.user)
+    )
+    form = ImprovementForm(request.POST or None, instance=m.PlanningImprovement(review=review))
+    form.fields["task"].queryset = task_queryset_for_user(request.user)
+    if request.method == "POST" and form.is_valid():
+        try:
+            form.save()
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("management:planning-pdca", pk=pk)
+    return form_response(request, form, "Destinar correção ou melhoria", revision)
+
+
+@login_required
+def improvement_verify(request, pk, improvement_pk):
+    revision = revision_for_user(request.user, pk)
+    item = get_object_or_404(
+        m.PlanningImprovement, pk=improvement_pk, review__action__in=visible_actions(revision, request.user)
+    )
+    form = VerificationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            pdca.verify_improvement(actor=request.user, improvement=item, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("management:planning-pdca", pk=pk)
+    return form_response(request, form, "Verificar resultado da melhoria", revision)

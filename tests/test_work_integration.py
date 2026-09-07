@@ -22,6 +22,7 @@ from core.models import (
     Notification,
     Role,
 )
+from tests.planning_helpers import plan_execution
 from work.adapters import SourceTaskSpec
 from work.models import (
     ProjectStatus,
@@ -249,6 +250,7 @@ def test_project_pool_requires_active_project_policy_role_scope_and_membership(
     )
 
     assert not can_claim_task(member, task)
+    plan_execution(project=project)
     transition_project(actor=admin, project=project, target_status=ProjectStatus.ACTIVE)
     task.refresh_from_db()
     assert can_claim_task(member, task)
@@ -442,6 +444,7 @@ def test_project_rejects_out_of_period_dates_and_reopening_after_closure(
             due_date=today - timedelta(days=1),
         )
 
+    plan_execution(project=project)
     transition_project(actor=admin, project=project, target_status=ProjectStatus.ACTIVE)
     task = create_task(
         actor=manager,
@@ -503,6 +506,7 @@ def test_blocking_notifies_each_follower_and_manager(unit, user_factory):
     )
     add_project_member(actor=admin, project=project, user=worker, unit=unit)
     add_project_member(actor=admin, project=project, user=follower, unit=unit)
+    plan_execution(project=project)
     transition_project(actor=admin, project=project, target_status=ProjectStatus.ACTIVE)
     task = create_task(
         actor=manager,

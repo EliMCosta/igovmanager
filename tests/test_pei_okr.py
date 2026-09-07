@@ -42,6 +42,7 @@ from governance.services.guiding_documents import (
     submit_revision,
 )
 from governance.services.publication import prepare_draft
+from tests.planning_helpers import plan_execution
 from work.forms import ProjectForm
 from work.models import Project, ProjectStatus
 
@@ -208,6 +209,7 @@ def test_institutional_scope_immutable_after_approved_measurement(oei, user_fact
     identity, _ = oei
     manager = user_factory(superuser=True, username="meas.owner")
     indicator = _institutional_indicator(identity, manager)
+    plan_execution(indicator=indicator)
     IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate().replace(month=1, day=1),
@@ -473,6 +475,7 @@ def test_public_payload_includes_pei_okr_with_redaction(pei, oei, user_factory):
         fiscal_year=timezone.localdate().year,
         target_value=TARGET_VALUE,
     )
+    plan_execution(indicator=indicator)
     IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate().replace(month=1, day=1),

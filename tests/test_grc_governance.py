@@ -70,6 +70,7 @@ from governance.services.guiding_documents import (
     submit_revision,
 )
 from governance.services.publication import approve, prepare_draft, submit_for_review
+from tests.planning_helpers import plan_execution
 
 
 def _catalog(user, suffix="1"):
@@ -265,6 +266,7 @@ def test_rasci_is_scoped_hashed_immutable_and_copied(client, unit, other_unit, u
     owner_responsibility.refresh_from_db()
     assert owner_responsibility.responsibility == ResponsibilityKind.RESPONSIBLE
 
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     baseline.refresh_from_db()
     assert baseline.snapshot_hash
@@ -336,6 +338,7 @@ def test_next_baseline_omits_an_owner_who_became_invalid(user_factory):
     item.target_maturity = 3
     item.cadence = ControlCadence.ANNUAL
     item.save()
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
 
     owner.is_active = False
@@ -372,6 +375,7 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
     item.target_maturity = 3
     item.cadence = ControlCadence.ANNUAL
     item.save()
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     client.force_login(viewer)
 
@@ -902,6 +906,7 @@ def test_baseline_activation_rejects_revoked_normative_requirement(unit, user_fa
     revoke_revision(revision, author, reason="Fonte normativa revogada.")
 
     with pytest.raises(ValidationError, match="permanecer aprovadas"):
+        plan_execution(baseline=baseline)
         activate_baseline(baseline, author)
 
     baseline.refresh_from_db()
@@ -944,6 +949,7 @@ def test_baseline_activation_locks_normative_requirements(unit, user_factory, mo
 
     monkeypatch.setattr(GuidingDocumentRevision.objects, "select_for_update", tracked_select_for_update)
 
+    plan_execution(baseline=baseline)
     activate_baseline(baseline, author)
 
     assert lock_states == [True]

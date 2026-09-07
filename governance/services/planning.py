@@ -83,6 +83,7 @@ from governance.models import (
     PlanningVisibility,
     _add_months,
 )
+from governance.services import pdca
 from governance.services.files import inspect_safe_pdf
 from governance.services.review_support import notify, record_transition
 
@@ -1102,7 +1103,7 @@ def plan_payload(
     )
     actions = _visible(
         PlanningAction.objects.filter(plan_revision=revision)
-        .select_related("goal", "owner")
+        .select_related("goal", "owner", "annex")
         .prefetch_related(
             "needs", "services", "processes", "contracts", "governance_risks", "linked_indicators"
         ),
@@ -1292,6 +1293,8 @@ def plan_payload(
                 "title": item.title,
                 "description": item.description,
                 "goal": item.goal.code,
+                "annex_id": str(item.annex_id or ""),
+                "annex": item.annex.title if item.annex_id else "",
                 "owner": _user_name(item.owner),
                 "planned_start": item.planned_start,
                 "planned_end": item.planned_end,
@@ -1395,6 +1398,7 @@ def plan_payload(
         "sections": [
             {"title": item.title, "body": item.body, "visibility": item.visibility} for item in sections
         ],
+        "management": pdca.management_payload(revision, public=public, restricted=restricted),
     }
 
 
@@ -1428,7 +1432,16 @@ def monitoring_payload(
         risk_updates = risk_updates.exclude(
             risk__visibility=PlanningVisibility.RESTRICTED
         )
+    # Operational results keep evolving while the submitted report is deliberated.
+    if period.state in {PlanningMonitoringState.REVIEW, PlanningMonitoringState.APPROVED}:
+        evidence = period.snapshot["restricted" if restricted else "internal"].get(
+            "management_evidence", []
+        )
+    else:
+        evidence = pdca.monitoring_evidence(period, restricted=restricted)
     return {
+        "management_reviews": pdca.review_payload(period, restricted=restricted),
+        "management_evidence": evidence,
         "plan_revision_id": str(period.plan_revision_id),
         "period_start": period.period_start,
         "period_end": period.period_end,
@@ -2196,7 +2209,7 @@ def plan_content_issues(
     *,
     lock_objectives: bool = False,
 ) -> list[str]:
-    errors = []
+    errors = pdca.planning_issues(revision)
     kind = revision.plan.kind
     strategic = kind in {ICTPlanKind.PETI, ICTPlanKind.CONSOLIDATED}
     tactical = kind in {ICTPlanKind.PDTI, ICTPlanKind.CONSOLIDATED}
@@ -2688,6 +2701,7 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     ensure_cycle_manager(actor, revision.plan.cycle)
     if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
         raise ValidationError("A revisão do plano não está editável.")
+    pdca.lock_management_definitions(revision)
     _validate_plan_content(revision, lock_objectives=True)
     current_hash = _plan_content_hash(revision)
     if revision.predecessor_id and revision.predecessor.content_hash == current_hash:
@@ -2749,6 +2763,7 @@ def decide_plan_revision(
     _validate_decision_recorder(
         actor, revision.submitted_by, revision.plan.cycle, revision.plan.cycle.final_body
     )
+    pdca.lock_management_definitions(revision)
     if outcome == PlanningDecisionOutcome.APPROVED:
         _validate_plan_content(revision, lock_objectives=True)
     current_hash = _plan_content_hash(revision)
@@ -3138,6 +3153,7 @@ def submit_monitoring_period(
     ensure_cycle_monitor(actor, period.plan_revision.plan.cycle)
     if period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
         raise ValidationError("O período não está aberto para consolidação.")
+    pdca.validate_monitoring(period)
     missing_objectives = ICTStrategicObjectiveVersion.objects.filter(
         plan_revision=period.plan_revision
     ).exclude(pk__in=period.objective_updates.values("objective_version_id"))
@@ -3465,6 +3481,7 @@ def _clone_plan_contents(
         need = need_by_key.get((str(disposition.need.unit_id), disposition.need.code))
         if need:
             _clone_row(disposition, plan_revision_id=target.pk, need_id=need.pk)
+    annex_map = {item.pk: _clone_row(item, plan_revision_id=target.pk) for item in pdca.m.PlanningAnnex.objects.filter(plan_revision=source)}
     theme_map = {
         item.pk: _clone_row(item, plan_revision_id=target.pk)
         for item in PlanningStrategicTheme.objects.filter(plan_revision=source)
@@ -3530,6 +3547,7 @@ def _clone_plan_contents(
             plan_revision_id=target.pk,
             goal_id=goal_map[item.goal_id].pk,
             predecessor_action_id=item.pk,
+            annex_id=annex_map[item.annex_id].pk if item.annex_id else None,
         )
         action.needs.set(
             need_by_key[(str(need.unit_id), need.code)]
@@ -3542,6 +3560,9 @@ def _clone_plan_contents(
         action.governance_risks.set(item.governance_risks.all())
         action.linked_indicators.set(item.linked_indicators.all())
         action_map[item.pk] = action
+
+    for item in pdca.m.PlanningManagementCommitment.objects.filter(plan_revision=source):
+        _clone_row(item, plan_revision_id=target.pk, action_id=action_map[item.action_id].pk)
 
     for item in PlanningMilestone.objects.filter(plan_revision=source):
         _clone_row(
@@ -3567,6 +3588,24 @@ def _clone_plan_contents(
         )
     for item in PlanningPlanSection.objects.filter(plan_revision=source):
         _clone_row(item, plan_revision_id=target.pk)
+    pending_improvements = pdca.m.PlanningImprovement.objects.filter(
+        Q(review__period__plan_revision=source)
+        | Q(planning_proposals__plan_revision=source, planning_proposals__disposition__in=["INCLUDE", "DEFER"]),
+        completed_at__isnull=True,
+    ).select_related("review__action__annex").distinct()
+    for improvement in pending_improvements:
+        action = improvement.review.action
+        restricted = (
+            action.visibility == "RESTRICTED"
+            or (action.annex_id and action.annex.visibility == "RESTRICTED")
+            or action.management_commitments.filter(visibility="RESTRICTED").exists()
+        )
+        pdca.m.PlanningImprovementProposal.objects.create(
+            plan_revision=target,
+            improvement=improvement,
+            description=improvement.description,
+            visibility="RESTRICTED" if restricted else "INTERNAL",
+        )
 
 
 @transaction.atomic
@@ -3663,6 +3702,7 @@ def clone_annual_cycle(
 
 
 def schedule_planning_alerts() -> dict[str, int]:
+    pdca.schedule_authorization_alerts()
     today = timezone.localdate()
     horizon = today + timedelta(days=15)
     counts = {"campaigns": 0, "actions": 0, "milestones": 0, "periods": 0, "reviews": 0}

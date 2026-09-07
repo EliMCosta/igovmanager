@@ -245,7 +245,7 @@ from integrations.models import (
     WebhookState,
 )
 
-DATASET_VERSION = "2026.2-realistic-v6"
+DATASET_VERSION = "2026.2-realistic-v7"
 DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
 CURRENT_PLANNING_CODE = "ACE-PETIPDTI-2026"
@@ -781,7 +781,7 @@ def _seed_governance(context: SyntheticContext) -> None:
         treatment_plan="Redundância, testes de recuperação e monitoramento de dependências.",
         due_date=context.today - timedelta(days=15),
         next_review=context.today + timedelta(days=30),
-        status=RiskStatus.TREATING,
+        status=RiskStatus.OPEN,
     )
     context.risk.services.add(context.services["cidadao"])
     context.risk.processes.add(context.processes["parent"])
@@ -965,7 +965,7 @@ def _seed_governance(context: SyntheticContext) -> None:
     month_start = context.today.replace(day=1) - timedelta(days=1)
     month_start = month_start.replace(day=1)
     month_end = context.today.replace(day=1) - timedelta(days=1)
-    approved_measurement = _checked(
+    _checked(
         IndicatorMeasurement,
         indicator=indicator,
         period_start=month_start,
@@ -977,10 +977,8 @@ def _seed_governance(context: SyntheticContext) -> None:
         notes="Faixa de atenção causada por duas interrupções curtas.",
         measured_by=diego,
     )
-    submit_measurement(approved_measurement, diego, bruno)
-    approve_measurement(approved_measurement, bruno)
     older_start = (month_start - timedelta(days=1)).replace(day=1)
-    returned_measurement = _checked(
+    _checked(
         IndicatorMeasurement,
         indicator=indicator,
         period_start=older_start,
@@ -991,33 +989,6 @@ def _seed_governance(context: SyntheticContext) -> None:
         notes="Medição aguardando revisão da memória de cálculo.",
         measured_by=diego,
     )
-    submit_measurement(returned_measurement, diego, bruno)
-    return_measurement(returned_measurement, bruno, reason="Anexar os intervalos de manutenção autorizada.")
-    review = _checked(
-        ContractPerformanceReview,
-        contract=context.contracts["normal"],
-        reference_month=month_start,
-        prepared_by=elena,
-        summary="Fiscalização mensal com disponibilidade em faixa de atenção.",
-        gross_amount=Decimal("100000.00"),
-        recommendation=AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
-        evidence_url="https://sei.example.invalid/fiscalizacao/ace-001",
-    )
-    review.measurements.add(approved_measurement)
-    submit_contract_review(review, elena, joao)
-    approve_contract_review(review, joao)
-    returned_review = _checked(
-        ContractPerformanceReview,
-        contract=context.contracts["normal"],
-        reference_month=(older_start - timedelta(days=1)).replace(day=1),
-        prepared_by=elena,
-        summary="Fiscalização devolvida para complementação documental.",
-        gross_amount=Decimal("100000.00"),
-        recommendation=AcceptanceRecommendation.ACCEPT,
-    )
-    submit_contract_review(returned_review, elena, joao)
-    return_contract_review(returned_review, joao, reason="Incluir aceite formal da área usuária.")
-
     change_type = context.references[(ReferenceValueKind.CHANGE_TYPE, "NORMAL")]
     target = context.services["cluster"].topology_node
     approved_change = _checked(
@@ -1072,23 +1043,12 @@ def _seed_governance(context: SyntheticContext) -> None:
     )
     submit_continuity_plan(approved_plan, diego, bruno)
     approve_continuity_plan(approved_plan, bruno)
-    exercise = _checked(
+    _checked(
         ContinuityExercise,
         plan=approved_plan,
         exercise_type=context.references[(ReferenceValueKind.EXERCISE_TYPE, "MESA")],
         scheduled_for=context.today - timedelta(days=15),
         led_by=diego,
-    )
-    complete_continuity_exercise(
-        exercise,
-        diego,
-        outcome=ExerciseOutcome.PARTIAL,
-        occurred_on=context.today - timedelta(days=15),
-        achieved_rto_hours=Decimal("5.50"),
-        achieved_rpo_hours=Decimal("1.00"),
-        findings="O acionamento do fornecedor excedeu o tempo esperado.",
-        corrective_actions="Atualizar a árvore de contatos e repetir o teste.",
-        action_due=context.today + timedelta(days=30),
     )
     returned_plan = _checked(
         ContinuityPlan,
@@ -1146,12 +1106,7 @@ def _seed_planning(context: SyntheticContext) -> None:
     bruno = context.users["bruno.governanca"]
     katia = context.users["katia.tic"]
     approver = context.users["admin.local"]
-    decision_values = {
-        "outcome": PlanningDecisionOutcome.APPROVED,
-        "decided_on": context.today,
-        "opinion": "Aprovado pelo colegiado para execução e acompanhamento.",
-        "evidence_url": "https://sei.example.invalid/decisoes/planejamento-ace",
-    }
+    decision_values = {"outcome": PlanningDecisionOutcome.APPROVED, "decided_on": context.today, "opinion": "Aprovado pelo colegiado.", "evidence_url": "https://sei.example.invalid/decisoes/planejamento-ace"}
     body = GovernanceBody.objects.get(code="CGTIC-ACE")
     template = PlanningTemplate.objects.get(code="SISP")
     contributor_role, _ = AccessRole.objects.update_or_create(
@@ -1423,15 +1378,73 @@ def _seed_planning(context: SyntheticContext) -> None:
         visibility=PlanningVisibility.PUBLIC,
     )
     _checked(PlanningNeedDisposition, plan_revision=plan_revision, need=need, state="INCLUDED", visibility=need.visibility)
-    submit_plan_revision(plan_revision, bruno, approver)
-    decide_plan_revision(
-        plan_revision, approver, reference="CGTIC-ACE-PLANO", **decision_values
-    )
+    from governance.models import PlanningAnnex, PlanningManagementCommitment
+    annex = PlanningAnnex.objects.create(plan_revision=plan_revision, title="Plano de controles e continuidade", purpose="Avaliar controles internos e a recuperação dos serviços.")
+    action.annex = annex
+    action.visibility = "INTERNAL"
+    action.save()
+    action.governance_risks.add(context.risk)
+    PlanningManagementCommitment.objects.create(plan_revision=plan_revision, action=action, continuity_plan=ContinuityPlan.objects.get(code="ACE-PCN-01"), scope="Portal de Serviços", expected_result="Recuperação dentro de RTO/RPO", verification_method="Exercício de mesa e verificação das correções", resources="Equipe e orçamento previstos na ação")
     cycle.refresh_from_db()
     plan.refresh_from_db()
     context.campaign = campaign
     context.planning_cycle = cycle
     context.planning_plan = plan
+
+
+
+def _finish_governance_execution(context: SyntheticContext) -> None:
+    bruno = context.users["bruno.governanca"]
+    diego = context.users["diego.arquiteto"]
+    elena = context.users["elena.contratos"]
+    joao = context.users["joao.multifuncao"]
+    approved_measurement = IndicatorMeasurement.objects.get(source_reference="MON-ACE-001")
+    returned_measurement = IndicatorMeasurement.objects.get(source_reference="MON-ACE-000")
+    month_start = approved_measurement.period_start
+    older_start = returned_measurement.period_start
+    submit_measurement(approved_measurement, diego, bruno)
+    approve_measurement(approved_measurement, bruno)
+    submit_measurement(returned_measurement, diego, bruno)
+    return_measurement(returned_measurement, bruno, reason="Anexar os intervalos de manutenção autorizada.")
+    review = _checked(
+        ContractPerformanceReview,
+        contract=context.contracts["normal"],
+        reference_month=month_start,
+        prepared_by=elena,
+        summary="Fiscalização mensal com disponibilidade em faixa de atenção.",
+        gross_amount=Decimal("100000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
+        evidence_url="https://sei.example.invalid/fiscalizacao/ace-001",
+    )
+    review.measurements.add(approved_measurement)
+    submit_contract_review(review, elena, joao)
+    approve_contract_review(review, joao)
+    returned_review = _checked(
+        ContractPerformanceReview,
+        contract=context.contracts["normal"],
+        reference_month=(older_start - timedelta(days=1)).replace(day=1),
+        prepared_by=elena,
+        summary="Fiscalização devolvida para complementação documental.",
+        gross_amount=Decimal("100000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    submit_contract_review(returned_review, elena, joao)
+    return_contract_review(returned_review, joao, reason="Incluir aceite formal da área usuária.")
+
+    exercise = ContinuityExercise.objects.get(plan__code="ACE-PCN-01")
+    complete_continuity_exercise(
+        exercise,
+        diego,
+        outcome=ExerciseOutcome.PARTIAL,
+        occurred_on=context.today - timedelta(days=15),
+        achieved_rto_hours=Decimal("5.50"),
+        achieved_rpo_hours=Decimal("1.00"),
+        findings="O acionamento do fornecedor excedeu o tempo esperado.",
+        corrective_actions="Atualizar a árvore de contatos e repetir o teste.",
+        action_due=context.today + timedelta(days=30),
+    )
+    context.risk.status = RiskStatus.TREATING
+    context.risk.save()
 
 
 def _seed_publications(context: SyntheticContext) -> None:
@@ -1572,7 +1585,6 @@ def _seed_compliance(context: SyntheticContext) -> None:
         contract=context.contracts["normal"],
         central_first=True,
     )
-    activate_baseline(institutional_baseline, bruno)
 
     unit_program = _checked(
         ComplianceProgram,
@@ -1628,6 +1640,16 @@ def _seed_compliance(context: SyntheticContext) -> None:
         requested_by=bruno,
     )
     decide_exception(exception, admin, approve=True, notes="Aprovada por prazo limitado com monitoramento.")
+    from governance.models import PlanningManagementCommitment
+    revision = context.planning_plan.revisions.get(state="DRAFT")
+    planned_action = PlanningAction.objects.get(plan_revision=revision, code="ACE-ACAO-01")
+    for planned_baseline in (institutional_baseline, unit_baseline):
+        PlanningManagementCommitment.objects.create(plan_revision=revision, action=planned_action, baseline=planned_baseline, scope="Serviços críticos institucionais e da unidade TIC", expected_result="Controles internos eficazes", verification_method="Campanhas internas e evidências verificadas", resources="Equipe e orçamento da ação planejada")
+    submit_plan_revision(revision, bruno, admin)
+    decide_plan_revision(revision, admin, outcome=PlanningDecisionOutcome.APPROVED, decided_on=context.today, opinion="Compromissos, anexos e avaliações internas aprovados.", evidence_url="https://sei.example.invalid/decisoes/planejamento-ace", reference="CGTIC-ACE-PLANO")
+    context.planning_plan.refresh_from_db()
+    context.planning_cycle.refresh_from_db()
+    activate_baseline(institutional_baseline, bruno)
     activate_baseline(unit_baseline, bruno)
     selected = list(
         unit_baseline.controls.filter(execution_mode=ExecutionMode.LOCAL).select_related("control", "owner")[
@@ -1911,8 +1933,9 @@ def _seed_domain(release: SCFCatalogRelease) -> SyntheticContext:
     _seed_contracts(context)
     _seed_governance(context)
     _seed_planning(context)
-    _seed_publications(context)
     _seed_compliance(context)
+    _finish_governance_execution(context)
+    _seed_publications(context)
     _seed_operations(context)
     return context
 

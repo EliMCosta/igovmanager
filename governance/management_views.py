@@ -2081,6 +2081,8 @@ def governance_dashboard(request: HttpRequest) -> HttpResponse:
             ),
         },
     }
+    from governance.services.pdca import governance_attention
+    context["pdca_attention"] = governance_attention(request.user)
     return render(request, "management/governance_dashboard.html", context)
 
 
@@ -7016,7 +7018,16 @@ def planning_campaign_edit(request: HttpRequest, foundation_pk) -> HttpResponse:
     )
 
 
+from governance.models import (  # noqa: E402
+    PlanningAnnex,
+    PlanningImprovementProposal,
+    PlanningManagementCommitment,
+)
+
 _PLANNING_CONTENT = {
+    "proposta-melhoria": (PlanningImprovementProposal, "plan_revision", "Proposta de melhoria"),
+    "anexo": (PlanningAnnex, "plan_revision", "Anexo temático"),
+    "compromisso": (PlanningManagementCommitment, "plan_revision", "Compromisso de gestão"),
     "documento-direcionador": (
         PlanningGuidingDocument,
         "foundation",
@@ -7054,6 +7065,9 @@ _PLANNING_CONTENT = {
 }
 
 _PLANNING_CONTENT_TABS = {
+    "proposta-melhoria": "actions",
+    "anexo": "actions",
+    "compromisso": "actions",
     "documento-direcionador": "preparation",
     "referencia": "preparation",
     "principio": "preparation",
@@ -7101,6 +7115,8 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
                 active=True, phase="DIAGNOSIS" if request.GET.get("phase") == "diagnosis" else "PREPARATION", applies_to__isnull=True
             )
         return
+    from governance.pdca_views import limit_commitment_form
+    limit_commitment_form(form, parent, request.user)
     strategic_revision = parent.strategic_plan_revision or parent
     needs = PlanningNeed.objects.filter(
         campaign__foundation=parent.foundation,
@@ -7174,6 +7190,10 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     exclude = [parent_field]
     if model is PlanningAction:
         exclude.append("predecessor_action")
+    if model is PlanningImprovementProposal:
+        if pk is None:
+            raise Http404
+        exclude.extend(["improvement", "description"])
     if model is ICTStrategicObjectiveVersion:
         form_class = ICTStrategicObjectiveVersionForm
     elif model is PlanningGuidingDocument:

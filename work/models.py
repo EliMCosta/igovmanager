@@ -73,6 +73,7 @@ def _user_acts_in_scope(user, unit_id) -> bool:
 
 
 class Project(TimeStampedUUIDModel):
+    legacy_unplanned = models.BooleanField(default=False, editable=False)
     code = models.CharField(max_length=40)
     title = models.CharField(max_length=220)
     description = models.TextField()

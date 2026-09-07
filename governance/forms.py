@@ -324,6 +324,13 @@ FIELD_LABELS = {
 }
 
 FIELD_DESCRIPTIONS = {
+    "annex": "Escolha o anexo temático que será aprovado junto com esta revisão do plano.",
+    "analysis": "Analise os resultados obtidos, indicando as evidências e os desvios encontrados.",
+    "has_deviation": "Marque quando os resultados se afastarem do compromisso planejado.",
+    "disposition": "Registre a decisão decorrente da avaliação ou a destinação da proposta.",
+    "verification": "Descreva a verificação realizada e a evidência de eficácia da melhoria.",
+    "task": "Vincule a tarefa que executará a providência, preservando a rastreabilidade.",
+
     "acceptance_criteria": "Descreva as condições que comprovarão a entrega do marco.",
     "baseline_progress_percent": "Informe o progresso conhecido no início da revisão.",
     "baseline_status": "Registre a situação de referência que será congelada no plano.",

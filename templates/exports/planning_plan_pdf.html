@@ -95,7 +95,7 @@
     {% for item in snapshot.goals %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.strategic_objective }}</td><td>{{ item.target_description }}</td><td>{{ item.target_date }}</td></tr>{% endfor %}
   </tbody></table>
   <table><thead><tr><th>Ação</th><th>Meta</th><th>Responsável</th><th>Período</th><th>Custo estimado</th></tr></thead><tbody>
-    {% for item in snapshot.actions %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.goal }}</td><td>{{ item.owner }}</td><td>{{ item.planned_start }} a {{ item.planned_end }}</td><td>{{ item.estimated_cost }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">Nenhuma ação pública nesta seção.</td></tr>{% endfor %}
+    {% for item in snapshot.actions %}<tr><td>{{ item.code }} — {{ item.title }}{% if item.annex %}<br><strong>Anexo:</strong> {{ item.annex }}{% endif %}</td><td>{{ item.goal }}</td><td>{{ item.owner }}</td><td>{{ item.planned_start }} a {{ item.planned_end }}</td><td>{{ item.estimated_cost }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">Nenhuma ação pública nesta seção.</td></tr>{% endfor %}
   </tbody></table>
   <h3>Marcos</h3>
   <table><thead><tr><th>Ação</th><th>Marco</th><th>Prazo</th><th>Aceite</th></tr></thead><tbody>
@@ -125,5 +125,13 @@
 {% if snapshot.need_dispositions %}<h2>Destinação das necessidades</h2>{% for item in snapshot.need_dispositions %}<p>{{ item.need }} · {% if item.state == 'INCLUDED' %}Incluída{% elif item.state == 'DEFERRED' %}Adiada{% else %}Pendente{% endif %} · {{ item.reason }}</p>{% endfor %}{% endif %}
 {% if snapshot.resource_declarations.personnel %}<h3>Sem previsão adicional de pessoal</h3><p>{{ snapshot.resource_declarations.personnel }}</p>{% endif %}
 {% if snapshot.resource_declarations.budget %}<h3>Sem previsão orçamentária adicional</h3><p>{{ snapshot.resource_declarations.budget }}</p>{% endif %}
+{% if snapshot.management.annexes or snapshot.management.commitments %}
+<h2>Compromissos e anexos temáticos</h2>
+{% for annex in snapshot.management.annexes %}<h3>{{ annex.title }}</h3><p>{{ annex.purpose|linebreaksbr }}</p>{% endfor %}
+{% for item in snapshot.management.commitments %}<h3>{{ item.action_code }}</h3><p>{{ item.scope|linebreaksbr }}</p><p><strong>Resultado:</strong> {{ item.expected_result }}<br><strong>Verificação:</strong> {{ item.verification_method }}<br><strong>Recursos:</strong> {{ item.resources }}</p>
+{% if item.baseline %}<p>Catálogo SCF {{ item.baseline.version }}</p><table><thead><tr><th>Controle</th><th>Classe</th><th>Configuração planejada</th></tr></thead><tbody>{% for control in item.baseline.controls %}<tr><td>{{ control.code }} — {{ control.title }}<br>{{ control.description }}</td><td>{{ control.classification }}</td><td>{{ control.implementation_guidance }}<br>Maturidade-alvo {{ control.target_maturity }} · cadência {{ control.cadence }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if item.continuity %}<p>{{ item.continuity.code }} — {{ item.continuity.title }}</p><p>{{ item.continuity.recovery_procedure|linebreaksbr }}</p>{% endif %}
+{% endfor %}{% endif %}
+{% if snapshot.management.previous_improvements %}<h2>Melhorias recebidas e destinação</h2>{% for item in snapshot.management.previous_improvements %}<p><strong>{{ item.description }}</strong><br>{{ item.disposition }} — {{ item.rationale }}</p>{% endfor %}{% endif %}
 </body>
 </html>

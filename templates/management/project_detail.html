@@ -6,6 +6,8 @@
   {% if can_manage or can_create_task %}<div class="d-flex gap-2 flex-wrap">{% if can_manage %}<a class="btn btn-outline-primary" href="{% url 'management:project-edit' project.pk %}">Editar</a>{% endif %}{% if can_create_task %}<a class="btn btn-primary" href="{% url 'management:project-task-create' project.pk %}">Nova tarefa</a>{% endif %}</div>{% endif %}
 </div>
 
+{% if project.legacy_unplanned %}<p class="alert alert-info">Projeto anterior ao planejamento integrado. A execução existente foi preservada; vincule as próximas iniciativas ao planejamento vigente.</p>{% endif %}
+
 <div class="row g-3 mb-4">
   <div class="col-md-4"><article class="metric-card compact"><span>Progresso</span><strong>{{ project.progress_percent }}%</strong></article></div>
   <div class="col-md-4"><article class="metric-card compact"><span>Saúde</span><strong>{% if project.health == 'OVERDUE' %}Atrasado{% elif project.health == 'ATTENTION' %}Atenção{% elif project.health == 'ON_TRACK' %}Em dia{% else %}{{ project.get_status_display }}{% endif %}</strong></article></div>

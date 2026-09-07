@@ -10,10 +10,10 @@ from django.utils import timezone
 
 CURRENT_SCHEMA_TARGET = [
     ("core", "0013_alter_capability_code"),
-    ("governance", "0029_protect_snapshot_metadata"),
-    ("compliance", "0010_program_campaign_closure"),
+    ("governance", "0032_planningimprovementproposal"),
+    ("compliance", "0011_baselinerevision_legacy_unplanned"),
     ("integrations", "0004_unique_external_local_owner"),
-    ("work", "0003_planningactionprojectlink"),
+    ("work", "0005_project_legacy_unplanned"),
 ]
 
 

@@ -66,8 +66,24 @@ from governance.api import (
     TopologyEdgeViewSet,
     TopologyNodeViewSet,
 )
+from governance.pdca_api import (
+    PlanningAnnexViewSet,
+    PlanningAuthorizationViewSet,
+    PlanningCommitmentViewSet,
+    PlanningImprovementViewSet,
+    PlanningPDCAViewSet,
+    PlanningProposalViewSet,
+    PlanningReviewViewSet,
+)
 
 router = DefaultRouter()
+router.register("governanca/planejamento/anexos", PlanningAnnexViewSet)
+router.register("governanca/planejamento/propostas-melhoria", PlanningProposalViewSet)
+router.register("governanca/planejamento/compromissos-gestao", PlanningCommitmentViewSet)
+router.register("governanca/planejamento/autorizacoes", PlanningAuthorizationViewSet)
+router.register("governanca/planejamento/analises-pdca", PlanningReviewViewSet)
+router.register("governanca/planejamento/melhorias", PlanningImprovementViewSet)
+router.register("governanca/planejamento/pdca", PlanningPDCAViewSet, basename="planning-pdca")
 router.register("servicos", ServiceViewSet)
 router.register("processos", ITProcessViewSet)
 router.register("fornecedores", SupplierViewSet)

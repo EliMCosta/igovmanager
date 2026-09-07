@@ -1131,6 +1131,7 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
 
 @compliance_access
 def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.pdca import baseline_references
     baseline = get_object_or_404(
         BaselineRevision.objects.select_related("program__unit", "release", "parent_revision"), pk=pk
     )
@@ -1155,6 +1156,7 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
         "compliance/baseline_detail.html",
         {
             "baseline": baseline,
+            "planning_references": baseline_references(baseline, request.user),
             "page": page,
             "query": query,
             "diff": baseline_diff(baseline),

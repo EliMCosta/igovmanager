@@ -2,11 +2,21 @@ from django.urls import path
 
 from compliance import views as compliance_views
 from governance import management_views as views
+from governance import pdca_views
 from work import views as work_views
 
 app_name = "management"
 
 urlpatterns = [
+    path("governanca/planejamento/revisoes/<uuid:pk>/pdca/", pdca_views.workspace, name="planning-pdca"),
+    path("governanca/planejamento/revisoes/<uuid:pk>/baseline/novo/", pdca_views.baseline_create, name="planning-baseline-create"),
+    path("governanca/planejamento/revisoes/<uuid:pk>/baseline/<uuid:baseline_pk>/copiar/", pdca_views.copy_controls, name="planning-copy-controls"),
+    path("governanca/planejamento/revisoes/<uuid:pk>/urgencia/", pdca_views.authorization_request, name="planning-authorization-request"),
+    path("governanca/planejamento/revisoes/<uuid:pk>/urgencia/<uuid:authorization_pk>/", pdca_views.authorization_decide, name="planning-authorization-decide"),
+    path("governanca/planejamento/revisoes/<uuid:pk>/periodo/<uuid:period_pk>/analise/", pdca_views.review_edit, name="planning-review-create"),
+    path("governanca/planejamento/revisoes/<uuid:pk>/periodo/<uuid:period_pk>/analise/<uuid:review_pk>/", pdca_views.review_edit, name="planning-review-edit"),
+    path("governanca/planejamento/revisoes/<uuid:pk>/analise/<uuid:review_pk>/melhoria/", pdca_views.improvement_create, name="planning-improvement-create"),
+    path("governanca/planejamento/revisoes/<uuid:pk>/melhoria/<uuid:improvement_pk>/verificar/", pdca_views.improvement_verify, name="planning-improvement-verify"),
     path(
         "governanca/planejamento/revisoes/<uuid:revision_pk>/necessidades/<uuid:need_pk>/destinacao/",
         views.planning_need_disposition,

@@ -41,6 +41,7 @@ from governance.services.publication import (
     submit_for_review,
     withdraw,
 )
+from tests.planning_helpers import plan_execution
 
 
 @pytest.mark.django_db
@@ -487,6 +488,7 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
         periodicity=IndicatorPeriodicity.MONTHLY,
         calculation_method="Pesquisa amostral interna.",
     )
+    plan_execution(indicator=indicator)
     first_measurement = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate() - timedelta(days=60),
@@ -497,6 +499,7 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
         notes="Responsável interno: equipe confidencial.",
         measured_by=owner,
     )
+    plan_execution(indicator=first_measurement.indicator)
     submit_measurement(first_measurement, owner, measurement_reviewer)
     approve_measurement(first_measurement, measurement_reviewer)
 
@@ -553,6 +556,7 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
     assert response.status_code == 200
     assert response.context["snapshot"].payload["last_measurement"]["value"] == "91.2500"
 
+    plan_execution(indicator=indicator)
     second_measurement = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate() - timedelta(days=30),
@@ -560,6 +564,7 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
         actual_value=Decimal("96.50"),
         measured_by=owner,
     )
+    plan_execution(indicator=second_measurement.indicator)
     submit_measurement(second_measurement, owner, measurement_reviewer)
     approve_measurement(second_measurement, measurement_reviewer)
     second_measurement.refresh_from_db()
@@ -662,6 +667,7 @@ def test_indicator_publication_slugs_are_unique_across_units(
             periodicity=IndicatorPeriodicity.MONTHLY,
             calculation_method="Média das sondas de disponibilidade.",
         )
+        plan_execution(indicator=indicator)
         measurement = IndicatorMeasurement.objects.create(
             indicator=indicator,
             period_start=timezone.localdate() - timedelta(days=30),
@@ -669,6 +675,7 @@ def test_indicator_publication_slugs_are_unique_across_units(
             actual_value=Decimal("99.5"),
             measured_by=owner,
         )
+        plan_execution(indicator=measurement.indicator)
         submit_measurement(measurement, owner, reviewer)
         approve_measurement(measurement, reviewer)
         return indicator, prepare_draft(indicator, editor)

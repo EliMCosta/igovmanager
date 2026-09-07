@@ -1669,3 +1669,12 @@ def management_navigation_state(request) -> dict[str, object]:
     state["breadcrumbs"] = breadcrumbs
     state["local_navigation"] = _local_navigation(state)
     return state
+
+
+for _pdca_route in (
+    "planning-pdca", "planning-baseline-create", "planning-copy-controls",
+    "planning-authorization-request", "planning-authorization-decide",
+    "planning-review-create", "planning-review-edit", "planning-improvement-create",
+    "planning-improvement-verify",
+):
+    _route("management", _pdca_route, "planning", current_label="PDCA e compromissos")

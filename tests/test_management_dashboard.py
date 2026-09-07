@@ -67,7 +67,7 @@ from governance.models import (
     TopologyEdge,
 )
 from governance.services.dashboard import SCOPE_PRIORITY_LIMIT, _balanced_priorities
-from tests.planning_helpers import planned_objective
+from tests.planning_helpers import plan_execution, planned_objective
 
 
 def _reference(kind: str, code: str) -> ReferenceValue:
@@ -325,6 +325,7 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
         calculation_method="Disponibilidade apurada no período.",
     )
     today = timezone.localdate()
+    plan_execution(indicator=indicator)
     IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=today - timedelta(days=60),
@@ -335,6 +336,7 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
         approved_by=owner,
         approved_at=timezone.now(),
     )
+    plan_execution(indicator=indicator)
     IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=today - timedelta(days=30),

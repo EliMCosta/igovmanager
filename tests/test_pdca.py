@@ -1,0 +1,784 @@
+from datetime import timedelta
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
+
+from compliance.models import BaselineRevision, ComplianceProgram
+from compliance.services.programs import activate_baseline
+from compliance.services.workflow import start_campaign
+from governance import models as m
+from governance.services import pdca
+from governance.services.planning import decide_plan_revision, submit_plan_revision
+from tests import test_compliance as compliance_cases
+from tests import test_planning_workspace as planning_cases
+from tests.test_compliance import configured_baseline
+from tests.test_planning import _decision
+
+catalog_factory = compliance_cases.catalog_factory
+planning_case = planning_cases.planning_case
+
+pytestmark = pytest.mark.django_db
+
+
+def commitment_case(planning_case, catalog_factory):
+    manager, approver, _, _, _, revision, action = planning_case
+    release, control, _ = catalog_factory()
+    program = ComplianceProgram.objects.create(code="PDCA", name="Programa do ciclo")
+    baseline, item = configured_baseline(program, release, control, manager)
+    commitment = m.PlanningManagementCommitment.objects.create(
+        plan_revision=revision,
+        action=action,
+        baseline=baseline,
+        scope="Serviços de TI",
+        expected_result="Controles eficazes",
+        verification_method="Avaliações trimestrais com evidências",
+        resources="Equipe existente, sem custo adicional",
+    )
+    return manager, approver, revision, action, baseline, item, commitment
+
+
+def approve(revision, manager, approver):
+    submit_plan_revision(revision, manager, approver)
+    revision.refresh_from_db()
+    decide_plan_revision(revision, approver, **_decision("PDCA-APROVACAO"))
+    revision.refresh_from_db()
+
+
+def test_baseline_requires_approved_plan_and_internal_campaign_is_covered(planning_case, catalog_factory):
+    manager, approver, revision, action, baseline, item, _ = commitment_case(planning_case, catalog_factory)
+    with pytest.raises(ValidationError, match="planejamento"):
+        activate_baseline(baseline, manager)
+    baseline.refresh_from_db()
+    assert baseline.state == "DRAFT"
+    approve(revision, manager, approver)
+    frozen = revision.snapshot["restricted"]["management"]["commitments"][0]["baseline"]
+    assert frozen["controls"][0]["code"] == item.control.code
+    assert not revision.snapshot["public"]["management"]["commitments"]
+    activate_baseline(baseline, manager)
+    campaign = start_campaign(
+        program=baseline.program,
+        name="Avaliação interna planejada",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=20),
+        actor=manager,
+    )
+    assert campaign.assessments.count() == 1
+    assert pdca.require_baseline(baseline).action_id == action.pk
+
+
+def test_catalog_copy_is_atomic_idempotent_and_keeps_local_configuration(planning_case, catalog_factory):
+    manager, _, revision, _, baseline, item, _ = commitment_case(planning_case, catalog_factory)
+    item.local_title = "Controle institucional"
+    item.save()
+    control = item.control
+    source_hash = control.content_hash
+    result = pdca.copy_catalog_controls(
+        actor=manager,
+        revision=revision,
+        baseline=baseline,
+        control_ids=[control.pk, control.pk],
+        rationale="Prioridade do ciclo",
+    )
+    assert result == {"selected": 1, "created": 0}
+    item.refresh_from_db()
+    assert item.local_title == "Controle institucional"
+    assert item.owner == manager
+    control.refresh_from_db()
+    assert control.content_hash == source_hash
+    _, other_control, _ = catalog_factory()
+    with pytest.raises(ValidationError, match="mesma versão"):
+        pdca.copy_catalog_controls(
+            actor=manager,
+            revision=revision,
+            baseline=baseline,
+            control_ids=[control.pk, other_control.pk],
+            rationale="Lote inválido",
+        )
+    assert baseline.controls.count() == 1
+    second = type(control).objects.create(
+        release=control.release,
+        domain=control.domain,
+        code="GOV-02",
+        title="Responsabilidades",
+        description="Definir responsabilidades",
+        weight=control.weight,
+        cadence=control.cadence,
+        content_hash="a" * 64,
+    )
+    result = pdca.copy_catalog_controls(
+        actor=manager,
+        revision=revision,
+        baseline=baseline,
+        control_ids=[control.pk, second.pk],
+        rationale="Seleção múltipla do ciclo",
+    )
+    assert result == {"selected": 2, "created": 1}
+    assert baseline.controls.count() == 2
+    assert baseline.controls.get(control=second).classification == "DSR"
+    item.refresh_from_db()
+    assert item.local_title == "Controle institucional"
+
+
+def test_changed_baseline_cannot_use_old_approval(planning_case, catalog_factory):
+    manager, approver, revision, _, baseline, item, _ = commitment_case(planning_case, catalog_factory)
+    approve(revision, manager, approver)
+    item.target_maturity = 5
+    item.save()
+    with pytest.raises(ValidationError, match="configuração correspondente"):
+        activate_baseline(baseline, manager)
+    revision.refresh_from_db()
+    assert (
+        revision.snapshot["restricted"]["management"]["commitments"][0]["baseline"]["controls"][0][
+            "target_maturity"
+        ]
+        == 3
+    )
+
+
+def test_urgent_authorization_is_segregated_bounded_and_definition_specific(planning_case, catalog_factory):
+    manager, approver, revision, action, baseline, _, _ = commitment_case(planning_case, catalog_factory)
+    auth = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Urgência demonstrada",
+        scope="Executar o compromisso definido",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+    with pytest.raises(ValidationError, match="diferente"):
+        pdca.decide_authorization(
+            actor=manager,
+            authorization=auth,
+            approve=True,
+            reference="URG-1",
+            evidence_url="https://atas.example.invalid/urgencia",
+        )
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=auth,
+        approve=True,
+        reference="URG-1",
+        evidence_url="https://atas.example.invalid/urgencia",
+    )
+    activate_baseline(baseline, manager)
+    campaign = start_campaign(
+        program=baseline.program,
+        name="Urgente",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=2),
+        actor=manager,
+    )
+    assert campaign.assessments.exists()
+    with pytest.raises(ValidationError, match="autorização urgente"):
+        start_campaign(
+            program=baseline.program,
+            name="Após prazo",
+            starts_on=timezone.localdate() + timedelta(days=6),
+            due_date=timezone.localdate() + timedelta(days=8),
+            actor=manager,
+        )
+    action.description = "Escopo ampliado"
+    action.save()
+    assert not pdca.action_authorized(action)
+
+
+def test_annex_is_part_of_plan_and_frozen_with_approval(planning_case, catalog_factory):
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    annex = m.PlanningAnnex.objects.create(
+        plan_revision=revision, title="Plano de controles", purpose="Governar controles"
+    )
+    action.annex = annex
+    with pytest.raises(ValidationError, match="visibilidade"):
+        action.save()
+    action.visibility = "INTERNAL"
+    action.save()
+    approve(revision, manager, approver)
+    assert revision.snapshot["restricted"]["management"]["annexes"][0]["title"] == annex.title
+    annex.title = "Mudança indevida"
+    with pytest.raises(ValidationError, match="não pode ser alterado"):
+        annex.save()
+
+
+def test_pdca_deviation_requires_disposition_and_verification(planning_case, catalog_factory):
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    with pytest.raises(ValidationError, match="análise PDCA"):
+        pdca.validate_monitoring(period)
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Eficácia insuficiente",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Corrigir configuração",
+        updated_by=manager,
+    )
+    with pytest.raises(ValidationError, match="providência"):
+        pdca.validate_monitoring(period)
+    improvement = m.PlanningImprovement.objects.create(
+        review=review,
+        description="Corrigir configuração e testar",
+        owner=manager,
+        due_date=timezone.localdate() + timedelta(days=10),
+    )
+    pdca.validate_monitoring(period)
+    with pytest.raises(ValidationError, match="deliberação aprovada"):
+        pdca.verify_improvement(actor=manager, improvement=improvement, verification="Teste eficaz")
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+    with pytest.raises(ValidationError, match="verificação"):
+        pdca.verify_improvement(actor=manager, improvement=improvement, verification="")
+    pdca.verify_improvement(
+        actor=manager, improvement=improvement, verification="Reexecução comprovou eficácia"
+    )
+    improvement.refresh_from_db()
+    assert improvement.completed_at
+    review.analysis = "Reescrever histórico"
+    with pytest.raises(ValidationError, match="período aberto"):
+        review.save()
+
+
+def test_planning_pdca_web_and_api(planning_case, catalog_factory, client):
+    manager, _, revision, _, baseline, item, commitment = commitment_case(planning_case, catalog_factory)
+    client.force_login(manager)
+    response = client.get(reverse("management:planning-pdca", args=[revision.pk]))
+    assert response.status_code == 200
+    assert "Copiar controles do catálogo SCF" in response.content.decode()
+    response = client.get(
+        reverse("management:planning-copy-controls", args=[revision.pk, baseline.pk]),
+        {"q": item.control.code},
+    )
+    assert response.status_code == 200
+    assert item.control.title in response.content.decode()
+    response = client.post(
+        f"/api/v1/governanca/planejamento/compromissos-gestao/{commitment.pk}/copiar-controles/",
+        {"controls": [str(item.control_id)], "rationale": "Seleção do ciclo"},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    response = client.get(f"/api/v1/governanca/planejamento/pdca/{revision.pk}/")
+    assert response.status_code == 200, response.content
+    assert response.json()["coverage"][0]["authorized"] is False
+
+
+def test_external_audit_does_not_require_planning(user_factory):
+    from compliance.services.diligences import create_external_audit_engagement
+    from core.models import Role
+
+    manager = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="EXTERNO", name="Atendimento externo")
+    from compliance.services.diligences import (
+        create_external_audit_diligence,
+        review_diligence_response,
+        submit_diligence_response,
+    )
+
+    today = timezone.localdate()
+    engagement = create_external_audit_engagement(
+        program=program,
+        actor=manager,
+        reference="AUD-1",
+        title="Fiscalização externa",
+        audit_firm="Órgão de controle",
+        scope="TI",
+        starts_on=today,
+    )
+    diligence = create_external_audit_diligence(
+        engagement=engagement,
+        actor=manager,
+        reference="DIL-1",
+        title="Informações",
+        request_text="Apresentar documentos",
+        received_on=today,
+        response_due_date=today + timedelta(days=10),
+        owner=manager,
+    )
+    response = submit_diligence_response(diligence, manager, response_text="Documentação apresentada")
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    response = review_diligence_response(response, reviewer, approve=True)
+    assert response.status == "APPROVED"
+    assert not BaselineRevision.objects.filter(program=program).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_browser_pdca_journey(planning_case, catalog_factory, live_server, client):
+    import json
+    import os
+    import subprocess
+    from pathlib import Path
+
+    from django.test import Client
+
+    if os.environ.get("GOVTIC_PLANNING_BROWSER") != "1":
+        pytest.skip("Ative GOVTIC_PLANNING_BROWSER=1 para o navegador em Podman.")
+    manager, approver, cycle, _, _, revision, action = planning_case
+    release, control, _ = catalog_factory()
+    program = ComplianceProgram.objects.create(code="BROWSER-PDCA", name="Programa planejado no navegador")
+    client.force_login(manager)
+    approver_client = Client()
+    approver_client.force_login(approver)
+    payload = {
+        "base": live_server.url,
+        "managerSession": client.session.session_key,
+        "approverSession": approver_client.session.session_key,
+        "manager": str(manager.pk),
+        "approver": str(approver.pk),
+        "program": str(program.pk),
+        "release": str(release.pk),
+        "action": str(action.pk),
+        "control": str(control.pk),
+        "controlCode": control.code,
+        "workspace": reverse("management:planning-pdca", args=[revision.pk]),
+        "approval": reverse("management:planning-cycle-detail", args=[cycle.pk])
+        + f"?revision={revision.pk}&tab=plan&section=approvals",
+        "today": timezone.localdate().isoformat(),
+        "due": (timezone.localdate() + timedelta(days=10)).isoformat(),
+    }
+    root = Path(__file__).resolve().parents[1]
+    artifacts = root / "test-results" / "pdca"
+    artifacts.mkdir(parents=True, exist_ok=True)
+    command = [
+        "podman",
+        "run",
+        "--rm",
+        "-i",
+        "--security-opt",
+        "label=disable",
+        "--network",
+        "host",
+        "-v",
+        f"{root}:/app:ro",
+        "-v",
+        f"{artifacts}:/artifacts",
+        "-w",
+        "/app",
+        "-e",
+        "NODE_PATH=/work/node_modules",
+        os.environ.get("GOVTIC_PLAYWRIGHT_IMAGE", "localhost/govtic-playwright:1.62.1"),
+        "node",
+        "acceptance/pdca.browser.cjs",
+    ]
+    result = subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, timeout=240)
+    assert result.returncode == 0, result.stdout + result.stderr
+    revision.refresh_from_db()
+    assert revision.state == "APPROVED"
+    assert program.baselines.get().state == "ACTIVE"
+    assert m.PlanningImprovement.objects.filter(review__action=action).exists()
+
+
+def test_expired_urgency_blocks_new_tasks_but_allows_existing_work(planning_case, monkeypatch):
+    from work.models import ProjectStatus, TaskStatus
+    from work.planning import create_linked_project
+    from work.services import create_task, transition_project, transition_task
+
+    manager, approver, _, _, _, _, action = planning_case
+    today = timezone.localdate()
+    project = create_linked_project(
+        actor=manager,
+        action=action,
+        code="URG-PROJECT",
+        title="Iniciativa urgente",
+        description="Entrega urgente",
+        manager=manager,
+        planned_start=today,
+        planned_end=today + timedelta(days=20),
+    )
+    authorization = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Necessidade imediata",
+        scope="Entrega definida",
+        regularize_by=today + timedelta(days=2),
+    )
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=authorization,
+        approve=True,
+        reference="URG-2",
+        evidence_url="https://atas.example.invalid/urgencia-2",
+    )
+    transition_project(actor=manager, project=project, target_status=ProjectStatus.ACTIVE)
+    running = create_task(actor=manager, project=project, title="Em execução", assignee=manager)
+    pending = create_task(actor=manager, project=project, title="Não iniciada", assignee=manager)
+    transition_task(actor=manager, task=running, action="start")
+    transition_task(actor=manager, task=running, action="block", justification="Dependência")
+    transition_task(actor=manager, task=pending, action="block", justification="Aguardando início")
+    monkeypatch.setattr(pdca.timezone, "localdate", lambda: today + timedelta(days=3))
+    assert pdca.schedule_authorization_alerts() == 1
+    transition_project(
+        actor=manager, project=project, target_status=ProjectStatus.PAUSED, justification="Dependência"
+    )
+    transition_project(actor=manager, project=project, target_status=ProjectStatus.ACTIVE)
+    for operation in ("start", "done"):
+        with pytest.raises(ValidationError, match="planejamento"):
+            transition_task(actor=manager, task=pending, action=operation)
+    transition_task(actor=manager, task=running, action="start")
+    transition_task(actor=manager, task=running, action="done")
+    running.refresh_from_db()
+    assert running.status == TaskStatus.DONE
+
+
+def test_next_revision_receives_improvements_for_new_decision(planning_case, catalog_factory, client):
+    from governance.services.planning import clone_annual_cycle
+
+    manager, approver, revision, action, _, _, commitment = commitment_case(planning_case, catalog_factory)
+    commitment.visibility = "RESTRICTED"
+    commitment.save()
+    approve(revision, manager, approver)
+    snapshot = revision.snapshot
+    period = revision.monitoring_periods.order_by("period_start").first()
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Replanejar a implantação",
+        has_deviation=True,
+        disposition="REPLAN",
+        rationale="Capacidade insuficiente",
+        updated_by=manager,
+    )
+    improvement = m.PlanningImprovement.objects.create(
+        review=review,
+        description="Reavaliar recursos",
+        owner=manager,
+        due_date=timezone.localdate() + timedelta(days=60),
+    )
+    _, revisions = clone_annual_cycle(revision.plan.cycle, manager)
+    next_revision = revisions[0]
+    proposal = m.PlanningImprovementProposal.objects.get(plan_revision=next_revision)
+    assert proposal.improvement_id == improvement.pk
+    assert proposal.disposition == "PENDING"
+    assert proposal.visibility == "RESTRICTED"
+    assert next_revision.state == "DRAFT"
+    assert any("Reavalie" in issue for issue in pdca.planning_issues(next_revision))
+    assert not pdca.management_payload(next_revision, restricted=False)["previous_improvements"]
+    with pytest.raises(ValidationError, match="destinação com justificativa"):
+        proposal.delete()
+    client.force_login(manager)
+    delete_url = reverse("management:planning-content-delete", args=["proposta-melhoria", proposal.pk])
+    response = client.get(
+        reverse("management:planning-cycle-detail", args=[revision.plan.cycle_id]),
+        {"revision": str(next_revision.pk), "tab": "plan", "section": "actions"},
+    )
+    assert response.status_code == 200
+    assert f'id="item-{proposal.pk}"' in response.content.decode()
+    assert delete_url not in response.content.decode()
+    response = client.post(delete_url)
+    assert response.status_code == 302
+    proposal.refresh_from_db()
+    assert proposal.disposition == "PENDING"
+    assert any("Reavalie" in issue for issue in pdca.planning_issues(next_revision))
+    proposal.disposition = "INCLUDE"
+    proposal.rationale = "Capacidade prevista na revisão"
+    with pytest.raises(ValidationError, match="ação"):
+        proposal.save()
+    proposal.action = m.PlanningAction.objects.get(plan_revision=next_revision, code=action.code)
+    proposal.save()
+    assert not any("Reavalie" in issue for issue in pdca.planning_issues(next_revision))
+    revision.refresh_from_db()
+    assert revision.snapshot == snapshot
+    action.refresh_from_db()
+    assert pdca.action_authorized(action)
+
+
+def test_commitment_scope_and_pdca_api_isolate_units(
+    planning_case, catalog_factory, unit, user_factory, client
+):
+    from core.models import OrganizationUnit, Role
+    from tests.test_planning import (
+        _approved_foundation,
+        _cycle,
+        _revision,
+        _strategic_content,
+        _tactical_content,
+    )
+
+    manager, approver, _, _, _, _, commitment = commitment_case(planning_case, catalog_factory)
+    cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, unit=unit, suffix="SCOPED")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    revision = _revision(cycle.plans.get(), foundation, manager)
+    objective, indicator = _strategic_content(revision, manager)
+    action, _, _ = _tactical_content(revision, objective, indicator, need, manager)
+    commitment.plan_revision = revision
+    commitment.action = action
+    with pytest.raises(ValidationError, match="abrangência"):
+        commitment.full_clean()
+    another = OrganizationUnit.objects.create(code="OUTSIDE", name="Outra unidade")
+    outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=another)
+    client.force_login(outsider)
+    response = client.get(f"/api/v1/governanca/planejamento/pdca/{revision.pk}/")
+    assert response.status_code == 404
+
+
+def test_migration_preserves_existing_work_without_retroactive_approval(planning_case, catalog_factory):
+    from importlib import import_module
+    from types import SimpleNamespace
+
+    from django.apps import apps
+    from django.db import connection
+
+    from work.models import Project
+    from work.services import create_project
+
+    manager, _, revision, _, baseline, _, _ = commitment_case(planning_case, catalog_factory)
+    # Reconstruct pre-migration execution; no historical approval is fabricated.
+    BaselineRevision.objects.filter(pk=baseline.pk).update(state="ACTIVE")
+    project = create_project(
+        actor=manager,
+        code="EXISTING",
+        title="Trabalho anterior",
+        description="Execução existente",
+        manager=manager,
+        planned_start=timezone.localdate(),
+        planned_end=timezone.localdate() + timedelta(days=20),
+    )
+    Project.objects.filter(pk=project.pk).update(status="ACTIVE")
+    schema_editor = SimpleNamespace(connection=connection)
+    for migration in (
+        "compliance.migrations.0011_baselinerevision_legacy_unplanned",
+        "work.migrations.0005_project_legacy_unplanned",
+    ):
+        import_module(migration).mark_existing_work(apps, schema_editor)
+    baseline.refresh_from_db()
+    project.refresh_from_db()
+    revision.refresh_from_db()
+    assert baseline.legacy_unplanned and baseline.state == "ACTIVE"
+    assert project.legacy_unplanned and project.status == "ACTIVE"
+    assert revision.state == "DRAFT"
+    assert not revision.snapshot
+    with pytest.raises(ValidationError, match="planejamento"):
+        pdca.require_baseline(baseline)
+    new_baseline = BaselineRevision.objects.create(
+        program=baseline.program, release=baseline.release, revision=2, created_by=manager
+    )
+    assert not new_baseline.legacy_unplanned
+
+
+def test_monitoring_requires_disposition_for_approved_nonconformity(planning_case, catalog_factory):
+    from compliance.models import AssessmentState, ConformityResult, ControlAssessment
+
+    manager, approver, revision, action, baseline, _, _ = commitment_case(planning_case, catalog_factory)
+    approve(revision, manager, approver)
+    activate_baseline(baseline, manager)
+    today = timezone.localdate()
+    campaign = start_campaign(
+        program=baseline.program,
+        name="Verificação PDCA",
+        starts_on=today,
+        due_date=today + timedelta(days=5),
+        actor=manager,
+    )
+    period = revision.monitoring_periods.get(period_start__lte=today, period_end__gte=today)
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Resultados em análise",
+        disposition="KEEP",
+        rationale="Monitorar a eficácia",
+        updated_by=manager,
+    )
+    assessment = campaign.assessments.get()
+    ControlAssessment.objects.filter(pk=assessment.pk).update(result=ConformityResult.NONCONFORMING)
+    pdca.validate_monitoring(period)  # Provisional results do not imply an approved deviation.
+    ControlAssessment.objects.filter(pk=assessment.pk).update(state=AssessmentState.APPROVED)
+    with pytest.raises(ValidationError, match="resultados insatisfatórios"):
+        pdca.validate_monitoring(period)
+    review.has_deviation = True
+    review.rationale = "Manter temporariamente, sob acompanhamento da instância"
+    review.save()
+    pdca.validate_monitoring(period)
+
+
+def test_workspace_hides_commitments_of_restricted_actions(
+    planning_case, catalog_factory, user_factory, client
+):
+    from core.models import Role
+    from governance.services.planning import can_view_cycle
+
+    manager, _, revision, action, _, _, commitment = commitment_case(planning_case, catalog_factory)
+    viewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    assert not can_view_cycle(viewer, revision.plan.cycle, restricted=True)
+    url = reverse("management:planning-cycle-detail", args=[revision.plan.cycle_id])
+    params = {"revision": str(revision.pk), "tab": "plan", "section": "actions"}
+    marker = f'id="item-{commitment.pk}"'
+    client.force_login(viewer)
+    response = client.get(url, params)
+    assert response.status_code == 200
+    assert marker in response.content.decode()
+
+    action.visibility = "RESTRICTED"
+    action.save()
+    response = client.get(url, params)
+    assert response.status_code == 200
+    assert marker not in response.content.decode()
+    assert commitment.scope not in response.content.decode()
+
+    client.force_login(manager)
+    response = client.get(url, params)
+    assert response.status_code == 200
+    assert marker in response.content.decode()
+    assert commitment.scope in response.content.decode()
+
+
+@pytest.mark.parametrize("relation", ["governance_risks", "plan_risks"])
+def test_urgent_authorization_requires_new_decision_for_added_risk(planning_case, relation):
+    manager, approver, _, _, need, _, action = planning_case
+    today = timezone.localdate()
+    risk = m.GovernanceRisk.objects.create(
+        code="URG-RISK",
+        title="Risco a tratar",
+        description="Novo risco operacional",
+        category=m.ReferenceValue.objects.create(
+            kind=m.ReferenceValueKind.RISK_CATEGORY, code="URG-RISK", label="Operacional"
+        ),
+        unit=need.unit,
+        owner=manager,
+        probability=3,
+        impact=3,
+        residual_probability=2,
+        residual_impact=2,
+        response="MITIGATE",
+        treatment_plan="Implantar controles",
+        next_review=today + timedelta(days=30),
+    )
+
+    def authorize():
+        authorization = pdca.request_authorization(
+            actor=manager,
+            action=action,
+            justification="Necessidade imediata",
+            scope="Executar o compromisso definido",
+            regularize_by=today + timedelta(days=5),
+        )
+        return pdca.decide_authorization(
+            actor=approver,
+            authorization=authorization,
+            approve=True,
+            reference="URG-RISK",
+            evidence_url="https://atas.example.invalid/urgencia-risco",
+        )
+
+    authorize()
+    assert pdca.action_authorized(action)
+    if relation == "governance_risks":
+        action.governance_risks.add(risk)
+    else:
+        planned_risk = action.plan_risks.get()
+        planned_risk.linked_risk = risk
+        planned_risk.save()
+    with pytest.raises(ValidationError, match="planejamento"):
+        pdca.require_risk(risk)
+
+    authorization = authorize()
+    assert authorization.snapshot["risks"] == [str(risk.pk)]
+    assert pdca.require_risk(risk).pk == action.pk
+    # The same risk linked through both paths does not expand the authorized scope.
+    action.governance_risks.add(risk)
+    planned_risk = action.plan_risks.get()
+    planned_risk.linked_risk = risk
+    planned_risk.save()
+    assert pdca.require_risk(risk).pk == action.pk
+
+
+@pytest.mark.parametrize("outcome", ["APPROVED", "RETURNED"])
+@pytest.mark.parametrize("after_expiry", [False, True])
+def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
+    planning_case, catalog_factory, outcome, after_expiry, monkeypatch, client
+):
+    from governance.services.planning import (
+        decide_monitoring_period,
+        monitoring_payload,
+        set_planning_indicator_measurement,
+        submit_monitoring_period,
+    )
+
+    manager, approver, revision, action, baseline, _, _ = commitment_case(planning_case, catalog_factory)
+    approve(revision, manager, approver)
+    activate_baseline(baseline, manager)
+    today = timezone.localdate()
+    campaign = start_campaign(
+        program=baseline.program,
+        name="Avaliações durante a deliberação",
+        starts_on=today,
+        due_date=today + timedelta(days=1),
+        actor=manager,
+    )
+    period = revision.monitoring_periods.get(period_start__lte=today, period_end__gte=today)
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Avaliações em andamento",
+        disposition="KEEP",
+        rationale="Continuar acompanhando os resultados",
+        updated_by=manager,
+    )
+    improvement = m.PlanningImprovement.objects.create(
+        review=review, description="Acompanhar a implantação", owner=manager,
+        due_date=today + timedelta(days=10),
+    )
+    for objective in m.ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision):
+        m.PlanningObjectiveUpdate.objects.create(
+            period=period, objective_version=objective, status="ACTIVE", progress_percent=25,
+            narrative="Objetivo em andamento", updated_by=manager,
+        )
+    update = m.PlanningActionUpdate.objects.create(
+        period=period, action=action, status="ACTIVE", progress_percent=25,
+        narrative="Ação em andamento", updated_by=manager,
+    )
+    for commitment in m.PlanningIndicatorCommitment.objects.filter(plan_revision=revision):
+        set_planning_indicator_measurement(
+            period, manager, commitment=commitment, actual_value=99,
+            narrative="Indicador apurado no período",
+        )
+    if after_expiry:
+        monkeypatch.setattr(timezone, "localdate", lambda: revision.end_date + timedelta(days=1))
+        with pytest.raises(ValidationError, match="planejamento"):
+            pdca.require_indicator(commitment.indicator)
+    submit_monitoring_period(period, manager, approver)
+    period.refresh_from_db()
+    frozen_snapshot = period.snapshot
+    from work.services import create_task
+
+    task = create_task(actor=manager, title="Acompanhar a implantação", assignee=manager)
+    client.force_login(manager)
+    improvement_url = reverse("planningimprovement-detail", args=[improvement.pk])
+    response = client.patch(
+        improvement_url, {"task": str(task.pk)}, content_type="application/json"
+    )
+    assert response.status_code == 400
+    improvement.refresh_from_db()
+    assert improvement.task_id is None
+    assessment = campaign.assessments.get()
+    assessment.actual_maturity = 2
+    assessment.save()
+    assert pdca.monitoring_evidence(period) != frozen_snapshot["restricted"]["management_evidence"]
+    for restricted, audience in [(True, "restricted"), (False, "internal")]:
+        assert monitoring_payload(period, restricted=restricted)["management_evidence"] == (
+            frozen_snapshot[audience]["management_evidence"]
+        )
+
+    decision = {**_decision("PDCA-EVIDENCE"), "outcome": outcome}
+    # Evidence may evolve, but changes to the report itself must still be rejected.
+    m.PlanningActionUpdate.objects.filter(pk=update.pk).update(narrative="Alteração indevida")
+    with pytest.raises(ValidationError, match="alterado após a submissão"):
+        decide_monitoring_period(period, approver, **decision)
+    m.PlanningActionUpdate.objects.filter(pk=update.pk).update(narrative=update.narrative)
+    decide_monitoring_period(period, approver, **decision)
+    period.refresh_from_db()
+    assert period.state == outcome
+    assert period.snapshot == frozen_snapshot
+    response = client.patch(
+        improvement_url, {"task": str(task.pk)}, content_type="application/json"
+    )
+    assert response.status_code == 200
+    improvement.refresh_from_db()
+    assert improvement.task_id == task.pk
+    if outcome == "RETURNED":
+        submit_monitoring_period(period, manager, approver)
+        period.refresh_from_db()
+        assert period.snapshot["restricted"]["management_evidence"] == pdca.monitoring_evidence(period)
+        assert period.snapshot != frozen_snapshot
+    else:
+        assert monitoring_payload(period)["management_evidence"] == (
+            frozen_snapshot["restricted"]["management_evidence"]
+        )
