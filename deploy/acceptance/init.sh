@@ -48,7 +48,7 @@ if [ "${LOAD_SYNTHETIC_DATA:-true}" = "true" ]; then
   python manage.py load_synthetic_data --scf-path "$SCF_CSV_PATH"
 fi
 
-python manage.py collectstatic --noinput
+python manage.py collectreleaseassets
 printf '%s\n' "acceptance-initialized" > "$completion_marker.tmp"
 mv -f -- "$completion_marker.tmp" "$completion_marker"
 rm -f -- "$initializing_marker"

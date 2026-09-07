@@ -880,6 +880,19 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     assert compliance.context["approved_count"] == 1
     assert compliance.context["management_unit_scope"]["selected"] == unit
 
+    root = OrganizationUnit.objects.create(code="ROOT", name="Organização inteira")
+    for child in [unit, other_unit]:
+        child.parent = root
+        child.save(update_fields=["parent"])
+    current_control(None, "INSTITUTIONAL")
+    assert _select_unit(client, root).status_code == 302
+    consolidated = client.get(reverse("management:dashboard"))
+    compliance = client.get(compliance_url)
+    assert compliance.context["control_count"] == 3
+    assert compliance.context["approved_count"] == 1
+    assert compliance.context["coverage"] == _kpi(consolidated, "Cobertura de conformidade")["value"]
+    assert 33 <= compliance.context["coverage"] < 34
+
 
 @pytest.mark.django_db
 def test_dashboard_marks_compliance_as_restricted_for_unrelated_role(client, unit, user_factory):

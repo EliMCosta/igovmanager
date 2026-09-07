@@ -1197,6 +1197,7 @@ class GuidingDocumentRevisionForm(StyledModelForm):
             else []
         )
         self.control_picker = {
+            "field_name": "controls",
             "search_url": reverse("management:control-search"),
             "selected_items": [
                 {
@@ -1214,9 +1215,10 @@ class GuidingDocumentRevisionForm(StyledModelForm):
         self.fields["catalog_release"].widget.attrs.update(
             {
                 "hx-get": reverse("management:control-search"),
-                "hx-target": "#control-picker-results",
+                "hx-target": f"#{self['controls'].auto_id}_results",
+                "hx-sync": "closest form:replace",
                 "hx-trigger": "change",
-                "hx-include": "#control-picker-selected input",
+                "hx-include": f"#{self['controls'].auto_id}_selected input",
                 "data-control-catalog": "true",
             }
         )

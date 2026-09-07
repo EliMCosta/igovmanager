@@ -5,11 +5,16 @@ gzip on;
 gzip_types text/plain text/css application/json application/javascript image/svg+xml;
 gzip_min_length 1024;
 
+location ~ "^/static/(?<hashed_asset>.+\.[0-9a-f]{12}\.[^/]+)$" {
+    alias /app/staticfiles/$hashed_asset;
+    access_log off;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
+
 location /static/ {
     alias /app/staticfiles/;
     access_log off;
-    expires 1y;
-    add_header Cache-Control "public, immutable";
+    add_header Cache-Control "public, no-cache";
 }
 
 location ~ ^/(servicos|processos|fornecedores|contratos|documentos-direcionadores|indicadores|planejamento|governanca)(/.*)?$|^/contratos-publicados\.csv$ {

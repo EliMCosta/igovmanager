@@ -1,7 +1,7 @@
 import http from "k6/http";
 import { check } from "k6";
 
-const baseUrl = __ENV.BASE_URL || "http://localhost:8080";
+const baseUrl = __ENV.BASE_URL || "http://localhost:8084";
 const sessionId = __ENV.SESSION_ID;
 
 export const options = {

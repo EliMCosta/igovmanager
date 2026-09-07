@@ -4,7 +4,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.models import BackgroundJob, Notification, NotificationSeverity
-from core.permissions import active_unit_scope_id, globally_scoped, permitted_unit_ids
+from core.permissions import globally_scoped, permitted_unit_ids
+from core.unit_scope import active_unit_scope
 from governance.models import (
     Contract,
     ContractAssignmentRole,
@@ -15,14 +16,21 @@ from governance.models import (
 )
 
 
-def scoped_suppliers(user):
+def suppliers_for_units(unit_ids, scope):
     queryset = Supplier.objects.all()
-    selected_unit_id = active_unit_scope_id(user)
-    if selected_unit_id:
-        return queryset.filter(contracts__unit_id=selected_unit_id).distinct()
-    if globally_scoped(user):
+    if unit_ids is None and scope is None:
         return queryset
-    return queryset.filter(contracts__unit_id__in=permitted_unit_ids(user)).distinct()
+    contracts = Contract.objects.all()
+    if unit_ids is not None:
+        contracts = contracts.filter(unit_id__in=unit_ids)
+    if scope is not None:
+        contracts = contracts.filter(scope.query())
+    return queryset.filter(pk__in=contracts.values("supplier_id"))
+
+
+def scoped_suppliers(user):
+    unit_ids = None if globally_scoped(user) else permitted_unit_ids(user)
+    return suppliers_for_units(unit_ids, active_unit_scope(user))
 
 
 def contract_renewal_state(contract, settings=None, today=None) -> str:

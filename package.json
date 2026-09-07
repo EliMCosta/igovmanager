@@ -2,7 +2,7 @@
   "name": "govtic-assets",
   "private": true,
   "scripts": {
-    "build": "mkdir -p static/vendor/fonts && cp node_modules/bootstrap/dist/css/bootstrap.min.css static/vendor/ && cp node_modules/bootstrap/dist/js/bootstrap.bundle.min.js static/vendor/ && cp node_modules/htmx.org/dist/htmx.min.js static/vendor/ && cp node_modules/cytoscape/dist/cytoscape.min.js static/vendor/ && cp node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2 static/vendor/fonts/ && cp node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-italic.woff2 static/vendor/fonts/ && cp node_modules/@fontsource-variable/public-sans/LICENSE static/vendor/fonts/public-sans-OFL.txt",
+    "build": "mkdir -p static/vendor/fonts && cp node_modules/bootstrap/dist/css/bootstrap.min.css node_modules/bootstrap/dist/css/bootstrap.min.css.map static/vendor/ && cp node_modules/bootstrap/dist/js/bootstrap.bundle.min.js node_modules/bootstrap/dist/js/bootstrap.bundle.min.js.map static/vendor/ && cp node_modules/htmx.org/dist/htmx.min.js static/vendor/ && cp node_modules/cytoscape/dist/cytoscape.min.js static/vendor/ && cp node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2 static/vendor/fonts/ && cp node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-italic.woff2 static/vendor/fonts/ && cp node_modules/@fontsource-variable/public-sans/LICENSE static/vendor/fonts/public-sans-OFL.txt",
     "test:acceptance": "playwright test --config acceptance/playwright.config.js --project=chromium",
     "test:acceptance:all": "playwright test --config acceptance/playwright.config.js"
   },

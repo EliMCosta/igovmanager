@@ -6,7 +6,8 @@ from datetime import date
 from django.db.models import Count, DateField, Exists, OuterRef, Prefetch, Q, Subquery
 from django.utils import timezone
 
-from core.permissions import active_unit_scope_id
+from core.permissions import apply_active_unit_scope
+from core.unit_scope import unit_scope_query
 from governance.models import (
     ICTPlanRevisionState,
     ICTStrategicObjective,
@@ -102,9 +103,7 @@ def objective_catalog(
     today: date | None = None,
 ) -> list[ICTStrategicObjective]:
     queryset = ICTStrategicObjective.objects.select_related("unit", "last_monitoring_period")
-    selected_unit_id = active_unit_scope_id(user)
-    if selected_unit_id:
-        queryset = queryset.filter(unit_id=selected_unit_id)
+    queryset = apply_active_unit_scope(queryset, user)
     if identities is not None:
         ids = [item.pk for item in identities]
         queryset = queryset.filter(pk__in=ids)
@@ -153,7 +152,7 @@ def objective_dashboard_summary(
     today = today or timezone.localdate()
     identities = ICTStrategicObjective.objects.all()
     if selected_unit is not None:
-        identities = identities.filter(unit=selected_unit)
+        identities = identities.filter(unit_scope_query(selected_unit))
     if not identities.exists():
         return {"counts": {}, "open": 0, "attention": 0, "items": []}
 

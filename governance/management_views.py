@@ -58,7 +58,7 @@ from core.models import (
 )
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
-    active_unit_scope_id,
+    apply_active_unit_scope,
     capabilities_for_user,
     globally_scoped,
     has_role,
@@ -1880,15 +1880,13 @@ def _scoped_governance_records(queryset, user, *, roles=None):
     else:
         unit_ids = permitted_unit_ids(user, selected_roles)
         authorized = queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids))
-    selected_unit_id = active_unit_scope_id(user)
-    if selected_unit_id:
-        authorized = authorized.filter(unit_id=selected_unit_id)
-    return authorized
+    return apply_active_unit_scope(authorized, user)
 
 
 def _scoped_guiding_document_records(queryset, user):
     scoped = _scoped_governance_records(queryset, user)
-    return queryset.filter(Q(pk__in=scoped.values("pk")) | Q(owner=user)).distinct()
+    authorized = queryset.filter(Q(pk__in=scoped.values("pk")) | Q(owner=user)).distinct()
+    return apply_active_unit_scope(authorized, user)
 
 
 def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:

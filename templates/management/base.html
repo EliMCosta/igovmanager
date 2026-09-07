@@ -9,7 +9,7 @@
   <title>{% block title %}Gestão{% endblock %} · GovTIC</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/govtic.css' %}?v=20260828.1">
+  <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
 </head>
 <body class="management-body">
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
@@ -188,7 +188,7 @@
       </div>
     </aside>
 
-    <button class="sidebar-overlay" type="button" data-sidebar-dismiss aria-label="Fechar menu"></button>
+    <button class="sidebar-overlay" type="button" tabindex="-1" data-sidebar-dismiss aria-label="Fechar menu"></button>
 
     <div class="management-main">
       <header class="topbar">
@@ -204,10 +204,10 @@
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
           <label for="management-unit-scope">Unidade analisada</label>
-          <select class="form-select form-select-sm" id="management-unit-scope" name="unit" data-auto-submit>
+          <select class="form-select form-select-sm" id="management-unit-scope" name="unit" data-auto-submit title="Inclui unidades subordinadas, respeitando suas permissões">
             <option value="">Todo o meu escopo</option>
             {% for unit in management_unit_scope.units %}
-              <option value="{{ unit.pk }}"{% if unit == management_unit_scope.selected %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>
+              <option value="{{ unit.pk }}"{% if unit == management_unit_scope.selected %} selected{% endif %}>{{ unit.code }} — {{ unit.name }} (inclui subordinadas)</option>
             {% endfor %}
           </select>
         </form>
@@ -244,7 +244,7 @@
 
   <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
-  <script src="{% static 'js/app.js' %}?v=20260828.1"></script>
+  <script src="{% static 'js/app.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

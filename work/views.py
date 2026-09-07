@@ -17,7 +17,8 @@ from django.views.decorators.http import require_POST
 
 from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit
-from core.permissions import has_capability
+from core.permissions import apply_active_unit_scope, has_capability
+from core.unit_scope import active_unit_scope
 
 from .forms import (
     AttachmentForm,
@@ -108,6 +109,9 @@ def _task_for_user(user, pk) -> Task:
     )
     if not can_view_task(user, task):
         raise PermissionDenied
+    scope = active_unit_scope(user)
+    if scope is not None and not scope.contains(task.unit_id):
+        raise Http404("Tarefa fora da unidade analisada.")
     return task
 
 
@@ -116,9 +120,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
     queryset = project_queryset_for_user(request.user).select_related(
         "institutional_objective"
     ).prefetch_related("tasks", "memberships")
-    management_unit = getattr(request, "management_unit_scope", None)
-    if management_unit is not None:
-        queryset = queryset.filter(unit=management_unit)
+    queryset = apply_active_unit_scope(queryset, request.user)
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
     health = request.GET.get("health", "").strip()
@@ -194,9 +196,15 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     if not can_view_project_summary(request.user, project):
         raise PermissionDenied
+    scope = active_unit_scope(request.user)
+    if scope is not None and not scope.contains(project.unit_id):
+        raise Http404("Projeto fora da unidade analisada.")
     detailed = can_view_project_detail(request.user, project)
     visible_tasks = (
-        [task for task in project.tasks.all() if can_view_task(request.user, task)]
+        [
+            task for task in project.tasks.all()
+            if can_view_task(request.user, task) and (scope is None or scope.contains(task.unit_id))
+        ]
         if detailed
         else []
     )
@@ -329,9 +337,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
     else:
         tasks = tasks.filter(origin=TaskOrigin.OPERATION)
 
-    management_unit = getattr(request, "management_unit_scope", None)
-    if management_unit is not None:
-        tasks = tasks.filter(unit=management_unit)
+    tasks = apply_active_unit_scope(tasks, request.user)
 
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
@@ -377,7 +383,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
     elif due != "":
         due = ""
 
-    accessible = task_queryset_for_user(request.user)
+    accessible = apply_active_unit_scope(task_queryset_for_user(request.user), request.user)
     open_tasks = accessible.exclude(status__in=TERMINAL_TASK_STATUSES)
     context = {
         "page": _page(request, tasks.distinct()),
@@ -391,7 +397,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "selected_due": due,
         "statuses": TaskStatus.choices,
         "priorities": WorkPriority.choices,
-        "projects": project_queryset_for_user(request.user, detail=True),
+        "projects": apply_active_unit_scope(project_queryset_for_user(request.user, detail=True), request.user),
         "domains": accessible.exclude(domain="").values_list("domain", flat=True).distinct(),
         "kinds": TaskKind.choices,
         "can_manage_pools": has_capability(request.user, CapabilityCode.TASKS_MANAGE),

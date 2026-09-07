@@ -31,13 +31,8 @@
 
         <form method="post" novalidate>
           {% csrf_token %}
-          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-          <div class="mb-3">
-            <label class="form-label" for="{{ form.totp.id_for_label }}">{{ form.totp.label }}</label>
-            {{ form.totp }}
-            {% if form.totp.help_text %}<div class="form-text">{{ form.totp.help_text }}</div>{% endif %}
-            {% if form.totp.errors %}<div class="invalid-feedback d-block">{{ form.totp.errors|striptags }}</div>{% endif %}
-          </div>
+          {% include "management/_form_errors.html" %}
+          {% include "management/_form_field.html" with field=form.totp field_class="mb-3" %}
           <button class="btn btn-primary btn-lg w-100 mt-2" type="submit">Confirmar e continuar</button>
         </form>
 

@@ -58,7 +58,7 @@ Para desenvolvimento local, ajuste em `.env`:
 
 ```dotenv
 POSTGRES_PASSWORD=uma-senha-local-forte
-HTTP_PORT=8080
+HTTP_PORT=8084
 ```
 
 Inicie somente o banco:
@@ -198,7 +198,7 @@ LOAD_SYNTHETIC_DATA=false podman compose -f compose.acceptance.yml up -d --build
 
 Endereços padrão:
 
-- GovTIC: <http://127.0.0.1:8080/>;
+- GovTIC: <http://127.0.0.1:8084/>;
 - GLPI: <http://127.0.0.1:8081/>;
 - Mailpit: <http://127.0.0.1:8025/>;
 - LDAP: `ldap://127.0.0.1:10389`.

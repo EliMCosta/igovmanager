@@ -3,7 +3,7 @@ set -eu
 
 python manage.py migrate --noinput
 python manage.py reconcile_work
-python manage.py collectstatic --noinput
+python manage.py collectreleaseassets
 exec gunicorn config.wsgi:application \
   --bind 0.0.0.0:8000 \
   --workers "${GUNICORN_WORKERS:-4}" \

@@ -13,7 +13,8 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from core.models import CapabilityCode, NotificationSeverity, Role
-from core.permissions import active_unit_scope_id, globally_scoped, has_role, permitted_unit_ids
+from core.permissions import globally_scoped, has_role, permitted_unit_ids
+from core.unit_scope import active_unit_scope
 from governance.models import (
     Contract,
     GuidingDocument,
@@ -149,31 +150,42 @@ def publication_unit_id(publication: Publication) -> str:
 
 
 def scoped_publications(user):
+    unit_ids = None if globally_scoped(user) else permitted_unit_ids(user)
+    return publications_for_units(user, unit_ids, active_unit_scope(user))
+
+
+def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
     queryset = Publication.objects.all()
-    selected_unit_id = active_unit_scope_id(user)
-    if globally_scoped(user) and not selected_unit_id:
+    if unit_ids is None and scope is None:
         return queryset
-    unit_ids = {selected_unit_id} if selected_unit_id else permitted_unit_ids(user)
-    service_ids = Service.objects.filter(unit_id__in=unit_ids).values("id")
-    process_ids = ITProcess.objects.filter(unit_id__in=unit_ids).values("id")
-    contract_ids = Contract.objects.filter(unit_id__in=unit_ids).values("id")
-    guiding_document_scope = Q(unit_id__in=unit_ids)
-    if not selected_unit_id:
-        guiding_document_scope |= Q(unit__isnull=True)
-    guiding_document_ids = GuidingDocument.objects.filter(guiding_document_scope).values("id")
-    indicator_ids = PerformanceIndicator.objects.filter(unit_id__in=unit_ids).values("id")
-    plan_ids = ICTPlan.objects.filter(cycle__in=scoped_planning_cycles(user)).values("id")
-    return queryset.filter(
-        Q(resource_type=PublicationResource.SERVICE, resource_id__in=service_ids)
-        | Q(resource_type=PublicationResource.PROCESS, resource_id__in=process_ids)
-        | Q(resource_type=PublicationResource.CONTRACT, resource_id__in=contract_ids)
-        | Q(
-            resource_type=PublicationResource.GUIDING_DOCUMENT,
-            resource_id__in=guiding_document_ids,
+    resources = Q(pk__in=[])
+    for resource_type, model in _PUBLICATION_UNIT_MODELS.items():
+        source = model.objects.all()
+        if unit_ids is not None:
+            authorized = Q(unit_id__in=unit_ids)
+            if resource_type == PublicationResource.GUIDING_DOCUMENT:
+                authorized |= Q(unit__isnull=True)
+            source = source.filter(authorized)
+        if scope is not None:
+            source = source.filter(scope.query())
+        resources |= Q(resource_type=resource_type, resource_id__in=source.values("pk"))
+    if planning_cycles is None:
+        planning_cycles = scoped_planning_cycles(user)
+    plans = ICTPlan.objects.filter(cycle__in=planning_cycles)
+    if scope is not None:
+        plans = plans.filter(
+            Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units__in=scope.unit_ids)
         )
-        | Q(resource_type=PublicationResource.INDICATOR, resource_id__in=indicator_ids)
-        | Q(resource_type=PublicationResource.PLAN, resource_id__in=plan_ids)
-    )
+    resources |= Q(resource_type=PublicationResource.PLAN, resource_id__in=plans.values("pk"))
+    # Supplier publications and institutional pages require global access, as before.
+    if unit_ids is None:
+        from governance.services.contracts import suppliers_for_units
+
+        suppliers = suppliers_for_units(unit_ids, scope)
+        resources |= Q(resource_type=PublicationResource.SUPPLIER, resource_id__in=suppliers.values("pk"))
+        if scope.includes_institutional:
+            resources |= Q(resource_type=PublicationResource.PAGE)
+    return queryset.filter(resources)
 
 
 def resource_payload(

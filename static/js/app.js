@@ -8,6 +8,10 @@
     const dismissButtons = document.querySelectorAll("[data-sidebar-dismiss]");
     const mobileViewport = window.matchMedia("(max-width: 991.98px)");
     const currentLink = sidebar.querySelector('nav a[aria-current="page"]');
+    let sidebarHadFocus = false;
+    document.addEventListener("focusin", (event) => {
+      sidebarHadFocus = sidebar.contains(event.target);
+    });
 
     const revealCurrentLink = () => {
       if (!currentLink) return;
@@ -20,39 +24,65 @@
       }
     };
 
-    const setSidebar = (open) => {
+    const background = document.querySelector(".management-main");
+    const skipLink = document.querySelector(".skip-link");
+    const setSidebar = (open, restoreFocus = false) => {
+      const mobile = mobileViewport.matches;
+      open = open && mobile;
       sidebar.classList.toggle("is-open", open);
       toggle.setAttribute("aria-expanded", String(open));
-      document.body.classList.toggle("sidebar-open", open && mobileViewport.matches);
+      document.body.classList.toggle("sidebar-open", open);
+      sidebar.inert = mobile && !open;
+      if (background) background.inert = open;
+      if (skipLink) skipLink.inert = open;
       if (open) {
+        sidebar.setAttribute("role", "dialog");
+        sidebar.setAttribute("aria-modal", "true");
         sidebar.focus({ preventScroll: true });
         revealCurrentLink();
+      } else {
+        sidebar.removeAttribute("role");
+        sidebar.removeAttribute("aria-modal");
+        if (restoreFocus) {
+          (mobile ? toggle : currentLink || sidebar).focus({ preventScroll: true });
+        }
       }
     };
 
-    requestAnimationFrame(revealCurrentLink);
-
+    setSidebar(false);
+    if (!mobileViewport.matches) requestAnimationFrame(revealCurrentLink);
     toggle.addEventListener("click", () => setSidebar(!sidebar.classList.contains("is-open")));
-    dismissButtons.forEach((button) => button.addEventListener("click", () => {
-      setSidebar(false);
-      toggle.focus();
-    }));
-
+    dismissButtons.forEach((button) => button.addEventListener("click", () => setSidebar(false, true)));
     sidebar.querySelectorAll("nav a").forEach((link) => {
       link.addEventListener("click", () => {
-        if (mobileViewport.matches) setSidebar(false);
+        if (mobileViewport.matches) setSidebar(false, true);
       });
     });
-
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && sidebar.classList.contains("is-open")) {
-        setSidebar(false);
-        toggle.focus();
+      if (!sidebar.classList.contains("is-open")) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSidebar(false, true);
+      } else if (event.key === "Tab") {
+        const focusable = Array.from(sidebar.querySelectorAll(
+          'a[href], button:not(:disabled), summary, [tabindex="0"]',
+        )).filter((element) => element.getClientRects().length && getComputedStyle(element).visibility !== "hidden");
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === sidebar)) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
       }
     });
-
-    mobileViewport.addEventListener("change", (event) => {
-      if (!event.matches) setSidebar(false);
+    mobileViewport.addEventListener("change", () => {
+      // Hiding the desktop sidebar can blur it before matchMedia fires.
+      const hadSidebarFocus = sidebarHadFocus || sidebar.contains(document.activeElement);
+      setSidebar(false, hadSidebarFocus);
+      if (!mobileViewport.matches) revealCurrentLink();
     });
   }
 
@@ -83,7 +113,8 @@
   );
   trackedForms.forEach((form) => {
     const indicator = form.querySelector("[data-unsaved-indicator]");
-    const markDirty = () => {
+    const markDirty = (event) => {
+      if (event.target.matches("[data-control-query]")) return;
       form.dataset.dirty = "true";
       if (indicator) indicator.hidden = false;
     };
@@ -103,6 +134,24 @@
 
   const errorSummary = document.querySelector("[data-error-summary]");
   if (errorSummary) errorSummary.focus();
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('[data-error-summary] a[href^="#"]');
+    if (!link) return;
+    const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    if (!target) return;
+    event.preventDefault();
+    for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+      if (parent.matches("details")) parent.open = true;
+    }
+    const control = target.matches("input, select, textarea, button")
+      ? target : target.querySelector('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)');
+    if (control) control.focus();
+    else {
+      target.tabIndex = -1;
+      target.focus();
+    }
+    target.scrollIntoView({ block: "center" });
+  });
 
   const resetControlOption = (picker, id) => {
     const option = Array.from(picker?.querySelectorAll("[data-control-option]") || [])
@@ -127,6 +176,8 @@
           '<p class="control-picker-empty" data-control-empty>Nenhum controle selecionado.</p>',
         );
       }
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+      (picker.querySelector("[data-control-remove]") || picker.querySelector("[data-control-query]")).focus();
       return;
     }
 
@@ -141,14 +192,13 @@
       });
     }
     picker.querySelector("[data-control-empty]")?.remove();
-    const label = document.createElement("label");
+    const label = document.createElement("div");
     label.className = "control-chip";
     label.dataset.controlChip = option.dataset.controlId;
     const checkbox = document.createElement("input");
-    checkbox.type = picker.dataset.multiple === "false" ? "radio" : "checkbox";
+    checkbox.type = "hidden";
     checkbox.name = picker.dataset.fieldName;
     checkbox.value = option.dataset.controlId;
-    checkbox.checked = true;
     const copy = document.createElement("span");
     const strong = document.createElement("strong");
     strong.textContent = option.dataset.controlCode;
@@ -166,18 +216,93 @@
     option.disabled = true;
     option.classList.add("is-selected");
     option.querySelector(".control-option-action").textContent = "Selecionado";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    button.focus();
   });
 
+  const searches = new WeakMap();
+  const searchPicker = (event) => event.detail.target?.closest("[data-control-picker]");
+  const searchStatus = (picker, message, busy, failed = false) => {
+    const results = picker.querySelector("[data-control-results]");
+    results.setAttribute("aria-busy", String(busy));
+    results.inert = busy || failed;
+    picker.querySelector("[data-control-status]").textContent = message;
+    picker.querySelector("[data-control-retry]").hidden = !failed;
+  };
+  const invalidateSearch = (picker) => {
+    const previous = searches.get(picker);
+    searches.delete(picker);
+    previous?.xhr.abort();
+  };
+  document.addEventListener("input", (event) => {
+    if (!event.target.matches("[data-control-query]")) return;
+    const picker = event.target.closest("[data-control-picker]");
+    invalidateSearch(picker);
+    searchStatus(picker, "Buscando controles…", true);
+  });
+  // Capture before HTMX serializes the changed catalog and starts its request.
   document.addEventListener("change", (event) => {
     if (!event.target.matches("[data-control-catalog]")) return;
     const picker = event.target.form?.querySelector("[data-control-picker]");
-    const selected = picker?.querySelector("[data-control-selected]");
-    if (!selected) return;
-    selected.replaceChildren();
-    selected.insertAdjacentHTML(
-      "beforeend",
-      '<p class="control-picker-empty" data-control-empty>Nenhum controle selecionado.</p>',
-    );
+    if (!picker) return;
+    invalidateSearch(picker);
+    picker.querySelector("[data-control-selected]").innerHTML =
+      '<p class="control-picker-empty" data-control-empty>Nenhum controle selecionado.</p>';
+    picker.querySelector("[data-control-query]").value = "";
+    picker.querySelector("[data-control-results]").replaceChildren();
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  }, true);
+  document.addEventListener("htmx:beforeRequest", (event) => {
+    const picker = searchPicker(event);
+    if (!picker) return;
+    searches.set(picker, { xhr: event.detail.xhr, path: event.detail.requestConfig.path });
+    searchStatus(picker, "Buscando controles…", true);
+  });
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    const picker = searchPicker(event);
+    if (!picker) return;
+    if (searches.get(picker)?.xhr !== event.detail.xhr) {
+      event.detail.shouldSwap = false;
+      return;
+    }
+    if (event.detail.xhr.responseURL && new URL(event.detail.xhr.responseURL).pathname === "/conta/entrar/") {
+      event.detail.shouldSwap = false;
+      event.detail.isError = true;
+    }
+  });
+  document.addEventListener("htmx:afterRequest", (event) => {
+    const picker = searchPicker(event);
+    if (!picker || searches.get(picker)?.xhr !== event.detail.xhr) return;
+    const failed = !event.detail.successful;
+    searchStatus(picker, failed
+      ? "Não foi possível buscar os controles. Tente novamente."
+      : "Busca concluída.", false, failed);
+  });
+  document.addEventListener("htmx:afterSwap", (event) => {
+    const picker = searchPicker(event);
+    if (!picker) return;
+    const selected = new Set(Array.from(picker.querySelectorAll("[data-control-chip]"), (chip) => chip.dataset.controlChip));
+    picker.querySelectorAll("[data-control-option]").forEach((option) => {
+      option.disabled = selected.has(option.dataset.controlId);
+      option.classList.toggle("is-selected", option.disabled);
+      option.querySelector(".control-option-action").textContent = option.disabled ? "Selecionado" : "Adicionar";
+    });
+    // Pagination replaces the button that had focus.
+    if (!document.activeElement || document.activeElement === document.body) {
+      picker.querySelector("[data-control-query]").focus();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    const retry = event.target.closest("[data-control-retry]");
+    if (!retry) return;
+    const picker = retry.closest("[data-control-picker]");
+    const query = picker.querySelector("[data-control-query]");
+    const previous = searches.get(picker);
+    query.focus();
+    if (previous) {
+      htmx.ajax("GET", previous.path, { source: query, target: picker.querySelector("[data-control-results]") })
+        .catch(() => { /* afterRequest already displays the request failure. */ });
+    }
   });
 
   document.querySelectorAll("[data-glpi-form]").forEach((form) => {

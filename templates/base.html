@@ -10,12 +10,12 @@
   <title>{% block title %}Governança de TIC{% endblock %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/govtic.css' %}?v=20260904.3">
+  <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
 </head>
 <body class="{% block body_class %}public-body{% endblock %}">
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
   <header class="public-header">
-    <nav class="navbar navbar-expand-lg" data-bs-theme="dark" aria-label="Navegação principal">
+    <nav class="navbar navbar-expand-xl" data-bs-theme="dark" aria-label="Navegação principal">
       <div class="container">
         <a {% nav_attrs 'home' base_class='navbar-brand d-flex align-items-center gap-2' %} href="{% url 'public:home' %}">
           <span class="brand-mark" aria-hidden="true">G</span>
@@ -25,7 +25,7 @@
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="publicNav">
-          <ul class="navbar-nav ms-auto align-items-lg-center">
+          <ul class="navbar-nav ms-auto align-items-xl-center">
             <li class="nav-item"><a {% nav_attrs 'services' 'service-detail' base_class='nav-link' %} href="{% url 'public:services' %}">Serviços</a></li>
             <li class="nav-item"><a {% nav_attrs 'processes' 'process-detail' base_class='nav-link' %} href="{% url 'public:processes' %}">Processos</a></li>
             <li class="nav-item"><a {% nav_attrs 'suppliers' 'supplier-detail' base_class='nav-link' %} href="{% url 'public:suppliers' %}">Fornecedores</a></li>
@@ -33,7 +33,7 @@
             <li class="nav-item"><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='nav-link' %} href="{% url 'public:guiding-documents' %}">Documentos direcionadores</a></li>
             <li class="nav-item"><a {% nav_attrs 'indicators' 'indicator-detail' base_class='nav-link' %} href="{% url 'public:indicators' %}">Indicadores</a></li>
             <li class="nav-item"><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='nav-link' %} href="{% url 'public:planning' %}">Planejamento</a></li>
-            <li class="nav-item ms-lg-2"><a class="btn btn-outline-light" href="{% url 'management:dashboard' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> Área de gestão</a></li>
+            <li class="nav-item ms-xl-2"><a class="btn btn-outline-light" href="{% url 'management:dashboard' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> Área de gestão</a></li>
           </ul>
         </div>
       </div>
@@ -60,6 +60,7 @@
   </footer>
   <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
+  <script src="{% static 'js/app.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

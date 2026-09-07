@@ -44,8 +44,16 @@ from compliance.models import (
     FindingStatus,
 )
 from compliance.services.dashboard import compliance_posture
-from core.models import BackgroundJob, CapabilityCode, OrganizationUnit, Role, RoleAssignment
+from core.models import (
+    AUDITOR_INCOMPATIBLE_CAPABILITIES,
+    BackgroundJob,
+    CapabilityCode,
+    OrganizationUnit,
+    Role,
+    RoleAssignment,
+)
 from core.permissions import GOVERNANCE_READ_CAPABILITIES
+from core.unit_scope import resolve_unit_scope, unit_scope_query
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
@@ -82,22 +90,22 @@ from governance.models import (
     PlanningMonitoringState,
     PlanningNeed,
     PlanningNeedState,
-    Publication,
-    PublicationResource,
     PublicationState,
     RenewalState,
     RiskPolicy,
     RiskStatus,
     Service,
-    Supplier,
     SupplierEvaluation,
     SupplierStatus,
     TopologyEdge,
     TopologyNode,
     TopologyReachability,
 )
+from governance.services.contracts import suppliers_for_units
 from governance.services.objectives import objective_catalog, objective_dashboard_summary
-from governance.services.planning import visible_indicator_measurements_for_units
+from governance.services.planning import planning_cycles_for_units, visible_indicator_measurements_for_units
+from governance.services.publication import publications_for_units
+from governance.services.topology import topology_nodes_for_units
 
 ATTENTION_HORIZON_DAYS = 30
 SCOPE_PRIORITY_LIMIT = 12
@@ -238,8 +246,16 @@ class _DashboardAccess:
             for value, assigned_unit_id in self.capability_assignments
         )
 
+    def has_capability_in_scope(self, capability: str, selected_unit) -> bool:
+        if selected_unit is None:
+            return self.has_capability(capability)
+        allowed = self.capability_unit_ids(capability)
+        return allowed is None or bool(allowed & resolve_unit_scope(selected_unit).unit_ids)
+
     def capability_unit_ids(self, capability: str, *extra: str) -> set[str] | None:
         selected = {capability, *extra}
+        if not self.is_superuser and self.has_role(Role.AUDITOR):
+            selected.difference_update(AUDITOR_INCOMPATIBLE_CAPABILITIES)
         if self.is_superuser or any(
             value in selected and unit_id is None
             for value, unit_id in self.capability_assignments
@@ -259,12 +275,18 @@ def _allowed_units(unit_ids: set[str] | None):
     return queryset.filter(pk__in=unit_ids)
 
 
-def _resolve_unit(raw_unit: str, unit_ids: set[str] | None):
+def _resolve_unit(raw_unit: str, unit_ids: set[str] | None, user):
     units = _allowed_units(unit_ids)
     selected = None
     if raw_unit:
         try:
-            selected = units.filter(pk=raw_unit).first()
+            bound = getattr(user, "_management_unit_scope", None)
+            if bound is not None and str(bound.pk) == raw_unit and (
+                unit_ids is None or raw_unit in unit_ids
+            ):
+                selected = bound
+            else:
+                selected = units.filter(pk=raw_unit).first()
         except (ValidationError, ValueError):
             selected = None
         if selected is None:
@@ -276,7 +298,7 @@ def _scoped(queryset, selected_unit, unit_ids: set[str] | None, field: str = "un
     if unit_ids is not None:
         queryset = queryset.filter(**{f"{field}__in": unit_ids})
     if selected_unit is not None:
-        queryset = queryset.filter(**{field: selected_unit.pk})
+        queryset = queryset.filter(unit_scope_query(selected_unit, field))
     return queryset
 
 
@@ -289,7 +311,7 @@ def _dashboard_objectives(user, selected_unit=None) -> list[ICTStrategicObjectiv
         if item.definition_state in {"CURRENT", "ENDED"}
     ]
     if selected_unit is not None:
-        objectives = [item for item in objectives if item.unit_id == selected_unit.pk]
+        objectives = [item for item in objectives if resolve_unit_scope(selected_unit).contains(item.unit_id)]
     return objectives
 
 
@@ -299,7 +321,7 @@ def _scoped_guiding_documents(user, selected_unit, access: _DashboardAccess):
     if unit_ids is not None:
         queryset = queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids) | Q(owner=user)).distinct()
     if selected_unit is not None:
-        queryset = queryset.filter(unit=selected_unit)
+        queryset = queryset.filter(unit_scope_query(selected_unit, "unit"))
     return queryset
 
 
@@ -1221,16 +1243,16 @@ def _workflow_task_candidates(
         )
         if selected_unit is not None:
             foundations = foundations.filter(
-                Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units=selected_unit)
+                Q(cycle__scope="INSTITUTIONAL") | Q(**{"cycle__covered_units__in": resolve_unit_scope(selected_unit).unit_ids})
             )
             plan_revisions = plan_revisions.filter(
-                Q(plan__cycle__scope="INSTITUTIONAL") | Q(plan__cycle__covered_units=selected_unit)
+                Q(plan__cycle__scope="INSTITUTIONAL") | Q(**{"plan__cycle__covered_units__in": resolve_unit_scope(selected_unit).unit_ids})
             )
             periods = periods.filter(
                 Q(plan_revision__plan__cycle__scope="INSTITUTIONAL")
-                | Q(plan_revision__plan__cycle__covered_units=selected_unit)
+                | Q(**{"plan_revision__plan__cycle__covered_units__in": resolve_unit_scope(selected_unit).unit_ids})
             )
-            needs = needs.filter(unit=selected_unit)
+            needs = needs.filter(unit_scope_query(selected_unit, "unit"))
         foundations = foundations.exclude(state=PlanningFoundationState.READY)
         for item in foundations:
             if item.state in {
@@ -1318,10 +1340,12 @@ def _workflow_task_candidates(
             )
 
     if enabled("publicacoes"):
-        from governance.services.publication import publication_unit_ids, scoped_publications
+        from governance.services.publication import publication_unit_ids
 
         publications = list(
-            scoped_publications(user)
+            publications_for_units(
+                user, unit_ids, resolve_unit_scope(selected_unit) if selected_unit is not None else None
+            )
             .filter(
                 Q(reviewer=user, state=PublicationState.REVIEW)
                 | Q(
@@ -1341,8 +1365,6 @@ def _workflow_task_candidates(
         }
         for item in publications:
             item_unit_id = publication_units.get(item.pk, "")
-            if selected_unit is not None and item_unit_id != str(selected_unit.pk):
-                continue
             if item.state == PublicationState.REVIEW and item.reviewer_id == user.pk:
                 group, state, urgency = "review", "Revisar e publicar", 1
             elif item.state == PublicationState.REVIEW:
@@ -1380,7 +1402,7 @@ def collect_open_responsibilities(
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
     access = _DashboardAccess(user)
     unit_ids = access.unit_ids()
-    units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids)
+    units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids, user)
     selected_domain = raw_domain.strip()
     if selected_domain and selected_domain not in PERSONAL_TASK_DOMAIN_LABELS:
         raise Http404("Domínio de pendências inválido.")
@@ -1567,12 +1589,9 @@ def collect_open_responsibilities(
                 Q(campaign__program__unit_id__in=compliance_unit_ids) | Q(executor=user)
             ).distinct()
         if selected_unit is not None:
-            scoped_assessments = scoped_assessments.filter(campaign__program__unit=selected_unit)
+            scoped_assessments = scoped_assessments.filter(unit_scope_query(selected_unit, "campaign__program__unit"))
         compliance_access = not (not access.is_superuser and access.has_role(Role.AUDITOR)) and (
-            access.has_capability(
-                CapabilityCode.COMPLIANCE_VIEW,
-                unit_id=str(selected_unit.pk) if selected_unit is not None else None,
-            )
+            access.has_capability_in_scope(CapabilityCode.COMPLIANCE_VIEW, selected_unit)
             or scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
             or ExternalAuditDiligence.objects.filter(owner=user).exists()
             or ComplianceFinding.objects.filter(owner=user).exists()
@@ -1583,10 +1602,10 @@ def collect_open_responsibilities(
             if compliance_unit_ids is not None:
                 programs = programs.filter(unit_id__in=compliance_unit_ids)
             if selected_unit is not None:
-                programs = programs.filter(unit=selected_unit)
+                programs = programs.filter(unit_scope_query(selected_unit, "unit"))
             personal_findings = ComplianceFinding.objects.filter(owner=user)
             if selected_unit is not None:
-                personal_findings = personal_findings.filter(program__unit=selected_unit)
+                personal_findings = personal_findings.filter(unit_scope_query(selected_unit, "program__unit"))
             records["findings"] = list(
                 _dashboard_findings(personal_findings)
                 .filter(
@@ -1615,13 +1634,13 @@ def collect_open_responsibilities(
                 ],
             )
             if selected_unit is not None:
-                personal_diligences = personal_diligences.filter(engagement__program__unit=selected_unit)
+                personal_diligences = personal_diligences.filter(unit_scope_query(selected_unit, "engagement__program__unit"))
             records["diligences"] = list(personal_diligences.select_related("engagement__program__unit"))
             personal_actions = FindingAction.objects.filter(owner=user).exclude(
                 status=FindingActionStatus.COMPLETED
             )
             if selected_unit is not None:
-                personal_actions = personal_actions.filter(finding__program__unit=selected_unit)
+                personal_actions = personal_actions.filter(unit_scope_query(selected_unit, "finding__program__unit"))
             records["actions"] = list(personal_actions.select_related("finding__program__unit"))
             records["assessments"] = list(
                 scoped_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
@@ -1717,7 +1736,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds()
     access = _DashboardAccess(user)
     unit_ids = access.unit_ids()
-    units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids)
+    units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids, user)
 
     objective_summary = objective_dashboard_summary(
         user,
@@ -1935,18 +1954,14 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         ordering=(F("due_date").asc(nulls_last=True), "title"),
     )
 
-    supplier_queryset = Supplier.objects.all()
-    if unit_ids is not None:
-        supplier_queryset = supplier_queryset.filter(contracts__unit_id__in=unit_ids).distinct()
-    if selected_unit is not None:
-        supplier_queryset = supplier_queryset.filter(contracts__unit=selected_unit).distinct()
+    selected_scope = resolve_unit_scope(selected_unit) if selected_unit is not None else None
+    supplier_queryset = suppliers_for_units(unit_ids, selected_scope)
     supplier_metrics = supplier_queryset.aggregate(
         total=Count("pk", distinct=True),
         blocked=Count("pk", filter=Q(status=SupplierStatus.BLOCKED), distinct=True),
     )
     supplier_count = supplier_metrics["total"]
     blocked_supplier_count = supplier_metrics["blocked"]
-    supplier_ids = supplier_queryset.order_by().values("pk")
 
     guiding_document_queryset = _scoped_guiding_documents(user, selected_unit, access)
     guiding_document_attention_filter = Q(
@@ -2116,12 +2131,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             Q(campaign__program__unit_id__in=compliance_unit_ids) | Q(executor=user)
         ).distinct()
     if selected_unit is not None:
-        all_scoped_assessments = all_scoped_assessments.filter(campaign__program__unit=selected_unit)
+        all_scoped_assessments = all_scoped_assessments.filter(unit_scope_query(selected_unit, "campaign__program__unit"))
     compliance_access = not (not access.is_superuser and access.has_role(Role.AUDITOR)) and (
-        access.has_capability(
-            CapabilityCode.COMPLIANCE_VIEW,
-            unit_id=str(selected_unit.pk) if selected_unit is not None else None,
-        )
+        access.has_capability_in_scope(CapabilityCode.COMPLIANCE_VIEW, selected_unit)
         or all_scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
         or ExternalAuditDiligence.objects.filter(owner=user).exists()
         or ComplianceFinding.objects.filter(owner=user).exists()
@@ -2133,7 +2145,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     if compliance_unit_ids is not None:
         programs = programs.filter(unit_id__in=compliance_unit_ids)
     if selected_unit is not None:
-        programs = programs.filter(unit=selected_unit)
+        programs = programs.filter(unit_scope_query(selected_unit, "unit"))
     if compliance_access:
         posture = compliance_posture(programs)
         compliance_results = Counter()
@@ -2237,51 +2249,20 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             state=segment["key"],
         )
 
-    publication_queryset = Publication.objects.all()
-    if unit_ids is not None:
-        visible_service_ids = Service.objects.filter(unit_id__in=unit_ids).values("id")
-        visible_process_ids = ITProcess.objects.filter(unit_id__in=unit_ids).values("id")
-        visible_contract_ids = Contract.objects.filter(unit_id__in=unit_ids).values("id")
-        visible_indicator_ids = PerformanceIndicator.objects.filter(
-            unit_id__in=unit_ids
-        ).values("id")
-        visible_guiding_document_ids = GuidingDocument.objects.filter(
-            Q(unit__isnull=True) | Q(unit_id__in=unit_ids)
-        ).values("id")
-        publication_queryset = publication_queryset.filter(
-            Q(resource_type=PublicationResource.SERVICE, resource_id__in=visible_service_ids)
-            | Q(resource_type=PublicationResource.PROCESS, resource_id__in=visible_process_ids)
-            | Q(resource_type=PublicationResource.CONTRACT, resource_id__in=visible_contract_ids)
-            | Q(resource_type=PublicationResource.INDICATOR, resource_id__in=visible_indicator_ids)
-            | Q(resource_type=PublicationResource.GUIDING_DOCUMENT, resource_id__in=visible_guiding_document_ids)
-        )
-    if selected_unit is not None:
-        service_ids = service_queryset.order_by().values("pk")
-        process_ids = process_queryset.order_by().values("pk")
-        indicator_ids = PerformanceIndicator.objects.filter(unit=selected_unit).values("pk")
-        guiding_document_ids = guiding_document_queryset.order_by().values("pk")
-        publication_queryset = publication_queryset.filter(
-            Q(resource_type=PublicationResource.SERVICE, resource_id__in=service_ids)
-            | Q(resource_type=PublicationResource.PROCESS, resource_id__in=process_ids)
-            | Q(resource_type=PublicationResource.CONTRACT, resource_id__in=contract_ids)
-            | Q(resource_type=PublicationResource.SUPPLIER, resource_id__in=supplier_ids)
-            | Q(resource_type=PublicationResource.INDICATOR, resource_id__in=indicator_ids)
-            | Q(resource_type=PublicationResource.GUIDING_DOCUMENT, resource_id__in=guiding_document_ids)
-        )
+    publication_queryset = publications_for_units(
+        user,
+        unit_ids,
+        selected_scope,
+        planning_cycles=planning_cycles_for_units(
+            user, access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES), selected_scope
+        ),
+    )
     publication_counts = publication_queryset.aggregate(
         review=Count("pk", filter=Q(state=PublicationState.REVIEW)),
         draft=Count("pk", filter=Q(state=PublicationState.DRAFT)),
     )
 
-    topology_nodes = TopologyNode.objects.all()
-    if unit_ids is not None:
-        topology_nodes = topology_nodes.filter(
-            Q(unit_id__in=unit_ids) | Q(supplier__contracts__unit_id__in=unit_ids)
-        ).distinct()
-    if selected_unit is not None:
-        topology_nodes = topology_nodes.filter(
-            Q(unit=selected_unit) | Q(supplier_id__in=supplier_ids)
-        ).distinct()
+    topology_nodes = topology_nodes_for_units(TopologyNode.objects.all(), unit_ids, selected_scope)
     topology_node_ids = topology_nodes.values("pk")
     topology_node_count = topology_nodes.filter(active=True).count()
     topology_edge_count = TopologyEdge.objects.filter(
@@ -2793,8 +2774,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     ).prefetch_related("tasks")
     work_tasks = task_queryset_for_user(user)
     if selected_unit is not None:
-        work_projects = work_projects.filter(unit=selected_unit)
-        work_tasks = work_tasks.filter(unit=selected_unit)
+        work_projects = work_projects.filter(unit_scope_query(selected_unit, "unit"))
+        work_tasks = work_tasks.filter(unit_scope_query(selected_unit, "unit"))
     active_projects = list(work_projects.filter(status=WorkProjectStatus.ACTIVE))
     work_summary = {
         "active_projects": len(active_projects),
@@ -2818,7 +2799,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "units": units,
             "selected_unit": selected_unit,
             "selected_unit_id": str(selected_unit.pk) if selected_unit else "",
-            "scope_label": selected_unit.code if selected_unit else "Todo o meu escopo",
+            "scope_label": f"{selected_unit.code} e unidades subordinadas" if selected_unit else "Todo o meu escopo",
         },
         "kpis": kpis,
         "charts": {

@@ -1,16 +1,20 @@
 {% load govtic %}
-          <div class="{{ field|form_field_classes }}" data-field-name="{{ field.name }}">
-            {% if field.field.widget.use_fieldset %}
-              <fieldset class="form-choice-group">
-                <legend class="form-label{% if field.field.description %} field-label-help{% endif %}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</legend>
-                {{ field }}
-              </fieldset>
-            {% elif field.field.widget.input_type == 'checkbox' %}
-              {{ field }} <label class="form-check-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}</label>
-            {% else %}
-              <label class="form-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</label>
-              {% if field.name == 'controls' and form.control_picker %}{% include "management/_control_picker.html" with field=field %}{% else %}{{ field }}{% endif %}
-            {% endif %}
-            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-            {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
-          </div>
+{% if field.is_hidden %}{{ field }}{% else %}
+<div class="{{ field|form_field_classes }}{% if field_class %} {{ field_class }}{% endif %}" data-field-name="{{ field.name }}">
+  {% if form.control_picker and field.name == form.control_picker.field_name %}
+    {% include "management/_control_picker.html" %}
+  {% elif field.field.widget.use_fieldset %}
+    <fieldset class="form-choice-group" id="{{ field.auto_id }}_group"{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}>
+      <legend class="form-label{% if field.field.description %} field-label-help{% endif %}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</legend>
+      {{ field }}
+    </fieldset>
+  {% elif field.field.widget.input_type == 'checkbox' %}
+    {{ field }} <label class="form-check-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}</label>
+  {% else %}
+    <label class="form-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</label>
+    {{ field }}
+  {% endif %}
+  {% if field.help_text %}<div class="form-text" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
+  {% if field.errors %}<div class="invalid-feedback d-block" id="{{ field.auto_id }}_error">{% for error in field.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+</div>
+{% endif %}

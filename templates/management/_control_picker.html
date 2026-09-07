@@ -1,10 +1,13 @@
-<div class="control-picker" data-control-picker data-field-name="{{ field.html_name }}" data-multiple="{{ form.control_picker.multiple|default_if_none:True|yesno:'true,false' }}">
-  <div id="control-picker-selected" class="control-picker-selected" data-control-selected aria-live="polite">
+<fieldset class="control-picker" data-control-picker data-field-name="{{ field.html_name }}" data-multiple="{{ form.control_picker.multiple|default_if_none:True|yesno:'true,false' }}"{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}>
+  <legend class="form-label">{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</legend>
+  <div id="{{ field.auto_id }}_selected" class="control-picker-selected" data-control-selected aria-live="polite">
     {% for item in form.control_picker.selected_items %}
-      <label class="control-chip" data-control-chip="{{ item.id }}"><input type="{% if form.control_picker.multiple == False %}radio{% else %}checkbox{% endif %}" name="{{ field.html_name }}" value="{{ item.id }}" checked><span><strong>{{ item.code }}</strong> — {{ item.title }}<small>{{ item.domain }}</small></span><button type="button" aria-label="Remover {{ item.code }}" data-control-remove>×</button></label>
+      <div class="control-chip" data-control-chip="{{ item.id }}"><input type="hidden" name="{{ field.html_name }}" value="{{ item.id }}"><span><strong>{{ item.code }}</strong> — {{ item.title }}<small>{{ item.domain }}</small></span><button type="button" aria-label="Remover {{ item.code }}" data-control-remove>×</button></div>
     {% empty %}<p class="control-picker-empty" data-control-empty>Nenhum controle selecionado.</p>{% endfor %}
   </div>
-  <label class="form-label mt-3" for="control-picker-query">Buscar no catálogo</label>
-  <input class="form-control" id="control-picker-query" name="q" type="search" placeholder="Código, título ou domínio" autocomplete="off" hx-get="{{ form.control_picker.search_url }}" hx-trigger="input changed delay:300ms, search" hx-target="#control-picker-results" hx-include="{% if form.control_picker.release_field_id %}#{{ form.control_picker.release_field_id }}, {% endif %}#control-picker-selected input">
-  <div id="control-picker-results" class="control-picker-results mt-3" aria-live="polite"><p class="text-muted small">{{ form.control_picker.help }}</p></div>
-</div>
+  <label class="form-label mt-3" for="{{ field.auto_id }}">Buscar no catálogo</label>
+  <input class="form-control" id="{{ field.auto_id }}" name="q" type="search" placeholder="Código, título ou domínio" autocomplete="off" data-control-query{% if field.errors %} aria-invalid="true"{% endif %}{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %} hx-get="{{ form.control_picker.search_url }}" hx-trigger="input changed delay:300ms, search" hx-sync="closest form:replace" hx-target="#{{ field.auto_id }}_results" hx-include="{% if form.control_picker.release_field_id %}#{{ form.control_picker.release_field_id }}, {% endif %}#{{ field.auto_id }}_selected input">
+  <p class="small text-muted mt-2" role="status" data-control-status></p>
+  <button class="btn btn-sm btn-outline-primary" type="button" data-control-retry hidden>Tentar novamente</button>
+  <div id="{{ field.auto_id }}_results" class="control-picker-results mt-3" data-control-results aria-live="polite" aria-busy="false"><p class="text-muted small">{{ form.control_picker.help }}</p></div>
+</fieldset>

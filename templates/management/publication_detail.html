@@ -25,7 +25,7 @@
       <h2>Prévia pública</h2>
       {% include "management/_publication_preview.html" %}
       {% if workflow.can_edit %}
-        <form method="post" class="mt-4 form-track-unsaved">{% csrf_token %}{% for field in form %}<div class="mb-3"><label class="form-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="obrigatório">*</span>{% endif %}</label>{{ field }}{% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}</div>{% endfor %}<div class="form-actions-sticky"><button class="btn btn-outline-primary">Salvar título</button></div></form>
+        <form method="post" class="mt-4 form-track-unsaved">{% csrf_token %}{% for field in form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}<div class="form-actions-sticky"><button class="btn btn-outline-primary">Salvar título</button></div></form>
       {% endif %}
     </section>
   </div>

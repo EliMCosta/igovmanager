@@ -1,13 +1,71 @@
 from __future__ import annotations
 
+from collections import defaultdict
+from dataclasses import dataclass
 from uuid import UUID
 
-from django.db.models import QuerySet
+from django.core.exceptions import ValidationError
+from django.db.models import Q, QuerySet
 
 from .models import OrganizationUnit
 from .permissions import MANAGEMENT_UNIT_SCOPE_ATTR, globally_scoped, permitted_unit_ids
 
 MANAGEMENT_UNIT_SCOPE_SESSION_KEY = "management_unit_scope"
+
+
+@dataclass(frozen=True)
+class UnitScope:
+    unit_ids: frozenset[str]
+    includes_institutional: bool
+
+    def query(self, field: str = "unit_id") -> Q:
+        query = Q(**{f"{field}__in": self.unit_ids})
+        if self.includes_institutional:
+            query |= Q(**{f"{field}__isnull": True})
+        return query
+
+    def contains(self, unit_id) -> bool:
+        if not unit_id:
+            return self.includes_institutional
+        return str(unit_id) in self.unit_ids
+
+
+def resolve_unit_scope(unit: OrganizationUnit) -> UnitScope:
+    """Resolve the selected subtree once for this request's unit instance."""
+    cached = getattr(unit, "_resolved_management_scope", None)
+    if cached is not None:
+        return cached
+    children = defaultdict(list)
+    for unit_id, parent_id in OrganizationUnit.objects.values_list("pk", "parent_id"):
+        children[str(parent_id)].append(str(unit_id))
+    pending = [str(unit.pk)]
+    visited = set()
+    while pending:
+        unit_id = pending.pop()
+        if unit_id in visited:
+            raise ValidationError("A hierarquia de unidades não pode conter ciclos.")
+        visited.add(unit_id)
+        pending.extend(children[unit_id])
+    scope = UnitScope(frozenset(visited), includes_institutional=unit.parent_id is None)
+    unit._resolved_management_scope = scope
+    return scope
+
+
+def unit_scope_query(unit: OrganizationUnit | None, field: str = "unit_id") -> Q:
+    return resolve_unit_scope(unit).query(field) if unit is not None else Q()
+
+
+def active_unit_scope(user) -> UnitScope | None:
+    from .permissions import active_unit_scope_id
+
+    unit_id = active_unit_scope_id(user)
+    if not unit_id:
+        return None
+    unit = getattr(user, "_management_unit_scope", None)
+    if unit is None or str(unit.pk) != unit_id:
+        unit = OrganizationUnit.objects.get(pk=unit_id)
+        user._management_unit_scope = unit
+    return resolve_unit_scope(unit)
 
 
 def available_management_units(user) -> QuerySet:
@@ -19,6 +77,7 @@ def available_management_units(user) -> QuerySet:
 
 def bind_management_unit_scope(request) -> None:
     request.management_unit_scope = None
+    request.user._management_unit_scope = None
     setattr(request.user, MANAGEMENT_UNIT_SCOPE_ATTR, "")
     if not request.user.is_authenticated or not request.path.startswith("/gestao/"):
         return
@@ -36,4 +95,5 @@ def bind_management_unit_scope(request) -> None:
         request.session.pop(MANAGEMENT_UNIT_SCOPE_SESSION_KEY, None)
         return
     request.management_unit_scope = selected
+    request.user._management_unit_scope = selected
     setattr(request.user, MANAGEMENT_UNIT_SCOPE_ATTR, str(selected.pk))

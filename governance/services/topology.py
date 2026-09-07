@@ -6,7 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.db.models import Q, QuerySet
 
-from core.permissions import active_unit_scope_id, globally_scoped, permitted_unit_ids
+from core.permissions import globally_scoped, permitted_unit_ids
+from core.unit_scope import active_unit_scope
 from governance.models import (
     ITProcess,
     NodeKind,
@@ -189,15 +190,22 @@ def rebuild_closure() -> None:
 
 def scoped_topology_nodes(user, queryset: QuerySet | None = None, roles: tuple[str, ...] | None = None):
     queryset = queryset if queryset is not None else TopologyNode.objects.all()
-    selected_unit_id = active_unit_scope_id(user)
-    if selected_unit_id:
-        return queryset.filter(
-            Q(unit_id=selected_unit_id) | Q(supplier__contracts__unit_id=selected_unit_id)
-        ).distinct()
-    if globally_scoped(user, roles):
+    unit_ids = None if globally_scoped(user, roles) else permitted_unit_ids(user, roles)
+    return topology_nodes_for_units(queryset, unit_ids, active_unit_scope(user))
+
+
+def topology_nodes_for_units(queryset, unit_ids, scope):
+    from governance.services.contracts import suppliers_for_units
+
+    if unit_ids is None and scope is None:
         return queryset
-    unit_ids = permitted_unit_ids(user, roles)
-    return queryset.filter(Q(unit_id__in=unit_ids) | Q(supplier__contracts__unit_id__in=unit_ids)).distinct()
+    direct = Q(supplier__isnull=True)
+    if unit_ids is not None:
+        direct &= Q(unit_id__in=unit_ids)
+    if scope is not None:
+        direct &= scope.query()
+    suppliers = suppliers_for_units(unit_ids, scope)
+    return queryset.filter(direct | Q(supplier_id__in=suppliers.values("pk")))
 
 
 def graph_payload(

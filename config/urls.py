@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.templatetags.static import static
 from django.urls import include, path
+from django.utils.functional import lazy
 from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import IsAuthenticated
@@ -16,7 +17,7 @@ admin.site.login_form = TotpAuthenticationForm
 urlpatterns = [
     path(
         "favicon.ico",
-        RedirectView.as_view(url=static("img/favicon.svg"), permanent=True),
+        RedirectView.as_view(url=lazy(static, str)("img/favicon.svg"), permanent=False),
         name="favicon",
     ),
     path("admin/", admin.site.urls),

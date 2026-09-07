@@ -6,13 +6,13 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from core.models import CapabilityCode, Role
 from core.permissions import (
-    active_unit_scope_id,
     apply_active_unit_scope,
     globally_scoped,
     has_capability,
     is_independent_auditor,
     permitted_unit_ids,
 )
+from core.unit_scope import active_unit_scope
 
 COMPLIANCE_CAPABILITY = CapabilityCode.COMPLIANCE_VIEW
 COMPLIANCE_ASSURANCE_CAPABILITY = CapabilityCode.COMPLIANCE_ASSURANCE_READ
@@ -98,8 +98,8 @@ def can_view_program(user, program) -> bool:
     if not user.is_authenticated:
         return False
     capability = _read_capability(user)
-    selected_unit_id = active_unit_scope_id(user)
-    if selected_unit_id and str(program.unit_id or "") != selected_unit_id:
+    scope = active_unit_scope(user)
+    if scope is not None and not scope.contains(program.unit_id):
         return False
     if program.unit_id is None:
         return globally_scoped(user, capability=capability)

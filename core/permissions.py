@@ -35,10 +35,12 @@ def apply_active_unit_scope(
     user: AbstractBaseUser,
     field: str = "unit_id",
 ) -> QuerySet:
-    unit_id = active_unit_scope_id(user)
-    if not unit_id:
+    from .unit_scope import active_unit_scope
+
+    scope = active_unit_scope(user)
+    if scope is None:
         return queryset
-    return queryset.filter(**{field: unit_id})
+    return queryset.filter(scope.query(field))
 
 
 def is_independent_auditor(user: AbstractBaseUser) -> bool:

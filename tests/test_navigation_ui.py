@@ -171,7 +171,7 @@ def test_management_scope_selection_submits_without_a_redundant_action_button():
 def test_legacy_favicon_url_redirects_to_the_static_asset():
     response = Client().get("/favicon.ico")
 
-    assert response.status_code == 301
+    assert response.status_code == 302
     assert response["Location"] == "/static/img/favicon.svg"
 
 

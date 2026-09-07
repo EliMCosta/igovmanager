@@ -3037,3 +3037,26 @@ def test_report_download_is_audited_for_web_and_api(tmp_path, client, user_facto
         AuditEvent.objects.filter(action="DOWNLOAD", object_id=str(report.pk))
         .values_list("source", flat=True)
     ) == {"WEB", "API"}
+
+
+@pytest.mark.django_db
+def test_direct_control_uses_search_picker_and_preserves_singular_post_field(catalog_factory, user_factory):
+    from django.template.loader import render_to_string
+
+    from compliance.forms import DirectControlForm
+
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="PICKER", name="Programa")
+    baseline = BaselineRevision.objects.create(
+        program=program, release=release, revision=1, created_by=manager
+    )
+    form = DirectControlForm(
+        data={"control": str(control.pk), "rationale": "Justificativa"}, baseline=baseline
+    )
+    assert form.is_valid(), form.errors
+    body = render_to_string("management/_form_field.html", {"form": form, "field": form["control"]})
+    assert "data-control-picker" in body
+    assert 'data-multiple="false"' in body
+    assert f'name="control" value="{control.pk}"' in body
+    assert "<select" not in body

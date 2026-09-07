@@ -243,6 +243,7 @@ class DirectControlForm(ComplianceStyledForm):
             selected_id = self.data.get(self.add_prefix("control")) if self.is_bound else None
             selected_items = baseline.release.controls.filter(pk=selected_id).select_related("domain")
             self.control_picker = {
+                "field_name": "control",
                 "search_url": (
                     f"{reverse('management:control-search')}?release={baseline.release_id}"
                 ),
@@ -403,6 +404,7 @@ class CampaignForm(ComplianceStyledForm):
                 .order_by("control__source_order", "control__code")
             )
             self.control_picker = {
+                "field_name": "controls",
                 "search_url": reverse("compliance:program-control-search", args=[program.pk]),
                 "selected_items": [
                     {

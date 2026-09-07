@@ -12,6 +12,16 @@ register = template.Library()
 
 
 @register.filter
+def form_field_anchor(bound_field) -> str:
+    picker = getattr(bound_field.form, "control_picker", None)
+    if picker and picker["field_name"] == bound_field.name:
+        return bound_field.auto_id
+    if bound_field.field.widget.use_fieldset:
+        return f"{bound_field.auto_id}_group"
+    return bound_field.id_for_label
+
+
+@register.filter
 def form_field_classes(bound_field) -> str:
     """Return layout classes based on the actual widget, not only its input type."""
     widget = bound_field.field.widget

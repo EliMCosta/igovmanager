@@ -19,11 +19,11 @@ from weasyprint import HTML
 from core.models import BackgroundJob, CapabilityCode, NotificationSeverity, OrganizationUnit
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
-    active_unit_scope_id,
     globally_scoped,
     has_role,
     permitted_unit_ids,
 )
+from core.unit_scope import active_unit_scope
 from governance.models import (
     GuidingDocumentRevisionState,
     GuidingDocumentVisibility,
@@ -247,23 +247,32 @@ def can_view_cycle(user, cycle: PlanningCycle, *, restricted: bool = False) -> b
 
 
 def scoped_planning_cycles(user):
+    if not user.is_authenticated:
+        return planning_cycles_for_units(user, set(), None)
+    unit_ids = (
+        None
+        if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES)
+        else permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
+    )
+    return planning_cycles_for_units(user, unit_ids, active_unit_scope(user))
+
+
+def planning_cycles_for_units(user, unit_ids, scope):
     queryset = PlanningCycle.objects.select_related(
         "template", "owner", "preparation_body", "inventory_body", "final_body", "current_foundation"
     ).prefetch_related("covered_units", "team_memberships__user")
     if not user.is_authenticated:
         return queryset.none()
-    if user.is_superuser or globally_scoped(user, GOVERNANCE_READ_CAPABILITIES):
+    if unit_ids is None:
         authorized = queryset
     else:
-        unit_ids = permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
-        scope = Q(team_memberships__user=user, team_memberships__active=True)
+        authorization = Q(team_memberships__user=user, team_memberships__active=True)
         if unit_ids:
-            scope |= Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id__in=unit_ids)
-        authorized = queryset.filter(scope).distinct()
-    selected_unit_id = active_unit_scope_id(user)
-    if selected_unit_id:
+            authorization |= Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id__in=unit_ids)
+        authorized = queryset.filter(authorization).distinct()
+    if scope is not None:
         authorized = authorized.filter(
-            Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id=selected_unit_id)
+            Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id__in=scope.unit_ids)
         ).distinct()
     return authorized
 
@@ -326,11 +335,11 @@ def visible_indicator_measurements_for_units(queryset, user, visible_unit_ids: s
             visible_cycle |= Q(
                 **{f"{source_cycle}__covered_units__id__in": visible_unit_ids}
             )
-    selected_unit_id = active_unit_scope_id(user)
-    if selected_unit_id:
+    scope = active_unit_scope(user)
+    if scope is not None:
         visible_cycle &= Q(
             **{f"{source_cycle}__scope": PlanningScope.INSTITUTIONAL}
-        ) | Q(**{f"{source_cycle}__covered_units__id": selected_unit_id})
+        ) | Q(**{f"{source_cycle}__covered_units__id__in": scope.unit_ids})
 
     if user.is_superuser:
         restricted_cycle = Q(source_monitoring_period__isnull=False)
