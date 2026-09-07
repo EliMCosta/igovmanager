@@ -44,6 +44,43 @@ def _sidebar(body):
     return body[body.index('<aside class="sidebar"') : body.index("</aside>")]
 
 
+@pytest.mark.parametrize(
+    ("route_name", "current"),
+    [
+        ("management:dashboard", None),
+        ("management:settings-overview", "page"),
+        ("management:user-list", "location"),
+        ("management:integration-list", "location"),
+        ("management:reference-value-list", "location"),
+    ],
+)
+def test_settings_gear_links_to_overview_and_marks_current_section(route_name, current):
+    sidebar = _sidebar(_render_management_base(
+        route_name, extra={"show_settings_navigation": True},
+    ))
+    footer = sidebar[sidebar.index('<div class="sidebar-footer">'):]
+    gear = re.search(r'<a class="sidebar-settings[^>]+>', footer).group()
+    assert f'href="{reverse("management:settings-overview")}"' in gear
+    assert 'aria-label="Configurações"' in gear
+    assert 'data-bs-toggle="tooltip"' in gear
+    assert "#settings" in footer
+    assert "<summary>Configurações</summary>" not in sidebar
+    if current:
+        assert f'aria-current="{current}"' in gear
+        assert 'class="sidebar-settings active"' in gear
+    else:
+        assert "aria-current" not in gear
+    assert sidebar.count('name="management-sections"') == 4
+
+
+def test_settings_gear_hidden_without_permission():
+    sidebar = _sidebar(_render_management_base(
+        "management:dashboard", extra={"show_settings_navigation": False},
+    ))
+    assert "sidebar-settings" not in sidebar
+    assert reverse("management:settings-overview") not in sidebar
+
+
 def _breadcrumbs(body):
     start = body.index('<nav class="management-breadcrumbs"')
     return body[start : body.index("</nav>", start)]

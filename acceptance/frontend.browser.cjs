@@ -24,6 +24,9 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           const number = url.searchParams.get('page') === '2' || url.searchParams.get('q') === 'fast' ? 2 : 1;
           return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(`/fixtures/results-${number}.html`, 'utf8') });
         }
+        if (url.pathname === '/gestao/configuracoes/') {
+          return route.fulfill({ path: '/fixtures/settings.html' });
+        }
         const path = url.pathname.startsWith('/static/')
           ? `/app${url.pathname}` : `/fixtures/${url.pathname.slice(1) || 'public.html'}`;
         if (fs.existsSync(path)) return route.fulfill({ path });
@@ -41,6 +44,70 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           await expect(page.locator('#publicNav')).toBeHidden();
         }
       }
+      for (const fixture of ['dashboard', 'settings', 'users', 'services', 'form-True', 'public', 'catalog', 'detail']) {
+        for (const width of [320, 390, 768, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(`http://frontend.test/${fixture}.html`);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+            `${name}: ${fixture} overflow at ${width}`).toBe(true);
+          if (fixture === 'users' && width <= 390) {
+            for (const label of ['Estado', 'Origem', 'Papel', 'Unidade']) {
+              expect((await page.getByRole('combobox', { name: label, exact: true }).boundingBox()).width)
+                .toBeGreaterThan(150);
+            }
+          }
+          if (name === 'chromium' && [390, 1440].includes(width)) {
+            await page.screenshot({ path: `/screenshots/${fixture}-${width}.png`, fullPage: true });
+          }
+        }
+      }
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 480 });
+        await page.goto('http://frontend.test/settings.html');
+        if (width === 390) await page.locator('[data-sidebar-toggle]').click();
+        const gear = page.getByRole('link', { name: 'Configurações', exact: true });
+        await expect(gear).toHaveAttribute('href', '/gestao/configuracoes/');
+        await expect(gear).toHaveAttribute('aria-current', 'page');
+        const before = await gear.boundingBox();
+        expect(before.width).toBeGreaterThanOrEqual(44);
+        expect(before.height).toBeGreaterThanOrEqual(44);
+        expect(before.y + before.height).toBeLessThanOrEqual(480);
+        const navigation = page.getByRole('navigation', { name: 'Seções da gestão' });
+        await navigation.locator('summary').filter({ hasText: 'Gestão' }).click();
+        await navigation.evaluate(element => { element.scrollTop = element.scrollHeight; });
+        expect(await navigation.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+        expect((await gear.boundingBox()).y).toBeCloseTo(before.y, 0);
+        await gear.focus();
+        await expect(gear).toBeFocused();
+        await expect(page.getByRole('tooltip')).toHaveText('Configurações');
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('tooltip')).toBeHidden();
+        if (name === 'chromium') {
+          await page.screenshot({ path: `/screenshots/sidebar-${width}.png` });
+        }
+      }
+      await page.setViewportSize({ width: 390, height: 480 });
+      await page.goto('http://frontend.test/users.html');
+      await page.locator('[data-sidebar-toggle]').click();
+      const settingsLink = page.getByRole('link', { name: 'Configurações', exact: true });
+      await expect(settingsLink).toHaveAttribute('aria-current', 'location');
+      await settingsLink.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('http://frontend.test/gestao/configuracoes/');
+      await expect(page.getByRole('heading', { name: 'Configurações', exact: true })).toBeVisible();
+      await expect(page.locator('.sidebar')).toHaveJSProperty('inert', true);
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 480 });
+        await page.goto('http://frontend.test/services.html');
+        if (width === 390) await page.locator('[data-sidebar-toggle]').click();
+        const nav = page.getByRole('navigation', { name: 'Seções da gestão' });
+        const activeLink = nav.locator('a[aria-current="page"]');
+        await expect(activeLink).toBeInViewport();
+        const navBox = await nav.boundingBox();
+        const activeBox = await activeLink.boundingBox();
+        expect(activeBox.y).toBeGreaterThanOrEqual(navBox.y);
+        expect(activeBox.y + activeBox.height).toBeLessThanOrEqual(navBox.y + navBox.height + 1);
+      }
       await page.setViewportSize({ width: 390, height: 900 });
       await page.goto('http://frontend.test/form-True.html');
       const sidebar = page.locator('.sidebar');
@@ -54,7 +121,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await expect(sidebar).toBeFocused();
       await expect(page.locator('.management-main')).toHaveJSProperty('inert', true);
       await page.keyboard.press('Shift+Tab');
-      await expect(page.locator('.sidebar-footer a')).toBeFocused();
+      await expect(page.locator('.sidebar-footer a').last()).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(page.locator('.sidebar-brand')).toBeFocused();
       await page.keyboard.press('Escape');

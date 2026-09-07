@@ -159,27 +159,15 @@
             {% endif %}
           </div>
         </details>
-
-        {% if show_settings_navigation %}
-        <details class="sidebar-section{% if management_navigation.section == 'settings' %} current-branch{% endif %}" name="management-sections"{% if management_navigation.section == 'settings' %} open{% endif %}>
-          <summary>Configurações</summary>
-          <div class="sidebar-section-items">
-            <a {% management_nav_attrs 'settings-overview' %} href="{% url 'management:settings-overview' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg><span>Visão geral</span>
-            </a>
-            {% if can_administer_access %}
-              <a {% management_nav_attrs 'settings-users' %} href="{% url 'management:user-list' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg><span>Usuários</span></a>
-              <a {% management_nav_attrs 'settings-roles' %} href="{% url 'management:access-role-list' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#governance"></use></svg><span>Papéis e permissões</span></a>
-            {% endif %}
-            {% if 'settings.units.manage' in global_capabilities %}<a {% management_nav_attrs 'settings-units' %} href="{% url 'management:unit-list' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg><span>Unidades organizacionais</span></a>{% endif %}
-            {% if 'settings.integrations.view' in global_capabilities or 'settings.integrations.manage' in global_capabilities %}<a {% management_nav_attrs 'integrations' %} href="{% url 'management:integration-list' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#integration"></use></svg><span>Integrações</span></a>{% endif %}
-            {% if 'settings.reference-data.manage' in global_capabilities %}<a {% management_nav_attrs 'reference-values' %} href="{% url 'management:reference-value-list' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg><span>Listas auxiliares</span></a>{% endif %}
-          </div>
-        </details>
-        {% endif %}
       </nav>
 
       <div class="sidebar-footer">
+        {% if show_settings_navigation %}
+        <a class="sidebar-settings{% if management_navigation.section == 'settings' %} active{% endif %}" href="{% url 'management:settings-overview' %}" aria-label="Configurações"{% if management_navigation.section == 'settings' %} aria-current="{% if management_navigation.item == 'settings-overview' %}page{% else %}location{% endif %}"{% endif %} data-bs-toggle="tooltip" data-bs-placement="top" title="Configurações">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
+        </a>
+        {% endif %}
+        <hr class="sidebar-divider">
         <a href="{% url 'public:home' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#eye"></use></svg>
           <span>Ver portal público</span>

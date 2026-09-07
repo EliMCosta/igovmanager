@@ -7,20 +7,21 @@
   if (sidebar && toggle) {
     const dismissButtons = document.querySelectorAll("[data-sidebar-dismiss]");
     const mobileViewport = window.matchMedia("(max-width: 991.98px)");
-    const currentLink = sidebar.querySelector('nav a[aria-current="page"]');
+    const navigation = sidebar.querySelector('nav[aria-label="Seções da gestão"]');
+    const currentLink = sidebar.querySelector('a[aria-current]');
     let sidebarHadFocus = false;
     document.addEventListener("focusin", (event) => {
       sidebarHadFocus = sidebar.contains(event.target);
     });
 
     const revealCurrentLink = () => {
-      if (!currentLink) return;
-      const sidebarRect = sidebar.getBoundingClientRect();
+      if (!currentLink || !navigation?.contains(currentLink)) return;
+      const sidebarRect = navigation.getBoundingClientRect();
       const linkRect = currentLink.getBoundingClientRect();
       if (linkRect.top < sidebarRect.top || linkRect.bottom > sidebarRect.bottom) {
-        sidebar.scrollTop += linkRect.top
+        navigation.scrollTop += linkRect.top
           - sidebarRect.top
-          - ((sidebar.clientHeight - linkRect.height) / 2);
+          - ((navigation.clientHeight - linkRect.height) / 2);
       }
     };
 
@@ -53,7 +54,7 @@
     if (!mobileViewport.matches) requestAnimationFrame(revealCurrentLink);
     toggle.addEventListener("click", () => setSidebar(!sidebar.classList.contains("is-open")));
     dismissButtons.forEach((button) => button.addEventListener("click", () => setSidebar(false, true)));
-    sidebar.querySelectorAll("nav a").forEach((link) => {
+    sidebar.querySelectorAll("a[href]").forEach((link) => {
       link.addEventListener("click", () => {
         if (mobileViewport.matches) setSidebar(false, true);
       });

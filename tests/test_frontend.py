@@ -129,7 +129,20 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         "request": request,
         "management_navigation": management_navigation_state(request),
         "unread_notifications": 0,
+        "counts": {"services": 6, "contracts": 12, "processes": 4, "suppliers": 8},
+        "risk_count": 2,
+        "work_summary": {"active_projects": 3, "attention_projects": 1,
+                         "own_overdue_tasks": 2, "available_pools": 4},
         "csrf_token": "review-token",
+        "show_settings_navigation": True,
+        "can_administer_access": True,
+        "global_capabilities": [
+            "settings.units.manage", "settings.integrations.view",
+            "settings.reference-data.manage",
+        ],
+        "management_unit_scope": {"units": [
+            SimpleNamespace(pk="review", code="TIC", name="Unidade de tecnologia e governança")
+        ]},
     }
     for multiple in [True, False]:
         form = review_form(multiple=multiple)
@@ -149,9 +162,48 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         html = html.replace('<fieldset class="control-picker"', catalog + '<fieldset class="control-picker"')
         (tmp_path / f"form-{multiple}.html").write_text(html)
     (tmp_path / "public.html").write_text(render_to_string("public/home.html", context | {"form": None}))
-    # A real rendered pagination fragment with one selectable result.
     from django.core.paginator import Paginator
 
+    snapshot = SimpleNamespace(
+        title="Atendimento de tecnologia", revision=1,
+        get_absolute_url="/detail.html",
+        payload={"name": "Atendimento de tecnologia", "service_type": "Serviço técnico",
+                 "description": "Suporte aos serviços digitais da organização.",
+                 "request_instructions": "Acesse o portal de atendimento.",
+                 "audience": "Servidores e colaboradores",
+                 "request_url": "https://example.org/" + "atendimento" * 15},
+    )
+    for filename, template, route, extra in [
+        ("dashboard", "management/dashboard.html", "/gestao/", {}),
+        ("settings", "management/settings_overview.html", "/gestao/configuracoes/",
+         {"user_count": 12, "role_count": 5, "unit_count": 3, "integration_count": 1,
+          "reference_count": 18}),
+        ("users", "management/user_list.html", "/gestao/configuracoes/usuarios/",
+         {"page": Paginator([], 10).page(1)}),
+        ("services", "management/service_list.html", "/gestao/servicos/",
+         {"page": Paginator([], 10).page(1), "filter_id": "services",
+          "filter_total": 0, "clear_filter_url": "/services.html",
+          "filter_controls": [
+              {"id": "service-q", "name": "q", "type": "search", "label": "Pesquisar"},
+              {"id": "service-type", "name": "type", "type": "select", "label": "Tipo",
+               "empty_label": "Todos os tipos", "choices": [("TECHNICAL", "Técnico")]},
+          ]}),
+        ("catalog", "public/resource_list.html", "/servicos/",
+         {"title": "Serviços", "resource_type": "SERVICE",
+          "snapshots": [snapshot], "page": Paginator([snapshot], 10).page(1)}),
+        ("detail", "public/resource_detail.html", "/servicos/",
+         {"snapshot": snapshot, "resource_type": "SERVICE"}),
+    ]:
+        fixture_request = RequestFactory().get(route)
+        fixture_request.resolver_match = resolve(route)
+        fixture_request.user = AnonymousUser()
+        fixture_context = context | {
+            "request": fixture_request,
+            "management_navigation": management_navigation_state(fixture_request),
+        } | extra
+        (tmp_path / f"{filename}.html").write_text(render_to_string(template, fixture_context))
+    (tmp_path / "screenshots").mkdir()
+    # A real rendered pagination fragment with one selectable result.
     items = [
         SimpleNamespace(id=str(i), code=f"CTL-{i}", title=f"Controle {i}", domain="Domínio", selected=False)
         for i in range(1, 3)
@@ -181,6 +233,8 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         f"{root}:/app:ro",
         "-v",
         f"{tmp_path}:/fixtures:ro",
+        "-v",
+        f"{tmp_path / 'screenshots'}:/screenshots",
         "-w",
         "/app",
         "-e",
