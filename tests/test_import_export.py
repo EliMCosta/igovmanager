@@ -5,6 +5,7 @@ import io
 from datetime import date
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -22,6 +23,92 @@ from governance.services.imports import (
     stage_import_batch,
 )
 from governance.templatetags.govtic import status_class
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "column,value",
+    [
+        ("ANO", "1899"),
+        ("ANO", "2201"),
+        ("ANO", "99999999999999999999"),
+        ("Nº CONTRATO", "C" * 61),
+        ("EMPRESA", "E" * 256),
+        ("ÁREA DO GESTOR", "U" * 33),
+        ("GESTOR", "G" * 181),
+        ("MATRÍCULA GESTOR", "M" * 81),
+        ("FISCAL", "F" * 181),
+        ("MATRÍCULA DO FISCAL", "M" * 81),
+        ("PROCESSO SEI CONTRATAÇÃO", "P" * 81),
+        ("PROCESSO SEI PAGAMENTO", "P" * 81),
+    ],
+)
+def test_import_validates_model_limits_before_confirmation(column, value, user_factory):
+    raw = {
+        "Nº CONTRATO": "1",
+        "ANO": "2026",
+        "EMPRESA": "Fornecedor",
+        "CNPJ": "11222333000181",
+        "OBJETO": "Serviço",
+        "ÁREA DO GESTOR": "TIC",
+        column: value,
+    }
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=raw, delimiter=";")
+    writer.writeheader()
+    writer.writerow(raw)
+    batch = stage_csv(output.getvalue().encode(), "limits.csv", user_factory(role=Role.ADMIN))
+    row = batch.rows.get()
+    assert row.status == ImportRowStatus.INVALID
+    assert any(column in message for message in row.messages)
+    with pytest.raises(ValidationError, match="linhas inválidas"):
+        confirm_import(batch)
+    assert not Contract.objects.exists()
+
+
+@pytest.mark.django_db
+def test_import_reuses_unit_code_case_insensitively(unit, user_factory):
+    from core.models import OrganizationUnit
+
+    content = (
+        "Nº CONTRATO;ANO;EMPRESA;CNPJ;OBJETO;ÁREA DO GESTOR\n1;2026;Fornecedor;11222333000181;Serviço;tic\n"
+    ).encode()
+    batch = stage_csv(content, "unit.csv", user_factory(role=Role.ADMIN))
+    confirm_import(batch)
+    assert Contract.objects.get().unit_id == unit.pk
+    assert OrganizationUnit.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_export_distinguishes_zero_value_from_missing_value(unit, user_factory):
+    from decimal import Decimal
+
+    from governance.models import Supplier
+
+    supplier = Supplier.objects.create(legal_name="Fornecedor")
+    Contract.objects.create(
+        number="ZERO",
+        year=2026,
+        object="Sem custo",
+        unit=unit,
+        supplier=supplier,
+        current_value=Decimal("0.00"),
+    )
+    Contract.objects.create(
+        number="UNKNOWN",
+        year=2026,
+        object="Valor pendente",
+        unit=unit,
+        supplier=supplier,
+    )
+    export = ExportRequest.objects.create(requested_by=user_factory(role=Role.ADMIN), format=ExportFormat.CSV)
+    generate_export(export)
+    rows = {
+        row["Contrato"]: row
+        for row in csv.DictReader(io.StringIO(bytes(export.content).decode("utf-8-sig")), delimiter=";")
+    }
+    assert rows["ZERO/2026"]["Valor vigente"] == "0.00"
+    assert rows["UNKNOWN/2026"]["Valor vigente"] == ""
 
 
 @pytest.fixture

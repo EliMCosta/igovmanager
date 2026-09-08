@@ -3,7 +3,7 @@ from __future__ import annotations
 from compliance.permissions import can_access_compliance
 
 from .models import CapabilityCode, Notification, Role, RoleAssignment
-from .navigation import management_navigation_state
+from .navigation import management_navigation_state, sidebar_navigation
 from .unit_scope import available_management_units
 
 
@@ -41,6 +41,9 @@ def navigation_context(request):
     can_administer_access = bool(
         request.user.is_superuser or Role.ADMIN in global_assigned_roles
     )
+    compliance_access = can_access_compliance(
+        request.user, known_roles=current_roles, known_capabilities=capabilities,
+    )
     return {
         "current_roles": current_roles,
         "global_roles": list(global_assigned_roles),
@@ -59,10 +62,11 @@ def navigation_context(request):
             )
         ),
         "management_navigation": management_navigation,
-        "show_compliance_navigation": can_access_compliance(
-            request.user,
-            known_roles=current_roles,
-            known_capabilities=capabilities,
+        "show_compliance_navigation": compliance_access,
+        "management_sidebar": sidebar_navigation(
+            management_navigation,
+            global_capabilities=global_capabilities,
+            compliance_access=compliance_access,
         ),
         "unread_notifications": Notification.objects.filter(recipient=request.user, read_at=None).count(),
         "management_unit_scope": {

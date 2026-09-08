@@ -40,7 +40,7 @@
 
   <section class="panel mb-4">
     <div class="panel-heading"><h2>Tarefas</h2><span class="badge text-bg-secondary">{{ visible_tasks|length }}</span></div>
-    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Tarefa</th><th>Responsável</th><th>Situação</th><th>Prazo</th></tr></thead><tbody>{% for task in visible_tasks %}<tr><td><a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a></td><td>{{ task.assignee.get_full_name|default:task.assignee.username|default:"Pool" }}</td><td>{{ task.get_status_display }}</td><td>{{ task.due_date|date:"d/m/Y"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">Nenhuma tarefa visível.</td></tr>{% endfor %}</tbody></table></div>
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Tarefa</th><th>Responsável</th><th>Situação</th><th>Prazo</th></tr></thead><tbody>{% for task in visible_tasks %}<tr><td><a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a></td><td>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% else %}Pool{% endif %}</td><td>{{ task.get_status_display }}</td><td>{{ task.due_date|date:"d/m/Y"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">Nenhuma tarefa visível.</td></tr>{% endfor %}</tbody></table></div>
   </section>
 
   <section class="panel">

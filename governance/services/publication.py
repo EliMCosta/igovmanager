@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from core.models import CapabilityCode, NotificationSeverity, Role
-from core.permissions import globally_scoped, has_role, permitted_unit_ids
+from core.permissions import globally_scoped, has_any_capability, has_role, permitted_unit_ids
 from core.unit_scope import active_unit_scope
 from governance.models import (
     Contract,
@@ -102,17 +102,25 @@ def _planning_scope(publication: Publication | None = None, resource: ICTPlan | 
     return {str(value) for value in plan.cycle.covered_units.values_list("pk", flat=True)}
 
 
-def _has_publication_scope(user, capability: str, publication: Publication) -> bool:
+def _publication_scope_ids(publication: Publication) -> set[str]:
     planning_scope = _planning_scope(publication=publication)
     if planning_scope is None:
-        return has_role(user, capability, unit_id=publication_unit_id(publication))
-    if not planning_scope:
-        return has_role(user, capability, unit_id="")
-    return all(has_role(user, capability, unit_id=unit_id) for unit_id in planning_scope)
+        return {publication_unit_id(publication)}
+    return planning_scope or {""}
 
 
 def has_publication_capability(user, capability: str, publication: Publication) -> bool:
-    return _has_publication_scope(user, capability, publication)
+    return all(
+        has_any_capability(user, capability, unit_id=unit_id)
+        for unit_id in _publication_scope_ids(publication)
+    )
+
+
+def is_publication_administrator(user, publication: Publication) -> bool:
+    return all(
+        has_role(user, Role.ADMIN, unit_id=unit_id)
+        for unit_id in _publication_scope_ids(publication)
+    )
 
 
 def _validate_publication_reviewer(reviewer, publication: Publication, *, excluded_id) -> None:
@@ -126,7 +134,7 @@ def _validate_publication_reviewer(reviewer, publication: Publication, *, exclud
         return
     if reviewer is None or not reviewer.is_active or reviewer.pk == excluded_id:
         raise ValidationError("Selecione um publicador ativo e diferente do editor.")
-    if not _has_publication_scope(reviewer, CapabilityCode.PUBLICATIONS_REVIEW, publication):
+    if not has_publication_capability(reviewer, CapabilityCode.PUBLICATIONS_REVIEW, publication):
         raise ValidationError("O publicador não cobre toda a abrangência do plano.")
 
 
@@ -457,12 +465,12 @@ def can_prepare_resource(user, resource) -> bool:
     if isinstance(resource, ICTPlan):
         planning_scope = _planning_scope(resource=resource)
         if not planning_scope:
-            return has_role(user, CapabilityCode.PUBLICATIONS_PREPARE, unit_id="")
+            return has_any_capability(user, CapabilityCode.PUBLICATIONS_PREPARE, unit_id="")
         return all(
-            has_role(user, CapabilityCode.PUBLICATIONS_PREPARE, unit_id=unit_id)
+            has_any_capability(user, CapabilityCode.PUBLICATIONS_PREPARE, unit_id=unit_id)
             for unit_id in planning_scope
         )
-    return has_role(
+    return has_any_capability(
         user,
         CapabilityCode.PUBLICATIONS_PREPARE,
         unit_id=str(getattr(resource, "unit_id", "") or ""),
@@ -503,7 +511,7 @@ def prepare_draft(
         if (
             publication.state in {PublicationState.DRAFT, PublicationState.RETURNED}
             and publication.updated_by_id != editor.pk
-            and not _has_publication_scope(editor, Role.ADMIN, publication)
+            and not is_publication_administrator(editor, publication)
         ):
             raise PermissionDenied("Somente o editor atual pode substituir este rascunho.")
         publication.slug = slug
@@ -524,7 +532,7 @@ def prepare_draft(
 @transaction.atomic
 def submit_for_review(publication: Publication, editor, reviewer) -> Publication:
     publication = Publication.objects.select_for_update(of=("self",)).get(pk=publication.pk)
-    if not _has_publication_scope(editor, CapabilityCode.PUBLICATIONS_PREPARE, publication):
+    if not has_publication_capability(editor, CapabilityCode.PUBLICATIONS_PREPARE, publication):
         raise PermissionDenied("Você não possui papel de editor neste escopo.")
     if publication.updated_by_id != editor.pk and not has_role(editor, Role.ADMIN):
         raise PermissionDenied("Somente o editor atual pode enviar este rascunho para revisão.")
@@ -667,7 +675,7 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
         raise ValidationError("Somente uma publicação em revisão pode ser reatribuída.")
     unit_id = publication_unit_id(publication)
     if publication.resource_type == PublicationResource.PLAN:
-        is_admin = _has_publication_scope(actor, Role.ADMIN, publication)
+        is_admin = is_publication_administrator(actor, publication)
     else:
         is_admin = has_role(actor, Role.ADMIN, unit_id=unit_id)
     if not is_admin:
@@ -704,7 +712,7 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
 @transaction.atomic
 def withdraw(publication: Publication, publisher, *, reason: str) -> Publication:
     publication = Publication.objects.select_for_update(of=("self",)).get(pk=publication.pk)
-    if not _has_publication_scope(publisher, CapabilityCode.PUBLICATIONS_REVIEW, publication):
+    if not has_publication_capability(publisher, CapabilityCode.PUBLICATIONS_REVIEW, publication):
         raise PermissionDenied("Você não possui papel de publicador.")
     active_snapshots = publication.snapshots.filter(withdrawn_at__isnull=True)
     if not active_snapshots.exists():

@@ -5,7 +5,7 @@ import json
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Min, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -609,36 +609,65 @@ def baseline_references(baseline, user):
     ]
 
 
-def governance_attention(user):
-    from governance.services.planning import can_view_cycle, scoped_planning_cycles
+def governance_attention(user, *, cycles, today=None):
+    from governance.services.planning import can_view_cycle
 
-    rows = []
-    for revision in m.ICTPlanRevision.objects.filter(
-        plan__cycle__in=scoped_planning_cycles(user), state__in=["DRAFT", "REVIEW", "RETURNED", "APPROVED"]
-    ).select_related("plan__cycle"):
-        restricted = can_view_cycle(user, revision.plan.cycle, restricted=True)
-        actions = m.PlanningAction.objects.filter(plan_revision=revision)
-        if not restricted:
-            actions = (
-                actions.exclude(visibility="RESTRICTED")
-                .exclude(annex__visibility="RESTRICTED")
-                .exclude(management_commitments__visibility="RESTRICTED")
-            )
-        pending = m.PlanningExecutionAuthorization.objects.filter(
-            action__in=actions, decision="PENDING"
-        ).count()
-        expired = (
-            m.PlanningExecutionAuthorization.objects.filter(
-                action__in=actions, decision="APPROVED", regularize_by__lt=timezone.localdate()
-            ).count()
-            if revision.state != "APPROVED"
-            else 0
+    today = today or timezone.localdate()
+    cycles = list(cycles)
+    if not cycles:
+        return []
+    cycle_ids = [cycle.pk for cycle in cycles]
+    restricted_ids = [cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)]
+    revisions = m.ICTPlanRevision.objects.filter(
+        plan__cycle_id__in=cycle_ids, state__in=["DRAFT", "REVIEW", "RETURNED", "APPROVED"]
+    )
+    actions = m.PlanningAction.objects.filter(plan_revision__in=revisions)
+    internal_actions = (
+        actions.exclude(visibility="RESTRICTED")
+        .exclude(annex__visibility="RESTRICTED")
+        .exclude(management_commitments__visibility="RESTRICTED")
+    )
+    actions = actions.filter(Q(plan_revision__plan__cycle_id__in=restricted_ids) | Q(pk__in=internal_actions))
+    pending_filter = Q(decision="PENDING")
+    expired_filter = Q(decision="APPROVED", regularize_by__lt=today) & ~Q(
+        action__plan_revision__state="APPROVED"
+    )
+    authorizations = {
+        row["action__plan_revision_id"]: row
+        for row in m.PlanningExecutionAuthorization.objects.filter(action__in=actions)
+        .filter(pending_filter | expired_filter)
+        .order_by()
+        .values("action__plan_revision_id")
+        .annotate(
+            pending=Count("pk", filter=pending_filter),
+            expired=Count("pk", filter=expired_filter),
+            due_date=Min("regularize_by"),
         )
-        improvements = m.PlanningImprovement.objects.filter(
-            review__action__in=actions, completed_at__isnull=True
-        ).count()
-        if pending or expired or improvements:
-            rows.append(
-                {"revision": revision, "pending": pending, "expired": expired, "improvements": improvements}
-            )
+    }
+    improvements = {
+        row["review__action__plan_revision_id"]: row
+        for row in m.PlanningImprovement.objects.filter(review__action__in=actions, completed_at__isnull=True)
+        .order_by()
+        .values("review__action__plan_revision_id")
+        .annotate(improvements=Count("pk"), due_date=Min("due_date"))
+    }
+    cycle_by_id = {cycle.pk: cycle for cycle in cycles}
+    rows = []
+    for revision in revisions.filter(pk__in=authorizations.keys() | improvements.keys()).select_related(
+        "plan"
+    ):
+        authorization = authorizations.get(revision.pk, {})
+        improvement = improvements.get(revision.pk, {})
+        dates = [item["due_date"] for item in (authorization, improvement) if item.get("due_date")]
+        # Keep the already authorized and prefetched cycle for scope labels and navigation.
+        revision.plan.cycle = cycle_by_id[revision.plan.cycle_id]
+        rows.append(
+            {
+                "revision": revision,
+                "pending": authorization.get("pending", 0),
+                "expired": authorization.get("expired", 0),
+                "improvements": improvement.get("improvements", 0),
+                "due_date": min(dates) if dates else None,
+            }
+        )
     return rows

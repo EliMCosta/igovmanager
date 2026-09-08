@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pyotp
 import pytest
@@ -10,6 +10,7 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
+from ldap3.core.exceptions import LDAPException
 
 from core.audit import serialize_instance
 from core.auth import LDAPBackend
@@ -30,6 +31,83 @@ from core.models import (
 )
 
 PASSWORD = "correct-horse-battery-staple"
+
+
+@pytest.mark.parametrize("result_code", [3, 4, 50, 52])
+def test_ldap_group_search_rejects_failed_or_partial_results(settings, result_code):
+    settings.LDAP_GROUP_BASE_DN = "ou=groups,dc=example,dc=org"
+    connection = Mock()
+    connection.result = {"result": result_code}
+    connection.entries = [Mock(entry_dn="cn=managers,ou=groups,dc=example,dc=org")]
+    with pytest.raises(LDAPException):
+        LDAPBackend()._groups(connection, "uid=alice,dc=example,dc=org")
+
+
+@pytest.mark.parametrize("group_dns", [[], [" CN=Managers,DC=example,DC=org "]])
+def test_ldap_group_search_accepts_successful_empty_and_nonempty_results(settings, group_dns):
+    settings.LDAP_GROUP_BASE_DN = "ou=groups,dc=example,dc=org"
+    connection = Mock()
+    connection.search.return_value = bool(group_dns)
+    connection.result = {"result": 0}
+    connection.entries = [Mock(entry_dn=dn) for dn in group_dns]
+    assert LDAPBackend()._groups(connection, "uid=alice,dc=example,dc=org") == [
+        dn.strip().casefold() for dn in group_dns
+    ]
+
+
+@pytest.mark.django_db
+def test_ldap_resync_preserves_assignment_used_by_open_task(settings, user_factory):
+    from work.services import create_task
+
+    user = user_factory(role=Role.GOVERNANCE_MANAGER)
+    assignment = user.role_assignments.get()
+    assignment.source = AssignmentSource.LDAP
+    assignment.save()
+    task = create_task(
+        actor=user, assignee=user, title="Responsabilidade em execução", required_role=assignment.role
+    )
+    settings.LDAP_GROUP_ROLE_MAP = {"cn=managers": Role.GOVERNANCE_MANAGER}
+
+    LDAPBackend._sync_roles(user, ["cn=managers"])
+
+    assert user.role_assignments.get().pk == assignment.pk
+    task.refresh_from_db()
+    assert task.assignee == user
+
+
+@pytest.mark.django_db
+def test_ldap_resync_removes_obsolete_roles_and_preserves_manual_roles(settings, user_factory):
+    user = user_factory(role=Role.VIEWER)
+    manual = user.role_assignments.get()
+    obsolete = RoleAssignment.objects.create(
+        user=user, role=Role.SERVICE_ARCHITECT, source=AssignmentSource.LDAP
+    )
+    settings.LDAP_GROUP_ROLE_MAP = {"cn=managers": Role.GOVERNANCE_MANAGER}
+
+    LDAPBackend._sync_roles(user, ["cn=managers"])
+
+    assert user.role_assignments.filter(pk=manual.pk).exists()
+    assert not user.role_assignments.filter(pk=obsolete.pk).exists()
+    assert user.role_assignments.filter(
+        role=Role.GOVERNANCE_MANAGER, source=AssignmentSource.LDAP
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_ldap_required_role_removal_is_configuration_failure_and_rolls_back(settings, user_factory):
+    from work.services import create_task
+
+    user = user_factory(role=Role.GOVERNANCE_MANAGER)
+    assignment = user.role_assignments.get()
+    assignment.source = AssignmentSource.LDAP
+    assignment.save()
+    create_task(actor=user, assignee=user, title="Tarefa aberta", required_role=assignment.role)
+    settings.LDAP_GROUP_ROLE_MAP = {}
+
+    with pytest.raises(ImproperlyConfigured):
+        LDAPBackend._sync_roles(user, [])
+
+    assert user.role_assignments.get().pk == assignment.pk
 
 
 def _admin_credentials(admin, *, totp: str = "") -> dict[str, str]:

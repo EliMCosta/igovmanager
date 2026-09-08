@@ -52,6 +52,8 @@ class LDAPBackend(BaseBackend):
                     attributes=self._search_attributes(service_connection),
                     size_limit=2,
                 )
+                if (service_connection.result or {}).get("result") != 0:
+                    raise LDAPException("A busca do usuário LDAP falhou ou retornou resultado incompleto.")
                 if not found or len(service_connection.entries) != 1:
                     return None
                 entry = service_connection.entries[0]
@@ -81,7 +83,9 @@ class LDAPBackend(BaseBackend):
                 user.first_name = self._first(attributes, "givenName")[:150]
                 user.last_name = self._first(attributes, "sn")[:150]
                 user.email = self._first(attributes, "mail")[:254]
-                user.set_unusable_password()
+                # The password hash also signs existing Django sessions.
+                if created or user.has_usable_password():
+                    user.set_unusable_password()
                 user.save()
                 UserIdentity.objects.update_or_create(
                     user=user,
@@ -141,6 +145,8 @@ class LDAPBackend(BaseBackend):
             search_scope=SUBTREE,
             attributes=[],
         )
+        if (connection.result or {}).get("result") != 0:
+            raise LDAPException("A busca dos grupos LDAP falhou ou retornou resultado incompleto.")
         groups = [entry.entry_dn.strip().casefold() for entry in connection.entries]
         if len(groups) != len(set(groups)):
             raise ImproperlyConfigured("A busca LDAP retornou grupos com DN ambíguo.")
@@ -271,8 +277,16 @@ class LDAPBackend(BaseBackend):
                         )
                 desired_assignments.append((access_role.pk, unit))
         with transaction.atomic():
-            RoleAssignment.objects.filter(user=user, source=AssignmentSource.LDAP).delete()
             try:
+                desired_keys = {(role_code, unit.pk if unit else None) for role_code, unit in desired_assignments}
+                obsolete_ids = [
+                    assignment.pk
+                    for assignment in RoleAssignment.objects.select_for_update(of=("self",)).filter(
+                        user=user, source=AssignmentSource.LDAP
+                    )
+                    if (assignment.role_id, assignment.unit_id) not in desired_keys
+                ]
+                RoleAssignment.objects.filter(pk__in=obsolete_ids).delete()
                 for role_code, unit in desired_assignments:
                     RoleAssignment.objects.get_or_create(
                         user=user,
@@ -282,7 +296,8 @@ class LDAPBackend(BaseBackend):
                     )
             except ValidationError as exc:
                 raise ImproperlyConfigured(
-                    "Mapeamento LDAP inválido: os papéis sincronizados são incompatíveis."
+                    "Mapeamento LDAP inválido: os papéis sincronizados são incompatíveis "
+                    "ou sustentam responsabilidades abertas."
                 ) from exc
 
     def get_user(self, user_id: int):

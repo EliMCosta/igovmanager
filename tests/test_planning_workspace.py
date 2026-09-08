@@ -247,7 +247,7 @@ def test_disposition_form_limits_needs_and_rejects_out_of_scope_posts(client, pl
 def test_content_need_choices_hide_restricted_needs(planning_case, user_factory, rf):
     from django.forms import modelform_factory
 
-    from governance.management_views import _limit_planning_content_form
+    from governance.management_views.planning import _limit_planning_content_form
     from governance.models import PlanningAction, PlanningNeedDisposition
 
     _, _, _, _, need, revision, _ = planning_case

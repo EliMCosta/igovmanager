@@ -22,7 +22,7 @@ from core.models import (
 )
 from core.permissions import has_capability
 
-from .adapters import SourceTaskSpec, apply_source_assignment, registered_adapters
+from .adapters import SourceTaskSpec, apply_source_assignment
 from .models import (
     TERMINAL_PROJECT_STATUSES,
     TERMINAL_TASK_STATUSES,
@@ -930,35 +930,6 @@ def close_source_task(*, source_key: str, cancelled: bool = False, actor=None) -
     task.save()
     _task_activity(task, actor, "SOURCE_CLOSED", task.status_note)
     return True
-
-
-def reconcile_registered_adapters() -> dict[str, int]:
-    result = ReconciliationResult()
-    for adapter in registered_adapters():
-        try:
-            specs = adapter.synchronize()
-            active_keys = set()
-            for spec in specs:
-                active_keys.add(spec.source_key)
-                _, outcome = upsert_source_task(spec)
-                if outcome == "created":
-                    result.created += 1
-                elif outcome == "updated":
-                    result.updated += 1
-                elif outcome == "reopened":
-                    result.reopened += 1
-            stale = Task.objects.filter(
-                source_managed=True,
-                source_type=adapter.source_type,
-            ).exclude(status__in=TERMINAL_TASK_STATUSES)
-            if active_keys:
-                stale = stale.exclude(source_key__in=active_keys)
-            for source_key in stale.values_list("source_key", flat=True):
-                if source_key and close_source_task(source_key=source_key):
-                    result.closed += 1
-        except Exception:
-            result.failures += 1
-    return result.as_dict()
 
 
 def _task_managers(task: Task) -> Iterable:

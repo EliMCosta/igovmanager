@@ -14,7 +14,12 @@ from django.test import Client, RequestFactory
 from django.urls import URLResolver, get_resolver, resolve, reverse
 
 from core.models import Role
-from core.navigation import NAVIGABLE_LIST_DESTINATIONS, ROUTES, management_navigation_state
+from core.navigation import (
+    NAVIGABLE_LIST_DESTINATIONS,
+    ROUTES,
+    management_navigation_state,
+    sidebar_navigation,
+)
 from governance.templatetags.govtic import management_nav_attrs, nav_attrs
 
 
@@ -37,6 +42,11 @@ def _render_management_base(route_name, *, kwargs=None, extra=None):
         "unread_notifications": 0,
     }
     context.update(extra or {})
+    context["management_sidebar"] = sidebar_navigation(
+        context["management_navigation"],
+        global_capabilities=context.get("global_capabilities", ()),
+        compliance_access=context["show_compliance_navigation"],
+    )
     return render_to_string("management/base.html", context)
 
 
@@ -231,10 +241,10 @@ def test_management_sidebar_keeps_parent_current_across_child_pages(route_name, 
         in sidebar
     )
     assert sidebar.count('name="management-sections" open') == 1
-    assert (
-        '<details class="sidebar-section current-branch" name="management-sections" open>'
-        "\n          <summary>Portfólio</summary>"
-    ) in sidebar
+    assert re.search(
+        r'<details class="sidebar-section current-branch" name="management-sections" open>\s*'
+        r'<summary>Portfólio</summary>', sidebar,
+    )
 
 
 def test_management_sections_are_collapsible_and_keep_the_existing_order():
@@ -338,10 +348,10 @@ def test_catalog_navigation_is_owned_by_normatives(route_name, kwargs):
         f'<a class="active" aria-current="page" href="{reverse("management:guiding-document-list")}">'
         in sidebar
     )
-    assert (
-        '<details class="sidebar-section current-branch" name="management-sections" open>'
-        "\n          <summary>Governança</summary>"
-    ) in sidebar
+    assert re.search(
+        r'<details class="sidebar-section current-branch" name="management-sections" open>\s*'
+        r'<summary>Governança</summary>', sidebar,
+    )
     assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
     assert "Catálogo SCF" not in sidebar
     assert "Catálogo SCF" in _breadcrumbs(body)
@@ -469,17 +479,8 @@ def test_contextual_creation_menu_uses_native_expansion_only_when_selection_is_n
 
 
 def test_sidebar_preserves_role_visibility_without_empty_sections():
-    request = _request_for("management:publication-list")
-    body = render_to_string(
-        "management/base.html",
-        {
-            "request": request,
-            "current_roles": [],
-            "global_roles": [],
-            "management_navigation": management_navigation_state(request),
-            "show_compliance_navigation": False,
-            "unread_notifications": 0,
-        },
+    body = _render_management_base(
+        "management:publication-list", extra={"show_compliance_navigation": False}
     )
     sidebar = _sidebar(body)
 
@@ -846,7 +847,7 @@ def test_pagination_distinguishes_current_page_from_disabled_controls():
 def test_every_generic_form_render_declares_a_deterministic_cancel_destination():
     root = Path(__file__).resolve().parents[1]
     for relative_path, template_name in (
-        ("governance/management_views.py", "management/form.html"),
+        *((str(path.relative_to(root)), "management/form.html") for path in (root / "governance/management_views").glob("*.py")),
         ("compliance/views.py", "compliance/form.html"),
     ):
         tree = ast.parse((root / relative_path).read_text())
@@ -869,3 +870,36 @@ def test_every_generic_form_render_declares_a_deterministic_cancel_destination()
 
     assert "data-history-back" not in (root / "templates/management/form.html").read_text()
     assert "window.history.back" not in (root / "static/js/app.js").read_text()
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "management:guiding-document-list",
+        "management:planning-list",
+        "management:decision-list",
+        "management:organization",
+    ],
+)
+def test_governance_navigation_starts_with_documents_and_has_one_current_item(route):
+    sidebar = _sidebar(_render_management_base(route))
+    branch = sidebar[sidebar.index("<summary>Governança</summary>") :].split("</details>", 1)[0]
+    labels = re.findall(r"<span>([^<]+)</span>", branch)
+    assert labels == [
+        "Documentos direcionadores",
+        "Planejamento de TIC",
+        "Decisões e supervisão",
+        "Organização",
+    ]
+    assert branch.count('aria-current="page"') == 1
+    assert f'href="{reverse(route)}"' in branch
+    assert "Visão da governança" not in sidebar
+    assert 'href="/gestao/governanca/"' not in sidebar
+
+
+def test_removed_governance_dashboard_address_returns_not_found(client):
+    from django.urls import NoReverseMatch
+
+    assert client.get("/gestao/governanca/").status_code == 404
+    with pytest.raises(NoReverseMatch):
+        reverse("management:governance-dashboard")

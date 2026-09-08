@@ -53,7 +53,6 @@ from governance.models import (
     SupplierEvaluation,
     TopologyEdge,
 )
-from governance.services.dashboard import collect_open_responsibilities
 from governance.services.oversight import (
     approve_continuity_plan,
     approve_contract_review,
@@ -74,6 +73,7 @@ from governance.services.oversight import (
     submit_measurement,
     submit_supplier_evaluation,
 )
+from governance.services.responsibilities import collect_open_responsibilities
 from governance.services.review_support import notify
 from tests.planning_helpers import plan_execution, planned_objective
 
@@ -227,7 +227,7 @@ def test_risk_scores_and_objective_rules(client, unit, user_factory):
     assert risk.residual_score == 6
     assert risk.residual_level == "Médio"
     client.force_login(owner)
-    assert client.get(reverse("management:governance-dashboard")).status_code == 200
+    assert client.get(reverse("management:dashboard")).status_code == 200
     assert client.get(reverse("management:objective-detail", args=[objective.pk])).status_code == 200
     assert client.get(reverse("management:risk-detail", args=[risk.pk])).status_code == 200
 

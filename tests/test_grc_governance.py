@@ -59,7 +59,6 @@ from governance.models import (
     PublicationState,
 )
 from governance.services import publication as publication_service
-from governance.services.dashboard import collect_open_responsibilities
 from governance.services.guiding_documents import (
     approve_revision,
     inspect_guiding_document_pdf,
@@ -70,6 +69,7 @@ from governance.services.guiding_documents import (
     submit_revision,
 )
 from governance.services.publication import approve, prepare_draft, submit_for_review
+from governance.services.responsibilities import collect_open_responsibilities
 from tests.planning_helpers import plan_execution
 
 
@@ -379,16 +379,16 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
     activate_baseline(baseline, manager)
     client.force_login(viewer)
 
-    dashboard_url = reverse("management:governance-dashboard")
-    assert client.get(dashboard_url).context["summary"]["rasci_gaps"] == 0
+    dashboard_url = reverse("management:dashboard")
+    assert next(item["value"] for item in client.get(dashboard_url).context["domain_overview"][0]["items"] if item["label"] == "Lacunas RASCI") == 0
 
     owner.role_assignments.all().delete()
-    assert client.get(dashboard_url).context["summary"]["rasci_gaps"] == 1
+    assert next(item["value"] for item in client.get(dashboard_url).context["domain_overview"][0]["items"] if item["label"] == "Lacunas RASCI") == 1
 
     owner.role_assignments.create(role=Role.VIEWER)
     owner.is_active = False
     owner.save(update_fields=["is_active"])
-    assert client.get(dashboard_url).context["summary"]["rasci_gaps"] == 1
+    assert next(item["value"] for item in client.get(dashboard_url).context["domain_overview"][0]["items"] if item["label"] == "Lacunas RASCI") == 1
 
 
 @pytest.mark.django_db
@@ -435,7 +435,7 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
     client.force_login(author)
     assert client.get(reverse("management:guiding-document-list")).status_code == 200
     assert client.get(reverse("management:guiding-document-detail", args=[document.pk])).status_code == 200
-    assert client.get(reverse("management:governance-dashboard")).status_code == 200
+    assert client.get(reverse("management:dashboard")).status_code == 200
     api_document = client.get(f"/api/v1/governanca/documentos-direcionadores/{document.pk}/")
     assert api_document.status_code == 200
     assert api_document.json()["current_status"] == GuidingDocumentRevisionState.APPROVED

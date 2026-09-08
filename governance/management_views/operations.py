@@ -1,0 +1,684 @@
+from __future__ import annotations
+
+import re
+from datetime import date
+from uuid import UUID
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import (
+    CharField,
+    F,
+    Q,
+    Value,
+)
+from django.http import Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.html import format_html
+from django.views.decorators.http import require_POST
+
+from compliance.models import (
+    CatalogImportStatus,
+    SCFCatalogImport,
+)
+from compliance.permissions import can_import_catalog
+from core.list_filters import choice_filter, date_filter, list_filter_context, search_filter
+from core.models import (
+    AuditEvent,
+    BackgroundJob,
+    CapabilityCode,
+    JobStatus,
+    Notification,
+)
+from core.permissions import (
+    active_unit_scope_id,
+    has_any_capability,
+)
+from governance.forms import (
+    GLPIConnectionForm,
+    ImportUploadForm,
+)
+from governance.management_views.common import (
+    _page,
+    global_capabilities_required,
+)
+from governance.models import (
+    ExportFormat,
+    ExportRequest,
+    ExportStatus,
+    ImportBatch,
+    ImportRowStatus,
+    ImportStatus,
+)
+from governance.services.imports import create_import_upload
+from integrations.models import GLPIConnection
+
+
+def _can_view_job(user, job: BackgroundJob) -> bool:
+    if has_any_capability(user, CapabilityCode.JOBS_VIEW, unit_id=""):
+        return True
+    payload = job.payload if isinstance(job.payload, dict) else {}
+    integration_job_identifier = {
+        "glpi.sync_connection": "connection_id",
+        "glpi.reconcile_mapping": "mapping_id",
+    }.get(job.job_type)
+    if integration_job_identifier and payload.get(integration_job_identifier):
+        return has_any_capability(
+            user,
+            CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+            CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+            unit_id="",
+        )
+    if export_id := payload.get("export_id"):
+        return ExportRequest.objects.filter(pk=export_id, requested_by=user).exists()
+    if batch_id := payload.get("batch_id"):
+        return (
+            ImportBatch.objects.filter(pk=batch_id, uploaded_by=user).exists()
+            or SCFCatalogImport.objects.filter(pk=batch_id, uploaded_by=user).exists()
+        )
+    if notification_id := payload.get("notification_id"):
+        return Notification.objects.filter(pk=notification_id, recipient=user).exists()
+    return False
+
+
+_SENSITIVE_JOB_KEYS = {
+    "access_token",
+    "api_key",
+    "app_token",
+    "authorization",
+    "client_secret",
+    "credential",
+    "oauth_password",
+    "password",
+    "refresh_token",
+    "secret",
+    "session_token",
+    "token",
+    "user_token",
+    "webhook_secret",
+}
+
+
+def _sanitize_job_value(value, *, key: str = ""):
+    normalized = key.lower().replace("-", "_")
+    if normalized and any(marker in normalized for marker in _SENSITIVE_JOB_KEYS):
+        return "[protegido]"
+    if isinstance(value, dict):
+        return {item_key: _sanitize_job_value(item, key=str(item_key)) for item_key, item in value.items()}
+    if isinstance(value, list):
+        return [_sanitize_job_value(item) for item in value]
+    return value
+
+
+def _job_connection_id(job: BackgroundJob) -> UUID | None:
+    payload = job.payload if isinstance(job.payload, dict) else {}
+    try:
+        return UUID(str(payload.get("connection_id")))
+    except (TypeError, ValueError):
+        return None
+
+
+def _sanitize_job_error(
+    job: BackgroundJob,
+    *,
+    connections_by_id: dict[UUID, GLPIConnection] | None = None,
+) -> str:
+    value = job.last_error or ""
+    value = re.sub(
+        r"(?i)\b(bearer|user_token|session-token)\s+[A-Za-z0-9._~+/=-]+",
+        r"\1 [protegido]",
+        value,
+    )
+    if connection_id := _job_connection_id(job):
+        connection = (
+            connections_by_id.get(connection_id)
+            if connections_by_id is not None
+            else GLPIConnection.objects.filter(pk=connection_id).first()
+        )
+        if connection:
+            for field in GLPIConnectionForm.secret_fields + ("access_token", "refresh_token"):
+                secret = getattr(connection, field, "")
+                if secret:
+                    value = value.replace(secret, "[protegido]")
+    return value
+
+
+def _job_links(job: BackgroundJob) -> list[dict[str, str]]:
+    payload = job.payload if isinstance(job.payload, dict) else {}
+    links = []
+    if export_id := payload.get("export_id"):
+        links.append({"label": "Exportação", "url": reverse("management:export-detail", args=[export_id])})
+    if batch_id := payload.get("batch_id"):
+        if ImportBatch.objects.filter(pk=batch_id).exists():
+            links.append({"label": "Importação", "url": reverse("management:import-detail", args=[batch_id])})
+        elif SCFCatalogImport.objects.filter(pk=batch_id).exists():
+            links.append(
+                {"label": "Importação SCF", "url": reverse("management:scf-import-detail", args=[batch_id])}
+            )
+    if payload.get("connection_id"):
+        links.append({"label": "Integração GLPI", "url": reverse("management:integration-list")})
+    if mapping_id := payload.get("mapping_id"):
+        links.append(
+            {
+                "label": "Conflito GLPI",
+                "url": reverse("management:integration-mapping-detail", args=[mapping_id]),
+            }
+        )
+    if notification_id := payload.get("notification_id"):
+        notification = Notification.objects.filter(pk=notification_id).first()
+        if notification and notification.link:
+            links.append({"label": notification.title, "url": notification.link})
+    return links
+
+
+@global_capabilities_required(CapabilityCode.JOBS_VIEW)
+def job_list(request: HttpRequest) -> HttpResponse:
+    queryset = BackgroundJob.objects.all().order_by("-created_at")
+    query = request.GET.get("q", "").strip()
+    selected_status = request.GET.get("status", "").strip()
+    if query:
+        queryset = queryset.filter(Q(job_type__icontains=query) | Q(unique_key__icontains=query))
+    if selected_status in JobStatus.values:
+        queryset = queryset.filter(status=selected_status)
+    page = Paginator(queryset, 30).get_page(request.GET.get("page"))
+    connections_by_id = GLPIConnection.objects.in_bulk(
+        connection_id for job in page if (connection_id := _job_connection_id(job)) is not None
+    )
+    for job in page:
+        job.sanitized_error = _sanitize_job_error(job, connections_by_id=connections_by_id)
+    return render(
+        request,
+        "management/job_list.html",
+        {
+            "page": page,
+            "query": query,
+            "selected_status": selected_status,
+            "status_choices": JobStatus.choices,
+        },
+    )
+
+
+@login_required
+def job_detail(request: HttpRequest, pk) -> HttpResponse:
+    job = get_object_or_404(BackgroundJob, pk=pk)
+    if not _can_view_job(request.user, job):
+        raise PermissionDenied
+    return render(
+        request,
+        "management/job_detail.html",
+        {
+            "job": job,
+            "sanitized_payload": _sanitize_job_value(job.payload),
+            "sanitized_result": _sanitize_job_value(job.result),
+            "sanitized_error": _sanitize_job_error(job),
+            "job_links": _job_links(job),
+            "can_retry": job.status == JobStatus.DEAD
+            and has_any_capability(request.user, CapabilityCode.JOBS_RETRY, unit_id=""),
+        },
+    )
+
+
+@global_capabilities_required(CapabilityCode.JOBS_RETRY)
+@require_POST
+def job_retry(request: HttpRequest, pk) -> HttpResponse:
+    reason = request.POST.get("reason", "").strip()
+    if not reason:
+        messages.error(request, "Informe a justificativa para repetir o trabalho.")
+        return redirect("management:job-detail", pk=pk)
+    with transaction.atomic():
+        job = get_object_or_404(BackgroundJob.objects.select_for_update(), pk=pk, status=JobStatus.DEAD)
+        job.status = JobStatus.RETRY
+        job.attempts = 0
+        job.run_at = timezone.now()
+        job.locked_at = None
+        job.locked_by = ""
+        job.finished_at = None
+        job.save(
+            update_fields=[
+                "status",
+                "attempts",
+                "run_at",
+                "locked_at",
+                "locked_by",
+                "finished_at",
+                "updated_at",
+            ]
+        )
+        AuditEvent.append(
+            action="BACKGROUND_JOB_RETRY",
+            object_type="core.backgroundjob",
+            object_id=str(job.pk),
+            actor=request.user,
+            request_id=request.request_id,
+            metadata={"job_type": job.job_type, "reason": reason},
+        )
+    messages.success(request, "Trabalho devolvido à fila.")
+    return redirect("management:job-detail", pk=pk)
+
+
+@login_required
+@require_POST
+def export_create(request: HttpRequest, format: str) -> HttpResponse:
+    if format not in ExportFormat.values:
+        raise Http404
+    with transaction.atomic():
+        export = ExportRequest.objects.create(
+            requested_by=request.user,
+            format=format,
+            parameters={"unit_id": active_unit_scope_id(request.user)},
+        )
+        job, _ = BackgroundJob.enqueue(
+            "export.generate",
+            {"export_id": str(export.pk)},
+            unique_key=f"export:{export.pk}",
+            priority=60,
+        )
+    messages.success(
+        request,
+        format_html(
+            'Exportação colocada na fila. <a href="{}">Acompanhar trabalho</a>.',
+            reverse("management:job-detail", args=[job.pk]),
+        ),
+    )
+    return redirect("management:export-detail", pk=export.pk)
+
+
+@login_required
+def export_list(request: HttpRequest) -> HttpResponse:
+    queryset = ExportRequest.objects.select_related("requested_by").order_by("-created_at")
+    if not has_any_capability(request.user, CapabilityCode.AUDIT_VIEW, unit_id=""):
+        queryset = queryset.filter(requested_by=request.user)
+    query = request.GET.get("q", "").strip()
+    selected_status = request.GET.get("status", "").strip()
+    selected_format = request.GET.get("format", "").strip()
+    if query:
+        queryset = queryset.filter(
+            Q(filename__icontains=query)
+            | Q(requested_by__username__icontains=query)
+            | Q(requested_by__first_name__icontains=query)
+            | Q(requested_by__last_name__icontains=query)
+        )
+    if selected_status in ExportStatus.values:
+        queryset = queryset.filter(status=selected_status)
+    if selected_format in ExportFormat.values:
+        queryset = queryset.filter(format=selected_format)
+    return render(
+        request,
+        "management/export_list.html",
+        {
+            "page": Paginator(queryset, 30).get_page(request.GET.get("page")),
+            "query": query,
+            "selected_status": selected_status,
+            "selected_format": selected_format,
+            "status_choices": ExportStatus.choices,
+            "format_choices": ExportFormat.choices,
+        },
+    )
+
+
+@login_required
+def export_detail(request: HttpRequest, pk) -> HttpResponse:
+    export = get_object_or_404(ExportRequest, pk=pk)
+    if export.requested_by_id != request.user.pk and not has_any_capability(
+        request.user, CapabilityCode.AUDIT_VIEW, unit_id=""
+    ):
+        raise PermissionDenied
+    return render(request, "management/export_detail.html", {"export": export})
+
+
+@login_required
+def export_download(request: HttpRequest, pk) -> HttpResponse:
+    export = get_object_or_404(ExportRequest, pk=pk)
+    if export.requested_by_id != request.user.pk and not has_any_capability(
+        request.user, CapabilityCode.AUDIT_VIEW, unit_id=""
+    ):
+        raise PermissionDenied
+    if export.status != ExportStatus.READY or not export.content:
+        raise Http404
+    if export.expires_at and export.expires_at < timezone.now():
+        return HttpResponse("Exportação expirada.", status=410)
+    export.downloaded_at = timezone.now()
+    export.save(update_fields=["downloaded_at", "updated_at"])
+    response = HttpResponse(bytes(export.content), content_type=export.content_type)
+    response["Content-Disposition"] = f'attachment; filename="{export.filename}"'
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@global_capabilities_required(CapabilityCode.CONTRACT_IMPORT_MANAGE)
+def import_upload(request: HttpRequest) -> HttpResponse:
+    form = ImportUploadForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        uploaded = form.cleaned_data["file"]
+        try:
+            with transaction.atomic():
+                batch = create_import_upload(uploaded.read(), uploaded.name, request.user)
+                job, _ = BackgroundJob.enqueue(
+                    "contract.stage_import",
+                    {"batch_id": str(batch.pk)},
+                    unique_key=f"contract-stage:{batch.pk}",
+                    priority=25,
+                )
+        except ValidationError as exc:
+            form.add_error("file", exc)
+        else:
+            messages.success(
+                request,
+                format_html(
+                    'Arquivo recebido e validação enfileirada. <a href="{}">Acompanhar trabalho</a>.',
+                    reverse("management:job-detail", args=[job.pk]),
+                ),
+            )
+            return redirect("management:import-detail", pk=batch.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "cancel_url": reverse("management:import-list"),
+            "description": "Envie o arquivo CSV para validação antes de aplicar os dados contratuais.",
+            "eyebrow": "Operação · Importações",
+            "form": form,
+            "submit_label": "Enviar para validação",
+            "title": "Importar contratos",
+        },
+    )
+
+
+@login_required
+def import_list(request: HttpRequest) -> HttpResponse:
+    can_view_contract_imports = has_any_capability(
+        request.user,
+        CapabilityCode.CONTRACT_IMPORT_VIEW,
+        CapabilityCode.CONTRACT_IMPORT_MANAGE,
+        unit_id="",
+    )
+    can_view_scf_imports = can_import_catalog(request.user)
+    if not can_view_contract_imports and not can_view_scf_imports:
+        raise PermissionDenied
+
+    query = request.GET.get("q", "").strip()
+    import_type = request.GET.get("type", "").strip()
+    status = request.GET.get("status", "").strip()
+    available_types = {
+        value
+        for value, allowed in [
+            ("contract", can_view_contract_imports),
+            ("scf", can_view_scf_imports),
+        ]
+        if allowed
+    }
+    if import_type not in {"", *available_types}:
+        import_type = ""
+    status_labels = {}
+    if can_view_contract_imports:
+        status_labels.update(ImportStatus.choices)
+    if can_view_scf_imports:
+        status_labels.update(CatalogImportStatus.choices)
+    if can_view_contract_imports and can_view_scf_imports:
+        status_labels["PROCESSING"] = "Processando / importando"
+    if status not in {"", *status_labels}:
+        status = ""
+
+    projections = []
+    projection_fields = (
+        "id",
+        "created_at",
+        "original_name",
+        "status",
+        "summary",
+        "uploaded_by_name",
+        "import_kind",
+        "import_type",
+        "import_version",
+    )
+    if can_view_contract_imports and import_type in {"", "contract"}:
+        contract_imports = ImportBatch.objects.all()
+        if query:
+            contract_imports = contract_imports.filter(
+                Q(original_name__icontains=query)
+                | Q(uploaded_by__username__icontains=query)
+                | Q(uploaded_by__first_name__icontains=query)
+                | Q(uploaded_by__last_name__icontains=query)
+            )
+        if status:
+            contract_imports = contract_imports.filter(status=status)
+        projections.append(
+            contract_imports.annotate(
+                import_kind=Value("contract", output_field=CharField()),
+                import_type=Value("Contratos", output_field=CharField()),
+                import_version=Value("", output_field=CharField()),
+                uploaded_by_name=F("uploaded_by__username"),
+            )
+            .values(*projection_fields)
+            .order_by()
+        )
+    if can_view_scf_imports and import_type in {"", "scf"}:
+        scf_imports = SCFCatalogImport.objects.all()
+        if query:
+            scf_imports = scf_imports.filter(
+                Q(original_name__icontains=query)
+                | Q(detected_version__icontains=query)
+                | Q(uploaded_by__username__icontains=query)
+                | Q(uploaded_by__first_name__icontains=query)
+                | Q(uploaded_by__last_name__icontains=query)
+            )
+        if status:
+            scf_imports = scf_imports.filter(status=status)
+        projections.append(
+            scf_imports.annotate(
+                import_kind=Value("scf", output_field=CharField()),
+                import_type=Value("Catálogo SCF", output_field=CharField()),
+                import_version=F("detected_version"),
+                uploaded_by_name=F("uploaded_by__username"),
+            )
+            .values(*projection_fields)
+            .order_by()
+        )
+
+    imports = projections[0]
+    if len(projections) == 2:
+        imports = imports.union(projections[1], all=True)
+    page = Paginator(imports.order_by("-created_at"), 30).get_page(request.GET.get("page"))
+    contract_status_labels = dict(ImportStatus.choices)
+    scf_status_labels = dict(CatalogImportStatus.choices)
+    for item in page.object_list:
+        if item["import_kind"] == "contract":
+            row_count = item["summary"].get("rows")
+            item["detail_url"] = reverse("management:import-detail", args=[item["id"]])
+            item["status_label"] = contract_status_labels[item["status"]]
+            item["summary"] = f"{row_count} linhas" if row_count is not None else "—"
+        else:
+            control_count = item["summary"].get("controls")
+            summary_parts = []
+            if item["import_version"]:
+                summary_parts.append(f"SCF {item['import_version']}")
+            if control_count is not None:
+                summary_parts.append(f"{control_count} controles")
+            item["detail_url"] = reverse("management:scf-import-detail", args=[item["id"]])
+            item["status_label"] = scf_status_labels[item["status"]]
+            item["summary"] = " · ".join(summary_parts) or "—"
+        item["type"] = item["import_type"]
+        item["uploaded_by"] = item["uploaded_by_name"]
+
+    type_choices = [
+        (value, label)
+        for value, label in [("contract", "Contratos"), ("scf", "Catálogo SCF")]
+        if value in available_types
+    ]
+    filters = list_filter_context(
+        clear_url=reverse("management:import-list"),
+        total=page.paginator.count,
+        filter_id="import-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Arquivo, versão ou usuário",
+            ),
+            choice_filter(
+                "type",
+                "Tipo",
+                import_type,
+                type_choices,
+                empty_label="Todos os tipos",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                status_labels.items(),
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            dict(type_choices).get(import_type),
+            status_labels.get(status),
+        ],
+    )
+
+    return render(
+        request,
+        "management/import_list.html",
+        {
+            "can_import_contracts": has_any_capability(
+                request.user,
+                CapabilityCode.CONTRACT_IMPORT_MANAGE,
+                unit_id="",
+            ),
+            "can_import_scf": can_view_scf_imports,
+            "page": page,
+            "query": query,
+            "import_type": import_type,
+            "status": status,
+            **filters,
+        },
+    )
+
+
+@global_capabilities_required(
+    CapabilityCode.CONTRACT_IMPORT_VIEW,
+    CapabilityCode.CONTRACT_IMPORT_MANAGE,
+)
+def import_detail(request: HttpRequest, pk) -> HttpResponse:
+    batch = get_object_or_404(ImportBatch, pk=pk)
+    row_status = request.GET.get("row_status", "").strip()
+    rows = batch.rows.select_related("contract")
+    if row_status in ImportRowStatus.values:
+        rows = rows.filter(status=row_status)
+    page = Paginator(rows, 30).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "management/import_detail.html",
+        {
+            "batch": batch,
+            "page": page,
+            "row_status": row_status,
+            "row_status_choices": ImportRowStatus.choices,
+        },
+    )
+
+
+@global_capabilities_required(CapabilityCode.CONTRACT_IMPORT_MANAGE)
+@require_POST
+def import_confirm(request: HttpRequest, pk) -> HttpResponse:
+    batch = get_object_or_404(ImportBatch, pk=pk)
+    if batch.status != ImportStatus.VALIDATED or batch.rows.filter(status="INVALID").exists():
+        messages.error(request, "O lote não está validado ou contém linhas inválidas.")
+    else:
+        job, _ = BackgroundJob.enqueue(
+            "contract.import_batch",
+            {"batch_id": str(batch.pk)},
+            unique_key=f"contract-import:{batch.pk}",
+            priority=30,
+        )
+        messages.success(
+            request,
+            format_html(
+                'Importação colocada na fila. <a href="{}">Acompanhar trabalho</a>.',
+                reverse("management:job-detail", args=[job.pk]),
+            ),
+        )
+    return redirect("management:import-detail", pk=pk)
+
+
+@global_capabilities_required(CapabilityCode.AUDIT_VIEW)
+def audit_list(request: HttpRequest) -> HttpResponse:
+    queryset = AuditEvent.objects.select_related("actor")
+    query = request.GET.get("q", "").strip()
+    source = request.GET.get("source", "").strip()
+    date_from = request.GET.get("date_from", "").strip()
+    date_to = request.GET.get("date_to", "").strip()
+    source_choices = list(AuditEvent.objects.order_by().values_list("source", "source").distinct())
+    if source not in {"", *(value for value, _ in source_choices)}:
+        source = ""
+    for parameter, value in [("date_from", date_from), ("date_to", date_to)]:
+        if value:
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                if parameter == "date_from":
+                    date_from = ""
+                else:
+                    date_to = ""
+    if query:
+        queryset = queryset.filter(
+            Q(action__icontains=query)
+            | Q(object_type__icontains=query)
+            | Q(object_id__icontains=query)
+            | Q(actor_identifier__icontains=query)
+            | Q(request_id__icontains=query)
+        )
+    if source:
+        queryset = queryset.filter(source=source)
+    if date_from:
+        queryset = queryset.filter(occurred_at__date__gte=date_from)
+    if date_to:
+        queryset = queryset.filter(occurred_at__date__lte=date_to)
+    page = _page(request, queryset)
+    filters = list_filter_context(
+        clear_url=reverse("management:audit-list"),
+        total=page.paginator.count,
+        filter_id="audit-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Ação, objeto, usuário ou request ID",
+            ),
+            choice_filter(
+                "source",
+                "Origem",
+                source,
+                source_choices,
+                empty_label="Todas as origens",
+            ),
+            date_filter("date_from", "Data inicial", date_from),
+            date_filter("date_to", "Data final", date_to),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            f"origem: {source}" if source else None,
+            f"a partir de {date.fromisoformat(date_from):%d/%m/%Y}" if date_from else None,
+            f"até {date.fromisoformat(date_to):%d/%m/%Y}" if date_to else None,
+        ],
+    )
+    return render(
+        request,
+        "management/audit_list.html",
+        {
+            "page": page,
+            "query": query,
+            "source": source,
+            "date_from": date_from,
+            "date_to": date_to,
+            **filters,
+        },
+    )

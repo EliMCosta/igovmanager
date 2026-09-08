@@ -11,7 +11,7 @@ from compliance.models import (
 )
 from compliance.services.dashboard import effective_control_rows
 from core.models import AuditEvent, CapabilityCode
-from core.permissions import has_role, scope_queryset
+from core.permissions import has_any_capability, scope_queryset
 from governance.models import (
     GovernanceRisk,
     GovernanceRiskAssessment,
@@ -40,8 +40,8 @@ def can_manage_risk(user, risk: GovernanceRisk | None = None) -> bool:
     if not user or not user.is_authenticated:
         return False
     if risk is None:
-        return has_role(user, *RISK_WRITE_ROLES)
-    return has_role(user, *RISK_WRITE_ROLES, unit_id=str(risk.unit_id))
+        return has_any_capability(user, *RISK_WRITE_ROLES)
+    return has_any_capability(user, *RISK_WRITE_ROLES, unit_id=str(risk.unit_id))
 
 
 def _ensure_risk_manager(actor, risk: GovernanceRisk) -> None:
@@ -71,7 +71,7 @@ def _current_policy() -> RiskPolicy:
 
 @transaction.atomic
 def approve_risk_policy(policy: RiskPolicy, actor) -> RiskPolicy:
-    if not has_role(actor, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+    if not has_any_capability(actor, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
         raise PermissionDenied("Somente a governança institucional pode aprovar a política de risco.")
     policy = RiskPolicy.objects.select_for_update().get(pk=policy.pk)
     if policy.state != RiskPolicyState.DRAFT:

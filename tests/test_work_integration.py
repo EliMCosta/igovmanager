@@ -55,6 +55,35 @@ from work.services import (
 
 
 @pytest.mark.django_db
+def test_removing_last_unit_representative_preserves_open_task_scope(unit, other_unit, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    representative = user_factory(role=Role.VIEWER, unit=other_unit)
+    replacement = user_factory(role=Role.VIEWER, unit=other_unit)
+    today = timezone.localdate()
+    project = create_project(
+        actor=admin, manager=admin, unit=unit, code="UNIT-REPRESENTATION",
+        title="Equipe de duas unidades", description="Execução compartilhada",
+        planned_start=today, planned_end=today + timedelta(days=30),
+    )
+    member = add_project_member(actor=admin, project=project, user=representative, unit=other_unit)
+    task = create_task(
+        actor=admin, project=project, unit=other_unit, assignee=admin, title="Entrega da outra unidade"
+    )
+
+    with pytest.raises(ValidationError, match="representante"):
+        remove_project_member(actor=admin, member=member)
+    assert project.memberships.filter(pk=member.pk).exists()
+    task.refresh_from_db()
+    task.full_clean()
+
+    add_project_member(actor=admin, project=project, user=replacement, unit=other_unit)
+    remove_project_member(actor=admin, member=member)
+    assert not project.memberships.filter(pk=member.pk).exists()
+    task.refresh_from_db()
+    task.full_clean()
+
+
+@pytest.mark.django_db
 def test_project_summary_hides_restricted_content_and_institutional_requires_global_role(
     client,
     unit,
@@ -693,3 +722,43 @@ def test_postgresql_pool_claim_has_exactly_one_winner(unit, user_factory):
     assert sorted(result for result, _ in outcomes) == ["conflict", "won"]
     task.refresh_from_db()
     assert task.assignee_id in {first.pk, second.pk}
+
+
+@pytest.mark.django_db
+def test_responsibility_source_survives_presentation_changes(unit, user_factory, monkeypatch):
+    from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
+    from governance.services.responsibilities import collect_open_responsibilities
+    from work.reconciliation import reconcile_responsibilities
+    from work.services import assign_task
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    replacement = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    admin = user_factory(role=Role.ADMIN)
+    start = timezone.now() + timedelta(days=1)
+    change = ChangeAssessment.objects.create(
+        external_reference="SOURCE-METADATA", title="Mudança em preparação",
+        description="Validar a identidade da origem", unit=unit,
+        change_type=ReferenceValue.objects.get(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL"),
+        owner=owner, requester=owner, planned_start=start, planned_end=start + timedelta(hours=1),
+        likelihood=2,
+    )
+    task = Task.objects.get(source_type="governance", source_object_id=str(change.pk))
+    source_key = task.source_key
+
+    def renamed_presentation(user, **kwargs):
+        context = collect_open_responsibilities(user, **kwargs)
+        for item in context["tasks"]:
+            item["title"] = "Um novo título sem identificação do módulo"
+            item["url"] = "/gestao/um-novo-endereco/"
+        return context
+
+    monkeypatch.setattr("work.reconciliation.collect_open_responsibilities", renamed_presentation)
+    result = reconcile_responsibilities({owner.pk})
+    assert result["failures"] == 0
+    task.refresh_from_db()
+    assert task.source_key == source_key
+    assert task.source_snapshot["model_label"] == "governance.changeassessment"
+    assert task.source_snapshot["assignment_field"] == "owner"
+    assign_task(actor=admin, task=task, assignee=replacement)
+    change.refresh_from_db()
+    assert change.owner == replacement

@@ -2,17 +2,15 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from urllib.parse import urlsplit
 
-from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.urls import Resolver404, resolve, reverse
+from django.urls import reverse
 
 from compliance.models import CatalogImportStatus, SCFCatalogImport
 from core.models import BackgroundJob, CapabilityCode, JobStatus
 from governance.models import ImportBatch, ImportStatus
-from governance.services.dashboard import collect_open_responsibilities
+from governance.services.responsibilities import collect_open_responsibilities
 from integrations.models import ExternalMapping, SyncState
 
 from .adapters import SourceTaskSpec
@@ -21,109 +19,12 @@ from .services import ReconciliationResult, close_source_task, upsert_source_tas
 
 logger = logging.getLogger(__name__)
 
-ROUTE_SOURCE_MAP = {
-    "objective-detail": ("governance.ictstrategicobjective", "owner"),
-    "decision-detail": ("governance.governancedecision", "owner"),
-    "risk-detail": ("governance.governancerisk", "owner"),
-    "indicator-detail": ("governance.performanceindicator", "owner"),
-    "process-detail": ("governance.itprocess", "owner"),
-    "continuity-detail": ("governance.continuityplan", "owner"),
-    "guiding-document-detail": ("governance.guidingdocument", "owner"),
-    "change-detail": ("governance.changeassessment", "owner"),
-    "supplier-evaluation-detail": ("governance.supplierevaluation", "evaluator"),
-    "publication-detail": ("governance.publication", ""),
-    "assessment-detail": ("compliance.controlassessment", "executor"),
-    "external-audit-diligence-detail": ("compliance.externalauditdiligence", "owner"),
-    "finding-detail": ("compliance.compliancefinding", "owner"),
-}
-
 FUNCTIONAL_CAPABILITIES = {
     ("contratos", "execute"): CapabilityCode.CONTRACTS_INSPECT,
     ("documentos-direcionadores", "execute"): CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
     ("planejamento", "execute"): CapabilityCode.PLANNING_MANAGE,
     ("publicacoes", "execute"): CapabilityCode.PUBLICATIONS_PREPARE,
 }
-
-MARKER_SOURCE_MAP = {
-    "workflow:measurement:": ("governance.indicatormeasurement", "measured_by", "reviewer"),
-    "workflow:contract-review:": (
-        "governance.contractperformancereview",
-        "prepared_by",
-        "reviewer",
-    ),
-    "workflow:guiding-document:": (
-        "governance.guidingdocumentrevision",
-        "",
-        "reviewer",
-    ),
-    "workflow:continuity:": ("governance.continuityplan", "owner", "reviewer"),
-    "workflow:supplier-evaluation:": (
-        "governance.supplierevaluation",
-        "evaluator",
-        "reviewer",
-    ),
-    "workflow:planning-foundation:": (
-        "governance.planningfoundationrevision",
-        "",
-        "decision_recorder",
-    ),
-    "workflow:planning-revision:": (
-        "governance.ictplanrevision",
-        "",
-        "decision_recorder",
-    ),
-    "workflow:planning-period:": (
-        "governance.planningmonitoringperiod",
-        "",
-        "decision_recorder",
-    ),
-    "workflow:planning-need:": ("governance.planningneed", "requester", ""),
-    "workflow:publication:": ("governance.publication", "", "reviewer"),
-}
-
-
-def _route_name(url: str) -> str:
-    try:
-        return resolve(urlsplit(url).path).url_name or ""
-    except Resolver404:
-        return ""
-
-
-def _source_meta(item: dict, candidate_user_id: int) -> tuple[str, str, str]:
-    key = item["_key"]
-    object_id = key.rsplit(":", 1)[-1]
-    for marker, (model_label, execute_field, review_field) in MARKER_SOURCE_MAP.items():
-        if marker in key:
-            field = review_field if item["group"] == "review" else execute_field
-            return model_label, field, object_id
-
-    route_name = _route_name(item["url"])
-    model_label, field = ROUTE_SOURCE_MAP.get(route_name, ("", ""))
-    if item["domain_key"] == "obrigacoes":
-        model_label, field = "governance.contractobligation", "owner"
-    elif item["domain_key"] == "contratos" and route_name == "contract-detail":
-        model_label, field = "", ""
-    elif item["domain_key"] == "conformidade" and route_name == "finding-detail":
-        if item["title"].startswith("Providência"):
-            model_label, field = "compliance.findingaction", "owner"
-    if model_label == "governance.changeassessment" and item["group"] == "review":
-        field = "decision_reviewer"
-    elif model_label == "governance.continuityplan" and item["group"] == "review":
-        field = "reviewer"
-    elif model_label == "governance.supplierevaluation" and item["group"] == "review":
-        field = "reviewer"
-    elif model_label == "governance.publication" and item["group"] == "review":
-        field = "reviewer"
-    elif model_label == "compliance.controlassessment":
-        try:
-            source = apps.get_model(model_label).objects.only("executor_id", "reviewer_id").get(
-                pk=object_id
-            )
-            field = "reviewer" if source.reviewer_id == candidate_user_id else "executor"
-        except (LookupError, apps.get_model(model_label).DoesNotExist):
-            field = ""
-    return model_label, field, object_id
-
 
 def _kind_for_group(group: str, legacy_kind: str = "") -> str:
     if legacy_kind == "followup":
@@ -226,7 +127,9 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
                 if full
                 else (old_followers - affected_ids) | current_followers
             )
-            model_label, assignment_field, object_id = _source_meta(primary, assignee_id)
+            model_label = primary["_source_model"]
+            assignment_field = primary["_assignment_field"]
+            object_id = primary["_source_object_id"]
             required_capability_id = None
             if not assignment_field:
                 required_capability_id = FUNCTIONAL_CAPABILITIES.get(

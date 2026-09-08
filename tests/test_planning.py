@@ -91,7 +91,6 @@ from governance.models import (
     Service,
     Supplier,
 )
-from governance.services.dashboard import collect_open_responsibilities
 from governance.services.files import inspect_safe_pdf
 from governance.services.guiding_documents import (
     approve_revision as approve_guiding_document_revision,
@@ -146,6 +145,7 @@ from governance.services.publication import (
     resource_payload,
     submit_for_review,
 )
+from governance.services.responsibilities import collect_open_responsibilities
 
 
 def _future_year(value: date, years: int) -> date:
@@ -2573,7 +2573,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     approved_measurement.refresh_from_db()
     contract_review = ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=period.period_start.replace(day=1),
+        reference_month=period.period_end.replace(day=1),
         prepared_by=manager,
         summary="Fiscalização baseada no acompanhamento restrito.",
         gross_amount=Decimal("1000"),

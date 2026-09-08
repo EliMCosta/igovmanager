@@ -1,0 +1,294 @@
+from __future__ import annotations
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import (
+    Q,
+)
+from django.http import Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import (
+    CapabilityCode,
+    Role,
+)
+from core.permissions import (
+    has_any_capability,
+)
+from governance.forms import (
+    ChangeAssessmentForm,
+)
+from governance.management_views.common import (
+    _check_role_unit,
+    _check_unit,
+    _error_message,
+    _limit_form_units,
+    _page,
+    _posted_reason,
+    _posted_reassignment,
+    _posted_reviewer,
+    _scoped,
+    _workflow_actions,
+    capabilities_required,
+    roles_required,
+)
+from governance.models import (
+    ChangeAssessment,
+    ChangeStatus,
+)
+from governance.services.oversight import (
+    assess_change,
+    decide_change,
+    reassign_change,
+    return_change,
+)
+from governance.services.topology import (
+    scoped_topology_nodes,
+)
+
+CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
+
+
+CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
+
+
+@login_required
+def change_list(request: HttpRequest) -> HttpResponse:
+    queryset = _scoped(
+        ChangeAssessment.objects.select_related("unit", "owner", "change_type", "decision_by"),
+        request,
+    )
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    if focus not in {"", "action-required"}:
+        focus = ""
+    if status not in {"", *ChangeStatus.values}:
+        status = ""
+    if query:
+        queryset = queryset.filter(
+            Q(external_reference__icontains=query)
+            | Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(change_type__label__icontains=query)
+            | Q(unit__code__icontains=query)
+            | Q(unit__name__icontains=query)
+        )
+    if status:
+        queryset = queryset.filter(status=status)
+    if focus == "action-required":
+        queryset = queryset.filter(status=ChangeStatus.ASSESSED)
+    page = _page(request, queryset)
+    focus_label = "mudanças aguardando decisão" if focus else None
+    filters = list_filter_context(
+        clear_url=reverse("management:change-list"),
+        total=page.paginator.count,
+        filter_id="change-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Referência, mudança, tipo ou unidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [("action-required", "Aguardando decisão")],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                ChangeStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            focus_label,
+            dict(ChangeStatus.choices).get(status),
+        ],
+    )
+    return render(
+        request,
+        "management/change_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            **filters,
+        },
+    )
+
+
+@capabilities_required(*CHANGE_WRITE_ROLES)
+def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    change = get_object_or_404(ChangeAssessment, pk=pk) if pk else None
+    if change:
+        _check_unit(request.user, change.unit_id, *CHANGE_WRITE_ROLES)
+        if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
+            raise PermissionDenied("Replaneje a mudança antes de alterar o escopo ou a janela.")
+    form = ChangeAssessmentForm(request.POST or None, instance=change)
+    _limit_form_units(form, request.user, *CHANGE_WRITE_ROLES)
+    form.fields["target_nodes"].queryset = scoped_topology_nodes(request.user, roles=CHANGE_WRITE_ROLES)
+    if request.method == "POST" and form.is_valid():
+        item = form.save()
+        messages.success(request, "Mudança salva. Execute a avaliação para congelar o impacto.")
+        return redirect("management:change-detail", pk=item.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Avaliação de mudança",
+            "cancel_url": (
+                reverse("management:change-detail", args=[change.pk])
+                if change
+                else reverse("management:change-list")
+            ),
+        },
+    )
+
+
+@login_required
+def change_detail(request: HttpRequest, pk) -> HttpResponse:
+    change = get_object_or_404(
+        _scoped(
+            ChangeAssessment.objects.select_related(
+                "unit",
+                "owner",
+                "requester",
+                "change_type",
+                "assessed_by",
+                "decision_reviewer",
+                "returned_by",
+                "decision_by",
+            ).prefetch_related("target_nodes"),
+            request,
+        ),
+        pk=pk,
+    )
+    workflow = _workflow_actions(
+        request.user,
+        state=change.status,
+        reviewer=change.decision_reviewer,
+        review_state=ChangeStatus.ASSESSED,
+        roles=CHANGE_REVIEW_ROLES,
+        unit_id=change.unit_id,
+        can_edit=(
+            change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
+            and has_any_capability(request.user, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id))
+        ),
+        can_submit=(
+            change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
+            and has_any_capability(request.user, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id))
+        ),
+        exclude_user_ids={change.requester_id, change.owner_id, request.user.pk},
+    )
+    return render(
+        request,
+        "management/change_detail.html",
+        {"change": change, "workflow": workflow},
+    )
+
+
+@capabilities_required(*CHANGE_WRITE_ROLES)
+@require_POST
+def change_assess(request: HttpRequest, pk) -> HttpResponse:
+    change = get_object_or_404(ChangeAssessment, pk=pk)
+    _check_unit(request.user, change.unit_id, *CHANGE_WRITE_ROLES)
+    try:
+        reviewer = _posted_reviewer(
+            request,
+            roles=CHANGE_REVIEW_ROLES,
+            unit_id=change.unit_id,
+            exclude_user_ids={request.user.pk, change.requester_id, change.owner_id},
+        )
+        assess_change(change, request.user, reviewer)
+        messages.success(request, "Impacto capturado em snapshot e risco calculado.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    return redirect("management:change-detail", pk=pk)
+
+
+@capabilities_required(CapabilityCode.CHANGES_REVIEW)
+@require_POST
+def change_return(request: HttpRequest, pk) -> HttpResponse:
+    change = get_object_or_404(ChangeAssessment, pk=pk)
+    _check_unit(request.user, change.unit_id, *CHANGE_REVIEW_ROLES)
+    try:
+        return_change(change, request.user, reason=_posted_reason(request))
+        messages.success(request, "Mudança devolvida para correção da avaliação.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:change-detail", pk=pk)
+
+
+@capabilities_required(CapabilityCode.CHANGES_REVIEW)
+@require_POST
+def change_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
+    if decision not in {"approve", "reject"}:
+        raise Http404
+    change = get_object_or_404(ChangeAssessment, pk=pk)
+    _check_unit(request.user, change.unit_id, *CHANGE_REVIEW_ROLES)
+    try:
+        decide_change(
+            change,
+            request.user,
+            approve=decision == "approve",
+            notes=request.POST.get("notes", ""),
+        )
+        messages.success(request, "Decisão registrada.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    return redirect("management:change-detail", pk=pk)
+
+
+@roles_required(Role.ADMIN)
+@require_POST
+def change_reassign(request: HttpRequest, pk) -> HttpResponse:
+    change = get_object_or_404(ChangeAssessment, pk=pk)
+    _check_role_unit(request.user, change.unit_id, Role.ADMIN)
+    try:
+        reviewer, reason = _posted_reassignment(
+            request,
+            roles=CHANGE_REVIEW_ROLES,
+            unit_id=change.unit_id,
+            exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
+        )
+        reassign_change(change, request.user, reviewer, reason=reason)
+        messages.success(request, "Responsável pela decisão alterado.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:change-detail", pk=pk)
+
+
+@capabilities_required(*CHANGE_WRITE_ROLES)
+@require_POST
+def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
+    from governance.services.oversight import close_change
+
+    states = {
+        "implemented": ChangeStatus.IMPLEMENTED,
+        "failed": ChangeStatus.FAILED,
+        "cancelled": ChangeStatus.CANCELLED,
+        "replan": ChangeStatus.RETURNED,
+    }
+    if outcome not in states:
+        raise Http404
+    change = get_object_or_404(ChangeAssessment, pk=pk, status=ChangeStatus.APPROVED)
+    _check_unit(request.user, change.unit_id, *CHANGE_WRITE_ROLES)
+    try:
+        close_change(change, request.user, outcome=states[outcome], notes=request.POST.get("notes", ""))
+        messages.success(request, "Resultado da mudança registrado.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    return redirect("management:change-detail", pk=pk)

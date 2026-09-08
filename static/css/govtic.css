@@ -121,7 +121,11 @@ a {
   text-underline-offset: .2em;
 }
 
-a:where(:hover, :focus-visible):not(.btn) {
+a:hover {
+  text-decoration: none;
+}
+
+a:focus-visible:not(.btn) {
   text-decoration: underline;
 }
 
@@ -618,11 +622,6 @@ main:focus-visible {
   flex: 0 0 auto;
 }
 
-.section-heading > a:hover,
-.panel-heading > a:hover {
-  text-decoration: underline;
-}
-
 .metric-card {
   position: relative;
   min-height: 11rem;
@@ -692,11 +691,6 @@ main:focus-visible {
 .metric-value-link {
   width: fit-content;
   text-decoration: none;
-}
-
-.metric-value-link:hover,
-.metric-card small a:hover {
-  text-decoration: underline;
 }
 
 .metric-card small a {
@@ -1253,10 +1247,6 @@ textarea.form-control {
   font-weight: 650;
 }
 
-.table td a:not(.btn):hover {
-  text-decoration: underline;
-}
-
 .panel.table-responsive {
   padding: 0;
 }
@@ -1715,7 +1705,8 @@ textarea.form-control {
   margin-left: 0;
 }
 
-.notification-link {
+.notification-link,
+.help-link {
   position: relative;
   width: 2.75rem;
   height: 2.75rem;
@@ -1729,13 +1720,15 @@ textarea.form-control {
   transition: color .15s ease, border-color .15s ease, background-color .15s ease;
 }
 
-.notification-link:hover {
+.notification-link:hover,
+.help-link:hover {
   border-color: #a5c4be;
   color: var(--bs-link-color);
   background: var(--gov-primary-soft);
 }
 
-.notification-link.active {
+.notification-link.active,
+.help-link.active {
   border-color: var(--gov-border-strong);
   color: var(--gov-ink);
   background: #eef2f1;
@@ -1743,10 +1736,29 @@ textarea.form-control {
 }
 
 .notification-link.active:hover,
-.notification-link.active:focus {
+.notification-link.active:focus,
+.help-link.active:hover,
+.help-link.active:focus {
   border-color: #a7b7b3;
   color: var(--gov-ink);
   background: #e7edeb;
+}
+
+.help-center {
+  max-width: 75rem;
+}
+
+.help-center [id] {
+  scroll-margin-top: 7rem;
+}
+
+.help-center li + li {
+  margin-top: .5rem;
+}
+
+.help-center section p,
+.help-center section ol {
+  max-width: 85ch;
 }
 
 .notification-pill {
@@ -1855,7 +1867,6 @@ textarea.form-control {
 .management-breadcrumbs a:hover,
 .management-breadcrumbs a:focus {
   color: var(--bs-link-color);
-  text-decoration: underline;
   text-underline-offset: .18em;
 }
 
@@ -2272,10 +2283,6 @@ textarea.form-control {
   font-weight: 650;
 }
 
-.dashboard-kpi .metric-card-top > a:hover {
-  text-decoration: underline;
-}
-
 .dashboard-kpi > small {
   position: relative;
   z-index: 1;
@@ -2409,7 +2416,6 @@ textarea.form-control {
 
 .dashboard-legend li > a:hover {
   color: var(--bs-link-color);
-  text-decoration: underline;
 }
 
 .dashboard-legend li strong {
@@ -2478,11 +2484,6 @@ textarea.form-control {
 .dashboard-donut a,
 .dashboard-coverage-ring a {
   color: var(--bs-link-color);
-}
-
-.dashboard-donut a:hover,
-.dashboard-coverage-ring a:hover {
-  text-decoration: underline;
 }
 
 .dashboard-legend-compact {
@@ -2614,6 +2615,10 @@ textarea.form-control {
   color: var(--gov-ink-soft);
 }
 
+.dashboard-priority-panel h2[id] {
+  scroll-margin-top: 7rem;
+}
+
 .dashboard-section-heading {
   display: flex;
   align-items: end;
@@ -2676,7 +2681,6 @@ textarea.form-control {
 
 .dashboard-domain-card dt a:hover {
   color: var(--bs-link-color);
-  text-decoration: underline;
 }
 
 .dashboard-domain-card dd {
@@ -2697,7 +2701,6 @@ textarea.form-control {
 
 .dashboard-domain-card dd a:hover {
   color: var(--bs-link-color);
-  text-decoration: underline;
 }
 
 .dashboard-domain-card dd span {
@@ -2844,7 +2847,6 @@ textarea.form-control {
 
 .dashboard-task-list > a:hover strong {
   color: var(--bs-link-color);
-  text-decoration: underline;
 }
 
 .dashboard-task-list strong,
@@ -3130,7 +3132,7 @@ textarea.form-control {
 }
 
 .workflow-action {
-  position: relative;
+  max-width: 100%;
 }
 
 .workflow-action > summary {
@@ -3143,11 +3145,9 @@ textarea.form-control {
 }
 
 .workflow-popover {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + .5rem);
-  right: 0;
   width: min(22rem, calc(100vw - 2rem));
+  max-width: 100%;
+  margin-top: .5rem;
   padding: 1rem;
   border: 1px solid var(--gov-border);
   border-radius: var(--gov-radius);
@@ -3946,11 +3946,6 @@ a.panel:focus-visible {
   .workflow-controls-actions,
   .sensitive-action-form {
     width: 100%;
-  }
-
-  .workflow-popover {
-    right: auto;
-    left: 0;
   }
 
   .login-section {

@@ -17,7 +17,30 @@ from governance.models import (
     Supplier,
     TopologyEdge,
 )
-from governance.services.dashboard import _DashboardAccess, _scoped_guiding_documents
+from governance.services.attention import _DashboardAccess, _scoped_guiding_documents
+
+
+@pytest.mark.django_db
+def test_api_protected_deletion_returns_conflict_and_preserves_records(client, unit, user_factory):
+    supplier = Supplier.objects.create(legal_name="Fornecedor protegido", cnpj="11222333000181")
+    contract = Contract.objects.create(
+        number="PROTECTED",
+        year=2026,
+        object="Objeto reservado",
+        supplier=supplier,
+        unit=unit,
+    )
+    client.force_login(user_factory(role=Role.ADMIN))
+    response = client.delete(f"/api/v1/fornecedores/{supplier.pk}/")
+    assert response.status_code == 409
+    assert response.json()["error"]["status"] == 409
+    assert "Objeto reservado" not in response.content.decode()
+    assert Supplier.objects.filter(pk=supplier.pk).exists()
+    assert Contract.objects.filter(pk=contract.pk).exists()
+
+    unused = Supplier.objects.create(legal_name="Fornecedor sem vínculos")
+    assert client.delete(f"/api/v1/fornecedores/{unused.pk}/").status_code == 204
+    assert not Supplier.objects.filter(pk=unused.pk).exists()
 
 
 @pytest.mark.django_db
@@ -308,3 +331,20 @@ def test_empty_custom_role_cannot_read_unit_draft_normatives(client, unit, user_
     instrument, body = _unit_draft_governance(owner, unit)
 
     _assert_cannot_read_unit_drafts(client, holder, instrument, body)
+
+
+@pytest.mark.django_db
+def test_roles_and_capabilities_have_explicit_scoped_checks(unit, other_unit, user_factory):
+    from core.permissions import has_any_capability, has_capability, has_role
+
+    architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    assert has_role(architect, Role.SERVICE_ARCHITECT, unit_id=str(unit.pk))
+    assert not has_role(architect, CapabilityCode.SERVICES_MANAGE, unit_id=str(unit.pk))
+    assert has_capability(architect, CapabilityCode.SERVICES_MANAGE, unit_id=str(unit.pk))
+    assert has_any_capability(
+        architect, CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.SERVICES_MANAGE,
+        unit_id=str(unit.pk),
+    )
+    assert not has_any_capability(architect, Role.SERVICE_ARCHITECT, unit_id=str(unit.pk))
+    assert not has_any_capability(architect, CapabilityCode.SERVICES_MANAGE, unit_id=str(other_unit.pk))
+    assert not has_any_capability(architect, CapabilityCode.SERVICES_MANAGE, unit_id="")

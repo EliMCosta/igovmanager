@@ -20,6 +20,24 @@ function token(secret) {
   }).generate();
 }
 
+test("novo login LDAP preserva a sessão já aberta em outro navegador", async ({ browser, baseURL }) => {
+  const first = await browser.newContext({ baseURL });
+  const second = await browser.newContext({ baseURL });
+  try {
+    const firstPage = await first.newPage();
+    const secondPage = await second.newPage();
+    await login(firstPage, "iris.leitora");
+    await expectManagementHome(firstPage);
+    await login(secondPage, "iris.leitora");
+    await expectManagementHome(secondPage);
+    await firstPage.goto("/gestao/ajuda/");
+    await expect(firstPage.getByRole("heading", { name: "Central de ajuda", exact: true })).toBeVisible();
+  } finally {
+    await first.close();
+    await second.close();
+  }
+});
+
 test("administrador local entra sem LDAP e possui administração global", async ({
   page,
 }) => {

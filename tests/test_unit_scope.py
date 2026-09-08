@@ -82,7 +82,7 @@ def test_dashboard_and_list_consolidate_hierarchy_and_clear_selection(client, us
         with CaptureQueriesContext(connection) as queries:
             dashboard = client.get(reverse("management:dashboard"))
         assert dashboard.status_code == 200
-        assert dashboard.context["domain_overview"][1]["items"][0]["value"] == len(expected)
+        assert next(item["value"] for item in dashboard.context["domain_overview"][1]["items"] if item["label"] == "Serviços ativos") == len(expected)
         tree_reads = [
             query for query in queries
             if 'SELECT "core_organizationunit"."id" AS "pk", "core_organizationunit"."parent_id"' in query["sql"]
@@ -221,8 +221,12 @@ def test_work_counts_lists_and_details_share_scope(client, user_factory, scope_t
     ]:
         select(client, scope_tree[selected] if selected else None)
         dashboard = client.get(reverse("management:dashboard"))
-        assert dashboard.context["work_summary"]["active_projects"] == len(expected)
-        assert dashboard.context["work_summary"]["own_overdue_tasks"] == len(expected)
+        portfolio = {item["label"]: item for item in dashboard.context["domain_overview"][1]["items"]}
+        assert portfolio["Projetos ativos"]["value"] == len(expected)
+        assert portfolio["Projetos em atenção"]["value"] == len(expected)
+        assert "work_summary" not in dashboard.context
+        attention_list = client.get(portfolio["Projetos em atenção"]["url"])
+        assert {item.pk for item in attention_list.context["page"]} == {projects[key].pk for key in expected}
         project_list = client.get(reverse("management:project-list"))
         task_list = client.get(reverse("management:task-list"))
         assert {item.pk for item in project_list.context["page"]} == {projects[key].pk for key in expected}

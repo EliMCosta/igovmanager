@@ -1,0 +1,414 @@
+from __future__ import annotations
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db.models import (
+    Q,
+)
+from django.http import Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+
+from compliance.models import (
+    ProgramControl,
+)
+from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import (
+    CapabilityCode,
+    OrganizationUnit,
+    Role,
+)
+from core.permissions import (
+    globally_scoped,
+    has_any_capability,
+    has_role,
+    permitted_unit_ids,
+    scope_queryset,
+)
+from governance.forms import (
+    GovernanceBodyForm,
+    GovernanceDecisionForm,
+    GovernanceProfileForm,
+)
+from governance.management_views.common import (
+    GOVERNANCE_WRITE_ROLES,
+    _check_unit,
+    _limit_form_units,
+    _limit_linked_choices,
+    _page,
+    _scoped,
+    _scoped_governance_records,
+    capabilities_required,
+    global_roles_required,
+)
+from governance.models import (
+    DecisionStatus,
+    GovernanceBody,
+    GovernanceDecision,
+    GovernanceSettings,
+    ITProcess,
+    ObjectiveStatus,
+    PerformanceIndicator,
+    Service,
+)
+from governance.services.objectives import objective_catalog, objective_for_user
+
+
+@login_required
+def organization(request: HttpRequest) -> HttpResponse:
+    from compliance.permissions import scoped_programs
+
+    unit_ids = permitted_unit_ids(request.user)
+    if globally_scoped(request.user):
+        units = list(OrganizationUnit.objects.select_related("parent"))
+    else:
+        visible_ids = set(unit_ids)
+        parents = {
+            str(unit_id): str(parent_id) if parent_id else None
+            for unit_id, parent_id in OrganizationUnit.objects.values_list("id", "parent_id")
+        }
+        pending = list(visible_ids)
+        while pending:
+            parent_id = parents.get(pending.pop())
+            if parent_id and parent_id not in visible_ids:
+                visible_ids.add(parent_id)
+                pending.append(parent_id)
+        units = list(OrganizationUnit.objects.filter(pk__in=visible_ids).select_related("parent"))
+    unit_by_id = {str(unit.pk): unit for unit in units}
+    children: dict[str | None, list[OrganizationUnit]] = {}
+    for unit in units:
+        parent_id = str(unit.parent_id) if unit.parent_id and str(unit.parent_id) in unit_by_id else None
+        children.setdefault(parent_id, []).append(unit)
+    ordered_units = []
+
+    def append_branch(parent_id: str | None, depth: int) -> None:
+        for unit in sorted(children.get(parent_id, []), key=lambda item: item.code):
+            unit.tree_depth = depth
+            unit.tree_prefix = "↳ " * depth
+            unit.is_context_ancestor = bool(unit_ids and str(unit.pk) not in unit_ids)
+            ordered_units.append(unit)
+            append_branch(str(unit.pk), depth + 1)
+
+    append_branch(None, 0)
+    bodies = _scoped_governance_records(
+        GovernanceBody.objects.select_related("unit", "chair").prefetch_related("members"),
+        request.user,
+    )
+    baseline_ids = scoped_programs(request.user).exclude(current_baseline=None).values("current_baseline_id")
+    controls = (
+        ProgramControl.objects.filter(baseline_id__in=baseline_ids)
+        .select_related("baseline__program__unit", "control", "owner")
+        .prefetch_related("responsibilities__user")
+    )
+    return render(
+        request,
+        "management/organization.html",
+        {
+            "profile": GovernanceSettings.load(),
+            "units": ordered_units,
+            "bodies": bodies,
+            "controls": controls,
+            "can_admin": has_role(request.user, Role.ADMIN, unit_id=""),
+        },
+    )
+
+
+@global_roles_required(Role.ADMIN)
+def governance_profile_edit(request: HttpRequest) -> HttpResponse:
+    profile = GovernanceSettings.load()
+    form = GovernanceProfileForm(request.POST or None, instance=profile)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Perfil institucional atualizado.")
+        return redirect("management:organization")
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Perfil institucional",
+            "cancel_url": reverse("management:organization"),
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.GOVERNANCE_MANAGE)
+def governance_body_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    body = get_object_or_404(GovernanceBody, pk=pk) if pk else None
+    if body and not has_any_capability(
+        request.user,
+        CapabilityCode.GOVERNANCE_MANAGE,
+        unit_id=str(body.unit_id or ""),
+    ):
+        raise PermissionDenied
+    form = GovernanceBodyForm(request.POST or None, instance=body)
+    _limit_form_units(form, request.user, CapabilityCode.GOVERNANCE_MANAGE)
+    if request.method == "POST" and form.is_valid():
+        unit = form.cleaned_data["unit"]
+        if not has_any_capability(
+            request.user,
+            CapabilityCode.GOVERNANCE_MANAGE,
+            unit_id=str(unit.pk) if unit else "",
+        ):
+            raise PermissionDenied
+        item = form.save(commit=False)
+        item.full_clean(exclude=["members"])
+        item.save()
+        form.save_m2m()
+        messages.success(request, "Instância de governança salva.")
+        return redirect("management:organization")
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Instância de governança",
+            "cancel_url": reverse("management:organization"),
+        },
+    )
+
+
+@login_required
+def objective_list(request: HttpRequest) -> HttpResponse:
+    items = objective_catalog(request.user)
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    if focus not in {"", "current", "open", "attention"}:
+        focus = ""
+    if status not in {"", *ObjectiveStatus.values}:
+        status = ""
+    if query:
+        normalized_query = query.casefold()
+        items = [
+            item
+            for item in items
+            if normalized_query
+            in " ".join(
+                [
+                    item.code,
+                    item.display_definition.title if item.display_definition else "",
+                    item.unit.code if item.unit_id else "Institucional",
+                ]
+            ).casefold()
+        ]
+    if focus in {"current", "open", "attention"}:
+        items = [item for item in items if item.definition_state == "CURRENT"]
+    if focus in {"open", "attention"}:
+        items = [
+            item for item in items if item.status not in {ObjectiveStatus.ACHIEVED, ObjectiveStatus.CANCELLED}
+        ]
+    if focus == "attention":
+        items = [item for item in items if item.status == ObjectiveStatus.AT_RISK or item.is_overdue]
+    if status:
+        items = [item for item in items if item.status == status]
+    page = _page(request, items)
+    labels = {
+        "current": "objetivos com definição vigente",
+        "open": "objetivos abertos com definição vigente",
+        "attention": "objetivos em atenção com definição vigente",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:objective-list"),
+        total=page.paginator.count,
+        filter_id="objective-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, objetivo ou unidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("current", "Definição vigente"),
+                    ("open", "Abertos com definição vigente"),
+                    ("attention", "Em atenção com definição vigente"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                ObjectiveStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            labels.get(focus),
+            dict(ObjectiveStatus.choices).get(status),
+        ],
+    )
+    return render(
+        request,
+        "management/objective_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            **filters,
+        },
+    )
+
+
+@login_required
+def objective_detail(request: HttpRequest, pk) -> HttpResponse:
+    visible_services = scope_queryset(Service.objects.all(), request.user)
+    visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
+    visible_decisions = scope_queryset(GovernanceDecision.objects.all(), request.user)
+    visible_indicators = scope_queryset(
+        PerformanceIndicator.objects.select_related("unit_of_measure"), request.user
+    )
+    objective = objective_for_user(request.user, pk)
+    if objective is None:
+        raise Http404
+    definition = objective.resolved_definition
+    services = (
+        [item for item in definition.services.all() if visible_services.filter(pk=item.pk).exists()]
+        if definition
+        else []
+    )
+    processes = (
+        [item for item in definition.processes.all() if visible_processes.filter(pk=item.pk).exists()]
+        if definition
+        else []
+    )
+    decisions = visible_decisions.filter(objective=objective).select_related("unit", "owner")
+    indicators = visible_indicators.filter(objective=objective)
+    return render(
+        request,
+        "management/objective_detail.html",
+        {
+            "objective": objective,
+            "definition": definition,
+            "services": services,
+            "processes": processes,
+            "decisions": decisions,
+            "indicators": indicators,
+        },
+    )
+
+
+@login_required
+def decision_list(request: HttpRequest) -> HttpResponse:
+    queryset = _scoped(
+        GovernanceDecision.objects.select_related("unit", "owner", "decision_body", "objective"),
+        request,
+    )
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    if focus not in {"", "open", "overdue"}:
+        focus = ""
+    if status not in {"", *DecisionStatus.values}:
+        status = ""
+    if query:
+        queryset = queryset.filter(
+            Q(reference__icontains=query)
+            | Q(title__icontains=query)
+            | Q(decision__icontains=query)
+            | Q(decision_body__name__icontains=query)
+            | Q(owner__first_name__icontains=query)
+            | Q(owner__last_name__icontains=query)
+            | Q(owner__username__icontains=query)
+        )
+    if status:
+        queryset = queryset.filter(status=status)
+    if focus in {"open", "overdue"}:
+        queryset = queryset.exclude(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
+        if focus == "overdue":
+            queryset = queryset.filter(due_date__lt=timezone.localdate())
+    page = _page(request, queryset)
+    labels = {"open": "decisões abertas", "overdue": "decisões abertas vencidas"}
+    filters = list_filter_context(
+        clear_url=reverse("management:decision-list"),
+        total=page.paginator.count,
+        filter_id="decision-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Referência, decisão, instância ou responsável",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [("open", "Abertas"), ("overdue", "Abertas vencidas")],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                DecisionStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            labels.get(focus),
+            dict(DecisionStatus.choices).get(status),
+        ],
+    )
+    return render(
+        request,
+        "management/decision_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            **filters,
+        },
+    )
+
+
+@login_required
+def decision_detail(request: HttpRequest, pk) -> HttpResponse:
+    decision = get_object_or_404(
+        _scoped(
+            GovernanceDecision.objects.select_related("unit", "owner", "decision_body", "objective"),
+            request,
+        ),
+        pk=pk,
+    )
+    return render(request, "management/decision_detail.html", {"decision": decision})
+
+
+@capabilities_required(*GOVERNANCE_WRITE_ROLES)
+def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    decision = get_object_or_404(GovernanceDecision, pk=pk) if pk else None
+    if decision:
+        _check_unit(request.user, decision.unit_id, *GOVERNANCE_WRITE_ROLES)
+        if decision.status == DecisionStatus.IMPLEMENTED:
+            raise PermissionDenied("Decisões implementadas são registros encerrados.")
+    form = GovernanceDecisionForm(request.POST or None, instance=decision)
+    _limit_form_units(form, request.user, *GOVERNANCE_WRITE_ROLES)
+    _limit_linked_choices(form, request, *GOVERNANCE_WRITE_ROLES)
+    if request.method == "POST" and form.is_valid():
+        item = form.save()
+        messages.success(request, "Decisão registrada.")
+        return redirect("management:decision-detail", pk=item.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Decisão de governança",
+            "cancel_url": (
+                reverse("management:decision-detail", args=[decision.pk])
+                if decision
+                else reverse("management:decision-list")
+            ),
+        },
+    )

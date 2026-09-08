@@ -539,7 +539,10 @@ class Contract(TimeStampedUUIDModel):
     def recalculate(self) -> None:
         instruments = list(self.instruments.all())
         valued = [item for item in instruments if item.value is not None]
-        end_dates = [item.end_date for item in instruments if item.end_date]
+        dated = [
+            item for item in instruments
+            if item.end_date and item.instrument_type != InstrumentType.APOSTILLE
+        ]
         latest_valued = max(
             valued,
             key=lambda item: (
@@ -550,7 +553,17 @@ class Contract(TimeStampedUUIDModel):
             default=None,
         )
         self.current_value = latest_valued.value if latest_valued else None
-        self.current_end_date = max(end_dates) if end_dates else None
+        latest_dated = max(
+            dated,
+            key=lambda item: (
+                item.instrument_type == InstrumentType.ADDENDUM,
+                item.sequence,
+                item.signed_at or item.start_date or date.min,
+                item.created_at,
+            ),
+            default=None,
+        )
+        self.current_end_date = latest_dated.end_date if latest_dated else None
         self.save(update_fields=["current_value", "current_end_date", "updated_at"])
 
     def __str__(self) -> str:
@@ -2275,7 +2288,10 @@ class ICTPlanRevision(TimeStampedUUIDModel):
                 raise ValidationError("Revisões aprovadas são imutáveis.")
             if previous and previous.state == ICTPlanRevisionState.REVIEW and any(
                 getattr(previous, field) != getattr(self, field)
-                for field in self.DOCUMENT_FIELDS
+                for field in (
+                    *self.DOCUMENT_FIELDS, "content_hash",
+                    *(("snapshot", "snapshot_sha256") if previous.snapshot else ()),
+                )
             ):
                 raise ValidationError("A minuta submetida é imutável durante a deliberação.")
         self.full_clean(exclude=["approval_carried_from"])
@@ -3339,7 +3355,6 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
                     "content_hash",
                     "submitted_by_id",
                     "submitted_at",
-                    "decision_recorder_id",
                 )
                 if any(getattr(previous, field) != getattr(self, field) for field in frozen):
                     raise ValidationError("O relatório submetido é imutável durante a decisão.")
@@ -5288,10 +5303,16 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         return super().delete(*args, **kwargs)
 
     @property
+    def calculated_deduction_amount(self) -> Decimal:
+        if self.state == MeasurementState.APPROVED:
+            return self.deduction_amount
+        return sum((item.deduction_amount for item in self.measurements.all()), Decimal("0"))
+
+    @property
     def accepted_amount(self) -> Decimal:
         if self.recommendation == AcceptanceRecommendation.REJECT:
             return Decimal("0")
-        return max(self.gross_amount - self.deduction_amount, Decimal("0"))
+        return max(self.gross_amount - self.calculated_deduction_amount, Decimal("0"))
 
     def __str__(self) -> str:
         return f"{self.contract.display_number} — {self.reference_month:%m/%Y}"

@@ -1,0 +1,1270 @@
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from datetime import date, timedelta
+from urllib.parse import urlencode
+
+from django.db.models import (
+    ExpressionWrapper,
+    F,
+    IntegerField,
+    Q,
+)
+from django.http import Http404
+from django.urls import reverse
+from django.utils import timezone
+
+from compliance.models import (
+    AssessmentState,
+    CampaignStatus,
+    ComplianceFinding,
+    ControlAssessment,
+    ExternalAuditDiligence,
+    ExternalAuditDiligenceStatus,
+    FindingAction,
+    FindingActionStatus,
+    FindingSeverity,
+)
+from core.models import (
+    CapabilityCode,
+    OrganizationUnit,
+    Role,
+)
+from core.permissions import GOVERNANCE_READ_CAPABILITIES
+from core.unit_scope import resolve_unit_scope, unit_scope_query
+from governance.models import (
+    ChangeAssessment,
+    ChangeStatus,
+    ContinuityPlan,
+    ContinuityPlanStatus,
+    Contract,
+    ContractObligation,
+    ContractPerformanceReview,
+    DecisionStatus,
+    EvaluationState,
+    GovernanceDecision,
+    GovernanceRisk,
+    GovernanceSettings,
+    GuidingDocumentRevision,
+    GuidingDocumentRevisionState,
+    ICTPlanRevision,
+    ICTPlanRevisionState,
+    ICTStrategicObjective,
+    IndicatorMeasurement,
+    ITProcess,
+    Lifecycle,
+    MeasurementResult,
+    MeasurementState,
+    ObjectiveStatus,
+    ObligationStatus,
+    PerformanceIndicator,
+    PlanningFoundationRevision,
+    PlanningFoundationState,
+    PlanningMonitoringPeriod,
+    PlanningMonitoringState,
+    PlanningNeed,
+    PlanningNeedState,
+    PublicationState,
+    RenewalState,
+    RiskStatus,
+    SupplierEvaluation,
+)
+from governance.services.attention import (
+    ATTENTION_HORIZON_DAYS,
+    FINAL_FINDING_STATUSES,
+    PERSONAL_TASK_DOMAINS,
+    PERSONAL_TASK_GROUP_LABELS,
+    PERSONAL_TASK_GROUPS,
+    _dashboard_findings,
+    _DashboardAccess,
+    _finding_priority_details,
+    _present_priorities,
+    _priority_item,
+    _priority_sort,
+    _resolve_unit,
+    _risk_policy_thresholds,
+    _scoped,
+    _scoped_guiding_documents,
+    _with_contract_renewal_state,
+    _with_indicator_result,
+)
+from governance.services.objectives import objective_catalog
+from governance.services.publication import publications_for_units
+
+PERSONAL_TASK_DOMAIN_LABELS = dict(PERSONAL_TASK_DOMAINS)
+
+
+def _dashboard_objectives(user, selected_unit=None) -> list[ICTStrategicObjective]:
+    # Vigências encerradas continuam como pendência: o objetivo vencido
+    # permanece em atenção até ser formalmente alcançado ou cancelado.
+    objectives = [item for item in objective_catalog(user) if item.definition_state in {"CURRENT", "ENDED"}]
+    if selected_unit is not None:
+        objectives = [item for item in objectives if resolve_unit_scope(selected_unit).contains(item.unit_id)]
+    return objectives
+
+
+def _deduplicated_priorities(items: list[dict], *, limit: int | None) -> list[dict]:
+    selected = []
+    keys = set()
+    for item in sorted(items, key=_priority_sort):
+        if item["_key"] in keys:
+            continue
+        selected.append(item)
+        keys.add(item["_key"])
+        if limit is not None and len(selected) == limit:
+            break
+    return selected
+
+
+def _responsibility_item(*, source, assignment_field: str, **values) -> dict:
+    return {
+        **_priority_item(**values),
+        "_source_model": source._meta.label_lower,
+        "_source_object_id": str(source.pk),
+        "_assignment_field": assignment_field,
+    }
+
+
+def _personal_task_candidates(
+    user,
+    *,
+    today: date,
+    horizon: date,
+    records: dict[str, list],
+    compliance_access: bool,
+) -> list[dict]:
+    candidates = []
+    for item in records.get("objectives", []):
+        if item.owner_id != user.pk or not (
+            item.status == ObjectiveStatus.AT_RISK or item.target_date < today
+        ):
+            continue
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="owner",
+                identity=item.pk,
+                domain="Estratégia",
+                title=f"{item.code} · {item.title}",
+                unit=item.unit,
+                state="Prazo vencido" if item.is_overdue else item.get_status_display(),
+                url=reverse("management:objective-detail", args=[item.pk]),
+                urgency=0 if item.is_overdue else 1,
+                due_date=item.target_date,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("decisions", []):
+        if item.owner_id != user.pk or item.status in {
+            DecisionStatus.IMPLEMENTED,
+            DecisionStatus.CANCELLED,
+        }:
+            continue
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="owner",
+                identity=item.pk,
+                domain="Decisões",
+                title=f"{item.reference} · {item.title}",
+                unit=item.unit,
+                state="Prazo vencido" if item.is_overdue else item.get_status_display(),
+                url=reverse("management:decision-detail", args=[item.pk]),
+                urgency=0 if item.is_overdue else 2,
+                due_date=item.due_date,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("risks", []):
+        _, high_threshold, _ = _risk_policy_thresholds()
+        if item.owner_id != user.pk or (item.residual_score < high_threshold and not item.review_overdue):
+            continue
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="owner",
+                identity=item.pk,
+                domain="Riscos",
+                title=f"{item.code} · {item.title}",
+                unit=item.unit,
+                state="Revisão vencida" if item.review_overdue else f"Risco {item.residual_level.lower()}",
+                url=reverse("management:risk-detail", args=[item.pk]),
+                urgency=0 if item.review_overdue else 1,
+                due_date=item.next_review,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("indicators", []):
+        if item.owner_id != user.pk:
+            continue
+        if item._dashboard_result == "NO_DATA":
+            state = "Sem medição aprovada"
+            urgency = 2
+        elif item._dashboard_result in {MeasurementResult.WARNING, MeasurementResult.MISSED}:
+            state = MeasurementResult(item._dashboard_result).label
+            urgency = 0 if item._dashboard_result == MeasurementResult.MISSED else 1
+        else:
+            continue
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="owner",
+                identity=item.pk,
+                domain="Indicadores",
+                title=f"{item.code} · {item.name}",
+                unit=item.unit,
+                state=state,
+                url=reverse("management:indicator-detail", args=[item.pk]),
+                urgency=urgency,
+                due_date=item._dashboard_period_end,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("contracts", []):
+        if item._dashboard_renewal_state not in {
+            RenewalState.START,
+            RenewalState.URGENT,
+            RenewalState.EXPIRED,
+            RenewalState.NO_DATE,
+        } or not any(
+            assignment.active and assignment.user_id == user.pk for assignment in item.assignments.all()
+        ):
+            continue
+        renewal_state = item._dashboard_renewal_state
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="",
+                identity=item.pk,
+                domain="Contratos",
+                title=f"Contrato {item.display_number}",
+                unit=item.unit,
+                state=RenewalState(renewal_state).label,
+                url=reverse("management:contract-detail", args=[item.pk]),
+                urgency=0
+                if renewal_state == RenewalState.EXPIRED
+                else 1
+                if renewal_state == RenewalState.URGENT
+                else 2,
+                due_date=item.current_end_date,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("obligations", []):
+        if item.owner_id != user.pk or item.status != ObligationStatus.PENDING:
+            continue
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="owner",
+                identity=item.pk,
+                domain="Obrigações",
+                title=item.title,
+                unit=item.contract.unit,
+                state="Prazo vencido" if item.is_overdue else item.get_status_display(),
+                url=reverse("management:contract-detail", args=[item.contract_id]),
+                urgency=0 if item.is_overdue else 2,
+                due_date=item.due_date,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("processes", []):
+        if (
+            item.owner_id != user.pk
+            or item.lifecycle == Lifecycle.RETIRED
+            or (not item.review_overdue and item.next_review > horizon)
+        ):
+            continue
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="owner",
+                identity=item.pk,
+                domain="Processos",
+                title=f"{item.code} · {item.name}",
+                unit=item.unit,
+                state="Revisão vencida" if item.review_overdue else "Revisão próxima",
+                url=reverse("management:process-detail", args=[item.pk]),
+                urgency=0 if item.review_overdue else 2,
+                due_date=item.next_review,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("plans", []):
+        if item.owner_id != user.pk or (
+            not item.review_overdue
+            and item.status != ContinuityPlanStatus.REVIEW_REQUIRED
+            and item.next_review > horizon
+        ):
+            continue
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="owner",
+                identity=item.pk,
+                domain="Continuidade",
+                title=f"{item.code} · {item.title}",
+                unit=item.unit,
+                state="Revisão vencida" if item.review_overdue else item.get_status_display(),
+                url=reverse("management:continuity-detail", args=[item.pk]),
+                urgency=0
+                if item.review_overdue
+                else 1
+                if item.status == ContinuityPlanStatus.REVIEW_REQUIRED
+                else 2,
+                due_date=item.next_review,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("guiding_documents", []):
+        revision = item.current_revision
+        if (
+            item.owner_id != user.pk
+            or not revision
+            or not (revision.review_due or revision.effective_status == "EXPIRED")
+        ):
+            continue
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="owner",
+                identity=item.pk,
+                domain="Documentos direcionadores",
+                title=f"{item.code} · {revision.title}",
+                unit=item.unit,
+                state="Vigência expirada" if revision.effective_status == "EXPIRED" else "Revisão vencida",
+                url=reverse("management:guiding-document-detail", args=[item.pk]),
+                urgency=0,
+                due_date=revision.effective_to
+                if revision.effective_status == "EXPIRED"
+                else revision.next_review,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("changes", []):
+        if item.owner_id != user.pk or item.status not in {
+            ChangeStatus.DRAFT,
+            ChangeStatus.RETURNED,
+            ChangeStatus.ASSESSED,
+            ChangeStatus.APPROVED,
+        }:
+            continue
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="owner",
+                identity=item.pk,
+                domain="Mudanças",
+                title=f"{item.external_reference} · {item.title}",
+                unit=item.unit,
+                state=(
+                    f"Aguardando {item.decision_reviewer}"
+                    if item.status == ChangeStatus.ASSESSED
+                    else item.get_status_display()
+                ),
+                url=reverse("management:change-detail", args=[item.pk]),
+                urgency=0 if item.status == ChangeStatus.RETURNED else 2,
+                due_date=timezone.localdate(item.planned_start),
+                assignees=[user.pk],
+                group="follow" if item.status == ChangeStatus.ASSESSED else "execute",
+            )
+        )
+    for item in records.get("evaluations", []):
+        if (
+            item.evaluator_id != user.pk
+            or not item.action_plan
+            or not item.action_due
+            or item.action_due > horizon
+        ):
+            continue
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="evaluator",
+                identity=item.pk,
+                domain="Fornecedores",
+                title=f"Plano de ação · {item.supplier.legal_name}",
+                unit=item.unit,
+                state="Prazo vencido" if item.action_due < today else "Prazo próximo",
+                url=reverse("management:supplier-evaluation-detail", args=[item.pk]),
+                urgency=0 if item.action_due < today else 2,
+                due_date=item.action_due,
+                assignees=[user.pk],
+            )
+        )
+    if compliance_access:
+        for item in records.get("diligences", []):
+            if item.owner_id != user.pk or item.status not in {
+                ExternalAuditDiligenceStatus.RECEIVED,
+                ExternalAuditDiligenceStatus.IN_PROGRESS,
+                ExternalAuditDiligenceStatus.UNDER_REVIEW,
+            }:
+                continue
+            candidates.append(
+                _responsibility_item(
+                    source=item,
+                    assignment_field="owner",
+                    identity=item.pk,
+                    domain="Conformidade",
+                    title=f"Diligência · {item.reference} — {item.title}",
+                    unit=item.engagement.program.unit,
+                    state="Prazo vencido" if item.overdue else item.get_status_display(),
+                    url=reverse("compliance:external-audit-diligence-detail", args=[item.pk]),
+                    urgency=0 if item.overdue else 1 if item.response_due_date <= horizon else 2,
+                    due_date=item.response_due_date,
+                    assignees=[user.pk],
+                    kind="followup",
+                    type_label="Diligência externa",
+                )
+            )
+        for item in records.get("actions", []):
+            if item.owner_id != user.pk or item.status == FindingActionStatus.COMPLETED:
+                continue
+            candidates.append(
+                _responsibility_item(
+                    source=item,
+                    assignment_field="owner",
+                    identity=item.pk,
+                    domain="Conformidade",
+                    title=f"Providência · {item.title}",
+                    unit=item.finding.program.unit,
+                    state="Prazo vencido" if item.overdue else item.get_status_display(),
+                    url=reverse("compliance:finding-detail", args=[item.finding_id]),
+                    urgency=0 if item.overdue else 1 if item.due_date <= horizon else 2,
+                    due_date=item.due_date,
+                    assignees=[user.pk],
+                    kind="followup",
+                    type_label=(
+                        "Providência interna" if item.finding.assessment_id else "Providência externa"
+                    ),
+                )
+            )
+        for item in records.get("assessments", []):
+            if user.pk not in {item.executor_id, item.reviewer_id}:
+                continue
+            candidates.append(
+                _responsibility_item(
+                    source=item,
+                    assignment_field="reviewer" if item.reviewer_id == user.pk else "executor",
+                    identity=item.pk,
+                    domain="Conformidade",
+                    title=f"Avaliação · {item.program_control.control.code}",
+                    unit=item.campaign.program.unit,
+                    state="Prazo vencido" if item.overdue else item.get_state_display(),
+                    url=reverse("compliance:assessment-detail", args=[item.pk]),
+                    urgency=0 if item.overdue else 2,
+                    due_date=item.due_date,
+                    assignees=[user.pk],
+                )
+            )
+        for item in records.get("findings", []):
+            severe = item.severity in {FindingSeverity.HIGH, FindingSeverity.CRITICAL}
+            state, urgency, due_date = _finding_priority_details(item, today=today)
+            if item.owner_id != user.pk or (urgency != 0 and not severe):
+                continue
+            candidates.append(
+                _responsibility_item(
+                    source=item,
+                    assignment_field="owner",
+                    identity=item.pk,
+                    domain="Conformidade",
+                    title=f"Achado · {item.title}",
+                    unit=item.program.unit,
+                    state=state,
+                    url=reverse("compliance:finding-detail", args=[item.pk]),
+                    urgency=urgency,
+                    due_date=due_date,
+                    assignees=[user.pk],
+                )
+            )
+    return candidates
+
+
+def _workflow_task_candidates(
+    user,
+    *,
+    selected_unit,
+    unit_ids: set[str] | None,
+) -> list[dict]:
+    candidates: list[dict] = []
+
+    def append(
+        *,
+        source,
+        assignment_field,
+        identity,
+        domain,
+        title,
+        unit,
+        state,
+        url,
+        group,
+        urgency=2,
+        due_date=None,
+        raw_identity=False,
+    ):
+        candidates.append(
+            _responsibility_item(
+                source=source,
+                assignment_field=assignment_field,
+                identity=identity if raw_identity else f"workflow:{identity}",
+                domain=domain,
+                title=title,
+                unit=unit,
+                state=state,
+                url=url,
+                urgency=urgency,
+                due_date=due_date,
+                assignees=[user.pk],
+                group=group,
+            )
+        )
+
+    measurements = _scoped(
+        IndicatorMeasurement.objects.filter(
+            Q(reviewer=user, state=MeasurementState.REVIEW)
+            | Q(
+                measured_by=user,
+                state__in=[MeasurementState.DRAFT, MeasurementState.RETURNED],
+            )
+            | Q(submitted_by=user, state=MeasurementState.REVIEW)
+        )
+        .filter(source_monitoring_period__isnull=True)
+        .select_related("indicator__unit", "reviewer", "submitted_by", "measured_by"),
+        selected_unit,
+        unit_ids,
+        field="indicator__unit_id",
+    )
+    for item in measurements:
+        if item.state == MeasurementState.REVIEW and item.reviewer_id == user.pk:
+            group, state, urgency = "review", "Revisar e decidir", 1
+        elif item.state == MeasurementState.REVIEW:
+            group, state, urgency = "follow", f"Aguardando {item.reviewer}", 2
+        else:
+            group = "execute"
+            state = "Corrigir e reenviar" if item.state == MeasurementState.RETURNED else "Completar e enviar"
+            urgency = 0 if item.state == MeasurementState.RETURNED else 2
+        append(
+            source=item,
+            assignment_field="reviewer" if group == "review" else "measured_by",
+            identity=f"measurement:{item.pk}",
+            domain="Indicadores",
+            title=f"Medição · {item.indicator.code} · {item.period_end:%d/%m/%Y}",
+            unit=item.indicator.unit,
+            state=state,
+            url=reverse("management:indicator-detail", args=[item.indicator_id]),
+            group=group,
+            urgency=urgency,
+        )
+
+    reviews = _scoped(
+        ContractPerformanceReview.objects.filter(
+            Q(reviewer=user, state=MeasurementState.REVIEW)
+            | Q(
+                prepared_by=user,
+                state__in=[MeasurementState.DRAFT, MeasurementState.RETURNED],
+            )
+            | Q(submitted_by=user, state=MeasurementState.REVIEW)
+        ).select_related("contract__unit", "reviewer", "submitted_by", "prepared_by"),
+        selected_unit,
+        unit_ids,
+        field="contract__unit_id",
+    )
+    for item in reviews:
+        if item.state == MeasurementState.REVIEW and item.reviewer_id == user.pk:
+            group, state, urgency = "review", "Revisar fiscalização", 1
+        elif item.state == MeasurementState.REVIEW:
+            group, state, urgency = "follow", f"Aguardando {item.reviewer}", 2
+        else:
+            group = "execute"
+            state = "Corrigir e reenviar" if item.state == MeasurementState.RETURNED else "Completar e enviar"
+            urgency = 0 if item.state == MeasurementState.RETURNED else 2
+        append(
+            source=item,
+            assignment_field="reviewer" if group == "review" else "prepared_by",
+            identity=f"contract-review:{item.pk}",
+            domain="Contratos",
+            title=f"Fiscalização · {item.contract.display_number} · {item.reference_month:%m/%Y}",
+            unit=item.contract.unit,
+            state=state,
+            url=reverse("management:contract-detail", args=[item.contract_id]),
+            group=group,
+            urgency=urgency,
+        )
+
+    visible_instruments = _scoped_guiding_documents(user, selected_unit, _DashboardAccess(user)).values("pk")
+    revisions = (
+        GuidingDocumentRevision.objects.filter(document_id__in=visible_instruments)
+        .filter(
+            Q(reviewer=user, state=GuidingDocumentRevisionState.REVIEW)
+            | Q(
+                Q(created_by=user) | Q(submitted_by=user),
+                state__in=[
+                    GuidingDocumentRevisionState.DRAFT,
+                    GuidingDocumentRevisionState.RETURNED,
+                ],
+            )
+            | Q(submitted_by=user, state=GuidingDocumentRevisionState.REVIEW)
+        )
+        .select_related("document__unit", "reviewer", "submitted_by", "created_by")
+    )
+    for item in revisions:
+        if item.state == GuidingDocumentRevisionState.REVIEW and item.reviewer_id == user.pk:
+            group, state, urgency = "review", "Revisar e decidir", 1
+        elif item.state == GuidingDocumentRevisionState.REVIEW:
+            group, state, urgency = "follow", f"Aguardando {item.reviewer}", 2
+        else:
+            group = "execute"
+            state = (
+                "Corrigir e reenviar"
+                if item.state == GuidingDocumentRevisionState.RETURNED
+                else "Completar e enviar"
+            )
+            urgency = 0 if item.state == GuidingDocumentRevisionState.RETURNED else 2
+        append(
+            source=item,
+            assignment_field="reviewer" if group == "review" else "",
+            identity=f"guiding-document:{item.pk}",
+            domain="Documentos direcionadores",
+            title=f"{item.document.code} · revisão {item.revision}",
+            unit=item.document.unit,
+            state=state,
+            url=reverse("management:guiding-document-detail", args=[item.document_id]),
+            group=group,
+            urgency=urgency,
+        )
+
+    changes = _scoped(
+        ChangeAssessment.objects.filter(
+            Q(decision_reviewer=user, status=ChangeStatus.ASSESSED)
+            | Q(
+                Q(requester=user) | Q(owner=user) | Q(assessed_by=user),
+                status__in=[
+                    ChangeStatus.DRAFT,
+                    ChangeStatus.RETURNED,
+                    ChangeStatus.ASSESSED,
+                ],
+            )
+        ).select_related("unit", "decision_reviewer", "assessed_by"),
+        selected_unit,
+        unit_ids,
+    ).distinct()
+    for item in changes:
+        if item.status == ChangeStatus.ASSESSED and item.decision_reviewer_id == user.pk:
+            group, state, urgency = "review", "Decidir mudança", 1
+        elif item.status == ChangeStatus.ASSESSED:
+            group, state, urgency = "follow", f"Aguardando {item.decision_reviewer}", 2
+        else:
+            group = "execute"
+            state = (
+                "Corrigir e reenviar" if item.status == ChangeStatus.RETURNED else "Avaliar impacto e enviar"
+            )
+            urgency = 0 if item.status == ChangeStatus.RETURNED else 2
+        append(
+            source=item,
+            assignment_field="decision_reviewer" if group == "review" else "owner",
+            identity=item.pk,
+            domain="Mudanças",
+            title=f"{item.external_reference} · {item.title}",
+            unit=item.unit,
+            state=state,
+            url=reverse("management:change-detail", args=[item.pk]),
+            group=group,
+            urgency=urgency,
+            due_date=timezone.localdate(item.planned_start),
+            raw_identity=True,
+        )
+
+    plans = _scoped(
+        ContinuityPlan.objects.filter(
+            Q(reviewer=user, status=ContinuityPlanStatus.REVIEW)
+            | Q(
+                Q(owner=user) | Q(submitted_by=user),
+                status__in=[
+                    ContinuityPlanStatus.DRAFT,
+                    ContinuityPlanStatus.RETURNED,
+                ],
+            )
+            | Q(submitted_by=user, status=ContinuityPlanStatus.REVIEW)
+        ).select_related("unit", "reviewer", "submitted_by", "owner"),
+        selected_unit,
+        unit_ids,
+    )
+    for item in plans:
+        if item.status == ContinuityPlanStatus.REVIEW and item.reviewer_id == user.pk:
+            group, state, urgency = "review", "Revisar plano", 1
+        elif item.status == ContinuityPlanStatus.REVIEW:
+            group, state, urgency = "follow", f"Aguardando {item.reviewer}", 2
+        else:
+            group = "execute"
+            state = (
+                "Corrigir e reenviar"
+                if item.status == ContinuityPlanStatus.RETURNED
+                else "Completar e enviar"
+            )
+            urgency = 0 if item.status == ContinuityPlanStatus.RETURNED else 2
+        append(
+            source=item,
+            assignment_field="reviewer" if group == "review" else "owner",
+            identity=f"continuity:{item.pk}",
+            domain="Continuidade",
+            title=f"{item.code} · {item.title}",
+            unit=item.unit,
+            state=state,
+            url=reverse("management:continuity-detail", args=[item.pk]),
+            group=group,
+            urgency=urgency,
+        )
+
+    evaluations = _scoped(
+        SupplierEvaluation.objects.filter(
+            Q(reviewer=user, state=EvaluationState.REVIEW)
+            | Q(
+                evaluator=user,
+                state__in=[EvaluationState.DRAFT, EvaluationState.RETURNED],
+            )
+            | Q(submitted_by=user, state=EvaluationState.REVIEW)
+        ).select_related("unit", "supplier", "reviewer", "submitted_by", "evaluator"),
+        selected_unit,
+        unit_ids,
+    )
+    for item in evaluations:
+        if item.state == EvaluationState.REVIEW and item.reviewer_id == user.pk:
+            group, state, urgency = "review", "Revisar avaliação", 1
+        elif item.state == EvaluationState.REVIEW:
+            group, state, urgency = "follow", f"Aguardando {item.reviewer}", 2
+        else:
+            group = "execute"
+            state = "Corrigir e reenviar" if item.state == EvaluationState.RETURNED else "Completar e enviar"
+            urgency = 0 if item.state == EvaluationState.RETURNED else 2
+        append(
+            source=item,
+            assignment_field="reviewer" if group == "review" else "evaluator",
+            identity=f"supplier-evaluation:{item.pk}",
+            domain="Fornecedores",
+            title=f"Avaliação · {item.supplier.legal_name}",
+            unit=item.unit,
+            state=state,
+            url=reverse("management:supplier-evaluation-detail", args=[item.pk]),
+            group=group,
+            urgency=urgency,
+        )
+
+    foundations = (
+        PlanningFoundationRevision.objects.filter(
+            Q(cycle__owner=user)
+            | Q(cycle__team_memberships__user=user, cycle__team_memberships__active=True)
+            | Q(submitted_by=user)
+            | Q(decision_recorder=user)
+        )
+        .select_related("cycle", "submitted_by", "decision_recorder")
+        .distinct()
+    )
+    plan_revisions = (
+        ICTPlanRevision.objects.filter(
+            Q(plan__cycle__owner=user)
+            | Q(plan__cycle__team_memberships__user=user, plan__cycle__team_memberships__active=True)
+            | Q(submitted_by=user)
+            | Q(decision_recorder=user)
+        )
+        .select_related("plan__cycle", "submitted_by", "decision_recorder")
+        .distinct()
+    )
+    periods = (
+        PlanningMonitoringPeriod.objects.filter(
+            Q(plan_revision__plan__cycle__owner=user)
+            | Q(
+                plan_revision__plan__cycle__team_memberships__user=user,
+                plan_revision__plan__cycle__team_memberships__active=True,
+            )
+            | Q(submitted_by=user)
+            | Q(decision_recorder=user)
+        )
+        .select_related("plan_revision__plan__cycle", "submitted_by", "decision_recorder")
+        .distinct()
+    )
+    needs = PlanningNeed.objects.filter(requester=user).select_related("campaign__foundation__cycle", "unit")
+    if selected_unit is not None:
+        foundations = foundations.filter(
+            Q(cycle__scope="INSTITUTIONAL")
+            | Q(**{"cycle__covered_units__in": resolve_unit_scope(selected_unit).unit_ids})
+        )
+        plan_revisions = plan_revisions.filter(
+            Q(plan__cycle__scope="INSTITUTIONAL")
+            | Q(**{"plan__cycle__covered_units__in": resolve_unit_scope(selected_unit).unit_ids})
+        )
+        periods = periods.filter(
+            Q(plan_revision__plan__cycle__scope="INSTITUTIONAL")
+            | Q(
+                **{
+                    "plan_revision__plan__cycle__covered_units__in": resolve_unit_scope(
+                        selected_unit
+                    ).unit_ids
+                }
+            )
+        )
+        needs = needs.filter(unit_scope_query(selected_unit, "unit"))
+    foundations = foundations.exclude(state=PlanningFoundationState.READY)
+    for item in foundations:
+        if item.state in {
+            PlanningFoundationState.PREPARATION_REVIEW,
+            PlanningFoundationState.INVENTORY_REVIEW,
+        }:
+            if item.decision_recorder_id == user.pk:
+                group, state, urgency = "review", "Registrar deliberação", 1
+            else:
+                group, state, urgency = "follow", f"Aguardando {item.decision_recorder}", 2
+        else:
+            group, state, urgency = "execute", item.get_state_display(), 1
+        append(
+            source=item,
+            assignment_field="decision_recorder" if group == "review" else "",
+            identity=f"planning-foundation:{item.pk}",
+            domain="Planejamento de TIC",
+            title=f"{item.cycle.code} · base comum {item.revision}",
+            unit=selected_unit,
+            state=state,
+            url=f"{reverse('management:planning-cycle-detail', args=[item.cycle_id])}?tab={'needs' if item.state in {PlanningFoundationState.DIAGNOSIS_DRAFT, PlanningFoundationState.INVENTORY_REVIEW, PlanningFoundationState.INVENTORY_RETURNED} else 'preparation'}&foundation={item.pk}",
+            group=group,
+            urgency=urgency,
+        )
+    plan_revisions = plan_revisions.filter(
+        state__in=[
+            ICTPlanRevisionState.DRAFT,
+            ICTPlanRevisionState.RETURNED,
+            ICTPlanRevisionState.REVIEW,
+        ]
+    )
+    for item in plan_revisions:
+        if item.state == ICTPlanRevisionState.REVIEW:
+            if item.decision_recorder_id == user.pk:
+                group, state, urgency = "review", "Registrar deliberação da minuta", 1
+            else:
+                group, state, urgency = "follow", f"Aguardando {item.decision_recorder}", 2
+        else:
+            group, state, urgency = "execute", item.get_state_display(), 1
+        append(
+            source=item,
+            assignment_field="decision_recorder" if group == "review" else "",
+            identity=f"planning-revision:{item.pk}",
+            domain="Planejamento de TIC",
+            title=f"{item.plan.code} · revisão {item.revision}",
+            unit=selected_unit,
+            state=state,
+            url=f"{reverse('management:planning-cycle-detail', args=[item.plan.cycle_id])}?tab=plan&section=approvals&revision={item.pk}",
+            group=group,
+            urgency=urgency,
+        )
+    periods = periods.filter(
+        state__in=[
+            PlanningMonitoringState.OPEN,
+            PlanningMonitoringState.REVIEW,
+            PlanningMonitoringState.RETURNED,
+        ]
+    )
+    for item in periods:
+        if item.state == PlanningMonitoringState.REVIEW:
+            if item.decision_recorder_id == user.pk:
+                group, state, urgency = "review", "Deliberar acompanhamento", 1
+            else:
+                group, state, urgency = "follow", f"Aguardando {item.decision_recorder}", 2
+        else:
+            group, state, urgency = "execute", item.get_state_display(), 1
+        append(
+            source=item,
+            assignment_field="decision_recorder" if group == "review" else "",
+            identity=f"planning-period:{item.pk}",
+            domain="Planejamento de TIC",
+            title=f"{item.plan_revision.plan.code} · {item.period_end:%m/%Y}",
+            unit=selected_unit,
+            state=state,
+            url=reverse("management:planning-monitoring-detail", args=[item.pk]),
+            group=group,
+            urgency=urgency,
+        )
+    for item in needs.filter(state__in=[PlanningNeedState.DRAFT, PlanningNeedState.RETURNED]):
+        if item.state == PlanningNeedState.DRAFT and (
+            item.campaign.state != "OPEN" or item.campaign.ends_on < timezone.localdate()
+        ):
+            continue
+        append(
+            source=item,
+            assignment_field="requester",
+            identity=f"planning-need:{item.pk}",
+            domain="Planejamento de TIC",
+            title=f"{item.code} · {item.title}",
+            unit=item.unit,
+            state=item.get_state_display(),
+            url=f"{reverse('management:planning-cycle-detail', args=[item.campaign.foundation.cycle_id])}?tab=needs&foundation={item.campaign.foundation_id}#need-{item.pk}",
+            group="execute",
+            urgency=0 if item.state == PlanningNeedState.RETURNED else 2,
+        )
+
+    from governance.services.publication import publication_unit_ids
+
+    publications = list(
+        publications_for_units(
+            user, unit_ids, resolve_unit_scope(selected_unit) if selected_unit is not None else None
+        )
+        .filter(
+            Q(reviewer=user, state=PublicationState.REVIEW)
+            | Q(
+                updated_by=user,
+                state__in=[PublicationState.DRAFT, PublicationState.RETURNED],
+            )
+            | Q(submitted_by=user, state=PublicationState.REVIEW)
+        )
+        .select_related("reviewer", "submitted_by", "updated_by")
+    )
+    publication_units = publication_unit_ids(publications)
+    unit_cache = {
+        str(unit.pk): unit
+        for unit in OrganizationUnit.objects.filter(
+            pk__in={unit_id for unit_id in publication_units.values() if unit_id}
+        )
+    }
+    for item in publications:
+        item_unit_id = publication_units.get(item.pk, "")
+        if item.state == PublicationState.REVIEW and item.reviewer_id == user.pk:
+            group, state, urgency = "review", "Revisar e publicar", 1
+        elif item.state == PublicationState.REVIEW:
+            group, state, urgency = "follow", f"Aguardando {item.reviewer}", 2
+        else:
+            group = "execute"
+            state = "Corrigir e reenviar" if item.state == PublicationState.RETURNED else "Completar e enviar"
+            urgency = 0 if item.state == PublicationState.RETURNED else 2
+        append(
+            source=item,
+            assignment_field="reviewer" if group == "review" else "",
+            identity=f"publication:{item.pk}",
+            domain="Publicações",
+            title=item.title,
+            unit=unit_cache.get(item_unit_id),
+            state=state,
+            url=reverse("management:publication-detail", args=[item.pk]),
+            group=group,
+            urgency=urgency,
+        )
+
+    return candidates
+
+
+def collect_open_responsibilities(
+    user,
+    raw_unit: str = "",
+    raw_domain: str = "",
+    raw_group: str = "",
+    raw_kind: str = "",
+    *,
+    include_internal: bool = False,
+) -> dict:
+    today = timezone.localdate()
+    horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
+    access = _DashboardAccess(user)
+    unit_ids = access.unit_ids()
+    units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids, user)
+    selected_domain = raw_domain.strip()
+    if selected_domain and selected_domain not in PERSONAL_TASK_DOMAIN_LABELS:
+        raise Http404("Domínio de pendências inválido.")
+    selected_group = raw_group.strip()
+    if selected_group and selected_group not in PERSONAL_TASK_GROUP_LABELS:
+        raise Http404("Grupo de pendências inválido.")
+    selected_kind = raw_kind.strip()
+    if selected_kind not in {"", "followup"}:
+        selected_kind = ""
+
+    records: dict[str, list] = defaultdict(list)
+
+    records["objectives"] = [
+        item
+        for item in _dashboard_objectives(user, selected_unit)
+        if item.owner_id == user.pk
+        and item.status not in {ObjectiveStatus.ACHIEVED, ObjectiveStatus.CANCELLED}
+        and (item.status == ObjectiveStatus.AT_RISK or item.target_date < today)
+    ]
+    records["decisions"] = list(
+        _scoped(GovernanceDecision.objects.all(), selected_unit, unit_ids)
+        .filter(owner=user)
+        .exclude(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
+        .select_related("unit")
+    )
+    _, high_threshold, _ = _risk_policy_thresholds()
+    records["risks"] = list(
+        _scoped(GovernanceRisk.objects.exclude(status=RiskStatus.CLOSED), selected_unit, unit_ids)
+        .filter(owner=user)
+        .annotate(
+            _dashboard_score=ExpressionWrapper(
+                F("residual_probability") * F("residual_impact"),
+                output_field=IntegerField(),
+            )
+        )
+        .filter(Q(_dashboard_score__gte=high_threshold) | Q(next_review__lt=today))
+        .select_related("unit")
+    )
+    records["indicators"] = list(
+        _with_indicator_result(
+            _scoped(
+                PerformanceIndicator.objects.filter(active=True, owner=user),
+                selected_unit,
+                unit_ids,
+            ),
+            user,
+            access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES),
+        )
+        .filter(
+            _dashboard_result__in=[
+                MeasurementResult.WARNING,
+                MeasurementResult.MISSED,
+                "NO_DATA",
+            ]
+        )
+        .exclude(
+            measurements__measured_by=user,
+            measurements__state__in=[
+                MeasurementState.DRAFT,
+                MeasurementState.REVIEW,
+                MeasurementState.RETURNED,
+            ],
+        )
+        .distinct()
+        .select_related("unit")
+    )
+    records["changes"] = list(
+        _scoped(ChangeAssessment.objects.all(), selected_unit, unit_ids)
+        .filter(
+            owner=user,
+            status=ChangeStatus.APPROVED,
+        )
+        .select_related("unit")
+    )
+    records["plans"] = list(
+        _scoped(
+            ContinuityPlan.objects.filter(
+                status__in=[
+                    ContinuityPlanStatus.APPROVED,
+                    ContinuityPlanStatus.REVIEW_REQUIRED,
+                ]
+            ),
+            selected_unit,
+            unit_ids,
+        )
+        .filter(owner=user)
+        .filter(
+            Q(next_review__lt=today)
+            | Q(status=ContinuityPlanStatus.REVIEW_REQUIRED)
+            | Q(next_review__lte=horizon)
+        )
+        .select_related("unit")
+    )
+    records["processes"] = list(
+        _scoped(ITProcess.objects.all(), selected_unit, unit_ids)
+        .filter(owner=user, next_review__lte=horizon)
+        .exclude(lifecycle=Lifecycle.RETIRED)
+        .select_related("unit")
+    )
+    contract_queryset = _scoped(Contract.objects.all(), selected_unit, unit_ids)
+    renewal_settings = GovernanceSettings.load()
+    records["contracts"] = list(
+        _with_contract_renewal_state(
+            contract_queryset.filter(active=True),
+            today=today,
+            settings=renewal_settings,
+        )
+        .filter(
+            _dashboard_renewal_state__in=[
+                RenewalState.START,
+                RenewalState.URGENT,
+                RenewalState.EXPIRED,
+                RenewalState.NO_DATE,
+            ],
+            assignments__active=True,
+            assignments__user=user,
+        )
+        .select_related("unit")
+        .prefetch_related("assignments")
+        .distinct()
+    )
+    records["obligations"] = list(
+        ContractObligation.objects.filter(
+            contract_id__in=contract_queryset.order_by().values("pk"),
+            owner=user,
+            status=ObligationStatus.PENDING,
+        ).select_related("contract__unit")
+    )
+    guiding_document_attention_filter = Q(
+        current_revision__state=GuidingDocumentRevisionState.APPROVED,
+        current_revision__next_review__lte=today,
+    ) | Q(
+        current_revision__state=GuidingDocumentRevisionState.APPROVED,
+        current_revision__effective_to__lt=today,
+    )
+    records["guiding_documents"] = list(
+        _scoped_guiding_documents(user, selected_unit, access)
+        .filter(owner=user)
+        .filter(guiding_document_attention_filter)
+    )
+    records["evaluations"] = list(
+        _scoped(
+            SupplierEvaluation.objects.filter(
+                state=EvaluationState.APPROVED,
+                action_completed_at__isnull=True,
+            ),
+            selected_unit,
+            unit_ids,
+        )
+        .filter(
+            evaluator=user,
+            action_due__lte=horizon,
+        )
+        .exclude(action_plan="")
+        .select_related("unit", "supplier")
+    )
+
+    compliance_access = False
+    compliance_unit_ids = access.capability_unit_ids(CapabilityCode.COMPLIANCE_VIEW)
+    scoped_assessments = ControlAssessment.objects.select_related(
+        "campaign__program__unit",
+        "program_control__control",
+    )
+    if compliance_unit_ids is not None:
+        scoped_assessments = scoped_assessments.filter(
+            Q(campaign__program__unit_id__in=compliance_unit_ids) | Q(executor=user)
+        ).distinct()
+    if selected_unit is not None:
+        scoped_assessments = scoped_assessments.filter(
+            unit_scope_query(selected_unit, "campaign__program__unit")
+        )
+    compliance_access = not (not access.is_superuser and access.has_role(Role.AUDITOR)) and (
+        access.has_capability_in_scope(CapabilityCode.COMPLIANCE_VIEW, selected_unit)
+        or scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
+        or ExternalAuditDiligence.objects.filter(owner=user).exists()
+        or ComplianceFinding.objects.filter(owner=user).exists()
+        or FindingAction.objects.filter(owner=user).exists()
+    )
+    if compliance_access:
+        personal_findings = ComplianceFinding.objects.filter(owner=user)
+        if selected_unit is not None:
+            personal_findings = personal_findings.filter(unit_scope_query(selected_unit, "program__unit"))
+        records["findings"] = list(
+            _dashboard_findings(personal_findings)
+            .filter(
+                Q(response_due_date__lt=today, _dashboard_response_sent=False)
+                | (
+                    ~Q(status__in=FINAL_FINDING_STATUSES)
+                    & (
+                        Q(remediation_due_date__lt=today)
+                        | Q(
+                            severity__in=[
+                                FindingSeverity.HIGH,
+                                FindingSeverity.CRITICAL,
+                            ]
+                        )
+                    )
+                )
+            )
+            .select_related("program__unit")
+        )
+        personal_diligences = ExternalAuditDiligence.objects.filter(
+            owner=user,
+            status__in=[
+                ExternalAuditDiligenceStatus.RECEIVED,
+                ExternalAuditDiligenceStatus.IN_PROGRESS,
+                ExternalAuditDiligenceStatus.UNDER_REVIEW,
+            ],
+        )
+        if selected_unit is not None:
+            personal_diligences = personal_diligences.filter(
+                unit_scope_query(selected_unit, "engagement__program__unit")
+            )
+        records["diligences"] = list(personal_diligences.select_related("engagement__program__unit"))
+        personal_actions = FindingAction.objects.filter(owner=user).exclude(
+            status=FindingActionStatus.COMPLETED
+        )
+        if selected_unit is not None:
+            personal_actions = personal_actions.filter(
+                unit_scope_query(selected_unit, "finding__program__unit")
+            )
+        records["actions"] = list(personal_actions.select_related("finding__program__unit"))
+        records["assessments"] = list(
+            scoped_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
+            .exclude(state=AssessmentState.APPROVED)
+            .filter(Q(executor=user) | Q(reviewer=user))
+            .distinct()
+        )
+
+    candidates = _personal_task_candidates(
+        user,
+        today=today,
+        horizon=horizon,
+        records=records,
+        compliance_access=compliance_access,
+    )
+    candidates.extend(
+        _workflow_task_candidates(
+            user,
+            selected_unit=selected_unit,
+            unit_ids=unit_ids,
+        )
+    )
+    all_tasks = _deduplicated_priorities(candidates, limit=None)
+    domain_counts = Counter(item["domain_key"] for item in all_tasks)
+    domain_tasks = (
+        [item for item in all_tasks if item["domain_key"] == selected_domain]
+        if selected_domain
+        else all_tasks
+    )
+    kind_tasks = (
+        [item for item in domain_tasks if item["kind"] == selected_kind] if selected_kind else domain_tasks
+    )
+    group_counts = Counter(item["group"] for item in kind_tasks)
+    tasks = kind_tasks
+    if selected_group:
+        tasks = [item for item in tasks if item["group"] == selected_group]
+    if not include_internal:
+        tasks = _present_priorities(tasks)
+
+    def task_url(*, group: str = "", domain: str = selected_domain) -> str:
+        params = {
+            key: value
+            for key, value in {
+                "domain": domain,
+                "group": group,
+                "kind": selected_kind,
+            }.items()
+            if value
+        }
+        query = urlencode(params)
+        base = reverse("management:task-list")
+        return f"{base}?{query}" if query else base
+
+    return {
+        "tasks": tasks,
+        "task_groups": [
+            {
+                "key": key,
+                "label": label,
+                "count": group_counts[key],
+                "url": task_url(group=key),
+            }
+            for key, label in PERSONAL_TASK_GROUPS
+        ],
+        "filters": {
+            "units": units,
+            "selected_unit": selected_unit,
+            "selected_unit_id": str(selected_unit.pk) if selected_unit else "",
+            "domains": [
+                {
+                    "key": key,
+                    "label": label,
+                    "count": domain_counts[key],
+                    "url": task_url(domain=key),
+                }
+                for key, label in PERSONAL_TASK_DOMAINS
+                if domain_counts[key]
+            ],
+            "domain_counts": dict(domain_counts),
+            "selected_domain": selected_domain,
+            "selected_group": selected_group,
+            "selected_kind": selected_kind,
+        },
+    }

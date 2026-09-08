@@ -57,7 +57,7 @@
       <tbody>
         {% for item in plan.exercises.all %}
           <tr>
-            <td data-label="Data">{{ item.scheduled_for|date:"d/m/Y" }}</td>
+            <td data-label="Data">{{ item.occurred_on|default:item.scheduled_for|date:"d/m/Y" }}<small class="d-block">Planejado: {{ item.scheduled_for|date:"d/m/Y" }}</small></td>
             <td data-label="Tipo">{{ item.exercise_type.label }}</td>
             <td data-label="Resultado">{{ item.get_outcome_display }}{% if item.legacy_unplanned %}<small class="d-block">Registro anterior ao planejamento integrado; planeje os próximos exercícios.</small>{% endif %}</td>
             <td data-label="RTO alcançado">{{ item.achieved_rto_hours|default:"—" }} h {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}</td>
@@ -72,7 +72,12 @@
               {% elif item.outcome == 'CANCELLED' %}
                 <span>{{ item.cancellation_reason }}</span>
               {% else %}
-                {{ item.corrective_actions|truncatewords:12|default:"—" }}{% if item.closed_at %}<small class="d-block">Encerrado em {{ item.closed_at|date:"d/m/Y" }}</small>{% endif %}
+                <details><summary>Consultar resultado completo</summary>
+                  <dl><dt>Responsável</dt><dd>{{ item.led_by.get_full_name|default:item.led_by.username }}</dd>
+                  <dt>Achados</dt><dd class="preline">{{ item.findings|default:"—" }}</dd>
+                  <dt>Ações corretivas</dt><dd class="preline">{{ item.corrective_actions|default:"—" }}</dd>
+                  <dt>Prazo das ações</dt><dd>{{ item.action_due|date:"d/m/Y"|default:"—" }}</dd></dl>
+                </details>{% if item.closed_at %}<small class="d-block">Encerrado em {{ item.closed_at|date:"d/m/Y" }}</small>{% endif %}
               {% endif %}
             </td>
           </tr>

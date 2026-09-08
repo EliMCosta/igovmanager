@@ -28,6 +28,7 @@ from core.models import (
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     globally_scoped,
+    has_any_capability,
     has_role,
     is_access_administrator,
     permitted_unit_ids,
@@ -302,13 +303,24 @@ class RolePermission(permissions.BasePermission):
     def has_permission(self, request, view):
         if request.method in permissions.SAFE_METHODS:
             return request.user.is_authenticated
-        return has_role(request.user, *_required_write_roles(view))
+        if view.action in getattr(view, "admin_actions", ()):
+            return has_role(request.user, Role.ADMIN)
+        return has_any_capability(request.user, *_required_write_roles(view))
 
 
-def _request_reviewer(request, *, roles, unit_id=None, exclude_user_ids=()):
+def _request_reviewer_id(request):
     reviewer_id = request.data.get("reviewer")
     if not reviewer_id:
         raise serializers.ValidationError({"reviewer": "Selecione um revisor responsável."})
+    try:
+        reviewer_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(reviewer_id)
+    except serializers.ValidationError as exc:
+        raise serializers.ValidationError({"reviewer": exc.detail}) from exc
+    return reviewer_id
+
+
+def _request_reviewer(request, *, roles, unit_id=None, exclude_user_ids=()):
+    reviewer_id = _request_reviewer_id(request)
     reviewer = reviewer_queryset(
         roles=roles,
         unit_id=unit_id,
@@ -320,10 +332,13 @@ def _request_reviewer(request, *, roles, unit_id=None, exclude_user_ids=()):
 
 
 def _request_reason(request, field="reason") -> str:
-    reason = str(request.data.get(field) or "").strip()
-    if not reason:
-        raise serializers.ValidationError({field: "Informe uma justificativa."})
-    return reason
+    try:
+        return serializers.CharField(error_messages={
+            "null": "Informe uma justificativa.",
+            "blank": "Informe uma justificativa.",
+        }).run_validation(request.data.get(field))
+    except serializers.ValidationError as exc:
+        raise serializers.ValidationError({field: exc.detail}) from exc
 
 
 class ContinuityExerciseCompletionInputSerializer(serializers.Serializer):
@@ -448,7 +463,7 @@ class ScopedModelViewSet(viewsets.ModelViewSet):
 
     def _check_write_scope(self, serializer):
         unit_id = self._validated_unit_id(serializer)
-        if not has_role(self.request.user, *self.write_roles, unit_id=unit_id):
+        if not has_any_capability(self.request.user, *self.write_roles, unit_id=unit_id):
             raise PermissionDenied("O registro está fora do seu escopo de unidade.")
 
     def perform_create(self, serializer):
@@ -503,7 +518,7 @@ class SupplierViewSet(viewsets.ModelViewSet):
         return scoped_suppliers(self.request.user)
 
     def _check_global_write(self):
-        if not has_role(self.request.user, CapabilityCode.SUPPLIERS_MANAGE, unit_id=""):
+        if not has_any_capability(self.request.user, CapabilityCode.SUPPLIERS_MANAGE, unit_id=""):
             raise PermissionDenied("Fornecedores exigem escopo global.")
 
     def perform_create(self, serializer):
@@ -540,7 +555,7 @@ class ContractChildViewSet(viewsets.ModelViewSet):
         contract = serializer.validated_data.get("contract")
         if contract is None and serializer.instance is not None:
             contract = serializer.instance.contract
-        if not contract or not has_role(
+        if not contract or not has_any_capability(
             self.request.user,
             *self.write_roles,
             unit_id=str(contract.unit_id),
@@ -577,6 +592,7 @@ class ContractObligationViewSet(ContractChildViewSet):
 
 
 class ContractPerformanceReviewViewSet(ContractChildViewSet):
+    admin_actions = {"reassign"}
     queryset = ContractPerformanceReview.objects.select_related(
         "contract", "prepared_by", "reviewer", "approved_by"
     ).prefetch_related("measurements")
@@ -585,7 +601,6 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
     action_write_roles = {
         "return_item": (CapabilityCode.CONTRACTS_INSPECT_REVIEW,),
         "approve": (CapabilityCode.CONTRACTS_INSPECT_REVIEW,),
-        "reassign": (Role.ADMIN,),
     }
 
     def get_queryset(self):
@@ -1303,8 +1318,13 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             item = triage_need(
                 self.get_object(),
                 request.user,
-                outcome=request.data.get("outcome", ""),
-                reason=request.data.get("reason", ""),
+                outcome=serializers.ChoiceField(choices=[
+                    PlanningNeedState.RETURNED,
+                    PlanningNeedState.ACCEPTED,
+                    PlanningNeedState.MERGED,
+                    PlanningNeedState.REJECTED,
+                ]).run_validation(request.data.get("outcome")),
+                reason=serializers.CharField(allow_blank=True).run_validation(request.data.get("reason", "")),
                 merged_into=merged_into,
             )
         except DjangoValidationError as exc:
@@ -1320,7 +1340,10 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
         for code, item in raw_scores.items():
             if not isinstance(item, dict) or "value" not in item:
                 raise serializers.ValidationError({"scores": f"Nota inválida para {code}."})
-            values[code] = (item["value"], item.get("rationale", ""))
+            values[code] = (
+                serializers.IntegerField(min_value=0, max_value=5).run_validation(item["value"]),
+                serializers.CharField(allow_blank=True).run_validation(item.get("rationale", "")),
+            )
         try:
             item = score_need(self.get_object(), request.user, values)
         except DjangoValidationError as exc:
@@ -1330,15 +1353,13 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="ajustar-ordem")
     def override_rank(self, request, pk=None):
         try:
-            rank = int(request.data.get("rank", 0))
+            rank = serializers.IntegerField(min_value=1).run_validation(request.data.get("rank"))
             item = override_need_rank(
                 self.get_object(),
                 request.user,
                 rank=rank,
-                reason=request.data.get("reason", ""),
+                reason=_request_reason(request),
             )
-        except (TypeError, ValueError):
-            raise serializers.ValidationError({"rank": "Informe uma posição inteira."}) from None
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
@@ -1452,9 +1473,9 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
         if request.method == "POST":
             field = serializers.PrimaryKeyRelatedField(queryset=eligible_projects(action, request.user))
             project = field.run_validation(request.data.get("project"))
-            operation = request.data.get("operation", "link")
-            if operation not in {"link", "remove"}:
-                raise serializers.ValidationError({"operation": "Informe link ou remove."})
+            operation = serializers.ChoiceField(choices=["link", "remove"]).run_validation(
+                request.data.get("operation", "link")
+            )
             try:
                 link_project(actor=request.user, action=action, project=project, remove=operation == "remove")
             except DjangoValidationError as exc:
@@ -1872,7 +1893,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
 
     def _ensure_manageable(self, document):
         unit_id = "" if document.unit_id is None else str(document.unit_id)
-        if not has_role(
+        if not has_any_capability(
             self.request.user,
             CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
             unit_id=unit_id,
@@ -2129,7 +2150,7 @@ class InstitutionalObjectiveViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 def _ensure_institutional_revision(user, revision) -> None:
-    if not has_role(
+    if not has_any_capability(
         user,
         CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
         unit_id=str(revision.document.unit_id or ""),
@@ -2269,7 +2290,7 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
 
     def perform_create(self, serializer):
-        if not has_role(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+        if not has_any_capability(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
             raise PermissionDenied
         policy = RiskPolicy(
             **serializer.validated_data,
@@ -2292,7 +2313,7 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         policy = self.get_object()
-        if not has_role(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+        if not has_any_capability(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
             raise PermissionDenied
         if policy.state != "DRAFT":
             _raise_planning_validation(
@@ -2304,7 +2325,7 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        if not has_role(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+        if not has_any_capability(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
             raise PermissionDenied
         if instance.state != "DRAFT":
             raise PermissionDenied
@@ -2459,6 +2480,7 @@ class PerformanceIndicatorViewSet(ScopedModelViewSet):
 
 
 class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
+    admin_actions = {"reassign"}
     queryset = IndicatorMeasurement.objects.select_related(
         "indicator", "measured_by", "reviewer", "approved_by"
     )
@@ -2468,7 +2490,6 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
     action_write_roles = {
         "return_item": (CapabilityCode.INDICATORS_REVIEW,),
         "approve": (CapabilityCode.INDICATORS_REVIEW,),
-        "reassign": (Role.ADMIN,),
     }
 
     def get_queryset(self):
@@ -2491,7 +2512,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError(
                 {"indicator": "Selecione um indicador ativo para registrar a medição."}
             )
-        if not indicator or not has_role(
+        if not indicator or not has_any_capability(
             self.request.user,
             *self.write_roles,
             unit_id="" if indicator.unit_id is None else str(indicator.unit_id),
@@ -2583,6 +2604,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
 
 
 class ChangeAssessmentViewSet(ScopedModelViewSet):
+    admin_actions = {"reassign"}
     queryset = ChangeAssessment.objects.select_related(
         "unit",
         "owner",
@@ -2598,7 +2620,6 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
         "return_item": (CapabilityCode.CHANGES_REVIEW,),
         "approve": (CapabilityCode.CHANGES_REVIEW,),
         "reject": (CapabilityCode.CHANGES_REVIEW,),
-        "reassign": (Role.ADMIN,),
     }
 
     def _check_targets(self, serializer):
@@ -2646,7 +2667,7 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
 
     def _decide(self, request, *, approve: bool):
         change = self.get_object()
-        if not has_role(
+        if not has_any_capability(
             request.user, CapabilityCode.CHANGES_REVIEW, unit_id=str(change.unit_id)
         ):
             raise PermissionDenied("A decisão exige o papel de gestor de governança.")
@@ -2669,6 +2690,23 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
     def reject(self, request, pk=None):
         return self._decide(request, approve=False)
 
+    def _close(self, request, outcome):
+        from governance.services.oversight import close_change
+
+        try:
+            change = close_change(self.get_object(), request.user, outcome=outcome, notes=_request_reason(request))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(change).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        return self._close(request, ChangeStatus.CANCELLED)
+
+    @decorators.action(detail=True, methods=["post"])
+    def replan(self, request, pk=None):
+        return self._close(request, ChangeStatus.RETURNED)
+
     @decorators.action(detail=True, methods=["post"])
     def reassign(self, request, pk=None):
         change = self.get_object()
@@ -2688,6 +2726,7 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
 
 
 class ContinuityPlanViewSet(ScopedModelViewSet):
+    admin_actions = {"reassign"}
     queryset = ContinuityPlan.objects.select_related(
         "unit", "service", "process", "owner", "strategy", "reviewer", "approved_by"
     )
@@ -2696,7 +2735,6 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
     action_write_roles = {
         "return_item": (CapabilityCode.CONTINUITY_REVIEW,),
         "approve": (CapabilityCode.CONTINUITY_REVIEW,),
-        "reassign": (Role.ADMIN,),
     }
 
     def perform_update(self, serializer):
@@ -2755,7 +2793,7 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
         plan = self.get_object()
-        if not has_role(
+        if not has_any_capability(
             request.user, CapabilityCode.CONTINUITY_REVIEW, unit_id=str(plan.unit_id)
         ):
             raise PermissionDenied("A aprovação exige o papel de gestor de governança.")
@@ -2799,7 +2837,7 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
 
     def _check_plan(self, serializer):
         plan = serializer.validated_data.get("plan") or getattr(serializer.instance, "plan", None)
-        if not plan or not has_role(
+        if not plan or not has_any_capability(
             self.request.user, *self.write_roles, unit_id=str(plan.unit_id)
         ):
             raise PermissionDenied("O plano está fora do seu escopo.")
@@ -2853,6 +2891,7 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
 
 
 class SupplierEvaluationViewSet(ScopedModelViewSet):
+    admin_actions = {"reassign"}
     queryset = SupplierEvaluation.objects.select_related(
         "unit", "supplier", "evaluator", "reviewer", "approved_by"
     )
@@ -2861,7 +2900,6 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
     action_write_roles = {
         "return_item": (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,),
         "approve": (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,),
-        "reassign": (Role.ADMIN,),
         "complete": (
             CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
             CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,
@@ -2979,14 +3017,14 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
 
 class ReferenceDataPermission(permissions.BasePermission):
     def has_permission(self, request, view):
-        return has_role(
+        return has_any_capability(
             request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, unit_id=""
         )
 
 
 class UnitSettingsPermission(permissions.BasePermission):
     def has_permission(self, request, view):
-        return has_role(request.user, CapabilityCode.SETTINGS_UNITS_MANAGE, unit_id="")
+        return has_any_capability(request.user, CapabilityCode.SETTINGS_UNITS_MANAGE, unit_id="")
 
 
 class AdminReferencePermission(permissions.BasePermission):
@@ -3309,11 +3347,9 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
             "INDICATOR": PerformanceIndicator,
             "PLAN": ICTPlan,
         }
-        model = models.get(resource_type)
-        if not model:
-            return response.Response(
-                {"detail": "Tipo de recurso inválido."}, status=status.HTTP_400_BAD_REQUEST
-            )
+        resource_type = serializers.ChoiceField(choices=list(models)).run_validation(resource_type)
+        resource_id = serializers.UUIDField().run_validation(resource_id)
+        model = models[resource_type]
         try:
             publication = prepare_draft(get_object_or_404(model, pk=resource_id), request.user)
         except DjangoValidationError as exc:
@@ -3325,7 +3361,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
         publication = self.get_object()
         if publication.resource_type == "PLAN":
             reviewer = get_user_model().objects.filter(
-                pk=request.data.get("reviewer"), is_active=True
+                pk=_request_reviewer_id(request), is_active=True
             ).first()
             if reviewer is None:
                 raise serializers.ValidationError({"reviewer": "Selecione um publicador ativo."})
@@ -3377,7 +3413,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
         publication = self.get_object()
         if publication.resource_type == "PLAN":
             reviewer = get_user_model().objects.filter(
-                pk=request.data.get("reviewer"), is_active=True
+                pk=_request_reviewer_id(request), is_active=True
             ).first()
             if reviewer is None:
                 raise serializers.ValidationError({"reviewer": "Selecione um publicador ativo."})
@@ -3411,7 +3447,7 @@ class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
                 CapabilityCode.CONTRACT_IMPORT_MANAGE,
             )
         )
-        return has_role(user, *capabilities, unit_id="")
+        return has_any_capability(user, *capabilities, unit_id="")
 
     def list(self, request, *args, **kwargs):
         if not self._has_import_access(request.user):

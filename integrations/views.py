@@ -41,7 +41,7 @@ def glpi_webhook(request: HttpRequest, connection_id) -> HttpResponse:
         signed_content,
         hashlib.sha256,
     ).hexdigest()
-    if not supplied or not hmac.compare_digest(supplied.lower(), expected.lower()):
+    if not supplied.isascii() or not hmac.compare_digest(supplied.lower(), expected):
         return JsonResponse({"error": "Assinatura inválida."}, status=401)
     try:
         payload = json.loads(request.body or b"{}")

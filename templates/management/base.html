@@ -30,135 +30,19 @@
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#dashboard"></use></svg>
           <span>Visão geral</span>
         </a>
-        <details class="sidebar-section{% if management_navigation.section == 'governance' %} current-branch{% endif %}" name="management-sections"{% if management_navigation.section == 'governance' %} open{% endif %}>
-          <summary>Governança</summary>
-          <div class="sidebar-section-items">
-            <a {% management_nav_attrs 'governance-overview' %} href="{% url 'management:governance-dashboard' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#governance"></use></svg>
-              <span>Visão da governança</span>
-            </a>
-            <a {% management_nav_attrs 'planning' %} href="{% url 'management:planning-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg>
-              <span>Planejamento de TIC</span>
-            </a>
-            <a {% management_nav_attrs 'decisions' %} href="{% url 'management:decision-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#decision"></use></svg>
-              <span>Decisões e supervisão</span>
-            </a>
-            <a {% management_nav_attrs 'organization' %} href="{% url 'management:organization' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg>
-              <span>Organização</span>
-            </a>
-            <a {% management_nav_attrs 'guiding_documents' %} href="{% url 'management:guiding-document-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#normative"></use></svg>
-              <span>Documentos direcionadores</span>
-            </a>
-          </div>
-        </details>
-
-        <details class="sidebar-section{% if management_navigation.section == 'management' %} current-branch{% endif %}" name="management-sections"{% if management_navigation.section == 'management' %} open{% endif %}>
-          <summary>Gestão</summary>
-          <div class="sidebar-section-items">
-            <a {% management_nav_attrs 'tasks' %} href="{% url 'management:task-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#briefcase"></use></svg>
-              <span>Tarefas</span>
-            </a>
-            {% if show_compliance_navigation %}
-              <a{% if management_navigation.area == 'compliance' %} class="active" aria-current="page"{% endif %} href="{% url 'compliance:compliance-dashboard' %}">
-                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg>
-                <span>Conformidade</span>
-              </a>
-            {% endif %}
-            <a {% management_nav_attrs 'risks' %} href="{% url 'management:risk-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#risk"></use></svg>
-              <span>Riscos</span>
-            </a>
-            <a {% management_nav_attrs 'indicators' %} href="{% url 'management:indicator-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#indicator"></use></svg>
-              <span>Indicadores e IMR</span>
-            </a>
-            <a {% management_nav_attrs 'changes' %} href="{% url 'management:change-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#change"></use></svg>
-              <span>Mudanças</span>
-            </a>
-            <a {% management_nav_attrs 'continuity' %} href="{% url 'management:continuity-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#continuity"></use></svg>
-              <span>Continuidade</span>
-            </a>
-            <a {% management_nav_attrs 'supplier-performance' %} href="{% url 'management:supplier-evaluation-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#supplier-score"></use></svg>
-              <span>Desempenho de fornecedores</span>
-            </a>
-            <a {% management_nav_attrs 'topology' %} href="{% url 'management:topology' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#topology"></use></svg>
-              <span>Topologia e impacto</span>
-            </a>
-          </div>
-        </details>
-
-        <details class="sidebar-section{% if management_navigation.section == 'portfolio' %} current-branch{% endif %}" name="management-sections"{% if management_navigation.section == 'portfolio' %} open{% endif %}>
-          <summary>Portfólio</summary>
-          <div class="sidebar-section-items">
-            <a {% management_nav_attrs 'projects' %} href="{% url 'management:project-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#briefcase"></use></svg>
-              <span>Projetos</span>
-            </a>
-            <a {% management_nav_attrs 'services' %} href="{% url 'management:service-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#services"></use></svg>
-              <span>Serviços</span>
-            </a>
-            <a {% management_nav_attrs 'processes' %} href="{% url 'management:process-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#processes"></use></svg>
-              <span>Processos</span>
-            </a>
-            <a {% management_nav_attrs 'suppliers' %} href="{% url 'management:supplier-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#suppliers"></use></svg>
-              <span>Fornecedores</span>
-            </a>
-            <a {% management_nav_attrs 'contracts' %} href="{% url 'management:contract-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#contracts"></use></svg>
-              <span>Contratos</span>
-            </a>
-          </div>
-        </details>
-
-        <details class="sidebar-section{% if management_navigation.section == 'operation' %} current-branch{% endif %}" name="management-sections"{% if management_navigation.section == 'operation' %} open{% endif %}>
-          <summary>Operação</summary>
-          <div class="sidebar-section-items">
-            <a {% management_nav_attrs 'publications' %} href="{% url 'management:publication-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#publication"></use></svg>
-              <span>Publicações</span>
-            </a>
-            {% if 'publication.pages.manage' in global_capabilities %}
-              <a {% management_nav_attrs 'pages' %} href="{% url 'management:page-list' %}">
-                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#pages"></use></svg>
-                <span>Páginas institucionais</span>
-              </a>
-            {% endif %}
-            {% if 'operation.contract-imports.view' in global_capabilities or 'operation.contract-imports.manage' in global_capabilities or 'compliance.catalog.import' in global_capabilities %}
-              <a {% management_nav_attrs 'imports' %} href="{% url 'management:import-list' %}">
-                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#import"></use></svg>
-                <span>Importações</span>
-              </a>
-            {% endif %}
-            <a {% management_nav_attrs 'exports' %} href="{% url 'management:export-list' %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#contracts"></use></svg>
-              <span>Exportações</span>
-            </a>
-            {% if 'operation.jobs.view' in global_capabilities %}
-              <a {% management_nav_attrs 'jobs' %} href="{% url 'management:job-list' %}">
-                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#queue"></use></svg>
-                <span>Fila de processamento</span>
-              </a>
-            {% endif %}
-            {% if 'operation.audit.view' in global_capabilities %}
-              <a {% management_nav_attrs 'audit' %} href="{% url 'management:audit-list' %}">
-                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#audit"></use></svg>
-                <span>Trilha de auditoria</span>
-              </a>
-            {% endif %}
-          </div>
-        </details>
+        {% for section in management_sidebar %}
+          <details class="sidebar-section{% if section.active %} current-branch{% endif %}" name="management-sections"{% if section.active %} open{% endif %}>
+            <summary>{{ section.label }}</summary>
+            <div class="sidebar-section-items">
+              {% for item in section.items %}
+                <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{{ item.url }}">
+                  <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ item.icon }}"></use></svg>
+                  <span>{{ item.label }}</span>
+                </a>
+              {% endfor %}
+            </div>
+          </details>
+        {% endfor %}
       </nav>
 
       <div class="sidebar-footer">
@@ -202,6 +86,9 @@
 
         {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">
+          <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% url 'management:help' %}" aria-label="Ajuda" title="Ajuda">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#help"></use></svg>
+          </a>
           <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% url 'management:notification-list' %}" aria-label="Notificações: {{ unread_notifications }} não lida{{ unread_notifications|pluralize }}" title="Notificações">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#bell"></use></svg>
             {% if unread_notifications %}<span class="notification-pill" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}

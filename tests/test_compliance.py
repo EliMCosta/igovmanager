@@ -135,7 +135,7 @@ from governance.models import (
     Service,
     ServiceType,
 )
-from governance.services.dashboard import collect_open_responsibilities
+from governance.services.responsibilities import collect_open_responsibilities
 from tests.planning_helpers import plan_execution
 
 
@@ -298,6 +298,107 @@ def configured_baseline(program, release, control, actor, *, parent_revision=Non
     item.execution_mode = mode
     item.save()
     return baseline, item
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_campaign_cancellation_prevents_assessment_approval(catalog_factory, user_factory):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from queue import Queue
+
+    from django.db import close_old_connections, connection, transaction
+
+    if connection.vendor != "postgresql":
+        pytest.skip("Concurrent campaign transitions require PostgreSQL")
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="CANCEL-RACE", name="Cancelamento concorrente")
+    baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, executor)
+    campaign = start_campaign(
+        program=program,
+        name="Campanha concorrente",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=executor,
+        reviewer=reviewer,
+    )
+    assessment = campaign.assessments.get()
+    assessment.result = ConformityResult.NONCONFORMING
+    assessment.actual_maturity = 0
+    assessment.save()
+    submit_assessment(assessment, executor)
+    backend_pid = Queue()
+
+    def approve_in_other_connection():
+        close_old_connections()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid()")
+                backend_pid.put(cursor.fetchone()[0])
+            try:
+                approve_assessment(assessment, reviewer)
+            except ValidationError:
+                return "rejected"
+            return "approved"
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction.atomic():
+            cancel_campaign(campaign, executor, reason="Campanha cancelada durante a revisão")
+            result = pool.submit(approve_in_other_connection)
+            pid = backend_pid.get(timeout=10)
+            deadline = time.monotonic() + 10
+            blocked = False
+            while time.monotonic() < deadline and not result.done():
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT cardinality(pg_blocking_pids(%s))", [pid])
+                    blocked = cursor.fetchone()[0] > 0
+                if blocked:
+                    break
+                time.sleep(0.01)
+            assert blocked, "A aprovação deve aguardar a transação concorrente."
+        assert result.result(timeout=10) == "rejected"
+    campaign.refresh_from_db()
+    assessment.refresh_from_db()
+    assert campaign.status == CampaignStatus.CANCELLED
+    assert campaign.completed_at is None
+    assert assessment.state == AssessmentState.SUBMITTED
+    assert not assessment.findings.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", ["program", "campaign"])
+def test_compliance_closure_api_rejects_nontext_reasons(client, catalog_factory, user_factory, kind):
+    from compliance.models import AssessmentCampaign
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="REASON", name="Justificativa de encerramento")
+    target = program
+    url = f"/api/v1/conformidade/programas/{program.pk}/archive/"
+    if kind == "campaign":
+        release, control, _ = catalog_factory()
+        baseline, _ = configured_baseline(program, release, control, manager)
+        target = AssessmentCampaign.objects.create(
+            program=program,
+            baseline=baseline,
+            name="Campanha",
+            starts_on=timezone.localdate(),
+            due_date=timezone.localdate() + timedelta(days=5),
+            status=CampaignStatus.ACTIVE,
+            created_by=manager,
+        )
+        url = f"/api/v1/conformidade/campanhas/{target.pk}/cancel/"
+    initial_status = target.status
+    client.force_login(manager)
+    for value in (None, [], {}):
+        assert client.post(url, {"reason": value}, content_type="application/json").status_code == 400
+        target.refresh_from_db()
+        assert target.status == initial_status
+    assert client.post(url, {"reason": "Encerramento autorizado"}).status_code == 200
 
 
 @pytest.mark.django_db

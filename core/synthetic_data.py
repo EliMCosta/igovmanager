@@ -4,15 +4,16 @@ import hashlib
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from io import BytesIO
+from html import escape
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import CommandError
 from django.db import transaction
 from django.utils import timezone
-from pypdf import PdfWriter
+from weasyprint import HTML
 
 from compliance.models import (
     AssessmentState,
@@ -145,6 +146,8 @@ from governance.models import (
     ObligationStatus,
     PerformanceIndicator,
     PlanningAction,
+    PlanningActionUpdate,
+    PlanningBudgetExecution,
     PlanningBudgetItem,
     PlanningCriticalSuccessFactor,
     PlanningCycle,
@@ -152,20 +155,25 @@ from governance.models import (
     PlanningFoundationRevision,
     PlanningGoal,
     PlanningGuidingDocument,
+    PlanningImprovement,
     PlanningIndicatorCommitment,
+    PlanningManagementReview,
     PlanningMode,
+    PlanningMonitoringPeriod,
     PlanningNeed,
     PlanningNeedAlignment,
     PlanningNeedCampaign,
     PlanningNeedCategory,
     PlanningNeedDisposition,
     PlanningNeedState,
+    PlanningObjectiveUpdate,
     PlanningPersonnelAction,
     PlanningPrinciple,
     PlanningPriorityCriterion,
     PlanningReferenceDocument,
     PlanningRisk,
     PlanningRiskResponse,
+    PlanningRiskUpdate,
     PlanningScope,
     PlanningTeamMember,
     PlanningTeamRole,
@@ -216,11 +224,14 @@ from governance.services.planning import (
     close_need_campaign,
     consolidate_need_campaign,
     decide_inventory,
+    decide_monitoring_period,
     decide_plan_revision,
     decide_work_plan,
     open_need_campaign,
     score_need,
+    set_planning_indicator_measurement,
     submit_inventory,
+    submit_monitoring_period,
     submit_need,
     submit_plan_revision,
     submit_work_plan,
@@ -244,8 +255,21 @@ from integrations.models import (
     WebhookEvent,
     WebhookState,
 )
+from work.models import PlanningActionProjectLink, Project, Task, TaskOrigin
+from work.services import (
+    add_attachment,
+    add_checklist_item,
+    add_comment,
+    add_project_member,
+    create_project,
+    create_task,
+    follow_task,
+    toggle_checklist_item,
+    transition_project,
+    transition_task,
+)
 
-DATASET_VERSION = "2026.2-realistic-v7"
+DATASET_VERSION = "2026.2-realistic-v8"
 DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
 CURRENT_PLANNING_CODE = "ACE-PETIPDTI-2026"
@@ -284,6 +308,10 @@ class SyntheticContext:
     planning_cycle: PlanningCycle | None = None
     planning_plan: ICTPlan | None = None
 
+    @property
+    def planning_start(self) -> date:
+        return (self.today - timedelta(days=180)).replace(day=1)
+
 
 def _checked(model, **values):
     item = model(**values)
@@ -305,13 +333,18 @@ def _cnpj(root: str) -> str:
     return "".join(str(value) for value in digits)
 
 
-def _pdf_upload(name: str) -> SimpleUploadedFile:
-    output = BytesIO()
-    writer = PdfWriter()
-    writer.add_blank_page(width=595, height=842)
-    writer.add_metadata({"/Title": "Evidência sintética GovTIC", "/Author": "Ambiente de aceite"})
-    writer.write(output)
-    return SimpleUploadedFile(name, output.getvalue(), content_type="application/pdf")
+def _pdf_upload(name: str, *, title: str, content: str) -> SimpleUploadedFile:
+    document = HTML(
+        string=(
+            '<html lang="pt-BR"><meta charset="utf-8">'
+            "<style>@page { size: A4; margin: 25mm; } "
+            "body { font-family: sans-serif; line-height: 1.5; }</style>"
+            f"<h1>{escape(title)}</h1><p>Organização Pública de Demonstração</p>"
+            f"<p>{escape(content)}</p>"
+            "<footer>Documento de demonstração para aceitação — sem validade oficial.</footer></html>"
+        )
+    ).write_pdf()
+    return SimpleUploadedFile(name, document, content_type="application/pdf")
 
 
 def _text_upload(name: str, content: str) -> SimpleUploadedFile:
@@ -627,7 +660,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
         contract = _checked(
             Contract,
             number=number,
-            year=context.today.year,
+            year=(begins - timedelta(days=15)).year,
             object=f"{number}: prestação continuada de serviços de TIC para o cenário de aceite.",
             supplier=supplier,
             unit=tic,
@@ -841,8 +874,8 @@ def _seed_governance(context: SyntheticContext) -> None:
         reference="PEI-ACE-2026-2029",
         jurisdiction="Institucional",
         approval_body=body,
-        published_on=context.today - timedelta(days=60),
-        effective_from=context.today - timedelta(days=30),
+        published_on=context.planning_start - timedelta(days=100),
+        effective_from=context.planning_start - timedelta(days=90),
         effective_to=context.today + timedelta(days=4 * 365),
         next_review=context.today + timedelta(days=335),
         source_kind=GuidingDocumentSourceKind.LINK,
@@ -1047,7 +1080,7 @@ def _seed_governance(context: SyntheticContext) -> None:
         ContinuityExercise,
         plan=approved_plan,
         exercise_type=context.references[(ReferenceValueKind.EXERCISE_TYPE, "MESA")],
-        scheduled_for=context.today - timedelta(days=15),
+        scheduled_for=context.today.replace(day=1) - timedelta(days=8),
         led_by=diego,
     )
     returned_plan = _checked(
@@ -1106,7 +1139,12 @@ def _seed_planning(context: SyntheticContext) -> None:
     bruno = context.users["bruno.governanca"]
     katia = context.users["katia.tic"]
     approver = context.users["admin.local"]
-    decision_values = {"outcome": PlanningDecisionOutcome.APPROVED, "decided_on": context.today, "opinion": "Aprovado pelo colegiado.", "evidence_url": "https://sei.example.invalid/decisoes/planejamento-ace"}
+    decision_values = {
+        "outcome": PlanningDecisionOutcome.APPROVED,
+        "decided_on": context.planning_start - timedelta(days=1),
+        "opinion": "Aprovado pelo colegiado.",
+        "evidence_url": "https://sei.example.invalid/decisoes/planejamento-ace",
+    }
     body = GovernanceBody.objects.get(code="CGTIC-ACE")
     template = PlanningTemplate.objects.get(code="SISP")
     contributor_role, _ = AccessRole.objects.update_or_create(
@@ -1117,9 +1155,7 @@ def _seed_planning(context: SyntheticContext) -> None:
             "active": True,
         },
     )
-    contributor_role.capabilities.set(
-        [Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE)]
-    )
+    contributor_role.capabilities.set([Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE)])
     RoleAssignment.objects.update_or_create(
         user=katia,
         role=contributor_role,
@@ -1170,8 +1206,8 @@ def _seed_planning(context: SyntheticContext) -> None:
             "Plano institucional, estratégia de governo digital e política de segurança."
         ),
         work_plan="Preparar, diagnosticar, planejar, deliberar e publicar o plano consolidado.",
-        work_start=context.today,
-        work_end=context.today + timedelta(days=120),
+        work_start=context.planning_start - timedelta(days=60),
+        work_end=context.planning_start - timedelta(days=1),
         previous_plan_results="O plano anterior ampliou a disponibilidade dos serviços prioritários.",
         ict_organization="Unidade de TIC central com responsáveis por arquitetura e contratos.",
         execution_capacity="Equipe de infraestrutura disponível para executar a redundância priorizada.",
@@ -1201,7 +1237,10 @@ def _seed_planning(context: SyntheticContext) -> None:
     )
     submit_work_plan(foundation, bruno, approver)
     foundation = decide_work_plan(
-        foundation, approver, reference="CGTIC-ACE-TRABALHO", **decision_values
+        foundation,
+        approver,
+        reference="CGTIC-ACE-TRABALHO",
+        **{**decision_values, "decided_on": foundation.work_start + timedelta(days=5)},
     )
     criterion = _checked(
         PlanningPriorityCriterion,
@@ -1215,11 +1254,16 @@ def _seed_planning(context: SyntheticContext) -> None:
         foundation=foundation,
         title="Coleta de necessidades para 2026–2027",
         instructions="Descreva o problema, o resultado esperado e o alinhamento estratégico.",
-        starts_on=context.today,
-        ends_on=context.today + timedelta(days=30),
+        starts_on=context.planning_start - timedelta(days=45),
+        ends_on=context.planning_start - timedelta(days=15),
         created_by=bruno,
     )
-    open_need_campaign(campaign, bruno)
+    # Replay the historical collection window without bypassing workflow validation.
+    with patch(
+        "django.utils.timezone.now",
+        return_value=context.now - timedelta(days=(context.today - context.planning_start).days + 30),
+    ):
+        open_need_campaign(campaign, bruno)
     need = PlanningNeed.objects.create(
         campaign=campaign,
         code="NEC-TIC-001",
@@ -1238,22 +1282,24 @@ def _seed_planning(context: SyntheticContext) -> None:
         rationale="A necessidade materializa a continuidade definida pelo OEI-01.",
         visibility=PlanningVisibility.PUBLIC,
     )
-    submit_need(need, katia)
+    with patch(
+        "django.utils.timezone.now",
+        return_value=context.now - timedelta(days=(context.today - context.planning_start).days + 30),
+    ):
+        submit_need(need, katia)
     need = triage_need(need, bruno, outcome=PlanningNeedState.ACCEPTED)
     close_need_campaign(campaign, bruno)
     score_need(need, bruno, {criterion.code: (5, "Serviço crítico ao cidadão.")})
     campaign = consolidate_need_campaign(campaign, bruno)
     submit_inventory(foundation, bruno, approver)
-    foundation = decide_inventory(
-        foundation, approver, reference="CGTIC-ACE-INVENTARIO", **decision_values
-    )
+    foundation = decide_inventory(foundation, approver, reference="CGTIC-ACE-INVENTARIO", **decision_values)
 
     plan_revision = _checked(
         ICTPlanRevision,
         plan=plan,
         foundation=foundation,
         revision=1,
-        start_date=context.today - timedelta(days=180),
+        start_date=context.planning_start,
         end_date=context.today + timedelta(days=185),
         next_review=context.today + timedelta(days=30),
         presentation="Planejamento consolidado orientado à confiabilidade dos serviços.",
@@ -1349,7 +1395,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         PlanningBudgetItem,
         plan_revision=plan_revision,
         action=action,
-        fiscal_year=context.today.year,
+        fiscal_year=(context.today.replace(day=1) - timedelta(days=1)).year,
         category="Infraestrutura",
         funding_source="Orçamento institucional",
         planned_amount=action.estimated_cost,
@@ -1377,20 +1423,38 @@ def _seed_planning(context: SyntheticContext) -> None:
         due_date=context.today + timedelta(days=90),
         visibility=PlanningVisibility.PUBLIC,
     )
-    _checked(PlanningNeedDisposition, plan_revision=plan_revision, need=need, state="INCLUDED", visibility=need.visibility)
+    _checked(
+        PlanningNeedDisposition,
+        plan_revision=plan_revision,
+        need=need,
+        state="INCLUDED",
+        visibility=need.visibility,
+    )
     from governance.models import PlanningAnnex, PlanningManagementCommitment
-    annex = PlanningAnnex.objects.create(plan_revision=plan_revision, title="Plano de controles e continuidade", purpose="Avaliar controles internos e a recuperação dos serviços.")
+
+    annex = PlanningAnnex.objects.create(
+        plan_revision=plan_revision,
+        title="Plano de controles e continuidade",
+        purpose="Avaliar controles internos e a recuperação dos serviços.",
+    )
     action.annex = annex
     action.visibility = "INTERNAL"
     action.save()
     action.governance_risks.add(context.risk)
-    PlanningManagementCommitment.objects.create(plan_revision=plan_revision, action=action, continuity_plan=ContinuityPlan.objects.get(code="ACE-PCN-01"), scope="Portal de Serviços", expected_result="Recuperação dentro de RTO/RPO", verification_method="Exercício de mesa e verificação das correções", resources="Equipe e orçamento previstos na ação")
+    PlanningManagementCommitment.objects.create(
+        plan_revision=plan_revision,
+        action=action,
+        continuity_plan=ContinuityPlan.objects.get(code="ACE-PCN-01"),
+        scope="Portal de Serviços",
+        expected_result="Recuperação dentro de RTO/RPO",
+        verification_method="Exercício de mesa e verificação das correções",
+        resources="Equipe e orçamento previstos na ação",
+    )
     cycle.refresh_from_db()
     plan.refresh_from_db()
     context.campaign = campaign
     context.planning_cycle = cycle
     context.planning_plan = plan
-
 
 
 def _finish_governance_execution(context: SyntheticContext) -> None:
@@ -1436,7 +1500,7 @@ def _finish_governance_execution(context: SyntheticContext) -> None:
         exercise,
         diego,
         outcome=ExerciseOutcome.PARTIAL,
-        occurred_on=context.today - timedelta(days=15),
+        occurred_on=context.today.replace(day=1) - timedelta(days=8),
         achieved_rto_hours=Decimal("5.50"),
         achieved_rpo_hours=Decimal("1.00"),
         findings="O acionamento do fornecedor excedeu o tempo esperado.",
@@ -1641,12 +1705,29 @@ def _seed_compliance(context: SyntheticContext) -> None:
     )
     decide_exception(exception, admin, approve=True, notes="Aprovada por prazo limitado com monitoramento.")
     from governance.models import PlanningManagementCommitment
+
     revision = context.planning_plan.revisions.get(state="DRAFT")
     planned_action = PlanningAction.objects.get(plan_revision=revision, code="ACE-ACAO-01")
     for planned_baseline in (institutional_baseline, unit_baseline):
-        PlanningManagementCommitment.objects.create(plan_revision=revision, action=planned_action, baseline=planned_baseline, scope="Serviços críticos institucionais e da unidade TIC", expected_result="Controles internos eficazes", verification_method="Campanhas internas e evidências verificadas", resources="Equipe e orçamento da ação planejada")
+        PlanningManagementCommitment.objects.create(
+            plan_revision=revision,
+            action=planned_action,
+            baseline=planned_baseline,
+            scope="Serviços críticos institucionais e da unidade TIC",
+            expected_result="Controles internos eficazes",
+            verification_method="Campanhas internas e evidências verificadas",
+            resources="Equipe e orçamento da ação planejada",
+        )
     submit_plan_revision(revision, bruno, admin)
-    decide_plan_revision(revision, admin, outcome=PlanningDecisionOutcome.APPROVED, decided_on=context.today, opinion="Compromissos, anexos e avaliações internas aprovados.", evidence_url="https://sei.example.invalid/decisoes/planejamento-ace", reference="CGTIC-ACE-PLANO")
+    decide_plan_revision(
+        revision,
+        admin,
+        outcome=PlanningDecisionOutcome.APPROVED,
+        decided_on=context.planning_start - timedelta(days=1),
+        opinion="Compromissos, anexos e avaliações internas aprovados.",
+        evidence_url="https://sei.example.invalid/decisoes/planejamento-ace",
+        reference="CGTIC-ACE-PLANO",
+    )
     context.planning_plan.refresh_from_db()
     context.planning_cycle.refresh_from_db()
     activate_baseline(institutional_baseline, bruno)
@@ -1749,7 +1830,11 @@ def _seed_compliance(context: SyntheticContext) -> None:
         actor=carla,
         direction=DiligenceArtifactDirection.RECEIVED,
         title="Ofício de diligência",
-        upload=_pdf_upload("oficio-diligencia-ace.pdf"),
+        upload=_pdf_upload(
+            "oficio-diligencia-ace.pdf",
+            title="DIL-ACE-001 — Testes de continuidade",
+            content=diligence.request_text,
+        ),
     )
     extension = request_diligence_extension(
         diligence,
@@ -1784,7 +1869,11 @@ def _seed_compliance(context: SyntheticContext) -> None:
         issued_on=context.today - timedelta(days=25),
         received_on=context.today - timedelta(days=22),
         response_due_date=context.today + timedelta(days=15),
-        upload=_pdf_upload("relatorio-auditoria-ace.pdf"),
+        upload=_pdf_upload(
+            "relatorio-auditoria-ace.pdf",
+            title="REL-EXT-ACE-01 — Auditoria de TIC",
+            content="A amostra identificou revisão incompleta de acessos privilegiados e plano de capacidade desatualizado. Recomenda-se revisão trimestral dos privilégios e atualização semestral das projeções de capacidade. Achados ACH-ACE-001 e ACH-ACE-002.",
+        ),
         notes="Relatório PDF sintético armazenado na mídia privada.",
     )
     finding = create_external_finding(
@@ -1824,7 +1913,11 @@ def _seed_compliance(context: SyntheticContext) -> None:
         actor=diego,
         action=action,
         title="Ata da revisão extraordinária de acessos",
-        upload=_pdf_upload("ata-revisao-acessos-ace.pdf"),
+        upload=_pdf_upload(
+            "ata-revisao-acessos-ace.pdf",
+            title="ACH-ACE-001 — Revisão extraordinária de acessos",
+            content="Diego Arquiteto revisou as contas administrativas e suas justificativas com os responsáveis. Os acessos sem justificativa foram removidos. Bruno Governança consolidou a resposta e Carla Conformidade validou a amostra. A revisão trimestral passa a integrar a rotina de controle.",
+        ),
     )
     transition_finding_action(
         action,
@@ -1873,6 +1966,226 @@ def _seed_compliance(context: SyntheticContext) -> None:
         requested_by=carla,
     )
     generate_report(report_request)
+
+
+def _seed_work(context: SyntheticContext) -> None:
+    admin = context.users["admin.local"]
+    bruno = context.users["bruno.governanca"]
+    diego = context.users["diego.arquiteto"]
+    katia = context.users["katia.tic"]
+    action = PlanningAction.objects.get(code="ACE-ACAO-01")
+    project = create_project(
+        actor=admin,
+        code="ACE-PRJ-01",
+        title="Redundância do Portal de Serviços",
+        description="Executar a ação ACE-ACAO-01: redundância, recuperação e validação do portal.",
+        manager=bruno,
+        unit=context.units["TIC"],
+        priority="HIGH",
+        planned_start=action.planned_start,
+        planned_end=action.planned_end,
+        institutional_objective=context.institutional_objective_version.objective,
+    )
+    PlanningActionProjectLink.objects.create(action=action, project=project, created_by=admin)
+    for user in (diego, katia):
+        add_project_member(actor=admin, project=project, user=user, unit=context.units["TIC"])
+    project = transition_project(actor=admin, project=project, target_status="ACTIVE")
+    scenarios = (
+        (
+            "Validar inventário de dependências do portal",
+            diego,
+            0,
+            "done",
+            "Inventário conferido com a topologia do catálogo.",
+        ),
+        (
+            "Configurar replicação do cluster",
+            diego,
+            14,
+            "start",
+            "Configuração em homologação; falta validar o failover.",
+        ),
+        (
+            "Liberar conectividade do segundo nó",
+            katia,
+            -3,
+            "block",
+            "Aguardando liberação de firewall pelo fornecedor de nuvem.",
+        ),
+        (
+            "Validar janela de recuperação com as áreas usuárias",
+            katia,
+            7,
+            "wait",
+            "Aguardando confirmação da janela pelas áreas usuárias.",
+        ),
+        (
+            "Repetir exercício de recuperação do portal",
+            diego,
+            30,
+            "",
+            "Repetir o exercício após corrigir o acionamento do fornecedor; meta RTO/RPO do ACE-PCN-01.",
+        ),
+        (
+            "Adquirir equipamento dedicado para o portal",
+            bruno,
+            20,
+            "cancel",
+            "Aquisição substituída pelo uso da infraestrutura de nuvem contratada.",
+        ),
+    )
+    for title, assignee, offset, transition, note in scenarios:
+        task = create_task(
+            actor=admin,
+            project=project,
+            title=title,
+            description=note,
+            assignee=assignee,
+            start_date=context.today - timedelta(days=14),
+            due_date=context.today + timedelta(days=offset),
+            priority="HIGH" if offset < 0 else "NORMAL",
+        )
+        follow_task(actor=bruno, task=task)
+        item = add_checklist_item(actor=assignee, task=task, title="Registrar a validação técnica")
+        if transition == "done":
+            toggle_checklist_item(actor=assignee, item=item)
+            comment = add_comment(actor=assignee, task=task, body=note)
+            add_attachment(
+                actor=assignee,
+                task=task,
+                comment=comment,
+                upload=_text_upload(
+                    "inventario-dependencias.txt",
+                    "Portal de Serviços → Protocolo → Barramento de Integração → Cluster de aplicação.\nValidar também as relações registradas na topologia do catálogo.\n",
+                ),
+            )
+        if transition in {"done", "wait", "block"}:
+            task = transition_task(actor=assignee, task=task, action="start")
+        if transition:
+            task = transition_task(actor=assignee, task=task, action=transition, justification=note)
+        if transition != "done":
+            add_comment(actor=assignee, task=task, body=note)
+    create_task(
+        actor=admin,
+        project=project,
+        title="Revisar roteiro de rollback do cluster",
+        description="Revisão por arquiteto antes da janela de mudança CHG-ACE-001.",
+        required_role=AccessRole.objects.get(pk="SERVICE_ARCHITECT"),
+        start_date=context.today,
+        due_date=context.today + timedelta(days=5),
+    )
+    training = create_project(
+        actor=admin,
+        code="ACE-PRJ-02",
+        title="Capacitação em recuperação de serviços",
+        description="Preparar a capacitação prevista em ACE-PESSOAL-01 para operação do ambiente redundante.",
+        manager=bruno,
+        unit=context.units["TIC"],
+        planned_start=context.today + timedelta(days=15),
+        planned_end=context.today + timedelta(days=60),
+        institutional_objective=context.institutional_objective_version.objective,
+    )
+
+    PlanningActionProjectLink.objects.create(action=action, project=training, created_by=admin)
+    create_task(
+        actor=admin,
+        project=training,
+        assignee=bruno,
+        title="Organizar capacitação em recuperação de serviços",
+        description="Definir instrutor, participantes e laboratório para a ação ACE-PESSOAL-01.",
+        start_date=training.planned_start,
+        due_date=training.planned_start + timedelta(days=7),
+    )
+
+
+def _seed_monitoring(context: SyntheticContext) -> None:
+    bruno = context.users["bruno.governanca"]
+    admin = context.users["admin.local"]
+    revision = context.planning_plan.current_revision
+    action = PlanningAction.objects.get(plan_revision=revision, code="ACE-ACAO-01")
+    objective = ICTStrategicObjectiveVersion.objects.get(plan_revision=revision)
+    commitment = PlanningIndicatorCommitment.objects.get(plan_revision=revision)
+    budget = PlanningBudgetItem.objects.get(plan_revision=revision)
+    risk = PlanningRisk.objects.get(plan_revision=revision)
+    # Use the last closed month and reuse the contractual measurement: one source of truth.
+    measurement = IndicatorMeasurement.objects.get(source_reference="MON-ACE-001")
+    period = revision.monitoring_periods.get(
+        period_start=measurement.period_start,
+        period_end=measurement.period_end,
+    )
+    _checked(
+        PlanningObjectiveUpdate,
+        period=period,
+        objective_version=objective,
+        status=ObjectiveStatus.AT_RISK,
+        progress_percent=62,
+        narrative="Disponibilidade de 99,7%, inferior à meta de 99,9%; redundância ainda em implantação.",
+        updated_by=bruno,
+    )
+    _checked(
+        PlanningActionUpdate,
+        period=period,
+        action=action,
+        status="AT_RISK",
+        progress_percent=62,
+        narrative="Implantação parcial; conectividade do segundo nó pendente e recuperação acima do RTO.",
+        updated_by=bruno,
+    )
+    set_planning_indicator_measurement(
+        period,
+        bruno,
+        commitment=commitment,
+        existing_measurement=measurement,
+        narrative="Medição aprovada da fiscalização do contrato de nuvem, incluindo glosa de R$ 500,00.",
+    )
+    _checked(
+        PlanningBudgetExecution,
+        period=period,
+        budget_item=budget,
+        committed_amount=Decimal("70000.00"),
+        executed_amount=Decimal("40000.00"),
+        narrative="Empenho e execução desta competência para implantação da redundância.",
+        updated_by=bruno,
+    )
+    _checked(
+        PlanningRiskUpdate,
+        period=period,
+        risk=risk,
+        status="TREATING",
+        probability=3,
+        impact=4,
+        narrative="Liberação de conectividade pendente; fornecedor acionado para não comprometer o cronograma.",
+        updated_by=bruno,
+    )
+    review = _checked(
+        PlanningManagementReview,
+        period=period,
+        action=action,
+        has_deviation=True,
+        analysis="Disponibilidade abaixo da meta e recuperação parcial no exercício de continuidade.",
+        disposition="CORRECT",
+        rationale="Corrigir o acionamento do fornecedor e repetir o exercício.",
+        updated_by=bruno,
+    )
+    task = Task.objects.get(project__code="ACE-PRJ-01", title="Repetir exercício de recuperação do portal")
+    _checked(
+        PlanningImprovement,
+        review=review,
+        task=task,
+        owner=task.assignee,
+        due_date=task.due_date,
+        description=task.description,
+    )
+    period = submit_monitoring_period(period, bruno, admin)
+    decide_monitoring_period(
+        period,
+        admin,
+        outcome=PlanningDecisionOutcome.APPROVED,
+        reference="CGTIC-ACE-MON-01",
+        decided_on=context.today,
+        opinion="Resultados reconhecidos; executar a correção e verificar RTO/RPO.",
+        evidence_url="https://sei.example.invalid/decisoes/ace-monitoramento-01",
+    )
 
 
 def _seed_operations(context: SyntheticContext) -> None:
@@ -1935,6 +2248,9 @@ def _seed_domain(release: SCFCatalogRelease) -> SyntheticContext:
     _seed_planning(context)
     _seed_compliance(context)
     _finish_governance_execution(context)
+    _seed_work(context)
+    _seed_monitoring(context)
+    _verify_execution_data()
     _seed_publications(context)
     _seed_operations(context)
     return context
@@ -1976,18 +2292,14 @@ def _bind_acceptance_mapping(
         .exists()
     )
     if owned_elsewhere:
-        raise CommandError(
-            f"O registro local {entity_type}:{local_id} já pertence a outro mapeamento GLPI."
-        )
+        raise CommandError(f"O registro local {entity_type}:{local_id} já pertence a outro mapeamento GLPI.")
     mapping, _created = ExternalMapping.objects.get_or_create(
         connection=connection,
         external_type=external_type,
         external_id=external_id,
         defaults={"entity_type": entity_type, "local_id": local_id},
     )
-    if mapping.entity_type != entity_type or (
-        mapping.local_id is not None and mapping.local_id != local_id
-    ):
+    if mapping.entity_type != entity_type or (mapping.local_id is not None and mapping.local_id != local_id):
         raise CommandError(
             f"O identificador GLPI {external_type}:{external_id} já possui outro vínculo local."
         )
@@ -2062,11 +2374,7 @@ def _seed_glpi(context: SyntheticContext) -> None:
                             "suppliers_id": ids[
                                 "supplier:conflict"
                                 if key == "conflict"
-                                else (
-                                    "supplier:support"
-                                    if key == "renewing"
-                                    else "supplier:cloud"
-                                )
+                                else ("supplier:support" if key == "renewing" else "supplier:cloud")
                             ],
                             "is_deleted": contract.status == ContractStatus.CLOSED,
                         },
@@ -2132,8 +2440,54 @@ def _seed_glpi(context: SyntheticContext) -> None:
         raise CommandError("O webhook diagnóstico não foi registrado como falho.")
 
 
+def _verify_execution_data() -> None:
+    projects = Project.objects.filter(code__startswith="ACE-PRJ-")
+    for project in projects:
+        project.full_clean()
+        for task in project.tasks.all():
+            task.full_clean()
+            if task.is_terminal != (task.closed_at is not None):
+                raise CommandError(f"Encerramento inconsistente na tarefa {task.title}.")
+            if task.status == "DONE" and task.checklist.filter(completed_at__isnull=True).exists():
+                raise CommandError(f"Checklist incompleto na tarefa concluída {task.title}.")
+    for improvement in PlanningImprovement.objects.filter(
+        review__period__plan_revision__plan__cycle__code=CURRENT_PLANNING_CODE,
+    ).select_related("task"):
+        if improvement.task and (
+            improvement.owner_id != improvement.task.assignee_id
+            or improvement.due_date != improvement.task.due_date
+        ):
+            raise CommandError("A providência PDCA diverge do responsável ou prazo da tarefa vinculada.")
+    for execution in PlanningBudgetExecution.objects.filter(
+        period__plan_revision__plan__cycle__code=CURRENT_PLANNING_CODE,
+    ).select_related("budget_item"):
+        execution.full_clean()
+        if execution.budget_item.fiscal_year != execution.period.period_start.year:
+            raise CommandError("A execução orçamentária pertence a outro exercício fiscal.")
+        if (
+            not Decimal("0")
+            <= execution.executed_amount
+            <= execution.committed_amount
+            <= execution.budget_item.planned_amount
+        ):
+            raise CommandError("A execução orçamentária de demonstração excede o valor planejado.")
+    if not PlanningMonitoringPeriod.objects.filter(
+        plan_revision__plan__cycle__code=CURRENT_PLANNING_CODE,
+        state="APPROVED",
+        indicator_measurements__measurement__source_reference="MON-ACE-001",
+        indicator_measurements__measurement__state=MeasurementState.APPROVED,
+    ).exists():
+        raise CommandError("O acompanhamento deve reutilizar a medição aprovada da fiscalização.")
+
+
 def _dataset_counts() -> dict[str, int]:
     return {
+        "projects": Project.objects.filter(code__startswith="ACE-PRJ-").count(),
+        "manual_tasks": Task.objects.filter(
+            project__code__startswith="ACE-PRJ-", origin=TaskOrigin.MANUAL
+        ).count(),
+        "monitoring_reports": PlanningMonitoringPeriod.objects.filter(state="APPROVED").count(),
+        "planning_improvements": PlanningImprovement.objects.count(),
         "services": Service.objects.count(),
         "processes": ITProcess.objects.count(),
         "suppliers": Supplier.objects.count(),
@@ -2172,6 +2526,10 @@ def verify_synthetic_data() -> dict[str, int]:
         raise CommandError("Os totais persistidos do catálogo SCF estão inconsistentes.")
     counts = _dataset_counts()
     minimums = {
+        "projects": 2,
+        "manual_tasks": 8,
+        "monitoring_reports": 1,
+        "planning_improvements": 1,
         "services": 4,
         "processes": 2,
         "suppliers": 4,
@@ -2237,6 +2595,7 @@ def verify_synthetic_data() -> dict[str, int]:
     missing_states = sorted(key for key, present in state_checks.items() if not present)
     if missing_states:
         raise CommandError(f"Estados de diagnóstico ausentes na carga sintética: {missing_states}.")
+    _verify_execution_data()
     return counts
 
 

@@ -1,0 +1,387 @@
+from __future__ import annotations
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import (
+    Prefetch,
+    Q,
+)
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from compliance.models import (
+    ProgramControl,
+)
+from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import (
+    CapabilityCode,
+)
+from core.permissions import (
+    scope_queryset,
+)
+from governance.forms import (
+    GovernanceRiskForm,
+    RiskPolicyForm,
+)
+from governance.management_views.common import (
+    GOVERNANCE_WRITE_ROLES,
+    _check_unit,
+    _error_message,
+    _limit_form_units,
+    _limit_linked_choices,
+    _page,
+    _scoped,
+    capabilities_required,
+    global_capabilities_required,
+)
+from governance.models import (
+    Contract,
+    GovernanceRisk,
+    ITProcess,
+    RiskPolicy,
+    RiskPolicyState,
+    RiskStatus,
+    Service,
+)
+from governance.services.risks import (
+    approve_risk_policy,
+    ensure_risk_treatment_owner,
+    record_risk_snapshot,
+    risk_control_posture,
+    set_risk_controls,
+)
+
+
+def _limit_risk_controls(form, request: HttpRequest, risk=None) -> None:
+    if "program_control_ids" not in form.fields:
+        return
+    queryset = scope_queryset(
+        ProgramControl.objects.select_related("baseline__program", "control"),
+        request.user,
+        field="baseline__program__unit_id",
+        roles=GOVERNANCE_WRITE_ROLES,
+    ).filter(baseline__state="ACTIVE")
+    if risk is not None:
+        queryset = queryset.filter(baseline__program__unit_id=risk.unit_id)
+    form.fields["program_control_ids"].queryset = queryset
+
+
+@login_required
+def risk_list(request: HttpRequest) -> HttpResponse:
+    queryset = _scoped(
+        GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
+            "services", "processes", "contracts"
+        ),
+        request,
+    )
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    probability = request.GET.get("probability", "").strip()
+    impact = request.GET.get("impact", "").strip()
+    if focus not in {"", "open", "high", "critical", "overdue"}:
+        focus = ""
+    if status not in {"", *RiskStatus.values}:
+        status = ""
+    if probability not in {"", "1", "2", "3", "4", "5"}:
+        probability = ""
+    if impact not in {"", "1", "2", "3", "4", "5"}:
+        impact = ""
+    if query:
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(category__label__icontains=query)
+            | Q(unit__code__icontains=query)
+            | Q(unit__name__icontains=query)
+        )
+    if status:
+        queryset = queryset.filter(status=status)
+    if probability:
+        queryset = queryset.filter(residual_probability=int(probability))
+    if impact:
+        queryset = queryset.filter(residual_impact=int(impact))
+    if focus in {"open", "high", "critical", "overdue"}:
+        queryset = queryset.exclude(status=RiskStatus.CLOSED)
+    if focus in {"high", "critical"}:
+        policy = RiskPolicy.current()
+        threshold = (
+            (policy.critical_threshold if focus == "critical" else policy.high_threshold)
+            if policy
+            else (20 if focus == "critical" else 12)
+        )
+        queryset = [item for item in queryset if item.residual_score >= threshold]
+    elif focus == "overdue":
+        queryset = queryset.filter(next_review__lt=timezone.localdate())
+    page = _page(request, queryset)
+    labels = {
+        "open": "riscos abertos",
+        "high": "riscos abertos altos ou críticos",
+        "critical": "riscos abertos críticos",
+        "overdue": "riscos abertos com revisão vencida",
+    }
+    dimensions = []
+    if probability:
+        dimensions.append(f"probabilidade residual {probability}")
+    if impact:
+        dimensions.append(f"impacto residual {impact}")
+    filters = list_filter_context(
+        clear_url=reverse("management:risk-list"),
+        total=page.paginator.count,
+        filter_id="risk-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, risco, categoria ou unidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("open", "Abertos"),
+                    ("high", "Abertos altos ou críticos"),
+                    ("critical", "Abertos críticos"),
+                    ("overdue", "Abertos com revisão vencida"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                RiskStatus.choices,
+                empty_label="Todas as situações",
+            ),
+            choice_filter(
+                "probability",
+                "Probabilidade residual",
+                probability,
+                [(str(value), str(value)) for value in range(1, 6)],
+                empty_label="Todas",
+            ),
+            choice_filter(
+                "impact",
+                "Impacto residual",
+                impact,
+                [(str(value), str(value)) for value in range(1, 6)],
+                empty_label="Todos",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            labels.get(focus),
+            dict(RiskStatus.choices).get(status),
+            *dimensions,
+        ],
+    )
+    return render(
+        request,
+        "management/risk_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            "probability": probability,
+            "impact": impact,
+            "risk_policy": RiskPolicy.current(),
+            **filters,
+        },
+    )
+
+
+@login_required
+def risk_policy_list(request: HttpRequest) -> HttpResponse:
+    query = request.GET.get("q", "").strip()
+    state = request.GET.get("state", "").strip()
+    policies = RiskPolicy.objects.select_related("created_by", "approved_by").order_by("-version")
+    if query:
+        condition = Q(notes__icontains=query)
+        if query.isdigit():
+            condition |= Q(version=int(query))
+        policies = policies.filter(condition)
+    if state:
+        policies = policies.filter(state=state)
+    page = _page(request, policies)
+    filters = list_filter_context(
+        clear_url=reverse("management:risk-policy-list"),
+        total=page.paginator.count,
+        filter_id="risk-policy-filters",
+        controls=[
+            search_filter("q", "Pesquisar", query, placeholder="Versão ou observações"),
+            choice_filter(
+                "state",
+                "Estado",
+                state,
+                RiskPolicyState.choices,
+                empty_label="Todos os estados",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            dict(RiskPolicyState.choices).get(state),
+        ],
+    )
+    return render(
+        request,
+        "management/risk_policy_list.html",
+        {
+            "policies": page,
+            "current_policy": RiskPolicy.current(),
+            **filters,
+        },
+    )
+
+
+@global_capabilities_required(CapabilityCode.GOVERNANCE_MANAGE)
+def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    policy = get_object_or_404(RiskPolicy, pk=pk) if pk else None
+    if policy and policy.state != RiskPolicyState.DRAFT:
+        raise PermissionDenied("Políticas aprovadas ou substituídas são imutáveis.")
+    form = RiskPolicyForm(request.POST or None, instance=policy)
+    if request.method == "POST" and form.is_valid():
+        try:
+            with transaction.atomic():
+                item = form.save(commit=False)
+                if item.created_by_id is None:
+                    item.created_by = request.user
+                item.save()
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Política de risco salva como rascunho.")
+            return redirect("management:risk-policy-list")
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Política de risco",
+            "cancel_url": reverse("management:risk-policy-list"),
+        },
+    )
+
+
+@global_capabilities_required(CapabilityCode.GOVERNANCE_MANAGE)
+@require_POST
+def risk_policy_approve(request: HttpRequest, pk) -> HttpResponse:
+    policy = get_object_or_404(RiskPolicy, pk=pk)
+    try:
+        approve_risk_policy(policy, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, "Política de risco aprovada e versão anterior substituída.")
+    return redirect("management:risk-policy-list")
+
+
+@capabilities_required(*GOVERNANCE_WRITE_ROLES)
+def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    risk = get_object_or_404(GovernanceRisk, pk=pk) if pk else None
+    if risk:
+        _check_unit(request.user, risk.unit_id, *GOVERNANCE_WRITE_ROLES)
+    initial = None
+    if risk is None and request.method == "GET":
+        source = request.GET.get("source", "").strip()
+        initial = {
+            "title": request.GET.get("title", "").strip(),
+            "description": source,
+            "unit": request.GET.get("unit") or None,
+        }
+    form = GovernanceRiskForm(request.POST or None, instance=risk, initial=initial)
+    _limit_form_units(form, request.user, *GOVERNANCE_WRITE_ROLES)
+    _limit_linked_choices(form, request, *GOVERNANCE_WRITE_ROLES)
+    _limit_risk_controls(form, request, risk)
+    if request.method == "POST" and form.is_valid():
+        if risk is not None:
+            # The bound ModelForm already applied cleaned_data onto ``risk``
+            # during validation, so compare against the stored row instead.
+            ensure_risk_treatment_owner(
+                request.user,
+                GovernanceRisk.objects.get(pk=risk.pk),
+                {
+                    field: form.cleaned_data[field]
+                    for field in (
+                        "residual_probability",
+                        "residual_impact",
+                        "response",
+                        "treatment_plan",
+                        "due_date",
+                        "next_review",
+                        "status",
+                    )
+                    if field in form.cleaned_data
+                },
+            )
+        try:
+            with transaction.atomic():
+                item = form.save()
+                set_risk_controls(
+                    item,
+                    request.user,
+                    form.cleaned_data.get("program_control_ids", []),
+                )
+                record_risk_snapshot(
+                    item,
+                    request.user,
+                    decision="INITIAL" if risk is None else "REASSESSMENT",
+                    rationale=form.cleaned_data.get("rationale", ""),
+                    accepted_until=form.cleaned_data.get("accepted_until"),
+                )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Risco salvo e avaliação registrada.")
+            return redirect("management:risk-detail", pk=item.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Risco de governança",
+            "cancel_url": (
+                reverse("management:risk-detail", args=[risk.pk]) if risk else reverse("management:risk-list")
+            ),
+        },
+    )
+
+
+@login_required
+def risk_detail(request: HttpRequest, pk) -> HttpResponse:
+    visible_services = scope_queryset(Service.objects.all(), request.user)
+    visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
+    visible_contracts = scope_queryset(Contract.objects.select_related("supplier"), request.user)
+    risk = get_object_or_404(
+        _scoped(
+            GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
+                Prefetch("services", queryset=visible_services),
+                Prefetch("processes", queryset=visible_processes),
+                Prefetch("contracts", queryset=visible_contracts),
+                "program_controls__control",
+                "program_controls__baseline__program",
+                "assessments__policy",
+                "assessments__assessed_by",
+            ),
+            request,
+        ),
+        pk=pk,
+    )
+    return render(
+        request,
+        "management/risk_detail.html",
+        {
+            "risk": risk,
+            "risk_policy": RiskPolicy.current(),
+            "risk_history": risk.assessments.all(),
+            "risk_posture": risk_control_posture(risk),
+        },
+    )

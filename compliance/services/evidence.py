@@ -247,7 +247,7 @@ def create_evidence(
     else:
         raise ValidationError("Informe um arquivo ou link para a evidência.")
     assessment = (
-        ControlAssessment.objects.select_for_update(of=("self",))
+        ControlAssessment.objects.select_for_update(of=("self", "campaign"))
         .select_related("campaign__program", "program_control__control")
         .get(pk=assessment.pk)
     )
@@ -340,7 +340,7 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
     )
     if evidence.assessment_id:
         assessment = (
-            ControlAssessment.objects.select_for_update(of=("self",))
+            ControlAssessment.objects.select_for_update(of=("self", "campaign"))
             .select_related("campaign")
             .get(pk=evidence.assessment_id)
         )

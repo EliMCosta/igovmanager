@@ -406,12 +406,13 @@ def test_deactivated_ldap_user_loses_existing_session(client, user_factory):
     assert response.url.startswith(reverse("login"))
 
 
-def _authenticate_directory_user(settings, *, username: str, attributes: dict):
+def _authenticate_directory_user(settings, *, username: str, attributes: dict, result_code=0):
     settings.LDAP_URI = "ldap://directory.example.test"
     settings.LDAP_USER_BASE_DN = "ou=users,dc=example,dc=test"
     settings.LDAP_GROUP_BASE_DN = ""
     service_connection = MagicMock()
     service_connection.search.return_value = True
+    service_connection.result = {"result": result_code}
     attributes = dict(attributes)
     uid = attributes.get("uid") or [username]
     attributes.setdefault(settings.LDAP_SUBJECT_ATTRIBUTE, [f"uuid-{uid[0]}"])
@@ -443,12 +444,42 @@ def _authenticate_directory_user(settings, *, username: str, attributes: dict):
 
 
 @pytest.mark.django_db
+def test_ldap_login_preserves_other_sessions_while_refreshing_identity(client, settings):
+    user = _authenticate_directory_user(settings, username="ana", attributes={"uid": ["ana"]})
+    assert not user.has_usable_password()
+    original_password = user.password
+    client.force_login(user, backend="core.auth.LDAPBackend")
+    assert client.get(reverse("management:help")).status_code == 200
+
+    refreshed = _authenticate_directory_user(
+        settings, username="ana", attributes={"uid": ["ana"], "givenName": ["Ana atualizada"]}
+    )
+
+    assert refreshed.pk == user.pk
+    assert refreshed.first_name == "Ana atualizada"
+    assert not refreshed.has_usable_password()
+    assert refreshed.password == original_password
+    assert client.get(reverse("management:help")).status_code == 200
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("result_code", [3, 4])
+def test_ldap_login_rejects_partial_user_search(settings, result_code):
+    user = _authenticate_directory_user(
+        settings, username="partial", attributes={"uid": ["partial"]}, result_code=result_code
+    )
+    assert user is None
+    assert not get_user_model().objects.filter(username="partial").exists()
+
+
+@pytest.mark.django_db
 def test_ldap_connections_skip_schema_attribute_name_checks(settings):
     settings.LDAP_URI = "ldap://directory.example.test"
     settings.LDAP_USER_BASE_DN = "ou=users,dc=example,dc=test"
     settings.LDAP_GROUP_BASE_DN = ""
     service_connection = MagicMock()
     service_connection.search.return_value = True
+    service_connection.result = {"result": 0}
     service_connection.server = SimpleNamespace(
         schema=SimpleNamespace(
             attribute_types={

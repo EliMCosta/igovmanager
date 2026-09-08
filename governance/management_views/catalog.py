@@ -1,0 +1,466 @@
+from __future__ import annotations
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.db.models import (
+    Prefetch,
+    Q,
+)
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+
+from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import (
+    CapabilityCode,
+)
+from core.permissions import (
+    scope_queryset,
+)
+from governance.forms import (
+    ITProcessForm,
+    ServiceForm,
+    SupplierForm,
+)
+from governance.management_views.common import (
+    _check_unit,
+    _limit_form_units,
+    _page,
+    capabilities_required,
+    global_capabilities_required,
+)
+from governance.models import (
+    ContinuityPlan,
+    GovernanceRisk,
+    ITProcess,
+    Lifecycle,
+    PerformanceIndicator,
+    Service,
+    Supplier,
+    SupplierStatus,
+)
+from governance.services.contracts import scoped_suppliers
+from governance.services.objectives import objective_catalog
+from governance.services.topology import (
+    impacted_it_processes,
+    process_services,
+    scoped_topology_nodes,
+)
+
+
+@login_required
+def service_list(request: HttpRequest) -> HttpResponse:
+    queryset = scope_queryset(Service.objects.select_related("unit", "owner"), request.user)
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    lifecycle = request.GET.get("lifecycle", "").strip()
+    if focus not in {"", "active", "high", "critical"}:
+        focus = ""
+    if lifecycle not in {"", *Lifecycle.values}:
+        lifecycle = ""
+    if query:
+        queryset = queryset.filter(Q(name__icontains=query) | Q(description__icontains=query))
+    if lifecycle:
+        queryset = queryset.filter(lifecycle=lifecycle)
+    if focus == "active":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE)
+    elif focus == "high":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality__in=["HIGH", "CRITICAL"])
+    elif focus == "critical":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
+    page = _page(request, queryset)
+    labels = {
+        "active": "serviços ativos",
+        "high": "serviços altos ou críticos",
+        "critical": "serviços críticos",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:service-list"),
+        total=page.paginator.count,
+        filter_id="service-filters",
+        controls=[
+            search_filter("q", "Pesquisar", query, placeholder="Nome ou descrição"),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("active", "Ativos"),
+                    ("high", "Ativos altos ou críticos"),
+                    ("critical", "Ativos críticos"),
+                ],
+                empty_label="Catálogo completo",
+            ),
+            choice_filter(
+                "lifecycle",
+                "Ciclo de vida",
+                lifecycle,
+                Lifecycle.choices,
+                empty_label="Todos os ciclos",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            labels.get(focus),
+            dict(Lifecycle.choices).get(lifecycle),
+        ],
+    )
+    return render(
+        request,
+        "management/service_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "lifecycle": lifecycle,
+            **filters,
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.SERVICES_MANAGE)
+def service_create(request: HttpRequest) -> HttpResponse:
+    form = ServiceForm(request.POST or None)
+    _limit_form_units(form, request.user, CapabilityCode.SERVICES_MANAGE)
+    if request.method == "POST" and form.is_valid():
+        service = form.save()
+        messages.success(request, "Serviço criado.")
+        return redirect("management:service-detail", pk=service.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Novo serviço",
+            "cancel_url": reverse("management:service-list"),
+        },
+    )
+
+
+@login_required
+def service_detail(request: HttpRequest, pk) -> HttpResponse:
+    service = get_object_or_404(
+        scope_queryset(Service.objects.select_related("unit", "owner"), request.user), pk=pk
+    )
+    visible_nodes = scoped_topology_nodes(request.user)
+    processes = impacted_it_processes(service.topology_node, visible_nodes=visible_nodes)
+    return render(
+        request,
+        "management/service_detail.html",
+        {"service": service, "processes": processes},
+    )
+
+
+@capabilities_required(CapabilityCode.SERVICES_MANAGE)
+def service_edit(request: HttpRequest, pk) -> HttpResponse:
+    service = get_object_or_404(Service, pk=pk)
+    _check_unit(request.user, service.unit_id, CapabilityCode.SERVICES_MANAGE)
+    form = ServiceForm(request.POST or None, instance=service)
+    _limit_form_units(form, request.user, CapabilityCode.SERVICES_MANAGE)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Serviço atualizado.")
+        return redirect("management:service-detail", pk=service.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"Editar {service.name}",
+            "cancel_url": reverse("management:service-detail", args=[service.pk]),
+        },
+    )
+
+
+def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> ITProcessForm:
+    role_scope = (CapabilityCode.PROCESSES_MANAGE,)
+    writable_services = scope_queryset(Service.objects.all(), request.user, roles=role_scope)
+    writable_processes = scope_queryset(ITProcess.objects.all(), request.user, roles=role_scope)
+    form = ITProcessForm(
+        request.POST or None,
+        instance=instance,
+        services_queryset=writable_services,
+        processes_queryset=writable_processes,
+    )
+    _limit_form_units(form, request.user, CapabilityCode.PROCESSES_MANAGE)
+    return form
+
+
+@login_required
+def process_list(request: HttpRequest) -> HttpResponse:
+    queryset = scope_queryset(
+        ITProcess.objects.select_related("unit", "owner", "category", "parent"),
+        request.user,
+    )
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    lifecycle = request.GET.get("lifecycle", "").strip()
+    if focus not in {"", "active", "high", "critical", "overdue"}:
+        focus = ""
+    if lifecycle not in {"", *Lifecycle.values}:
+        lifecycle = ""
+    if query:
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(name__icontains=query)
+            | Q(description__icontains=query)
+            | Q(purpose__icontains=query)
+        )
+    if lifecycle:
+        queryset = queryset.filter(lifecycle=lifecycle)
+    if focus == "active":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE)
+    elif focus == "high":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality__in=["HIGH", "CRITICAL"])
+    elif focus == "critical":
+        queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
+    elif focus == "overdue":
+        queryset = queryset.exclude(lifecycle=Lifecycle.RETIRED).filter(next_review__lt=timezone.localdate())
+    page = _page(request, queryset)
+    labels = {
+        "active": "processos ativos",
+        "high": "processos altos ou críticos",
+        "critical": "processos críticos",
+        "overdue": "processos com revisão vencida",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:process-list"),
+        total=page.paginator.count,
+        filter_id="process-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, nome, descrição ou finalidade",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("active", "Ativos"),
+                    ("high", "Ativos altos ou críticos"),
+                    ("critical", "Ativos críticos"),
+                    ("overdue", "Revisão vencida"),
+                ],
+                empty_label="Catálogo completo",
+            ),
+            choice_filter(
+                "lifecycle",
+                "Ciclo de vida",
+                lifecycle,
+                Lifecycle.choices,
+                empty_label="Todos os ciclos",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            labels.get(focus),
+            dict(Lifecycle.choices).get(lifecycle),
+        ],
+    )
+    return render(
+        request,
+        "management/process_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "lifecycle": lifecycle,
+            **filters,
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.PROCESSES_MANAGE)
+def process_create(request: HttpRequest) -> HttpResponse:
+    form = _process_form(request)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            process = form.save()
+        messages.success(request, "Processo criado.")
+        return redirect("management:process-detail", pk=process.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Novo processo",
+            "cancel_url": reverse("management:process-list"),
+        },
+    )
+
+
+@login_required
+def process_detail(request: HttpRequest, pk) -> HttpResponse:
+    visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
+    visible_risks = scope_queryset(GovernanceRisk.objects.all(), request.user)
+    visible_indicators = scope_queryset(
+        PerformanceIndicator.objects.select_related("unit_of_measure"), request.user
+    )
+    visible_plans = scope_queryset(ContinuityPlan.objects.all(), request.user)
+    process = get_object_or_404(
+        scope_queryset(
+            ITProcess.objects.select_related("unit", "owner", "category", "parent").prefetch_related(
+                Prefetch("subprocesses", queryset=visible_processes),
+                Prefetch("risks", queryset=visible_risks),
+                Prefetch("indicators", queryset=visible_indicators),
+                Prefetch("continuity_plans", queryset=visible_plans),
+            ),
+            request.user,
+        ),
+        pk=pk,
+    )
+    process.objectives_for_display = [
+        objective
+        for objective in objective_catalog(request.user)
+        if objective.display_definition
+        and any(item.pk == process.pk for item in objective.display_definition.processes.all())
+    ]
+    visible_services = scope_queryset(Service.objects.all(), request.user)
+    return render(
+        request,
+        "management/process_detail.html",
+        {"process": process, "services": process_services(process, visible_services)},
+    )
+
+
+@capabilities_required(CapabilityCode.PROCESSES_MANAGE)
+def process_edit(request: HttpRequest, pk) -> HttpResponse:
+    process = get_object_or_404(ITProcess, pk=pk)
+    _check_unit(request.user, process.unit_id, CapabilityCode.PROCESSES_MANAGE)
+    form = _process_form(request, process)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            form.save()
+        messages.success(request, "Processo atualizado.")
+        return redirect("management:process-detail", pk=process.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"Editar {process.name}",
+            "cancel_url": reverse("management:process-detail", args=[process.pk]),
+        },
+    )
+
+
+@login_required
+def supplier_list(request: HttpRequest) -> HttpResponse:
+    queryset = scoped_suppliers(request.user)
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    status = request.GET.get("status", "").strip()
+    if focus not in {"", "visible", "blocked"}:
+        focus = ""
+    if status not in {"", *SupplierStatus.values}:
+        status = ""
+    if query:
+        queryset = queryset.filter(
+            Q(legal_name__icontains=query) | Q(trade_name__icontains=query) | Q(cnpj__icontains=query)
+        )
+    if status:
+        queryset = queryset.filter(status=status)
+    if focus == "blocked":
+        queryset = queryset.filter(status=SupplierStatus.BLOCKED)
+    page = _page(request, queryset)
+    focus_labels = {
+        "visible": "todos os fornecedores visíveis",
+        "blocked": "fornecedores impedidos",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:supplier-list"),
+        total=page.paginator.count,
+        filter_id="supplier-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Razão social, nome fantasia ou CNPJ",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [("visible", "Visíveis no meu escopo"), ("blocked", "Impedidos")],
+                empty_label="Todos no meu escopo",
+            ),
+            choice_filter(
+                "status",
+                "Situação",
+                status,
+                SupplierStatus.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            focus_labels.get(focus),
+            dict(SupplierStatus.choices).get(status),
+        ],
+    )
+    return render(
+        request,
+        "management/supplier_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "status": status,
+            **filters,
+        },
+    )
+
+
+@global_capabilities_required(CapabilityCode.SUPPLIERS_MANAGE)
+def supplier_create(request: HttpRequest) -> HttpResponse:
+    form = SupplierForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        supplier = form.save()
+        messages.success(request, "Fornecedor criado.")
+        return redirect("management:supplier-detail", pk=supplier.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Novo fornecedor",
+            "cancel_url": reverse("management:supplier-list"),
+        },
+    )
+
+
+@login_required
+def supplier_detail(request: HttpRequest, pk) -> HttpResponse:
+    supplier = get_object_or_404(scoped_suppliers(request.user).prefetch_related("evaluations"), pk=pk)
+    contracts = scope_queryset(supplier.contracts.select_related("unit"), request.user)
+    evaluations = scope_queryset(supplier.evaluations.select_related("unit", "evaluator"), request.user)
+    return render(
+        request,
+        "management/supplier_detail.html",
+        {"supplier": supplier, "contracts": contracts, "evaluations": evaluations},
+    )
+
+
+@global_capabilities_required(CapabilityCode.SUPPLIERS_MANAGE)
+def supplier_edit(request: HttpRequest, pk) -> HttpResponse:
+    supplier = get_object_or_404(Supplier, pk=pk)
+    form = SupplierForm(request.POST or None, instance=supplier)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Fornecedor atualizado.")
+        return redirect("management:supplier-detail", pk=supplier.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"Editar {supplier.legal_name}",
+            "cancel_url": reverse("management:supplier-detail", args=[supplier.pk]),
+        },
+    )

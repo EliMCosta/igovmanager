@@ -58,55 +58,42 @@ def _effective_capabilities(user: AbstractBaseUser, capabilities: Iterable[str])
     return values
 
 
+def _assignments_in_scope(user, *, unit_id):
+    assignments = RoleAssignment.objects.filter(user=user, role__active=True)
+    if unit_id is None:
+        return assignments
+    if unit_id == "":
+        return assignments.filter(unit__isnull=True)
+    return assignments.filter(Q(unit__isnull=True) | Q(unit_id=unit_id))
+
+
 def has_role(user: AbstractBaseUser, *roles: str, unit_id: str | None = None) -> bool:
     if not user.is_authenticated:
         return False
     if user.is_superuser:
         return True
-    if roles and all(role in CapabilityCode.values for role in roles):
-        effective_roles = _effective_capabilities(user, roles)
-        if not effective_roles:
-            return False
-        assignments = RoleAssignment.objects.filter(
-            user=user,
-            role__active=True,
-            role__capabilities__code__in=effective_roles,
-        )
-        if unit_id is None:
-            return assignments.exists()
-        if unit_id == "":
-            return assignments.filter(unit__isnull=True).exists()
-        return assignments.filter(Q(unit__isnull=True) | Q(unit_id=unit_id)).exists()
-    assignments = RoleAssignment.objects.filter(user=user, role_id__in=roles, role__active=True)
-    if unit_id is None:
-        return assignments.exists()
-    if unit_id == "":
-        return assignments.filter(unit__isnull=True).exists()
-    return assignments.filter(Q(unit__isnull=True) | Q(unit_id=unit_id)).exists()
+    return _assignments_in_scope(user, unit_id=unit_id).filter(role_id__in=roles).exists()
 
 
-def has_capability(
-    user: AbstractBaseUser,
-    capability: str,
-    *,
-    unit_id: str | None = None,
+def has_any_capability(
+    user: AbstractBaseUser, *capabilities: str, unit_id: str | None = None
 ) -> bool:
     if not user.is_authenticated:
         return False
     if user.is_superuser:
         return True
-    if is_independent_auditor(user) and capability in AUDITOR_INCOMPATIBLE_CAPABILITIES:
+    effective = _effective_capabilities(user, capabilities)
+    if not effective:
         return False
-    assignments = RoleAssignment.objects.filter(
-        user=user,
-        role__active=True,
-        role__capabilities__code=capability,
-    )
-    if unit_id is None:
-        return assignments.exists()
-    if unit_id == "":
-        return assignments.filter(unit__isnull=True).exists()
-    return assignments.filter(Q(unit__isnull=True) | Q(unit_id=unit_id)).exists()
+    return _assignments_in_scope(user, unit_id=unit_id).filter(
+        role__capabilities__code__in=effective
+    ).exists()
+
+
+def has_capability(
+    user: AbstractBaseUser, capability: str, *, unit_id: str | None = None
+) -> bool:
+    return has_any_capability(user, capability, unit_id=unit_id)
 
 
 def capabilities_for_user(user: AbstractBaseUser, *, global_only: bool = False) -> set[str]:

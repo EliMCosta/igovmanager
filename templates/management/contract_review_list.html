@@ -64,7 +64,7 @@
           <td data-label="Contrato"><a href="{% url 'management:contract-detail' item.contract_id %}">{{ item.contract.display_number }}</a><span class="d-block small text-muted">{{ item.contract.supplier.legal_name }}</span></td>
           <td data-label="Unidade">{{ item.contract.unit.code }}</td>
           <td data-label="Responsáveis">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}{% if item.reviewer %}<span class="d-block small text-muted">Revisão: {{ item.reviewer.get_full_name|default:item.reviewer.username }}</span>{% endif %}</td>
-          <td data-label="Valor aceito">{{ item.accepted_amount|brl }}{% if item.deduction_amount %}<span class="d-block small text-muted">Glosa {{ item.deduction_amount|brl }}</span>{% endif %}</td>
+          <td data-label="Valor aceito">{{ item.accepted_amount|brl }}{% if item.calculated_deduction_amount %}<span class="d-block small text-muted">Glosa {{ item.calculated_deduction_amount|brl }}</span>{% endif %}</td>
           <td data-label="Estado"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
           <td data-label="Ações">
             {% url 'management:contract-review-edit' item.contract_id item.pk as edit_url %}

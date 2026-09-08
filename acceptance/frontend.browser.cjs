@@ -14,6 +14,9 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       let lastSearch;
       await page.route('http://frontend.test/**', async route => {
         const url = new URL(route.request().url());
+        if (url.pathname === '/gestao/importacoes/00000000-0000-0000-0000-000000000013/') {
+          return route.fulfill({ path: '/fixtures/import-ready.html' });
+        }
         if (url.pathname === '/search/') {
           lastSearch = url;
           if (url.searchParams.get('q') === 'slow') {
@@ -32,6 +35,36 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         if (fs.existsSync(path)) return route.fulfill({ path });
         return route.fulfill({ status: 404, body: '' });
       });
+      await page.goto('http://frontend.test/import-pending.html');
+      await expect(page.getByRole('button', { name: 'Confirmar importação' })).toBeVisible({ timeout: 10000 });
+      await expect(page.getByRole('heading', { name: 'Linhas do lote' })).toBeVisible();
+      await expect(page.getByRole('row').filter({ hasText: 'REV-UI' })).toBeVisible();
+      await page.goto('http://frontend.test/public.html');
+      for (const fixture of ['workflow-short', 'workflow-long']) {
+        for (const width of [320, 390, 768, 1024, 1280, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(`http://frontend.test/${fixture}.html`);
+          await page.getByText('Enviar para revisão', { exact: true }).click();
+          await page.getByLabel('Revisor responsável').selectOption('1');
+          const confirm = page.getByRole('button', { name: 'Confirmar envio', exact: true });
+          await confirm.click({ trial: true, timeout: 3000 });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+            `${name}: ${fixture} overflow at ${width}`).toBe(true);
+          await confirm.focus();
+          await expect(confirm).toBeFocused();
+          if (name === 'chromium' && width === 1280) {
+            await page.screenshot({ path: `/screenshots/${fixture}-${width}.png` });
+          }
+        }
+      }
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('http://frontend.test/help.html');
+        await page.getByRole('navigation', { name: 'Índice dos fluxos' }).getByRole('link').first().click();
+        const headerBottom = await page.locator('.topbar').evaluate(element => element.getBoundingClientRect().bottom);
+        await expect.poll(() => page.locator('#acesso').evaluate(element => element.getBoundingClientRect().top),
+          { message: `${name}: help heading hidden by the header at ${width}` }).toBeGreaterThanOrEqual(headerBottom);
+      }
       await page.goto('http://frontend.test/public.html');
       for (const width of [320, 390, 768, 991, 992, 1024, 1199, 1200, 1440]) {
         await page.setViewportSize({ width, height: 900 });
@@ -60,6 +93,35 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
             await page.screenshot({ path: `/screenshots/${fixture}-${width}.png`, fullPage: true });
           }
         }
+      }
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('http://frontend.test/dashboard.html');
+        await expect(page.getByRole('heading', { name: 'Planejamento de TIC e PDCA', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Trabalho em andamento' })).toHaveCount(0);
+        await expect(page.getByText('Minhas tarefas vencidas', { exact: true })).toHaveCount(0);
+        await expect(page.getByText('Pools disponíveis', { exact: true })).toHaveCount(0);
+        await expect(page.locator('.dashboard-kpi')).toHaveCount(6);
+        const planning = page.locator('[aria-labelledby="planning-overview-title"]');
+        await expect(planning.locator('.metric-card')).toHaveCount(6);
+        const prioritiesLink = planning.getByRole('link', { name: 'Autorizações pendentes', exact: true });
+        await prioritiesLink.focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(/#scope-priorities-title$/);
+        await expect(page.locator('#scope-priorities-title')).toBeInViewport();
+        await expect(page.locator('#scope-priorities-title')).toBeFocused();
+        if (width === 390) await page.locator('[data-sidebar-toggle]').click();
+        const navigation = page.getByRole('navigation', { name: 'Seções da gestão' });
+        const governance = navigation.locator('details').filter({ has: page.locator('summary', { hasText: 'Governança' }) });
+        await governance.locator('summary').focus();
+        await page.keyboard.press('Enter');
+        await expect(governance).toHaveAttribute('open', '');
+        await expect(governance.getByRole('link')).toHaveText([
+          'Documentos direcionadores', 'Planejamento de TIC', 'Decisões e supervisão', 'Organização',
+        ]);
+        await expect(navigation.getByRole('link', { name: 'Visão da governança', exact: true })).toHaveCount(0);
+        await page.keyboard.press('Tab');
+        await expect(governance.getByRole('link').first()).toBeFocused();
       }
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 480 });

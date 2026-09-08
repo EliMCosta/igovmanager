@@ -6,7 +6,7 @@ from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from core.models import CapabilityCode, NotificationSeverity, Role
-from core.permissions import has_role, scope_queryset
+from core.permissions import has_any_capability, has_role, scope_queryset
 from governance.models import (
     AcceptanceRecommendation,
     ChangeAssessment,
@@ -145,7 +145,7 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
     change = ChangeAssessment.objects.select_for_update(of=("self",)).get(pk=change.pk)
     if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
         raise ValidationError("Somente uma mudança editável pode ser avaliada.")
-    if not has_role(actor, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id)):
+    if not has_any_capability(actor, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id)):
         raise ValidationError("O usuário não pode avaliar mudanças neste escopo.")
     validate_reviewer(
         reviewer,
@@ -316,6 +316,37 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
 
 
 @transaction.atomic
+def close_change(change, actor, *, outcome, notes):
+    change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
+    if not has_any_capability(actor, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id)):
+        raise ValidationError("O usuário não pode encerrar mudanças neste escopo.")
+    if change.status != ChangeStatus.APPROVED:
+        raise ValidationError("Somente mudanças aprovadas podem registrar este resultado.")
+    if outcome not in {ChangeStatus.IMPLEMENTED, ChangeStatus.FAILED, ChangeStatus.CANCELLED, ChangeStatus.RETURNED}:
+        raise ValidationError("Resultado da mudança inválido.")
+    notes = notes.strip()
+    if not notes:
+        raise ValidationError("Informe o resultado ou a justificativa da mudança.")
+    change.status = outcome
+    if outcome == ChangeStatus.RETURNED:
+        change.returned_by = actor
+        change.returned_at = timezone.now()
+        change.return_reason = notes
+    else:
+        change.implementation_notes = notes
+    change.save()
+    record_transition(change, actor, "REPLAN" if outcome == ChangeStatus.RETURNED else outcome, metadata={"notes": notes})
+    notify(
+        change.owner,
+        key=f"change-result:{change.pk}:{change.updated_at.isoformat()}",
+        title=f"Mudança {change.get_status_display().lower()}: {change.external_reference}",
+        message=notes,
+        link=f"/gestao/governanca/mudancas/{change.pk}/",
+    )
+    return change
+
+
+@transaction.atomic
 def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAssessment:
     change = (
         ChangeAssessment.objects.select_for_update(of=("self",))
@@ -405,7 +436,7 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
     if measurement.measured_by_id != actor.pk:
         raise ValidationError("Somente quem registrou a medição pode submetê-la.")
     unit_id = str(measurement.indicator.unit_id) if measurement.indicator.unit_id else ""
-    if not has_role(actor, *INDICATOR_WRITE_ROLES, unit_id=unit_id):
+    if not has_any_capability(actor, *INDICATOR_WRITE_ROLES, unit_id=unit_id):
         raise ValidationError("O usuário não pode submeter medições neste escopo.")
     validate_reviewer(
         reviewer,
@@ -545,6 +576,32 @@ def reassign_measurement(
     return measurement
 
 
+def _contract_review_totals(review):
+    measurements = list(review.measurements.select_for_update(of=("self",)).select_related("indicator", "approved_by").order_by("pk"))
+    if any(item.state != MeasurementState.APPROVED for item in measurements):
+        raise ValidationError("Todas as medições vinculadas devem estar aprovadas.")
+    if any(item.indicator.contract_id != review.contract_id for item in measurements):
+        raise ValidationError("Todas as medições devem pertencer a indicadores deste contrato.")
+    if any(
+        item.period_end.year != review.reference_month.year
+        or item.period_end.month != review.reference_month.month
+        for item in measurements
+    ):
+        raise ValidationError("As medições devem encerrar no mês de referência da fiscalização.")
+    if ContractPerformanceReview.objects.exclude(pk=review.pk).filter(
+        measurements__in=measurements, state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED]
+    ).exists():
+        raise ValidationError("Uma medição já está vinculada a outra fiscalização submetida ou aprovada.")
+    deduction = sum((item.deduction_amount for item in measurements), start=0)
+    if deduction > review.gross_amount:
+        raise ValidationError("A soma das glosas não pode superar o valor bruto.")
+    if deduction and review.recommendation == AcceptanceRecommendation.ACCEPT:
+        raise ValidationError("Uma fiscalização com glosa não pode recomendar aceite integral.")
+    if not deduction and review.recommendation == AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION:
+        raise ValidationError("A recomendação de aceite com glosa exige uma glosa apurada.")
+    return measurements, deduction
+
+
 @transaction.atomic
 def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -> ContractPerformanceReview:
     review = (
@@ -556,7 +613,7 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
         raise ValidationError("Somente uma fiscalização editável pode ser submetida.")
     if review.prepared_by_id != actor.pk:
         raise ValidationError("Somente quem preparou a fiscalização pode submetê-la.")
-    if not has_role(actor, *CONTRACT_WRITE_ROLES, unit_id=str(review.contract.unit_id)):
+    if not has_any_capability(actor, *CONTRACT_WRITE_ROLES, unit_id=str(review.contract.unit_id)):
         raise ValidationError("O usuário não pode submeter fiscalizações neste escopo.")
     validate_reviewer(
         reviewer,
@@ -566,12 +623,13 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
     )
     _ensure_contract_measurements_visible(review, actor)
     _ensure_contract_measurements_visible(review, reviewer)
+    _, review.deduction_amount = _contract_review_totals(review)
     review.state = MeasurementState.REVIEW
     review.reviewer = reviewer
     review.submitted_by = actor
     review.submitted_at = timezone.now()
     review.full_clean()
-    review.save(update_fields=["state", "reviewer", "submitted_by", "submitted_at", "updated_at"])
+    review.save(update_fields=["state", "reviewer", "submitted_by", "submitted_at", "deduction_amount", "updated_at"])
     notify(
         reviewer,
         key=f"contract-review-submitted:{review.pk}:{review.submitted_at.isoformat()}",
@@ -639,18 +697,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
         exclude_user_ids={review.prepared_by_id},
     )
     _ensure_contract_measurements_visible(review, actor)
-    measurements = list(review.measurements.select_related("indicator", "approved_by"))
-    if any(item.state != MeasurementState.APPROVED for item in measurements):
-        raise ValidationError("Todas as medições vinculadas devem estar aprovadas.")
-    if any(item.indicator.contract_id != review.contract_id for item in measurements):
-        raise ValidationError("Todas as medições devem pertencer a indicadores deste contrato.")
-    deduction = sum((item.deduction_amount for item in measurements), start=0)
-    if deduction > review.gross_amount:
-        raise ValidationError("A soma das glosas não pode superar o valor bruto.")
-    if deduction and review.recommendation == AcceptanceRecommendation.ACCEPT:
-        raise ValidationError("Uma fiscalização com glosa não pode recomendar aceite integral.")
-    if not deduction and review.recommendation == AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION:
-        raise ValidationError("A recomendação de aceite com glosa exige uma glosa apurada.")
+    measurements, deduction = _contract_review_totals(review)
     review.deduction_amount = deduction
     review.evidence_snapshot = {
         "captured_at": timezone.now().isoformat(),
@@ -751,7 +798,7 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
         ContinuityPlanStatus.REVIEW_REQUIRED,
     }:
         raise ValidationError("Somente um plano editável pode ser submetido.")
-    if not has_role(actor, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id)):
+    if not has_any_capability(actor, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id)):
         raise ValidationError("O usuário não pode submeter planos neste escopo.")
     validate_reviewer(
         reviewer,
@@ -1045,7 +1092,7 @@ def complete_continuity_exercise(
     )
     if exercise.outcome != ExerciseOutcome.PLANNED:
         raise ValidationError("Somente um exercício planejado pode ser concluído.")
-    if not has_role(
+    if not has_any_capability(
         actor,
         *CONTINUITY_WRITE_ROLES,
         unit_id=str(exercise.plan.unit_id),
@@ -1095,7 +1142,7 @@ def cancel_continuity_exercise(
     )
     if exercise.outcome != ExerciseOutcome.PLANNED:
         raise ValidationError("Somente um exercício planejado pode ser cancelado.")
-    if not has_role(
+    if not has_any_capability(
         actor,
         *CONTINUITY_WRITE_ROLES,
         unit_id=str(exercise.plan.unit_id),
@@ -1135,7 +1182,7 @@ def retire_continuity_plan(
     plan = ContinuityPlan.objects.select_for_update(of=("self",)).get(pk=plan.pk)
     if plan.status == ContinuityPlanStatus.RETIRED:
         raise ValidationError("O plano já está retirado.")
-    if not has_role(
+    if not has_any_capability(
         actor,
         *CONTINUITY_WRITE_ROLES,
         unit_id=str(plan.unit_id),
@@ -1184,7 +1231,7 @@ def complete_supplier_action(
     if evaluation.action_completed_at:
         raise ValidationError("O plano de ação já foi concluído.")
     if (
-        not has_role(
+        not has_any_capability(
             actor,
             *SUPPLIER_REVIEW_ROLES,
             unit_id=str(evaluation.unit_id),

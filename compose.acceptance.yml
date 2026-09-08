@@ -247,7 +247,7 @@ services:
     ports:
       - "127.0.0.1:${ACCEPTANCE_HTTP_PORT:-8084}:8080"
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro,z
+      - ./deploy/acceptance/nginx.conf:/etc/nginx/conf.d/default.conf:ro,z
       - ./nginx/proxy_locations.inc:/etc/nginx/conf.d/proxy_locations.inc:ro,z
       - acceptance_static_data:/app/staticfiles:ro
       - acceptance_nginx_cache:/var/cache/nginx/govtic

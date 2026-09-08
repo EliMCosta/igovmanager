@@ -5,7 +5,7 @@
 {% block content %}
 <div class="content-heading dashboard-heading">
   <div>
-    <span class="eyebrow text-primary">Painel executivo e operacional</span>
+    <span class="eyebrow text-primary">Painel executivo</span>
     <h1>Visão geral</h1>
     <p>Saúde integrada da governança, gestão, portfólio e operação de TIC no seu escopo.</p>
   </div>
@@ -15,20 +15,6 @@
   <span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg> {{ filters.scope_label }}</span>
   <span>Atualizado em {{ generated_at|date:"d/m/Y \à\s H:i" }}</span>
 </div>
-
-{% if system_alerts.jobs_dead and system_alerts.can_view_jobs %}
-  <div class="alert alert-danger">Há {{ system_alerts.jobs_dead }} trabalho{{ system_alerts.jobs_dead|pluralize }} com erro definitivo na <a class="alert-link" href="{% url 'management:job-list' %}?status=DEAD">fila de processamento</a>.</div>
-{% endif %}
-
-<section class="mb-4" aria-labelledby="work-summary-title">
-  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">Projetos e tarefas</span><h2 id="work-summary-title">Trabalho em andamento</h2></div></div>
-  <div class="row g-3">
-    <div class="col-sm-6 col-xl-3"><a class="task-counter-link" href="{% url 'management:project-list' %}?status=ACTIVE"><article class="metric-card compact"><span>Projetos ativos</span><strong>{{ work_summary.active_projects }}</strong></article></a></div>
-    <div class="col-sm-6 col-xl-3"><a class="task-counter-link" href="{% url 'management:project-list' %}?health=ATTENTION"><article class="metric-card compact metric-attention"><span>Projetos em atenção</span><strong>{{ work_summary.attention_projects }}</strong></article></a></div>
-    <div class="col-sm-6 col-xl-3"><a class="task-counter-link" href="{% url 'management:task-list' %}?tab=mine&amp;due=overdue"><article class="metric-card compact"><span>Minhas tarefas vencidas</span><strong>{{ work_summary.own_overdue_tasks }}</strong></article></a></div>
-    <div class="col-sm-6 col-xl-3"><a class="task-counter-link" href="{% url 'management:task-list' %}?tab=pools"><article class="metric-card compact"><span>Pools disponíveis</span><strong>{{ work_summary.available_pools }}</strong></article></a></div>
-  </div>
-</section>
 
 <section aria-labelledby="executive-pulse-title" class="mb-4">
   <h2 class="visually-hidden" id="executive-pulse-title">Pulso executivo</h2>
@@ -50,12 +36,26 @@
   </div>
 </section>
 
+<section class="mb-4" aria-labelledby="planning-overview-title">
+  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">Direção e acompanhamento</span><h2 id="planning-overview-title">Planejamento de TIC e PDCA</h2></div></div>
+  <div class="row g-3">
+    {% for item in planning_overview %}
+      <div class="col-sm-6 col-xl-4 col-xxl-2">
+        <article class="metric-card compact h-100{% if item.attention %} metric-attention{% endif %}">
+          <span><a href="{{ item.url }}">{{ item.label }}</a></span>
+          <a class="metric-value-link" href="{{ item.url }}" aria-label="{{ item.label }}: {{ item.value }}">{{ item.value }}</a>
+        </article>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
 <div class="row g-4 mb-4">
   <div class="col-xl-6">
     <section class="panel dashboard-visual-panel h-100" aria-labelledby="strategy-chart-title">
       <div class="panel-heading">
         <div><span class="eyebrow text-primary">Estratégia</span><h2 id="strategy-chart-title">Objetivos e desempenho</h2></div>
-        <a href="{% url 'management:governance-dashboard' %}">Detalhar governança <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
+        <a href="{% url 'management:objective-list' %}">Ver objetivos <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
       </div>
       <div class="dashboard-strategy-grid">
         <div>
@@ -178,7 +178,7 @@
   <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">Cobertura integrada</span><h2 id="domain-overview-title">Panorama por domínio</h2></div></div>
   <div class="row g-3">
     {% for domain in domain_overview %}
-      <div class="col-md-6 col-xxl-3">
+      <div class="col-md-6 col-xxl-4">
         <article class="panel dashboard-domain-card h-100">
           <div class="dashboard-domain-heading"><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ domain.icon }}"></use></svg></span><h3>{{ domain.title }}</h3></div>
           <dl>
@@ -202,7 +202,7 @@
 <div class="row g-4">
   <div class="col-12">
     <section class="panel dashboard-priority-panel h-100" aria-labelledby="scope-priorities-title">
-      <div class="panel-heading"><div><span class="eyebrow text-primary">Agenda crítica</span><h2 id="scope-priorities-title">Prioridades do escopo</h2></div><span class="dashboard-count">{{ priorities|length }} de até 12</span></div>
+      <div class="panel-heading"><div><span class="eyebrow text-primary">Agenda crítica</span><h2 id="scope-priorities-title" tabindex="-1">Prioridades do escopo</h2></div><span class="dashboard-count">{{ priorities|length }} de até 12</span></div>
       {% if priorities %}
         <div class="table-responsive">
           <table class="table dashboard-priority-table align-middle">

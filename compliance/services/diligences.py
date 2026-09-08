@@ -299,7 +299,7 @@ def review_diligence_response(
     notes: str = "",
 ) -> ExternalAuditDiligenceResponse:
     response = (
-        ExternalAuditDiligenceResponse.objects.select_for_update(of=("self",))
+        ExternalAuditDiligenceResponse.objects.select_for_update(of=("self", "diligence"))
         .select_related("diligence__engagement__program", "prepared_by")
         .get(pk=response.pk)
     )
@@ -337,7 +337,7 @@ def send_diligence_response(
     delivery_reference: str,
 ) -> ExternalAuditDiligenceResponse:
     response = (
-        ExternalAuditDiligenceResponse.objects.select_for_update(of=("self",))
+        ExternalAuditDiligenceResponse.objects.select_for_update(of=("self", "diligence"))
         .select_related("diligence__engagement__program")
         .get(pk=response.pk)
     )
@@ -442,7 +442,7 @@ def decide_diligence_extension(
     notes: str = "",
 ) -> ExternalAuditDiligenceExtension:
     extension = (
-        ExternalAuditDiligenceExtension.objects.select_for_update(of=("self",))
+        ExternalAuditDiligenceExtension.objects.select_for_update(of=("self", "diligence"))
         .select_related("diligence__engagement__program", "requested_by")
         .get(pk=extension.pk)
     )

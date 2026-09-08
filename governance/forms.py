@@ -904,6 +904,10 @@ class ContractForm(StyledModelForm):
 
 
 class ContractInstrumentForm(StyledModelForm):
+    field_descriptions = {
+        "end_date": "A vigência é definida pelo contrato original e pelos termos aditivos. Apostilamentos não alteram esse prazo."
+    }
+
     class Meta:
         model = ContractInstrument
         exclude = ["contract"]
@@ -940,7 +944,8 @@ class ContractObligationForm(StyledModelForm):
 class ContractPerformanceReviewForm(StyledModelForm):
     field_labels = {"summary": "Relatório da fiscalização"}
     field_descriptions = {
-        "summary": "Registre a análise da fiscalização, os resultados apurados e as ocorrências do período."
+        "summary": "Registre a análise da fiscalização, os resultados apurados e as ocorrências do período.",
+        "measurements": "Selecione medições que encerram no mês de referência e ainda não foram usadas em outra fiscalização submetida ou aprovada."
     }
 
     reference_month = forms.DateField(

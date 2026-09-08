@@ -74,6 +74,8 @@ test("importação rejeita arquivo inválido, importa CSV e exporta pelo worker"
   await page.getByLabel("Arquivo CSV").setInputFiles({ name: `review-${suffix}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
   await page.getByRole("button", { name: "Enviar para validação" }).click();
   await expect(page.getByRole("button", { name: "Confirmar importação" })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByRole("heading", { name: "Linhas do lote" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: `REV-${suffix}` })).toBeVisible();
   await page.getByRole("button", { name: "Confirmar importação" }).click();
   await expect.poll(async () => {
     await page.reload();

@@ -145,6 +145,45 @@ def test_shared_changes_on_both_sides_create_conflict_and_require_reconciliation
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("choice", ["local", "external"])
+def test_reconciliation_preserves_changes_made_after_conflict(glpi_connection, choice):
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save()
+    client = Mock()
+    initial = {"id": 7, "name": "Original", "registration_number": "11222333000181"}
+    mapping = sync_external_item(
+        glpi_connection, client, ExternalEntityType.SUPPLIER, "Supplier", initial
+    )
+    supplier = Supplier.objects.get(pk=mapping.local_id)
+    supplier.legal_name = "Primeira edição"
+    supplier.save()
+    mapping = sync_external_item(
+        glpi_connection, client, ExternalEntityType.SUPPLIER, "Supplier", {**initial, "name": "Remoto"}
+    )
+    assert mapping.state == SyncState.CONFLICT
+    baseline = mapping.baseline_local.copy()
+    supplier.legal_name = "Edição posterior ao conflito"
+    supplier.save()
+
+    reconciled = reconcile_mapping(mapping, choice, client)
+
+    supplier.refresh_from_db()
+    assert supplier.legal_name == "Edição posterior ao conflito"
+    assert reconciled.state == SyncState.CONFLICT
+    assert reconciled.conflict["local"]["legal_name"] == supplier.legal_name
+    assert reconciled.baseline_local == baseline
+    client.update.assert_not_called()
+
+    resolved = reconcile_mapping(reconciled, "external", client)
+    supplier.refresh_from_db()
+    assert resolved.state == SyncState.SYNCED
+    assert supplier.legal_name == "Remoto"
+    # An old in-memory conflict cannot repeat a decision already completed.
+    with pytest.raises(ValidationError, match="conflito conciliável"):
+        reconcile_mapping(mapping, "external", client)
+
+
+@pytest.mark.django_db
 def test_bidirectional_write_is_read_back_before_baseline_advances(glpi_connection):
     glpi_connection.direction = SyncDirection.BIDIRECTIONAL
     glpi_connection.save(update_fields=["direction", "updated_at"])
@@ -393,6 +432,80 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {"choice": [], "confirmed": True},
+        {"choice": {}, "confirmed": True},
+        {"choice": "external", "confirmed": []},
+        {"choice": "external", "confirmed": {}},
+        {"choice": "external", "confirmed": False},
+    ],
+)
+def test_reconciliation_rejects_malformed_payload_without_queueing(
+    client, glpi_connection, user_factory, payload
+):
+    client.force_login(user_factory(role=Role.ADMIN))
+    mapping = ExternalMapping.objects.create(
+        connection=glpi_connection,
+        external_type="Supplier",
+        external_id="99",
+        entity_type=ExternalEntityType.SUPPLIER,
+        state=SyncState.CONFLICT,
+    )
+    response = client.post(
+        f"/api/v1/integracoes/mapeamentos/{mapping.pk}/reconcile/",
+        payload,
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert not BackgroundJob.objects.filter(job_type="glpi.reconcile_mapping").exists()
+    mapping.refresh_from_db()
+    assert mapping.state == SyncState.CONFLICT
+
+
+@pytest.mark.django_db
+def test_disabled_connection_blocks_reconciliation_at_entry_and_execution(
+    client, glpi_connection, user_factory
+):
+    from integrations.jobs import reconcile_mapping_job
+
+    client.force_login(user_factory(role=Role.ADMIN))
+    glpi_connection.enabled = False
+    glpi_connection.save()
+    mapping = ExternalMapping.objects.create(
+        connection=glpi_connection,
+        external_type="Supplier",
+        external_id="99",
+        entity_type=ExternalEntityType.SUPPLIER,
+        state=SyncState.CONFLICT,
+        conflict={"external": {"name": "Não importar"}},
+    )
+    response = client.post(
+        f"/api/v1/integracoes/mapeamentos/{mapping.pk}/reconcile/",
+        {"choice": "external", "confirmed": True},
+        content_type="application/json",
+    )
+    assert response.status_code == 409
+    response = client.post(
+        reverse("management:integration-reconcile", args=[mapping.pk, "external"]),
+        {"confirm": "yes"},
+    )
+    assert response.status_code == 302
+    assert not BackgroundJob.objects.filter(job_type="glpi.reconcile_mapping").exists()
+    with patch("integrations.jobs.client_for") as factory:
+        with pytest.raises(ValidationError, match="desabilitada"):
+            reconcile_mapping_job({"mapping_id": str(mapping.pk), "choice": "external"})
+    factory.assert_not_called()
+    with pytest.raises(ValidationError, match="desabilitada"):
+        reconcile_mapping(mapping, "external", Mock())
+    assert not Supplier.objects.exists()
+    mapping.refresh_from_db()
+    assert mapping.state == SyncState.CONFLICT
+
+
+@pytest.mark.django_db
 def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_factory):
     glpi_connection.access_token = "live-access-token"
     glpi_connection.refresh_token = "live-refresh-token"
@@ -524,17 +637,17 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
     remote.close.side_effect = RuntimeError("killSession indisponível")
     client.force_login(administrator)
 
-    with patch("integrations.api.client_for", return_value=remote):
+    with patch("integrations.services.client_for", return_value=remote):
         api_response = client.post(
             f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/",
             content_type="application/json",
         )
-    with patch("governance.management_views.client_for", return_value=remote):
+    with patch("integrations.services.client_for", return_value=remote):
         web_response = client.post(
             reverse("management:integration-test", args=[glpi_connection.pk])
         )
     remote.test_connection.side_effect = RuntimeError("credenciais inválidas")
-    with patch("integrations.api.client_for", return_value=remote):
+    with patch("integrations.services.client_for", return_value=remote):
         failed_response = client.post(
             f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/",
             content_type="application/json",
@@ -547,3 +660,35 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
     assert remote.close.call_count == 3
     glpi_connection.refresh_from_db()
     assert glpi_connection.last_error == "credenciais inválidas"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("channel", ["web", "api"])
+def test_connection_test_records_same_audit_and_handles_client_creation_failure(
+    client, glpi_connection, user_factory, channel,
+):
+    from core.models import AuditEvent
+
+    actor = user_factory(role=Role.ADMIN)
+    client.force_login(actor)
+    url = (
+        reverse("management:integration-test", args=[glpi_connection.pk])
+        if channel == "web"
+        else f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/"
+    )
+    with patch("integrations.services.client_for", return_value=Mock()) as factory:
+        response = client.post(url)
+    assert response.status_code == (302 if channel == "web" else 200)
+    factory.return_value.close.assert_called_once()
+    event = AuditEvent.objects.get(action="GLPI_CONNECTION_TESTED", object_id=str(glpi_connection.pk))
+    assert event.actor_id == actor.pk
+    assert event.source == channel.upper()
+    assert str(event.request_id) == response.headers["X-Request-ID"]
+    assert event.after == {"success": True, "version": glpi_connection.version}
+
+    with patch("integrations.services.client_for", side_effect=ValidationError("Origem inválida")):
+        response = client.post(url)
+    assert response.status_code == (302 if channel == "web" else 400)
+    glpi_connection.refresh_from_db()
+    assert "Origem inválida" in glpi_connection.last_error
+    assert AuditEvent.objects.filter(action="GLPI_CONNECTION_TESTED", object_id=str(glpi_connection.pk)).count() == 1

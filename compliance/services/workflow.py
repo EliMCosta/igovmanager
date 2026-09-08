@@ -41,7 +41,7 @@ from core.models import (
     NotificationSeverity,
     Role,
 )
-from core.permissions import has_role
+from core.permissions import has_any_capability
 
 
 def _notify(recipient, *, key: str, title: str, message: str, link: str, severity=NotificationSeverity.INFO):
@@ -270,7 +270,7 @@ def cancel_campaign(
 @transaction.atomic
 def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment:
     assessment = (
-        ControlAssessment.objects.select_for_update(of=("self",))
+        ControlAssessment.objects.select_for_update(of=("self", "campaign"))
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
         .get(pk=assessment.pk)
     )
@@ -313,7 +313,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
 @transaction.atomic
 def return_assessment(assessment: ControlAssessment, actor, notes: str) -> ControlAssessment:
     assessment = (
-        ControlAssessment.objects.select_for_update(of=("self",))
+        ControlAssessment.objects.select_for_update(of=("self", "campaign"))
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
         .get(pk=assessment.pk)
     )
@@ -346,7 +346,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
 @transaction.atomic
 def approve_assessment(assessment: ControlAssessment, actor, notes: str = "") -> ControlAssessment:
     assessment = (
-        ControlAssessment.objects.select_for_update(of=("self",))
+        ControlAssessment.objects.select_for_update(of=("self", "campaign"))
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
         .get(pk=assessment.pk)
     )
@@ -436,12 +436,14 @@ def decide_exception(
         .select_related("requested_by", "program_control__baseline__program")
         .get(pk=exception.pk)
     )
-    if not has_role(actor, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
+    if not has_any_capability(actor, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
         raise ValidationError("Somente outro Gestor de governança global pode decidir a exceção.")
     if exception.status != ExceptionStatus.REQUESTED:
         raise ValidationError("A exceção já foi decidida.")
     if actor.pk == exception.requested_by_id:
         raise ValidationError("O solicitante não pode decidir a própria exceção.")
+    if approve and exception.valid_until < timezone.localdate():
+        raise ValidationError("A validade da exceção já terminou; registre uma nova solicitação.")
     exception.status = ExceptionStatus.APPROVED if approve else ExceptionStatus.REJECTED
     exception.decided_by = actor
     exception.decided_at = timezone.now()

@@ -148,7 +148,7 @@ from compliance.services.workflow import (
     submit_assessment,
 )
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
-from core.permissions import has_role
+from core.permissions import has_any_capability
 
 
 def _translate_validation(exc):
@@ -218,7 +218,7 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         unit = serializer.validated_data.get("unit")
         unit_id = str(unit.pk) if unit else ""
-        if not has_role(
+        if not has_any_capability(
             self.request.user,
             CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
             unit_id=unit_id,
@@ -286,7 +286,7 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             program = archive_program(
                 self.get_object(),
                 request.user,
-                reason=request.data.get("reason", ""),
+                reason=serializers.CharField().run_validation(request.data.get("reason")),
             )
         except DjangoValidationError as exc:
             _translate_validation(exc)
@@ -573,7 +573,7 @@ class CampaignViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
             campaign = cancel_campaign(
                 self.get_object(),
                 request.user,
-                reason=request.data.get("reason", ""),
+                reason=serializers.CharField().run_validation(request.data.get("reason")),
             )
         except DjangoValidationError as exc:
             _translate_validation(exc)
@@ -593,8 +593,13 @@ class AssessmentViewSet(
     def get_queryset(self):
         return scoped_assessments(self.request.user)
 
+    @transaction.atomic
     def perform_update(self, serializer):
-        assessment = self.get_object()
+        assessment = (
+            ControlAssessment.objects.select_for_update(of=("self", "campaign"))
+            .select_related("campaign")
+            .get(pk=serializer.instance.pk)
+        )
         if assessment.campaign.status != CampaignStatus.ACTIVE:
             raise ValidationError("A campanha não está em execução.")
         if assessment.executor_id != self.request.user.pk or assessment.state in {
@@ -602,6 +607,7 @@ class AssessmentViewSet(
             AssessmentState.APPROVED,
         }:
             raise PermissionDenied
+        serializer.instance = assessment
         serializer.save(state=AssessmentState.IN_PROGRESS)
 
     @action(detail=True, methods=["post"])
@@ -650,15 +656,21 @@ class TestExecutionViewSet(
             assessment__in=scoped_assessments(self.request.user)
         ).select_related("assessment__campaign")
 
+    @transaction.atomic
     def perform_update(self, serializer):
-        item = self.get_object()
-        if item.assessment.campaign.status != CampaignStatus.ACTIVE:
+        assessment = (
+            ControlAssessment.objects.select_for_update(of=("self", "campaign"))
+            .select_related("campaign")
+            .get(pk=serializer.instance.assessment_id)
+        )
+        if assessment.campaign.status != CampaignStatus.ACTIVE:
             raise ValidationError("A campanha não está em execução.")
-        if item.assessment.executor_id != self.request.user.pk or item.assessment.state in {
+        if assessment.executor_id != self.request.user.pk or assessment.state in {
             AssessmentState.SUBMITTED,
             AssessmentState.APPROVED,
         }:
             raise PermissionDenied
+        serializer.instance = TestExecution.objects.get(pk=serializer.instance.pk)
         serializer.save()
 
 
@@ -1366,7 +1378,7 @@ class ExceptionViewSet(
         serializer.save(requested_by=self.request.user)
 
     def _decide(self, request, approve):
-        if not has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
+        if not has_any_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
             raise PermissionDenied
         serializer = ReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

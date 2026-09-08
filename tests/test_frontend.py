@@ -11,11 +11,12 @@ import pytest
 from django import forms
 from django.contrib.auth.models import AnonymousUser
 from django.core.management import call_command
+from django.template import Context, Template
 from django.template.loader import render_to_string
 from django.test import RequestFactory, override_settings
 from django.urls import resolve
 
-from core.navigation import management_navigation_state
+from core.navigation import management_navigation_state, sidebar_navigation
 
 
 class Elements(HTMLParser):
@@ -131,8 +132,39 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         "unread_notifications": 0,
         "counts": {"services": 6, "contracts": 12, "processes": 4, "suppliers": 8},
         "risk_count": 2,
-        "work_summary": {"active_projects": 3, "attention_projects": 1,
-                         "own_overdue_tasks": 2, "available_pools": 4},
+        "filters": {"scope_label": "Todo o meu escopo"},
+        "charts": {"compliance": {"state": "empty", "total_url": "/services.html"}},
+        "kpis": [
+            {"label": label, "value": 2, "detail": "Requer acompanhamento", "icon": icon,
+             "url": "/services.html", "value_url": "/services.html", "detail_url": "/services.html"}
+            for label, icon in [
+                ("Objetivos em atenção", "target"), ("Riscos altos ou críticos", "risk"),
+                ("Indicadores em atenção", "indicator"), ("Cobertura de conformidade", "check-circle"),
+                ("Continuidade em atenção", "continuity"), ("Contratos críticos exigindo ação", "contracts"),
+            ]
+        ],
+        "planning_overview": [
+            {"label": label, "value": value, "url": "#scope-priorities-title", "attention": value > 0 and label not in {"Ciclos acessíveis", "Planos aprovados"}}
+            for label, value in [
+                ("Ciclos acessíveis", 3), ("Planos aprovados", 2), ("Ciclos em atenção", 1),
+                ("Autorizações pendentes", 5), ("Regularizações vencidas", 2), ("Melhorias abertas", 8),
+            ]
+        ],
+        "domain_overview": [
+            {"title": title, "icon": "governance", "url": "/services.html", "items": [
+                {"label": label, "value": 12, "url": "/services.html"} for label in labels
+            ]}
+            for title, labels in [
+                ("Direção e governança", ["Decisões abertas", "Documentos direcionadores em atenção", "Lacunas RASCI"]),
+                ("Portfólio", ["Projetos ativos", "Projetos em atenção", "Serviços ativos", "Processos ativos", "Fornecedores visíveis", "Contratos ativos"]),
+                ("Operação e resiliência", ["Mudanças aguardando decisão", "Planos de continuidade em atenção", "Ações de fornecedores vencidas", "Nota média dos fornecedores"]),
+            ]
+        ],
+        "priorities": [{
+            "domain": "PDCA", "tone": "danger", "title": "PDTI-2026 · revisão 2",
+            "url": "/services.html", "unit": "TIC, INFRA",
+            "state": "5 autorizações pendentes · 2 regularizações vencidas · 8 melhorias abertas",
+        }],
         "csrf_token": "review-token",
         "show_settings_navigation": True,
         "can_administer_access": True,
@@ -144,6 +176,11 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             SimpleNamespace(pk="review", code="TIC", name="Unidade de tecnologia e governança")
         ]},
     }
+    context["management_sidebar"] = sidebar_navigation(
+        context["management_navigation"],
+        global_capabilities=context["global_capabilities"],
+        compliance_access=False,
+    )
     for multiple in [True, False]:
         form = review_form(multiple=multiple)
         context.update(
@@ -162,6 +199,21 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         html = html.replace('<fieldset class="control-picker"', catalog + '<fieldset class="control-picker"')
         (tmp_path / f"form-{multiple}.html").write_text(html)
     (tmp_path / "public.html").write_text(render_to_string("public/home.html", context | {"form": None}))
+    workflow_template = Template(
+        '{% extends "management/base.html" %}{% block content %}'
+        '<div class="content-heading"><div><h1>{{ workflow_title }}</h1></div>'
+        '<div class="d-flex">{% include "management/_workflow_controls.html" %}</div></div>'
+        '<section class="panel"><h2>Prévia pública</h2><p>Conteúdo para revisão.</p></section>'
+        '{% endblock %}'
+    )
+    for label, title in [("short", "Publicação"), ("long", "ACE-PETIPDTI-2026 — PETI/PDTI 2026–2027")]:
+        (tmp_path / f"workflow-{label}.html").write_text(workflow_template.render(Context(context | {
+            "workflow_title": title,
+            "workflow": {"can_submit": True, "reviewer_choices": [
+                SimpleNamespace(pk=1, username="revisor", get_full_name="Revisor responsável"),
+            ]},
+            "submit_url": "/submit/",
+        })))
     from django.core.paginator import Paginator
 
     snapshot = SimpleNamespace(
@@ -175,6 +227,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
     )
     for filename, template, route, extra in [
         ("dashboard", "management/dashboard.html", "/gestao/", {}),
+        ("help", "management/help.html", "/gestao/ajuda/", {}),
         ("settings", "management/settings_overview.html", "/gestao/configuracoes/",
          {"user_count": 12, "role_count": 5, "unit_count": 3, "integration_count": 1,
           "reference_count": 18}),
@@ -201,7 +254,28 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             "request": fixture_request,
             "management_navigation": management_navigation_state(fixture_request),
         } | extra
+        fixture_context["management_sidebar"] = sidebar_navigation(
+            fixture_context["management_navigation"],
+            global_capabilities=fixture_context["global_capabilities"],
+            compliance_access=False,
+        )
         (tmp_path / f"{filename}.html").write_text(render_to_string(template, fixture_context))
+    batch = SimpleNamespace(
+        pk="00000000-0000-0000-0000-000000000013", original_name="contratos.csv",
+        status="UPLOADED", summary={}, error="", parameters={}, get_status_display="Enviado",
+    )
+    for filename, ready in [("import-pending", False), ("import-ready", True)]:
+        batch.status = "VALIDATED" if ready else "UPLOADED"
+        batch.summary = {"rows": 1, "VALID": 1} if ready else {}
+        batch.get_status_display = "Validado" if ready else "Enviado"
+        rows = [SimpleNamespace(row_number=2, contract=None, normalized_data={
+            "number": "REV-UI", "year": 2026, "company": "Fornecedor", "unit": "TIC", "instruments": [],
+        }, status="VALID", get_status_display="Válida", messages=[])] if ready else []
+        (tmp_path / f"{filename}.html").write_text(render_to_string(
+            "management/import_detail.html", context | {
+                "batch": batch, "page": Paginator(rows, 10).page(1), "row_status": "",
+            },
+        ))
     (tmp_path / "screenshots").mkdir()
     # A real rendered pagination fragment with one selectable result.
     items = [

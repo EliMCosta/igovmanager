@@ -166,7 +166,7 @@ from compliance.services.workflow import (
 )
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode, JobStatus
-from core.permissions import has_role
+from core.permissions import has_any_capability
 from work.models import TERMINAL_TASK_STATUSES, TaskKind
 from work.permissions import task_queryset_for_user
 
@@ -1026,7 +1026,7 @@ def program_list(request: HttpRequest) -> HttpResponse:
         {
             "programs": page,
             "page": page,
-            "can_manage": has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
+            "can_manage": has_any_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
             "query": query,
             "focus": focus,
             "status": status,
@@ -1040,13 +1040,13 @@ def program_edit(request: HttpRequest, pk=None) -> HttpResponse:
     instance = get_object_or_404(ComplianceProgram, pk=pk) if pk else None
     if instance:
         ensure_program_access(request.user, instance, manage=True)
-    elif not has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE):
+    elif not has_any_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE):
         raise PermissionDenied
     form = ProgramForm(request.POST or None, instance=instance)
     if request.method == "POST" and form.is_valid():
         candidate = form.save(commit=False)
         unit_id = "" if candidate.unit_id is None else str(candidate.unit_id)
-        if not has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=unit_id):
+        if not has_any_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=unit_id):
             raise PermissionDenied
         candidate.full_clean()
         candidate.save()
@@ -1083,7 +1083,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
             "baselines": baselines,
             "can_manage": can_manage_program(request.user, program),
             "can_register_external_report": can_register_external_report(request.user, program),
-            "can_decide_exceptions": has_role(
+            "can_decide_exceptions": has_any_capability(
                 request.user,
                 CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
                 unit_id="",
@@ -1413,10 +1413,14 @@ def exception_create(request: HttpRequest, pk) -> HttpResponse:
         exception = form.save(commit=False)
         exception.program_control = item
         exception.requested_by = request.user
-        exception.full_clean()
-        exception.save()
-        messages.success(request, "Exceção enviada para decisão de outro gestor global.")
-        return redirect("compliance:program-detail", pk=item.baseline.program_id)
+        try:
+            exception.full_clean()
+            exception.save()
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Exceção enviada para decisão de outro gestor global.")
+            return redirect("compliance:program-detail", pk=item.baseline.program_id)
     return render(
         request,
         "compliance/form.html",
@@ -1434,7 +1438,7 @@ def exception_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
     exception = get_object_or_404(
         ControlException.objects.select_related("program_control__baseline__program"), pk=pk
     )
-    if not has_role(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
+    if not has_any_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
         raise PermissionDenied
     try:
         decide_exception(
@@ -1538,7 +1542,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
                 show_baseline=True,
             ),
             "has_manageable_programs": bool(manageable_programs),
-            "can_create_program": has_role(
+            "can_create_program": has_any_capability(
                 request.user,
                 CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
             ),
@@ -1906,7 +1910,8 @@ def assessment_detail(request: HttpRequest, pk) -> HttpResponse:
             },
             "can_review": can_review_program(request.user, assessment.campaign.program)
             and assessment.campaign.status == CampaignStatus.ACTIVE
-            and assessment.executor_id != request.user.pk,
+            and assessment.executor_id != request.user.pk
+            and assessment.reviewer_id in {None, request.user.pk},
             "evidence_form": EvidenceForm(assessment=assessment),
             "review_form": ReviewForm(),
         },
@@ -1914,8 +1919,15 @@ def assessment_detail(request: HttpRequest, pk) -> HttpResponse:
 
 
 @login_required
+@transaction.atomic
 def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
     assessment = _assessment_for_user(request, pk)
+    if request.method == "POST":
+        assessment = (
+            ControlAssessment.objects.select_for_update(of=("self", "campaign"))
+            .select_related("campaign", "program_control__control")
+            .get(pk=assessment.pk)
+        )
     if assessment.campaign.status != CampaignStatus.ACTIVE or assessment.executor_id != request.user.pk or assessment.state in {
         AssessmentState.SUBMITTED,
         AssessmentState.APPROVED,

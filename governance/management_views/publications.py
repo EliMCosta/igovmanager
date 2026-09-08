@@ -1,0 +1,568 @@
+from __future__ import annotations
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import (
+    Q,
+)
+from django.forms import ModelChoiceField
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import (
+    CapabilityCode,
+    Role,
+)
+from core.permissions import (
+    has_any_capability,
+    has_role,
+)
+from governance.forms import (
+    InstitutionalPageForm,
+    PublicationDraftForm,
+)
+from governance.management_views.common import (
+    _check_role_unit,
+    _error_message,
+    _page,
+    _posted_reason,
+    _posted_reassignment,
+    _posted_reviewer,
+    _workflow_actions,
+    capabilities_required,
+    roles_required,
+)
+from governance.models import (
+    Contract,
+    GuidingDocument,
+    ICTPlan,
+    InstitutionalPage,
+    ITProcess,
+    MeasurementState,
+    PerformanceIndicator,
+    PlanningArtifact,
+    PlanningArtifactKind,
+    Publication,
+    PublicationResource,
+    PublicationState,
+    Service,
+    Supplier,
+)
+from governance.services.publication import (
+    approve,
+    can_prepare_resource,
+    has_publication_capability,
+    is_publication_administrator,
+    prepare_draft,
+    publication_unit_id,
+    reassign_publication,
+    resource_payload,
+    return_for_revision,
+    scoped_publications,
+    submit_for_review,
+    withdraw,
+)
+
+
+@login_required
+def page_list(request: HttpRequest) -> HttpResponse:
+    if not (
+        has_any_capability(request.user, CapabilityCode.PAGES_MANAGE, unit_id="")
+        or has_any_capability(request.user, CapabilityCode.PUBLICATIONS_REVIEW, unit_id="")
+        or has_role(request.user, Role.AUDITOR, unit_id="")
+    ):
+        raise PermissionDenied
+    queryset = InstitutionalPage.objects.all()
+    query = request.GET.get("q", "").strip()
+    active = request.GET.get("active", "").strip()
+    if active not in {"", "yes", "no"}:
+        active = ""
+    if query:
+        queryset = queryset.filter(
+            Q(title__icontains=query)
+            | Q(slug__icontains=query)
+            | Q(summary__icontains=query)
+            | Q(body__icontains=query)
+        )
+    if active:
+        queryset = queryset.filter(active=active == "yes")
+    page = _page(request, queryset)
+    filters = list_filter_context(
+        clear_url=reverse("management:page-list"),
+        total=page.paginator.count,
+        filter_id="page-filters",
+        controls=[
+            search_filter("q", "Pesquisar", query, placeholder="Título, slug ou conteúdo"),
+            choice_filter(
+                "active",
+                "Situação",
+                active,
+                [("yes", "Ativas"), ("no", "Inativas")],
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            {"yes": "páginas ativas", "no": "páginas inativas"}.get(active),
+        ],
+    )
+    return render(
+        request,
+        "management/page_list.html",
+        {"pages": page, "page": page, "query": query, "active": active, **filters},
+    )
+
+
+@login_required
+def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    if not has_any_capability(request.user, CapabilityCode.PAGES_MANAGE, unit_id=""):
+        raise PermissionDenied
+    page = get_object_or_404(InstitutionalPage, pk=pk) if pk else None
+    form = InstitutionalPageForm(request.POST or None, instance=page)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Página institucional salva.")
+        return redirect("management:page-list")
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Página institucional",
+            "cancel_url": reverse("management:page-list"),
+        },
+    )
+
+
+RESOURCE_MODELS = {
+    PublicationResource.SERVICE: Service,
+    PublicationResource.PROCESS: ITProcess,
+    PublicationResource.SUPPLIER: Supplier,
+    PublicationResource.CONTRACT: Contract,
+    PublicationResource.PAGE: InstitutionalPage,
+    PublicationResource.GUIDING_DOCUMENT: GuidingDocument,
+    PublicationResource.INDICATOR: PerformanceIndicator,
+    PublicationResource.PLAN: ICTPlan,
+}
+
+
+@login_required
+def publication_list(request: HttpRequest) -> HttpResponse:
+    queryset = scoped_publications(request.user).select_related("updated_by", "submitted_by")
+    state = request.GET.get("state", "").strip()
+    query = request.GET.get("q", "").strip()
+    if state not in {"", *PublicationState.values}:
+        state = ""
+    if state:
+        queryset = queryset.filter(state=state)
+    if query:
+        queryset = queryset.filter(title__icontains=query)
+    page = _page(request, queryset)
+    filters = list_filter_context(
+        clear_url=reverse("management:publication-list"),
+        total=page.paginator.count,
+        filter_id="publication-filters",
+        controls=[
+            search_filter("q", "Pesquisar", query, placeholder="Título da publicação"),
+            choice_filter(
+                "state",
+                "Situação",
+                state,
+                PublicationState.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            dict(PublicationState.choices).get(state),
+        ],
+    )
+    return render(
+        request,
+        "management/publication_list.html",
+        {
+            "page": page,
+            "state": state,
+            "query": query,
+            **filters,
+        },
+    )
+
+
+def _publication_source_title(resource) -> str:
+    if isinstance(resource, GuidingDocument):
+        revision = resource.current_revision
+        return f"{resource.code} — {revision.title}" if revision else resource.code
+    if isinstance(resource, PerformanceIndicator):
+        return f"{resource.code} — {resource.name}"
+    if isinstance(resource, ICTPlan):
+        return f"{resource.code} — {resource.title}"
+    if isinstance(resource, Contract):
+        return f"{resource.display_number} — {resource.supplier.legal_name}"
+    if isinstance(resource, ITProcess):
+        return f"{resource.code} — {resource.name}"
+    return str(resource)
+
+
+def _publication_source_units(resource) -> tuple[list[str], str]:
+    if isinstance(resource, ICTPlan):
+        if resource.cycle.scope == "INSTITUTIONAL":
+            return ["global"], "Institucional"
+        units = list(resource.cycle.covered_units.all())
+        return [str(unit.pk) for unit in units], ", ".join(unit.code for unit in units)
+    unit = getattr(resource, "unit", None)
+    if unit is None:
+        return ["global"], "Institucional"
+    return [str(unit.pk)], f"{unit.code} — {unit.name}"
+
+
+@capabilities_required(CapabilityCode.PUBLICATIONS_PREPARE)
+def publication_source_list(request: HttpRequest) -> HttpResponse:
+    selected_type = request.GET.get("type", "").strip()
+    query = request.GET.get("q", "").strip()
+    selected_unit = request.GET.get("unit", "").strip()
+    if selected_type not in PublicationResource.values:
+        selected_type = ""
+
+    source_querysets = {
+        PublicationResource.SERVICE: Service.objects.select_related("unit"),
+        PublicationResource.PROCESS: ITProcess.objects.select_related("unit", "category"),
+        PublicationResource.SUPPLIER: Supplier.objects.select_related("category"),
+        PublicationResource.CONTRACT: Contract.objects.select_related("unit", "supplier").prefetch_related(
+            "instruments"
+        ),
+        PublicationResource.PAGE: InstitutionalPage.objects.all(),
+        PublicationResource.GUIDING_DOCUMENT: GuidingDocument.objects.select_related(
+            "unit", "current_revision"
+        ),
+        PublicationResource.INDICATOR: PerformanceIndicator.objects.select_related(
+            "unit",
+            "unit_of_measure",
+            "service",
+            "process",
+            "contract",
+            "objective",
+        )
+        .filter(measurements__state=MeasurementState.APPROVED)
+        .distinct(),
+        PublicationResource.PLAN: ICTPlan.objects.select_related(
+            "cycle", "current_revision"
+        ).prefetch_related("cycle__covered_units", "current_revision__artifacts"),
+    }
+    type_labels = dict(PublicationResource.choices)
+    candidates = []
+    unit_options: dict[str, str] = {}
+    for resource_type, queryset in source_querysets.items():
+        if selected_type and resource_type != selected_type:
+            continue
+        for resource in queryset.iterator(chunk_size=200):
+            if not can_prepare_resource(request.user, resource):
+                continue
+            title = _publication_source_title(resource)
+            if query and query.casefold() not in title.casefold():
+                continue
+            try:
+                resource_payload(resource)
+            except ValidationError:
+                continue
+            unit_ids, unit_label = _publication_source_units(resource)
+            for unit_id in unit_ids:
+                if unit_id == "global":
+                    unit_options[unit_id] = "Institucional / sem unidade"
+                else:
+                    unit = next(
+                        (
+                            candidate
+                            for candidate in (
+                                [getattr(resource, "unit", None)]
+                                if not isinstance(resource, ICTPlan)
+                                else list(resource.cycle.covered_units.all())
+                            )
+                            if candidate and str(candidate.pk) == unit_id
+                        ),
+                        None,
+                    )
+                    if unit:
+                        unit_options[unit_id] = f"{unit.code} — {unit.name}"
+            candidates.append(
+                {
+                    "resource_type": resource_type,
+                    "type_label": type_labels[resource_type],
+                    "resource_id": resource.pk,
+                    "title": title,
+                    "unit_ids": unit_ids,
+                    "unit_label": unit_label,
+                }
+            )
+
+    if selected_unit and selected_unit not in unit_options:
+        selected_unit = ""
+    if selected_unit:
+        candidates = [item for item in candidates if selected_unit in item["unit_ids"]]
+
+    existing = {
+        (publication.resource_type, publication.resource_id): publication
+        for publication in Publication.objects.filter(
+            resource_id__in=[item["resource_id"] for item in candidates]
+        )
+    }
+    for item in candidates:
+        item["publication"] = existing.get((item["resource_type"], item["resource_id"]))
+    candidates.sort(key=lambda item: (item["type_label"].casefold(), item["title"].casefold()))
+    ordered_units = sorted(
+        unit_options.items(),
+        key=lambda item: (item[0] != "global", item[1].casefold()),
+    )
+    return render(
+        request,
+        "management/publication_source_list.html",
+        {
+            "page": _page(request, candidates, per_page=25),
+            "query": query,
+            "selected_type": selected_type,
+            "selected_unit": selected_unit,
+            "type_choices": PublicationResource.choices,
+            "unit_options": ordered_units,
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.PUBLICATIONS_PREPARE)
+@require_POST
+def publication_prepare(request: HttpRequest, resource_type: str, pk) -> HttpResponse:
+    model = RESOURCE_MODELS.get(resource_type)
+    if not model:
+        raise PermissionDenied
+    resource = get_object_or_404(model, pk=pk)
+    try:
+        publication = prepare_draft(resource, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+        if isinstance(resource, GuidingDocument):
+            return redirect("management:guiding-document-detail", pk=resource.pk)
+        return redirect("management:publication-list")
+    messages.success(request, "Rascunho criado com os campos públicos autorizados.")
+    return redirect("management:publication-detail", pk=publication.pk)
+
+
+@login_required
+def publication_plan_preview_download(request: HttpRequest, pk) -> HttpResponse:
+    publication = get_object_or_404(
+        scoped_publications(request.user), pk=pk, resource_type=PublicationResource.PLAN
+    )
+    payload = publication.draft_payload
+    artifact = get_object_or_404(
+        PlanningArtifact,
+        pk=payload.get("artifact_id"),
+        plan_revision_id=payload.get("plan_revision_id"),
+        plan_revision__plan_id=publication.resource_id,
+        sha256=payload.get("artifact_sha256"),
+        state="READY",
+        kind__in={PlanningArtifactKind.GENERATED_PUBLIC, PlanningArtifactKind.SIGNED_PUBLIC},
+    )
+    if not artifact.file:
+        raise Http404("O PDF público desta publicação não está disponível.")
+    response = FileResponse(
+        artifact.file.open("rb"),
+        as_attachment=True,
+        filename=artifact.filename,
+        content_type="application/pdf",
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+def publication_detail(request: HttpRequest, pk) -> HttpResponse:
+    publication = get_object_or_404(
+        scoped_publications(request.user)
+        .select_related("reviewer", "submitted_by", "returned_by")
+        .prefetch_related("snapshots"),
+        pk=pk,
+    )
+    unit_id = publication_unit_id(publication)
+    form = PublicationDraftForm(request.POST or None, instance=publication)
+    can_override_owner = has_role(
+        request.user,
+        Role.ADMIN,
+        unit_id=unit_id,
+    )
+    if publication.resource_type == PublicationResource.PLAN:
+        can_override_owner = is_publication_administrator(request.user, publication)
+    if request.method == "POST":
+        can_prepare = has_publication_capability(
+            request.user,
+            CapabilityCode.PUBLICATIONS_PREPARE,
+            publication,
+        )
+        if publication.state not in {PublicationState.DRAFT, PublicationState.RETURNED} or not can_prepare:
+            raise PermissionDenied
+        if publication.updated_by_id != request.user.pk and not can_override_owner:
+            raise PermissionDenied("Somente o editor atual pode alterar este rascunho.")
+        if form.is_valid():
+            item = form.save(commit=False)
+            item.updated_by = request.user
+            item.save()
+            messages.success(request, "Rascunho atualizado.")
+            return redirect("management:publication-detail", pk=publication.pk)
+    workflow = _workflow_actions(
+        request.user,
+        state=publication.state,
+        reviewer=publication.reviewer,
+        review_state=PublicationState.REVIEW,
+        roles=(CapabilityCode.PUBLICATIONS_REVIEW,),
+        unit_id=unit_id,
+        can_edit=(
+            publication.state in {PublicationState.DRAFT, PublicationState.RETURNED}
+            and (publication.updated_by_id == request.user.pk or can_override_owner)
+        ),
+        can_submit=(
+            publication.state in {PublicationState.DRAFT, PublicationState.RETURNED}
+            and (publication.updated_by_id == request.user.pk or can_override_owner)
+        ),
+        exclude_user_ids={publication.submitted_by_id or request.user.pk},
+    )
+    if publication.resource_type == PublicationResource.PLAN:
+        workflow["reviewer_choices"] = [
+            user
+            for user in get_user_model()
+            .objects.filter(is_active=True)
+            .exclude(pk=publication.submitted_by_id or request.user.pk)
+            if has_publication_capability(
+                user,
+                CapabilityCode.PUBLICATIONS_REVIEW,
+                publication,
+            )
+        ]
+        workflow["can_decide"] = bool(
+            publication.state == PublicationState.REVIEW
+            and publication.reviewer_id == request.user.pk
+            and has_publication_capability(
+                request.user,
+                CapabilityCode.PUBLICATIONS_REVIEW,
+                publication,
+            )
+        )
+        workflow["can_reassign"] = bool(
+            publication.state == PublicationState.REVIEW
+            and is_publication_administrator(request.user, publication)
+        )
+    current_snapshot = publication.snapshots.filter(withdrawn_at__isnull=True).order_by("-revision").first()
+    current_payload = current_snapshot.payload if current_snapshot else {}
+    payload_diff = [
+        {
+            "field": key,
+            "before": current_payload.get(key),
+            "after": publication.draft_payload.get(key),
+        }
+        for key in sorted(set(current_payload) | set(publication.draft_payload))
+        if current_payload.get(key) != publication.draft_payload.get(key)
+    ]
+    return render(
+        request,
+        "management/publication_detail.html",
+        {
+            "publication": publication,
+            "form": form,
+            "workflow": workflow,
+            "current_snapshot": current_snapshot,
+            "payload_diff": payload_diff,
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.PUBLICATIONS_PREPARE)
+@require_POST
+def publication_submit(request: HttpRequest, pk) -> HttpResponse:
+    publication = get_object_or_404(Publication, pk=pk)
+    try:
+        if publication.resource_type == PublicationResource.PLAN:
+            reviewer = ModelChoiceField(
+                queryset=get_user_model().objects.filter(is_active=True), label="Revisor responsável"
+            ).clean(request.POST.get("reviewer"))
+        else:
+            reviewer = _posted_reviewer(
+                request,
+                roles=(CapabilityCode.PUBLICATIONS_REVIEW,),
+                unit_id=publication_unit_id(publication),
+                exclude_user_ids={request.user.pk},
+            )
+        submit_for_review(publication, request.user, reviewer)
+        messages.success(request, "Rascunho enviado para revisão.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    return redirect("management:publication-detail", pk=pk)
+
+
+@capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW)
+@require_POST
+def publication_return(request: HttpRequest, pk) -> HttpResponse:
+    publication = get_object_or_404(Publication, pk=pk)
+    try:
+        return_for_revision(publication, request.user, reason=_posted_reason(request))
+        messages.success(request, "Publicação devolvida ao editor.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:publication-detail", pk=pk)
+
+
+@capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW)
+@require_POST
+def publication_approve(request: HttpRequest, pk) -> HttpResponse:
+    publication = get_object_or_404(Publication, pk=pk)
+    try:
+        approve(publication, request.user)
+        messages.success(request, "Versão aprovada e publicada.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    return redirect("management:publication-detail", pk=pk)
+
+
+@roles_required(Role.ADMIN)
+@require_POST
+def publication_reassign(request: HttpRequest, pk) -> HttpResponse:
+    publication = get_object_or_404(Publication, pk=pk)
+    if publication.resource_type == PublicationResource.PLAN:
+        if not is_publication_administrator(request.user, publication):
+            raise PermissionDenied
+    else:
+        _check_role_unit(request.user, publication_unit_id(publication), Role.ADMIN)
+    try:
+        if publication.resource_type == PublicationResource.PLAN:
+            reviewer = ModelChoiceField(
+                queryset=get_user_model().objects.filter(is_active=True), label="Revisor responsável"
+            ).clean(request.POST.get("reviewer"))
+            reason = _posted_reason(request)
+        else:
+            reviewer, reason = _posted_reassignment(
+                request,
+                roles=(CapabilityCode.PUBLICATIONS_REVIEW,),
+                unit_id=publication_unit_id(publication),
+                exclude_user_ids={publication.submitted_by_id},
+            )
+        reassign_publication(publication, request.user, reviewer, reason=reason)
+        messages.success(request, "Revisor da publicação alterado.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:publication-detail", pk=pk)
+
+
+@capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW)
+@require_POST
+def publication_withdraw(request: HttpRequest, pk) -> HttpResponse:
+    try:
+        withdraw(
+            get_object_or_404(Publication, pk=pk),
+            request.user,
+            reason=_posted_reason(request),
+        )
+        messages.success(request, "Publicação retirada do portal.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:publication-detail", pk=pk)

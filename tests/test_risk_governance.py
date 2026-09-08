@@ -6,6 +6,7 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone
+from drf_spectacular.generators import SchemaGenerator
 
 from core.models import AuditEvent, Role
 from governance.models import (
@@ -90,6 +91,18 @@ def test_risk_policy_approve_supersedes_previous(unit, user_factory):
     )
     with pytest.raises(ValidationError):
         approve_risk_policy(approved, actor)
+
+
+def test_risk_schema_describes_computed_response_types():
+    schema = SchemaGenerator().get_schema(public=True)
+    fields = schema["components"]["schemas"]["GovernanceRisk"]["properties"]
+    assert fields["policy_version"]["type"] == "integer"
+    assert fields["policy_version"]["nullable"] is True
+    assert fields["posture"]["type"] == "object"
+    assert fields["latest_assessment"]["nullable"] is True
+    assert fields["latest_assessment"]["allOf"] == [
+        {"$ref": "#/components/schemas/GovernanceRiskAssessment"}
+    ]
 
 
 @pytest.mark.django_db

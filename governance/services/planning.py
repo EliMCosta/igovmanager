@@ -16,10 +16,11 @@ from django.urls import reverse
 from django.utils import timezone
 from weasyprint import HTML
 
-from core.models import BackgroundJob, CapabilityCode, NotificationSeverity, OrganizationUnit
+from core.models import BackgroundJob, CapabilityCode, NotificationSeverity, OrganizationUnit, Role
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     globally_scoped,
+    has_any_capability,
     has_role,
     permitted_unit_ids,
 )
@@ -197,9 +198,9 @@ def _has_cycle_capability(user, cycle: PlanningCycle, capability: str) -> bool:
     if user.is_superuser:
         return True
     if cycle.scope == PlanningScope.INSTITUTIONAL:
-        return has_role(user, capability, unit_id="")
+        return has_any_capability(user, capability, unit_id="")
     unit_ids = cycle_unit_ids(cycle)
-    return bool(unit_ids) and all(has_role(user, capability, unit_id=unit_id) for unit_id in unit_ids)
+    return bool(unit_ids) and all(has_any_capability(user, capability, unit_id=unit_id) for unit_id in unit_ids)
 
 
 def _has_cycle_contributor_capability(user, cycle: PlanningCycle) -> bool:
@@ -208,9 +209,9 @@ def _has_cycle_contributor_capability(user, cycle: PlanningCycle) -> bool:
     if user.is_superuser:
         return True
     if cycle.scope == PlanningScope.INSTITUTIONAL:
-        return has_role(user, CapabilityCode.PLANNING_CONTRIBUTE)
+        return has_any_capability(user, CapabilityCode.PLANNING_CONTRIBUTE)
     return any(
-        has_role(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=unit_id)
+        has_any_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=unit_id)
         for unit_id in cycle_unit_ids(cycle)
     )
 
@@ -276,6 +277,23 @@ def planning_cycles_for_units(user, unit_ids, scope):
             Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id__in=scope.unit_ids)
         ).distinct()
     return authorized
+
+
+def planning_cycles_in_attention(queryset, *, today=None):
+    """Use the same review criteria in the cycle list and executive dashboard."""
+    horizon = (today or timezone.localdate()) + timedelta(days=30)
+    return queryset.filter(
+        Q(
+            foundation_revisions__state__in=[
+                PlanningFoundationState.PREPARATION_REVIEW,
+                PlanningFoundationState.PREPARATION_RETURNED,
+                PlanningFoundationState.INVENTORY_REVIEW,
+                PlanningFoundationState.INVENTORY_RETURNED,
+            ]
+        )
+        | Q(plans__revisions__state__in=[ICTPlanRevisionState.REVIEW, ICTPlanRevisionState.RETURNED])
+        | Q(plans__current_revision__next_review__lte=horizon)
+    ).distinct()
 
 
 def _planning_cycle_visibility_ids(user) -> tuple[set, set]:
@@ -409,9 +427,9 @@ def _has_requested_cycle_scope(user, scope: str, unit_ids: set[str]) -> bool:
     if user.is_superuser:
         return True
     if scope == PlanningScope.INSTITUTIONAL:
-        return has_role(user, CapabilityCode.PLANNING_MANAGE, unit_id="")
+        return has_any_capability(user, CapabilityCode.PLANNING_MANAGE, unit_id="")
     return bool(unit_ids) and all(
-        has_role(user, CapabilityCode.PLANNING_MANAGE, unit_id=unit_id)
+        has_any_capability(user, CapabilityCode.PLANNING_MANAGE, unit_id=unit_id)
         for unit_id in unit_ids
     )
 
@@ -476,7 +494,7 @@ def ensure_need_contributor(user, campaign: PlanningNeedCampaign, unit: Organiza
     cycle = campaign.foundation.cycle
     if cycle.scope == PlanningScope.SELECTED_UNITS and not cycle.covered_units.filter(pk=unit.pk).exists():
         raise PermissionDenied("A unidade não está coberta pelo ciclo.")
-    if not has_role(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=str(unit.pk)):
+    if not has_any_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=str(unit.pk)):
         raise PermissionDenied("Você não pode contribuir por esta unidade.")
     authorized = campaign.foundation.cycle.team_memberships.filter(
         user=user,
@@ -506,7 +524,7 @@ def need_contributor_units(user, campaign: PlanningNeedCampaign):
         units = units.filter(
             pk__in=memberships.filter(unit__isnull=False).values("unit_id")
         )
-    if has_role(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=""):
+    if has_any_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=""):
         return units
     return units.filter(
         pk__in=permitted_unit_ids(
@@ -1058,6 +1076,10 @@ def plan_payload(
     public: bool = False,
     restricted: bool = True,
 ) -> dict:
+    if revision.state == ICTPlanRevisionState.REVIEW and revision.snapshot:
+        if _hash(revision.snapshot) != revision.snapshot_sha256:
+            raise ValidationError("O conteúdo submetido do plano falhou na verificação de integridade.")
+        return deepcopy(revision.snapshot["public" if public else "restricted" if restricted else "internal"])
     themes = _visible(
         PlanningStrategicTheme.objects.filter(plan_revision=revision),
         public=public,
@@ -1432,14 +1454,15 @@ def monitoring_payload(
         risk_updates = risk_updates.exclude(
             risk__visibility=PlanningVisibility.RESTRICTED
         )
-    # Operational results keep evolving while the submitted report is deliberated.
-    if period.state in {PlanningMonitoringState.REVIEW, PlanningMonitoringState.APPROVED}:
-        evidence = period.snapshot["restricted" if restricted else "internal"].get(
-            "management_evidence", []
-        )
+    submitted = period.state in {PlanningMonitoringState.REVIEW, PlanningMonitoringState.APPROVED}
+    if submitted:
+        if _hash(period.snapshot["restricted"]) != period.content_hash:
+            raise ValidationError("O relatório submetido falhou na verificação de integridade.")
+        snapshot = period.snapshot["restricted" if restricted else "internal"]
+        evidence = snapshot.get("management_evidence", [])
     else:
         evidence = pdca.monitoring_evidence(period, restricted=restricted)
-    return {
+    payload = {
         "management_reviews": pdca.review_payload(period, restricted=restricted),
         "management_evidence": evidence,
         "plan_revision_id": str(period.plan_revision_id),
@@ -1510,6 +1533,16 @@ def monitoring_payload(
             for item in risk_updates.order_by("risk__code")
         ],
     }
+    if submitted:
+        # Directory display names are external to the report. Keep checking the
+        # live report fields, including narratives and measurements, for changes.
+        for group, key in (("objectives", "id"), ("actions", "code"), ("indicators", "indicator_id")):
+            names = {item[key]: item["updated_by"] for item in snapshot.get(group, [])}
+            for item in payload[group]:
+                if item[key] in names:
+                    item["updated_by"] = names[item[key]]
+    return payload
+
 
 
 def _decision_evidence(decision: PlanningDecision, *, upload=None, url: str = "") -> None:
@@ -2707,6 +2740,12 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     if revision.predecessor_id and revision.predecessor.content_hash == current_hash:
         return _carry_plan_approval(revision, actor)
     _validate_decision_recorder(recorder, actor, revision.plan.cycle, revision.plan.cycle.final_body)
+    revision.snapshot = _json_ready({
+        "restricted": plan_payload(revision),
+        "internal": plan_payload(revision, restricted=False),
+        "public": plan_payload(revision, public=True),
+    })
+    revision.snapshot_sha256 = _hash(revision.snapshot)
     revision.content_hash = current_hash
     revision.state = ICTPlanRevisionState.REVIEW
     revision.submitted_by = actor
@@ -2715,6 +2754,8 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     revision.save(
         update_fields=[
             "content_hash",
+            "snapshot",
+            "snapshot_sha256",
             "state",
             "submitted_by",
             "submitted_at",
@@ -2766,9 +2807,9 @@ def decide_plan_revision(
     pdca.lock_management_definitions(revision)
     if outcome == PlanningDecisionOutcome.APPROVED:
         _validate_plan_content(revision, lock_objectives=True)
-    current_hash = _plan_content_hash(revision)
-    if current_hash != revision.content_hash:
-        raise ValidationError("A minuta foi alterada após a submissão.")
+    current_hash = revision.content_hash
+    if outcome == PlanningDecisionOutcome.APPROVED and _plan_content_hash(revision) != current_hash:
+        raise ValidationError("A minuta foi alterada após a submissão; devolva-a para nova submissão.")
     decision = _create_decision(
         gate=PlanningGate.FINAL_DRAFT,
         target=revision,
@@ -3231,6 +3272,38 @@ def submit_monitoring_period(
         link=reverse("management:planning-monitoring-detail", args=[period.pk]),
     )
     record_transition(period, actor, "PLANNING_MONITORING_SUBMIT", metadata={"recorder_id": recorder.pk})
+    return period
+
+
+@transaction.atomic
+def reassign_monitoring_recorder(period, actor, recorder):
+    period = PlanningMonitoringPeriod.objects.select_for_update().get(pk=period.pk)
+    cycle = period.plan_revision.plan.cycle
+    unit_ids = {""} if cycle.scope == PlanningScope.INSTITUTIONAL else cycle_unit_ids(cycle)
+    is_admin = actor.is_superuser or (
+        bool(unit_ids) and all(has_role(actor, Role.ADMIN, unit_id=unit_id) for unit_id in unit_ids)
+    )
+    if not is_admin:
+        ensure_cycle_manager(actor, cycle)
+    if period.state != PlanningMonitoringState.REVIEW:
+        raise ValidationError("Somente relatórios em deliberação podem ter o registrador substituído.")
+    _validate_decision_recorder(recorder, period.submitted_by, cycle, cycle.final_body)
+    previous_id = period.decision_recorder_id
+    period.decision_recorder = recorder
+    period.save(update_fields=["decision_recorder", "updated_at"])
+    IndicatorMeasurement.objects.filter(
+        source_monitoring_period=period, state=MeasurementState.REVIEW,
+    ).update(reviewer=recorder)
+    notify(
+        recorder,
+        key=f"planning-monitoring-reassigned:{period.pk}:{period.updated_at.isoformat()}",
+        title="Relatório de acompanhamento atribuído para deliberação",
+        message=period.plan_revision.plan.code,
+        link=reverse("management:planning-monitoring-detail", args=[period.pk]),
+    )
+    record_transition(period, actor, "PLANNING_MONITORING_REASSIGN", metadata={
+        "previous_recorder_id": previous_id, "recorder_id": recorder.pk,
+    })
     return period
 
 

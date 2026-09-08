@@ -59,6 +59,39 @@ def test_webhook_requires_signature_and_is_idempotent(client, connection):
 
 
 @pytest.mark.django_db
+def test_webhook_rejects_non_ascii_signature_without_creating_event(client, connection):
+    response = client.post(
+        reverse("integrations:glpi-webhook", args=[connection.pk]),
+        b'{"itemtype":"Ticket","id":10}',
+        content_type="application/json",
+        HTTP_X_GLPI_TIMESTAMP=str(int(datetime.now(tz=UTC).timestamp())),
+        HTTP_X_GLPI_SIGNATURE="sha256=é",
+    )
+    assert response.status_code == 401
+    assert not WebhookEvent.objects.exists()
+    assert not BackgroundJob.objects.filter(job_type="glpi.process_webhook").exists()
+
+
+@pytest.mark.django_db
+def test_queued_webhook_respects_connection_disabled_after_receipt(connection):
+    event = WebhookEvent.objects.create(
+        connection=connection,
+        delivery_id="disabled-before-processing",
+        payload={"itemtype": "Ticket", "id": 10},
+    )
+    connection.enabled = False
+    connection.save()
+    with patch("integrations.jobs.client_for") as factory:
+        with pytest.raises(ValidationError, match="desabilitada"):
+            process_webhook({"event_id": event.pk})
+    factory.assert_not_called()
+    event.refresh_from_db()
+    assert event.state == WebhookState.FAILED
+    assert "desabilitada" in event.error
+    assert not ExternalMapping.objects.exists()
+
+
+@pytest.mark.django_db
 def test_native_glpi_11_signature_and_configured_item_type_are_accepted(client, connection):
     url = reverse("integrations:glpi-webhook", args=[connection.pk]) + "?itemtype=Computer"
     body = json.dumps({"event": "item_update", "item": {"id": 10}}).encode()

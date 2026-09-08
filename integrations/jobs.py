@@ -120,6 +120,8 @@ def process_webhook(payload: dict) -> dict:
     entity_type, item_type = resolved
     client = None
     try:
+        if not event.connection.enabled:
+            raise ValidationError("A conexão está desabilitada.")
         client = client_for(event.connection)
         incoming = client.get(item_type, external_id)
         incoming = {**incoming, "id": incoming.get("id") or external_id}
@@ -150,6 +152,8 @@ def process_webhook(payload: dict) -> dict:
 @job_handler("glpi.reconcile_mapping")
 def reconcile_mapping_job(payload: dict) -> dict:
     mapping = ExternalMapping.objects.select_related("connection").get(pk=payload["mapping_id"])
+    if not mapping.connection.enabled:
+        raise ValidationError("A conexão está desabilitada.")
     client = client_for(mapping.connection)
     try:
         mapping = reconcile_mapping(mapping, payload["choice"], client)

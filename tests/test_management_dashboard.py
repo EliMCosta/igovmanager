@@ -129,7 +129,7 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
         "charts",
         "domain_overview",
         "priorities",
-        "system_alerts",
+        "planning_overview",
     }:
         assert response.context[key] is not None
     assert response.context["charts"]["compliance"]["state"] == "empty"
@@ -141,11 +141,12 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
     assert "Nenhuma prioridade crítica identificada neste escopo" in body
     assert "Prioridades pessoais" not in body
     assert "Meu trabalho" not in body
-    assert "Minhas tarefas vencidas" in body
+    for removed in ["Minhas tarefas vencidas", "Pools disponíveis", "Trabalho em andamento", "Topologia e publicação", "Visão da governança"]:
+        assert removed not in body
 
 
 @pytest.mark.django_db
-def test_management_dashboard_alerts_only_for_jobs_with_definitive_errors(client, user_factory):
+def test_management_dashboard_omits_processing_queue_even_for_admins(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
     BackgroundJob.objects.create(job_type="example.completed", status=JobStatus.SUCCEEDED)
     BackgroundJob.objects.create(job_type="example.failed", status=JobStatus.DEAD)
@@ -153,10 +154,10 @@ def test_management_dashboard_alerts_only_for_jobs_with_definitive_errors(client
 
     response = client.get(reverse("management:dashboard"))
 
-    assert response.context["system_alerts"]["jobs_dead"] == 1
+    assert "system_alerts" not in response.context
     body = response.content.decode()
-    assert "Há 1 trabalho com erro definitivo" in body
-    assert f'{reverse("management:job-list")}?status=DEAD' in body
+    assert "Há 1 trabalho com erro definitivo" not in body
+    assert f'{reverse("management:job-list")}?status=DEAD' not in body
 
 
 @pytest.mark.django_db
@@ -276,9 +277,9 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
     assert _select_unit(client, inactive_unit).status_code == 302
     selected_inactive = client.get(reverse("management:dashboard"))
 
-    aggregate_services = aggregate.context["domain_overview"][1]["items"][0]
-    selected_services = selected.context["domain_overview"][1]["items"][0]
-    inactive_services = selected_inactive.context["domain_overview"][1]["items"][0]
+    aggregate_services = next(item for item in aggregate.context["domain_overview"][1]["items"] if item["label"] == "Serviços ativos")
+    selected_services = next(item for item in selected.context["domain_overview"][1]["items"] if item["label"] == "Serviços ativos")
+    inactive_services = next(item for item in selected_inactive.context["domain_overview"][1]["items"] if item["label"] == "Serviços ativos")
     assert aggregate_services["value"] == 3
     assert selected_services["value"] == 1
     assert inactive_services["value"] == 1
@@ -1434,3 +1435,44 @@ def test_dashboard_prioritizes_the_earliest_finding_deadline_before_bounding(
     assert reverse("compliance:finding-detail", args=[target.pk]) in {
         item["url"] for item in response.context["priorities"]
     }
+
+
+@pytest.mark.django_db
+def test_executive_project_attention_link_includes_overdue_and_attention_only(client, unit, user_factory):
+    from work.models import Project, ProjectStatus, Task, TaskStatus
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    today = timezone.localdate()
+    projects = {}
+    for code, task_status, due in [
+        ("OVERDUE", TaskStatus.TODO, today - timedelta(days=1)),
+        ("ATTENTION", TaskStatus.BLOCKED, today + timedelta(days=10)),
+        ("ONTRACK", TaskStatus.TODO, today + timedelta(days=10)),
+    ]:
+        project = Project.objects.create(
+            code=code,
+            title=code,
+            description=code,
+            unit=unit,
+            manager=owner,
+            created_by=owner,
+            updated_by=owner,
+            status=ProjectStatus.PLANNED,
+            planned_start=today - timedelta(days=10),
+            planned_end=today + timedelta(days=60),
+        )
+        plan_execution(project=project)
+        project.status = ProjectStatus.ACTIVE
+        project.save()
+        Task.objects.create(title=code, unit=unit, project=project, assignee=owner, status=task_status, due_date=due)
+        projects[code] = project
+    client.force_login(owner)
+    response = client.get(reverse("management:dashboard"))
+    metrics = {item["label"]: item for item in response.context["domain_overview"][1]["items"]}
+    assert metrics["Projetos ativos"]["value"] == 3
+    assert metrics["Projetos em atenção"]["value"] == 2
+    listing = client.get(metrics["Projetos em atenção"]["url"])
+    assert {item.pk for item in listing.context["page"]} == {
+        projects[key].pk for key in ["OVERDUE", "ATTENTION"]
+    }
+    assert listing.context["selected_health"] == "ACTION_REQUIRED"

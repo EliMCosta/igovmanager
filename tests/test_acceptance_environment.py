@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 from datetime import timedelta
+from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
@@ -407,9 +408,10 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
         {"tab": "execution"},
     )
     assert monitoring_response.status_code == 200
-    assert reverse(
-        "management:planning-monitoring-detail", args=[periods[0].pk]
-    ) in monitoring_response.content.decode()
+    assert (
+        reverse("management:planning-monitoring-detail", args=[periods[0].pk])
+        in monitoring_response.content.decode()
+    )
     generated = generate_plan_artifacts(revision)
     assert set(generated) == {
         PlanningArtifactKind.GENERATED_INTERNAL,
@@ -451,3 +453,59 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     }
     assert not BackgroundJob.objects.filter(status=JobStatus.DEAD).exists()
     assert SCFCatalogImport.objects.get().status == CatalogImportStatus.COMPLETED
+
+    synthetic._verify_execution_data()
+    from governance.models import PlanningBudgetExecution, PlanningImprovement
+    from work.models import Project, TaskStatus
+
+    project = Project.objects.get(code="ACE-PRJ-01")
+    assert project.planning_action_links.get().action.plan_revision_id == revision.pk
+    assert project.institutional_objective_id == context.institutional_objective_version.objective_id
+    assert set(project.tasks.values_list("status", flat=True)) == set(TaskStatus.values)
+    assert project.tasks.filter(assignee=None, required_role=Role.SERVICE_ARCHITECT).count() == 1
+    assert project.tasks.filter(attachments__isnull=False).exists()
+    assert client.get(reverse("management:project-detail", args=[project.pk])).status_code == 200
+    for task in project.tasks.all():
+        assert client.get(reverse("management:task-detail", args=[task.pk])).status_code == 200
+    period = revision.monitoring_periods.get(state="APPROVED")
+    assert period.indicator_measurements.get().measurement.source_reference == "MON-ACE-001"
+    assert period.decisions.get().snapshot_hash == period.content_hash
+    later_period = revision.monitoring_periods.filter(period_start__gt=period.period_end).first()
+    assert later_period is not None
+    revision.monitoring_periods.filter(pk=later_period.pk).update(state="APPROVED")
+    synthetic._verify_execution_data()
+
+    revision.monitoring_periods.filter(pk=period.pk).update(state="OPEN")
+    with pytest.raises(CommandError, match="reutilizar a medição aprovada"):
+        synthetic._verify_execution_data()
+    revision.monitoring_periods.filter(pk=period.pk).update(state="APPROVED")
+
+    assert revision.foundation.work_end < revision.start_date
+    assert revision.foundation.need_campaign.ends_on <= revision.foundation.work_end
+    assert context.institutional_plan_revision.effective_from <= revision.foundation.work_start
+    assert all(
+        contract.year == contract.instruments.get(sequence=0).signed_at.year
+        for contract in context.contracts.values()
+    )
+    improvement = PlanningImprovement.objects.get()
+    assert improvement.task.assignee_id == improvement.owner_id
+    assert improvement.task.due_date == improvement.due_date
+    PlanningImprovement.objects.filter(pk=improvement.pk).update(due_date=context.today)
+    with pytest.raises(CommandError, match="providência PDCA diverge"):
+        synthetic._verify_execution_data()
+    PlanningImprovement.objects.filter(pk=improvement.pk).update(due_date=improvement.due_date)
+    PlanningBudgetExecution.objects.filter(period=period).update(committed_amount=Decimal("100001"))
+    with pytest.raises(CommandError, match="excede o valor planejado"):
+        synthetic._verify_execution_data()
+
+
+def test_acceptance_pdf_contains_readable_scenario_content():
+    from pypdf import PdfReader
+
+    document = synthetic._pdf_upload(
+        "demo.pdf", title="ACH-ACE-001", content="Revisão trimestral de acessos."
+    )
+    text = "\n".join(page.extract_text() for page in PdfReader(document).pages)
+    assert "ACH-ACE-001" in text
+    assert "Revisão trimestral de acessos." in text
+    assert "sem validade oficial" in text

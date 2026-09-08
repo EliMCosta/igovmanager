@@ -1,0 +1,338 @@
+{% extends "management/base.html" %}
+{% block title %}Ajuda{% endblock %}
+{% block content %}
+<div class="help-center">
+  <div class="content-heading">
+    <div><span class="eyebrow text-primary">Guia do usuário</span><h1>Central de ajuda</h1><p>Aprenda a realizar os principais fluxos do GovTIC. Escolha um assunto para consultar o passo a passo.</p></div>
+  </div>
+
+  <nav class="panel mb-4" aria-labelledby="indice">
+    <h2 id="indice" tabindex="-1">Índice dos fluxos</h2>
+    <ul class="row list-unstyled g-2 mb-0">
+      <li class="col-md-6"><a href="#acesso">Acesso, permissões e navegação</a></li>
+      <li class="col-md-6"><a href="#administracao">Usuários, papéis e unidades</a></li>
+      <li class="col-md-6"><a href="#catalogos">Serviços, processos e topologia</a></li>
+      <li class="col-md-6"><a href="#contratos">Contratos e fornecedores</a></li>
+      <li class="col-md-6"><a href="#documentos">Documentos direcionadores e PEI</a></li>
+      <li class="col-md-6"><a href="#planejamento">Planejamento PETI/PDTI e OKRs</a></li>
+      <li class="col-md-6"><a href="#pdca">Acompanhamento e PDCA</a></li>
+      <li class="col-md-6"><a href="#trabalho">Projetos e tarefas</a></li>
+      <li class="col-md-6"><a href="#governanca">Decisões e riscos</a></li>
+      <li class="col-md-6"><a href="#indicadores">Indicadores, IMR e fiscalização</a></li>
+      <li class="col-md-6"><a href="#mudancas">Mudanças e impacto</a></li>
+      <li class="col-md-6"><a href="#continuidade">Continuidade e exercícios</a></li>
+      <li class="col-md-6"><a href="#conformidade">Programas e baselines de conformidade</a></li>
+      <li class="col-md-6"><a href="#avaliacoes">Campanhas, avaliações e evidências</a></li>
+      <li class="col-md-6"><a href="#auditorias">Achados e auditorias externas</a></li>
+      <li class="col-md-6"><a href="#publicacao">Publicação e portal público</a></li>
+      <li class="col-md-6"><a href="#arquivos">Importações e exportações</a></li>
+      <li class="col-md-6"><a href="#glpi">Integração GLPI e conflitos</a></li>
+      <li class="col-md-6"><a href="#operacao">Notificações, processamento e auditoria</a></li>
+      <li class="col-md-6"><a href="#glossario">Glossário</a></li>
+    </ul>
+  </nav>
+
+  <section class="panel mb-4" aria-labelledby="acesso">
+    <h2 id="acesso" tabindex="-1">Acesso, permissões e navegação</h2>
+    <p><strong>Para quem:</strong> todos os usuários. Você precisa de uma conta habilitada e das permissões da sua função.</p>
+    <ol>
+      <li>Entre pela <strong>Área de gestão</strong> com sua conta institucional. A conta local de contingência exige também o autenticador: no primeiro acesso autorizado, cadastre o QR Code ou a chave manual e confirme o código de seis dígitos.</li>
+      <li>Confira <strong>Unidade analisada</strong> no cabeçalho. A seleção inclui unidades subordinadas dentro das suas permissões; <strong>Todo o meu escopo</strong> reúne o que você pode consultar.</li>
+      <li>Use o menu lateral e a navegação local do módulo. Em telas pequenas, abra o botão de menu. Nas listas, combine busca e filtros e percorra as páginas de resultados.</li>
+      <li>Abra um registro para ver detalhes e ações. Antes de sair de um formulário, use <strong>Salvar</strong> ou a ação de envio indicada. Ao terminar a sessão, use <strong>Sair</strong>.</li>
+    </ol>
+    <p><strong>Resultado:</strong> acesso aos registros e às ações autorizadas. Ler um registro não significa poder alterá-lo.</p>
+    <p><strong>Se não conseguir avançar:</strong> confira os filtros, a unidade, a situação do registro e o responsável pela próxima etapa. Campos obrigatórios e erros aparecem no formulário. Se faltar acesso ou o autenticador tiver sido perdido, procure o administrador. Não compartilhe sua conta para aprovar o trabalho de outra pessoa.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="administracao">
+    <h2 id="administracao" tabindex="-1">Usuários, papéis e unidades</h2>
+    <p><strong>Para quem:</strong> administradores de acesso e responsáveis autorizados pelos cadastros organizacionais. Prepare a estrutura de unidades e as responsabilidades de cada pessoa.</p>
+    <ol>
+      <li>Abra a engrenagem <strong>Configurações</strong>. Em <strong>Unidades organizacionais</strong>, mantenha códigos, nomes e vínculos hierárquicos.</li>
+      <li>Em <strong>Papéis e permissões</strong>, consulte as capacidades dos papéis padrão ou mantenha os papéis personalizados necessários.</li>
+      <li>Em <strong>Usuários</strong>, abra a pessoa e confira identidade, situação e atribuições. Defina o papel e a unidade; atribuição global amplia o alcance e deve corresponder à responsabilidade real.</li>
+      <li>Use <strong>Listas auxiliares</strong> para manter as opções dos formulários. Em <strong>Governança → Organização</strong>, mantenha a estrutura de governança e as instâncias decisórias conforme suas permissões.</li>
+    </ol>
+    <p><strong>Resultado:</strong> pessoas e unidades disponíveis nos fluxos com as atribuições adequadas.</p>
+    <p><strong>Se houver bloqueio:</strong> atribuições sincronizadas pelo LDAP devem ser corrigidas no diretório institucional. Combinações incompatíveis com a independência da auditoria são recusadas; não acumule funções para contornar uma aprovação.</p>
+    {% if show_settings_navigation %}<p><a href="{% url 'management:settings-overview' %}">Abrir Configurações</a></p>{% endif %}
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="catalogos">
+    <h2 id="catalogos" tabindex="-1">Serviços, processos e topologia</h2>
+    <p><strong>Para quem:</strong> responsáveis pelo catálogo e arquitetos de serviços. Tenha a unidade, a descrição e as dependências do serviço ou processo.</p>
+    <ol>
+      <li>Abra <strong>Portfólio → Serviços</strong> ou <strong>Processos</strong>, crie o registro e informe os campos obrigatórios. Nos processos, organize a hierarquia e os serviços relacionados.</li>
+      <li>Revise o cadastro salvo. Serviços, processos, contratos e componentes integrados alimentam a topologia.</li>
+      <li>Em <strong>Gestão → Topologia e impacto</strong>, crie relações selecionando origem, destino e tipo de dependência.</li>
+      <li>Consulte o grafo, a matriz e o impacto para conferir as conexões e os elementos afetados.</li>
+    </ol>
+    <p><strong>Resultado:</strong> catálogo conectado e dependências disponíveis para análise.</p>
+    <p><strong>Se a relação for recusada:</strong> verifique se os tipos são compatíveis, se origem e destino são diferentes e se a nova ligação forma um ciclo. É necessário ter permissão de escrita nos dois extremos.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="contratos">
+    <h2 id="contratos" tabindex="-1">Contratos e fornecedores</h2>
+    <p><strong>Para quem:</strong> gestores de contratos, fiscais e responsáveis por avaliar fornecedores. Prepare identificação do fornecedor, dados contratuais, vigência e valores.</p>
+    <ol>
+      <li>Cadastre ou confira o fornecedor em <strong>Portfólio → Fornecedores</strong>.</li>
+      <li>Em <strong>Portfólio → Contratos</strong>, registre o contrato e vincule fornecedor, unidade e responsáveis.</li>
+      <li>No detalhe, registre os instrumentos e as obrigações aplicáveis. Confira os valores e a vigência atuais após alterações contratuais.</li>
+      <li>Acompanhe as obrigações e a fiscalização. Para avaliar o fornecedor, abra <strong>Gestão → Desempenho de fornecedores</strong>, registre o período, os resultados e as ações de melhoria e envie para revisão independente.</li>
+    </ol>
+    <p><strong>Resultado:</strong> contrato com histórico e obrigações rastreáveis, e avaliação do fornecedor revisada.</p>
+    <p><strong>Se houver inconsistência:</strong> confira datas, valores e instrumentos antes de repetir o cadastro. Uma avaliação devolvida deve ser corrigida e reenviada; a aprovação cabe ao revisor responsável.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="documentos">
+    <h2 id="documentos" tabindex="-1">Documentos direcionadores e PEI</h2>
+    <p><strong>Para quem:</strong> responsáveis pelos documentos e revisores designados. Prepare a fonte oficial, a vigência e a instância aprovadora.</p>
+    <ol>
+      <li>Em <strong>Governança → Documentos direcionadores</strong>, crie o documento e sua revisão. Informe o link oficial ou anexe o PDF aceito pelo formulário.</li>
+      <li>Para um plano institucional, registre missão, visão, valores, temas e Objetivos Estratégicos Institucionais (OEIs). Vincule os indicadores e suas metas anuais quando aplicável.</li>
+      <li>Para um documento normativo, selecione a versão do catálogo SCF e mapeie os controles pertinentes. O plano institucional usa OEIs e não esse mapeamento.</li>
+      <li>Complete as pendências e submeta a revisão indicando outro usuário elegível. O revisor aprova ou devolve com motivo; em caso de devolução, corrija e reenvie.</li>
+      <li>Para alterar conteúdo aprovado, abra uma nova revisão. Confira os planos de TIC que precisarão atualizar o alinhamento à fonte.</li>
+    </ol>
+    <p><strong>Resultado:</strong> revisão aprovada e preservada no histórico, disponível aos fluxos que dependem dela.</p>
+    <p><strong>Se a submissão falhar:</strong> confira vigência, instância, OEIs ou mapeamentos exigidos. PDF com conteúdo ativo é recusado. Aprovar o documento não o publica automaticamente no portal.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="planejamento">
+    <h2 id="planejamento" tabindex="-1">Planejamento PETI/PDTI e OKRs</h2>
+    <p><strong>Para quem:</strong> coordenação, equipe de planejamento e registradores das deliberações. É necessário um plano institucional vigente e aprovado, com OEIs.</p>
+    <ol>
+      <li>Em <strong>Governança → Planejamento de TIC</strong>, crie o ciclo com vigência, escopo, coordenação e formato consolidado ou PETI/PDTI separados.</li>
+      <li>Use <strong>Iniciar preparação</strong>, monte a equipe, selecione os documentos institucionais e complete o plano de trabalho. Use <strong>Submeter plano de trabalho</strong>; o registrador indicado usa <strong>Registrar deliberação</strong>.</li>
+      <li>No diagnóstico, abra a coleta de necessidades, faça a triagem, justifique a priorização e resolva as pendências. Submeta o inventário para a segunda deliberação.</li>
+      <li>Após a aprovação do inventário, crie a revisão do plano. Desdobre os OEIs em OETICs, metas e ações, indicando responsáveis, prazos, recursos e destinação das necessidades. Confira a visão OKR e seus resultados-chave.</li>
+      <li>Revise as pendências e submeta a minuta para a terceira deliberação. No formato separado, o PDTI depende do PETI aprovado.</li>
+      <li>Consulte <strong>Histórico e publicação</strong> para acompanhar os documentos gerados e encaminhar a publicação editorial.</li>
+    </ol>
+    <p><strong>Resultado:</strong> plano aprovado, com conteúdo congelado e geração dos documentos solicitada.</p>
+    <p><strong>Se uma porta não abrir:</strong> resolva a lista de pendências da fase anterior. O registrador precisa ser elegível e diferente de quem submeteu. Em devoluções, corrija a fase indicada. Na revisão anual, alterações na preparação ou no inventário podem exigir novas deliberações.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="pdca">
+    <h2 id="pdca" tabindex="-1">Acompanhamento e PDCA</h2>
+    <p><strong>Para quem:</strong> coordenação e responsáveis pelas ações. Prepare os compromissos durante a elaboração; o acompanhamento por período começa após a aprovação.</p>
+    <ol>
+      <li>Abra a revisão do ciclo e <strong>Compromissos, baseline e PDCA</strong>. Durante a elaboração, vincule baseline ou continuidade às ações, com escopo, resultado esperado e método de verificação.</li>
+      <li>Confira se a execução está autorizada. Quando necessário, use <strong>Solicitar início urgente</strong> e aguarde a deliberação com prazo de regularização.</li>
+      <li>Em <strong>Acompanhamento</strong>, abra o período e atualize ações, indicadores, orçamento e riscos. Execute as avaliações e os exercícios nos módulos correspondentes.</li>
+      <li>No PDCA, selecione o período e use <strong>Analisar resultados e decidir</strong>. Registre desvios, justificativas e providências em <strong>Definir correção ou melhoria</strong>.</li>
+      <li>Submeta o fechamento do período. Após a aprovação, use <strong>Verificar resultado</strong> nas melhorias concluídas e registre a evidência da verificação.</li>
+    </ol>
+    <p><strong>Resultado:</strong> evolução e decisões rastreáveis. O resultado oficial considera períodos aprovados; atualizações em aberto são provisórias.</p>
+    <p><strong>Se a execução estiver bloqueada:</strong> confira a cobertura do planejamento, a vigência e a autorização. Uma solicitação urgente ainda pendente não autoriza executar.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="trabalho">
+    <h2 id="trabalho" tabindex="-1">Projetos e tarefas</h2>
+    <p><strong>Para quem:</strong> gestores de projeto, equipes e executores. Defina a unidade, o responsável e os prazos; para execução planejada, identifique a ação de origem. A coordenação ou equipe do ciclo gerencia o vínculo à ação; criar projetos exige também a permissão correspondente.</p>
+    <ol>
+      <li>Abra <strong>Projetos e execução</strong> na ação do plano e use <strong>Criar projeto a partir da ação</strong>, ou vincule um projeto já cadastrado em <strong>Portfólio → Projetos</strong>. Confira o vínculo, inclua os integrantes e use <strong>Ativar</strong> antes da execução.</li>
+      <li>Crie as tarefas no projeto ou em <strong>Gestão → Tarefas</strong>. Informe um responsável ou a função requerida para disponibilizar o trabalho em pool.</li>
+      <li>Na tarefa, use <strong>Assumir</strong> quando elegível e depois <strong>Iniciar/retomar</strong>. Registre impedimentos em <strong>Bloquear</strong> ou <strong>Aguardar</strong>, com justificativa.</li>
+      <li>Acrescente comentários, checklist e anexos. Use <strong>Concluir</strong> ao terminar; tarefas sincronizadas exigem <strong>Abrir na origem</strong> para concluir o fluxo no módulo responsável.</li>
+      <li>Confira as tarefas restantes antes de encerrar o projeto. Quando necessário e permitido, devolva ao pool, reatribua ou reabra o trabalho com justificativa.</li>
+    </ol>
+    <p><strong>Resultado:</strong> trabalho distribuído e acompanhado na linha do tempo.</p>
+    <p><strong>Se não puder avançar:</strong> a ativação exige cobertura autorizada no planejamento; cadastrar um projeto avulso não autoriza sua execução. Para concluir, confira a situação, o checklist e as tarefas abertas do projeto. Tarefas gerenciadas pela origem têm conclusão, cancelamento e reabertura controlados pelo módulo de origem.</p>
+    <p><a href="{% url 'management:task-list' %}">Abrir Tarefas</a></p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="governanca">
+    <h2 id="governanca" tabindex="-1">Decisões e riscos</h2>
+    <p><strong>Para quem:</strong> gestores de governança e responsáveis pelo tratamento. Prepare contexto, unidade, responsável, fundamentação e prazos.</p>
+    <ol>
+      <li>Em <strong>Governança → Decisões e supervisão</strong>, registre a decisão, a instância, a fundamentação e o responsável. Vincule o objetivo de TIC quando pertinente e acompanhe a implementação com evidência.</li>
+      <li>Em <strong>Gestão → Riscos</strong>, cadastre o risco, sua categoria e o escopo afetado. Informe probabilidade e impacto inerentes e residuais.</li>
+      <li>Defina a resposta, o plano de tratamento e a próxima revisão. Para aceitar o risco, informe justificativa e validade da aceitação.</li>
+      <li>Confira a avaliação registrada e a política utilizada. Atualize o tratamento e acompanhe os itens em atenção nos painéis.</li>
+    </ol>
+    <p><strong>Resultado:</strong> decisões e avaliações de risco registradas com autoria e fundamento.</p>
+    <p><strong>Se o registro for recusado:</strong> confira os campos da resposta escolhida e a política de risco aplicável. Uma decisão implementada não continua editável pela mesma tela.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="indicadores">
+    <h2 id="indicadores" tabindex="-1">Indicadores, IMR e fiscalização</h2>
+    <p><strong>Para quem:</strong> responsáveis por indicadores, fiscais de contrato e revisores independentes. Prepare a definição do indicador, o período e a evidência da medição.</p>
+    <ol>
+      <li>Em <strong>Gestão → Indicadores e IMR</strong>, cadastre o indicador com unidade de medida, meta, periodicidade e vínculos aplicáveis.</li>
+      <li>Abra o indicador e use <strong>Nova medição</strong>. Registre período, valor e evidência; confira o resultado antes de enviar.</li>
+      <li>Use <strong>Enviar para revisão</strong>, escolha o revisor responsável e confirme. O revisor aprova ou devolve com motivo; corrija e reenvie quando solicitado.</li>
+      <li>No contrato, use <strong>Nova fiscalização</strong>. Consolide as medições aprovadas, as ocorrências, as glosas e a recomendação de aceite e encaminhe para revisão.</li>
+    </ol>
+    <p><strong>Resultado:</strong> medições e fiscalização aprovadas, preservadas para acompanhamento.</p>
+    <p><strong>Se faltar uma medição:</strong> confira o contrato, o período e a aprovação. Quem produz o registro não pode aprová-lo; o revisor designado precisa concluir a etapa.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="mudancas">
+    <h2 id="mudancas" tabindex="-1">Mudanças e impacto</h2>
+    <p><strong>Para quem:</strong> solicitantes, avaliadores e responsáveis pela decisão. Prepare a referência no GLPI, a janela e os elementos afetados.</p>
+    <ol>
+      <li>Em <strong>Gestão → Mudanças</strong>, registre a solicitação com justificativa, janela e referência do GLPI.</li>
+      <li>Registre a avaliação e confira o impacto capturado da topologia e os conflitos de janela apresentados.</li>
+      <li>Encaminhe ao revisor elegível. O responsável pela decisão registra a justificativa e aprova, rejeita ou usa <strong>Devolver para correção</strong>.</li>
+      <li>Se devolvida, corrija a solicitação e refaça as etapas exigidas antes de nova decisão.</li>
+    </ol>
+    <p><strong>Resultado:</strong> decisão de mudança fundamentada no impacto e na avaliação registrados.</p>
+    <p><strong>Se não puder decidir:</strong> confira a etapa e a segregação entre solicitação, avaliação e decisão. A decisão no GovTIC não substitui o acompanhamento operacional do chamado no GLPI.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="continuidade">
+    <h2 id="continuidade" tabindex="-1">Continuidade e exercícios</h2>
+    <p><strong>Para quem:</strong> responsáveis pela continuidade, executores de exercícios e revisores. Identifique os serviços críticos, os objetivos de recuperação e o compromisso no planejamento.</p>
+    <ol>
+      <li>Em <strong>Gestão → Continuidade</strong>, crie o plano com escopo, cenários, responsáveis, procedimentos e objetivos RTO/RPO.</li>
+      <li>Complete a revisão e use <strong>Enviar para revisão</strong>, indicando outro usuário elegível. Corrija eventuais devoluções até a aprovação.</li>
+      <li>Programe um exercício conforme a cobertura autorizada. Registre os resultados de recuperação, os achados e as ações corretivas ao usar <strong>Concluir</strong>.</li>
+      <li>Acompanhe os resultados no plano e no PDCA. Para alterar um plano aprovado, abra uma nova revisão; cancelamentos de exercícios e retirada do plano exigem justificativa.</li>
+    </ol>
+    <p><strong>Resultado:</strong> plano aprovado e recuperação exercitada, com melhorias identificadas.</p>
+    <p><strong>Se o exercício estiver bloqueado:</strong> confira aprovação, vigência e cobertura do planejamento. Preencha os resultados exigidos antes de concluir.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="conformidade">
+    <h2 id="conformidade" tabindex="-1">Programas e baselines de conformidade</h2>
+    <p><strong>Para quem:</strong> gestores de conformidade. É necessário ter catálogo SCF disponível e fontes normativas aprovadas quando utilizadas.</p>
+    <ol>
+      <li>Em <strong>Gestão → Conformidade</strong>, abra <strong>Programas e baselines</strong> e configure o programa, o escopo e a versão do catálogo.</li>
+      <li>Na baseline em rascunho, adicione requisitos normativos e controles diretos aplicáveis. Confira a herança do programa institucional, quando houver.</li>
+      <li>Em <strong>Configurar e RASCI</strong>, defina responsáveis, execução, maturidade esperada e cadência. Confira a composição e as justificativas.</li>
+      <li>Resolva as pendências do quadro de prontidão e ative a baseline conforme a cobertura do planejamento. Para alterar a composição ativa, crie nova revisão.</li>
+      <li>Quando um controle herdado exigir tratamento excepcional, registre a exceção e encaminhe a decisão pelo fluxo próprio.</li>
+    </ol>
+    <p><strong>Resultado:</strong> conjunto versionado de controles e responsabilidades pronto para avaliação.</p>
+    <p><strong>Se não estiver pronto para ativar:</strong> siga as pendências de fontes, responsáveis e configuração. A fonte normativa precisa estar aprovada, no escopo correto e mapeada para a versão SCF utilizada.</p>
+    {% if show_compliance_navigation %}<p><a href="{% url 'compliance:compliance-dashboard' %}">Abrir Conformidade</a></p>{% endif %}
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="avaliacoes">
+    <h2 id="avaliacoes" tabindex="-1">Campanhas, avaliações e evidências</h2>
+    <p><strong>Para quem:</strong> gestores da campanha, executores de controles (primeira linha) e revisores de conformidade (segunda linha). A campanha depende de baseline e execução autorizadas.</p>
+    <ol>
+      <li>Em <strong>Conformidade → Campanhas</strong>, crie a campanha sobre a baseline aplicável e confira os controles e responsáveis.</li>
+      <li>O executor abre a avaliação e usa <strong>Executar avaliação</strong>. Registra os testes, o resultado, a maturidade e a justificativa, acrescentando as evidências pertinentes.</li>
+      <li>Use <strong>Salvar rascunho</strong> para continuar depois e <strong>Submeter avaliação</strong> quando a análise estiver completa.</li>
+      <li>A segunda linha confere testes e evidências e usa <strong>Aprovar</strong> ou <strong>Devolver</strong>. Em devoluções, o executor corrige e submete novamente.</li>
+      <li>Acompanhe os achados gerados para resultados parciais ou não conformes. Resolva as pendências de avaliação antes de encerrar a campanha.</li>
+    </ol>
+    <p><strong>Resultado:</strong> controles avaliados com evidências privadas e revisão independente.</p>
+    <p><strong>Se não conseguir submeter ou baixar:</strong> confira testes obrigatórios, responsabilidade e acesso ao registro. Anexos privados não ficam disponíveis no portal; um arquivo recusado deve atender às orientações de formato e conteúdo do formulário.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="auditorias">
+    <h2 id="auditorias" tabindex="-1">Achados e auditorias externas</h2>
+    <p><strong>Para quem:</strong> responsáveis pelo atendimento, gestores de conformidade e auditores com acesso de consulta. Tenha o expediente, os prazos e os responsáveis.</p>
+    <ol>
+      <li>Em <strong>Conformidade</strong>, registre a auditoria externa e suas diligências ou relatórios. O recebimento de uma auditoria externa independe de planejamento prévio.</li>
+      <li>Abra o achado ou a diligência, confira prazo e responsável e registre documentos, ações e a triagem de risco pertinente.</li>
+      <li>Prepare a resposta e submeta à revisão da segunda linha. Se devolvida, ajuste o conteúdo; após aprovação, o responsável registra o envio externo e seu comprovante.</li>
+      <li>Se necessário, use <strong>Solicitar prorrogação</strong>, com justificativa e nova data, e acompanhe a decisão. A solicitação pendente não altera o prazo vigente.</li>
+      <li>Registre a remediação e, separadamente, a confirmação de encerramento externo. Gere os relatórios disponíveis para acompanhar pendências e resultados.</li>
+    </ol>
+    <p><strong>Resultado:</strong> atendimento rastreável desde o recebimento até a resposta e o encerramento.</p>
+    <p><strong>Se não houver ação disponível:</strong> confira responsabilidade, etapa e função. O auditor independente consulta os registros; seu acesso não permite assumir as operações da gestão de conformidade.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="publicacao">
+    <h2 id="publicacao" tabindex="-1">Publicação e portal público</h2>
+    <p><strong>Para quem:</strong> editores e publicadores. Prepare o conteúdo e conclua a aprovação de negócio quando o tipo de documento exigir.</p>
+    <ol>
+      <li>Em <strong>Operação → Publicações</strong>, selecione a origem e prepare a revisão editorial. Páginas institucionais são mantidas na opção correspondente.</li>
+      <li>Confira a prévia do conteúdo divulgável e submeta para análise de outro usuário com função de publicação.</li>
+      <li>O publicador aprova ou devolve com motivo. Se devolvida, o editor corrige e reenvia.</li>
+      <li>Após aprovação, confira o item no portal público sem sessão autenticada, incluindo os arquivos disponíveis.</li>
+      <li>Para atualizar o portal, prepare nova revisão editorial. Para deixar de divulgar o item, use o fluxo de retirada autorizado.</li>
+    </ol>
+    <p><strong>Resultado:</strong> versão pública aprovada, preservada como uma cópia do conteúdo naquele momento.</p>
+    <p><strong>Se a alteração não aparecer:</strong> editar a origem não atualiza a publicação existente. Confira a revisão publicada e eventual retirada; conteúdo restrito do planejamento não integra a versão pública.</p>
+    <p><a href="{% url 'public:home' %}">Abrir portal público</a></p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="arquivos">
+    <h2 id="arquivos" tabindex="-1">Importações e exportações</h2>
+    <p><strong>Para quem:</strong> responsáveis autorizados pelas importações e usuários com acesso aos dados exportados. Prepare o arquivo no formato solicitado.</p>
+    <ol>
+      <li>Em <strong>Operação → Importações</strong>, escolha o tipo de importação. Para contratos, envie o CSV em <strong>Enviar para validação</strong>; para SCF, use a importação própria do catálogo.</li>
+      <li>Aguarde a validação e confira a prévia, os totais e os erros. Corrija o arquivo se necessário.</li>
+      <li>Use <strong>Confirmar importação</strong> apenas após revisar a prévia. Aguarde a situação de conclusão e confira os registros resultantes.</li>
+      <li>Para exportar, abra a lista desejada e use <strong>Exportar</strong>, escolhendo o formato e a abrangência disponíveis. Acompanhe em <strong>Operação → Exportações</strong>.</li>
+      <li>Quando o processamento terminar, use <strong>Baixar arquivo</strong> e confira os dados e o período solicitado.</li>
+    </ol>
+    <p><strong>Resultado:</strong> dados importados após confirmação ou arquivo de saída pronto para baixar.</p>
+    <p><strong>Se ficar pendente ou falhar:</strong> consulte o estado e os erros do processamento antes de enviar de novo. Solicitar a operação não significa que ela já terminou. Importações de contratos e de catálogo têm formatos e permissões diferentes.</p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="glpi">
+    <h2 id="glpi" tabindex="-1">Integração GLPI e conflitos</h2>
+    <p><strong>Para quem:</strong> responsáveis autorizados pelas integrações. A conexão precisa estar configurada com endereço, versão, credenciais e direção de sincronização válidos.</p>
+    <ol>
+      <li>Em <strong>Configurações → Integrações</strong>, confira a conexão GLPI e a direção configurada.</li>
+      <li>Solicite a sincronização e acompanhe seu processamento. Confira os mapeamentos e os registros de inventário, fornecedores e contratos resultantes.</li>
+      <li>Quando houver conflito, abra a comparação campo a campo e identifique a versão que deve prevalecer.</li>
+      <li>Marque a confirmação da comparação e escolha <strong>Usar versão do GLPI</strong> ou, em conexão bidirecional autorizada, <strong>Usar versão da plataforma</strong>.</li>
+      <li>Confira o resultado e acompanhe as próximas sincronizações. Continue o atendimento dos chamados no GLPI.</li>
+    </ol>
+    <p><strong>Resultado:</strong> registros vinculados e divergências resolvidas por decisão explícita.</p>
+    <p><strong>Se falhar:</strong> confira a mensagem da conexão com o administrador. Conexões somente leitura não enviam dados ao GLPI; conflitos precisam de comparação e confirmação antes de serem conciliados.</p>
+    {% if 'settings.integrations.view' in global_capabilities or 'settings.integrations.manage' in global_capabilities %}<p><a href="{% url 'management:integration-list' %}">Abrir Integrações</a></p>{% endif %}
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="operacao">
+    <h2 id="operacao" tabindex="-1">Notificações, processamento e auditoria</h2>
+    <p><strong>Para quem:</strong> todos os usuários para suas notificações; operadores e auditores autorizados para fila e trilha de auditoria.</p>
+    <ol>
+      <li>Abra o sino <strong>Notificações</strong> no cabeçalho, consulte os avisos e abra os registros relacionados às suas pendências.</li>
+      <li>Em <strong>Operação → Fila de processamento</strong>, usuários autorizados consultam a situação, as tentativas e o erro de importações, exportações e demais trabalhos.</li>
+      <li>Corrija a causa informada antes de solicitar um reenvio permitido. Se o trabalho não iniciar, peça ao operador que verifique o processamento em segundo plano.</li>
+      <li>Em <strong>Operação → Trilha de auditoria</strong>, filtre os eventos para conferir autoria, ação e sequência das operações.</li>
+    </ol>
+    <p><strong>Resultado:</strong> pendências acompanhadas e operações verificáveis.</p>
+    <p><strong>Se a opção não aparecer:</strong> sua função pode não incluir acesso operacional ou de auditoria. Ao pedir suporte, informe módulo, ação, horário e mensagem de erro, sem enviar senhas ou códigos do autenticador.</p>
+    <p><a href="{% url 'management:notification-list' %}">Abrir Notificações</a></p>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+
+  <section class="panel" aria-labelledby="glossario">
+    <h2 id="glossario" tabindex="-1">Glossário</h2>
+    <dl>
+      <dt>PEI, OEI e OETIC</dt><dd>Plano Estratégico Institucional, Objetivo Estratégico Institucional e Objetivo Estratégico de Tecnologia da Informação e Comunicação. Ligam as prioridades da organização ao planejamento de TIC.</dd>
+      <dt>PETI e PDTI</dt><dd>Plano Estratégico de TIC e Plano Diretor de TIC. Organizam objetivos, metas, ações e recursos do ciclo.</dd>
+      <dt>OKR</dt><dd>Objetivos e resultados-chave: forma de acompanhar objetivos por resultados mensuráveis.</dd>
+      <dt>PDCA</dt><dd>Planejar, executar, verificar e agir. Ciclo de acompanhamento e melhoria dos compromissos.</dd>
+      <dt>SCF e baseline</dt><dd>SCF é o catálogo Secure Controls Framework. A baseline é a composição versionada de requisitos e controles aplicáveis a um programa.</dd>
+      <dt>RASCI</dt><dd>Matriz de responsabilidades: responsável pela execução (R), responsável final (A), apoio (S), consultado (C) e informado (I).</dd>
+      <dt>IMR</dt><dd>Instrumento de Medição de Resultado, utilizado na avaliação e fiscalização contratual.</dd>
+      <dt>RTO e RPO</dt><dd>RTO é o tempo objetivo para recuperar um serviço; RPO é a perda de dados tolerável expressa em tempo.</dd>
+      <dt>LDAP, MFA e TOTP</dt><dd>LDAP integra o diretório institucional. MFA é autenticação com mais de um fator; TOTP é o código temporário gerado pelo aplicativo autenticador.</dd>
+      <dt>GLPI e CI</dt><dd>GLPI é o sistema integrado de gestão de serviços e ativos. CI é um item de configuração, como um componente do inventário.</dd>
+      <dt>Pool de tarefas</dt><dd>Conjunto de tarefas disponíveis para pessoas que atendam à função e ao escopo exigidos.</dd>
+      <dt>Snapshot</dt><dd>Cópia preservada de um conteúdo em determinado momento, usada para manter versões aprovadas ou publicadas.</dd>
+      <dt>Primeira, segunda e terceira linhas</dt><dd>Execução dos controles, supervisão de conformidade e avaliação independente pela auditoria, respectivamente.</dd>
+    </dl>
+    <a href="#indice">Voltar ao índice</a>
+  </section>
+</div>
+{% endblock %}

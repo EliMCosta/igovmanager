@@ -32,6 +32,46 @@ def test_job_idempotency_claim_retry_and_recovery(settings):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("outcome", ["success", "failure"])
+def test_expired_worker_cannot_overwrite_new_attempt(settings, outcome):
+    BackgroundJob.enqueue("example")
+    expired = BackgroundJob.claim("worker-a")
+    old_lock = timezone.now() - timedelta(seconds=settings.JOB_LOCK_TIMEOUT_SECONDS + 1)
+    BackgroundJob.objects.filter(pk=expired.pk).update(locked_at=old_lock)
+    expired.locked_at = old_lock
+    assert BackgroundJob.recover_stale() == 1
+    replacement = BackgroundJob.claim("worker-b")
+    assert replacement.pk == expired.pk
+    if outcome == "success":
+        expired.succeed({"obsolete": True})
+    else:
+        expired.fail(RuntimeError("Falha de uma tentativa expirada"))
+    replacement.refresh_from_db()
+    assert replacement.status == JobStatus.RUNNING
+    assert replacement.locked_by == "worker-b"
+    assert replacement.result == {}
+    replacement.succeed({"processed": 1})
+    replacement.refresh_from_db()
+    assert replacement.status == JobStatus.SUCCEEDED
+    assert replacement.result == {"processed": 1}
+    assert replacement.last_error == ""
+
+
+@pytest.mark.django_db
+def test_stale_recovery_exhausts_retry_budget(settings):
+    job = BackgroundJob.objects.create(job_type="example", max_attempts=1)
+    job = BackgroundJob.claim("worker-a")
+    BackgroundJob.objects.filter(pk=job.pk).update(
+        locked_at=timezone.now() - timedelta(seconds=settings.JOB_LOCK_TIMEOUT_SECONDS + 1)
+    )
+    assert BackgroundJob.recover_stale() == 1
+    job.refresh_from_db()
+    assert job.status == JobStatus.DEAD
+    assert job.finished_at is not None
+    assert BackgroundJob.claim("worker-b") is None
+
+
+@pytest.mark.django_db
 def test_audit_chain_is_append_only_at_model_boundary():
     unit = OrganizationUnit.objects.create(code="AUD", name="Auditoria")
     first = AuditEvent.objects.order_by("id").first()

@@ -782,3 +782,167 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
         assert monitoring_payload(period)["management_evidence"] == (
             frozen_snapshot["restricted"]["management_evidence"]
         )
+
+
+def _executive_metrics(response):
+    return {item["label"]: item for item in response.context["planning_overview"]}
+
+
+def _dashboard_authorization(action, manager, *, decision="PENDING", days=5):
+    authorization = m.PlanningExecutionAuthorization.objects.create(
+        action=action,
+        justification="Acompanhar execução",
+        scope="Escopo do plano",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+        requested_by=manager,
+    )
+    m.PlanningExecutionAuthorization.objects.filter(pk=authorization.pk).update(
+        decision=decision, regularize_by=timezone.localdate() + timedelta(days=days)
+    )
+    return authorization
+
+
+def test_executive_planning_totals_match_cycle_lists(planning_case, client):
+    manager, _, cycle, foundation, _, revision, _ = planning_case
+    client.force_login(manager)
+    m.PlanningFoundationRevision.objects.filter(pk=foundation.pk).update(state="INVENTORY_RETURNED")
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="REVIEW")
+    response = client.get(reverse("management:dashboard"))
+    metrics = _executive_metrics(response)
+    assert metrics["Ciclos acessíveis"]["value"] == 1
+    assert metrics["Ciclos em atenção"]["value"] == 1
+    assert metrics["Planos aprovados"]["value"] == 0
+    for label in ["Ciclos acessíveis", "Ciclos em atenção", "Planos aprovados"]:
+        listing = client.get(metrics[label]["url"])
+        assert listing.context["page"].paginator.count == metrics[label]["value"]
+    m.PlanningFoundationRevision.objects.filter(pk=foundation.pk).update(state="APPROVED")
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(
+        state="APPROVED", next_review=timezone.localdate()
+    )
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    metrics = _executive_metrics(client.get(reverse("management:dashboard")))
+    assert metrics["Planos aprovados"]["value"] == metrics["Ciclos em atenção"]["value"] == 1
+    assert client.get(metrics["Planos aprovados"]["url"]).context["page"].paginator.count == 1
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(
+        next_review=timezone.localdate() + timedelta(days=31)
+    )
+    assert _executive_metrics(client.get(reverse("management:dashboard")))["Ciclos em atenção"]["value"] == 0
+
+
+def test_executive_pdca_groups_pending_work_and_earliest_deadline(planning_case, client):
+    manager, _, _, _, _, revision, action = planning_case
+    today = timezone.localdate()
+    _dashboard_authorization(action, manager)
+    _dashboard_authorization(action, manager, decision="APPROVED", days=-2)
+    _dashboard_authorization(action, manager, decision="REJECTED", days=-10)
+    # Seed the monitoring history directly; this test exercises aggregation, not approval gates.
+    period = m.PlanningMonitoringPeriod(
+        plan_revision=revision,
+        period_start=today,
+        period_end=today + timedelta(days=30),
+        due_date=today + timedelta(days=35),
+    )
+    m.PlanningMonitoringPeriod.objects.bulk_create([period])
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Acompanhamento",
+        updated_by=manager,
+    )
+    for completed in [False, True]:
+        improvement = m.PlanningImprovement.objects.create(
+            review=review,
+            description="Melhoria",
+            owner=manager,
+            due_date=today - timedelta(days=3),
+        )
+        if completed:
+            m.PlanningImprovement.objects.filter(pk=improvement.pk).update(completed_at=timezone.now())
+    client.force_login(manager)
+    response = client.get(reverse("management:dashboard"))
+    metrics = _executive_metrics(response)
+    for label in ["Autorizações pendentes", "Regularizações vencidas", "Melhorias abertas"]:
+        assert metrics[label]["value"] == 1
+    priorities = [item for item in response.context["priorities"] if item["domain"] == "PDCA"]
+    assert len(priorities) == 1
+    assert len(response.context["priorities"]) <= 12
+    assert priorities[0]["due_date"] == today - timedelta(days=3)
+    assert priorities[0]["urgency"] == 0
+    assert priorities[0]["url"] == reverse("management:planning-pdca", args=[revision.pk])
+    assert client.get(priorities[0]["url"]).status_code == 200
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    metrics = _executive_metrics(client.get(reverse("management:dashboard")))
+    assert metrics["Regularizações vencidas"]["value"] == 0
+    assert metrics["Melhorias abertas"]["value"] == 1
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    response = client.get(reverse("management:dashboard"))
+    assert all(
+        _executive_metrics(response)[label]["value"] == 0
+        for label in [
+            "Autorizações pendentes",
+            "Regularizações vencidas",
+            "Melhorias abertas",
+        ]
+    )
+    assert not any(item["domain"] == "PDCA" for item in response.context["priorities"])
+
+
+@pytest.mark.parametrize("hidden_by", ["action", "annex", "commitment"])
+def test_executive_pdca_does_not_disclose_restricted_work(
+    planning_case, catalog_factory, user_factory, unit, client, hidden_by
+):
+    from core.models import Role
+
+    manager, _, revision, action, _, _, commitment = commitment_case(planning_case, catalog_factory)
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    _dashboard_authorization(action, manager)
+    if hidden_by == "action":
+        m.PlanningAction.objects.filter(pk=action.pk).update(visibility="RESTRICTED")
+    elif hidden_by == "commitment":
+        m.PlanningManagementCommitment.objects.filter(pk=commitment.pk).update(visibility="RESTRICTED")
+    else:
+        annex = m.PlanningAnnex.objects.create(
+            plan_revision=revision,
+            title="Anexo restrito",
+            purpose="Detalhamento reservado",
+            visibility="RESTRICTED",
+        )
+        m.PlanningAction.objects.filter(pk=action.pk).update(annex=annex)
+    client.force_login(viewer)
+    response = client.get(reverse("management:dashboard"))
+    assert _executive_metrics(response)["Autorizações pendentes"]["value"] == 0
+    assert not any(item["domain"] == "PDCA" for item in response.context["priorities"])
+    client.force_login(manager)
+    assert (
+        _executive_metrics(client.get(reverse("management:dashboard")))["Autorizações pendentes"]["value"]
+        == 1
+    )
+
+
+def test_executive_planning_and_pdca_respect_selected_subtree_and_authorization(
+    planning_case, unit, other_unit, client, user_factory
+):
+    from core.models import OrganizationUnit, Role
+    from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY
+
+    manager, _, cycle, _, _, _, action = planning_case
+    parent = OrganizationUnit.objects.create(code="PARENT", name="Unidade superior")
+    unit.parent = parent
+    unit.save()
+    m.PlanningCycle.objects.filter(pk=cycle.pk).update(scope="SELECTED_UNITS")
+    # Re-scope the fixture without replaying the initialization workflow.
+    cycle.covered_units.through.objects.create(planningcycle_id=cycle.pk, organizationunit_id=unit.pk)
+    _dashboard_authorization(action, manager)
+    client.force_login(manager)
+    for selected, expected in [(parent, 1), (unit, 1), (other_unit, 0)]:
+        session = client.session
+        session[MANAGEMENT_UNIT_SCOPE_SESSION_KEY] = str(selected.pk)
+        session.save()
+        metrics = _executive_metrics(client.get(reverse("management:dashboard")))
+        assert metrics["Ciclos acessíveis"]["value"] == expected
+        assert metrics["Autorizações pendentes"]["value"] == expected
+        assert client.get(metrics["Ciclos acessíveis"]["url"]).context["page"].paginator.count == expected
+    outsider = user_factory(role=Role.VIEWER, unit=other_unit)
+    client.force_login(outsider)
+    metrics = _executive_metrics(client.get(reverse("management:dashboard")))
+    assert metrics["Ciclos acessíveis"]["value"] == metrics["Autorizações pendentes"]["value"] == 0

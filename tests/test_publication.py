@@ -504,18 +504,7 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
     approve_measurement(first_measurement, measurement_reviewer)
 
     publication = prepare_draft(indicator, editor)
-    client.force_login(editor)
-    dashboard = client.get(reverse("management:dashboard"))
-    publication_section = next(
-        section
-        for section in dashboard.context["domain_overview"]
-        if section["title"] == "Topologia e publicação"
-    )
-    draft_count = next(
-        item["value"] for item in publication_section["items"] if item["label"] == "Rascunhos editoriais"
-    )
-    assert draft_count == 1
-    client.logout()
+    assert client.get(reverse("public:indicator-detail", args=[publication.slug])).status_code == 404
     submit_for_review(publication, editor, publisher)
     first_snapshot = approve(publication, publisher)
     assert first_snapshot.payload["last_measurement"]["value"] == "91.2500"

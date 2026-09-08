@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -14,6 +15,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 class TimeStampedUUIDModel(models.Model):
@@ -766,15 +768,28 @@ class BackgroundJob(models.Model):
         return cls.objects.create(**defaults), True
 
     @classmethod
+    @transaction.atomic
     def recover_stale(cls) -> int:
-        cutoff = timezone.now() - timedelta(seconds=settings.JOB_LOCK_TIMEOUT_SECONDS)
-        return cls.objects.filter(status=JobStatus.RUNNING, locked_at__lt=cutoff).update(
-            status=JobStatus.RETRY,
-            locked_at=None,
-            locked_by="",
-            run_at=timezone.now(),
-            last_error="Trava expirada; trabalho recuperado automaticamente.",
-        )
+        now = timezone.now()
+        cutoff = now - timedelta(seconds=settings.JOB_LOCK_TIMEOUT_SECONDS)
+        recovered = 0
+        for job in cls.objects.select_for_update().filter(status=JobStatus.RUNNING, locked_at__lt=cutoff):
+            exhausted = job.attempts >= job.max_attempts
+            job.status = JobStatus.DEAD if exhausted else JobStatus.RETRY
+            job.finished_at = now if exhausted else None
+            job.locked_at = None
+            job.locked_by = ""
+            job.run_at = now
+            job.last_error = (
+                "Trava expirada; limite de tentativas atingido."
+                if exhausted
+                else "Trava expirada; trabalho recuperado automaticamente."
+            )
+            job.save(update_fields=[
+                "status", "finished_at", "locked_at", "locked_by", "run_at", "last_error", "updated_at",
+            ])
+            recovered += 1
+        return recovered
 
     @classmethod
     def claim(cls, worker_id: str) -> BackgroundJob | None:
@@ -796,15 +811,34 @@ class BackgroundJob(models.Model):
             job.save(update_fields=["status", "locked_at", "locked_by", "attempts", "updated_at"])
             return job
 
+    def _owns_locked_attempt(self) -> bool:
+        current = type(self).objects.select_for_update().get(pk=self.pk)
+        owns_attempt = (
+            current.status == JobStatus.RUNNING
+            and current.attempts == self.attempts
+            and current.locked_by == self.locked_by
+            and current.locked_at == self.locked_at
+        )
+        if not owns_attempt:
+            logger.warning("Resultado descartado para tentativa expirada do trabalho %s.", self.pk)
+        return owns_attempt
+
+    @transaction.atomic
     def succeed(self, result: dict[str, Any] | None = None) -> None:
+        if not self._owns_locked_attempt():
+            return
         self.status = JobStatus.SUCCEEDED
         self.result = result or {}
+        self.last_error = ""
         self.finished_at = timezone.now()
         self.locked_at = None
         self.locked_by = ""
-        self.save(update_fields=["status", "result", "finished_at", "locked_at", "locked_by", "updated_at"])
+        self.save(update_fields=["status", "result", "last_error", "finished_at", "locked_at", "locked_by", "updated_at"])
 
+    @transaction.atomic
     def fail(self, error: Exception) -> None:
+        if not self._owns_locked_attempt():
+            return
         self.last_error = str(error)[:8000]
         self.locked_at = None
         self.locked_by = ""

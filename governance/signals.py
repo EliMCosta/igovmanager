@@ -129,10 +129,18 @@ def protect_assessed_change_scope(sender, instance: ChangeAssessment, action: st
 
 @receiver(m2m_changed, sender=ContractPerformanceReview.measurements.through)
 def protect_approved_review_measurements(
-    sender, instance: ContractPerformanceReview, action: str, **kwargs
+    sender, instance, action: str, reverse: bool, pk_set, **kwargs
 ) -> None:
-    if action.startswith("pre_") and instance.state == MeasurementState.APPROVED:
-        raise ValidationError("As medições de uma fiscalização aprovada são imutáveis.")
+    if action not in {"pre_add", "pre_remove", "pre_clear"}:
+        return
+    reviews = ContractPerformanceReview.objects.all()
+    if reverse:
+        reviews = reviews.filter(measurements=instance) if pk_set is None else reviews.filter(pk__in=pk_set)
+    else:
+        reviews = reviews.filter(pk=instance.pk)
+    states = reviews.select_for_update().values_list("state", flat=True)
+    if any(state in {MeasurementState.REVIEW, MeasurementState.APPROVED} for state in states):
+        raise ValidationError("As medições de uma fiscalização submetida ou aprovada são imutáveis.")
 
 
 @receiver(m2m_changed, sender=GuidingDocumentRevision.controls.through)

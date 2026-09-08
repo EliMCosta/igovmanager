@@ -728,12 +728,28 @@ def push_unmapped(
     return created
 
 
+@transaction.atomic
 def reconcile_mapping(mapping: ExternalMapping, choice: str, client: BaseGLPIClient) -> ExternalMapping:
+    mapping = ExternalMapping.objects.select_for_update(of=("self",)).select_related("connection").get(
+        pk=mapping.pk
+    )
+    if not mapping.connection.enabled:
+        raise ValidationError("A conexão está desabilitada.")
     if mapping.state != SyncState.CONFLICT or choice not in {"local", "external"}:
         raise ValidationError("O mapeamento não possui um conflito conciliável.")
     selected = mapping.conflict.get(choice)
     if not isinstance(selected, dict):
         raise ValidationError("O conteúdo escolhido não está disponível para conciliação.")
+    external = mapping.conflict.get("external")
+    previous_local = mapping.conflict.get("local")
+    if not isinstance(external, dict) or not isinstance(previous_local, dict):
+        raise ValidationError("O conflito não possui as duas versões necessárias para conciliação.")
+    current_local = _project_local(local_payload(mapping), previous_local)
+    if current_local != previous_local:
+        return _mark_conflict(
+            mapping, current_local, external,
+            "O registro local mudou após a identificação do conflito. Revise as versões e escolha novamente.",
+        )
     if choice == "external":
         apply_external(mapping, selected)
         return _mark_synced(mapping, selected)

@@ -1,0 +1,584 @@
+from __future__ import annotations
+
+import re
+from datetime import timedelta
+from uuid import UUID
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import (
+    Q,
+    Sum,
+)
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import (
+    CapabilityCode,
+    OrganizationUnit,
+    Role,
+)
+from core.permissions import (
+    has_any_capability,
+    is_access_administrator,
+    scope_queryset,
+)
+from governance.forms import (
+    ContractAssignmentForm,
+    ContractForm,
+    ContractInstrumentForm,
+    ContractObligationForm,
+    ContractPerformanceReviewForm,
+    FinancialEntryForm,
+)
+from governance.management_views.common import (
+    _check_role_unit,
+    _check_unit,
+    _error_message,
+    _limit_form_units,
+    _page,
+    _posted_reason,
+    _posted_reassignment,
+    _posted_reviewer,
+    _workflow_actions,
+    capabilities_required,
+    roles_required,
+)
+from governance.models import (
+    Contract,
+    ContractPerformanceReview,
+    GovernanceSettings,
+    IndicatorMeasurement,
+    MeasurementState,
+    RenewalState,
+    Service,
+)
+from governance.services.dashboard import (
+    _critical_contracts_requiring_action,
+    _with_contract_renewal_state,
+)
+from governance.services.oversight import (
+    approve_contract_review,
+    reassign_contract_review,
+    return_contract_review,
+    submit_contract_review,
+    visible_contract_reviews,
+)
+from governance.services.planning import (
+    visible_indicator_measurements_for_units,
+)
+
+
+@login_required
+def contract_list(request: HttpRequest) -> HttpResponse:
+    today = timezone.localdate()
+    renewal_settings = GovernanceSettings.load()
+    queryset = _with_contract_renewal_state(
+        scope_queryset(
+            Contract.objects.select_related("supplier", "unit").prefetch_related("assignments"), request.user
+        ),
+        today=today,
+        settings=renewal_settings,
+    )
+    query = request.GET.get("q", "").strip()
+    state = request.GET.get("state", "").strip()
+    horizon = request.GET.get("horizon", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    if state not in {"", *RenewalState.values}:
+        state = ""
+    if horizon not in {"", "90", "180", "365"}:
+        horizon = ""
+    if focus not in {"", "active", "action-required", "critical-action"}:
+        focus = ""
+    if query:
+        queryset = queryset.filter(
+            Q(number__icontains=query) | Q(object__icontains=query) | Q(supplier__legal_name__icontains=query)
+        )
+    if focus in {"active", "action-required", "critical-action"}:
+        queryset = queryset.filter(active=True)
+    if focus == "action-required":
+        queryset = queryset.filter(
+            _dashboard_renewal_state__in=[
+                RenewalState.START,
+                RenewalState.URGENT,
+                RenewalState.EXPIRED,
+                RenewalState.NO_DATE,
+            ]
+        )
+    elif focus == "critical-action":
+        queryset = _critical_contracts_requiring_action(
+            queryset,
+            services=scope_queryset(Service.objects.all(), request.user),
+        )
+    if state:
+        queryset = queryset.filter(_dashboard_renewal_state=state)
+    if horizon:
+        queryset = queryset.filter(
+            current_end_date__gte=today,
+            current_end_date__lte=today + timedelta(days=int(horizon)),
+        )
+    summary_value = queryset.aggregate(value=Sum("current_value"))["value"]
+    page = _page(request, queryset)
+    focus_labels = {
+        "active": "contratos ativos",
+        "action-required": "contratos ativos que exigem ação de renovação",
+        "critical-action": "contratos críticos que exigem ação",
+    }
+    horizon_labels = {
+        "90": "vigência nos próximos 90 dias",
+        "180": "vigência nos próximos 180 dias",
+        "365": "vigência nos próximos 365 dias",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:contract-list"),
+        total=page.paginator.count,
+        filter_id="contract-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Número, objeto ou fornecedor",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("active", "Ativos"),
+                    ("action-required", "Ativos que exigem ação"),
+                    ("critical-action", "Críticos que exigem ação"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "state",
+                "Situação da renovação",
+                state,
+                RenewalState.choices,
+                empty_label="Todas as situações",
+            ),
+            choice_filter(
+                "horizon",
+                "Horizonte da vigência",
+                horizon,
+                [("90", "Próximos 90 dias"), ("180", "Próximos 180 dias"), ("365", "Próximos 365 dias")],
+                empty_label="Todas as vigências",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            focus_labels.get(focus),
+            dict(RenewalState.choices).get(state),
+            horizon_labels.get(horizon),
+        ],
+    )
+    return render(
+        request,
+        "management/contract_list.html",
+        {
+            "page": page,
+            "query": query,
+            "state": state,
+            "horizon": horizon,
+            "focus": focus,
+            "filter_summary": summary_value,
+            "filter_summary_label": "Valor vigente do conjunto",
+            "filter_summary_format": "currency",
+            "has_filter_summary": bool(query or focus or state or horizon),
+            **filters,
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.CONTRACTS_MANAGE)
+def contract_create(request: HttpRequest) -> HttpResponse:
+    form = ContractForm(request.POST or None)
+    _limit_form_units(form, request.user, CapabilityCode.CONTRACTS_MANAGE)
+    if request.method == "POST" and form.is_valid():
+        contract = form.save()
+        messages.success(request, "Contrato criado.")
+        return redirect("management:contract-detail", pk=contract.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Novo contrato",
+            "cancel_url": reverse("management:contract-list"),
+        },
+    )
+
+
+@login_required
+def contract_detail(request: HttpRequest, pk) -> HttpResponse:
+    contract = get_object_or_404(
+        scope_queryset(
+            Contract.objects.select_related("supplier", "unit").prefetch_related(
+                "assignments",
+                "instruments",
+                "financial_entries",
+                "obligations",
+                "indicators",
+            ),
+            request.user,
+        ),
+        pk=pk,
+    )
+    performance_reviews = list(
+        visible_contract_reviews(
+            ContractPerformanceReview.objects.filter(contract=contract)
+            .select_related(
+                "prepared_by",
+                "reviewer",
+                "submitted_by",
+                "returned_by",
+                "approved_by",
+            )
+            .prefetch_related("measurements"),
+            request.user,
+            {str(contract.unit_id)},
+        )
+    )
+    _attach_contract_review_workflows(request.user, performance_reviews)
+    return render(
+        request,
+        "management/contract_detail.html",
+        {
+            "contract": contract,
+            "performance_reviews": performance_reviews,
+            "quality_issues": contract.quality_issues(),
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.CONTRACTS_MANAGE)
+def contract_edit(request: HttpRequest, pk) -> HttpResponse:
+    contract = get_object_or_404(Contract, pk=pk)
+    _check_unit(request.user, contract.unit_id, CapabilityCode.CONTRACTS_MANAGE)
+    form = ContractForm(request.POST or None, instance=contract)
+    _limit_form_units(form, request.user, CapabilityCode.CONTRACTS_MANAGE)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Contrato atualizado.")
+        return redirect("management:contract-detail", pk=contract.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"Editar {contract.display_number}",
+            "cancel_url": reverse("management:contract-detail", args=[contract.pk]),
+            "contract": contract,
+        },
+    )
+
+
+def _contract_child(request, pk, form_class, label: str, child_pk=None):
+    contract = get_object_or_404(Contract, pk=pk)
+    _check_unit(request.user, contract.unit_id, CapabilityCode.CONTRACTS_INSPECT)
+    model = form_class._meta.model
+    child = get_object_or_404(model, pk=child_pk, contract=contract) if child_pk else model(contract=contract)
+    form = form_class(request.POST or None, instance=child)
+    if request.method == "POST" and form.is_valid():
+        child = form.save(commit=False)
+        try:
+            with transaction.atomic():
+                Contract.objects.select_for_update().get(pk=contract.pk)
+                child.full_clean()
+                child.save()
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, "Registro salvo.")
+            return redirect("management:contract-detail", pk=contract.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"{'Editar' if child_pk else 'Adicionar'} {label.lower()}",
+            "cancel_url": reverse("management:contract-detail", args=[contract.pk]),
+            "contract": contract,
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
+def instrument_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
+    return _contract_child(request, pk, ContractInstrumentForm, "Instrumento", child_pk)
+
+
+@capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
+def assignment_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
+    return _contract_child(request, pk, ContractAssignmentForm, "Responsável", child_pk)
+
+
+@capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
+def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
+    return _contract_child(request, pk, FinancialEntryForm, "Lançamento", child_pk)
+
+
+@capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
+def obligation_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
+    return _contract_child(request, pk, ContractObligationForm, "Obrigação", child_pk)
+
+
+CONTRACT_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT,)
+
+
+CONTRACT_REVIEW_ROLES = (CapabilityCode.CONTRACTS_INSPECT_REVIEW,)
+
+
+def _attach_contract_review_workflows(user, reviews) -> None:
+    writable_units: dict[object, bool] = {}
+    for review in reviews:
+        unit_id = review.contract.unit_id
+        can_write = writable_units.setdefault(
+            unit_id,
+            has_any_capability(user, *CONTRACT_WRITE_ROLES, unit_id=str(unit_id)),
+        )
+        review.workflow = _workflow_actions(
+            user,
+            state=review.state,
+            reviewer=review.reviewer,
+            review_state=MeasurementState.REVIEW,
+            roles=CONTRACT_REVIEW_ROLES,
+            unit_id=unit_id,
+            can_edit=(
+                review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
+                and review.prepared_by_id == user.pk
+                and can_write
+            ),
+            can_submit=(
+                review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
+                and review.prepared_by_id == user.pk
+                and can_write
+            ),
+            exclude_user_ids={review.prepared_by_id},
+        )
+
+
+@login_required
+def contract_review_list(request: HttpRequest) -> HttpResponse:
+    visible_contracts = scope_queryset(
+        Contract.objects.select_related("supplier", "unit"),
+        request.user,
+    )
+    visible_unit_ids = {str(value) for value in visible_contracts.values_list("unit_id", flat=True)}
+    reviews = visible_contract_reviews(
+        ContractPerformanceReview.objects.filter(
+            contract__in=visible_contracts,
+        )
+        .select_related(
+            "contract__supplier",
+            "contract__unit",
+            "prepared_by",
+            "reviewer",
+            "submitted_by",
+            "returned_by",
+            "approved_by",
+        )
+        .prefetch_related("measurements"),
+        request.user,
+        visible_unit_ids,
+    )
+
+    selected_state = request.GET.get("state", "").strip()
+    selected_unit = request.GET.get("unit", "").strip()
+    selected_contract = request.GET.get("contract", "").strip()
+    selected_month = request.GET.get("month", "").strip()
+    mine_value = request.GET.get("mine")
+    mine = not is_access_administrator(request.user) if mine_value is None else mine_value == "1"
+
+    if mine:
+        reviews = reviews.filter(Q(prepared_by=request.user) | Q(reviewer=request.user))
+    if selected_state in MeasurementState.values:
+        reviews = reviews.filter(state=selected_state)
+    else:
+        selected_state = ""
+    if selected_unit in visible_unit_ids:
+        reviews = reviews.filter(contract__unit_id=selected_unit)
+    else:
+        selected_unit = ""
+    try:
+        selected_contract_uuid = UUID(selected_contract) if selected_contract else None
+    except ValueError:
+        selected_contract_uuid = None
+        selected_contract = ""
+    if selected_contract_uuid and visible_contracts.filter(pk=selected_contract_uuid).exists():
+        reviews = reviews.filter(contract_id=selected_contract_uuid)
+    else:
+        selected_contract = ""
+    month_match = re.fullmatch(r"(\d{4})-(\d{2})", selected_month)
+    if month_match and 1 <= int(month_match.group(2)) <= 12:
+        reviews = reviews.filter(
+            reference_month__year=int(month_match.group(1)),
+            reference_month__month=int(month_match.group(2)),
+        )
+    else:
+        selected_month = ""
+
+    page = _page(request, reviews)
+    _attach_contract_review_workflows(request.user, page.object_list)
+    eligible_contracts = scope_queryset(
+        visible_contracts,
+        request.user,
+        roles=CONTRACT_WRITE_ROLES,
+    ).order_by("number", "year")
+    units = OrganizationUnit.objects.filter(
+        pk__in=visible_contracts.values("unit_id"),
+        active=True,
+    ).order_by("code")
+    return render(
+        request,
+        "management/contract_review_list.html",
+        {
+            "page": page,
+            "contracts": visible_contracts.order_by("number", "year"),
+            "eligible_contracts": eligible_contracts,
+            "units": units,
+            "state_choices": MeasurementState.choices,
+            "selected_state": selected_state,
+            "selected_unit": selected_unit,
+            "selected_contract": selected_contract,
+            "selected_month": selected_month,
+            "mine": mine,
+        },
+    )
+
+
+@capabilities_required(*CONTRACT_WRITE_ROLES)
+def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpResponse:
+    contract = get_object_or_404(Contract, pk=pk)
+    _check_unit(request.user, contract.unit_id, *CONTRACT_WRITE_ROLES)
+    review = (
+        get_object_or_404(
+            visible_contract_reviews(
+                ContractPerformanceReview.objects.filter(contract=contract),
+                request.user,
+                {str(contract.unit_id)},
+            ),
+            pk=review_pk,
+        )
+        if review_pk
+        else None
+    )
+    if review:
+        if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+            raise PermissionDenied("Somente fiscalizações editáveis podem ser alteradas.")
+        if review.prepared_by_id != request.user.pk:
+            raise PermissionDenied("Somente quem preparou a fiscalização pode alterá-la.")
+    form = ContractPerformanceReviewForm(request.POST or None, instance=review)
+    form.fields["measurements"].queryset = visible_indicator_measurements_for_units(
+        IndicatorMeasurement.objects.filter(
+            indicator__contract=contract,
+            state=MeasurementState.APPROVED,
+        ),
+        request.user,
+        {str(contract.unit_id)},
+    ).select_related("indicator")
+    if request.method == "POST" and form.is_valid():
+        item = form.save(commit=False)
+        item.contract = contract
+        if review is None:
+            item.prepared_by = request.user
+        try:
+            with transaction.atomic():
+                Contract.objects.select_for_update().get(pk=contract.pk)
+                item.full_clean()
+                item.save()
+                form.save_m2m()
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, "Fiscalização contratual salva como rascunho.")
+            return redirect("management:contract-detail", pk=contract.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Fiscalização mensal",
+            "cancel_url": reverse("management:contract-detail", args=[contract.pk]),
+            "contract": contract,
+            "review": review,
+            "navigation_review_label": (f"Fiscalização {review.reference_month:%m/%Y}" if review else ""),
+        },
+    )
+
+
+def _contract_review_redirect(request: HttpRequest, review) -> HttpResponse:
+    if request.POST.get("return_to") == "list":
+        return redirect("management:contract-review-list")
+    return redirect("management:contract-detail", pk=review.contract_id)
+
+
+@capabilities_required(*CONTRACT_WRITE_ROLES)
+@require_POST
+def contract_review_submit(request: HttpRequest, pk) -> HttpResponse:
+    review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
+    _check_unit(request.user, review.contract.unit_id, *CONTRACT_WRITE_ROLES)
+    try:
+        reviewer = _posted_reviewer(
+            request,
+            roles=CONTRACT_REVIEW_ROLES,
+            unit_id=review.contract.unit_id,
+            exclude_user_ids={review.prepared_by_id},
+        )
+        submit_contract_review(review, request.user, reviewer)
+        messages.success(request, "Fiscalização enviada ao revisor responsável.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return _contract_review_redirect(request, review)
+
+
+@capabilities_required(*CONTRACT_REVIEW_ROLES)
+@require_POST
+def contract_review_return(request: HttpRequest, pk) -> HttpResponse:
+    review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
+    _check_unit(request.user, review.contract.unit_id, *CONTRACT_REVIEW_ROLES)
+    try:
+        return_contract_review(review, request.user, reason=_posted_reason(request))
+        messages.success(request, "Fiscalização devolvida para correção.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return _contract_review_redirect(request, review)
+
+
+@capabilities_required(*CONTRACT_REVIEW_ROLES)
+@require_POST
+def contract_review_approve(request: HttpRequest, pk) -> HttpResponse:
+    review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
+    _check_unit(request.user, review.contract.unit_id, *CONTRACT_REVIEW_ROLES)
+    try:
+        approve_contract_review(review, request.user)
+        messages.success(request, "Fiscalização aprovada e memória de cálculo congelada.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    return _contract_review_redirect(request, review)
+
+
+@roles_required(Role.ADMIN)
+@require_POST
+def contract_review_reassign(request: HttpRequest, pk) -> HttpResponse:
+    review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
+    _check_role_unit(request.user, review.contract.unit_id, Role.ADMIN)
+    try:
+        reviewer, reason = _posted_reassignment(
+            request,
+            roles=CONTRACT_REVIEW_ROLES,
+            unit_id=review.contract.unit_id,
+            exclude_user_ids={review.prepared_by_id},
+        )
+        reassign_contract_review(review, request.user, reviewer, reason=reason)
+        messages.success(request, "Revisor da fiscalização alterado.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return _contract_review_redirect(request, review)

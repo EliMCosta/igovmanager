@@ -1,6 +1,7 @@
 {% extends "management/base.html" %}
 {% load govtic %}
-{% block title %}Importação {{ batch.original_name }}{% endblock %}
+{% block title %}Importação {{ batch.original_name }}</div>
+{% endblock %}
 {% block content %}
 <div id="import-status-summary"{% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %} hx-get="{% url 'management:import-detail' batch.pk %}?row_status={{ row_status }}&page={{ page.number }}" hx-trigger="every 2s" hx-select="#import-status-summary" hx-swap="outerHTML"{% endif %}>
   <div class="content-heading">
@@ -8,14 +9,13 @@
     <div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-secondary" href="{% url 'management:import-list' %}">Voltar às importações</a>{% if batch.status == 'VALIDATED' and not batch.summary.INVALID %}<form method="post" action="{% url 'management:import-confirm' batch.pk %}">{% csrf_token %}<button class="btn btn-primary" data-confirm="Confirma a aplicação definitiva das linhas validadas?">Confirmar importação</button></form>{% endif %}</div>
   </div>
   {% if batch.error %}<div class="alert alert-danger">{{ batch.error }}</div>{% endif %}
-  {% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %}<div class="alert alert-info d-flex align-items-center gap-3" role="status"><div class="spinner-border spinner-border-sm" aria-hidden="true"></div>A validação está sendo executada. Apenas este resumo será atualizado.</div>{% endif %}
+  {% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %}<div class="alert alert-info d-flex align-items-center gap-3" role="status"><div class="spinner-border spinner-border-sm" aria-hidden="true"></div>A validação está sendo executada. O resultado da validação será carregado automaticamente.</div>{% endif %}
   <div class="row g-3 mb-4">
     <div class="col-6 col-lg"><article class="metric-card compact"><span>Válidas</span><strong>{{ batch.summary.VALID|default:0 }}</strong></article></div>
     <div class="col-6 col-lg"><article class="metric-card compact"><span>Ressalvas</span><strong>{{ batch.summary.WARNING|default:0 }}</strong></article></div>
     <div class="col-6 col-lg"><article class="metric-card compact"><span>Inválidas</span><strong>{{ batch.summary.INVALID|default:0 }}</strong></article></div>
     <div class="col-6 col-lg"><article class="metric-card compact"><span>Importadas</span><strong>{{ batch.summary.imported|default:0 }}</strong></article></div>
   </div>
-</div>
 
 {% if batch.parameters %}<section class="panel"><h2>Parâmetros encontrados</h2><pre class="payload-preview compact-json">{{ batch.parameters|pretty_json }}</pre></section>{% endif %}
 
@@ -29,4 +29,5 @@
 </tbody></table></section>
 {% include "management/_pagination.html" %}
 {% endif %}
+</div>
 {% endblock %}

@@ -714,6 +714,9 @@ class ContractObligationSerializer(ValidatedModelSerializer):
 
 
 class ContractPerformanceReviewSerializer(ValidatedModelSerializer):
+    deduction_amount = serializers.DecimalField(
+        source="calculated_deduction_amount", max_digits=18, decimal_places=2, read_only=True
+    )
     accepted_amount = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
 
     def validate(self, attrs):
@@ -1378,15 +1381,16 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             self._rationale = rationale
         return super().validate(attrs)
 
-    def get_policy_version(self, obj):
+    def get_policy_version(self, obj) -> int | None:
         policy = RiskPolicy.current()
         return policy.version if policy else None
 
+    @extend_schema_field(GovernanceRiskAssessmentSerializer(allow_null=True))
     def get_latest_assessment(self, obj):
         item = obj.assessments.select_related("policy", "assessed_by").first()
         return GovernanceRiskAssessmentSerializer(item).data if item else None
 
-    def get_posture(self, obj):
+    def get_posture(self, obj) -> dict:
         from governance.services.risks import risk_control_posture
 
         return risk_control_posture(obj)

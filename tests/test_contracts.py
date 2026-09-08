@@ -41,7 +41,7 @@ def contract(unit, supplier):
 
 
 @pytest.mark.django_db
-def test_current_value_uses_most_recent_instrument_and_largest_end_date(contract):
+def test_current_value_uses_latest_instrument_and_validity_uses_latest_addendum(contract):
     today = timezone.localdate()
     ContractInstrument.objects.create(
         contract=contract,

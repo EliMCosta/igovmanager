@@ -15,6 +15,12 @@
       <span class="service-type">{{ payload.kind }} · {{ payload.code }}</span><p class="lead">{{ payload.summary }}</p><dl class="detail-grid"><div><dt>Emissor</dt><dd>{{ payload.issuer }}</dd></div><div><dt>Referência</dt><dd>{{ payload.reference }}</dd></div><div><dt>Jurisdição</dt><dd>{{ payload.jurisdiction|default:"Não informada" }}</dd></div><div><dt>Publicação</dt><dd>{{ payload.published_on|ptbr_date }}</dd></div><div><dt>Vigência</dt><dd>{{ payload.effective_from|ptbr_date }} a {{ payload.effective_to|ptbr_date }}</dd></div><div><dt>Controles SCF</dt><dd>{{ payload.controls|join:", " }}</dd></div></dl>
     {% elif publication.resource_type == 'INDICATOR' %}
       <span class="service-type">{{ payload.code }} · {{ payload.periodicity }}</span><p class="lead">{{ payload.description }}</p><dl class="detail-grid"><div><dt>Escopo</dt><dd>{{ payload.scope }}</dd></div><div><dt>Unidade</dt><dd>{{ payload.unit }}</dd></div><div><dt>Meta</dt><dd>{{ payload.direction }} {{ payload.target|ptbr_number }} {{ payload.unit_of_measure }}</dd></div><div><dt>Último período aprovado</dt><dd>{{ payload.last_measurement.period_start|ptbr_date }} a {{ payload.last_measurement.period_end|ptbr_date }}</dd></div><div><dt>Último valor aprovado</dt><dd>{{ payload.last_measurement.value|ptbr_number }} {{ payload.unit_of_measure }}</dd></div><div><dt>Resultado</dt><dd>{{ payload.last_measurement.result }}</dd></div></dl>
+    {% elif publication.resource_type == 'PLAN' %}
+      <p>{{ payload.kind }} · {{ payload.code }} · Revisão {{ payload.revision }}</p>
+      <p>Vigência: {{ payload.start_date|ptbr_date }} a {{ payload.end_date|ptbr_date }}</p>
+      <p class="preline">{{ payload.content.plan.presentation }}</p>
+      {% include "public/_planning_content.html" with payload=payload only %}
+      <a class="btn btn-outline-primary" href="{% url 'management:publication-plan-preview-download' publication.pk %}">Conferir PDF público desta publicação</a>
     {% elif publication.resource_type == 'PAGE' %}
       <p class="lead">{{ payload.summary }}</p><div class="preline">{{ payload.body }}</div>
     {% endif %}

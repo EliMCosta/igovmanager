@@ -1,0 +1,373 @@
+from __future__ import annotations
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import (
+    OuterRef,
+    Q,
+    Subquery,
+)
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import (
+    CapabilityCode,
+    Role,
+)
+from core.permissions import (
+    has_any_capability,
+    has_role,
+)
+from governance.forms import (
+    SupplierActionCompletionForm,
+    SupplierEvaluationForm,
+)
+from governance.management_views.common import (
+    _check_role_unit,
+    _check_unit,
+    _error_message,
+    _form_error_message,
+    _limit_form_units,
+    _page,
+    _posted_reason,
+    _posted_reassignment,
+    _posted_reviewer,
+    _scoped,
+    _workflow_actions,
+    capabilities_required,
+    roles_required,
+)
+from governance.models import (
+    EvaluationState,
+    SupplierEvaluation,
+)
+from governance.services.contracts import scoped_suppliers
+from governance.services.oversight import (
+    approve_supplier_evaluation,
+    complete_supplier_action,
+    reassign_supplier_evaluation,
+    return_supplier_evaluation,
+    submit_supplier_evaluation,
+)
+from governance.services.review_support import reviewer_queryset
+
+SUPPLIER_EVALUATION_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,)
+
+
+SUPPLIER_EVALUATION_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
+
+
+@login_required
+def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
+    queryset = _scoped(
+        SupplierEvaluation.objects.select_related("unit", "supplier", "evaluator", "reviewer", "approved_by"),
+        request,
+    )
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    state = request.GET.get("state", "").strip()
+    if focus not in {"", "action-required", "overdue", "latest-approved"}:
+        focus = ""
+    if state not in {"", *EvaluationState.values}:
+        state = ""
+    if query:
+        queryset = queryset.filter(
+            Q(supplier__legal_name__icontains=query)
+            | Q(supplier__trade_name__icontains=query)
+            | Q(unit__code__icontains=query)
+            | Q(unit__name__icontains=query)
+            | Q(evaluator__first_name__icontains=query)
+            | Q(evaluator__last_name__icontains=query)
+            | Q(evaluator__username__icontains=query)
+        )
+    if state:
+        queryset = queryset.filter(state=state)
+    if focus == "latest-approved":
+        latest = SupplierEvaluation.objects.filter(
+            supplier_id=OuterRef("supplier_id"),
+            unit_id=OuterRef("unit_id"),
+            state=EvaluationState.APPROVED,
+        ).order_by("-period_end", "-approved_at", "-pk")
+        queryset = queryset.filter(
+            state=EvaluationState.APPROVED,
+            pk=Subquery(latest.values("pk")[:1]),
+        )
+    elif focus in {"action-required", "overdue"}:
+        queryset = queryset.filter(
+            state=EvaluationState.APPROVED,
+            action_completed_at__isnull=True,
+        ).exclude(action_plan="")
+        if focus == "overdue":
+            queryset = queryset.filter(action_due__lt=timezone.localdate())
+    score_rows = (
+        list(
+            queryset.values_list(
+                "quality_score",
+                "timeliness_score",
+                "support_score",
+                "compliance_score",
+            )
+        )
+        if focus == "latest-approved"
+        else []
+    )
+    average_score = sum(sum(values) / 4 for values in score_rows) / len(score_rows) if score_rows else None
+    page = _page(request, queryset)
+    labels = {
+        "action-required": "avaliações aprovadas com ação pendente",
+        "overdue": "ações de fornecedores vencidas",
+        "latest-approved": "última avaliação aprovada por fornecedor e unidade",
+    }
+    filters = list_filter_context(
+        clear_url=reverse("management:supplier-evaluation-list"),
+        total=page.paginator.count,
+        filter_id="supplier-evaluation-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Fornecedor, unidade ou avaliador",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [
+                    ("action-required", "Ação pendente"),
+                    ("overdue", "Ação vencida"),
+                    ("latest-approved", "Última aprovada por fornecedor e unidade"),
+                ],
+                empty_label="Histórico completo",
+            ),
+            choice_filter(
+                "state",
+                "Situação",
+                state,
+                EvaluationState.choices,
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            labels.get(focus),
+            dict(EvaluationState.choices).get(state),
+        ],
+    )
+    return render(
+        request,
+        "management/supplier_evaluation_list.html",
+        {
+            "page": page,
+            "query": query,
+            "focus": focus,
+            "state": state,
+            "filter_summary": average_score,
+            "filter_summary_label": "Nota média do conjunto",
+            "filter_summary_format": "decimal",
+            "has_filter_summary": focus == "latest-approved",
+            **filters,
+        },
+    )
+
+
+@login_required
+def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
+    evaluation = get_object_or_404(
+        _scoped(
+            SupplierEvaluation.objects.select_related(
+                "unit",
+                "supplier",
+                "evaluator",
+                "reviewer",
+                "submitted_by",
+                "returned_by",
+                "approved_by",
+                "action_responsible",
+                "action_completed_by",
+            ),
+            request,
+        ),
+        pk=pk,
+    )
+    workflow = _workflow_actions(
+        request.user,
+        state=evaluation.state,
+        reviewer=evaluation.reviewer,
+        review_state=EvaluationState.REVIEW,
+        roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
+        unit_id=evaluation.unit_id,
+        can_edit=(
+            evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}
+            and (
+                evaluation.evaluator_id == request.user.pk
+                or has_role(request.user, Role.ADMIN, unit_id=str(evaluation.unit_id))
+            )
+        ),
+        can_submit=(
+            evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}
+            and evaluation.evaluator_id == request.user.pk
+        ),
+        exclude_user_ids={evaluation.evaluator_id},
+    )
+    can_complete_action = bool(
+        evaluation.state == EvaluationState.APPROVED
+        and evaluation.action_plan
+        and not evaluation.action_completed_at
+        and (
+            evaluation.evaluator_id == request.user.pk
+            or has_any_capability(
+                request.user,
+                *SUPPLIER_EVALUATION_REVIEW_ROLES,
+                unit_id=str(evaluation.unit_id),
+            )
+        )
+    )
+    return render(
+        request,
+        "management/supplier_evaluation_detail.html",
+        {
+            "evaluation": evaluation,
+            "workflow": workflow,
+            "can_complete_action": can_complete_action,
+            "action_form": SupplierActionCompletionForm(
+                responsible_queryset=reviewer_queryset(
+                    roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
+                    unit_id=evaluation.unit_id,
+                )
+            ),
+        },
+    )
+
+
+@capabilities_required(*SUPPLIER_EVALUATION_ROLES)
+def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    evaluation = get_object_or_404(SupplierEvaluation, pk=pk) if pk else None
+    if evaluation:
+        _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_ROLES)
+        if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
+            raise PermissionDenied("Somente avaliações editáveis podem ser alteradas.")
+        if evaluation.evaluator_id != request.user.pk and not has_role(
+            request.user,
+            Role.ADMIN,
+            unit_id=str(evaluation.unit_id),
+        ):
+            raise PermissionDenied("Somente o avaliador responsável pode alterar a avaliação.")
+    form = SupplierEvaluationForm(request.POST or None, instance=evaluation)
+    _limit_form_units(form, request.user, *SUPPLIER_EVALUATION_ROLES)
+    form.fields["supplier"].queryset = scoped_suppliers(request.user)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save()
+        messages.success(request, "Avaliação de fornecedor salva como rascunho.")
+        return redirect("management:supplier-evaluation-detail", pk=saved.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Avaliação de fornecedor",
+            "cancel_url": (
+                reverse("management:supplier-evaluation-detail", args=[evaluation.pk])
+                if evaluation
+                else reverse("management:supplier-evaluation-list")
+            ),
+        },
+    )
+
+
+@capabilities_required(*SUPPLIER_EVALUATION_ROLES)
+@require_POST
+def supplier_evaluation_submit(request: HttpRequest, pk) -> HttpResponse:
+    evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
+    _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_ROLES)
+    try:
+        reviewer = _posted_reviewer(
+            request,
+            roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
+            unit_id=evaluation.unit_id,
+            exclude_user_ids={evaluation.evaluator_id},
+        )
+        submit_supplier_evaluation(evaluation, request.user, reviewer)
+        messages.success(request, "Avaliação enviada ao revisor responsável.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:supplier-evaluation-detail", pk=pk)
+
+
+@capabilities_required(*SUPPLIER_EVALUATION_REVIEW_ROLES)
+@require_POST
+def supplier_evaluation_return(request: HttpRequest, pk) -> HttpResponse:
+    evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
+    _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_REVIEW_ROLES)
+    try:
+        return_supplier_evaluation(evaluation, request.user, reason=_posted_reason(request))
+        messages.success(request, "Avaliação devolvida para correção.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:supplier-evaluation-detail", pk=pk)
+
+
+@capabilities_required(*SUPPLIER_EVALUATION_REVIEW_ROLES)
+@require_POST
+def supplier_evaluation_approve(request: HttpRequest, pk) -> HttpResponse:
+    evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
+    _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_REVIEW_ROLES)
+    try:
+        approve_supplier_evaluation(evaluation, request.user)
+        messages.success(request, "Avaliação aprovada.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    return redirect("management:supplier-evaluation-detail", pk=pk)
+
+
+@roles_required(Role.ADMIN)
+@require_POST
+def supplier_evaluation_reassign(request: HttpRequest, pk) -> HttpResponse:
+    evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
+    _check_role_unit(request.user, evaluation.unit_id, Role.ADMIN)
+    try:
+        reviewer, reason = _posted_reassignment(
+            request,
+            roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
+            unit_id=evaluation.unit_id,
+            exclude_user_ids={evaluation.evaluator_id},
+        )
+        reassign_supplier_evaluation(evaluation, request.user, reviewer, reason=reason)
+        messages.success(request, "Revisor da avaliação alterado.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:supplier-evaluation-detail", pk=pk)
+
+
+@login_required
+@require_POST
+def supplier_evaluation_complete_action(request: HttpRequest, pk) -> HttpResponse:
+    evaluation = get_object_or_404(_scoped(SupplierEvaluation.objects.all(), request), pk=pk)
+    form = SupplierActionCompletionForm(
+        request.POST,
+        responsible_queryset=reviewer_queryset(
+            roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
+            unit_id=evaluation.unit_id,
+        ),
+    )
+    if form.is_valid():
+        try:
+            complete_supplier_action(
+                evaluation,
+                request.user,
+                responsible=form.cleaned_data["action_responsible"],
+                notes=form.cleaned_data["action_completion_notes"],
+                evidence_url=form.cleaned_data["action_evidence_url"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Plano de ação concluído com evidência registrada.")
+    else:
+        messages.error(request, _form_error_message(form))
+    return redirect("management:supplier-evaluation-detail", pk=pk)

@@ -37,9 +37,11 @@ def send_notification_email(payload: dict) -> dict:
     notification = Notification.objects.select_related("recipient").get(pk=payload["notification_id"])
     if notification.email_state == EmailState.SENT:
         return {"already_sent": True}
-    if not notification.recipient.email:
+    if not notification.recipient.is_active or not notification.recipient.email:
         notification.email_state = EmailState.SKIPPED
-        notification.email_error = "Usuário sem endereço de e-mail."
+        notification.email_error = (
+            "Usuário inativo." if not notification.recipient.is_active else "Usuário sem endereço de e-mail."
+        )
         notification.save(update_fields=["email_state", "email_error", "updated_at"])
         return {"skipped": True}
     try:
@@ -50,6 +52,8 @@ def send_notification_email(payload: dict) -> dict:
             [notification.recipient.email],
             fail_silently=False,
         )
+        if sent != 1:
+            raise RuntimeError("O servidor de e-mail não confirmou o envio da mensagem.")
     except Exception as exc:
         notification.email_state = EmailState.FAILED
         notification.email_error = str(exc)[:8000]

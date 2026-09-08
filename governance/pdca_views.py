@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
@@ -143,17 +143,19 @@ def workspace(request, pk):
         restricted=restricted,
     )
     periods = revision.monitoring_periods.all()
-    period = (
-        get_object_or_404(periods, pk=request.GET["period"])
-        if request.GET.get("period")
-        else (
+    if request.GET.get("period"):
+        try:
+            period = get_object_or_404(periods, pk=request.GET["period"])
+        except ValidationError as exc:
+            raise BadRequest("Período inválido.") from exc
+    else:
+        period = (
             periods.filter(
                 period_start__lte=timezone.localdate(), period_end__gte=timezone.localdate()
             ).first()
             or periods.filter(state__in=["OPEN", "RETURNED"]).order_by("period_start").first()
             or periods.order_by("-period_end").first()
         )
-    )
     reviews = (
         period.management_reviews.filter(action__in=actions).prefetch_related("improvements__owner")
         if period
@@ -253,7 +255,10 @@ def copy_controls(request, pk, baseline_pk):
             Q(code__icontains=query) | Q(title__icontains=query) | Q(description__icontains=query)
         )
     if request.GET.get("domain"):
-        domain = get_object_or_404(SCFDomain, pk=request.GET["domain"], release=baseline.release)
+        try:
+            domain = get_object_or_404(SCFDomain, pk=request.GET["domain"], release=baseline.release)
+        except ValidationError as exc:
+            raise BadRequest("Domínio inválido.") from exc
         controls = controls.filter(domain=domain)
     page = Paginator(controls, 50).get_page(request.GET.get("page"))
     form = CopyControlsForm(request.POST or None)

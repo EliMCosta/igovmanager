@@ -17,6 +17,9 @@
   <symbol id="bell" viewBox="0 0 24 24">
     <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/>
   </symbol>
+  <symbol id="help" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4m0 3v.1"/>
+  </symbol>
   <symbol id="logout" viewBox="0 0 24 24">
     <path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9"/>
   </symbol>

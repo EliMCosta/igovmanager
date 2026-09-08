@@ -1,0 +1,891 @@
+from __future__ import annotations
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import (
+    ProtectedError,
+    Q,
+)
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import content_disposition_header
+from django.views.decorators.http import require_POST
+
+from compliance.models import (
+    SCFCatalogRelease,
+)
+from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import (
+    CapabilityCode,
+    Role,
+)
+from core.permissions import (
+    apply_active_unit_scope,
+    has_any_capability,
+)
+from governance.forms import (
+    GuidingDocumentForm,
+    GuidingDocumentRevisionForm,
+    InstitutionalIndicatorTargetForm,
+    InstitutionalObjectiveVersionForm,
+    InstitutionalThemeForm,
+)
+from governance.management_views.common import (
+    _check_role_unit,
+    _error_message,
+    _limit_form_units,
+    _page,
+    _posted_reason,
+    _posted_reassignment,
+    _posted_reviewer,
+    _scoped_governance_records,
+    _workflow_actions,
+    capabilities_required,
+    roles_required,
+)
+from governance.models import (
+    GovernanceBody,
+    GuidingDocument,
+    GuidingDocumentKind,
+    GuidingDocumentRevision,
+    GuidingDocumentRevisionState,
+    GuidingDocumentSourceKind,
+    IndicatorMeasurement,
+    InstitutionalIndicatorTarget,
+    InstitutionalObjective,
+    InstitutionalObjectiveVersion,
+    InstitutionalTheme,
+    MeasurementState,
+)
+from governance.services.guiding_documents import (
+    approve_revision,
+    clone_institutional_content,
+    inspect_guiding_document_pdf,
+    reassign_revision,
+    return_revision,
+    revoke_revision,
+    submit_revision,
+)
+
+
+def _scoped_guiding_document_records(queryset, user):
+    scoped = _scoped_governance_records(queryset, user)
+    authorized = queryset.filter(Q(pk__in=scoped.values("pk")) | Q(owner=user)).distinct()
+    return apply_active_unit_scope(authorized, user)
+
+
+@login_required
+def guiding_document_list(request: HttpRequest) -> HttpResponse:
+    queryset = _scoped_guiding_document_records(
+        GuidingDocument.objects.select_related("unit", "owner", "current_revision"),
+        request.user,
+    )
+    query = request.GET.get("q", "").strip()
+    kind = request.GET.get("kind", "").strip()
+    status_filter = request.GET.get("status", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    allowed_kinds = {value for value, _ in GuidingDocument._meta.get_field("kind").choices}
+    if kind not in {"", *allowed_kinds}:
+        kind = ""
+    if status_filter not in {"", *GuidingDocumentRevisionState.values}:
+        status_filter = ""
+    if focus not in {"", "attention"}:
+        focus = ""
+    if query:
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(current_revision__title__icontains=query)
+            | Q(current_revision__reference__icontains=query)
+        )
+    if kind:
+        queryset = queryset.filter(kind=kind)
+    if status_filter:
+        queryset = queryset.filter(revisions__state=status_filter).distinct()
+    if focus == "attention":
+        today = timezone.localdate()
+        queryset = queryset.filter(
+            Q(
+                current_revision__state=GuidingDocumentRevisionState.APPROVED,
+                current_revision__next_review__lte=today,
+            )
+            | Q(
+                current_revision__state=GuidingDocumentRevisionState.APPROVED,
+                current_revision__effective_to__lt=today,
+            )
+        )
+    page = _page(request, queryset)
+    scf_catalog_is_eligible = (
+        page.number == 1 and not status_filter and not focus and kind in {"", GuidingDocumentKind.FRAMEWORK}
+    )
+    latest_scf_catalog = (
+        SCFCatalogRelease.objects.select_related("imported_by").first() if scf_catalog_is_eligible else None
+    )
+    catalog_search_text = "scf catálogo scf catalogo scf secure controls framework"
+    if latest_scf_catalog:
+        catalog_search_text = f"{catalog_search_text} scf {latest_scf_catalog.version}"
+    show_scf_catalog = scf_catalog_is_eligible and (
+        not query or query.casefold() in catalog_search_text.casefold()
+    )
+    filters = list_filter_context(
+        clear_url=reverse("management:guiding-document-list"),
+        total=page.paginator.count,
+        filter_id="guiding-document-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Código, título ou referência",
+            ),
+            choice_filter(
+                "focus",
+                "Foco",
+                focus,
+                [("attention", "Em atenção")],
+                empty_label="Todos os documentos",
+            ),
+            choice_filter(
+                "kind",
+                "Tipo",
+                kind,
+                GuidingDocument._meta.get_field("kind").choices,
+                empty_label="Todos os tipos",
+            ),
+            choice_filter(
+                "status",
+                "Fluxo",
+                status_filter,
+                GuidingDocumentRevisionState.choices,
+                empty_label="Todos os estados",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            "documentos direcionadores em atenção" if focus else None,
+            dict(GuidingDocument._meta.get_field("kind").choices).get(kind),
+            dict(GuidingDocumentRevisionState.choices).get(status_filter),
+        ],
+    )
+    return render(
+        request,
+        "management/guiding_document_list.html",
+        {
+            "page": page,
+            "query": query,
+            "kind": kind,
+            "status_filter": status_filter,
+            "focus": focus,
+            "show_scf_catalog": show_scf_catalog,
+            "latest_scf_catalog": latest_scf_catalog if show_scf_catalog else None,
+            **filters,
+        },
+    )
+
+
+def _guiding_document_for_user(request, pk, *, manage=False):
+    queryset = GuidingDocument.objects.select_related("unit", "owner", "current_revision")
+    if manage:
+        item = get_object_or_404(queryset, pk=pk)
+        if not has_any_capability(
+            request.user,
+            CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+            unit_id=str(item.unit_id or ""),
+        ):
+            raise PermissionDenied
+        return item
+    return get_object_or_404(_scoped_guiding_document_records(queryset, request.user), pk=pk)
+
+
+@login_required
+def control_search(request: HttpRequest) -> HttpResponse:
+    from compliance.models import SCFControl
+
+    release_id = request.GET.get("release") or request.GET.get("catalog_release")
+    try:
+        release = SCFCatalogRelease.objects.filter(pk=release_id).first() if release_id else None
+    except (ValidationError, ValueError):
+        release = None
+    if release is None:
+        return render(
+            request,
+            "management/_control_search_results.html",
+            {"missing_release": True},
+        )
+    query = request.GET.get("q", "").strip()
+    controls = SCFControl.objects.filter(release=release, deprecated=False).select_related("domain")
+    if query:
+        controls = controls.filter(
+            Q(code__icontains=query)
+            | Q(title__icontains=query)
+            | Q(domain__name__icontains=query)
+            | Q(domain__code__icontains=query)
+        )
+    page = Paginator(controls.order_by("source_order", "code"), 50).get_page(request.GET.get("page"))
+    selected = set(request.GET.getlist("controls") + request.GET.getlist("control"))
+    for item in page.object_list:
+        item.selected = str(item.pk) in selected
+    return render(
+        request,
+        "management/_control_search_results.html",
+        {
+            "page": page,
+            "query": query,
+            "release_id": release.pk,
+            "search_url": reverse("management:control-search"),
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+def guiding_document_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    item = _guiding_document_for_user(request, pk, manage=True) if pk else None
+    initial = None
+    source_id = request.GET.get("source") if item is None else None
+    if source_id:
+        from compliance.models import SCFReferenceSource
+
+        source = get_object_or_404(SCFReferenceSource, pk=source_id)
+        initial = {
+            "code": source.key[:80],
+            "kind": "FRAMEWORK",
+            "owner": request.user,
+        }
+    form = GuidingDocumentForm(request.POST or None, instance=item, initial=initial)
+    _limit_form_units(form, request.user, CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+    if request.method == "POST" and form.is_valid():
+        unit = form.cleaned_data["unit"]
+        if not has_any_capability(
+            request.user,
+            CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+            unit_id=str(unit.pk) if unit else "",
+        ):
+            raise PermissionDenied
+        document = form.save(commit=False)
+        document.full_clean()
+        document.save()
+        messages.success(request, "Documento direcionador salvo.")
+        if item is None:
+            target = reverse("management:guiding-document-revision-create", args=[document.pk])
+            if source_id:
+                target = f"{target}?source={source_id}"
+            return redirect(target)
+        return redirect("management:guiding-document-detail", pk=document.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Documento direcionador",
+            "cancel_url": (
+                reverse("management:guiding-document-detail", args=[item.pk])
+                if item
+                else reverse("management:guiding-document-list")
+            ),
+        },
+    )
+
+
+def _latest_approved_measurements_by_year(indicator_ids: list) -> dict:
+    """Mapa (indicador, exercício) → última medição aprovada daquele exercício."""
+    if not indicator_ids:
+        return {}
+    latest: dict = {}
+    measurements = (
+        IndicatorMeasurement.objects.filter(
+            indicator_id__in=indicator_ids,
+            state=MeasurementState.APPROVED,
+        )
+        .select_related("indicator")
+        .order_by("period_end", "period_start")
+    )
+    for measurement in measurements:
+        anchor = measurement.period_end or measurement.period_start
+        if anchor:
+            latest[(measurement.indicator_id, anchor.year)] = measurement
+    return latest
+
+
+@login_required
+def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
+    item = _guiding_document_for_user(request, pk)
+    revisions = list(
+        item.revisions.select_related(
+            "catalog_release",
+            "approval_body",
+            "created_by",
+            "submitted_by",
+            "reviewer",
+            "returned_by",
+            "approved_by",
+        ).prefetch_related(
+            "controls",
+            "institutional_objective_versions__objective",
+            "institutional_objective_versions__theme",
+            "institutional_objective_versions__indicator_targets__indicator__unit_of_measure",
+            "institutional_themes",
+        )
+    )
+    selected_revision = None
+    if request.GET.get("revision"):
+        selected_revision = next((r for r in revisions if str(r.pk) == request.GET["revision"]), None)
+        if selected_revision is None:
+            raise Http404("Revisão inexistente neste documento.")
+        revisions = [selected_revision]
+    if item.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
+        objective_ids = {
+            version.objective_id
+            for revision in revisions
+            for version in revision.institutional_objective_versions.all()
+        }
+        projects_by_objective: dict = {}
+        if objective_ids:
+            from work.models import ProjectStatus
+            from work.permissions import project_queryset_for_user
+
+            for project in (
+                project_queryset_for_user(request.user)
+                .filter(institutional_objective_id__in=objective_ids)
+                .exclude(status=ProjectStatus.CANCELLED)
+                .order_by("planned_end")
+            ):
+                projects_by_objective.setdefault(project.institutional_objective_id, []).append(project)
+        approved_measurements = _latest_approved_measurements_by_year(
+            [
+                target.indicator_id
+                for revision in revisions
+                for version in revision.institutional_objective_versions.all()
+                for target in version.indicator_targets.all()
+            ]
+        )
+    else:
+        projects_by_objective = {}
+        approved_measurements = {}
+    for revision in revisions:
+        versions = list(revision.institutional_objective_versions.all())
+        revision.ui_institutional_objectives = versions
+        revision.ui_institutional_themes = list(revision.institutional_themes.all())
+        theme_groups: list[tuple] = []
+        for theme in revision.ui_institutional_themes:
+            themed = [version for version in versions if version.theme_id == theme.pk]
+            if themed:
+                theme_groups.append((theme, themed))
+        unthemed = [version for version in versions if version.theme_id is None]
+        if unthemed:
+            theme_groups.append((None, unthemed))
+        revision.ui_theme_groups = theme_groups
+        for version in versions:
+            version.ui_krs = [
+                {
+                    "target": target,
+                    "measurement": approved_measurements.get((target.indicator_id, target.fiscal_year)),
+                }
+                for target in version.indicator_targets.all()
+            ]
+            version.ui_projects = projects_by_objective.get(version.objective_id, [])
+        revision.workflow = _workflow_actions(
+            request.user,
+            state=revision.state,
+            reviewer=revision.reviewer,
+            review_state=GuidingDocumentRevisionState.REVIEW,
+            roles=(CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
+            unit_id=item.unit_id,
+            can_edit=(
+                revision.state
+                in {
+                    GuidingDocumentRevisionState.DRAFT,
+                    GuidingDocumentRevisionState.RETURNED,
+                }
+                and has_any_capability(
+                    request.user,
+                    CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+                    unit_id=str(item.unit_id or ""),
+                )
+            ),
+            can_submit=(
+                revision.state
+                in {
+                    GuidingDocumentRevisionState.DRAFT,
+                    GuidingDocumentRevisionState.RETURNED,
+                }
+                and has_any_capability(
+                    request.user,
+                    CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+                    unit_id=str(item.unit_id or ""),
+                )
+            ),
+            exclude_user_ids={revision.created_by_id, revision.submitted_by_id or request.user.pk},
+        )
+    return render(
+        request,
+        "management/guiding_document_detail.html",
+        {
+            "item": item,
+            "selected_revision": selected_revision,
+            "display_revision": selected_revision or item.current_revision,
+            "revisions": revisions,
+            "can_manage": has_any_capability(
+                request.user,
+                CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+                unit_id=str(item.unit_id or ""),
+            ),
+            "can_publish": has_any_capability(
+                request.user,
+                CapabilityCode.PUBLICATIONS_PREPARE,
+                unit_id=str(item.unit_id or ""),
+            ),
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -> HttpResponse:
+    document = _guiding_document_for_user(request, document_pk, manage=True)
+    creating = pk is None
+    revision = None if creating else get_object_or_404(document.revisions, pk=pk)
+    editable_states = {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}
+    if revision and revision.state not in editable_states:
+        raise PermissionDenied("Somente revisões editáveis podem ser alteradas.")
+    if (
+        revision is None
+        and document.revisions.filter(
+            state__in=[
+                GuidingDocumentRevisionState.DRAFT,
+                GuidingDocumentRevisionState.REVIEW,
+                GuidingDocumentRevisionState.RETURNED,
+            ]
+        ).exists()
+    ):
+        messages.error(request, "O documento já possui uma revisão em andamento.")
+        return redirect("management:guiding-document-detail", pk=document.pk)
+    initial = {}
+    if revision is None and request.GET.get("source"):
+        from compliance.models import SCFControl, SCFReferenceSource
+
+        try:
+            source = get_object_or_404(SCFReferenceSource, pk=request.GET["source"])
+        except ValidationError as exc:
+            raise BadRequest("Fonte de referência inválida.") from exc
+        initial = {
+            "title": source.name,
+            "summary": source.raw_header,
+            "issuer": source.name,
+            "reference": source.key,
+            "catalog_release": source.release,
+            "controls": SCFControl.objects.filter(
+                release=source.release,
+                reference_mappings__reference__source=source,
+            ).distinct(),
+            "source_kind": GuidingDocumentSourceKind.LINK,
+        }
+    if revision is None:
+        revision = GuidingDocumentRevision(
+            document=document,
+            revision=(
+                document.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0
+            )
+            + 1,
+            created_by=request.user,
+        )
+    form = GuidingDocumentRevisionForm(
+        request.POST or None,
+        request.FILES or None,
+        instance=revision,
+        initial=initial,
+    )
+    form.fields["approval_body"].queryset = GovernanceBody.objects.filter(
+        Q(unit__isnull=True) | Q(unit_id=document.unit_id), active=True
+    )
+    if request.method == "POST" and form.is_valid():
+        upload = request.FILES.get("file")
+        inspected_pdf = None
+        if upload:
+            try:
+                inspected_pdf = inspect_guiding_document_pdf(upload)
+            except ValidationError as exc:
+                form.add_error("file", exc)
+        if not form.errors:
+            with transaction.atomic():
+                if creating:
+                    document = GuidingDocument.objects.select_for_update().get(pk=document.pk)
+                    if document.revisions.filter(
+                        state__in=[
+                            GuidingDocumentRevisionState.DRAFT,
+                            GuidingDocumentRevisionState.REVIEW,
+                            GuidingDocumentRevisionState.RETURNED,
+                        ]
+                    ).exists():
+                        messages.error(request, "O documento já possui uma revisão em andamento.")
+                        return redirect("management:guiding-document-detail", pk=document.pk)
+                else:
+                    locked_state = (
+                        GuidingDocumentRevision.objects.select_for_update()
+                        .values_list("state", flat=True)
+                        .get(pk=revision.pk)
+                    )
+                    if locked_state not in editable_states:
+                        raise PermissionDenied("Somente revisões editáveis podem ser alteradas.")
+                saved = form.save(commit=False)
+                if creating:
+                    saved.document = document
+                    saved.revision = (
+                        document.revisions.order_by("-revision").values_list("revision", flat=True).first()
+                        or 0
+                    ) + 1
+                previous_file = (
+                    document.revisions.filter(pk=revision.pk).values_list("file", flat=True).first()
+                    if not creating
+                    else ""
+                )
+                previous_storage = GuidingDocumentRevision._meta.get_field("file").storage
+                if saved.source_kind == GuidingDocumentSourceKind.FILE:
+                    if inspected_pdf:
+                        name, size, mime_type, digest = inspected_pdf
+                        saved.original_name = name
+                        saved.size = size
+                        saved.mime_type = mime_type
+                        saved.source_sha256 = digest
+                    saved.url = ""
+                else:
+                    import hashlib
+
+                    saved.file = ""
+                    saved.original_name = ""
+                    saved.size = 0
+                    saved.mime_type = "text/uri-list"
+                    saved.source_sha256 = hashlib.sha256(saved.url.encode()).hexdigest()
+                saved.content_hash = ""
+                saved.full_clean(exclude=["content_hash", "controls"])
+                saved.save()
+                form.save_m2m()
+                if (
+                    creating
+                    and document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
+                    and document.current_revision_id
+                ):
+                    clone_institutional_content(document.current_revision, saved)
+                if previous_file and saved.file.name != previous_file:
+                    transaction.on_commit(lambda: previous_storage.delete(previous_file))
+            messages.success(request, "Revisão do documento salva como rascunho.")
+            return redirect("management:guiding-document-detail", pk=document.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"Revisão de {document.code}",
+            "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
+        },
+    )
+
+
+@login_required
+@require_POST
+def guiding_document_revision_submit(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    try:
+        reviewer = _posted_reviewer(
+            request,
+            roles=(CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
+            unit_id=revision.document.unit_id,
+            exclude_user_ids={request.user.pk, revision.created_by_id},
+        )
+        submit_revision(revision, request.user, reviewer)
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
+    else:
+        messages.success(request, "Revisão enviada para aprovação independente.")
+    return redirect("management:guiding-document-detail", pk=revision.document_id)
+
+
+@login_required
+@require_POST
+def guiding_document_revision_return(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    try:
+        return_revision(revision, request.user, reason=_posted_reason(request))
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
+    else:
+        messages.success(request, "Revisão do documento devolvida para correção.")
+    return redirect("management:guiding-document-detail", pk=revision.document_id)
+
+
+@login_required
+@require_POST
+def guiding_document_revision_approve(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    try:
+        approve_revision(revision, request.user)
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
+    else:
+        messages.success(request, "Revisão do documento aprovada.")
+    return redirect("management:guiding-document-detail", pk=revision.document_id)
+
+
+@roles_required(Role.ADMIN)
+@require_POST
+def guiding_document_revision_reassign(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    _check_role_unit(request.user, revision.document.unit_id, Role.ADMIN)
+    try:
+        reviewer, reason = _posted_reassignment(
+            request,
+            roles=(CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
+            unit_id=revision.document.unit_id,
+            exclude_user_ids={revision.created_by_id, revision.submitted_by_id},
+        )
+        reassign_revision(revision, request.user, reviewer, reason=reason)
+        messages.success(request, "Revisor da revisão do documento alterado.")
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:guiding-document-detail", pk=revision.document_id)
+
+
+@login_required
+@require_POST
+def guiding_document_revision_revoke(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    try:
+        revoke_revision(revision, request.user, reason=_posted_reason(request))
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
+    else:
+        messages.success(request, "Revisão do documento revogada e publicação retirada.")
+    return redirect("management:guiding-document-detail", pk=revision.document_id)
+
+
+@login_required
+def guiding_document_revision_download(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    _guiding_document_for_user(request, revision.document_id)
+    if not revision.file:
+        raise Http404
+    response = FileResponse(revision.file.open("rb"), content_type="application/pdf")
+    response["Content-Disposition"] = content_disposition_header(
+        True, revision.original_name or f"{revision.document.code}.pdf"
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+def institutional_objective_version_edit(
+    request: HttpRequest,
+    revision_pk,
+    pk=None,
+) -> HttpResponse:
+    revision = get_object_or_404(
+        GuidingDocumentRevision.objects.select_related("document"),
+        pk=revision_pk,
+        document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+    )
+    document = _guiding_document_for_user(request, revision.document_id, manage=True)
+    if revision.state not in {
+        GuidingDocumentRevisionState.DRAFT,
+        GuidingDocumentRevisionState.RETURNED,
+    }:
+        raise PermissionDenied("Os OEIs desta revisão são imutáveis.")
+    item = (
+        get_object_or_404(
+            InstitutionalObjectiveVersion,
+            pk=pk,
+            document_revision=revision,
+        )
+        if pk
+        else None
+    )
+    form = InstitutionalObjectiveVersionForm(request.POST or None, instance=item)
+    form.fields["theme"].queryset = revision.institutional_themes.order_by("sort_order", "code")
+    if item is None:
+        used_ids = revision.institutional_objective_versions.values_list("objective_id", flat=True)
+        form.fields["existing_objective"].queryset = (
+            InstitutionalObjective.objects.filter(document=document).exclude(pk__in=used_ids).order_by("code")
+        )
+    if request.method == "POST" and form.is_valid():
+        try:
+            with transaction.atomic():
+                saved = form.save(commit=False)
+                if item is None:
+                    objective = form.cleaned_data.get("existing_objective")
+                    if objective is None:
+                        objective = InstitutionalObjective.objects.create(
+                            document=document,
+                            code=form.cleaned_data["new_code"],
+                        )
+                    saved.objective = objective
+                    saved.document_revision = revision
+                saved.save()
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Objetivo Estratégico Institucional salvo.")
+            return redirect("management:guiding-document-detail", pk=document.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Objetivo Estratégico Institucional (OEI)",
+            "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@require_POST
+def institutional_objective_version_delete(request: HttpRequest, pk) -> HttpResponse:
+    item = get_object_or_404(
+        InstitutionalObjectiveVersion.objects.select_related("document_revision__document"),
+        pk=pk,
+    )
+    document = _guiding_document_for_user(
+        request,
+        item.document_revision.document_id,
+        manage=True,
+    )
+    try:
+        item.delete()
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, "Objetivo Estratégico Institucional removido.")
+    return redirect("management:guiding-document-detail", pk=document.pk)
+
+
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+def institutional_theme_edit(request: HttpRequest, revision_pk, pk=None) -> HttpResponse:
+    revision = get_object_or_404(
+        GuidingDocumentRevision.objects.select_related("document"),
+        pk=revision_pk,
+        document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+    )
+    document = _guiding_document_for_user(request, revision.document_id, manage=True)
+    if revision.state not in {
+        GuidingDocumentRevisionState.DRAFT,
+        GuidingDocumentRevisionState.RETURNED,
+    }:
+        raise PermissionDenied("Os temas desta revisão são imutáveis.")
+    item = get_object_or_404(InstitutionalTheme, pk=pk, document_revision=revision) if pk else None
+    form = InstitutionalThemeForm(request.POST or None, instance=item)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save(commit=False)
+        saved.document_revision = revision
+        try:
+            saved.save()
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Tema estratégico salvo.")
+            return redirect("management:guiding-document-detail", pk=document.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Tema ou eixo estratégico do PEI",
+            "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@require_POST
+def institutional_theme_delete(request: HttpRequest, pk) -> HttpResponse:
+    item = get_object_or_404(
+        InstitutionalTheme.objects.select_related("document_revision__document"),
+        pk=pk,
+    )
+    document = _guiding_document_for_user(request, item.document_revision.document_id, manage=True)
+    try:
+        item.delete()
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    except ProtectedError:
+        messages.error(
+            request,
+            "O tema possui OEIs vinculados; desvincule-os antes de excluir.",
+        )
+    else:
+        messages.success(request, "Tema estratégico removido.")
+    return redirect("management:guiding-document-detail", pk=document.pk)
+
+
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+def institutional_indicator_target_edit(
+    request: HttpRequest,
+    version_pk,
+    pk=None,
+) -> HttpResponse:
+    version = get_object_or_404(
+        InstitutionalObjectiveVersion.objects.select_related("document_revision__document", "objective"),
+        pk=version_pk,
+        document_revision__document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+    )
+    document = _guiding_document_for_user(request, version.document_revision.document_id, manage=True)
+    if version.document_revision.state not in {
+        GuidingDocumentRevisionState.DRAFT,
+        GuidingDocumentRevisionState.RETURNED,
+    }:
+        raise PermissionDenied("As metas desta revisão são imutáveis.")
+    item = (
+        get_object_or_404(
+            InstitutionalIndicatorTarget,
+            pk=pk,
+            institutional_objective_version=version,
+        )
+        if pk
+        else None
+    )
+    form = InstitutionalIndicatorTargetForm(
+        request.POST or None,
+        instance=item,
+        objective_version=version,
+    )
+    if request.method == "POST" and form.is_valid():
+        saved = form.save(commit=False)
+        saved.institutional_objective_version = version
+        try:
+            saved.save()
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, "Meta anual do indicador salva.")
+            return redirect("management:guiding-document-detail", pk=document.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"Meta anual (KR) do OEI {version.objective.code}",
+            "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
+        },
+    )
+
+
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@require_POST
+def institutional_indicator_target_delete(request: HttpRequest, pk) -> HttpResponse:
+    item = get_object_or_404(
+        InstitutionalIndicatorTarget.objects.select_related(
+            "institutional_objective_version__document_revision__document"
+        ),
+        pk=pk,
+    )
+    document = _guiding_document_for_user(
+        request,
+        item.institutional_objective_version.document_revision.document_id,
+        manage=True,
+    )
+    try:
+        item.delete()
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, "Meta anual do indicador removida.")
+    return redirect("management:guiding-document-detail", pk=document.pk)

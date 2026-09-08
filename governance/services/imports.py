@@ -74,7 +74,7 @@ def _date(value: Any) -> str | None:
         except ValueError:
             continue
         return parsed.isoformat()
-    return None
+    raise ValidationError("Data inválida; use DD/MM/AAAA ou AAAA-MM-DD.")
 
 
 def _decimal(value: Any) -> str | None:
@@ -87,15 +87,25 @@ def _decimal(value: Any) -> str | None:
         else:
             value = value.replace(".", "").replace(",", ".")
     try:
-        return str(Decimal(value).quantize(Decimal("0.01")))
-    except (InvalidOperation, ValueError):
-        return None
+        amount = Decimal(value).quantize(Decimal("0.01"))
+        if not amount.is_finite() or amount < 0 or amount >= Decimal("10000000000000000"):
+            raise ValueError
+        return str(amount)
+    except (InvalidOperation, ValueError) as exc:
+        raise ValidationError("Valor monetário inválido.") from exc
 
 
 def _instrument(data: dict[str, Any], instrument_type: str, sequence: int, labels: tuple[str, str, str]):
-    start = _date(data.get(labels[0]))
-    end = _date(data.get(labels[1]))
-    value = _decimal(data.get(labels[2]))
+    values = []
+    errors = []
+    for label, convert in zip(labels, (_date, _date, _decimal), strict=True):
+        try:
+            values.append(convert(data.get(label)))
+        except ValidationError as exc:
+            errors.extend(f"{label}: {message}" for message in exc.messages)
+    if errors:
+        raise ValidationError(errors)
+    start, end, value = values
     if not any([start, end, value]):
         return None
     return {
@@ -118,6 +128,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
         fatal = True
     number = _text(raw.get("Nº CONTRATO")) or "SEM"
     if number.upper() == "SEM":
+        number = "SEM"
         messages.append("Número do contrato pendente")
     try:
         year = int(raw.get("ANO"))
@@ -129,7 +140,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
     if not company:
         messages.append("Empresa ausente")
         fatal = True
-    unit = _text(raw.get("ÁREA DO GESTOR")) or "SEM-AREA"
+    unit = _text(raw.get("ÁREA DO GESTOR")).upper() or "SEM-AREA"
     if unit == "SEM-AREA":
         messages.append("Unidade pendente")
     object_text = _text(raw.get("OBJETO"))
@@ -137,13 +148,28 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
         messages.append("Objeto ausente")
         fatal = True
 
+    def instrument(*args):
+        nonlocal fatal
+        try:
+            return _instrument(*args)
+        except ValidationError as exc:
+            messages.extend(exc.messages)
+            fatal = True
+            return None
+
+    for label, choices in (("STATUS", STATUS_MAP), ("FASE DO CONTRATO", PHASE_MAP)):
+        value = _text(raw.get(label)).upper()
+        if value and value not in choices:
+            messages.append(f"{label}: opção inválida ({value}).")
+            fatal = True
+
     instruments = [
-        _instrument(raw, InstrumentType.ORIGINAL, 0, ("INICIAL", "FINAL", "VALOR ORIGINAL")),
+        instrument(raw, InstrumentType.ORIGINAL, 0, ("INICIAL", "FINAL", "VALOR ORIGINAL")),
     ]
     for sequence in range(1, 5):
         ordinal = f"{sequence}º"
         instruments.append(
-            _instrument(
+            instrument(
                 raw,
                 InstrumentType.ADDENDUM,
                 sequence,
@@ -153,7 +179,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
     for sequence in range(1, 3):
         ordinal = f"{sequence}ºA"
         instruments.append(
-            _instrument(
+            instrument(
                 raw,
                 InstrumentType.APOSTILLE,
                 sequence,
@@ -184,6 +210,25 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
         "renewal_started": _text(raw.get("INICIADO")).upper() == "SIM",
         "instruments": instruments,
     }
+    for model, field_name, key, label in (
+        (Contract, "number", "number", "Nº CONTRATO"),
+        (Contract, "year", "year", "ANO"),
+        (Contract, "procurement_process", "procurement_process", "PROCESSO SEI CONTRATAÇÃO"),
+        (Contract, "payment_process", "payment_process", "PROCESSO SEI PAGAMENTO"),
+        (Supplier, "legal_name", "company", "EMPRESA"),
+        (OrganizationUnit, "code", "unit", "ÁREA DO GESTOR"),
+        (ContractAssignment, "name", "manager", "GESTOR"),
+        (ContractAssignment, "registration", "manager_registration", "MATRÍCULA GESTOR"),
+        (ContractAssignment, "name", "inspector", "FISCAL"),
+        (ContractAssignment, "registration", "inspector_registration", "MATRÍCULA DO FISCAL"),
+    ):
+        if normalized[key] == "":
+            continue
+        try:
+            model._meta.get_field(field_name).clean(normalized[key], None)
+        except ValidationError as exc:
+            messages.extend(f"{label}: {message}" for message in exc.messages)
+            fatal = True
     if not normalized["manager"]:
         messages.append("Gestor pendente")
     if not normalized["inspector"]:
@@ -315,7 +360,7 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     for row in batch.rows.select_for_update().order_by("row_number"):
         data = row.normalized_data
         unit, _ = OrganizationUnit.objects.get_or_create(
-            code=data["unit"][:32], defaults={"name": data["unit"]}
+            code=data["unit"], defaults={"name": data["unit"]}
         )
         supplier, _ = Supplier.objects.update_or_create(
             cnpj=data["cnpj"],

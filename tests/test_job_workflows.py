@@ -28,6 +28,19 @@ def test_sync_records_client_initialization_failure(glpi_connection, monkeypatch
     assert glpi_connection.last_sync_at is None
 
 
+def test_connection_api_records_client_initialization_failure(
+    client, user_factory, glpi_connection, monkeypatch
+):
+    monkeypatch.setattr(
+        "integrations.services.client_for", Mock(side_effect=GLPIError("Credencial recusada"))
+    )
+    client.force_login(user_factory(role=Role.ADMIN))
+    response = client.post(f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/")
+    assert response.status_code == 400
+    glpi_connection.refresh_from_db()
+    assert glpi_connection.last_error == "Credencial recusada"
+
+
 def test_webhook_records_client_initialization_failure(glpi_connection, monkeypatch):
     from integrations import jobs
 
@@ -93,3 +106,77 @@ def test_worker_persists_failure_and_retries_successfully(monkeypatch):
     assert job.status == JobStatus.SUCCEEDED
     assert job.result == {"processed": 1}
     assert job.attempts == 2
+
+
+def test_worker_survives_database_failure_while_recording_handler_error(monkeypatch):
+    from django.db import OperationalError
+
+    from core.management.commands import runworker
+
+    broken_job = Mock(id=1, job_type="review.retry", payload={})
+    broken_job.fail.side_effect = OperationalError("Banco indisponível")
+    next_job = Mock(id=2, job_type="review.retry", payload={})
+    handler = Mock(side_effect=[RuntimeError("Falha de integração"), {"processed": 1}])
+    monkeypatch.setattr(runworker, "load_handlers", lambda: None)
+    monkeypatch.setattr(runworker, "schedule_periodic_jobs", lambda: None)
+    monkeypatch.setattr(runworker, "handlers", {"review.retry": handler})
+    monkeypatch.setattr(BackgroundJob, "recover_stale", Mock())
+    monkeypatch.setattr(BackgroundJob, "claim", Mock(side_effect=[broken_job, next_job]))
+    close_connections = Mock()
+    monkeypatch.setattr(runworker, "close_old_connections", close_connections)
+    stop = {}
+    monkeypatch.setattr(runworker.signal, "signal", lambda sig, callback: stop.update(callback=callback))
+    next_job.succeed.side_effect = lambda result: stop["callback"]()
+
+    runworker.Command().handle(once=False)
+
+    close_connections.assert_called_once_with()
+    next_job.succeed.assert_called_once_with({"processed": 1})
+
+
+def test_email_without_confirmed_delivery_is_failed_and_can_be_retried(user_factory, monkeypatch):
+    from core.models import EmailState, Notification
+    from governance import jobs
+
+    recipient = user_factory()
+    recipient.email = "recipient@example.org"
+    recipient.save(update_fields=["email"])
+    notification = Notification.objects.create(
+        recipient=recipient, dedup_key="email-delivery", title="Aviso", message="Mensagem"
+    )
+    send = Mock(side_effect=[0, 1])
+    monkeypatch.setattr(jobs, "send_mail", send)
+    payload = {"notification_id": str(notification.pk)}
+    with pytest.raises(RuntimeError, match="não confirmou"):
+        jobs.send_notification_email(payload)
+    notification.refresh_from_db()
+    assert notification.email_state == EmailState.FAILED
+    assert notification.email_error
+
+    assert jobs.send_notification_email(payload) == {"sent": 1}
+    notification.refresh_from_db()
+    assert notification.email_state == EmailState.SENT
+    assert notification.email_error == ""
+    assert jobs.send_notification_email(payload) == {"already_sent": True}
+    assert send.call_count == 2
+
+
+def test_email_queued_before_user_deactivation_is_skipped(user_factory, monkeypatch):
+    from core.models import EmailState, Notification
+    from governance import jobs
+
+    recipient = user_factory()
+    recipient.email = "former-user@example.org"
+    recipient.save(update_fields=["email"])
+    notification = Notification.objects.create(
+        recipient=recipient, dedup_key="inactive-email", title="Aviso", message="Mensagem"
+    )
+    recipient.is_active = False
+    recipient.save(update_fields=["is_active"])
+    send = Mock()
+    monkeypatch.setattr(jobs, "send_mail", send)
+
+    assert jobs.send_notification_email({"notification_id": str(notification.pk)}) == {"skipped": True}
+    notification.refresh_from_db()
+    assert notification.email_state == EmailState.SKIPPED
+    send.assert_not_called()

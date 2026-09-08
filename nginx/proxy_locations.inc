@@ -21,7 +21,7 @@ location ~ ^/(servicos|processos|fornecedores|contratos|documentos-direcionadore
     limit_req zone=public_limit burst=30 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
@@ -39,7 +39,7 @@ location = / {
     limit_req zone=public_limit burst=30 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
@@ -55,7 +55,7 @@ location ~ ^/(conta/entrar|admin/login)/$ {
     limit_req zone=auth_limit burst=10 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
@@ -66,7 +66,7 @@ location /api/ {
     limit_req zone=api_limit burst=60 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
@@ -76,7 +76,7 @@ location /api/ {
 location / {
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;

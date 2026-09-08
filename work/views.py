@@ -139,7 +139,9 @@ def project_list(request: HttpRequest) -> HttpResponse:
     if unit_id:
         queryset = queryset.filter(unit_id=unit_id)
     projects = list(queryset)
-    if health in {"OVERDUE", "ATTENTION", "ON_TRACK"}:
+    if health == "ACTION_REQUIRED":
+        projects = [project for project in projects if project.health in {"OVERDUE", "ATTENTION"}]
+    elif health in {"OVERDUE", "ATTENTION", "ON_TRACK"}:
         projects = [project for project in projects if project.health == health]
     else:
         health = ""

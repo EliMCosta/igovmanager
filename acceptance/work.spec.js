@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-const { login } = require("./helpers");
+const { login, paginatedResults, resetSession } = require("./helpers");
 
 test("projetos e tarefas integram navegação, filtros e caixas de trabalho", async ({
   page,
@@ -44,17 +44,33 @@ test("projeto percorre tarefa, impedimento, checklist e encerramento pelo navega
   page.on("pageerror", error => errors.push(error.message));
   page.on("dialog", dialog => dialog.accept());
   await login(page, "admin.local");
+  const actionsResponse = await page.request.get("/api/v1/governanca/planejamento/acoes/");
+  expect(actionsResponse.status()).toBe(200);
+  const action = paginatedResults(await actionsResponse.json()).find(item => item.code === "ACE-ACAO-01");
+  expect(action).toBeTruthy();
   await page.goto("/gestao/projetos/novo/");
   await page.getByLabel(/Código/).fill(`REV-${suffix}`);
   await page.getByLabel(/Título/).fill(projectTitle);
   await page.getByLabel(/Descrição/).fill("Entrega com aceite verificado.");
   await page.getByLabel(/Gestor/).selectOption({ label: "admin.local" });
-  await page.getByLabel("Início planejado").fill("2026-01-01");
-  await page.getByLabel("Fim planejado").fill("2027-12-31");
+  await page.getByLabel("Início planejado").fill(action.planned_start);
+  await page.getByLabel("Fim planejado").fill(action.planned_end);
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(projectTitle);
   const projectUrl = page.url();
+  const projectId = new URL(projectUrl).pathname.split("/").filter(Boolean).at(-1);
+  await resetSession(page);
+  await login(page, "bruno.governanca");
+  const linkResponse = await page.goto(`/gestao/governanca/planejamento/acoes/${action.id}/projetos/`);
+  expect(linkResponse.status()).toBe(200);
+  await page.locator('select[name="project"]').selectOption(projectId);
+  await page.getByRole("button", { name: "Vincular projeto", exact: true }).click();
+  await expect(page.getByRole("link", { name: new RegExp(projectTitle) })).toBeVisible();
+  await resetSession(page);
+  await login(page, "admin.local");
+  await page.goto(projectUrl);
   await page.getByRole("button", { name: "Ativar", exact: true }).click();
+  await expect(page.locator(".content-heading")).toContainText("Ativo");
   await page.getByRole("link", { name: "Nova tarefa", exact: true }).click();
   await page.getByLabel(/Título/).fill(taskTitle);
   await page.getByLabel(/Responsável/).selectOption({ label: "admin.local" });

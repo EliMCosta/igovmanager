@@ -327,6 +327,16 @@ def protect_project_member_removal(sender, instance: ProjectMember, **kwargs):
         assignee_id=instance.user_id
     ).exists():
         raise ValidationError("Reatribua as tarefas abertas antes de remover o membro.")
+    if (
+        instance.unit_id != instance.project.unit_id
+        and not instance.project.memberships.filter(unit_id=instance.unit_id).exclude(pk=instance.pk).exists()
+        and instance.project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(
+            unit_id=instance.unit_id
+        ).exists()
+    ):
+        raise ValidationError(
+            "A unidade executa tarefas abertas; mantenha um representante na equipe antes de remover o membro."
+        )
     pool_tasks = instance.project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(
         assignee__isnull=True,
         unit_id=instance.unit_id,

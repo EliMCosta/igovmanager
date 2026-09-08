@@ -284,11 +284,10 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     expected_navigation_order = (
         ">Visão geral<",
         "<summary>Governança</summary>",
-        ">Visão da governança<",
+        ">Documentos direcionadores<",
         ">Planejamento de TIC<",
         ">Decisões e supervisão<",
         ">Organização<",
-        ">Documentos direcionadores<",
         "<summary>Gestão</summary>",
         ">Riscos<",
         ">Indicadores e IMR<",

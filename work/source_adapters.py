@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from core.models import CapabilityCode
 from core.permissions import has_capability
 
-from .adapters import SourceTaskSpec, register_adapter
+from .adapters import register_adapter
 
 DOMAIN_CAPABILITIES = {
     "estrategia": (CapabilityCode.GOVERNANCE_MANAGE,),
@@ -67,9 +67,7 @@ class ResponsibilitySourceAdapter:
 
     def can_view(self, *, user, task) -> bool:
         participants = {
-            int(value)
-            for value in task.source_snapshot.get("participant_ids", [])
-            if str(value).isdigit()
+            int(value) for value in task.source_snapshot.get("participant_ids", []) if str(value).isdigit()
         }
         if task.assignee_id:
             participants.add(task.assignee_id)
@@ -95,13 +93,14 @@ class ResponsibilitySourceAdapter:
             raise ValidationError("A origem desta responsabilidade exige uma pessoa responsável.")
         model = apps.get_model(model_label)
         source = model.objects.select_for_update().get(pk=task.source_object_id)
+        if model_label == "governance.planningmonitoringperiod" and field == "decision_recorder":
+            from governance.services.planning import reassign_monitoring_recorder
+
+            reassign_monitoring_recorder(source, actor, assignee)
+            return
         setattr(source, field, assignee)
         source.full_clean()
         source.save(update_fields=[field, "updated_at"])
-
-    def synchronize(self, *, object_id: str | None = None) -> list[SourceTaskSpec]:
-        # The legacy modules are collected together to preserve cross-domain deduplication.
-        return []
 
 
 class OperationSourceAdapter:
@@ -121,9 +120,6 @@ class OperationSourceAdapter:
     def apply_assignment(self, *, task, assignee, actor) -> None:
         # Operational records do not have an executor field of their own.
         return None
-
-    def synchronize(self, *, object_id: str | None = None) -> list[SourceTaskSpec]:
-        return []
 
 
 register_adapter(ResponsibilitySourceAdapter("governance"))

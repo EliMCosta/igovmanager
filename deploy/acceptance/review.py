@@ -19,6 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase", choices=["all", "acceptance"], default="all")
     parser.add_argument("--runs", type=int, choices=[1, 2], default=2)
+    parser.add_argument("--suite", choices=["all", "compliance"], default="all")
     args = parser.parse_args()
     python = ROOT / ".venv/bin/python"
     if Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
@@ -62,14 +63,6 @@ def main():
     caddy.write_text(
         "https://glpi-tls.local, https://localhost {\n tls internal\n reverse_proxy glpi:80\n}\n"
     )
-    nginx = artifacts / "nginx.conf"
-    # All synthetic personas share one browser container IP. Keep production
-    # throttling unchanged while allowing the acceptance suite's login volume.
-    nginx.write_text(
-        (ROOT / "nginx/default.conf")
-        .read_text()
-        .replace("zone=auth_limit:10m rate=5r/m", "zone=auth_limit:10m rate=30r/s")
-    )
     override = artifacts / "compose.json"
     override.write_text(
         json.dumps(
@@ -80,7 +73,6 @@ def main():
                         "ports": [f"127.0.0.1:{tls}:443"],
                         "volumes": [f"{caddy}:/etc/caddy/Caddyfile:ro,z"],
                     },
-                    "proxy": {"volumes": [f"{nginx}:/etc/nginx/conf.d/default.conf:ro,z"]},
                     "playwright": {
                         "volumes": [
                             f"{artifacts}/browser:/work/test-results:z",
@@ -212,7 +204,10 @@ def main():
             run(compose + ["up", "-d", "proxy", "worker"])
             ready("init", completed=True)
             ready("proxy")
-            run(compose + ["run", "--rm", "--no-deps", "playwright"])
+            browser_command = compose + ["run", "--rm", "--no-deps", "playwright"]
+            if args.suite == "compliance":
+                browser_command += ["npm", "run", "test:acceptance:compliance"]
+            run(browser_command)
             logs(f"acceptance-{index}")
             # Preserve each browser run before resetting disposable volumes.
             for name in ("browser", "report"):
@@ -221,6 +216,18 @@ def main():
                     path.rename(artifacts / f"{name}-{index}")
             if index < args.runs:
                 run(compose + ["down", "-v"])
+        if args.suite == "compliance":
+            run(
+                [
+                    str(python),
+                    "-m",
+                    "pytest",
+                    "--ds=config.postgres_test_settings",
+                    "tests/test_compliance.py",
+                    "tests/test_compliance_review.py",
+                ]
+            )
+            return
         run(
             [
                 str(python),

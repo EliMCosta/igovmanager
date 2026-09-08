@@ -10,6 +10,16 @@ from integrations.security import (
 )
 
 
+class ReconciliationInputSerializer(serializers.Serializer):
+    choice = serializers.ChoiceField(choices=["local", "external"])
+    confirmed = serializers.BooleanField(required=True)
+
+    def validate_confirmed(self, value):
+        if not value:
+            raise serializers.ValidationError("Confirme explicitamente a conciliação.")
+        return value
+
+
 class GLPIConnectionSerializer(serializers.ModelSerializer):
     secret_fields = {
         "app_token",

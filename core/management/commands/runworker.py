@@ -63,6 +63,11 @@ class Command(BaseCommand):
                 job.succeed(result)
             except Exception as exc:  # worker boundary: persist and retry every failure
                 logger.exception("Background job %s failed", job.id)
-                job.fail(exc)
+                try:
+                    job.fail(exc)
+                except DatabaseError:
+                    # The durable RUNNING attempt is recovered after its lease expires.
+                    logger.exception("Não foi possível registrar a falha do trabalho %s.", job.id)
+                    close_old_connections()
             if options["once"]:
                 return

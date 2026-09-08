@@ -31,14 +31,20 @@ HEADERS = [
 ]
 
 
-def _contract_rows(user):
+def _contract_rows(user, *, unit_id=""):
     queryset = scope_queryset(
         Contract.objects.select_related("supplier", "unit").prefetch_related("assignments"),
         user,
     )
+    if unit_id:
+        from core.models import OrganizationUnit
+        from core.unit_scope import unit_scope_query
+
+        unit = OrganizationUnit.objects.get(pk=unit_id)
+        queryset = queryset.filter(unit_scope_query(unit))
     for contract in queryset:
-        managers = [item.name for item in contract.assignments.all() if item.role == "MANAGER"]
-        inspectors = [item.name for item in contract.assignments.all() if item.role != "MANAGER"]
+        managers = [item.name for item in contract.assignments.all() if item.active and item.role == "MANAGER"]
+        inspectors = [item.name for item in contract.assignments.all() if item.active and item.role != "MANAGER"]
         yield [
             contract.display_number,
             contract.supplier.legal_name,
@@ -48,7 +54,7 @@ def _contract_rows(user):
             contract.get_status_display(),
             contract.get_phase_display(),
             contract.current_end_date.isoformat() if contract.current_end_date else "",
-            str(contract.current_value or ""),
+            str(contract.current_value) if contract.current_value is not None else "",
             contract.renewal_state.label,
             "; ".join(managers),
             "; ".join(inspectors),
@@ -86,7 +92,7 @@ def generate_export(export: ExportRequest) -> ExportRequest:
     export.status = ExportStatus.PROCESSING
     export.save(update_fields=["status", "updated_at"])
     try:
-        rows = list(_contract_rows(export.requested_by))
+        rows = list(_contract_rows(export.requested_by, unit_id=export.parameters.get("unit_id", "")))
         stamp = timezone.localdate().isoformat()
         if export.format == ExportFormat.CSV:
             content = _csv(rows)

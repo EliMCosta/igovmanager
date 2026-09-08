@@ -18,7 +18,7 @@ from core.models import (
     Role,
     RoleAssignment,
 )
-from core.permissions import has_role
+from core.permissions import has_any_capability, has_role
 from governance.models import (
     GuidingDocument,
     GuidingDocumentKind,
@@ -49,7 +49,7 @@ def inspect_guiding_document_pdf(upload) -> tuple[str, int, str, str]:
 
 def can_manage_guiding_document(user, document: GuidingDocument) -> bool:
     unit_id = "" if document.unit_id is None else str(document.unit_id)
-    return has_role(user, CapabilityCode.GUIDING_DOCUMENTS_MANAGE, unit_id=unit_id)
+    return has_any_capability(user, CapabilityCode.GUIDING_DOCUMENTS_MANAGE, unit_id=unit_id)
 
 
 def _ensure_manager(user, document: GuidingDocument) -> None:

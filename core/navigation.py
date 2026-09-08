@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 from django.urls import reverse
 
+from core.models import CapabilityCode
+
 
 @dataclass(frozen=True)
 class NavigationItem:
@@ -13,6 +15,8 @@ class NavigationItem:
     section: str | None = None
     area: str | None = None
     branch: str | None = None
+    icon: str = ""
+    global_capabilities: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -55,38 +59,109 @@ BRANCHES = {
 }
 
 ITEMS = {
-    "dashboard": NavigationItem("dashboard", "Visão geral", "management:dashboard"),
-    "tasks": NavigationItem("tasks", "Tarefas", "management:task-list", "management"),
-    "notifications": NavigationItem("notifications", "Notificações", "management:notification-list"),
-    "governance-overview": NavigationItem(
-        "governance-overview",
-        "Visão da governança",
-        "management:governance-dashboard",
-        "governance",
-    ),
-    "planning": NavigationItem(
-        "planning",
-        "Planejamento de TIC",
-        "management:planning-list",
-        "governance",
-    ),
-    "decisions": NavigationItem(
-        "decisions", "Decisões e supervisão", "management:decision-list", "governance"
-    ),
-    "organization": NavigationItem("organization", "Organização", "management:organization", "governance"),
+    "dashboard": NavigationItem("dashboard", "Visão geral", "management:dashboard", icon="dashboard"),
     "guiding_documents": NavigationItem(
         "guiding_documents",
         "Documentos direcionadores",
         "management:guiding-document-list",
         "governance",
+        icon="normative",
     ),
+    "planning": NavigationItem(
+        "planning", "Planejamento de TIC", "management:planning-list", "governance", icon="target"
+    ),
+    "decisions": NavigationItem(
+        "decisions", "Decisões e supervisão", "management:decision-list", "governance", icon="decision"
+    ),
+    "organization": NavigationItem(
+        "organization", "Organização", "management:organization", "governance", icon="organization"
+    ),
+    "tasks": NavigationItem("tasks", "Tarefas", "management:task-list", "management", icon="briefcase"),
     "compliance-overview": NavigationItem(
         "compliance-overview",
         "Conformidade",
         "compliance:compliance-dashboard",
         "management",
         "compliance",
+        icon="check-circle",
     ),
+    "risks": NavigationItem("risks", "Riscos", "management:risk-list", "management", icon="risk"),
+    "indicators": NavigationItem(
+        "indicators", "Indicadores e IMR", "management:indicator-list", "management", icon="indicator"
+    ),
+    "changes": NavigationItem("changes", "Mudanças", "management:change-list", "management", icon="change"),
+    "continuity": NavigationItem(
+        "continuity", "Continuidade", "management:continuity-list", "management", icon="continuity"
+    ),
+    "supplier-performance": NavigationItem(
+        "supplier-performance",
+        "Desempenho de fornecedores",
+        "management:supplier-evaluation-list",
+        "management",
+        icon="supplier-score",
+    ),
+    "topology": NavigationItem(
+        "topology", "Topologia e impacto", "management:topology", "management", icon="topology"
+    ),
+    "projects": NavigationItem(
+        "projects", "Projetos", "management:project-list", "portfolio", icon="briefcase"
+    ),
+    "services": NavigationItem(
+        "services", "Serviços", "management:service-list", "portfolio", icon="services"
+    ),
+    "processes": NavigationItem(
+        "processes", "Processos", "management:process-list", "portfolio", icon="processes"
+    ),
+    "suppliers": NavigationItem(
+        "suppliers", "Fornecedores", "management:supplier-list", "portfolio", icon="suppliers"
+    ),
+    "contracts": NavigationItem(
+        "contracts", "Contratos", "management:contract-list", "portfolio", icon="contracts"
+    ),
+    "publications": NavigationItem(
+        "publications", "Publicações", "management:publication-list", "operation", icon="publication"
+    ),
+    "pages": NavigationItem(
+        "pages",
+        "Páginas institucionais",
+        "management:page-list",
+        "operation",
+        icon="pages",
+        global_capabilities=(CapabilityCode.PAGES_MANAGE,),
+    ),
+    "imports": NavigationItem(
+        "imports",
+        "Importações",
+        "management:import-list",
+        "operation",
+        icon="import",
+        global_capabilities=(
+            CapabilityCode.CONTRACT_IMPORT_VIEW,
+            CapabilityCode.CONTRACT_IMPORT_MANAGE,
+            CapabilityCode.SCF_CATALOG_IMPORT,
+        ),
+    ),
+    "exports": NavigationItem(
+        "exports", "Exportações de contratos", "management:export-list", "operation", icon="contracts"
+    ),
+    "jobs": NavigationItem(
+        "jobs",
+        "Fila de processamento",
+        "management:job-list",
+        "operation",
+        icon="queue",
+        global_capabilities=(CapabilityCode.JOBS_VIEW,),
+    ),
+    "audit": NavigationItem(
+        "audit",
+        "Trilha de auditoria",
+        "management:audit-list",
+        "operation",
+        icon="audit",
+        global_capabilities=(CapabilityCode.AUDIT_VIEW,),
+    ),
+    "notifications": NavigationItem("notifications", "Notificações", "management:notification-list"),
+    "help": NavigationItem("help", "Ajuda", "management:help"),
     "compliance-programs": NavigationItem(
         "compliance-programs",
         "Programas e baselines",
@@ -150,45 +225,17 @@ ITEMS = {
         "compliance",
         "compliance-results",
     ),
-    "risks": NavigationItem("risks", "Riscos", "management:risk-list", "management"),
-    "indicators": NavigationItem(
-        "indicators", "Indicadores e IMR", "management:indicator-list", "management"
-    ),
-    "changes": NavigationItem("changes", "Mudanças", "management:change-list", "management"),
-    "continuity": NavigationItem("continuity", "Continuidade", "management:continuity-list", "management"),
-    "supplier-performance": NavigationItem(
-        "supplier-performance",
-        "Desempenho de fornecedores",
-        "management:supplier-evaluation-list",
-        "management",
-    ),
-    "topology": NavigationItem("topology", "Topologia e impacto", "management:topology", "management"),
-    "projects": NavigationItem("projects", "Projetos", "management:project-list", "portfolio"),
-    "services": NavigationItem("services", "Serviços", "management:service-list", "portfolio"),
-    "processes": NavigationItem("processes", "Processos", "management:process-list", "portfolio"),
-    "suppliers": NavigationItem("suppliers", "Fornecedores", "management:supplier-list", "portfolio"),
-    "contracts": NavigationItem("contracts", "Contratos", "management:contract-list", "portfolio"),
-    "publications": NavigationItem("publications", "Publicações", "management:publication-list", "operation"),
-    "pages": NavigationItem("pages", "Páginas institucionais", "management:page-list", "operation"),
-    "imports": NavigationItem("imports", "Importações", "management:import-list", "operation"),
-    "exports": NavigationItem("exports", "Exportações", "management:export-list", "operation"),
-    "jobs": NavigationItem("jobs", "Fila de processamento", "management:job-list", "operation"),
-    "audit": NavigationItem("audit", "Trilha de auditoria", "management:audit-list", "operation"),
     "settings-overview": NavigationItem(
         "settings-overview", "Visão geral", "management:settings-overview", "settings"
     ),
-    "settings-users": NavigationItem(
-        "settings-users", "Usuários", "management:user-list", "settings"
-    ),
+    "settings-users": NavigationItem("settings-users", "Usuários", "management:user-list", "settings"),
     "settings-roles": NavigationItem(
         "settings-roles", "Papéis e permissões", "management:access-role-list", "settings"
     ),
     "settings-units": NavigationItem(
         "settings-units", "Unidades organizacionais", "management:unit-list", "settings"
     ),
-    "integrations": NavigationItem(
-        "integrations", "Integrações", "management:integration-list", "settings"
-    ),
+    "integrations": NavigationItem("integrations", "Integrações", "management:integration-list", "settings"),
     "reference-values": NavigationItem(
         "reference-values", "Listas auxiliares", "management:reference-value-list", "settings"
     ),
@@ -320,8 +367,8 @@ _routes(
 _routes("management", "notifications", ("notification-list", "notification-read"))
 _route("management", "notification-list", "notifications")
 _route("management", "notification-read", "notifications", "Notificação")
+_route("management", "help", "help")
 
-_route("management", "governance-dashboard", "governance-overview")
 _route("management", "planning-list", "planning", local_item="planning-cycles")
 _routes(
     "management",
@@ -844,6 +891,10 @@ for _route_name, _label in (
     ("assignment-create", "Adicionar responsável"),
     ("financial-create", "Adicionar lançamento financeiro"),
     ("obligation-create", "Adicionar obrigação"),
+    ("instrument-edit", "Editar instrumento"),
+    ("assignment-edit", "Editar responsável"),
+    ("financial-edit", "Editar lançamento financeiro"),
+    ("obligation-edit", "Atualizar cumprimento da obrigação"),
     ("contract-review-create", "Nova fiscalização mensal"),
     ("contract-review-edit", "Editar fiscalização mensal"),
     ("export-create", "Exportar contratos"),
@@ -901,6 +952,7 @@ _routes(
         "publication-approve",
         "publication-reassign",
         "publication-withdraw",
+        "publication-plan-preview-download",
     ),
 )
 _route("management", "page-list", "pages")
@@ -1434,6 +1486,40 @@ _route(
 _route("compliance", "report-download", "compliance-reports")
 
 
+def sidebar_navigation(state, *, global_capabilities, compliance_access):
+    sections = []
+    for section, label in SECTIONS.items():
+        links = []
+        for item in ITEMS.values():
+            if item.section != section or not item.icon:
+                continue
+            if item.area == "compliance" and not compliance_access:
+                continue
+            if item.global_capabilities and not set(item.global_capabilities).intersection(
+                global_capabilities
+            ):
+                continue
+            links.append(
+                {
+                    "key": item.key,
+                    "label": item.label,
+                    "url": reverse(item.url_name),
+                    "icon": item.icon,
+                    "active": state["item"] == item.key or bool(item.area and state["area"] == item.area),
+                }
+            )
+        if links:
+            sections.append(
+                {
+                    "key": section,
+                    "label": label,
+                    "items": links,
+                    "active": state["section"] == section,
+                }
+            )
+    return sections
+
+
 def _empty_state() -> dict[str, object]:
     return {
         "section": "",
@@ -1446,18 +1532,33 @@ def _empty_state() -> dict[str, object]:
     }
 
 
+LOCAL_ITEMS = {
+    "planning-objectives": NavigationItem(
+        "planning-objectives", "Objetivos Estratégicos de TIC", "management:objective-list"
+    ),
+    "contract-reviews": NavigationItem(
+        "contract-reviews", "Fiscalizações", "management:contract-review-list"
+    ),
+    "publication-sources": NavigationItem(
+        "publication-sources", "Preparar conteúdo", "management:publication-source-list"
+    ),
+}
+
+
 def _local_link(
     key: str,
-    label: str,
-    url_name: str,
     *,
     active: bool,
+    item_key: str | None = None,
+    label: str | None = None,
     mobile_current: bool | None = None,
 ) -> dict[str, object]:
+    item_key = item_key or key
+    item = ITEMS[item_key] if item_key in ITEMS else LOCAL_ITEMS[item_key]
     return {
         "key": key,
-        "label": label,
-        "url": reverse(url_name),
+        "label": label or item.label,
+        "url": reverse(item.url_name),
         "active": active,
         "mobile_current": active if mobile_current is None else mobile_current,
     }
@@ -1475,130 +1576,65 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
             "primary": [
                 _local_link(
                     "planning-cycles",
-                    "Ciclos e planos",
-                    "management:planning-list",
+                    item_key="planning",
+                    label="Ciclos e planos",
                     active=local_item == "planning-cycles",
                 ),
-                _local_link(
-                    "planning-objectives",
-                    "Objetivos Estratégicos de TIC",
-                    "management:objective-list",
-                    active=local_item == "planning-objectives",
-                ),
+                _local_link("planning-objectives", active=local_item == "planning-objectives"),
             ],
             "secondary": [],
         }
 
     if area == "compliance":
-        branch_links = {
-            "compliance-assessment": (
-                "Avaliação de controles",
-                "compliance:campaign-list",
-            ),
-            "compliance-external-audit": (
-                "Auditoria",
-                "compliance:external-audit-engagement-list",
-            ),
-            "compliance-results": ("Resultados", "compliance:finding-list"),
+        branch_items = {
+            "compliance-assessment": "compliance-campaigns",
+            "compliance-external-audit": "compliance-external-audits",
+            "compliance-results": "compliance-findings",
         }
         primary = [
             _local_link(
                 "compliance-overview",
-                "Visão geral",
-                "compliance:compliance-dashboard",
+                label="Visão geral",
                 active=local_item == "compliance-overview",
             ),
             _local_link(
                 "compliance-programs",
-                "Programas",
-                "compliance:program-list",
+                label="Programas",
                 active=local_item == "compliance-programs",
             ),
         ]
-        for key, (label, url_name) in branch_links.items():
+        for key, item_key in branch_items.items():
             primary.append(
                 _local_link(
                     key,
-                    label,
-                    url_name,
+                    item_key=item_key,
+                    label=BRANCHES[key],
                     active=branch == key,
                     mobile_current=False,
                 )
             )
-
-        secondary_definitions = {
-            "compliance-assessment": (
-                ("compliance-campaigns", "Campanhas", "compliance:campaign-list"),
-                ("compliance-assessments", "Avaliações", "compliance:assessment-list"),
-                ("compliance-evidence", "Evidências", "compliance:evidence-list"),
-            ),
-            "compliance-external-audit": (
-                (
-                    "compliance-external-audits",
-                    "Auditorias",
-                    "compliance:external-audit-engagement-list",
-                ),
-                (
-                    "compliance-external-reports",
-                    "Relatórios recebidos",
-                    "compliance:external-report-list",
-                ),
-            ),
-            "compliance-results": (
-                ("compliance-findings", "Achados", "compliance:finding-list"),
-                ("compliance-reports", "Exportações", "compliance:report-list"),
-            ),
+        local_labels = {
+            "compliance-external-audits": "Auditorias",
+            "compliance-findings": "Achados",
+            "compliance-reports": "Exportações",
         }
         secondary = [
-            _local_link(key, label, url_name, active=local_item == key)
-            for key, label, url_name in secondary_definitions.get(branch, ())
+            _local_link(entry.key, label=local_labels.get(entry.key), active=local_item == entry.key)
+            for entry in ITEMS.values()
+            if entry.area == area and entry.branch == branch and branch
         ]
-        return {
-            "label": "Conformidade",
-            "primary": primary,
-            "secondary": secondary,
-        }
+        return {"label": AREAS[area][0], "primary": primary, "secondary": secondary}
 
-    if item == "contracts":
+    if item in {"contracts", "publications"}:
+        child = "contract-reviews" if item == "contracts" else "publication-sources"
         return {
-            "label": "Contratos",
+            "label": ITEMS[item].label,
             "primary": [
-                _local_link(
-                    "contracts",
-                    "Contratos",
-                    "management:contract-list",
-                    active=local_item != "contract-reviews",
-                ),
-                _local_link(
-                    "contract-reviews",
-                    "Fiscalizações",
-                    "management:contract-review-list",
-                    active=local_item == "contract-reviews",
-                ),
+                _local_link(item, active=local_item != child),
+                _local_link(child, active=local_item == child),
             ],
             "secondary": [],
         }
-
-    if item == "publications":
-        return {
-            "label": "Publicações",
-            "primary": [
-                _local_link(
-                    "publications",
-                    "Publicações",
-                    "management:publication-list",
-                    active=local_item != "publication-sources",
-                ),
-                _local_link(
-                    "publication-sources",
-                    "Preparar conteúdo",
-                    "management:publication-source-list",
-                    active=local_item == "publication-sources",
-                ),
-            ],
-            "secondary": [],
-        }
-
     return {}
 
 
@@ -1672,9 +1708,14 @@ def management_navigation_state(request) -> dict[str, object]:
 
 
 for _pdca_route in (
-    "planning-pdca", "planning-baseline-create", "planning-copy-controls",
-    "planning-authorization-request", "planning-authorization-decide",
-    "planning-review-create", "planning-review-edit", "planning-improvement-create",
+    "planning-pdca",
+    "planning-baseline-create",
+    "planning-copy-controls",
+    "planning-authorization-request",
+    "planning-authorization-decide",
+    "planning-review-create",
+    "planning-review-edit",
+    "planning-improvement-create",
     "planning-improvement-verify",
 ):
     _route("management", _pdca_route, "planning", current_label="PDCA e compromissos")

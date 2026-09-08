@@ -40,8 +40,6 @@ class SourceAdapter(Protocol):
 
     def apply_assignment(self, *, task, assignee, actor) -> None: ...
 
-    def synchronize(self, *, object_id: str | None = None) -> list[SourceTaskSpec]: ...
-
 
 _REGISTRY: dict[str, SourceAdapter] = {}
 
@@ -58,10 +56,6 @@ def register_adapter(adapter: SourceAdapter) -> SourceAdapter:
 
 def get_adapter(source_type: str) -> SourceAdapter | None:
     return _REGISTRY.get(source_type.strip().casefold())
-
-
-def registered_adapters() -> tuple[SourceAdapter, ...]:
-    return tuple(_REGISTRY.values())
 
 
 def source_can_view(*, user, task) -> bool:

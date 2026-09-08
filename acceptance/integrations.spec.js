@@ -57,7 +57,13 @@ test("GLPI 10 contém ativos, fornecedor, contrato, custo, chamado e mudança si
   const contracts = await (
     await glpi.get("/apirest.php/Contract?range=0-499")
   ).json();
-  const contract = contracts.find((item) => item.num === "ACE-001/2026");
+  await login(page, "admin.local");
+  const localResponse = await page.request.get("/api/v1/contratos/");
+  expect(localResponse.status()).toBe(200);
+  const localContract = paginatedResults(await localResponse.json()).find(item => item.number === "ACE-001");
+  expect(localContract).toBeTruthy();
+  const contractNumber = `${localContract.number}/${localContract.year}`;
+  const contract = contracts.find((item) => item.num === contractNumber);
   expect(contract).toBeTruthy();
   expect(contract.name).toContain("[ACE]");
   for (const relationType of [
@@ -72,12 +78,11 @@ test("GLPI 10 contém ativos, fornecedor, contrato, custo, chamado e mudança si
       relations.some(
         (item) => String(item.contracts_id) === String(contract.id),
       ),
-      `${relationType}: contrato ACE-001/2026`,
+      `${relationType}: contrato ${contractNumber}`,
     ).toBeTruthy();
   }
   await glpi.dispose();
 
-  await login(page, "admin.local");
   await page.goto("/gestao/configuracoes/integracoes/");
   await expect(
     page.getByRole("heading", { name: "GLPI 10 — Aceite local" }),
@@ -180,7 +185,9 @@ test("conciliação rejeita decisão sem confirmação explícita", async ({
     },
   );
   expect(response.status()).toBe(400);
-  expect((await response.json()).detail).toContain("Confirme explicitamente");
+  expect((await response.json()).error.detail.confirmed).toContain(
+    "Confirme explicitamente a conciliação.",
+  );
 });
 
 test("notificações viram e-mail no Mailpit e trabalhos permanecem auditáveis", async ({
