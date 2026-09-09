@@ -1,7 +1,7 @@
 from django.urls import path
 
 from compliance import views as compliance_views
-from governance import pdca_views
+from governance import grc_views, pdca_views
 from governance.management_views import (
     catalog,
     changes,
@@ -25,6 +25,18 @@ from work import views as work_views
 app_name = "management"
 
 urlpatterns = [
+    path("governanca/modelos-relatorios/<uuid:pk>/", grc_views.profile_edit, name="grc-profile-edit"),
+    path("governanca/riscos/programa/", grc_views.institutional_program, name="risk-program"),
+    path("governanca/riscos/<uuid:pk>/institucionalizar/", grc_views.risk_admit, name="risk-admit"),
+    path("governanca/riscos/<uuid:pk>/tratamento/", grc_views.risk_treatment, name="risk-treatment"),
+    path("governanca/encaminhamentos/<uuid:pk>/documento/", grc_views.referral_download, name="risk-referral-download"),
+    path("governanca/relatorios-grc/", grc_views.report_list, name="grc-report-list"),
+    path("governanca/relatorios-grc/novo/", grc_views.report_edit, name="grc-report-create"),
+    path("governanca/relatorios-grc/<uuid:pk>/", grc_views.report_detail, name="grc-report-detail"),
+    path("governanca/relatorios-grc/<uuid:pk>/editar/", grc_views.report_edit, name="grc-report-edit"),
+    path("governanca/relatorios-grc/<uuid:pk>/arquivo/<str:format>/", grc_views.report_download, name="grc-report-download"),
+    path("governanca/relatorios-grc/<uuid:pk>/<str:action>/", grc_views.report_action, name="grc-report-action"),
+    path("governanca/correspondencias/<uuid:pk>/documento/", grc_views.correspondence_download, name="grc-correspondence-download"),
     path("publicacoes/<uuid:pk>/previa-plano.pdf", publications.publication_plan_preview_download, name="publication-plan-preview-download"),
     path("governanca/planejamento/revisoes/<uuid:pk>/pdca/", pdca_views.workspace, name="planning-pdca"),
     path("governanca/planejamento/revisoes/<uuid:pk>/baseline/novo/", pdca_views.baseline_create, name="planning-baseline-create"),

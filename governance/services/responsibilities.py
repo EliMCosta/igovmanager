@@ -23,7 +23,6 @@ from compliance.models import (
     ExternalAuditDiligenceStatus,
     FindingAction,
     FindingActionStatus,
-    FindingSeverity,
 )
 from core.models import (
     CapabilityCode,
@@ -71,7 +70,6 @@ from governance.models import (
 )
 from governance.services.attention import (
     ATTENTION_HORIZON_DAYS,
-    FINAL_FINDING_STATUSES,
     PERSONAL_TASK_DOMAINS,
     PERSONAL_TASK_GROUP_LABELS,
     PERSONAL_TASK_GROUPS,
@@ -458,9 +456,8 @@ def _personal_task_candidates(
                 )
             )
         for item in records.get("findings", []):
-            severe = item.severity in {FindingSeverity.HIGH, FindingSeverity.CRITICAL}
             state, urgency, due_date = _finding_priority_details(item, today=today)
-            if item.owner_id != user.pk or (urgency != 0 and not severe):
+            if item.owner_id != user.pk:
                 continue
             candidates.append(
                 _responsibility_item(
@@ -1149,18 +1146,7 @@ def collect_open_responsibilities(
             _dashboard_findings(personal_findings)
             .filter(
                 Q(response_due_date__lt=today, _dashboard_response_sent=False)
-                | (
-                    ~Q(status__in=FINAL_FINDING_STATUSES)
-                    & (
-                        Q(remediation_due_date__lt=today)
-                        | Q(
-                            severity__in=[
-                                FindingSeverity.HIGH,
-                                FindingSeverity.CRITICAL,
-                            ]
-                        )
-                    )
-                )
+                | Q(risks__isnull=True)
             )
             .select_related("program__unit")
         )

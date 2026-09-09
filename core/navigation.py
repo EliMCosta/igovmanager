@@ -49,7 +49,7 @@ SECTIONS = {
 }
 
 AREAS = {
-    "compliance": ("Conformidade", "compliance:compliance-dashboard"),
+    "compliance": ("Conformidade", "compliance:program-list"),
 }
 
 BRANCHES = {
@@ -77,10 +77,10 @@ ITEMS = {
         "organization", "Organização", "management:organization", "governance", icon="organization"
     ),
     "tasks": NavigationItem("tasks", "Tarefas", "management:task-list", "management", icon="briefcase"),
-    "compliance-overview": NavigationItem(
-        "compliance-overview",
+    "compliance": NavigationItem(
+        "compliance",
         "Conformidade",
-        "compliance:compliance-dashboard",
+        "compliance:program-list",
         "management",
         "compliance",
         icon="check-circle",
@@ -142,7 +142,7 @@ ITEMS = {
         ),
     ),
     "exports": NavigationItem(
-        "exports", "Exportações de contratos", "management:export-list", "operation", icon="contracts"
+        "exports", "Exportações e relatórios", "management:export-list", "operation", icon="contracts"
     ),
     "jobs": NavigationItem(
         "jobs",
@@ -217,14 +217,6 @@ ITEMS = {
         "compliance",
         "compliance-results",
     ),
-    "compliance-reports": NavigationItem(
-        "compliance-reports",
-        "Exportações de conformidade",
-        "compliance:report-list",
-        "management",
-        "compliance",
-        "compliance-results",
-    ),
     "settings-overview": NavigationItem(
         "settings-overview", "Visão geral", "management:settings-overview", "settings"
     ),
@@ -282,6 +274,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:publication-source-list",
         "management:reference-value-list",
         "management:risk-list",
+        "management:grc-report-list",
         "management:risk-policy-list",
         "management:service-list",
         "management:supplier-evaluation-list",
@@ -883,7 +876,6 @@ _routes(
         "contract-review-approve",
         "contract-review-reassign",
         "export-create",
-        "export-download",
     ),
 )
 for _route_name, _label in (
@@ -930,8 +922,12 @@ for _route_name in (
     "contract-review-reassign",
 ):
     _route("management", _route_name, "contracts", local_item="contract-reviews")
-_route("management", "export-list", "exports")
-_route("management", "export-detail", "exports", "Exportação de contratos")
+_route("management", "export-list", "exports", "Contratos")
+_route(
+    "management", "export-detail", "exports", "Exportação de contratos",
+    parents=(("Contratos", "management:export-list"),),
+)
+_route("management", "export-download", "exports")
 
 _route("management", "publication-list", "publications")
 _route(
@@ -1032,9 +1028,8 @@ _route(
     parents=(("Catálogo SCF", "compliance:catalog-list"),),
 )
 
-_route("compliance", "compliance-dashboard", "compliance-overview")
 _route("compliance", "effective-control-list", "compliance-programs", "Controles efetivos")
-_route("compliance", "tracking-list", "compliance-findings", "Achados e diligências em aberto")
+_route("compliance", "tracking-list", "compliance-findings", "Pendências de conformidade")
 _route("compliance", "program-list", "compliance-programs")
 _route("compliance", "program-create", "compliance-programs", "Novo programa")
 _route("compliance", "program-detail", "compliance-programs", "Programa", label_source="program.code")
@@ -1190,7 +1185,7 @@ _route(
 _routes(
     "compliance",
     "compliance-assessments",
-    ("assessment-submit", "assessment-review"),
+    ("assessment-add-test", "assessment-submit", "assessment-review"),
 )
 _route("compliance", "evidence-list", "compliance-evidence")
 _routes(
@@ -1402,6 +1397,13 @@ _finding_parent = BreadcrumbSpec(
     label_source="finding.title",
     url_arg_sources=("finding.pk",),
 )
+_route(
+    "compliance",
+    "finding-reassess",
+    "compliance-campaigns",
+    "Reavaliar controle",
+    context_parents=(_program_parent, _finding_parent),
+)
 _finding_program_parent = BreadcrumbSpec(
     "Programa",
     "compliance:program-detail",
@@ -1463,7 +1465,6 @@ _routes(
     "compliance",
     "compliance-findings",
     (
-        "finding-move",
         "finding-link-risks",
         "finding-action-move",
         "finding-action-evidence-upload",
@@ -1474,16 +1475,18 @@ _routes(
         "finding-deadline-extension-decide",
     ),
 )
-_route("compliance", "report-list", "compliance-reports")
+_route("compliance", "report-list", "exports", "Conformidade", local_item="compliance-reports")
 _route(
     "compliance",
     "report-request",
-    "compliance-reports",
+    "exports",
     "Nova exportação",
     label_source="title",
+    local_item="compliance-reports",
+    parents=(("Conformidade", "compliance:report-list"),),
     context_parents=(_program_parent,),
 )
-_route("compliance", "report-download", "compliance-reports")
+_route("compliance", "report-download", "exports", local_item="compliance-reports")
 
 
 def sidebar_navigation(state, *, global_capabilities, compliance_access):
@@ -1533,6 +1536,9 @@ def _empty_state() -> dict[str, object]:
 
 
 LOCAL_ITEMS = {
+    "compliance-reports": NavigationItem(
+        "compliance-reports", "Conformidade", "compliance:report-list"
+    ),
     "planning-objectives": NavigationItem(
         "planning-objectives", "Objetivos Estratégicos de TIC", "management:objective-list"
     ),
@@ -1564,11 +1570,21 @@ def _local_link(
     }
 
 
-def _local_navigation(state: dict[str, object]) -> dict[str, object]:
+def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> dict[str, object]:
     item = str(state["item"])
     local_item = str(state["local_item"])
     area = str(state["area"])
     branch = str(state["branch"])
+
+    if item == "exports":
+        primary = [
+            _local_link("exports", label="Contratos", active=local_item == "exports"),
+        ]
+        if compliance_access:
+            primary.append(
+                _local_link("compliance-reports", active=local_item == "compliance-reports")
+            )
+        return {"label": ITEMS[item].label, "primary": primary if len(primary) > 1 else [], "secondary": []}
 
     if item == "planning":
         return {
@@ -1586,17 +1602,22 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
         }
 
     if area == "compliance":
+        local_labels = {
+            "compliance-external-audits": "Auditorias",
+        }
+        secondary = [
+            _local_link(entry.key, label=local_labels.get(entry.key), active=local_item == entry.key)
+            for entry in ITEMS.values()
+            if entry.area == area and entry.branch == branch and branch
+        ]
+        if len(secondary) < 2:
+            secondary = []
         branch_items = {
             "compliance-assessment": "compliance-campaigns",
             "compliance-external-audit": "compliance-external-audits",
             "compliance-results": "compliance-findings",
         }
         primary = [
-            _local_link(
-                "compliance-overview",
-                label="Visão geral",
-                active=local_item == "compliance-overview",
-            ),
             _local_link(
                 "compliance-programs",
                 label="Programas",
@@ -1610,19 +1631,9 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
                     item_key=item_key,
                     label=BRANCHES[key],
                     active=branch == key,
-                    mobile_current=False,
+                    mobile_current=branch == key and not secondary,
                 )
             )
-        local_labels = {
-            "compliance-external-audits": "Auditorias",
-            "compliance-findings": "Achados",
-            "compliance-reports": "Exportações",
-        }
-        secondary = [
-            _local_link(entry.key, label=local_labels.get(entry.key), active=local_item == entry.key)
-            for entry in ITEMS.values()
-            if entry.area == area and entry.branch == branch and branch
-        ]
         return {"label": AREAS[area][0], "primary": primary, "secondary": secondary}
 
     if item in {"contracts", "publications"}:
@@ -1638,7 +1649,7 @@ def _local_navigation(state: dict[str, object]) -> dict[str, object]:
     return {}
 
 
-def management_navigation_state(request) -> dict[str, object]:
+def management_navigation_state(request, *, compliance_access: bool = False) -> dict[str, object]:
     resolver_match = getattr(request, "resolver_match", None)
     if resolver_match is None:
         return _empty_state()
@@ -1667,11 +1678,6 @@ def management_navigation_state(request) -> dict[str, object]:
 
     if item.area:
         area_label, area_url_name = AREAS[item.area]
-        if item.key == "compliance-overview" and owner.current_label is None:
-            breadcrumbs.append({"label": area_label, "current": True})
-            state["breadcrumbs"] = breadcrumbs
-            state["local_navigation"] = _local_navigation(state)
-            return state
         breadcrumbs.append({"label": area_label, "url": reverse(area_url_name)})
 
     if item.branch:
@@ -1703,7 +1709,7 @@ def management_navigation_state(request) -> dict[str, object]:
         breadcrumbs.append(current)
 
     state["breadcrumbs"] = breadcrumbs
-    state["local_navigation"] = _local_navigation(state)
+    state["local_navigation"] = _local_navigation(state, compliance_access=compliance_access)
     return state
 
 
@@ -1719,3 +1725,24 @@ for _pdca_route in (
     "planning-improvement-verify",
 ):
     _route("management", _pdca_route, "planning", current_label="PDCA e compromissos")
+
+
+for _grc_route, _grc_label in (
+    ("risk-program", "Programa institucional"),
+    ("risk-admit", "Incluir no programa institucional"),
+    ("risk-treatment", "Tratamento do risco"),
+    ("risk-referral-download", "Documento de deliberação"),
+    ("grc-report-list", "Relatórios periódicos de TI"),
+    ("grc-profile-edit", "Configurar modelo de relatório"),
+    ("grc-report-create", "Preparar relatório"),
+    ("grc-report-edit", "Editar relatório"),
+    ("grc-report-detail", "Relatório periódico"),
+    ("grc-report-download", "Arquivo do relatório"),
+    ("grc-report-action", "Acompanhar relatório"),
+    ("grc-correspondence-download", "Documento de comunicação"),
+):
+    _route("management", _grc_route, "risks", current_label=_grc_label)
+
+_route("compliance", "test-revisions", "compliance", current_label="Revisões do procedimento")
+_route("compliance", "finding-disposition", "compliance", current_label="Destinação do achado")
+_route("compliance", "assessment-rta", "compliance", current_label="Relatório de testes de auditoria")

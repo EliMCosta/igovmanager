@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -8,15 +10,18 @@ from django.db.models import (
     Prefetch,
     Q,
 )
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from compliance.models import (
+    ComplianceFinding,
     ProgramControl,
 )
+from compliance.permissions import can_edit_finding, scoped_findings, scoped_programs
+from compliance.services.findings import set_finding_risks
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import (
     CapabilityCode,
@@ -35,7 +40,6 @@ from governance.management_views.common import (
     _limit_form_units,
     _limit_linked_choices,
     _page,
-    _scoped,
     capabilities_required,
     global_capabilities_required,
 )
@@ -66,19 +70,21 @@ def _limit_risk_controls(form, request: HttpRequest, risk=None) -> None:
         field="baseline__program__unit_id",
         roles=GOVERNANCE_WRITE_ROLES,
     ).filter(baseline__state="ACTIVE")
-    if risk is not None:
+    from governance.services.institutional_risks import central_manager
+    if risk is not None and not (risk.program_id and central_manager(request.user)):
         queryset = queryset.filter(baseline__program__unit_id=risk.unit_id)
     form.fields["program_control_ids"].queryset = queryset
 
 
 @login_required
 def risk_list(request: HttpRequest) -> HttpResponse:
-    queryset = _scoped(
-        GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
-            "services", "processes", "contracts"
-        ),
-        request,
-    )
+    from governance.services.institutional_risks import visible_risks
+    queryset = visible_risks(request.user).select_related("unit", "owner", "category")
+    management_scope = request.GET.get("management_scope", "")
+    if management_scope == "departmental":
+        queryset = queryset.filter(program__isnull=True)
+    elif management_scope == "institutional":
+        queryset = queryset.filter(program__isnull=False)
     query = request.GET.get("q", "").strip()
     focus = request.GET.get("focus", "").strip()
     status = request.GET.get("status", "").strip()
@@ -136,6 +142,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="risk-filters",
         controls=[
+            choice_filter("management_scope", "Gestão do risco", management_scope, [("departmental", "Exclusivamente departamental"), ("institutional", "Programa institucional")], empty_label="Todas as responsabilidades"),
             search_filter(
                 "q",
                 "Pesquisar",
@@ -177,6 +184,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
+            {"departmental": "gestão exclusivamente departamental", "institutional": "programa institucional"}.get(management_scope),
             f"busca: “{query}”" if query else None,
             labels.get(focus),
             dict(RiskStatus.choices).get(status),
@@ -287,6 +295,15 @@ def risk_policy_approve(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*GOVERNANCE_WRITE_ROLES)
 def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
     risk = get_object_or_404(GovernanceRisk, pk=pk) if pk else None
+    finding = None
+    if risk is None and request.GET.get("finding"):
+        try:
+            finding_pk = UUID(request.GET["finding"])
+        except ValueError as exc:
+            raise Http404 from exc
+        finding = get_object_or_404(scoped_findings(request.user), pk=finding_pk)
+        if not can_edit_finding(request.user, finding):
+            raise PermissionDenied
     if risk:
         _check_unit(request.user, risk.unit_id, *GOVERNANCE_WRITE_ROLES)
     initial = None
@@ -297,10 +314,18 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "description": source,
             "unit": request.GET.get("unit") or None,
         }
+        if finding:
+            initial = {
+                "title": finding.title,
+                "description": f"Achado de conformidade: {finding.title}\n\n{finding.description}",
+                "unit": finding.program.unit_id,
+            }
     form = GovernanceRiskForm(request.POST or None, instance=risk, initial=initial)
     _limit_form_units(form, request.user, *GOVERNANCE_WRITE_ROLES)
     _limit_linked_choices(form, request, *GOVERNANCE_WRITE_ROLES)
     _limit_risk_controls(form, request, risk)
+    if finding and finding.program.unit_id:
+        form.fields["unit"].queryset = form.fields["unit"].queryset.filter(pk=finding.program.unit_id)
     if request.method == "POST" and form.is_valid():
         if risk is not None:
             # The bound ModelForm already applied cleaned_data onto ``risk``
@@ -315,6 +340,8 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                         "residual_impact",
                         "response",
                         "treatment_plan",
+                        "external_decision_required",
+                        "requested_resources",
                         "due_date",
                         "next_review",
                         "status",
@@ -337,6 +364,10 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     rationale=form.cleaned_data.get("rationale", ""),
                     accepted_until=form.cleaned_data.get("accepted_until"),
                 )
+                if finding:
+                    # Keep risk creation, its assessment and the origin link atomic.
+                    locked_finding = ComplianceFinding.objects.select_for_update().get(pk=finding.pk)
+                    set_finding_risks(locked_finding, request.user, [*locked_finding.risks.all(), item])
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
@@ -348,6 +379,12 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         {
             "form": form,
             "title": "Risco de governança",
+            "description": (
+                f"Risco originado do achado: {finding.title}. Ao salvar, o vínculo será registrado. "
+                "Descreva o cenário de risco e avalie probabilidade, impacto e resposta neste processo."
+                if finding
+                else "Registre a avaliação e o tratamento do risco."
+            ),
             "cancel_url": (
                 reverse("management:risk-detail", args=[risk.pk]) if risk else reverse("management:risk-list")
             ),
@@ -360,28 +397,32 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
     visible_services = scope_queryset(Service.objects.all(), request.user)
     visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
     visible_contracts = scope_queryset(Contract.objects.select_related("supplier"), request.user)
+    from governance.services.institutional_risks import visible_risks
     risk = get_object_or_404(
-        _scoped(
+        (
             GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
                 Prefetch("services", queryset=visible_services),
                 Prefetch("processes", queryset=visible_processes),
                 Prefetch("contracts", queryset=visible_contracts),
-                "program_controls__control",
-                "program_controls__baseline__program",
+                Prefetch("program_controls", queryset=ProgramControl.objects.filter(baseline__program__in=scoped_programs(request.user)).select_related("control", "baseline__program")),
                 "assessments__policy",
                 "assessments__assessed_by",
-            ),
-            request,
+            ).filter(pk__in=visible_risks(request.user).values("pk"))
         ),
         pk=pk,
     )
+    from governance.services.institutional_risks import central_manager
+    from governance.services.risks import can_manage_risk
     return render(
         request,
         "management/risk_detail.html",
         {
             "risk": risk,
             "risk_policy": RiskPolicy.current(),
+            "can_manage_risk": can_manage_risk(request.user, risk),
+            "central_manager": central_manager(request.user),
             "risk_history": risk.assessments.all(),
-            "risk_posture": risk_control_posture(risk),
+            "risk_posture": risk_control_posture(risk, request.user),
+            "source_findings": scoped_findings(request.user).filter(risks=risk),
         },
     )

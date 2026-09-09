@@ -77,7 +77,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           await expect(page.locator('#publicNav')).toBeHidden();
         }
       }
-      for (const fixture of ['dashboard', 'settings', 'users', 'services', 'form-True', 'public', 'catalog', 'detail']) {
+      for (const fixture of ['dashboard', 'dashboard-planning', 'settings', 'users', 'services', 'form-True', 'public', 'catalog', 'detail']) {
         for (const width of [320, 390, 768, 1024, 1440]) {
           await page.setViewportSize({ width, height: 900 });
           await page.goto(`http://frontend.test/${fixture}.html`);
@@ -97,11 +97,13 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('http://frontend.test/dashboard.html');
-        await expect(page.getByRole('heading', { name: 'Planejamento de TIC e PDCA', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Prioridades do escopo', exact: true })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Trabalho em andamento' })).toHaveCount(0);
         await expect(page.getByText('Minhas tarefas vencidas', { exact: true })).toHaveCount(0);
         await expect(page.getByText('Pools disponíveis', { exact: true })).toHaveCount(0);
         await expect(page.locator('.dashboard-kpi')).toHaveCount(6);
+        await page.goto('http://frontend.test/dashboard-planning.html');
+        await expect(page.getByRole('heading', { name: 'Planejamento de TIC e PDCA', exact: true })).toBeVisible();
         const planning = page.locator('[aria-labelledby="planning-overview-title"]');
         await expect(planning.locator('.metric-card')).toHaveCount(6);
         const prioritiesLink = planning.getByRole('link', { name: 'Autorizações pendentes', exact: true });

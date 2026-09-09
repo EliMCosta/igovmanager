@@ -17,7 +17,12 @@ location /static/ {
     add_header Cache-Control "public, no-cache";
 }
 
-location ~ ^/(servicos|processos|fornecedores|contratos|documentos-direcionadores|indicadores|planejamento|governanca)(/.*)?$|^/contratos-publicados\.csv$ {
+location ~ ^/indicadores(?:/|$) {
+    add_header Cache-Control "no-store" always;
+    return 404;
+}
+
+location ~ ^/(servicos|processos|fornecedores|contratos|documentos-direcionadores|planejamento|governanca)(/.*)?$|^/contratos-publicados\.csv$ {
     limit_req zone=public_limit burst=30 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;
@@ -26,7 +31,7 @@ location ~ ^/(servicos|processos|fornecedores|contratos|documentos-direcionadore
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
     proxy_cache public_portal;
-    proxy_cache_key "$scheme$request_method$host$request_uri";
+    proxy_cache_key "internal-indicators-v1:$scheme$request_method$host$request_uri";
     proxy_cache_methods GET HEAD;
     proxy_cache_valid 200 60s;
     proxy_cache_bypass $has_authenticated_session;

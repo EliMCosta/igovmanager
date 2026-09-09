@@ -28,8 +28,8 @@ from integrations.models import ExternalEntityType, ExternalMapping, GLPIConnect
 
 CURRENT_SCHEMA_TARGET = [
     ("core", "0013_alter_capability_code"),
-    ("governance", "0032_planningimprovementproposal"),
-    ("compliance", "0011_baselinerevision_legacy_unplanned"),
+    ("governance", "0039_treatment_submission_document"),
+    ("compliance", "0015_preserve_legacy_procedures"),
     ("integrations", "0004_unique_external_local_owner"),
     ("work", "0005_project_legacy_unplanned"),
 ]

@@ -358,6 +358,14 @@ class PlanningBudgetExecutionSerializer(serializers.ModelSerializer):
 
 
 class PlanningRiskUpdateSerializer(serializers.ModelSerializer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            self.fields["linked_risk"].queryset = scope_queryset(GovernanceRisk.objects.all(), request.user)
+        else:
+            self.fields["linked_risk"].queryset = GovernanceRisk.objects.none()
+
     class Meta:
         model = PlanningRiskUpdate
         fields = "__all__"
@@ -577,6 +585,14 @@ class PlanningCriticalSuccessFactorSerializer(PlanningStrategicThemeSerializer):
 
 
 class PlanningRiskSerializer(PlanningStrategicThemeSerializer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            self.fields["linked_risk"].queryset = scope_queryset(GovernanceRisk.objects.all(), request.user)
+        else:
+            self.fields["linked_risk"].queryset = GovernanceRisk.objects.none()
+
     class Meta(PlanningStrategicThemeSerializer.Meta):
         model = PlanningRisk
 
@@ -1369,6 +1385,14 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
     latest_assessment = serializers.SerializerMethodField()
     posture = serializers.SerializerMethodField()
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if request:
+            from compliance.permissions import scoped_programs
+            data["program_controls"] = [str(pk) for pk in instance.program_controls.filter(baseline__program__in=scoped_programs(request.user)).values_list("pk", flat=True)]
+        return data
+
     def validate(self, attrs):
         controls = attrs.pop("program_control_ids", serializers.empty)
         accepted_until = attrs.pop("accepted_until", serializers.empty)
@@ -1393,7 +1417,7 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
     def get_posture(self, obj) -> dict:
         from governance.services.risks import risk_control_posture
 
-        return risk_control_posture(obj)
+        return risk_control_posture(obj, self.context.get("request").user if self.context.get("request") else None)
 
     class Meta:
         model = GovernanceRisk
@@ -1404,6 +1428,8 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "code",
             "title",
             "description",
+            "program", "institutional_id", "institutionalized_at",
+            "risk_factors", "observations", "external_decision_required", "requested_resources",
             "category",
             "unit",
             "owner",
@@ -1433,6 +1459,7 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "posture",
         ]
         read_only_fields = [
+            "program", "institutional_id", "institutionalized_at",
             "id",
             "created_at",
             "updated_at",

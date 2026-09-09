@@ -35,6 +35,9 @@ class LoginView(auth_views.LoginView):
     authentication_form = TotpAuthenticationForm
     template_name = "registration/login.html"
 
+    def get_success_url(self):
+        return resolve_url("management:dashboard")
+
 
 def _totp_enrollment_success_url(request: HttpRequest) -> str:
     target = request.session.pop(MFA_ENROLLMENT_NEXT_SESSION_KEY, "")

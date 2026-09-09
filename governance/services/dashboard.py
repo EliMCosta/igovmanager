@@ -36,7 +36,7 @@ from compliance.models import (
     FindingAction,
     FindingSeverity,
 )
-from compliance.services.dashboard import compliance_posture
+from compliance.services.dashboard import compliance_chart, compliance_posture
 from core.models import (
     CapabilityCode,
     Role,
@@ -74,7 +74,6 @@ from governance.models import (
 )
 from governance.services.attention import (
     ATTENTION_HORIZON_DAYS,
-    FINAL_FINDING_STATUSES,
     _dashboard_findings,
     _DashboardAccess,
     _finding_priority_details,
@@ -646,13 +645,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         finding_priority_filter = Q(
             response_due_date__lt=today,
             _dashboard_response_sent=False,
-        ) | (
-            ~Q(status__in=FINAL_FINDING_STATUSES)
-            & (
-                Q(remediation_due_date__lt=today)
-                | Q(severity__in=[FindingSeverity.HIGH, FindingSeverity.CRITICAL])
-            )
-        )
+        ) | Q(risks__isnull=True)
         findings = _bounded_records(
             _dashboard_findings(ComplianceFinding.objects.filter(program__in=programs)).select_related(
                 "program__unit",
@@ -684,20 +677,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         assessment_candidates = []
         compliance_state = "restricted"
         rasci_gaps = None
-    compliance_segments = _segments(
-        [
-            ("CONFORME", "Conforme", compliance_results["CONFORME"], "success"),
-            ("PARCIAL", "Parcialmente conforme", compliance_results["PARCIAL"], "warning"),
-            ("NAO_CONFORME", "Não conforme", compliance_results["NAO_CONFORME"], "danger"),
-            ("NAO_APLICAVEL", "Não aplicável", compliance_results["NAO_APLICAVEL"], "neutral"),
-        ]
-    )
-    for segment in compliance_segments:
-        segment["url"] = _filtered_url(
-            "compliance:effective-control-list",
-            result=segment["key"],
-        )
-
     renewal_segments = _segments(
         [
             (
@@ -768,7 +747,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             {
                 "label": label,
                 "value": sum(row[key] for row in pdca_attention),
-                "url": "#scope-priorities-title",
+                "url": _filtered_url("management:dashboard", tab="summary") + "#scope-priorities-title",
             }
             for key, label in [
                 ("pending", "Autorizações pendentes"),
@@ -1093,7 +1072,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "tone": "attention"
             if compliance_results["PARCIAL"] or compliance_results["NAO_CONFORME"]
             else "default",
-            "url": reverse("compliance:compliance-dashboard"),
+            "url": _filtered_url("management:dashboard", tab="compliance"),
             "value_url": _filtered_url(
                 "compliance:effective-control-list", evaluation="evaluated"
             ),
@@ -1308,18 +1287,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 "rows": risk_matrix,
                 "url": _filtered_url("management:risk-list", focus="open"),
             },
-            "compliance": {
-                "state": compliance_state,
-                "coverage": posture["coverage"],
-                "evaluated": posture["evaluated_count"],
-                "total": posture["control_count"],
-                "segments": compliance_segments,
-                "coverage_style": f"--chart-value: {posture['coverage']}%",
-                "coverage_url": _filtered_url(
-                    "compliance:effective-control-list", evaluation="evaluated"
-                ),
-                "total_url": reverse("compliance:effective-control-list"),
-            },
+            "compliance": compliance_chart(posture, state=compliance_state),
             "renewals": {
                 "total": contract_metrics["total"],
                 "segments": renewal_segments,

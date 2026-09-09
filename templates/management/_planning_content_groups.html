@@ -3,7 +3,7 @@
   <div class="panel-heading"><h2>{{ group.title }}</h2>{% if group.editable and group.creatable %}<a class="btn btn-sm btn-outline-primary" href="{% url 'management:planning-content-create' group.kind group.parent.pk %}{{ group.query }}">Adicionar {{ group.title|lower }}</a>{% endif %}</div>
   {% for row in group.rows %}
   <details class="version-row" id="item-{{ row.item.pk }}"><summary><strong>{% if row.item.code %}{{ row.item.code }} — {% endif %}{{ row.title }}</strong> · {{ row.item.get_visibility_display }}</summary>
-    <dl class="detail-grid mt-3">{% for label, value in row.values %}<div><dt>{{ label }}</dt><dd class="text-preline">{{ value }}</dd></div>{% endfor %}</dl>
+    <dl class="detail-grid mt-3">{% for label, value in row.values %}<div{% if value|length > 160 %} class="detail-field-wide"{% endif %}><dt>{{ label }}</dt><dd class="text-preline">{{ value }}</dd></div>{% endfor %}</dl>
     {% for label, url in row.links %}<p><a href="{{ url }}">{{ label }}</a></p>{% endfor %}
     <div class="d-flex flex-wrap gap-2">
     {% if group.editable %}<a class="btn btn-sm btn-outline-primary" href="{% url 'management:planning-content-edit' group.kind group.parent.pk row.item.pk %}{{ group.query }}">Editar</a>

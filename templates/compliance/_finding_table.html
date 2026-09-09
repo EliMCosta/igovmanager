@@ -7,7 +7,7 @@
         <th>Responsável</th>
         {% if show_response_due %}<th>Prazo da resposta</th>{% endif %}
         <th>Prazo das providências</th>
-        <th>Situação</th>
+        <th>Registro de riscos</th>
       </tr>
     </thead>
     <tbody>
@@ -18,7 +18,7 @@
           <td>{{ item.owner|default:"Não atribuído" }}</td>
           {% if show_response_due %}<td>{{ item.response_due_date|date:"d/m/Y" }}{% if item.response_overdue %} <span class="badge text-bg-danger">atrasada</span>{% endif %}</td>{% endif %}
           <td>{{ item.remediation_due_date|date:"d/m/Y"|default:"—" }}{% if item.overdue %} <span class="badge text-bg-danger">atrasadas</span>{% endif %}</td>
-          <td>{{ item.get_status_display }}</td>
+          <td>{{ item.risk_link_label }}</td>
         </tr>
       {% empty %}
         <tr><td colspan="{% if show_response_due %}6{% else %}5{% endif %}">{{ empty_message }}</td></tr>

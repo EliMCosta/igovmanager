@@ -3,7 +3,7 @@ import { check } from "k6";
 import { Rate } from "k6/metrics";
 
 const baseUrl = __ENV.BASE_URL || "http://localhost:8084";
-const routes = ["/", "/servicos/", "/fornecedores/", "/contratos/", "/indicadores/"];
+const routes = ["/", "/servicos/", "/fornecedores/", "/contratos/"];
 const cacheHit = new Rate("public_cache_hit");
 
 export const options = {

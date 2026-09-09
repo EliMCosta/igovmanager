@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ("core", "0011_work_capabilities"),
+        ("core", "0012_auditor_assurance_read"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

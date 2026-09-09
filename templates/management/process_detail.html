@@ -10,9 +10,8 @@
   </div>
 </div>
 <section class="panel mb-4">
-  <p class="lead">{{ process.description }}</p>
+  <p class="lead detail-prose">{{ process.description }}</p>
   <dl class="detail-grid">
-    <div><dt>Finalidade</dt><dd>{{ process.purpose }}</dd></div>
     <div><dt>Responsável</dt><dd>{{ process.owner.get_full_name|default:process.owner.username }}</dd></div>
     <div><dt>Processo pai</dt><dd>{% if process.parent %}<a href="{% url 'management:process-detail' process.parent.pk %}">{{ process.parent }}</a>{% else %}—{% endif %}</dd></div>
     <div><dt>Criticidade</dt><dd>{{ process.get_criticality_display }}</dd></div>
@@ -21,11 +20,12 @@
     <div><dt>Próxima revisão</dt><dd>{% if process.review_overdue %}<span class="text-danger">{{ process.next_review|date:"d/m/Y" }}</span>{% else %}{{ process.next_review|date:"d/m/Y" }}{% endif %}</dd></div>
     <div><dt>RTO / RPO</dt><dd>{{ process.rto_hours|default:"—" }} h / {{ process.rpo_hours|default:"—" }} h</dd></div>
     <div><dt>Documentação</dt><dd>{% if process.document_url %}<a href="{{ process.document_url }}">Acessar documento</a>{% else %}—{% endif %}</dd></div>
+    <div class="detail-field-wide"><dt>Finalidade</dt><dd>{{ process.purpose }}</dd></div>
   </dl>
 </section>
 <div class="row g-4 mb-4">
-  <div class="col-xl-6"><section class="panel h-100"><h2>Entradas</h2><p class="preline">{{ process.inputs }}</p></section></div>
-  <div class="col-xl-6"><section class="panel h-100"><h2>Saídas</h2><p class="preline">{{ process.outputs }}</p></section></div>
+  <div class="col-xl-6"><section class="panel h-100"><h2>Entradas</h2><p class="preline detail-prose">{{ process.inputs }}</p></section></div>
+  <div class="col-xl-6"><section class="panel h-100"><h2>Saídas</h2><p class="preline detail-prose">{{ process.outputs }}</p></section></div>
 </div>
 <div class="row g-4 mb-4">
   <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Serviços sustentadores</h2><a href="{% url 'management:topology' %}?root={{ process.topology_node.pk }}">Ver topologia</a></div>{% for item in services %}<div class="person-row"><a href="{% url 'management:service-detail' item.pk %}">{{ item.name }}</a><span>{{ item.get_service_type_display }}</span></div>{% empty %}<p>Nenhum serviço vinculado.</p>{% endfor %}</section></div>

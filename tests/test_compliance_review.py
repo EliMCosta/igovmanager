@@ -1,3 +1,4 @@
+
 from datetime import timedelta
 
 import pytest
@@ -8,6 +9,7 @@ from compliance.models import BaselineDirectControl, ComplianceProgram, ControlE
 from compliance.services.workflow import decide_exception
 from core.models import Role
 from tests import test_compliance as compliance_cases
+from tests.procedure_helpers import prepare_procedures
 from tests.test_compliance import configured_baseline
 
 catalog_factory = compliance_cases.catalog_factory
@@ -140,6 +142,7 @@ def test_cancelled_campaign_rejects_an_execution_already_in_flight(
     )
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
+    prepare_procedures(program)
     campaign = start_campaign(
         program=program,
         name="Campanha",
@@ -324,6 +327,7 @@ def execution_case(catalog_factory, user_factory):
     )
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
+    prepare_procedures(program)
     campaign = start_campaign(
         program=program,
         name="Campanha",
@@ -336,7 +340,7 @@ def execution_case(catalog_factory, user_factory):
 
 
 @pytest.mark.django_db
-def test_assessment_review_buttons_respect_the_designated_reviewer(client, execution_case, user_factory):
+def test_assessment_review_buttons_respect_the_designated_reviewer(client, execution_case, user_factory, unit):
     from compliance.services.workflow import submit_assessment
 
     assessment, executor, reviewer = execution_case
@@ -346,6 +350,9 @@ def test_assessment_review_buttons_respect_the_designated_reviewer(client, execu
     execution = assessment.test_runs.get()
     execution.result = "FAIL"
     execution.save()
+    from tests.test_risk_governance import create_risk
+
+    assessment.risks.add(create_risk(unit, executor))
     submit_assessment(assessment, executor)
     other_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     client.force_login(other_reviewer)

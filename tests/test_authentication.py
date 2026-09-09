@@ -217,7 +217,7 @@ def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(clie
     code = pyotp.TOTP(secret).now()
     accepted = client.post("/conta/mfa/configurar/", {"totp": code})
     assert accepted.status_code == 302
-    assert accepted.url == "/admin/"
+    assert accepted.url == "/gestao/"
 
     credential = TotpCredential.objects.get(user=admin)
     assert credential.secret == secret
@@ -357,11 +357,12 @@ def test_totp_verification_survives_switching_from_an_authenticated_user(client,
 
 
 @pytest.mark.django_db
-def test_role_admin_and_ldap_style_superuser_are_not_in_totp_scope(client, user_factory):
+@pytest.mark.parametrize("next_url", ["", "/", "/admin/", "/gestao/contratos/"])
+def test_role_admin_and_ldap_style_superuser_are_not_in_totp_scope(client, user_factory, next_url):
     role_admin = user_factory(role=Role.ADMIN, username="gestor")
     response = client.post(
-        "/conta/entrar/",
-        {"username": role_admin.username, "password": PASSWORD},
+        f"/conta/entrar/?next={next_url}",
+        {"username": role_admin.username, "password": PASSWORD, "next": next_url},
     )
     assert response.status_code == 302
     assert response.url == "/gestao/"

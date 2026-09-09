@@ -31,7 +31,6 @@
             <li class="nav-item"><a {% nav_attrs 'suppliers' 'supplier-detail' base_class='nav-link' %} href="{% url 'public:suppliers' %}">Fornecedores</a></li>
             <li class="nav-item"><a {% nav_attrs 'contracts' 'contract-detail' base_class='nav-link' %} href="{% url 'public:contracts' %}">Contratos</a></li>
             <li class="nav-item"><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='nav-link' %} href="{% url 'public:guiding-documents' %}">Documentos direcionadores</a></li>
-            <li class="nav-item"><a {% nav_attrs 'indicators' 'indicator-detail' base_class='nav-link' %} href="{% url 'public:indicators' %}">Indicadores</a></li>
             <li class="nav-item"><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='nav-link' %} href="{% url 'public:planning' %}">Planejamento</a></li>
             <li class="nav-item ms-xl-2"><a class="btn btn-outline-light" href="{% url 'management:dashboard' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> Área de gestão</a></li>
           </ul>

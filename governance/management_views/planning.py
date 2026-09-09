@@ -1014,7 +1014,7 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
         if action in {"submit-work", "submit-inventory"}:
             form = PlanningRecorderForm(
                 request.POST,
-                queryset=get_user_model().objects.filter(is_active=True).exclude(pk=request.user.pk),
+                queryset=get_user_model().objects.filter(is_active=True),
             )
             if not form.is_valid():
                 raise ValidationError(_form_error_message(form))
@@ -1142,7 +1142,7 @@ def planning_plan_submit(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(ICTPlanRevision.objects.select_related("plan__cycle"), pk=pk)
     form = PlanningRecorderForm(
         request.POST,
-        queryset=get_user_model().objects.filter(is_active=True).exclude(pk=request.user.pk),
+        queryset=get_user_model().objects.filter(is_active=True),
     )
     try:
         if not form.is_valid():
@@ -1251,7 +1251,7 @@ def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse
     form = PlanningLegacyPlanForm(
         request.POST or None,
         request.FILES or None,
-        recorder_queryset=plan.cycle.final_body.members.filter(is_active=True).exclude(pk=request.user.pk),
+        recorder_queryset=get_user_model().objects.filter(is_active=True) if plan.cycle.external_decisions else plan.cycle.final_body.members.filter(is_active=True).exclude(pk=request.user.pk),
         strategic_queryset=ICTPlanRevision.objects.filter(
             plan__cycle=plan.cycle,
             plan__kind="PETI",
@@ -1550,6 +1550,8 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         initial={target_field: request.GET.get("target")} if request.GET.get("target") else None,
     )
     form.instance.period = period
+    if "linked_risk" in form.fields:
+        form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
     form.fields[target_field].queryset = monitoring_targets(period, kind, request.user, editable_only=True)
     if item is not None:
         form.fields[target_field].disabled = True
@@ -1595,7 +1597,7 @@ def planning_monitoring_submit(request: HttpRequest, pk) -> HttpResponse:
     )
     form = PlanningRecorderForm(
         request.POST,
-        queryset=get_user_model().objects.filter(is_active=True).exclude(pk=request.user.pk),
+        queryset=get_user_model().objects.filter(is_active=True),
     )
     try:
         if not form.is_valid():

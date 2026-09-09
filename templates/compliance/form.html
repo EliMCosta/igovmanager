@@ -2,10 +2,20 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="content-heading"><div><span class="eyebrow text-primary">Conformidade</span><h1>{{ title }}</h1><p>Campos marcados com asterisco são obrigatórios.</p></div></div>
+{% if campaign_preparation and finding %}<div class="alert alert-info">Nova avaliação para verificar a correção de <a href="{% url 'compliance:finding-detail' finding.pk %}">{{ finding.title }}</a>. Confira o controle da baseline vigente, o revisor e o prazo. Os testes começarão sem resultados; registre evidências da nova verificação.</div>{% endif %}
+{% if campaign_preparation %}
+<section class="panel mb-3" aria-label="Preparar testes da campanha">
+  <h2 class="h5">1. Prepare os testes dos controles</h2>
+  <p>Cadastre pelo menos um teste ativo para cada controle antes de criar a campanha. Os testes serão vinculados automaticamente às avaliações.</p>
+  {% if program.current_baseline_id %}<a class="btn btn-outline-primary" href="{% url 'compliance:baseline-detail' program.current_baseline_id %}" target="_blank" rel="noopener">Preparar testes dos controles <span class="visually-hidden">(abre em nova aba)</span></a>{% endif %}
+  <h2 class="h5 mt-3">2. Crie a campanha</h2>
+  <p class="mb-0">Selecione os controles preparados e defina o período e o revisor. Depois, os executores registrarão os resultados em “Realizar teste”.</p>
+</section>
+{% endif %}
 <div class="panel form-panel"><form method="post" enctype="multipart/form-data" novalidate data-track-unsaved>{% csrf_token %}
   {% include "management/_form_errors.html" %}
   <section class="form-section" aria-labelledby="compliance-form-main-title"><h2 id="compliance-form-main-title">Dados principais</h2><div class="form-fields-grid">
   {% for field in form %}{% include "management/_form_field.html" %}{% endfor %}
   </div></section>
-  <div class="form-actions-sticky"><button class="btn btn-primary" type="submit">Salvar</button><a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancelar</a><span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span></div>
+  <div class="form-actions-sticky"><button class="btn btn-primary" type="submit">{% if campaign_preparation %}Criar campanha{% else %}Salvar{% endif %}</button><a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancelar</a><span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span></div>
 </form></div>{% include "compliance/_attribution.html" %}{% endblock %}

@@ -35,7 +35,6 @@ from compliance.models import (
     FindingActionStatus,
     FindingDeadlineKind,
     FindingSeverity,
-    FindingStatus,
     ProgramControl,
     ReportFormat,
     ResponsibilityKind,
@@ -70,7 +69,6 @@ from compliance.services.findings import (
     review_finding_response,
     send_finding_response,
     submit_finding_response,
-    transition_finding,
     transition_finding_action,
 )
 from compliance.services.programs import activate_baseline, rebuild_baseline_controls
@@ -115,6 +113,7 @@ from governance.models import (
     GovernanceBody,
     GovernanceDecision,
     GovernanceRisk,
+    GovernanceRiskControl,
     GovernanceSettings,
     GuidingDocument,
     GuidingDocumentKind,
@@ -269,7 +268,7 @@ from work.services import (
     transition_task,
 )
 
-DATASET_VERSION = "2026.2-realistic-v8"
+DATASET_VERSION = "2026.2-realistic-v9"
 DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
 CURRENT_PLANNING_CODE = "ACE-PETIPDTI-2026"
@@ -285,6 +284,81 @@ EXPECTED_SCF_SUMMARY = {
     "threat_mappings": 33922,
     "erl_mappings": 796,
 }
+
+
+# Cenários de smoke definidos a partir do backlog; não há leitura/importação da referência.
+# A cadência local representa o monitoramento operacional, não a revisão do catálogo SCF.
+SMOKE_CONTROLS = {
+    "TPM-08": (
+        "Revisão de serviços de terceiros",
+        ControlCadence.QUARTERLY,
+        "POP Uso Disciplinado e Controle de Serviços em Nuvem: fiscalizar SLA, RAC e pendências do fornecedor.",
+        "Relatório do fornecedor, SLA/RAC e checklist de colocation; KRI: SLA descumprido.",
+    ),
+    "TPM-05": (
+        "Requisitos contratuais de terceiros",
+        ControlCadence.ANNUAL,
+        "POP Alinhamento do Contrato ao Negócio: revisar contrato, SLA e matriz de responsabilidades na contratação e mudança.",
+        "Contrato, SLA e RACI aprovados; KRI: pendências contratuais do fornecedor.",
+    ),
+    "PES-07.3": (
+        "Energia de emergência",
+        ControlCadence.MONTHLY,
+        "POP Monitoramento Periódico do Datacenter e POP Incidente Fornecimento Elétrico: acompanhar alarmes diariamente e testar UPS/gerador.",
+        "Checklist do datacenter, testes UPS/gerador e calendário de manutenção; KRI: manutenções atrasadas.",
+    ),
+    "IAC-19": (
+        "Compartilhamento de credenciais",
+        ControlCadence.QUARTERLY,
+        "POP Gestão de Chaves e Senhas de Ativos de TI: revisar custódia no Passbolt e rotacionar credenciais comprometidas.",
+        "Inventário de chaves/certificados e permissões do Passbolt; KRI: segredos sem dono ou revisão.",
+    ),
+    "IAC-16": (
+        "Gestão de contas privilegiadas",
+        ControlCadence.QUARTERLY,
+        "POP Gestão de Usuários com Acesso Privilegiado: revisar contas, MFA e logs PAM/SIEM; revogar acessos indevidos.",
+        "Inventário de contas com MFA e relatório trimestral PAM; KRI: percentual de privilegiados revisados.",
+    ),
+    "IAC-21": (
+        "Privilégio mínimo",
+        ControlCadence.QUARTERLY,
+        "POP Gestão e Auditoria de Acessos a Ativos: revisar privilégios mínimos e justificar permissões GIA/AD.",
+        "Export GIA/AD com usuário, perfil e status e aprovações; KRI: percentual de acessos revisados.",
+    ),
+    "IAC-20": (
+        "Aplicação de controles de acesso",
+        ControlCadence.QUARTERLY,
+        "POP Gestão e Auditoria de Acessos a Ativos: testar permissões de arquivos e NFS e remover acessos indevidos.",
+        "Matriz de permissões, testes de acesso e logs SIEM; KRI: revogações fora do prazo.",
+    ),
+    "VPM-01": (
+        "Programa de vulnerabilidades e patches",
+        ControlCadence.MONTHLY,
+        "POP Gerenciamento de Vulnerabilidades e POP Plano de Atualização dos Sistemas: priorizar críticas e aplicar patches com backup e teste.",
+        "Resumo OpenVAS/QRadar e tickets GLPI de correção com teste; KRIs: críticas fora do SLA e MTTR.",
+    ),
+    "VPM-06": (
+        "Varredura de vulnerabilidades",
+        ControlCadence.MONTHLY,
+        "POP Gerenciamento de Vulnerabilidades: executar varreduras de sistemas, hardware e firmware e acompanhar correções.",
+        "Relatório OpenVAS e dashboard Zabbix/firewall; KRIs: críticas fora do SLA e disponibilidade.",
+    ),
+    "TDA-06": (
+        "Desenvolvimento seguro de software",
+        ControlCadence.ON_DEMAND,
+        "POP Revisão de Cibersegurança em Projetos de Software: revisar requisitos e arquitetura e validar SAST/DAST/pentest antes do release.",
+        "Parecer de segurança, SAST/DAST/pentest e sign-off de homologação; KRI: releases aprovados e críticas em produção.",
+    ),
+}
+INSTITUTIONAL_CONTROL_CODES = ("TPM-08", "TPM-05", "PES-07.3", "IAC-19")
+
+
+def _smoke_controls(release):
+    controls = {control.code: control for control in release.controls.filter(code__in=SMOKE_CONTROLS)}
+    missing = SMOKE_CONTROLS.keys() - controls.keys()
+    if missing:
+        raise CommandError(f"Controles de smoke ausentes no catálogo SCF: {', '.join(sorted(missing))}.")
+    return controls
 
 
 @dataclass(slots=True)
@@ -427,6 +501,7 @@ def _seed_references() -> dict[tuple[str, str], ReferenceValue]:
         (ReferenceValueKind.BUSINESS_CAPABILITY, "ATENDIMENTO"): "Atendimento ao cidadão",
         (ReferenceValueKind.SUPPLIER_CATEGORY, "NUVEM"): "Computação em nuvem",
         (ReferenceValueKind.RISK_CATEGORY, "CIBER"): "Segurança cibernética",
+        (ReferenceValueKind.RISK_CATEGORY, "CONTINUIDADE"): "Continuidade de serviços de TIC",
         (ReferenceValueKind.CHANGE_TYPE, "NORMAL"): "Mudança normal",
         (ReferenceValueKind.INDICATOR_UNIT, "PERCENTUAL"): "Percentual",
         (ReferenceValueKind.CONTINUITY_STRATEGY, "ALTA_DISP"): "Alta disponibilidade",
@@ -797,12 +872,12 @@ def _seed_governance(context: SyntheticContext) -> None:
         status=DecisionStatus.IN_PROGRESS,
         evidence_url="https://sei.example.invalid/decisoes/ace-01",
     )
-    risk_category = context.references[(ReferenceValueKind.RISK_CATEGORY, "CIBER")]
+    risk_category = context.references[(ReferenceValueKind.RISK_CATEGORY, "CONTINUIDADE")]
     context.risk = _checked(
         GovernanceRisk,
         code="ACE-RISK-01",
         title="Interrupção prolongada do portal digital",
-        description="Falha de infraestrutura ou integração pode indisponibilizar serviços críticos.",
+        description="Falhas de energia no datacenter ou de serviços terceirizados podem interromper o portal digital.",
         category=risk_category,
         unit=tic,
         owner=bruno,
@@ -811,7 +886,7 @@ def _seed_governance(context: SyntheticContext) -> None:
         residual_probability=3,
         residual_impact=4,
         response=RiskResponse.MITIGATE,
-        treatment_plan="Redundância, testes de recuperação e monitoramento de dependências.",
+        treatment_plan="Revisar SLA e responsabilidades de terceiros (TPM-08/TPM-05), testar UPS/gerador e manter inspeções do datacenter (PES-07.3).",
         due_date=context.today - timedelta(days=15),
         next_review=context.today + timedelta(days=30),
         status=RiskStatus.OPEN,
@@ -820,7 +895,7 @@ def _seed_governance(context: SyntheticContext) -> None:
     context.risk.processes.add(context.processes["parent"])
     context.risk.contracts.add(context.contracts["normal"])
 
-    controls = list(context.release.controls.order_by("source_order")[:4])
+    controls = _smoke_controls(context.release)
     instrument = _checked(
         GuidingDocument,
         code="POL-SEG-ACE-01",
@@ -848,7 +923,7 @@ def _seed_governance(context: SyntheticContext) -> None:
         created_by=bruno,
     )
     save_revision_source(revision, url=revision.url)
-    revision.controls.set(controls[:3])
+    revision.controls.set(controls.values())
     submit_revision(revision, bruno, admin)
     approve_revision(revision, admin)
     context.guiding_document = instrument
@@ -970,7 +1045,7 @@ def _seed_governance(context: SyntheticContext) -> None:
         created_by=bruno,
     )
     save_revision_source(returned_revision, url=returned_revision.url)
-    returned_revision.controls.set(controls[1:3])
+    returned_revision.controls.set([controls[code] for code in ("TDA-06", "IAC-20", "VPM-01")])
     submit_revision(returned_revision, bruno, admin)
     return_revision(returned_revision, admin, reason="Detalhar critérios de versionamento e rollback.")
 
@@ -1413,6 +1488,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         plan_revision=plan_revision,
         action=action,
         code="ACE-RISCO-01",
+        linked_risk=context.risk,
         title="Atraso na implantação da redundância",
         description="A indisponibilidade de componentes pode comprometer o cronograma.",
         probability=3,
@@ -1588,28 +1664,35 @@ def _configure_program_controls(
     for index, item in enumerate(items):
         item.owner = owner
         item.target_maturity = 3 if index else 4
-        item.cadence = ControlCadence.QUARTERLY if index % 2 else ControlCadence.MONTHLY
+        title, cadence, procedure, evidence = SMOKE_CONTROLS[item.control.code]
+        item.cadence = cadence
         if item.inherited:
             item.execution_mode = ExecutionMode.CENTRAL
         elif central_first and index == 0:
             item.execution_mode = ExecutionMode.CENTRAL
         else:
             item.execution_mode = ExecutionMode.LOCAL
-        item.local_title = f"{item.control.code} no cenário de aceite"
-        item.implementation_guidance = "Executar o procedimento, anexar evidências e registrar desvios."
+        item.local_title = title
+        item.implementation_guidance = procedure
         item.save()
         item.services.add(service)
         item.processes.add(process)
         item.contracts.add(contract)
-        ControlTest.objects.create(
+        test = ControlTest.objects.create(
             program_control=item,
             name="Verificar desenho e operação do controle",
             objective="Confirmar que o controle está definido e funciona no período.",
-            procedure="Inspecionar evidências, entrevistar responsáveis e executar amostra.",
-            expected_result="Evidência íntegra, atual e coerente com o procedimento.",
+            procedure=procedure,
+            expected_result=evidence,
             default_executor=owner,
             sort_order=index,
         )
+        from compliance.services.procedures import draft_revision, review_revision, submit_revision
+        author = get_user_model().objects.get(username="bruno.governanca")
+        reviewer = get_user_model().objects.get(username="carla.conformidade")
+        revision = draft_revision(test, author)
+        submit_revision(revision, author, reviewer)
+        review_revision(revision, reviewer, approve=True)
     return items
 
 
@@ -1618,7 +1701,7 @@ def _seed_compliance(context: SyntheticContext) -> None:
     carla = context.users["carla.conformidade"]
     diego = context.users["diego.arquiteto"]
     admin = context.users["admin.local"]
-    controls = list(context.release.controls.order_by("source_order")[:7])
+    controls = _smoke_controls(context.release)
     institutional = _checked(
         ComplianceProgram,
         code="ACE-INSTITUCIONAL",
@@ -1634,7 +1717,8 @@ def _seed_compliance(context: SyntheticContext) -> None:
         notes="Revisão institucional sintética baseada no SCF 2026.2.",
         created_by=bruno,
     )
-    for control in controls[:4]:
+    for code in INSTITUTIONAL_CONTROL_CODES:
+        control = controls[code]
         _checked(
             BaselineDirectControl,
             baseline=institutional_baseline,
@@ -1667,7 +1751,10 @@ def _seed_compliance(context: SyntheticContext) -> None:
         notes="Adoção TIC com execução local e controle compensatório aprovado.",
         created_by=bruno,
     )
-    for control in controls[4:7]:
+    for code in SMOKE_CONTROLS:
+        if code in INSTITUTIONAL_CONTROL_CODES:
+            continue
+        control = controls[code]
         _checked(
             BaselineDirectControl,
             baseline=unit_baseline,
@@ -1694,12 +1781,12 @@ def _seed_compliance(context: SyntheticContext) -> None:
             user=user,
             responsibility=responsibility,
         )
-    inherited = next(item for item in unit_items if item.inherited)
+    inherited = next(item for item in unit_items if item.control.code == "IAC-19")
     exception = _checked(
         ControlException,
         program_control=inherited,
-        justification="Dependência legada impede a implementação integral no ciclo atual.",
-        compensating_controls="Monitoramento reforçado, revisão semanal e restrição de acesso.",
+        justification="Conta técnica legada ainda compartilha credencial sob custódia no Passbolt.",
+        compensating_controls="Custódia restrita no Passbolt, logs de uso e rotação semanal até individualizar a conta.",
         valid_until=context.today + timedelta(days=90),
         requested_by=bruno,
     )
@@ -1732,10 +1819,61 @@ def _seed_compliance(context: SyntheticContext) -> None:
     context.planning_cycle.refresh_from_db()
     activate_baseline(institutional_baseline, bruno)
     activate_baseline(unit_baseline, bruno)
+    risk_scenarios = ((context.risk, ("TPM-08", "TPM-05", "PES-07.3")),)
+    access_risk = None
+    for code, title, description, control_codes in (
+        (
+            "ACE-RISK-02",
+            "Acesso indevido a sistemas e dados",
+            "Privilégios excessivos e credenciais compartilhadas permitem acesso administrativo sem responsabilização.",
+            ("IAC-16", "IAC-19", "IAC-20", "IAC-21"),
+        ),
+        (
+            "ACE-RISK-03",
+            "Exploração de vulnerabilidades em ativos de TIC",
+            "Patches atrasados e falhas de hardware/firmware não detectadas permitem invasão dos serviços digitais.",
+            ("VPM-01", "VPM-06"),
+        ),
+        (
+            "ACE-RISK-04",
+            "Disponibilização de software inseguro",
+            "Releases sem revisão de segurança e testes automatizados expõem sistemas e dados a ataques.",
+            ("TDA-06",),
+        ),
+    ):
+        risk = _checked(
+            GovernanceRisk,
+            code=code,
+            title=title,
+            description=description,
+            category=context.references[(ReferenceValueKind.RISK_CATEGORY, "CIBER")],
+            unit=context.units["TIC"],
+            owner=bruno,
+            probability=4,
+            impact=5,
+            residual_probability=3,
+            residual_impact=4,
+            response=RiskResponse.MITIGATE,
+            treatment_plan="\n".join(SMOKE_CONTROLS[code][2] for code in control_codes),
+            due_date=context.today + timedelta(days=60),
+            next_review=context.today + timedelta(days=30),
+            status=RiskStatus.OPEN,
+        )
+        risk.services.add(context.services["cidadao"])
+        risk.processes.add(context.processes["parent"])
+        risk.contracts.add(context.contracts["normal"])
+        risk_scenarios += ((risk, control_codes),)
+        if code == "ACE-RISK-02":
+            access_risk = risk
+    active_items = list(unit_baseline.controls.select_related("baseline__program", "control"))
+    for risk, codes in risk_scenarios:
+        for item in active_items:
+            if item.control.code in codes:
+                _checked(GovernanceRiskControl, risk=risk, program_control=item, linked_by=bruno)
     selected = list(
-        unit_baseline.controls.filter(execution_mode=ExecutionMode.LOCAL).select_related("control", "owner")[
-            :3
-        ]
+        unit_baseline.controls.filter(control__code__in=("IAC-16", "IAC-21", "VPM-06")).select_related(
+            "control", "owner"
+        )
     )
     campaign = start_campaign(
         program=unit_program,
@@ -1749,7 +1887,6 @@ def _seed_compliance(context: SyntheticContext) -> None:
     context.campaign = campaign
     assessments = list(
         campaign.assessments.select_related("program_control__control").order_by(
-            "program_control__control__source_order",
             "program_control__control__code",
         )
     )
@@ -1769,8 +1906,11 @@ def _seed_compliance(context: SyntheticContext) -> None:
         program=unit_program,
         assessment=approved_assessment,
         title="Registro da amostra de controle",
-        description="Arquivo sintético usado para demonstrar armazenamento privado de evidências.",
-        upload=_text_upload("evidencia-controle-ace.txt", "Evidência sintética — não contém dados reais.\n"),
+        description="Amostra sintética da revisão trimestral de contas privilegiadas (IAC-16).",
+        upload=_text_upload(
+            "evidencia-controle-ace.txt",
+            "IAC-16 — inventário PAM sintético: 8 de 10 contas revisadas; 2 sem aprovação formal. MFA ativo em 10 contas. KRI: 80% revisadas.\n",
+        ),
         erl_code=(
             approved_assessment.program_control.control.evidence_requests.values_list(
                 "code", flat=True
@@ -1778,6 +1918,7 @@ def _seed_compliance(context: SyntheticContext) -> None:
             or ""
         ),
     )
+    approved_assessment.risks.add(access_risk)
     submit_assessment(approved_assessment, diego)
     approve_assessment(approved_assessment, carla, notes="Resultado confirmado pela segunda linha.")
 
@@ -1787,7 +1928,7 @@ def _seed_compliance(context: SyntheticContext) -> None:
     returned_assessment.justification = "Controle definido, porém sem cobertura integral da amostra."
     returned_assessment.save()
     for run in returned_assessment.test_runs.all():
-        run.result = TestResult.INCONCLUSIVE
+        run.result = TestResult.FAIL
         run.notes = "Evidência complementar necessária."
         run.save()
     create_evidence(
@@ -1796,9 +1937,11 @@ def _seed_compliance(context: SyntheticContext) -> None:
         assessment=returned_assessment,
         title="Checklist parcial do controle",
         upload=_text_upload(
-            "checklist-parcial-ace.txt", "Checklist sintético incompleto para fluxo de devolução.\n"
+            "checklist-parcial-ace.txt",
+            "IAC-21 — export GIA/AD sintético: perfis registrados, mas justificativas de privilégio mínimo pendentes em 2 contas.\n",
         ),
     )
+    returned_assessment.risks.add(access_risk)
     submit_assessment(returned_assessment, diego)
     return_assessment(
         returned_assessment, carla, "Complementar a amostra e justificar as exceções encontradas."
@@ -1872,7 +2015,7 @@ def _seed_compliance(context: SyntheticContext) -> None:
         upload=_pdf_upload(
             "relatorio-auditoria-ace.pdf",
             title="REL-EXT-ACE-01 — Auditoria de TIC",
-            content="A amostra identificou revisão incompleta de acessos privilegiados e plano de capacidade desatualizado. Recomenda-se revisão trimestral dos privilégios e atualização semestral das projeções de capacidade. Achados ACH-ACE-001 e ACH-ACE-002.",
+            content="A amostra identificou revisão incompleta de acessos privilegiados e varreduras de vulnerabilidades incompletas. Recomenda-se revisão trimestral dos privilégios e varreduras mensais com acompanhamento dos patches. Achados ACH-ACE-001 e ACH-ACE-002.",
         ),
         notes="Relatório PDF sintético armazenado na mídia privada.",
     )
@@ -1890,7 +2033,7 @@ def _seed_compliance(context: SyntheticContext) -> None:
     )
     finding.risk_disposition = "LINKED"
     finding.save(update_fields=["risk_disposition", "updated_at"])
-    finding.risks.add(context.risk)
+    finding.risks.add(access_risk)
     action = create_finding_action(
         finding=finding,
         actor=bruno,
@@ -1907,7 +2050,6 @@ def _seed_compliance(context: SyntheticContext) -> None:
         justification="Aguardar validação do jurídico sobre a resposta formal.",
     )
     decide_deadline_extension(deadline, carla, approve=True, notes="Prorrogação aprovada uma única vez.")
-    transition_finding(finding, carla, FindingStatus.REMEDIATING)
     transition_finding_action(action, diego, FindingActionStatus.IN_PROGRESS)
     create_action_evidence(
         actor=diego,
@@ -1925,15 +2067,6 @@ def _seed_compliance(context: SyntheticContext) -> None:
         FindingActionStatus.COMPLETED,
         completion_notes="Todas as contas foram revisadas e os acessos sem justificativa removidos.",
     )
-    transition_finding(
-        finding, bruno, FindingStatus.VERIFYING, notes="Providências executadas e evidenciadas."
-    )
-    transition_finding(
-        finding,
-        carla,
-        FindingStatus.INTERNALLY_COMPLETED,
-        notes="A segunda linha validou a amostra de remediação.",
-    )
     formal_response = submit_finding_response(
         finding,
         bruno,
@@ -1941,19 +2074,13 @@ def _seed_compliance(context: SyntheticContext) -> None:
     )
     review_finding_response(formal_response, carla, approve=True, notes="Resposta formal aprovada.")
     send_finding_response(formal_response, carla, delivery_reference="PROTOCOLO-ACE-ACH-001")
-    transition_finding(
-        finding,
-        carla,
-        FindingStatus.CLOSED,
-        notes="Encerramento externo confirmado no ambiente de demonstração.",
-    )
     create_external_finding(
         report=report,
         actor=carla,
         reference="ACH-ACE-002",
-        title="Plano de capacidade sem atualização",
-        description="O plano de capacidade está vencido e aguarda definição de responsável.",
-        recommendation="Atualizar projeções e instituir revisão semestral.",
+        title="Varredura de vulnerabilidades incompleta",
+        description="A varredura VPM-06 não cobre o firmware de todos os ativos críticos.",
+        recommendation="Completar o inventário de varredura e acompanhar mensalmente correções pelo VPM-01.",
         severity=FindingSeverity.MEDIUM,
         owner=bruno,
         response_due_date=context.today - timedelta(days=4),

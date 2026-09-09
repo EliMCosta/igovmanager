@@ -9,19 +9,30 @@
   </div>
 </div>
 <div class="panel">
-  <p class="lead">{{ service.description }}</p>
-  <dl class="detail-grid">
-    <div><dt>Criticidade</dt><dd>{{ service.get_criticality_display }}</dd></div>
-    <div><dt>Ciclo de vida</dt><dd>{{ service.get_lifecycle_display }}</dd></div>
-    <div><dt>Categoria</dt><dd>{{ service.category.label|default:"—" }}</dd></div>
-    <div><dt>Capacidade de negócio</dt><dd>{{ service.business_capability.label|default:"—" }}</dd></div>
-    <div><dt>Público</dt><dd>{{ service.audience|default:"—" }}</dd></div>
-    <div><dt>Horário</dt><dd>{{ service.service_hours|default:"—" }}</dd></div>
-    <div><dt>Disponibilidade</dt><dd>{{ service.availability_target|default:"—" }}%</dd></div>
-    <div><dt>RTO / RPO</dt><dd>{{ service.rto_hours|default:"—" }} h / {{ service.rpo_hours|default:"—" }} h</dd></div>
-    <div><dt>Proprietário</dt><dd>{% if service.owner %}{{ service.owner.get_full_name|default:service.owner.username }}{% else %}—{% endif %}</dd></div>
-    <div><dt>Suporte interno</dt><dd>{{ service.support_contact|default:"—" }}</dd></div>
-  </dl>
+  <section class="detail-section" aria-labelledby="service-description-title">
+    <h2 id="service-description-title">Descrição do serviço</h2>
+    <p class="detail-prose">{{ service.description }}</p>
+  </section>
+  <section class="detail-section" aria-labelledby="service-classification-title">
+    <h2 id="service-classification-title">Responsabilidade e classificação</h2>
+    <dl class="detail-grid">
+      <div><dt>Proprietário</dt><dd>{% if service.owner %}{{ service.owner.get_full_name|default:service.owner.username }}{% else %}—{% endif %}</dd></div>
+      <div><dt>Categoria</dt><dd>{{ service.category.label|default:"—" }}</dd></div>
+      <div><dt>Capacidade de negócio</dt><dd>{{ service.business_capability.label|default:"—" }}</dd></div>
+      <div><dt>Criticidade</dt><dd>{{ service.get_criticality_display }}</dd></div>
+      <div><dt>Ciclo de vida</dt><dd>{{ service.get_lifecycle_display }}</dd></div>
+    </dl>
+  </section>
+  <section class="detail-section" aria-labelledby="service-support-title">
+    <h2 id="service-support-title">Atendimento e disponibilidade</h2>
+    <dl class="detail-grid">
+      <div><dt>Público</dt><dd>{{ service.audience|default:"—" }}</dd></div>
+      <div><dt>Horário</dt><dd>{{ service.service_hours|default:"—" }}</dd></div>
+      <div><dt>Suporte interno</dt><dd>{{ service.support_contact|default:"—" }}</dd></div>
+      <div><dt>Disponibilidade</dt><dd>{{ service.availability_target|default:"—" }}%</dd></div>
+      <div><dt>RTO / RPO</dt><dd>{{ service.rto_hours|default:"—" }} h / {{ service.rpo_hours|default:"—" }} h</dd></div>
+    </dl>
+  </section>
 </div>
 <div class="row g-4 mt-1">
   <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Indicadores</h2><a href="{% url 'management:indicator-list' %}">Ver todos</a></div>{% for item in service.indicators.all %}<div class="person-row"><a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a><span>Meta {{ item.target_value }} {{ item.unit_of_measure.label }}</span></div>{% empty %}<p>Nenhum indicador.</p>{% endfor %}</section></div>

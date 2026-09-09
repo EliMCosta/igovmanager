@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -459,7 +460,7 @@ def test_only_current_editor_or_scoped_admin_can_edit_returned_publication(
 
 
 @pytest.mark.django_db
-def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit, user_factory):
+def test_indicator_editorial_snapshots_remain_internal(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     measurement_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     editor = user_factory(role=Role.EDITOR, unit=unit)
@@ -542,8 +543,8 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
 
     url = reverse("public:indicator-detail", args=[publication.slug])
     response = client.get(url)
-    assert response.status_code == 200
-    assert response.context["snapshot"].payload["last_measurement"]["value"] == "91.2500"
+    assert response.status_code == 404
+    assert "SAT-PORTAL" not in response.content.decode()
 
     plan_execution(indicator=indicator)
     second_measurement = IndicatorMeasurement.objects.create(
@@ -560,20 +561,20 @@ def test_public_indicator_uses_only_the_approved_editorial_snapshot(client, unit
     assert second_measurement.state == MeasurementState.APPROVED
 
     unchanged = client.get(url)
-    assert unchanged.context["snapshot"].payload["last_measurement"]["value"] == "91.2500"
+    assert unchanged.status_code == 404
     publication = prepare_draft(indicator, editor)
     still_unchanged = client.get(url)
-    assert still_unchanged.context["snapshot"].payload["last_measurement"]["value"] == "91.2500"
+    assert still_unchanged.status_code == 404
 
     submit_for_review(publication, editor, publisher)
     second_snapshot = approve(publication, publisher)
     assert second_snapshot.revision == 2
     updated = client.get(url)
-    assert updated.context["snapshot"].payload["last_measurement"]["value"] == "96.5000"
+    assert updated.status_code == 404
 
 
 @pytest.mark.django_db
-def test_legacy_indicator_snapshot_is_unfiltered_and_omitted_by_classification_filter(
+def test_legacy_indicator_snapshot_is_not_public(
     client, user_factory
 ):
     editor = user_factory(role=Role.EDITOR)
@@ -611,14 +612,22 @@ def test_legacy_indicator_snapshot_is_unfiltered_and_omitted_by_classification_f
     )
 
     unfiltered = client.get(reverse("public:indicators"))
-    assert unfiltered.status_code == 200
-    assert "Indicador legado sem classificação" in unfiltered.content.decode()
+    assert unfiltered.status_code == 404
+    assert "Indicador legado sem classificação" not in unfiltered.content.decode()
     filtered = client.get(
         reverse("public:indicators"),
         {"level": "STRATEGIC", "nature": "OUTCOME"},
     )
-    assert filtered.status_code == 200
+    assert filtered.status_code == 404
     assert "Indicador legado sem classificação" not in filtered.content.decode()
+    detail = client.get(
+        reverse("public:indicator-detail", args=[publication.slug]),
+        HTTP_IF_NONE_MATCH=f'"{publication.snapshots.get().checksum}"',
+    )
+    assert detail.status_code == 404
+    client.force_login(editor)
+    assert client.get(reverse("public:indicators")).status_code == 404
+    assert client.head(reverse("public:indicator-detail", args=[publication.slug])).status_code == 404
 
 @pytest.mark.django_db
 def test_indicator_publication_slugs_are_unique_across_units(
@@ -675,3 +684,42 @@ def test_indicator_publication_slugs_are_unique_across_units(
     assert first_publication.slug != second_publication.slug
     assert str(first_indicator.pk) in first_publication.slug
     assert str(second_indicator.pk) in second_publication.slug
+
+
+@pytest.mark.django_db
+def test_legacy_plan_indicators_are_hidden_and_its_pdf_is_blocked(client, user_factory, monkeypatch):
+    from governance import public_views
+
+    editor = user_factory(role=Role.EDITOR)
+    publication = Publication.objects.create(
+        resource_type=PublicationResource.PLAN,
+        resource_id=uuid4(),
+        slug="plano-com-indicadores-internos",
+        title="Plano",
+        state=PublicationState.PUBLISHED,
+        draft_payload={},
+        created_by=editor,
+        updated_by=editor,
+    )
+    content = {"indicators": [{"code": "IND-RESTRITO", "name": "Resultado interno"}]}
+    snapshot = PublishedSnapshot.objects.create(
+        publication=publication,
+        revision=1,
+        slug=publication.slug,
+        title=publication.title,
+        payload={"title": "Plano", "content": content},
+        approved_by=editor,
+    )
+    response = client.get(
+        reverse("public:planning-detail", args=[publication.slug]),
+        HTTP_IF_NONE_MATCH=f'"{snapshot.checksum}"',
+    )
+    assert response.status_code == 200
+    assert "IND-RESTRITO" not in response.content.decode()
+    assert "Resultado interno" not in response.content.decode()
+    monkeypatch.setattr(
+        public_views, "get_object_or_404",
+        lambda *args, **kwargs: SimpleNamespace(snapshot={"public": content}),
+    )
+    download = client.get(reverse("public:planning-download", args=[publication.slug]))
+    assert download.status_code == 404

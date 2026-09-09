@@ -20,7 +20,6 @@ from django.http import Http404
 from compliance.models import (
     FindingResponse,
     FindingResponseStatus,
-    FindingStatus,
 )
 from core.models import (
     AUDITOR_INCOMPATIBLE_CAPABILITIES,
@@ -85,11 +84,6 @@ PERSONAL_TASK_ACTION_LABELS = {
     "follow": "Acompanhar",
 }
 
-
-FINAL_FINDING_STATUSES = (
-    FindingStatus.INTERNALLY_COMPLETED,
-    FindingStatus.CLOSED,
-)
 
 
 def _risk_policy_thresholds() -> tuple[int, int, int]:
@@ -289,14 +283,9 @@ def _dashboard_findings(queryset):
             When(
                 response_due_date__isnull=False,
                 _dashboard_response_sent=False,
-                condition=(
-                    Q(status__in=FINAL_FINDING_STATUSES)
-                    | Q(remediation_due_date__isnull=True)
-                    | Q(response_due_date__lte=F("remediation_due_date"))
-                ),
                 then=F("response_due_date"),
             ),
-            default=F("remediation_due_date"),
+            default=None,
             output_field=DateField(),
         ),
     )
@@ -306,14 +295,12 @@ def _finding_priority_details(item, *, today: date) -> tuple[str, int, date | No
     deadlines = []
     if item.response_due_date and not item._dashboard_response_sent:
         deadlines.append((item.response_due_date, "Resposta"))
-    if item.remediation_due_date and item.status not in FINAL_FINDING_STATUSES:
-        deadlines.append((item.remediation_due_date, "Remediação"))
     if deadlines:
         due_date, kind = min(deadlines)
         if due_date < today:
             return f"{kind} vencida", 0, due_date
         return item.get_severity_display(), 1, due_date
-    return item.get_severity_display(), 1, None
+    return "Vincular riscos", 1, None
 
 
 def _priority_sort(item: dict):

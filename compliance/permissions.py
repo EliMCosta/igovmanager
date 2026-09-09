@@ -113,6 +113,18 @@ def can_manage_program(user, program) -> bool:
     return has_capability(user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=unit_id)
 
 
+def can_execute_assessment(user, assessment) -> bool:
+    from compliance.models import AssessmentState, CampaignStatus
+
+    return (
+        assessment.executor_id == user.pk
+        and assessment.campaign.status == CampaignStatus.ACTIVE
+        and assessment.state in {
+            AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED,
+        }
+    )
+
+
 def can_review_program(user, program) -> bool:
     if is_audit_user(user):
         return False
@@ -153,20 +165,11 @@ def can_prepare_diligence_response(user, diligence) -> bool:
 def can_create_finding_action(user, finding) -> bool:
     if is_audit_user(user):
         return False
-    from compliance.models import FindingStatus
-
-    return finding.status in {FindingStatus.OPEN, FindingStatus.REMEDIATING} and (
-        finding.owner_id == user.pk or can_coordinate_findings(user, finding.program)
-    )
+    return finding.owner_id == user.pk or can_coordinate_findings(user, finding.program)
 
 
 def can_edit_finding(user, finding) -> bool:
-    from compliance.models import FindingStatus
-
-    return finding.status not in {
-        FindingStatus.INTERNALLY_COMPLETED,
-        FindingStatus.CLOSED,
-    } and can_coordinate_findings(user, finding.program)
+    return can_coordinate_findings(user, finding.program)
 
 
 def can_handle_finding_action(user, action) -> bool:

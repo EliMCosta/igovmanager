@@ -300,6 +300,17 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
         state=GuidingDocumentRevisionState.APPROVED,
     ).count()
     invalid_sources = len(normative_ids) - approved_normatives
+    invalid_sources += (
+        baseline.requirements.filter(
+            source_revision__document__kind__in=[
+                GuidingDocumentKind.LAW,
+                GuidingDocumentKind.REGULATION,
+                GuidingDocumentKind.CONTRACTUAL,
+            ],
+        )
+        .exclude(classification=RequirementClass.MCR)
+        .count()
+    )
     owner_issues = sum(not item.owner_id or not item.owner.is_active for item in items)
     rasci_issues = 0
     for item in items:
@@ -403,6 +414,8 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     ):
         raise ValidationError("Revise os requisitos normativos: todas as fontes devem permanecer aprovadas.")
     items = rebuild_baseline_controls(baseline)
+    for requirement in baseline.requirements.select_related("source_revision__document"):
+        requirement.clean()
     if not items:
         raise ValidationError("Selecione ao menos uma fonte, obrigação ou controle.")
     if baseline.parent_revision_id and baseline.parent_revision.state != BaselineState.ACTIVE:
@@ -482,6 +495,9 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     program.current_baseline = baseline
     program.status = ProgramStatus.ACTIVE
     program.save(update_fields=["current_baseline", "status", "updated_at"])
+    from governance.services.risks import reconcile_baseline_risk_controls
+
+    reconcile_baseline_risk_controls(baseline, actor)
     AuditEvent.append(
         action="BASELINE_ACTIVATED",
         object_type="compliance.baselinerevision",
@@ -490,6 +506,13 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         before={"state": BaselineState.DRAFT},
         after={"state": BaselineState.ACTIVE, "snapshot_hash": baseline.snapshot_hash},
     )
+    from governance.services.review_support import notify
+    recipients = {}
+    for item in items:
+        for assignment in item.responsibilities.select_related("user"):
+            recipients.setdefault(assignment.user, []).append(item.control.code)
+    for user, codes in recipients.items():
+        notify(user, key=f"baseline-planned:{baseline.pk}:{user.pk}", title="Controles de TI planejados", message=f"{program.name}: {', '.join(sorted(set(codes)))}", link=f"/gestao/conformidade/baselines/{baseline.pk}/")
     return baseline
 
 

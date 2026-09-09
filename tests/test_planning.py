@@ -556,7 +556,8 @@ def _tactical_content(revision, objective, indicator, need, manager):
         title="Atraso na contratação",
         description="O processo pode exceder o prazo planejado.",
         probability=3,
-        impact=4,
+        impact=3,
+        risk_register_justification="Desvio restrito ao cronograma da ação, abaixo dos limites de escalada; acompanhamento no plano.",
         response=PlanningRiskResponse.MITIGATE,
         treatment="Antecipar estudos técnicos.",
         owner=manager,
@@ -732,6 +733,9 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert len(revision.snapshot_sha256) == 64
     assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" in str(revision.snapshot["restricted"])
     assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in str(revision.snapshot["public"])
+    assert revision.snapshot["restricted"]["indicators"]
+    assert revision.snapshot["public"]["indicators"] == []
+    assert all(not goal["indicators"] for goal in revision.snapshot["public"]["goals"])
     client.force_login(editor)
     api_revision = client.get(
         f"/api/v1/governanca/planejamento/revisoes-planos/{revision.pk}/"
@@ -786,13 +790,13 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     publication = prepare_draft(plan, editor)
     assert publication.resource_type == PublicationResource.PLAN
     submit_for_review(publication, editor, publisher)
-    snapshot = approve(publication, publisher)
+    approve(publication, publisher)
     detail = client.get(reverse("public:planning-detail", args=[plan.slug]))
     assert detail.status_code == 200
     assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in detail.content.decode()
     assert client.get(
         reverse("public:planning-detail", args=[plan.slug]),
-        HTTP_IF_NONE_MATCH=f'"{snapshot.checksum}"',
+        HTTP_IF_NONE_MATCH=detail["ETag"],
     ).status_code == 304
     download = client.get(reverse("public:planning-download", args=[plan.slug]))
     assert download.status_code == 200

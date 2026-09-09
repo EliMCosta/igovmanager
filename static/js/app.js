@@ -206,6 +206,7 @@
     copy.append(strong, document.createTextNode(` — ${option.dataset.controlTitle}`));
     const small = document.createElement("small");
     small.textContent = option.dataset.controlDomain;
+    if (option.dataset.controlOwner) small.textContent += ` · Dono / executor inicial: ${option.dataset.controlOwner}`;
     copy.appendChild(small);
     const button = document.createElement("button");
     button.type = "button";

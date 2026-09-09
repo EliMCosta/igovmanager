@@ -29,7 +29,7 @@ from compliance.models import (
     FindingDeadlineExtension,
     FindingDeadlineKind,
     FindingResponseStatus,
-    FindingStatus,
+    FindingSeverity,
     ProgramControl,
     ReportFormat,
     RequirementClass,
@@ -57,10 +57,7 @@ def _active_users_for_program(program):
             Q(is_superuser=True)
             | (
                 Q(role_assignments__role__active=True)
-                & (
-                    Q(role_assignments__unit__isnull=True)
-                    | Q(role_assignments__unit_id=unit_id)
-                )
+                & (Q(role_assignments__unit__isnull=True) | Q(role_assignments__unit_id=unit_id))
             )
         )
         .exclude(role_assignments__role=Role.AUDITOR)
@@ -229,6 +226,18 @@ class BaselineRequirementForm(forms.Form):
             field.widget.attrs.setdefault("class", "form-select")
         self.fields["rationale"].widget.attrs["class"] = "form-control"
 
+    def clean(self):
+        data = super().clean()
+        revision = data.get("source_revision")
+        if (
+            revision
+            and revision.document.kind
+            in {GuidingDocumentKind.LAW, GuidingDocumentKind.REGULATION, GuidingDocumentKind.CONTRACTUAL}
+            and data.get("classification") != RequirementClass.MCR
+        ):
+            self.add_error("classification", "Obrigações externas incluídas no baseline devem ser MCR.")
+        return data
+
 
 class DirectControlForm(ComplianceStyledForm):
     class Meta:
@@ -244,9 +253,7 @@ class DirectControlForm(ComplianceStyledForm):
             selected_items = baseline.release.controls.filter(pk=selected_id).select_related("domain")
             self.control_picker = {
                 "field_name": "control",
-                "search_url": (
-                    f"{reverse('management:control-search')}?release={baseline.release_id}"
-                ),
+                "search_url": (f"{reverse('management:control-search')}?release={baseline.release_id}"),
                 "selected_items": [
                     {
                         "id": str(item.pk),
@@ -337,6 +344,21 @@ class ControlTestForm(ComplianceStyledForm):
         ]
 
 
+class AssessmentTestForm(forms.Form):
+    test = forms.ModelChoiceField(
+        queryset=ControlTest.objects.none(),
+        label="Teste",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    def __init__(self, *args, assessment, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["test"].queryset = assessment.program_control.tests.filter(active=True).exclude(
+            pk__in=assessment.test_runs.filter(test__isnull=False).values("test_id")
+        )
+        self.fields["test"].label_from_instance = lambda test: test.name
+
+
 class CampaignForm(ComplianceStyledForm):
     reviewer = forms.ModelChoiceField(
         label="Revisor da 2ª linha", queryset=get_user_model().objects.none(), required=False
@@ -355,8 +377,8 @@ class CampaignForm(ComplianceStyledForm):
         model = AssessmentCampaign
         fields = ["name", "starts_on", "due_date"]
         widgets = {
-            "starts_on": forms.DateInput(attrs={"type": "date"}),
-            "due_date": forms.DateInput(attrs={"type": "date"}),
+            "starts_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "due_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
         }
 
     def __init__(self, *args, program=None, **kwargs):
@@ -384,7 +406,7 @@ class CampaignForm(ComplianceStyledForm):
             release = program.current_baseline.release
             self.fields["domains"].queryset = release.domains.all()
             self.fields["sources"].queryset = release.reference_sources.all()
-            controls = program.current_baseline.controls.select_related("control")
+            controls = program.current_baseline.controls.select_related("control", "owner")
             if program.unit_id:
                 controls = controls.filter(execution_mode=ExecutionMode.LOCAL)
             self.fields["controls"].queryset = controls
@@ -397,7 +419,7 @@ class CampaignForm(ComplianceStyledForm):
                     if not isinstance(selected_ids, (list, tuple)):
                         selected_ids = [selected_ids]
             else:
-                selected_ids = []
+                selected_ids = self.initial.get("controls", [])
             selected_items = (
                 controls.filter(pk__in=selected_ids)
                 .select_related("control__domain")
@@ -412,15 +434,33 @@ class CampaignForm(ComplianceStyledForm):
                         "code": item.control.code,
                         "title": item.control.title,
                         "domain": item.control.domain.name,
+                        "owner": str(item.owner) if item.owner_id else "Não atribuído",
                     }
                     for item in selected_items
                 ],
                 "release_field_id": "",
                 "multiple": True,
-                "help": "Pesquise no catálogo do baseline ativo e adicione ao menos um controle.",
+                "help": "Cadastre os testes antes de selecionar os controles. Os testes ativos serão vinculados automaticamente às avaliações ao criar a campanha.",
             }
         for name in ("reviewer", "domains", "sources", "controls"):
             self.fields[name].widget.attrs["class"] = "form-select"
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not self.errors:
+            missing_tests = list(
+                ProgramControl.objects.filter(pk__in=[item.pk for item in self.selected_controls()])
+                .exclude(tests__active=True)
+                .values_list("control__code", flat=True)
+            )
+            if missing_tests:
+                self.add_error(
+                    "controls",
+                    "Cadastre pelo menos um teste ativo antes de criar a campanha para: "
+                    + ", ".join(missing_tests)
+                    + ".",
+                )
+        return cleaned_data
 
     def selected_controls(self):
         queryset = self.program.current_baseline.controls.all()
@@ -441,13 +481,21 @@ class CampaignForm(ComplianceStyledForm):
 class AssessmentForm(ComplianceStyledForm):
     class Meta:
         model = ControlAssessment
-        fields = ["result", "actual_maturity", "justification"]
+        fields = ["result", "actual_maturity", "justification", "risks"]
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        risk_form = RiskLinkForm(program=self.instance.campaign.program, user=user)
+        self.fields["risks"].queryset = risk_form.fields["risks"].queryset
+        self.fields["risks"].label = "Riscos vinculados"
+        self.fields["risks"].help_text = "Se algum teste falhar, vincule um ou mais riscos antes de submeter."
 
 
 class TestExecutionForm(ComplianceStyledForm):
     class Meta:
         model = TestExecution
         fields = ["result", "notes"]
+        widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
 
 
 TestExecutionFormSet = forms.modelformset_factory(TestExecution, form=TestExecutionForm, extra=0)
@@ -455,7 +503,7 @@ TestExecutionFormSet = forms.modelformset_factory(TestExecution, form=TestExecut
 
 class EvidenceForm(forms.Form):
     title = forms.CharField(label="Título", max_length=240)
-    description = forms.CharField(label="Descrição", widget=forms.Textarea, required=False)
+    description = forms.CharField(label="Descrição", widget=forms.Textarea(attrs={"rows": 3}), required=False)
     file = forms.FileField(label="Arquivo privado", required=False)
     url = forms.URLField(label="Link", required=False)
     erl_code = forms.ChoiceField(label="Referência ERL", choices=(), required=False)
@@ -496,12 +544,87 @@ class EvidenceForm(forms.Form):
 
 
 class ReviewForm(forms.Form):
-    notes = forms.CharField(label="Observações da revisão", widget=forms.Textarea, required=False)
+    notes = forms.CharField(
+        label="Observações da revisão", widget=forms.Textarea(attrs={"rows": 3}), required=False
+    )
 
     def __init__(self, *args, required=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["notes"].required = required
         self.fields["notes"].widget.attrs["class"] = "form-control"
+
+
+class AssessmentReviewForm(ReviewForm):
+    severity = forms.ChoiceField(
+        label="Severidade do achado",
+        choices=[("", "Definir depois"), *FindingSeverity.choices],
+        required=False,
+    )
+    remediation_due_date = forms.DateField(
+        label="Prazo das providências",
+        widget=forms.DateInput(attrs={"type": "date"}),
+        required=False,
+    )
+    create_action = forms.BooleanField(label="Cadastrar a primeira providência", required=False)
+    action_title = forms.CharField(label="Providência", max_length=240, required=False)
+    action_description = forms.CharField(
+        label="Descrição da correção", widget=forms.Textarea(attrs={"rows": 3}), required=False
+    )
+    action_owner = forms.ModelChoiceField(
+        label="Executor da providência",
+        queryset=get_user_model().objects.none(),
+        required=False,
+    )
+    action_due_date = forms.DateField(
+        label="Prazo da providência",
+        widget=forms.DateInput(attrs={"type": "date"}),
+        required=False,
+    )
+
+    def __init__(self, *args, program, can_coordinate=False, owner=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.can_coordinate = can_coordinate
+        if can_coordinate:
+            self.fields["action_owner"].queryset = _active_users_for_program(program)
+            self.initial.setdefault("action_owner", owner)
+        else:
+            for name in list(self.fields):
+                if name != "notes":
+                    self.fields.pop(name)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = (
+                "form-check-input"
+                if isinstance(field.widget, forms.CheckboxInput)
+                else "form-select"
+                if isinstance(field.widget, forms.Select)
+                else "form-control"
+            )
+
+    def clean(self):
+        data = super().clean()
+        if not self.can_coordinate and any(
+            self.data.get(self.add_prefix(name)) for name in self.base_fields if name != "notes"
+        ):
+            raise ValidationError(
+                "O encaminhamento exige permissão para coordenar achados e uma avaliação com deficiência."
+            )
+        if not data.get("create_action") and any(
+            data.get(name) for name in ("action_title", "action_description", "action_due_date")
+        ):
+            self.add_error("create_action", "Marque esta opção para salvar a providência preenchida.")
+        if data.get("create_action"):
+            for name in ("action_title", "action_description", "action_owner", "action_due_date"):
+                if not data.get(name):
+                    self.add_error(name, "Informe este campo para cadastrar a providência.")
+            if (
+                data.get("action_due_date")
+                and data.get("remediation_due_date")
+                and data["action_due_date"] > data["remediation_due_date"]
+            ):
+                self.add_error(
+                    "action_due_date", "O prazo da providência não pode ultrapassar o prazo do achado."
+                )
+        return data
 
 
 class ExceptionForm(ComplianceStyledForm):
@@ -696,7 +819,7 @@ class FindingActionForm(ComplianceStyledForm):
     class Meta:
         model = FindingAction
         fields = ["title", "description", "owner", "due_date"]
-        widgets = {"due_date": forms.DateInput(attrs={"type": "date"})}
+        widgets = {"due_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})}
 
     def __init__(self, *args, finding=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -715,15 +838,11 @@ class FindingDeadlineExtensionForm(ComplianceStyledForm):
         super().__init__(*args, **kwargs)
         self.finding = finding
         choices = []
-        if finding and finding.status not in {
-            FindingStatus.INTERNALLY_COMPLETED,
-            FindingStatus.CLOSED,
-        }:
+        if finding and finding.remediation_due_date:
             choices.append((FindingDeadlineKind.REMEDIATION, "Prazo das providências"))
         if (
             finding
             and finding.external_report_id
-            and finding.status != FindingStatus.CLOSED
             and not finding.responses.filter(status=FindingResponseStatus.SENT).exists()
         ):
             choices.insert(0, (FindingDeadlineKind.RESPONSE, "Prazo de resposta"))
@@ -765,9 +884,7 @@ class FindingResponseReviewForm(forms.Form):
 
 
 class FindingResponseSendForm(forms.Form):
-    delivery_reference = forms.CharField(
-        label="Protocolo, mensagem ou referência de envio", max_length=240
-    )
+    delivery_reference = forms.CharField(label="Protocolo, mensagem ou referência de envio", max_length=240)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -784,7 +901,7 @@ class FindingActionCompletionForm(forms.Form):
 
 class FindingActionEvidenceForm(forms.Form):
     title = forms.CharField(label="Título", max_length=240)
-    description = forms.CharField(label="Descrição", widget=forms.Textarea, required=False)
+    description = forms.CharField(label="Descrição", widget=forms.Textarea(attrs={"rows": 3}), required=False)
     file = forms.FileField(label="Arquivo privado", required=False)
     url = forms.URLField(label="Link", required=False)
 
@@ -802,44 +919,49 @@ class FindingActionEvidenceForm(forms.Form):
 
 class RiskLinkForm(forms.Form):
     risks = forms.ModelMultipleChoiceField(
-        label="Riscos existentes", queryset=GovernanceRisk.objects.none(), required=False
-    )
-    no_link_justification = forms.CharField(
-        label="Justificativa quando não houver vínculo",
-        widget=forms.Textarea,
-        required=False,
+        label="Riscos existentes",
+        queryset=GovernanceRisk.objects.none(),
+        help_text="Vincule os riscos expostos pelo achado. Avaliação e tratamento são feitos em Gestão de riscos.",
     )
 
-    def __init__(self, *args, program=None, finding=None, **kwargs):
+    def __init__(self, *args, program=None, finding=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        queryset = GovernanceRisk.objects.all()
-        if program and program.unit_id:
+        from core.permissions import scope_queryset
+
+        queryset = (
+            scope_queryset(GovernanceRisk.objects.all(), user) if user else GovernanceRisk.objects.none()
+        )
+        from governance.services.institutional_risks import central_manager
+        if program and program.unit_id and not (user and central_manager(user)):
             queryset = queryset.filter(unit_id=program.unit_id)
         self.fields["risks"].queryset = queryset
         self.fields["risks"].widget.attrs["class"] = "form-select"
-        self.fields["no_link_justification"].widget.attrs["class"] = "form-control"
         if finding and not self.is_bound:
             self.fields["risks"].initial = finding.risks.all()
-            self.fields["no_link_justification"].initial = finding.risk_justification
-
-    def clean(self):
-        data = super().clean()
-        if not data.get("risks") and not data.get("no_link_justification", "").strip():
-            raise ValidationError("Vincule ao menos um risco ou registre a justificativa de não vinculação.")
-        return data
 
 
-class ReportRequestForm(forms.ModelForm):
-    class Meta:
-        model = ComplianceReport
-        fields = ["campaign", "format"]
+class ReportRequestForm(forms.Form):
+    campaign = forms.ModelChoiceField(
+        label="Campanha (opcional)",
+        queryset=AssessmentCampaign.objects.none(),
+        required=False,
+    )
+    format = forms.ChoiceField(
+        label="Formato",
+        choices=[*ReportFormat.choices, ("BOTH", "PDF e CSV")],
+        initial=ReportFormat.PDF,
+    )
 
     def __init__(self, *args, program=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.instance.program = program
-        self.fields["campaign"].label = "Campanha (opcional)"
-        self.fields["format"].label = "Formato"
+        self.program = program
         self.fields["campaign"].queryset = program.campaigns.all()
+        self.fields["campaign"].label_from_instance = lambda campaign: campaign.name
         self.fields["campaign"].widget.attrs["class"] = "form-select"
         self.fields["format"].widget.attrs["class"] = "form-select"
-        self.fields["format"].initial = ReportFormat.PDF
+
+    def clean(self):
+        data = super().clean()
+        if not self.errors:
+            ComplianceReport(program=self.program, campaign=data.get("campaign")).clean()
+        return data

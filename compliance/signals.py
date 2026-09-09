@@ -5,9 +5,12 @@ from django.db.models.signals import m2m_changed
 from django.dispatch import receiver
 
 from compliance.models import (
+    AssessmentState,
     BaselineRequirementSnapshot,
     BaselineRevision,
     BaselineState,
+    CampaignStatus,
+    ControlAssessment,
     ProgramControl,
     SCFEvidenceRequest,
     SCFRiskReference,
@@ -37,3 +40,20 @@ def protect_active_baseline_relations(sender, instance, action, **kwargs) -> Non
 def protect_catalog_relations(sender, action, **kwargs) -> None:
     if action in {"pre_add", "pre_remove", "pre_clear"}:
         raise ValidationError("Os relacionamentos do catálogo SCF importado são imutáveis.")
+
+
+@receiver(m2m_changed, sender=ControlAssessment.risks.through)
+def protect_assessment_risks(sender, instance, action, reverse, pk_set, **kwargs) -> None:
+    if action not in {"pre_add", "pre_remove", "pre_clear"}:
+        return
+    assessments = ControlAssessment.objects.select_for_update(of=("self",))
+    if reverse:
+        assessments = assessments.filter(pk__in=pk_set) if pk_set is not None else assessments.filter(risks=instance)
+    else:
+        assessments = assessments.filter(pk=instance.pk)
+    if any(
+        state not in {AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED}
+        or campaign_status != CampaignStatus.ACTIVE
+        for state, campaign_status in assessments.values_list("state", "campaign__status")
+    ):
+        raise ValidationError("Riscos de avaliação submetida ou aprovada e de campanha encerrada são imutáveis.")

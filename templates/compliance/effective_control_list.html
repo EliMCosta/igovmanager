@@ -66,15 +66,15 @@
 
 <div class="panel table-responsive operational-table">
   <table class="table table-hover align-middle mb-0">
-    <thead><tr><th>Programa</th><th>Controle</th><th>Classe / fontes</th><th>Execução</th><th>Testes</th><th>RASCI</th><th>Exceção</th><th>Última avaliação aprovada efetiva</th></tr></thead>
+    <thead><tr><th>Programa</th><th>Controle</th><th>Classe / fontes {% include "management/_context_help.html" with label="MCR e DSR" text="MCR: requisito mínimo de conformidade. DSR: requisito discricionário de segurança, adotado por decisão institucional." only %}</th><th>Execução</th><th>Testes</th><th>RASCI {% include "management/_context_help.html" with label="RASCI" text="Matriz de responsabilidades: R executa; A responde pelo resultado; S apoia; C é consultado; I é informado." only %}</th><th>Exceção</th><th>Última avaliação aprovada efetiva</th></tr></thead>
     <tbody>
       {% for row in page %}
         <tr>
           <td data-label="Programa"><a href="{% url 'compliance:program-detail' row.program.pk %}">{{ row.program.code }}</a></td>
-          <td data-label="Controle"><a href="{% url 'compliance:control-detail' row.control.pk %}"><strong>{{ row.control.code }}</strong></a><br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span></td>
+          <td data-label="Controle"><a href="{% url 'compliance:control-detail' row.control.pk %}"><strong>{{ row.control.code }}</strong></a><br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span>{% if row.can_start_campaign %}<br><a href="{% url 'compliance:campaign-create' row.program.pk %}?control={{ row.program_control.pk }}">Avaliar este controle</a>{% endif %}</td>
           <td data-label="Classe / fontes">{{ row.program_control.get_classification_display }}<br><span class="text-muted">{{ row.origins|join:", "|default:"Sem origem declarada" }}</span></td>
           <td data-label="Execução">{{ row.program_control.get_execution_mode_display }}{% if row.inherited_assessment %}<br><span class="badge text-bg-info">Resultado central herdado</span>{% endif %}</td>
-          <td data-label="Testes">{{ row.test_count }} cadastrado{{ row.test_count|pluralize }}{% if row.active_test_count != row.test_count %}<br><span class="text-muted">{{ row.active_test_count }} ativo{{ row.active_test_count|pluralize }}</span>{% endif %}</td>
+          <td data-label="Testes">{% if not row.approved_test_count %}<span class="badge text-bg-warning">Procedimento pendente de aprovação</span><br>{% endif %}{{ row.test_count }} cadastrado{{ row.test_count|pluralize }}{% if row.active_test_count != row.test_count %}<br><span class="text-muted">{{ row.active_test_count }} ativo{{ row.active_test_count|pluralize }}</span>{% endif %}</td>
           <td data-label="RASCI">{% if row.rasci_gap %}<span class="text-danger">R ou A ausente/inválido</span>{% else %}<span class="text-success">R e A válidos</span>{% endif %}</td>
           <td data-label="Exceção">{% if row.exception %}<span class="badge text-bg-warning">Efetiva até {{ row.exception.valid_until|date:"d/m/Y" }}</span>{% else %}—{% endif %}</td>
           <td data-label="Última avaliação aprovada efetiva">

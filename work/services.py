@@ -550,6 +550,12 @@ def transition_task(
     action = action.strip().casefold()
     justification = justification.strip()
     previous = task.status
+    if action in {"start", "done"}:
+        from governance.models import GovernanceRisk, RiskTreatmentAction
+        from governance.services.institutional_risks import require_treatment
+        link = RiskTreatmentAction.objects.filter(task=task).select_related("risk").first()
+        if link:
+            require_treatment(GovernanceRisk.objects.select_for_update().get(pk=link.risk_id))
 
     if action == "start":
         _require_assignee(actor, task)

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
+from django.urls import reverse
 from django.utils import timezone
 
 from compliance.models import (
@@ -18,18 +19,62 @@ from compliance.models import (
     FindingResponse,
     FindingResponseStatus,
     FindingSeverity,
-    FindingStatus,
     RiskDisposition,
 )
 from compliance.permissions import (
     can_coordinate_findings,
     can_create_finding_action,
+    can_edit_finding,
     can_handle_finding_action,
     can_register_external_report,
     can_review_program,
 )
 from compliance.services.evidence import inspect_evidence_file
-from core.models import BackgroundJob, Notification, NotificationSeverity
+from core.models import AuditEvent, BackgroundJob, Notification, NotificationSeverity
+
+
+@transaction.atomic
+def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFinding:
+    finding = (
+        ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
+    )
+    if not can_edit_finding(actor, finding):
+        raise ValidationError("O usuário não pode vincular riscos a este achado.")
+    risks = list(risks)
+    if not risks:
+        raise ValidationError("Crie ou vincule ao menos um risco no registro central de riscos.")
+    from governance.services.institutional_risks import central_manager, visible_risks
+    visible = visible_risks(actor)
+    if finding.program.unit_id and not central_manager(actor):
+        visible = visible.filter(Q(unit_id=finding.program.unit_id) | Q(institutional_origins__finding__program__unit_id=finding.program.unit_id)).distinct()
+    risk_ids = {risk.pk for risk in risks}
+    if set(visible.filter(pk__in=risk_ids).values_list("pk", flat=True)) != risk_ids:
+        raise ValidationError("Os riscos devem estar acessíveis e pertencer ao escopo do programa.")
+    previous_ids = set(finding.risks.values_list("pk", flat=True))
+    finding.risks.set(risks)
+    finding.risk_disposition = RiskDisposition.LINKED
+    finding.save(update_fields=["risk_disposition", "updated_at"])
+    if previous_ids != risk_ids:
+        AuditEvent.append(
+            action="COMPLIANCE_FINDING_RISKS_LINKED",
+            object_type="compliance.compliancefinding",
+            object_id=str(finding.pk),
+            actor=actor,
+            source="WEB/API",
+            metadata={"previous_risks": sorted(map(str, previous_ids)), "risks": sorted(map(str, risk_ids))},
+        )
+    for risk in risks:
+        from governance.services.institutional_risks import institutionalize
+        institutionalize(risk, actor, finding=finding)
+        if risk.pk not in previous_ids:
+            _notify_assignment(
+                recipient=risk.owner,
+                key=f"compliance-finding-risk:{finding.pk}:{risk.pk}",
+                title=f"Novo achado vinculado ao risco {risk.code}",
+                message="Avalie a exposição identificada pelo achado e revise o tratamento na gestão de riscos.",
+                link=reverse("management:risk-detail", args=[risk.pk]),
+            )
+    return finding
 
 
 def _notify_assignment(*, recipient, key: str, title: str, message: str, link: str) -> None:
@@ -167,8 +212,6 @@ def create_finding_action(
     )
     if not can_create_finding_action(actor, finding):
         raise ValidationError("O usuário não pode cadastrar providências para este achado.")
-    if finding.status not in {FindingStatus.OPEN, FindingStatus.REMEDIATING}:
-        raise ValidationError("Providências só podem ser incluídas antes da validação da conclusão.")
     action = FindingAction(
         finding=finding,
         title=title.strip(),
@@ -231,8 +274,6 @@ def submit_finding_response(finding: ComplianceFinding, actor, *, response_text:
     )
     if not finding.external_report_id:
         raise ValidationError("Somente achados externos exigem resposta formal à auditoria.")
-    if finding.status == FindingStatus.CLOSED:
-        raise ValidationError("Achados encerrados não aceitam novas respostas.")
     if actor.pk != finding.owner_id and not can_coordinate_findings(actor, finding.program):
         raise ValidationError("O usuário não pode preparar a resposta deste achado.")
     if not response_text.strip():
@@ -268,8 +309,6 @@ def review_finding_response(
     )
     if not can_review_program(actor, response.finding.program):
         raise ValidationError("Somente a 2ª linha pode revisar a resposta.")
-    if response.finding.status == FindingStatus.CLOSED:
-        raise ValidationError("Achados encerrados não aceitam revisão de respostas.")
     if actor.pk == response.prepared_by_id:
         raise ValidationError("Quem preparou a resposta não pode aprová-la.")
     if response.status != FindingResponseStatus.SUBMITTED:
@@ -293,8 +332,6 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
     )
     if not can_review_program(actor, response.finding.program):
         raise ValidationError("Somente a 2ª linha pode registrar o envio da resposta.")
-    if response.finding.status == FindingStatus.CLOSED:
-        raise ValidationError("Achados encerrados não aceitam envio de respostas.")
     if response.status != FindingResponseStatus.APPROVED:
         raise ValidationError("Somente respostas aprovadas podem ser enviadas.")
     if response.finding.deadline_extensions.filter(
@@ -313,10 +350,6 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
 
 
 def _validate_deadline_extension_allowed(finding: ComplianceFinding, kind: str) -> None:
-    if finding.status == FindingStatus.CLOSED:
-        raise ValidationError("Achados encerrados não podem ter prazos prorrogados.")
-    if kind == FindingDeadlineKind.REMEDIATION and finding.status == FindingStatus.INTERNALLY_COMPLETED:
-        raise ValidationError("O prazo das providências não pode ser prorrogado após a conclusão interna.")
     if (
         kind == FindingDeadlineKind.RESPONSE
         and finding.responses.filter(status=FindingResponseStatus.SENT).exists()
@@ -400,109 +433,3 @@ def decide_deadline_extension(
     extension.decision_notes = notes.strip()
     extension.save()
     return extension
-
-
-def _validate_risk_triage(finding: ComplianceFinding) -> None:
-    has_risks = finding.risks.exists()
-    if finding.risk_disposition != RiskDisposition.LINKED and has_risks:
-        raise ValidationError("Achados com riscos vinculados devem usar a disposição LINKED.")
-    if finding.risk_disposition == RiskDisposition.PENDING:
-        raise ValidationError("Conclua a triagem de risco antes de iniciar as providências.")
-    if finding.risk_disposition == RiskDisposition.LINKED and not has_risks:
-        raise ValidationError("Vincule ao menos um risco ao achado.")
-    if finding.risk_disposition == RiskDisposition.NOT_APPLICABLE and not finding.risk_justification.strip():
-        raise ValidationError("Justifique por que o achado não requer vínculo com risco.")
-
-
-@transaction.atomic
-def transition_finding(
-    finding: ComplianceFinding, actor, target: str, *, notes: str = ""
-) -> ComplianceFinding:
-    finding = (
-        ComplianceFinding.objects.select_for_update(of=("self",))
-        .select_related("program", "owner", "external_report", "assessment__executor")
-        .prefetch_related("actions", "risks")
-        .get(pk=finding.pk)
-    )
-    allowed = {
-        FindingStatus.OPEN: {FindingStatus.REMEDIATING},
-        FindingStatus.REMEDIATING: {FindingStatus.VERIFYING},
-        FindingStatus.VERIFYING: {FindingStatus.REMEDIATING, FindingStatus.INTERNALLY_COMPLETED},
-        FindingStatus.INTERNALLY_COMPLETED: {FindingStatus.REMEDIATING, FindingStatus.CLOSED},
-    }
-    if target not in allowed.get(finding.status, set()):
-        raise ValidationError("Transição de achado inválida.")
-
-    if target == FindingStatus.REMEDIATING and finding.status == FindingStatus.OPEN:
-        if not can_coordinate_findings(actor, finding.program):
-            raise ValidationError("Somente a coordenação de conformidade pode iniciar o tratamento.")
-        if (
-            finding.severity == FindingSeverity.UNTRIAGED
-            or not finding.owner_id
-            or not finding.remediation_due_date
-            or not finding.actions.exists()
-        ):
-            raise ValidationError("Defina severidade, responsável, prazo e ao menos uma providência.")
-        if finding.actions.filter(due_date__gt=finding.remediation_due_date).exists():
-            raise ValidationError("O prazo de uma providência não pode ultrapassar o prazo do achado.")
-        _validate_risk_triage(finding)
-    elif target == FindingStatus.VERIFYING:
-        if actor.pk != finding.owner_id:
-            raise ValidationError("Somente a 1ª linha responsável pode submeter a conclusão.")
-        if finding.actions.exclude(status=FindingActionStatus.COMPLETED).exists():
-            raise ValidationError("Conclua todas as providências antes de submeter o achado.")
-        if not notes.strip():
-            raise ValidationError("Registre a síntese das providências realizadas.")
-        finding.remediation_summary = notes.strip()
-    elif target == FindingStatus.REMEDIATING:
-        if not can_review_program(actor, finding.program):
-            raise ValidationError("Somente a 2ª linha pode devolver ou reabrir o achado.")
-        if not notes.strip():
-            raise ValidationError("Informe o motivo da devolução ou reabertura.")
-        finding.completion_notes = notes.strip()
-        finding.completed_by = None
-        finding.completed_at = None
-    elif target == FindingStatus.INTERNALLY_COMPLETED:
-        if not can_review_program(actor, finding.program):
-            raise ValidationError("Somente a 2ª linha pode validar a conclusão interna.")
-        participated_in_remediation = any(
-            actor.pk in {action.owner_id, action.completed_by_id} for action in finding.actions.all()
-        )
-        if (
-            actor.pk == finding.owner_id
-            or (finding.assessment_id and actor.pk == finding.assessment.executor_id)
-            or participated_in_remediation
-        ):
-            raise ValidationError(
-                "Quem executou a avaliação ou as providências não pode validar a própria conclusão."
-            )
-        if finding.deadline_extensions.filter(
-            kind=FindingDeadlineKind.REMEDIATION,
-            status=DeadlineExtensionStatus.REQUESTED,
-        ).exists():
-            raise ValidationError("Decida a prorrogação pendente antes de validar a conclusão interna.")
-        if not notes.strip():
-            raise ValidationError("Registre a conclusão da validação da 2ª linha.")
-        finding.completion_notes = notes.strip()
-        finding.completed_by = actor
-        finding.completed_at = timezone.now()
-    elif target == FindingStatus.CLOSED:
-        if not finding.external_report_id:
-            raise ValidationError("Encerramento externo só se aplica a achados de relatório externo.")
-        if not can_review_program(actor, finding.program):
-            raise ValidationError("Somente a 2ª linha pode registrar o encerramento externo.")
-        if not finding.responses.filter(status=FindingResponseStatus.SENT).exists():
-            raise ValidationError("Envie a resposta formal antes de registrar o encerramento externo.")
-        if finding.deadline_extensions.filter(status=DeadlineExtensionStatus.REQUESTED).exists():
-            raise ValidationError(
-                "Decida as prorrogações pendentes antes de registrar o encerramento externo."
-            )
-        if not notes.strip():
-            raise ValidationError("Registre a manifestação ou referência do encerramento externo.")
-        finding.external_closure_notes = notes.strip()
-        finding.externally_closed_by = actor
-        finding.externally_closed_at = timezone.now()
-
-    finding.status = target
-    finding.save()
-    return finding

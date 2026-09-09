@@ -20,13 +20,13 @@
     <div class="col-lg-6">
       <div class="panel">
         <h2 class="h5">Resumo validado</h2>
-        {% if batch.summary %}<dl><dt>Controles</dt><dd>{{ batch.summary.controls }}</dd><dt>Domínios</dt><dd>{{ batch.summary.domains }}</dd><dt>Perfis SCF</dt><dd>{{ batch.summary.profiles }}</dd><dt>Fontes externas</dt><dd>{{ batch.summary.external_sources }} ({{ batch.summary.active_external_sources }} com mapeamentos)</dd><dt>Citações externas</dt><dd>{{ batch.summary.external_mappings }}</dd><dt>Mapeamentos de perfis</dt><dd>{{ batch.summary.profile_mappings }}</dd><dt>Riscos / ameaças / ERL</dt><dd>{{ batch.summary.risk_mappings }} / {{ batch.summary.threat_mappings }} / {{ batch.summary.erl_mappings }}</dd></dl>{% else %}<p>A validação ainda não terminou.</p>{% endif %}
+        {% if batch.summary %}<dl class="detail-grid"><div><dt>Controles</dt><dd>{{ batch.summary.controls }}</dd></div><div><dt>Domínios</dt><dd>{{ batch.summary.domains }}</dd></div><div><dt>Perfis SCF</dt><dd>{{ batch.summary.profiles }}</dd></div><div><dt>Fontes externas</dt><dd>{{ batch.summary.external_sources }} ({{ batch.summary.active_external_sources }} com mapeamentos)</dd></div><div><dt>Citações externas</dt><dd>{{ batch.summary.external_mappings }}</dd></div><div><dt>Mapeamentos de perfis</dt><dd>{{ batch.summary.profile_mappings }}</dd></div><div><dt>Riscos / ameaças / ERL</dt><dd>{{ batch.summary.risk_mappings }} / {{ batch.summary.threat_mappings }} / {{ batch.summary.erl_mappings }}</dd></div></dl>{% else %}<p>A validação ainda não terminou.</p>{% endif %}
       </div>
     </div>
     <div class="col-lg-6">
       <div class="panel">
         <h2 class="h5">Diferenças para a versão anterior</h2>
-        {% if batch.diff %}<dl><dt>Versão anterior</dt><dd>{{ batch.diff.from_version|default:"Primeira importação" }}</dd><dt>Controles incluídos / alterados / retirados</dt><dd>{{ batch.diff.controls_added }} / {{ batch.diff.controls_changed }} / {{ batch.diff.controls_removed }}</dd><dt>Fontes incluídas / retiradas</dt><dd>{{ batch.diff.sources_added }} / {{ batch.diff.sources_removed }}</dd><dt>Mapeamentos incluídos / retirados</dt><dd>{{ batch.diff.mappings_added }} / {{ batch.diff.mappings_removed }}</dd></dl>{% else %}<p>Sem prévia disponível.</p>{% endif %}
+        {% if batch.diff %}<dl class="detail-grid"><div><dt>Versão anterior</dt><dd>{{ batch.diff.from_version|default:"Primeira importação" }}</dd></div><div><dt>Controles incluídos / alterados / retirados</dt><dd>{{ batch.diff.controls_added }} / {{ batch.diff.controls_changed }} / {{ batch.diff.controls_removed }}</dd></div><div><dt>Fontes incluídas / retiradas</dt><dd>{{ batch.diff.sources_added }} / {{ batch.diff.sources_removed }}</dd></div><div><dt>Mapeamentos incluídos / retirados</dt><dd>{{ batch.diff.mappings_added }} / {{ batch.diff.mappings_removed }}</dd></div></dl>{% else %}<p>Sem prévia disponível.</p>{% endif %}
       </div>
     </div>
   </div>

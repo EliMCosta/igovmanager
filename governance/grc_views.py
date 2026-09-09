@@ -1,0 +1,378 @@
+from datetime import timedelta
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from core.models import AuditEvent
+from governance.grc_forms import (
+    CorrespondenceForm,
+    GRCReportForm,
+    ReferralForm,
+    ReturnForm,
+    TreatmentTaskForm,
+)
+from governance.models import (
+    GRCReport,
+    GRCReportCorrespondence,
+    GRCReportProfile,
+    RiskManagementProgram,
+    RiskTreatmentReferral,
+)
+from governance.services import grc_reports as reports
+from governance.services import institutional_risks as risks
+
+
+def _risk(user, pk):
+    return get_object_or_404(risks.visible_risks(user), pk=pk)
+
+
+def _report(user, pk):
+    item = get_object_or_404(GRCReport, pk=pk)
+    reports.ensure_report_access(user, item)
+    return item
+
+
+@login_required
+def institutional_program(request):
+    program = get_object_or_404(RiskManagementProgram, code="RISCOS-TI")
+    rows = risks.visible_risks(request.user).filter(program=program).select_related("unit", "owner")
+    query = request.GET.get("q", "").strip()
+    if query:
+        from django.db.models import Q
+
+        rows = rows.filter(
+            Q(title__icontains=query) | Q(institutional_id__icontains=query) | Q(code__icontains=query)
+        )
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+
+    triage = (
+        risks.visible_risks(request.user)
+        .filter(program__isnull=True, compliance_findings__assessment__state="APROVADA")
+        .filter(
+            ~Q(compliance_findings__assessment__snapshot__has_key="classification")
+            | Q(compliance_findings__assessment__snapshot__classification=None)
+        )
+        .distinct()
+        if risks.central_manager(request.user)
+        else []
+    )
+    return render(
+        request,
+        "grc/program.html",
+        {
+            "program": program,
+            "page": Paginator(rows.order_by("institutional_id"), 30).get_page(request.GET.get("page")),
+            "query": query,
+            "central": risks.central_manager(request.user),
+            "triage": triage,
+        },
+    )
+
+
+@login_required
+@require_POST
+def risk_admit(request, pk):
+    risk = _risk(request.user, pk)
+    risks.institutionalize(risk, request.user)
+    messages.success(request, "Risco incluído no programa institucional.")
+    return redirect("management:risk-detail", pk=pk)
+
+
+@login_required
+def risk_treatment(request, pk):
+    risk = _risk(request.user, pk)
+    action = request.POST.get("action", "")
+    referral_form = ReferralForm(
+        request.POST if action == "send" else None, request.FILES if action == "send" else None
+    )
+    task_form = TreatmentTaskForm(request.POST if action == "task" else None)
+    return_form = ReturnForm(
+        request.POST if action == "return" else None, request.FILES if action == "return" else None
+    )
+    if request.method == "POST":
+        from governance.services.risks import _ensure_risk_manager
+
+        _ensure_risk_manager(request.user, risk)
+        try:
+            if action == "send" and referral_form.is_valid():
+                risks.send_treatment(risk, request.user, **referral_form.cleaned_data)
+            elif action == "task" and task_form.is_valid():
+                risks.add_treatment_task(risk, request.user, **task_form.cleaned_data)
+            elif action == "return" and return_form.is_valid():
+                referral = get_object_or_404(risk.referrals, pk=request.POST.get("referral"))
+                risks.return_treatment(referral, request.user, **return_form.cleaned_data)
+            else:
+                raise ValidationError("Confira os campos obrigatórios da ação selecionada.")
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+        else:
+            messages.success(request, "Acompanhamento registrado.")
+            return redirect("management:risk-treatment", pk=pk)
+    from governance.services.risks import can_manage_risk
+
+    can_read_documents = can_manage_risk(request.user, risk)
+    can_edit = can_read_documents and (request.user.pk == risk.owner_id or request.user.is_superuser)
+    return render(
+        request,
+        "grc/treatment.html",
+        {
+            "risk": risk,
+            "issues": risks.treatment_issues(risk),
+            "referrals": risk.referrals.all() if can_read_documents else risk.referrals.none(),
+            "actions": risk.treatment_actions.select_related("task__assignee"),
+            "referral_form": referral_form,
+            "return_form": return_form,
+            "task_form": task_form,
+            "can_edit": can_edit,
+            "can_record": can_read_documents,
+        },
+    )
+
+
+@login_required
+def referral_download(request, pk):
+    item = get_object_or_404(RiskTreatmentReferral, pk=pk)
+    _risk(request.user, item.risk_id)
+    # Shared risk summaries do not grant access to another unit's documents.
+    from governance.services.risks import can_manage_risk
+
+    if not can_manage_risk(request.user, item.risk):
+        raise PermissionDenied
+    sent = request.GET.get("direction") == "SENT"
+    document = item.sent_document if sent else item.document
+    filename = item.sent_document_name if sent else item.document_name
+    if not document:
+        raise Http404
+    AuditEvent.append(
+        action="DOWNLOAD",
+        object_type="governance.risktreatmentreferral",
+        object_id=str(item.pk),
+        actor=request.user,
+    )
+    return FileResponse(
+        document.open("rb"), as_attachment=True, filename=filename, content_type="application/pdf"
+    )
+
+
+@login_required
+def report_list(request):
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+
+    query, state = request.GET.get("q", "").strip(), request.GET.get("state", "")
+    queryset = GRCReport.objects.select_related("unit", "program", "created_by")
+    if query:
+        queryset = queryset.filter(
+            Q(recipients__icontains=query)
+            | Q(unit__name__icontains=query)
+            | Q(program__name__icontains=query)
+        )
+    if state in {"DRAFT", "REVIEW", "RETURNED", "VALIDATED"}:
+        queryset = queryset.filter(state=state)
+    else:
+        state = ""
+    items = [r for r in queryset if reports.can_report(request.user, kind=r.kind, unit_id=r.unit_id)]
+    profiles = [
+        p
+        for p in GRCReportProfile.objects.all()
+        if reports.can_report(request.user, kind=p.kind, unit_id=p.unit_id)
+    ]
+    page = Paginator(items, 30).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "grc/report_list.html",
+        {
+            "reports": page,
+            "page": page,
+            "profiles": profiles,
+            "query": query,
+            "state": state,
+            "states": GRCReport._meta.get_field("state").choices,
+        },
+    )
+
+
+@login_required
+def report_edit(request, pk=None):
+    item = _report(request.user, pk) if pk else GRCReport(created_by=request.user)
+    if pk and (item.created_by_id != request.user.pk or item.state not in {"DRAFT", "RETURNED"}):
+        raise PermissionDenied
+    today = timezone.localdate()
+    start, end = reports.previous_period(today, "QUARTERLY")
+    initial = {
+        "period_start": start,
+        "period_end": end,
+        "as_of": today,
+        "due_date": today + timedelta(days=15),
+        "kind": "RISKS" if risks.central_manager(request.user) else "PERFORMANCE",
+    }
+    if request.GET.get("profile") and not pk:
+        profile = get_object_or_404(GRCReportProfile, pk=request.GET["profile"])
+        reports.ensure_report_access(request.user, profile)
+        initial.update({f: getattr(profile, f) for f in ("kind", "cadence", "recipients", "columns", "unit")})
+        item.profile = profile
+        item.filters = profile.filters
+    form = GRCReportForm(
+        request.POST or None, instance=item, initial=initial if not pk else None, actor=request.user
+    )
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            item = form.save()
+            if form.cleaned_data["save_profile"]:
+                profile = GRCReportProfile.objects.create(
+                    program=item.program,
+                    unit=item.unit,
+                    kind=item.kind,
+                    cadence=item.cadence,
+                    name=form.cleaned_data["save_profile"],
+                    recipients=item.recipients,
+                    columns=item.columns,
+                    filters=item.filters,
+                    owner=request.user,
+                )
+                item.profile = profile
+                item.save(update_fields=["profile"])
+        return redirect("management:grc-report-detail", pk=item.pk)
+    return render(
+        request,
+        "grc/report_form.html",
+        {
+            "form": form,
+            "risk_columns": list(reports.RISK_COLUMNS.items()),
+            "performance_columns": list(reports.PERFORMANCE_COLUMNS.items()),
+            "defaults": reports.DEFAULT_COLUMNS,
+        },
+    )
+
+
+@login_required
+def report_detail(request, pk):
+    item = _report(request.user, pk)
+    reviewers = [
+        u
+        for u in get_user_model().objects.filter(is_active=True).exclude(pk=item.created_by_id)
+        if reports.can_report(u, kind=item.kind, unit_id=item.unit_id)
+    ]
+    try:
+        preview = item.snapshot if item.state in {"REVIEW", "VALIDATED"} else reports.build_snapshot(item)
+    except ValidationError as exc:
+        preview = {}
+        messages.error(request, " ".join(exc.messages))
+    if preview:
+        preview = {
+            **preview,
+            "table_rows": reports.presentation_rows(preview),
+            "cards": [list(zip(preview["headers"], r, strict=True)) for r in preview["rows"]],
+        }
+    return render(
+        request,
+        "grc/report_detail.html",
+        {
+            "report": item,
+            "preview": preview,
+            "reviewers": reviewers,
+            "correspondence_form": CorrespondenceForm(actor=request.user),
+        },
+    )
+
+
+@login_required
+@require_POST
+def report_action(request, pk, action):
+    item = _report(request.user, pk)
+    try:
+        if action == "submit":
+            reviewer = get_object_or_404(get_user_model(), pk=request.POST.get("reviewer"))
+            reports.submit_report(item, request.user, reviewer)
+        elif action in {"approve", "return"}:
+            reports.review_report(
+                item, request.user, approve=action == "approve", notes=request.POST.get("notes", "")
+            )
+        elif action == "revise":
+            new = reports.revise_report(item, request.user)
+            return redirect("management:grc-report-edit", pk=new.pk)
+        elif action == "correspondence":
+            form = CorrespondenceForm(request.POST, request.FILES, actor=request.user)
+            if not form.is_valid():
+                raise ValidationError(str(form.errors))
+            reports.record_correspondence(item, request.user, **form.cleaned_data)
+        else:
+            raise Http404
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return redirect("management:grc-report-detail", pk=pk)
+
+
+@login_required
+def report_download(request, pk, format):
+    item = _report(request.user, pk)
+    if format not in {"PDF", "CSV"} or item.state != "VALIDATED" or item.generation_state != "READY":
+        raise Http404
+    field = item.pdf_file if format == "PDF" else item.csv_file
+    AuditEvent.append(
+        action="DOWNLOAD",
+        object_type="governance.grcreport",
+        object_id=str(item.pk),
+        actor=request.user,
+        metadata={"format": format, "sha256": item.file_hashes.get(format)},
+    )
+    return FileResponse(
+        field.open("rb"),
+        as_attachment=True,
+        filename=f"relatorio-v{item.version}.{format.lower()}",
+        content_type="application/pdf" if format == "PDF" else "text/csv; charset=utf-8",
+    )
+
+
+@login_required
+def correspondence_download(request, pk):
+    item = get_object_or_404(GRCReportCorrespondence, pk=pk)
+    reports.ensure_report_access(request.user, item.report)
+    if not item.document:
+        raise Http404
+    AuditEvent.append(
+        action="DOWNLOAD",
+        object_type="governance.grcreportcorrespondence",
+        object_id=str(item.pk),
+        actor=request.user,
+    )
+    return FileResponse(
+        item.document.open("rb"), as_attachment=True, filename="documento.pdf", content_type="application/pdf"
+    )
+
+
+@login_required
+def profile_edit(request, pk):
+    from governance.grc_forms import GRCReportProfileForm
+    from governance.services.review_support import record_transition
+
+    profile = get_object_or_404(GRCReportProfile, pk=pk)
+    reports.ensure_report_access(request.user, profile)
+    if profile.owner_id != request.user.pk:
+        raise PermissionDenied("Somente o responsável pode configurar o modelo.")
+    form = GRCReportProfileForm(request.POST or None, instance=profile, actor=request.user)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            record_transition(form.save(), request.user, "REPORT_PROFILE_UPDATE")
+        messages.success(request, "Modelo atualizado para as próximas preparações.")
+        return redirect("management:grc-report-list")
+    return render(
+        request,
+        "grc/report_form.html",
+        {
+            "form": form,
+            "title": "Configurar modelo de relatório",
+            "button_label": "Salvar modelo",
+            "risk_columns": list(reports.RISK_COLUMNS.items()),
+            "performance_columns": list(reports.PERFORMANCE_COLUMNS.items()),
+            "defaults": reports.DEFAULT_COLUMNS,
+        },
+    )

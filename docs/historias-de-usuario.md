@@ -126,7 +126,7 @@ Como responsável pelo atendimento à auditoria, quero registrar diligências, a
 
 - Auditorias externas agrupam diligências e relatórios; achados podem vir de avaliação interna ou relatório externo.
 - Respostas têm preparação, revisão e registro de envio; prorrogações registram solicitação e decisão.
-- Remediação interna e encerramento externo são registrados distintamente; o tratamento inclui triagem de risco.
+- O achado preserva uma constatação da avaliação e não possui conclusão ou encerramento. Conclui-se a avaliação do controle na campanha; novas avaliações demonstram sua evolução. Todo achado deve criar ou vincular riscos no registro central; avaliação e tratamento desses riscos pertencem à gestão de riscos.
 
 Referências: [achados](../compliance/services/findings.py), [diligências](../compliance/services/diligences.py), [testes](../tests/test_compliance.py), [fluxo 10](fluxos.md#10-auditoria-externa-diligências-achados-exceções-e-relatórios).
 

@@ -37,11 +37,13 @@ def _render_management_base(route_name, *, kwargs=None, extra=None):
         "request": request,
         "current_roles": [],
         "global_roles": [],
-        "management_navigation": management_navigation_state(request),
         "show_compliance_navigation": True,
         "unread_notifications": 0,
     }
     context.update(extra or {})
+    context["management_navigation"] = management_navigation_state(
+        request, compliance_access=context["show_compliance_navigation"],
+    )
     context["management_sidebar"] = sidebar_navigation(
         context["management_navigation"],
         global_capabilities=context.get("global_capabilities", ()),
@@ -302,15 +304,15 @@ def test_notification_page_marks_the_topbar_destination_as_current():
 @pytest.mark.parametrize(
     ("route_name", "kwargs"),
     [
-        ("compliance:compliance-dashboard", None),
+        ("compliance:program-list", None),
         ("compliance:program-control-edit", {"pk": uuid4()}),
         ("compliance:campaign-detail", {"pk": uuid4()}),
         ("compliance:assessment-execute", {"pk": uuid4()}),
+        ("compliance:finding-reassess", {"pk": uuid4()}),
         ("compliance:evidence-list", None),
         ("compliance:external-audit-diligence-extension-request", {"pk": uuid4()}),
         ("compliance:external-finding-create", {"report_pk": uuid4()}),
         ("compliance:finding-deadline-extension-request", {"finding_pk": uuid4()}),
-        ("compliance:report-request", {"program_pk": uuid4()}),
     ],
 )
 def test_compliance_uses_one_navigation_entry(route_name, kwargs):
@@ -320,7 +322,7 @@ def test_compliance_uses_one_navigation_entry(route_name, kwargs):
     assert sidebar.count('aria-current="page"') == 1
     assert (
         '<a class="active" aria-current="page" '
-        f'href="{reverse("compliance:compliance-dashboard")}">'
+        f'href="{reverse("compliance:program-list")}">'
         in sidebar
     )
     assert sidebar.count('name="management-sections" open') == 1
@@ -358,7 +360,7 @@ def test_catalog_navigation_is_owned_by_normatives(route_name, kwargs):
 
 
 def test_compliance_horizontal_navigation_is_removed():
-    body = _render_management_base("compliance:compliance-dashboard")
+    body = _render_management_base("compliance:program-list")
 
     assert "compliance-nav" not in body
     assert "Áreas de conformidade" not in body
@@ -391,11 +393,8 @@ def test_planning_local_navigation_connects_cycles_and_objectives():
             ),
         ),
         (
-            "compliance:report-list",
-            (
-                "compliance:finding-list",
-                "compliance:report-list",
-            ),
+            "compliance:finding-list",
+            ("compliance:finding-list",),
         ),
     ],
 )
@@ -405,34 +404,126 @@ def test_compliance_local_navigation_reaches_every_contextual_list(
     body = _render_management_base(route_name)
 
     assert 'aria-label="Navegação de Conformidade"' in body
-    assert 'aria-label="Seção atual de Conformidade"' in body
+    assert ('aria-label="Seção atual de Conformidade"' in body) == (len(expected_links) > 1)
     for destination in expected_links:
         assert f'href="{reverse(destination)}"' in body
 
 
-def test_compliance_overview_also_exposes_the_persistent_local_navigation():
-    body = _render_management_base("compliance:compliance-dashboard")
+def test_compliance_programs_expose_the_persistent_local_navigation():
+    body = _render_management_base("compliance:program-list")
 
     assert 'aria-label="Navegação de Conformidade"' in body
     assert (
         f'class="active" aria-current="page" '
-        f'href="{reverse("compliance:compliance-dashboard")}">Visão geral</a>'
+        f'href="{reverse("compliance:program-list")}">Programas</a>'
     ) in body
 
+    local = body.split('aria-label="Navegação de Conformidade"', 1)[1].split("</nav>", 1)[0]
+    assert "Visão geral" not in local
 
-def test_compliance_separates_audits_and_results_into_focused_groups():
-    body = _render_management_base("compliance:finding-list")
+
+@pytest.mark.parametrize(
+    ("route_name", "kwargs"),
+    [
+        ("compliance:finding-list", None),
+        ("compliance:finding-detail", {"pk": uuid4()}),
+        ("compliance:finding-edit", {"pk": uuid4()}),
+        ("compliance:tracking-list", None),
+    ],
+)
+def test_compliance_separates_audits_and_results_into_focused_groups(route_name, kwargs):
+    body = _render_management_base(route_name, kwargs=kwargs)
     start = body.index('<div class="module-navigation-desktop">')
     end = body.index('<details class="module-navigation-mobile">', start)
     desktop = body[start:end]
 
     assert ">Auditoria</a>" in desktop
     assert ">Resultados</a>" in desktop
-    assert desktop.count('class="module-navigation-row') == 2
-    for label in ("Achados", "Exportações"):
-        assert f">{label}</a>" in desktop
-    for label in ("Auditorias", "Relatórios recebidos"):
+    assert desktop.count('class="module-navigation-row') == 1
+    assert ">Achados</a>" not in desktop
+    assert "module-navigation-secondary" not in body
+    mobile = body[end:body.index("</details>", end)]
+    assert "<summary>Conformidade: Resultados</summary>" in mobile
+    assert "Nesta seção" not in mobile
+    for navigation in (desktop, mobile):
+        assert navigation.count('aria-current="page"') == 1
+        assert (
+            f'class="active" aria-current="page" '
+            f'href="{reverse("compliance:finding-list")}">Resultados</a>'
+        ) in navigation
+    for label in ("Exportações", "Auditorias", "Relatórios recebidos"):
         assert f">{label}</a>" not in desktop
+    assert reverse("compliance:report-list") not in desktop
+
+
+@pytest.mark.parametrize(
+    ("route_name", "kwargs", "tab", "destination"),
+    [
+        ("management:export-list", None, "Contratos", "management:export-list"),
+        ("management:export-detail", {"pk": uuid4()}, "Contratos", "management:export-list"),
+        ("management:export-download", {"pk": uuid4()}, "Contratos", "management:export-list"),
+        ("compliance:report-list", None, "Conformidade", "compliance:report-list"),
+        ("compliance:report-request", {"program_pk": uuid4()}, "Conformidade", "compliance:report-list"),
+        ("compliance:report-download", {"pk": uuid4()}, "Conformidade", "compliance:report-list"),
+    ],
+)
+def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kwargs, tab, destination):
+    body = _render_management_base(route_name, kwargs=kwargs)
+    sidebar = _sidebar(body)
+    assert sidebar.count('aria-current="page"') == 1
+    assert (
+        f'<a class="active" aria-current="page" href="{reverse("management:export-list")}">'
+    ) in sidebar
+    assert "<span>Exportações e relatórios</span>" in sidebar
+    assert "Exportações de contratos" not in sidebar
+    assert re.search(
+        r'<details class="sidebar-section current-branch" name="management-sections" open>\s*'
+        r'<summary>Operação</summary>', sidebar,
+    )
+
+    breadcrumbs = _breadcrumbs(body)
+    assert "<span>Operação</span>" in breadcrumbs
+    assert "Exportações e relatórios" in breadcrumbs
+    assert "<span>Gestão</span>" not in breadcrumbs
+    assert "Resultados" not in breadcrumbs
+    if route_name.endswith(("-list", "-request", "-detail")):
+        assert tab in breadcrumbs
+    if route_name == "compliance:report-request":
+        assert f'href="{reverse("compliance:report-list")}">Conformidade</a>' in breadcrumbs
+
+    desktop_start = body.index('<div class="module-navigation-desktop">')
+    mobile_start = body.index('<details class="module-navigation-mobile">', desktop_start)
+    for navigation in (
+        body[desktop_start:mobile_start],
+        body[mobile_start:body.index("</details>", mobile_start)],
+    ):
+        assert navigation.count('aria-current="page"') == 1
+        assert (
+            f'class="active" aria-current="page" href="{reverse(destination)}">{tab}</a>'
+        ) in navigation
+        assert f'href="{reverse("management:export-list")}">Contratos</a>' in navigation
+        assert f'href="{reverse("compliance:report-list")}">Conformidade</a>' in navigation
+    assert f"<summary>Exportações e relatórios: {tab}</summary>" in body
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role,can_access", [(Role.COMPLIANCE_MANAGER, True), (Role.SERVICE_ARCHITECT, False)])
+def test_export_tabs_follow_compliance_access(client, user_factory, role, can_access):
+    client.force_login(user_factory(role=role))
+    response = client.get(reverse("management:export-list"))
+    assert response.status_code == 200
+    assert "<h1>Exportações e relatórios</h1>" in response.content.decode()
+    navigation = response.context["management_navigation"]["local_navigation"]
+    assert [link["label"] for link in navigation["primary"]] == (
+        ["Contratos", "Conformidade"] if can_access else []
+    )
+    assert ('class="module-navigation"' in response.content.decode()) == can_access
+    assert (reverse("compliance:report-list") in response.content.decode()) == can_access
+
+    compliance = client.get(reverse("compliance:report-list"))
+    assert compliance.status_code == (200 if can_access else 403)
+    if can_access:
+        assert "<h1>Exportações e relatórios</h1>" in compliance.content.decode()
 
 
 def test_local_navigation_has_one_current_item_per_visible_navigation_row():
@@ -903,3 +994,11 @@ def test_removed_governance_dashboard_address_returns_not_found(client):
     assert client.get("/gestao/governanca/").status_code == 404
     with pytest.raises(NoReverseMatch):
         reverse("management:governance-dashboard")
+
+
+def test_removed_compliance_dashboard_address_returns_not_found(client):
+    from django.urls import NoReverseMatch
+
+    assert client.get("/gestao/conformidade/").status_code == 404
+    with pytest.raises(NoReverseMatch):
+        reverse("compliance:compliance-dashboard")

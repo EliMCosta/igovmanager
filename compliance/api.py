@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
+from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -39,7 +40,6 @@ from compliance.models import (
     FindingActionStatus,
     FindingDeadlineExtension,
     FindingResponse,
-    FindingStatus,
     ProgramControl,
     SCFCatalogImport,
     SCFCatalogRelease,
@@ -69,6 +69,7 @@ from compliance.permissions import (
 )
 from compliance.serializers import (
     AssessmentSerializer,
+    AssessmentTestSerializer,
     BaselineRequirementSerializer,
     BaselineSerializer,
     CampaignSerializer,
@@ -96,7 +97,6 @@ from compliance.serializers import (
     FindingResponseSendSerializer,
     FindingResponseSerializer,
     FindingSerializer,
-    FindingTransitionSerializer,
     ProgramControlSerializer,
     ProgramSerializer,
     ReferenceSourceSerializer,
@@ -126,8 +126,8 @@ from compliance.services.findings import (
     request_deadline_extension,
     review_finding_response,
     send_finding_response,
+    set_finding_risks,
     submit_finding_response,
-    transition_finding,
     transition_finding_action,
 )
 from compliance.services.programs import (
@@ -140,6 +140,7 @@ from compliance.services.programs import (
     rebuild_baseline_controls,
 )
 from compliance.services.workflow import (
+    add_assessment_test,
     approve_assessment,
     cancel_campaign,
     decide_exception,
@@ -522,12 +523,19 @@ class TestViewSet(
             program_control__baseline__program__in=scoped_programs(self.request.user)
         ).select_related("program_control__baseline__program")
 
+    @transaction.atomic
     def perform_create(self, serializer):
         program = serializer.validated_data["program_control"].baseline.program
         if not can_manage_program(self.request.user, program):
             raise PermissionDenied
-        serializer.save()
+        test = serializer.save()
+        from compliance.services.procedures import draft_revision
+        try:
+            draft_revision(test, self.request.user)
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
 
+    @transaction.atomic
     def perform_update(self, serializer):
         item = self.get_object()
         if not can_manage_program(self.request.user, item.program_control.baseline.program):
@@ -535,7 +543,19 @@ class TestViewSet(
         target = serializer.validated_data.get("program_control")
         if target and target.pk != item.program_control_id:
             raise ValidationError({"program_control": "Um teste não pode ser movido para outro controle."})
-        serializer.save()
+        from compliance.services.procedures import CONTENT, draft_revision
+        changes = {k: v for k, v in serializer.validated_data.items() if k in CONTENT}
+        if changes:
+            try:
+                draft_revision(item, self.request.user, **changes)
+            except DjangoValidationError as exc:
+                _translate_validation(exc)
+        metadata = {k: v for k, v in serializer.validated_data.items() if k not in CONTENT and k != "program_control"}
+        if metadata:
+            for field, value in metadata.items():
+                setattr(item, field, value)
+            item.save()
+        serializer.instance = item
 
 
 class CampaignViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
@@ -590,6 +610,15 @@ class AssessmentViewSet(
     queryset = ControlAssessment.objects.all()
     serializer_class = AssessmentSerializer
 
+    @action(detail=True, methods=["post"])
+    def rta(self, request, pk=None):
+        from compliance.services.reports import create_rta
+        try:
+            report = create_rta(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response({"report": str(report.pk)}, status=201)
+
     def get_queryset(self):
         return scoped_assessments(self.request.user)
 
@@ -609,6 +638,18 @@ class AssessmentViewSet(
             raise PermissionDenied
         serializer.instance = assessment
         serializer.save(state=AssessmentState.IN_PROGRESS)
+
+    @extend_schema(request=AssessmentTestSerializer, responses={201: TestExecutionSerializer})
+    @action(detail=True, methods=["post"], url_path="adicionar-teste")
+    def adicionar_teste(self, request, pk=None):
+        assessment = self.get_object()
+        serializer = AssessmentTestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            run = add_assessment_test(assessment, request.user, serializer.validated_data["test"])
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(TestExecutionSerializer(run).data, status=201)
 
     @action(detail=True, methods=["post"])
     def submeter(self, request, pk=None):
@@ -1121,77 +1162,55 @@ class FindingViewSet(
     def get_queryset(self):
         return scoped_findings(self.request.user)
 
+    @transaction.atomic
     def perform_update(self, serializer):
-        item = self.get_object()
+        item = ComplianceFinding.objects.select_for_update().get(pk=self.get_object().pk)
+        serializer.instance = item
         if not can_edit_finding(self.request.user, item):
             raise PermissionDenied
         for field in ("response_due_date", "remediation_due_date"):
             current = getattr(item, field)
             requested = serializer.validated_data.get(field, current)
             if current and requested != current:
-                raise ValidationError(
-                    {field: "Use uma solicitação de prorrogação para alterar este prazo."}
-                )
+                raise ValidationError({field: "Use uma solicitação de prorrogação para alterar este prazo."})
         risks = serializer.validated_data.get("risks")
         unit_id = item.program.unit_id
-        if unit_id is not None and risks is not None and any(risk.unit_id != unit_id for risk in risks):
+        from governance.services.institutional_risks import central_manager
+        if unit_id is not None and not central_manager(self.request.user) and risks is not None and any(risk.unit_id != unit_id for risk in risks):
             raise ValidationError({"risks": "Os riscos devem pertencer ao mesmo escopo do programa."})
-        disposition = serializer.validated_data.get("risk_disposition", item.risk_disposition)
+        disposition = serializer.validated_data.get(
+            "risk_disposition", "LINKED" if risks else item.risk_disposition
+        )
         has_risks = bool(risks) if risks is not None else item.risks.exists()
-        justification = serializer.validated_data.get("risk_justification", item.risk_justification)
         if disposition == "LINKED" and not has_risks:
             raise ValidationError({"risks": "Vincule ao menos um risco ao achado."})
         if disposition != "LINKED" and has_risks:
             raise ValidationError(
                 {"risk_disposition": "Achados com riscos vinculados devem usar a disposição LINKED."}
             )
-        if disposition == "NOT_APPLICABLE" and not justification.strip():
+        if disposition == "NOT_APPLICABLE":
             raise ValidationError(
-                {"risk_justification": "Justifique por que o achado não requer vínculo com risco."}
+                {"risk_disposition": "Crie ou vincule ao menos um risco no registro central de riscos."}
             )
+        if risks is not None and not risks and item.risks.exists():
+            raise ValidationError({"risks": "O achado deve manter ao menos um risco vinculado."})
         for field, value in serializer.validated_data.items():
             if field != "risks":
                 setattr(item, field, value)
+        item.risk_disposition = disposition
         try:
             item.full_clean(exclude=["risks"])
         except DjangoValidationError as exc:
             _translate_validation(exc)
+        serializer.validated_data.pop("risks", None)
+        if risks:
+            serializer.validated_data["risk_disposition"] = "LINKED"
         serializer.save()
-
-    def _transition(self, request, target):
-        item = self.get_object()
-        serializer = FindingTransitionSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        try:
-            item = transition_finding(
-                item,
-                request.user,
-                target,
-                notes=serializer.validated_data.get("notes", ""),
-            )
-        except DjangoValidationError as exc:
-            _translate_validation(exc)
-        return Response(self.get_serializer(item).data)
-
-    @action(detail=True, methods=["post"])
-    def iniciar(self, request, pk=None):
-        return self._transition(request, FindingStatus.REMEDIATING)
-
-    @action(detail=True, methods=["post"])
-    def submeter_conclusao(self, request, pk=None):
-        return self._transition(request, FindingStatus.VERIFYING)
-
-    @action(detail=True, methods=["post"])
-    def validar_conclusao(self, request, pk=None):
-        return self._transition(request, FindingStatus.INTERNALLY_COMPLETED)
-
-    @action(detail=True, methods=["post"])
-    def reabrir(self, request, pk=None):
-        return self._transition(request, FindingStatus.REMEDIATING)
-
-    @action(detail=True, methods=["post"])
-    def encerrar_externamente(self, request, pk=None):
-        return self._transition(request, FindingStatus.CLOSED)
+        if risks:
+            try:
+                serializer.instance = set_finding_risks(item, self.request.user, risks)
+            except DjangoValidationError as exc:
+                _translate_validation(exc)
 
     @action(detail=True, methods=["post"])
     def responder(self, request, pk=None):

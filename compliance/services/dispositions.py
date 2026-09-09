@@ -1,0 +1,86 @@
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+
+from compliance.models import FindingDisposition
+from compliance.permissions import can_create_finding_action, can_manage_program
+from governance.services.review_support import notify, record_transition
+
+
+@transaction.atomic
+def create_pending(finding, actor):
+    item, created = FindingDisposition.objects.get_or_create(finding=finding)
+    if created and finding.owner_id:
+        from governance.services.grc_work import pending_task
+
+        item.task = pending_task(
+            item,
+            assignee=finding.owner,
+            title="Analisar necessidade de ajuste do controle",
+            url=f"/gestao/conformidade/achados/{finding.pk}/destinacao/",
+            unit_id=finding.program.unit_id,
+            due_date=finding.remediation_due_date,
+        )
+        item.save(update_fields=["task"])
+        notify(
+            finding.owner,
+            key=f"finding-disposition:{finding.pk}",
+            title="Analisar necessidade de ajuste do controle",
+            message=finding.title,
+            link=f"/gestao/conformidade/achados/{finding.pk}/destinacao/",
+        )
+    return item
+
+
+@transaction.atomic
+def decide_disposition(
+    finding, actor, *, decision, rationale, owner=None, due_date=None, title="", action=None
+):
+    if not can_create_finding_action(actor, finding):
+        raise PermissionDenied
+    if decision == "REPLAN" and not can_manage_program(actor, finding.program):
+        raise PermissionDenied("Somente a gestão do programa pode revisar o planejamento.")
+    item = create_pending(finding, actor)
+    item = FindingDisposition.objects.select_for_update().get(pk=item.pk)
+    if item.decision != "PENDING" or decision not in {"CORRECT", "REPLAN", "KEEP"} or not rationale.strip():
+        raise ValidationError("Selecione uma destinação e justifique a decisão pendente.")
+    if decision != "KEEP":
+        if action and action.finding_id != finding.pk:
+            raise ValidationError("A providência deve pertencer ao achado.")
+        if not action:
+            if not owner or not due_date or not title.strip():
+                raise ValidationError("Informe providência, responsável e prazo.")
+            from compliance.services.findings import create_finding_action
+
+            action = create_finding_action(
+                finding=finding,
+                actor=actor,
+                title=title,
+                description=rationale,
+                owner=owner,
+                due_date=due_date,
+            )
+        item.action = action
+    if decision == "REPLAN":
+        from compliance.services.programs import create_next_baseline
+
+        baseline = finding.program.baselines.filter(state="DRAFT").first()
+        if not baseline:
+            current = finding.program.current_baseline
+            if not current:
+                raise ValidationError("O programa não possui baseline para revisar.")
+            baseline, _ = create_next_baseline(
+                finding.program, current.release, actor, parent_revision=current.parent_revision
+            )
+        item.baseline = baseline
+    item.decision, item.rationale, item.decided_by = decision, rationale.strip(), actor
+    item.save()
+    from governance.services.grc_work import finish_task
+
+    finish_task(item)
+    record_transition(
+        finding,
+        actor,
+        "FINDING_DISPOSITION",
+        metadata={"decision": decision, "baseline": str(item.baseline_id or "")},
+    )
+    return item

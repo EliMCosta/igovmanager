@@ -1,15 +1,30 @@
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+from urllib.parse import urlencode
 
 from django.db.models import Count, Q
+from django.urls import reverse
+from django.utils import timezone
 
 from compliance.models import (
     AssessmentState,
+    CampaignStatus,
+    ConformityResult,
     ControlAssessment,
+    DiligenceResponseStatus,
     ExecutionMode,
+    ExternalAuditDiligenceStatus,
+    FindingActionStatus,
+    FindingResponseStatus,
     ProgramControl,
     ResponsibilityKind,
+)
+from compliance.permissions import (
+    scoped_assessments,
+    scoped_external_audit_diligences,
+    scoped_findings,
+    scoped_programs,
 )
 from core.models import RoleAssignment
 
@@ -23,6 +38,7 @@ def effective_control_rows(programs) -> list[dict]:
         .prefetch_related("exceptions", "responsibilities__user")
         .annotate(
             test_count=Count("tests", distinct=True),
+            approved_test_count=Count("tests", filter=Q(tests__active=True, tests__approved_revision__state="APPROVED"), distinct=True),
             active_test_count=Count("tests", filter=Q(tests__active=True), distinct=True),
         )
     )
@@ -84,13 +100,7 @@ def effective_control_rows(programs) -> list[dict]:
 
     rows = []
     for item in controls:
-        source_names = sorted(
-            {
-                origin.get("source")
-                for origin in item.origins
-                if origin.get("source")
-            }
-        )
+        source_names = sorted({origin.get("source") for origin in item.origins if origin.get("source")})
         origin_labels = []
         for origin in item.origins:
             label = origin.get("source") or origin.get("reference")
@@ -107,9 +117,7 @@ def effective_control_rows(programs) -> list[dict]:
         assessment = latest_local.get(str(item.pk))
         inherited_assessment = False
         if item.execution_mode == ExecutionMode.CENTRAL and item.baseline.parent_revision_id:
-            assessment = latest_central.get(
-                (str(item.baseline.parent_revision_id), str(item.control_id))
-            )
+            assessment = latest_central.get((str(item.baseline.parent_revision_id), str(item.control_id)))
             inherited_assessment = assessment is not None
 
         valid_kinds = set()
@@ -135,12 +143,11 @@ def effective_control_rows(programs) -> list[dict]:
                 "latest_assessment": assessment,
                 "inherited_assessment": inherited_assessment,
                 "result": effective_assessment.result if effective_assessment else "",
-                "actual_maturity": (
-                    effective_assessment.actual_maturity if effective_assessment else None
-                ),
+                "actual_maturity": (effective_assessment.actual_maturity if effective_assessment else None),
                 "target_maturity": item.target_maturity,
                 "exception": effective_exception,
                 "test_count": item.test_count,
+                "approved_test_count": item.approved_test_count,
                 "active_test_count": item.active_test_count,
                 "rasci_gap": not {
                     ResponsibilityKind.RESPONSIBLE,
@@ -194,3 +201,281 @@ def compliance_posture(programs) -> dict:
         "controls_without_tests": sum(1 for row in rows if row["test_count"] == 0),
         "rasci_gap_count": sum(1 for row in rows if row["rasci_gap"]),
     }
+
+
+def _filtered_url(route_name: str, **filters) -> str:
+    query = urlencode({key: value for key, value in filters.items() if value not in {None, ""}})
+    url = reverse(route_name)
+    return f"{url}?{query}" if query else url
+
+
+def compliance_chart(posture, *, state=None) -> dict:
+    results = Counter()
+    for row in posture["classification_rows"]:
+        results.update(row["results"])
+    evaluated = posture["evaluated_count"]
+    segments = [
+        {
+            "key": key,
+            "label": label,
+            "count": results[key],
+            "tone": tone,
+            "percent": round(results[key] * 100 / evaluated, 1) if evaluated else 0,
+            "url": _filtered_url("compliance:effective-control-list", result=key),
+        }
+        for key, label, tone in [
+            ("CONFORME", "Conforme", "success"),
+            ("PARCIAL", "Parcialmente conforme", "warning"),
+            ("NAO_CONFORME", "Não conforme", "danger"),
+            ("NAO_APLICAVEL", "Não aplicável", "neutral"),
+        ]
+    ]
+    return {
+        "state": state or ("ready" if posture["control_count"] else "empty"),
+        "coverage": posture["coverage"],
+        "evaluated": evaluated,
+        "total": posture["control_count"],
+        "segments": segments,
+        "coverage_style": f"--chart-value: {posture['coverage']}%",
+        "coverage_url": _filtered_url("compliance:effective-control-list", evaluation="evaluated"),
+        "total_url": reverse("compliance:effective-control-list"),
+    }
+
+
+def pending_finding_followups(queryset):
+    return queryset.filter(
+        Q(risks__isnull=True)
+        | (Q(external_report__isnull=False) & ~Q(responses__status=FindingResponseStatus.SENT))
+        | Q(actions__status__in=[FindingActionStatus.OPEN, FindingActionStatus.IN_PROGRESS])
+    ).distinct()
+
+
+def build_compliance_dashboard(user) -> dict:
+    programs = scoped_programs(user)
+    assessments = scoped_assessments(user)
+    findings = scoped_findings(user)
+    diligences = scoped_external_audit_diligences(user)
+    open_diligence_statuses = {
+        ExternalAuditDiligenceStatus.RECEIVED,
+        ExternalAuditDiligenceStatus.IN_PROGRESS,
+        ExternalAuditDiligenceStatus.UNDER_REVIEW,
+    }
+    posture = compliance_posture(programs)
+    today = timezone.localdate()
+    operational_assessments = assessments.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
+        state=AssessmentState.APPROVED
+    )
+    pending_findings = pending_finding_followups(findings)
+    open_diligences = diligences.filter(status__in=open_diligence_statuses)
+    pending_finding_count = pending_findings.count()
+    open_diligence_count = open_diligences.count()
+    classification_rows = []
+    for row in posture["classification_rows"]:
+        classification_rows.append(
+            {
+                **row,
+                "total_url": _filtered_url("compliance:effective-control-list", classification=row["name"]),
+                "evaluated_url": _filtered_url(
+                    "compliance:effective-control-list",
+                    classification=row["name"],
+                    evaluation="evaluated",
+                ),
+                "result_urls": {
+                    result: _filtered_url(
+                        "compliance:effective-control-list",
+                        classification=row["name"],
+                        result=result,
+                    )
+                    for result in ConformityResult.values
+                },
+            }
+        )
+    source_rows = []
+    for row in posture["source_rows"]:
+        source_rows.append(
+            {
+                **row,
+                "total_url": _filtered_url("compliance:effective-control-list", source=row["name"]),
+                "evaluated_url": _filtered_url(
+                    "compliance:effective-control-list",
+                    source=row["name"],
+                    evaluation="evaluated",
+                ),
+                "result_urls": {
+                    result: _filtered_url(
+                        "compliance:effective-control-list",
+                        source=row["name"],
+                        result=result,
+                    )
+                    for result in ConformityResult.values
+                },
+            }
+        )
+    context = {
+        "chart": compliance_chart(posture),
+        "program_count": programs.count(),
+        "control_count": posture["control_count"],
+        "assessment_count": posture["control_count"],
+        "approved_count": posture["evaluated_count"],
+        "coverage": posture["coverage"],
+        "overdue_count": operational_assessments.filter(due_date__lt=today).count(),
+        "classification_rows": classification_rows,
+        "source_rows": source_rows,
+        "maturity": posture["maturity"],
+        "controls_without_tests": posture["controls_without_tests"],
+        "pending_findings": pending_finding_count,
+        "open_diligences": open_diligence_count,
+        "pending_tracking_count": pending_finding_count + open_diligence_count,
+        "late_remediations": pending_findings.filter(remediation_due_date__lt=today).count(),
+        "late_responses": findings.filter(
+            external_report__isnull=False,
+            response_due_date__lt=today,
+        )
+        .exclude(responses__status=FindingResponseStatus.SENT)
+        .distinct()
+        .count(),
+        "late_diligences": open_diligences.filter(response_due_date__lt=today).count(),
+        "my_assessments": operational_assessments.filter(executor=user).order_by(
+            "-program_control__control__weight", "due_date"
+        )[:8],
+        "programs": programs[:8],
+        "urls": {
+            "programs": _filtered_url("compliance:program-list", focus="scope"),
+            "controls": reverse("compliance:effective-control-list"),
+            "coverage": _filtered_url("compliance:effective-control-list", evaluation="evaluated"),
+            "overdue_assessments": _filtered_url("compliance:assessment-list", focus="overdue"),
+            "without_tests": _filtered_url("compliance:effective-control-list", issue="no-test"),
+            "tracking": reverse("compliance:tracking-list"),
+            "findings": _filtered_url("compliance:tracking-list", type="finding"),
+            "diligences": _filtered_url("compliance:tracking-list", type="external-diligence"),
+            "late_responses": _filtered_url("compliance:tracking-list", deadline="response-overdue"),
+            "late_remediations": _filtered_url("compliance:tracking-list", deadline="remediation-overdue"),
+            "late_diligences": _filtered_url("compliance:tracking-list", deadline="diligence-overdue"),
+            "maturity_current": _filtered_url("compliance:effective-control-list", maturity="measured"),
+            "maturity_target": _filtered_url("compliance:effective-control-list", maturity="target-defined"),
+        },
+    }
+    return context
+
+
+def diligence_next_action(diligence) -> dict:
+    reviewer = "Gestor de conformidade da 2ª linha"
+    guidance = {
+        ExternalAuditDiligenceStatus.RECEIVED: (
+            "Reunir documentos e preparar a resposta",
+            diligence.owner,
+            1,
+        ),
+        ExternalAuditDiligenceStatus.IN_PROGRESS: ("Complementar e submeter a resposta", diligence.owner, 2),
+        ExternalAuditDiligenceStatus.UNDER_REVIEW: ("Revisar a resposta", reviewer, 3),
+        ExternalAuditDiligenceStatus.RESPONDED: (
+            "Confirmar recebimento e encerrar a diligência",
+            reviewer,
+            5,
+        ),
+        ExternalAuditDiligenceStatus.CLOSED: ("Consultar histórico", "Histórico encerrado", 5),
+    }
+    action, responsible, step = guidance[diligence.status]
+    if diligence.status == ExternalAuditDiligenceStatus.UNDER_REVIEW and any(
+        response.status == DiligenceResponseStatus.APPROVED for response in diligence.responses.all()
+    ):
+        action, step = "Registrar o envio externo da resposta aprovada", 4
+    return {"action": action, "responsible": responsible, "step": step}
+
+
+def external_audit_followups(engagement) -> list[dict]:
+    """Use only the scoped relations loaded by the engagement view."""
+    rows = []
+    reviewer = "Gestor de conformidade da 2ª linha"
+    for diligence in engagement.diligences.all():
+        url = reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
+        if diligence.status != ExternalAuditDiligenceStatus.CLOSED:
+            rows.append(
+                {
+                    "title": diligence.title,
+                    "kind": "Diligência",
+                    "url": url + "#diligence-response",
+                    "due_date": diligence.response_due_date,
+                    **diligence_next_action(diligence),
+                }
+            )
+        for extension in diligence.deadline_extensions.all():
+            if extension.status == "REQUESTED":
+                rows.append(
+                    {
+                        "title": diligence.title,
+                        "kind": "Prorrogação",
+                        "url": url + "#diligence-extensions",
+                        "action": "Decidir a prorrogação pendente",
+                        "responsible": reviewer,
+                        "due_date": diligence.response_due_date,
+                    }
+                )
+    for report in engagement.reports.all():
+        for finding in report.findings.all():
+            url = reverse("compliance:finding-detail", args=[finding.pk])
+            responses = list(finding.responses.all())
+            statuses = {response.status for response in responses}
+            if FindingResponseStatus.SENT not in statuses:
+                action, responsible = "Preparar e submeter resposta formal", finding.owner
+                if FindingResponseStatus.APPROVED in statuses:
+                    action, responsible = "Registrar o envio da resposta aprovada", reviewer
+                elif FindingResponseStatus.SUBMITTED in statuses:
+                    action, responsible = "Revisar resposta formal", reviewer
+                rows.append(
+                    {
+                        "title": finding.title,
+                        "kind": "Resposta ao achado",
+                        "url": url + "#finding-response",
+                        "action": action,
+                        "responsible": responsible,
+                        "due_date": finding.response_due_date,
+                    }
+                )
+            if not finding.risks.all():
+                rows.append(
+                    {
+                        "title": finding.title,
+                        "kind": "Riscos",
+                        "url": url + "#finding-risks",
+                        "action": "Vincular riscos",
+                        "responsible": reviewer,
+                    }
+                )
+            actions = list(finding.actions.all())
+            if not actions:
+                rows.append(
+                    {
+                        "title": finding.title,
+                        "kind": "Correção",
+                        "url": url + "#finding-actions",
+                        "action": "Definir providências",
+                        "responsible": finding.owner,
+                        "due_date": finding.remediation_due_date,
+                    }
+                )
+            for action in actions:
+                if action.status != FindingActionStatus.COMPLETED:
+                    rows.append(
+                        {
+                            "title": action.title,
+                            "kind": "Providência",
+                            "url": url + "#finding-actions",
+                            "action": "Executar e comprovar a correção",
+                            "responsible": action.owner,
+                            "due_date": action.due_date,
+                        }
+                    )
+            for extension in finding.deadline_extensions.all():
+                if extension.status == "REQUESTED":
+                    rows.append(
+                        {
+                            "title": finding.title,
+                            "kind": "Prorrogação",
+                            "url": url + "#finding-extensions",
+                            "action": "Decidir a prorrogação pendente",
+                            "responsible": reviewer,
+                            "due_date": extension.previous_due_date,
+                        }
+                    )
+    return rows

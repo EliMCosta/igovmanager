@@ -83,10 +83,12 @@
   <table><thead><tr><th>OETIC</th><th>Documento-fonte</th><th>OEI</th><th>Contribuição</th></tr></thead><tbody>
     {% for item in snapshot.alignment_matrix %}{% if item.redacted %}<tr><td colspan="4" class="omitted">{{ item.marker }}</td></tr>{% else %}<tr><td>{{ item.ict_objective }} — {{ item.ict_objective_title }}</td><td>{{ item.document }} · revisão {{ item.document_revision }}</td><td>{{ item.institutional_objective }} — {{ item.institutional_objective_title }}</td><td>{{ item.contribution }}</td></tr>{% endif %}{% empty %}<tr><td colspan="4" class="omitted">Nenhum alinhamento público nesta seção.</td></tr>{% endfor %}
   </tbody></table>
+  {% if not public_version %}
   <h3>Indicadores</h3>
   <table><thead><tr><th>Indicador</th><th>Objetivo</th><th>Meta</th><th>Data</th></tr></thead><tbody>
     {% for item in snapshot.indicators %}<tr><td>{{ item.code }} — {{ item.name }}<br><small>{{ item.management_level.label }} · {{ item.nature.label }}</small></td><td>{{ item.objective }}</td><td>{{ item.target }} {{ item.unit }}</td><td>{{ item.target_date }}</td></tr>{% empty %}<tr><td colspan="4" class="omitted">Nenhum indicador público nesta seção.</td></tr>{% endfor %}
   </tbody></table>
+  {% endif %}
   {% endif %}
 
   {% if snapshot.goals or snapshot.actions %}

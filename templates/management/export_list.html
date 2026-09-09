@@ -1,8 +1,8 @@
 {% extends "management/base.html" %}
 {% load govtic %}
-{% block title %}Exportações de contratos{% endblock %}
+{% block title %}Exportações e relatórios{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow">Operação</span><h1>Exportações de contratos</h1><p>Consulte arquivos de contratos gerados, autoria, expiração e disponibilidade para download.</p></div></div>
+<div class="content-heading"><div><span class="eyebrow">Operação</span><h1>Exportações e relatórios</h1><p>Consulte arquivos de contratos gerados, autoria, expiração e disponibilidade para download.</p></div></div>
 <form class="search-bar mb-4" method="get">
   <div class="search-input-wrap"><label class="visually-hidden" for="export-query">Pesquisar</label><input class="form-control" id="export-query" name="q" value="{{ query }}" placeholder="Arquivo ou autor"></div>
   <label class="visually-hidden" for="export-status">Situação</label><select class="form-select" id="export-status" name="status" data-auto-submit><option value="">Todas as situações</option>{% for value, label in status_choices %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>

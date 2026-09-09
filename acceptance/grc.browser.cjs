@@ -1,0 +1,85 @@
+const fs = require('node:fs');
+const { chromium, expect } = require('@playwright/test');
+(async () => {
+  const s = JSON.parse(fs.readFileSync(0, 'utf8'));
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({baseURL:s.base, viewport:{width:1280,height:900}});
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    async function login(value) { await context.addCookies([{name:'sessionid',value,url:s.base}]); }
+    await login(s.ownerSession);
+    if (s.downloadURL) {
+      await page.goto(s.downloadURL);
+      const download = page.waitForEvent('download');
+      await page.getByRole('link',{name:'Baixar PDF',exact:true}).click();
+      expect((await download).suggestedFilename()).toBe('relatorio-v1.pdf');
+      const csv = page.waitForEvent('download');
+      await page.getByRole('link',{name:'Baixar CSV',exact:true}).click();
+      expect((await csv).suggestedFilename()).toBe('relatorio-v1.csv');
+    } else {
+      await page.goto(s.procedureURL);
+      await page.locator('[name=reviewer]').selectOption(s.reviewer);
+      await page.getByRole('button',{name:'Submeter procedimento',exact:true}).click();
+      await login(s.reviewerSession);
+      await page.reload();
+      await page.getByRole('button',{name:'Aprovar procedimento',exact:true}).click();
+      await expect(page.getByText('Revisão 2 · Aprovado', {exact:true})).toBeVisible();
+      await login(s.ownerSession);
+      await page.goto(s.dispositionURL);
+      await page.locator('[name=decision]').selectOption('KEEP');
+      await page.locator('[name=rationale]').fill('Planejamento permanece adequado; corrigir na execução.');
+      await page.getByRole('button',{name:'Registrar destinação',exact:true}).click();
+      await expect(page).toHaveURL(/\/achados\/[\w-]+\/$/);
+      await page.goto(s.treatmentURL);
+      const send = page.locator('form').filter({has:page.locator('[name=action][value=send]')});
+      await send.locator('[name=authority]').fill('DIGER');
+      await send.locator('[name=reference]').fill('GRC-NAVEGADOR');
+      await send.locator('[name=sent_on]').fill(s.today);
+      await send.locator('[name=expected_on]').fill(s.today);
+      await send.getByRole('button',{name:'Registrar envio',exact:true}).click();
+      await page.getByText('Registrar retorno',{exact:true}).click();
+      const ret = page.locator('form').filter({has:page.locator('[name=action][value=return]')});
+      await ret.locator('[name=outcome]').selectOption('APPROVED');
+      await ret.locator('[name=decided_on]').fill(s.today);
+      await ret.locator('[name=notes]').fill('Tratamento autorizado externamente.');
+      await ret.locator('[name=document]').setInputFiles({name:'decisao.pdf',mimeType:'application/pdf',buffer:Buffer.from(s.pdf,'base64')});
+      await ret.getByRole('button',{name:'Registrar decisão recebida',exact:true}).click();
+      await expect(page.getByRole('link',{name:'Baixar decisão',exact:true})).toBeVisible();
+      await page.goto('/gestao/governanca/relatorios-grc/novo/');
+      await expect(page.getByRole('checkbox',{name:'Evento de risco',exact:true})).toBeChecked();
+      await page.getByRole('button',{name:'Subir: ID do risco',exact:true}).focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('[name=columns]')).toHaveValue(/^id,event,/);
+      await page.locator('[name=period_start]').fill(s.today);
+      await page.locator('[name=period_end]').fill(s.today);
+      await page.locator('[name=as_of]').fill(s.today);
+      await page.locator('[name=due_date]').fill(s.today);
+      await page.locator('[name=save_profile]').fill('DIGER no navegador');
+      await page.getByRole('button',{name:'Salvar e visualizar prévia',exact:true}).click();
+      await expect(page.getByRole('heading',{name:'Prévia',exact:true})).toBeVisible();
+      const reportURL = page.url();
+      await page.locator('[name=reviewer]').selectOption(s.reportReviewer);
+      await page.getByRole('button',{name:'Submeter à revisão',exact:true}).click();
+      await login(s.reportReviewerSession);
+      await page.reload();
+      await page.getByRole('button',{name:'Validar relatório',exact:true}).click();
+      await expect(page.getByText('Arquivos em preparação.', {exact:false})).toBeVisible();
+      await login(s.ownerSession);
+      await page.goto('/gestao/governanca/relatorios-grc/novo/');
+      await page.locator('[name=kind]').selectOption('PERFORMANCE');
+      await page.locator('#id_unit').selectOption(s.unit);
+      await page.locator('[name=period_start]').fill(s.today);
+      await page.locator('[name=period_end]').fill(s.today);
+      await page.locator('[name=as_of]').fill(s.today);
+      await page.locator('[name=due_date]').fill(s.today);
+      await page.getByRole('button',{name:'Salvar e visualizar prévia',exact:true}).click();
+      await expect(page.getByRole('heading',{name:'Conformidade e desempenho',exact:true})).toBeVisible();
+      await page.setViewportSize({width:390,height:844});
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+      console.log(JSON.stringify({reportURL}));
+    }
+    expect(errors).toEqual([]);
+  } finally { await browser.close(); }
+})().catch(e => {console.error(e);process.exit(1);});

@@ -10,8 +10,8 @@ from django.utils import timezone
 
 CURRENT_SCHEMA_TARGET = [
     ("core", "0013_alter_capability_code"),
-    ("governance", "0032_planningimprovementproposal"),
-    ("compliance", "0011_baselinerevision_legacy_unplanned"),
+    ("governance", "0039_treatment_submission_document"),
+    ("compliance", "0015_preserve_legacy_procedures"),
     ("integrations", "0004_unique_external_local_owner"),
     ("work", "0005_project_legacy_unplanned"),
 ]
@@ -632,3 +632,102 @@ def test_explicit_review_migration_returns_unassigned_decisions_and_preserves_te
     assert "revisor nominal" in migrated_change.return_reason
     assert NewChange.objects.get(pk=approved_change.pk).status == "APPROVED"
     assert NewAuditEvent.objects.get(pk=audit.pk).entry_hash == "2" * 64
+
+
+@pytest.mark.django_db(transaction=True)
+def test_finding_workflow_is_archived_without_changing_source_or_links():
+    old_target = [("compliance", "0011_baselinerevision_legacy_unplanned")]
+    new_target = [("compliance", "0012_finding_evaluation_record")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_target)
+    apps = executor.loader.project_state(old_target).apps
+    User = apps.get_model("auth", "User")
+    Program = apps.get_model("compliance", "ComplianceProgram")
+    Engagement = apps.get_model("compliance", "ExternalAuditEngagement")
+    Report = apps.get_model("compliance", "ExternalAuditReport")
+    Finding = apps.get_model("compliance", "ComplianceFinding")
+    Action = apps.get_model("compliance", "FindingAction")
+    Risk = apps.get_model("governance", "GovernanceRisk")
+    Unit = apps.get_model("core", "OrganizationUnit")
+    Reference = apps.get_model("governance", "ReferenceValue")
+    user = User.objects.create(username="finding-history")
+    unit = Unit.objects.create(code="HISTORY", name="Histórico")
+    category = Reference.objects.create(kind="RISK_CATEGORY", code="HISTORY", label="Histórico")
+    program = Program.objects.create(code="HISTORY", name="Histórico", unit=unit)
+    today = timezone.localdate()
+    engagement = Engagement.objects.create(
+        program=program,
+        reference="AUD-HISTORY",
+        title="Auditoria histórica",
+        audit_firm="Auditoria",
+        scope="Controles",
+        starts_on=today,
+        registered_by=user,
+    )
+    report = Report.objects.create(
+        program=program,
+        engagement=engagement,
+        reference="REL-HISTORY",
+        title="Relatório",
+        issuer="Auditoria",
+        issued_on=today,
+        received_on=today,
+        response_due_date=today,
+        registered_by=user,
+    )
+    finding = Finding.objects.create(
+        program=program,
+        external_report=report,
+        reference="ACH-HISTORY",
+        title="Constatação original",
+        description="Descrição original",
+        status="CONCLUIDO_INTERNAMENTE",
+        owner=user,
+        remediation_summary="Providências registradas",
+        completion_notes="Validação antiga",
+        completed_by=user,
+        completed_at=timezone.now(),
+        external_closure_notes="Manifestação externa",
+        response_due_date=today,
+    )
+    action = Action.objects.create(finding=finding, title="Providência", owner=user, due_date=today)
+    risk = Risk.objects.create(
+        code="R-HISTORY",
+        title="Risco original",
+        description="Exposição",
+        unit=unit,
+        owner=user,
+        category=category,
+        probability=3,
+        impact=3,
+        residual_probability=2,
+        residual_impact=2,
+        response="MITIGATE",
+        treatment_plan="Plano original",
+        next_review=today,
+    )
+    finding.risks.add(risk)
+    executor = MigrationExecutor(connection)
+    executor.migrate(new_target)
+    apps = executor.loader.project_state(new_target).apps
+    migrated = apps.get_model("compliance", "ComplianceFinding").objects.get(pk=finding.pk)
+    assert "status" not in {field.name for field in migrated._meta.fields}
+    assert migrated.legacy_workflow["status"] == "CONCLUIDO_INTERNAMENTE"
+    assert migrated.legacy_workflow["completed_by_id"] == str(user.pk)
+    assert migrated.legacy_workflow["completion_notes"] == "Validação antiga"
+    assert migrated.legacy_workflow["external_closure_notes"] == "Manifestação externa"
+    assert migrated.title == "Constatação original"
+    assert migrated.external_report_id == report.pk
+    assert list(migrated.risks.values_list("pk", flat=True)) == [risk.pk]
+    assert migrated.actions.get().pk == action.pk
+    # Reversing the migration also restores the original workflow data.
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_target)
+    restored = (
+        executor.loader.project_state(old_target)
+        .apps.get_model("compliance", "ComplianceFinding")
+        .objects.get(pk=finding.pk)
+    )
+    assert restored.status == "CONCLUIDO_INTERNAMENTE"
+    assert restored.completed_by_id == user.pk
+    assert restored.completion_notes == "Validação antiga"

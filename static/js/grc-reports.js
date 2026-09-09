@@ -1,0 +1,51 @@
+(() => {
+  const form = document.getElementById('grc-report-form');
+  if (!form) return;
+  const input = form.querySelector('[name=columns]');
+  const kind = form.querySelector('[name=kind]');
+  const container = document.getElementById('report-columns');
+  const search = document.getElementById('column-search');
+  const risk = JSON.parse(document.getElementById('risk-column-data').textContent);
+  const performance = JSON.parse(document.getElementById('performance-column-data').textContent);
+  const defaults = JSON.parse(document.getElementById('default-column-data').textContent);
+  let selected = input.value.split(',').filter(Boolean);
+  function render(focusKey, focusAction) {
+    const isRisk = kind.value === "RISKS";
+    for (const name of ["filter_status", "filter_unit", "filter_owner"]) {
+      const field = form.querySelector(`[name=${name}]`);
+      field.closest("p").hidden = !isRisk; field.disabled = !isRisk;
+    }
+    const unit = form.querySelector("[name=unit]");
+    unit.closest("p").hidden = isRisk; unit.disabled = isRisk;
+    const cadence = form.querySelector("[name=cadence]");
+    if (!isRisk) cadence.value = "QUARTERLY";
+    [...cadence.options].forEach(option => { option.disabled = !isRisk && option.value !== "QUARTERLY"; });
+    const choices = kind.value === 'RISKS' ? risk : performance;
+    selected = selected.filter(key => choices.some(([id]) => id === key));
+    input.value = selected.join(',');
+    container.replaceChildren();
+    const ordered = [...selected.map(key => choices.find(([id]) => id === key)), ...choices.filter(([key]) => !selected.includes(key))];
+    for (const [key, title] of ordered) {
+      if (!title.toLocaleLowerCase().includes(search.value.toLocaleLowerCase())) continue;
+      const row = document.createElement('div'); row.className = 'd-flex align-items-center gap-2 py-2';
+      const label = document.createElement('label'); label.className = 'flex-grow-1';
+      const check = document.createElement('input'); check.type = 'checkbox'; check.checked = selected.includes(key); check.className = 'form-check-input me-2';
+      check.dataset.key = key; check.dataset.action = 'check';
+      check.addEventListener('change', () => { selected = check.checked ? [...selected, key] : selected.filter(id => id !== key); render(key, 'check'); });
+      label.append(check, document.createTextNode(title)); row.append(label);
+      for (const [text, delta] of [['Subir', -1], ['Descer', 1]]) {
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-sm btn-outline-secondary'; button.textContent = text;
+        button.setAttribute('aria-label', `${text}: ${title}`); button.dataset.key = key; button.dataset.action = text;
+        const index = selected.indexOf(key); button.disabled = index < 0 || index + delta < 0 || index + delta >= selected.length;
+        button.addEventListener('click', () => { [selected[index], selected[index + delta]] = [selected[index + delta], selected[index]]; render(key, text); });
+        row.append(button);
+      }
+      container.append(row);
+    }
+    if (focusKey) [...container.querySelectorAll('[data-key]')].find(e => e.dataset.key === focusKey && e.dataset.action === focusAction)?.focus();
+  }
+  kind.addEventListener('change', () => { selected = kind.value === 'RISKS' ? [...defaults] : performance.map(([key]) => key); render(); });
+  document.getElementById('columns-reset').addEventListener('click', () => { selected = kind.value === 'RISKS' ? [...defaults] : performance.map(([key]) => key); render(); });
+  search.addEventListener('input', () => render());
+  render();
+})();

@@ -10,6 +10,12 @@ from governance.services.exports import generate_export
 from governance.services.guiding_documents import schedule_guiding_document_alerts
 from governance.services.imports import confirm_import, stage_import_batch
 from governance.services.planning import generate_plan_artifacts, schedule_planning_alerts
+from governance.services.risks import schedule_risk_reviews
+
+
+@job_handler("risk.schedule_reviews")
+def risk_reviews(payload: dict) -> dict:
+    return schedule_risk_reviews()
 
 
 @job_handler("contract.renewal_alerts")
@@ -81,3 +87,17 @@ def stage_contract_import(payload: dict) -> dict:
 def export_generate(payload: dict) -> dict:
     export = generate_export(ExportRequest.objects.get(pk=payload["export_id"]))
     return {"filename": export.filename, "size": len(export.content or b"")}
+
+
+@job_handler("grc.report.generate")
+def grc_report_generate(payload):
+    from governance.models import GRCReport
+    from governance.services.grc_reports import generate_report
+    report = generate_report(GRCReport.objects.get(pk=payload["report_id"]))
+    return {"report_id": str(report.pk), "state": report.generation_state}
+
+
+@job_handler("grc.report.schedule")
+def grc_report_schedule(payload):
+    from governance.services.grc_reports import schedule_reports
+    return schedule_reports()

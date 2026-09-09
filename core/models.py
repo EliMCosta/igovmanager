@@ -485,16 +485,8 @@ class RoleAssignment(TimeStampedUUIDModel):
                 default_executor_id=self.user_id,
                 program_control__baseline__state__in=["DRAFT", "ACTIVE"],
             ).exists()
-            or ComplianceFinding.objects.exclude(
-                status__in=["CONCLUIDO_INTERNAMENTE", "ENCERRADO"]
-            )
-            .filter(owner_id=self.user_id)
-            .exists()
-            or ComplianceFinding.objects.filter(
-                owner_id=self.user_id,
-                status="CONCLUIDO_INTERNAMENTE",
-                external_report__isnull=False,
-            )
+            or ComplianceFinding.objects.filter(owner_id=self.user_id, risks__isnull=True).exists()
+            or ComplianceFinding.objects.filter(owner_id=self.user_id, external_report__isnull=False)
             .exclude(responses__status="SENT")
             .exists()
             or FindingAction.objects.exclude(status="COMPLETED")

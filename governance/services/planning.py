@@ -583,6 +583,10 @@ def _validate_cycle_scope(cycle: PlanningCycle) -> None:
 def _validate_decision_recorder(recorder, actor, cycle: PlanningCycle, body) -> None:
     if recorder is None or not recorder.is_active:
         raise ValidationError("Selecione um registrador ativo para a deliberação.")
+    if cycle.external_decisions:
+        if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_MANAGE):
+            raise ValidationError("O registrador externo deve ter permissão de gestão de planejamento neste escopo.")
+        return
     if recorder.pk == actor.pk:
         raise ValidationError("O registrador da deliberação deve ser diferente do submetente.")
     if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_APPROVE):
@@ -1118,6 +1122,8 @@ def plan_payload(
         public=public,
         restricted=restricted,
     )
+    if public:
+        indicators = indicators.none()
     goals = _visible(
         PlanningGoal.objects.filter(plan_revision=revision).select_related("strategic_objective", "owner"),
         public=public,
@@ -1298,11 +1304,11 @@ def plan_payload(
                             else "plan"
                         ),
                     }
-                    for commitment in _visible(
+                    for commitment in ([] if public else _visible(
                         item.indicator_commitments.order_by("indicator__code"),
                         public=public,
                         restricted=restricted,
-                    )
+                    ))
                 ],
                 "visibility": item.visibility,
             }
@@ -1330,7 +1336,7 @@ def plan_payload(
                 "risk_ids": sorted(str(pk) for pk in item.governance_risks.values_list("pk", flat=True)),
                 "indicator_ids": sorted(
                     str(pk) for pk in item.linked_indicators.values_list("pk", flat=True)
-                ),
+                ) if not public else [],
                 "visibility": item.visibility,
             }
             for item in actions
@@ -1389,6 +1395,7 @@ def plan_payload(
                 "due_date": item.due_date,
                 "baseline_status": item.baseline_status,
                 "linked_risk_id": str(item.linked_risk_id or ""),
+                "risk_register_justification": item.risk_register_justification,
                 "visibility": item.visibility,
             }
             for item in risks
@@ -1517,13 +1524,12 @@ def monitoring_payload(
                 "narrative": item.narrative,
                 "evidence_url": item.evidence_url,
             }
-            for item in budget_updates.order_by(
-                "budget_item__fiscal_year", "budget_item__category"
-            )
+            for item in budget_updates.order_by("budget_item__fiscal_year", "budget_item__category")
         ],
         "risks": [
             {
                 "code": item.risk.code,
+                "linked_risk_id": str(item.linked_risk_id or item.risk.linked_risk_id or ""),
                 "status": item.status,
                 "probability": item.probability,
                 "impact": item.impact,
@@ -1542,7 +1548,6 @@ def monitoring_payload(
                 if item[key] in names:
                     item["updated_by"] = names[item[key]]
     return payload
-
 
 
 def _decision_evidence(decision: PlanningDecision, *, upload=None, url: str = "") -> None:
@@ -1582,7 +1587,11 @@ def _create_decision(
         "plan_revision": target if isinstance(target, ICTPlanRevision) else None,
         "monitoring_period": target if isinstance(target, PlanningMonitoringPeriod) else None,
     }
+    cycle = target.cycle if isinstance(target, PlanningFoundationRevision) else (target.plan.cycle if isinstance(target, ICTPlanRevision) else target.plan_revision.plan.cycle)
+    if cycle.external_decisions and (not upload or evidence_url):
+        raise ValidationError("A deliberação externa exige documento PDF anexado.")
     decision = PlanningDecision(
+        external=cycle.external_decisions,
         gate=gate,
         body=body,
         outcome=outcome,

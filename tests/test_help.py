@@ -66,7 +66,7 @@ def test_help_does_not_offer_restricted_shortcuts_without_capabilities(client, u
     for route in (
         "management:settings-overview",
         "management:integration-list",
-        "compliance:compliance-dashboard",
+        "compliance:program-list",
     ):
         assert f'href="{reverse(route)}"' not in guide
     assert "Integração GLPI e conflitos" in guide

@@ -1819,7 +1819,9 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
         instance = PlanningRiskUpdate.objects.filter(period=period, risk=risk).first()
         payload = request.data.copy()
         payload["period"] = str(period.pk)
-        serializer = PlanningRiskUpdateSerializer(instance, data=payload)
+        serializer = PlanningRiskUpdateSerializer(
+            instance, data=payload, context=self.get_serializer_context()
+        )
         serializer.is_valid(raise_exception=True)
         try:
             item = serializer.save(updated_by=request.user)
@@ -2347,6 +2349,25 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
     serializer_class = GovernanceRiskSerializer
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
 
+    def get_queryset(self):
+        from governance.services.institutional_risks import visible_risks
+        if self.request.method in {"GET", "HEAD", "OPTIONS"}:
+            return self.queryset.filter(pk__in=visible_risks(self.request.user).values("pk"))
+        return super().get_queryset()
+
+    @decorators.action(detail=True, methods=["post"])
+    def adicionar_mitigacao(self, request, pk=None):
+        from governance.grc_forms import TreatmentTaskForm
+        from governance.services.institutional_risks import add_treatment_task
+        form = TreatmentTaskForm(request.data)
+        if not form.is_valid():
+            raise serializers.ValidationError(form.errors)
+        try:
+            task = add_treatment_task(self.get_object(), request.user, **form.cleaned_data)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response({"task": str(task.pk)}, status=201)
+
     def _check_relations(self, serializer):
         role_scope = self.write_roles
         for field, model in (
@@ -2366,7 +2387,9 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
             unit = serializer.validated_data.get("unit")
             if unit is None and serializer.instance is not None:
                 unit = serializer.instance.unit
-            if unit is None or any(control.baseline.program.unit_id != unit.pk for control in controls):
+            from governance.services.institutional_risks import central_manager
+            institutional = serializer.instance and serializer.instance.program_id and central_manager(self.request.user)
+            if unit is None or (not institutional and any(control.baseline.program.unit_id != unit.pk for control in controls)):
                 raise serializers.ValidationError(
                     {"program_control_ids": "Os controles devem pertencer à unidade do risco."}
                 )
@@ -2429,7 +2452,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
 
     @decorators.action(detail=True, methods=["get"])
     def postura(self, request, pk=None):
-        return response.Response(risk_control_posture(self.get_object()))
+        return response.Response(risk_control_posture(self.get_object(), self.request.user))
 
     @decorators.action(detail=True, methods=["post"])
     def reavaliar(self, request, pk=None):

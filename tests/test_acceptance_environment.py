@@ -69,7 +69,7 @@ from governance.services.planning import generate_plan_artifacts
 from integrations.models import GLPIConnection, GLPIVersion
 
 
-def small_scf_csv(control_count: int = 7) -> bytes:
+def small_scf_csv() -> bytes:
     headers = [
         "SCF Domain",
         "SCF Control",
@@ -108,12 +108,12 @@ def small_scf_csv(control_count: int = 7) -> bytes:
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=headers)
     writer.writeheader()
-    for index in range(1, control_count + 1):
+    for index, code in enumerate(("GOV-01", "PES-07", *reversed(synthetic.SMOKE_CONTROLS)), start=1):
         writer.writerow(
             {
-                "SCF Domain": "Governance",
+                "SCF Domain": code.split("-")[0],
                 "SCF Control": f"Controle sintético {index}",
-                "SCF #": f"GOV-{index:02d}",
+                "SCF #": code,
                 "Secure Controls Framework (SCF) Control Description": "Descrição válida",
                 "Conformity Validation Cadence": "Quarterly",
                 "Evidence Request List (ERL) #": f"ERL-{index:02d}",
@@ -435,6 +435,38 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
         role__capabilities__code="governance.planning.contribute",
     ).exists()
     assert set(context.services) == {"cidadao", "integracao", "protocolo", "cluster"}
+    expected_codes = {
+        "TPM-08",
+        "TPM-05",
+        "PES-07.3",
+        "IAC-16",
+        "IAC-19",
+        "IAC-20",
+        "IAC-21",
+        "VPM-01",
+        "VPM-06",
+        "TDA-06",
+    }
+    from compliance.models import ComplianceFinding, ProgramControl
+    from governance.models import GovernanceRisk
+
+    unit_controls = ProgramControl.objects.filter(baseline__program__code="ACE-TIC")
+    assert set(unit_controls.values_list("control__code", flat=True)) == expected_codes
+    assert unit_controls.filter(inherited=True).count() == 4
+    for control in unit_controls:
+        assert control.risk_links.count() == 1
+        assert "POP" in control.implementation_guidance
+        assert "KRI" in control.tests.get().expected_result
+    assert set(context.risk.program_controls.values_list("control__code", flat=True)) == {
+        "TPM-08",
+        "TPM-05",
+        "PES-07.3",
+    }
+    assert GovernanceRisk.objects.count() == 4
+    assert ComplianceFinding.objects.get(reference="ACH-ACE-001").risks.get().code == "ACE-RISK-02"
+    assert (
+        ControlAssessment.objects.get(state=AssessmentState.APPROVED).program_control.control.code == "IAC-16"
+    )
     assert Contract.objects.count() == 5
     assert context.processes["parent"].next_review < context.today
     assert ContractObligation.objects.filter(status=ObligationStatus.NONCOMPLIANT).exists()
@@ -509,3 +541,16 @@ def test_acceptance_pdf_contains_readable_scenario_content():
     assert "ACH-ACE-001" in text
     assert "Revisão trimestral de acessos." in text
     assert "sem validade oficial" in text
+
+
+@pytest.mark.django_db
+def test_smoke_rejects_catalog_without_required_controls():
+    from compliance.models import SCFCatalogRelease
+
+    release = SCFCatalogRelease.objects.create(
+        version="test",
+        source_hash="0" * 64,
+        imported_by=get_user_model().objects.create_user(username="importer"),
+    )
+    with pytest.raises(CommandError, match="Controles de smoke ausentes"):
+        synthetic._smoke_controls(release)

@@ -33,7 +33,7 @@
   </div>
 </section>
 
-<section class="panel mb-4"><div class="panel-heading"><h2>Descrição</h2></div><p class="mb-0 text-preline">{{ task.description|default:"Sem descrição." }}</p>{% if task.status_note %}<div class="alert alert-warning mt-3 mb-0"><strong>Observação atual:</strong> {{ task.status_note }}</div>{% endif %}</section>
+<section class="panel mb-4"><div class="panel-heading"><h2>Descrição</h2></div><p class="mb-0 text-preline detail-prose">{{ task.description|default:"Sem descrição." }}</p>{% if task.status_note %}<div class="alert alert-warning mt-3 mb-0"><strong>Observação atual:</strong> {{ task.status_note }}</div>{% endif %}</section>
 
 <section class="panel mb-4">
   <div class="panel-heading"><h2>Checklist</h2><span class="badge text-bg-secondary">{{ task.checklist.count }}</span></div>
@@ -54,7 +54,7 @@
       <article class="border rounded p-3">
         <strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong>
         <time class="text-muted" datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"d/m/Y H:i" }}</time>
-        <p class="mb-2 mt-2 text-preline">{{ comment.body }}</p>
+        <p class="mb-2 mt-2 text-preline detail-prose">{{ comment.body }}</p>
         {% for attachment in comment.attachments.all %}{% if attachment.available %}<div class="d-flex justify-content-between border-top pt-2 mt-2"><span>{{ attachment.original_name }} <small class="text-muted">({{ attachment.size|filesizeformat }})</small></span><span><a class="btn btn-sm btn-outline-primary" href="{% url 'management:task-attachment-download' task.pk attachment.pk %}">Baixar</a>{% if attachment.can_remove %}<form class="d-inline" method="post" action="{% url 'management:task-attachment-remove' task.pk attachment.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Remover este anexo?">Retirar</button></form>{% endif %}</span></div>{% endif %}{% endfor %}
         {% if comment.can_attach %}<form method="post" enctype="multipart/form-data" action="{% url 'management:task-attachment-add' task.pk %}" class="d-flex gap-2 mt-2">{% csrf_token %}<input type="hidden" name="comment" value="{{ comment.pk }}">{{ attachment_form.file }}<button class="btn btn-sm btn-outline-primary" type="submit">Anexar ao comentário</button></form>{% endif %}
       </article>

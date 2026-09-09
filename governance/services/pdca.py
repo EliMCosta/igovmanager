@@ -136,6 +136,11 @@ def planning_issues(revision):
     from compliance.services.programs import baseline_readiness
 
     errors = []
+    for risk in m.PlanningRisk.objects.filter(plan_revision=revision).select_related("linked_risk"):
+        try:
+            risk.validate_risk_register()
+        except ValidationError as exc:
+            errors.extend(exc.messages)
     if m.PlanningImprovementProposal.objects.filter(plan_revision=revision, disposition="PENDING").exists():
         errors.append("Reavalie as propostas de melhoria recebidas da revisão anterior.")
     for commitment in m.PlanningManagementCommitment.objects.filter(plan_revision=revision).select_related(
@@ -206,6 +211,11 @@ def action_definition(action):
                 | set(
                     action.plan_risks.filter(linked_risk__isnull=False).values_list(
                         "linked_risk_id", flat=True
+                    )
+                )
+                | set(
+                    action.plan_risks.filter(updates__linked_risk__isnull=False).values_list(
+                        "updates__linked_risk_id", flat=True
                     )
                 )
             ),
@@ -313,7 +323,11 @@ def require_continuity(plan, *, on_date=None):
 
 def require_risk(risk):
     return require_actions(
-        m.PlanningAction.objects.filter(Q(governance_risks=risk) | Q(plan_risks__linked_risk=risk)).distinct()
+        m.PlanningAction.objects.filter(
+            Q(governance_risks=risk)
+            | Q(plan_risks__linked_risk=risk)
+            | Q(plan_risks__updates__linked_risk=risk)
+        ).distinct()
     )
 
 
@@ -491,11 +505,21 @@ def monitoring_evidence(period, *, restricted=True):
                 )
             )
         if item.continuity_plan_id:
-            exercises = list(
-                item.continuity_plan.exercises.filter(
-                    scheduled_for__range=(period.period_start, period.period_end)
-                ).values("id", "scheduled_for", "outcome", "findings", "corrective_actions", "action_due")
-            )
+            exercises = [
+                {
+                    "id": exercise.pk,
+                    "scheduled_for": exercise.scheduled_for,
+                    "outcome": exercise.outcome,
+                    "findings": exercise.findings,
+                    "corrective_actions": exercise.corrective_actions,
+                    "action_due": exercise.action_due,
+                    "met_rto": exercise.met_rto,
+                    "met_rpo": exercise.met_rpo,
+                }
+                for exercise in item.continuity_plan.exercises.select_related(
+                    "plan__service", "plan__process"
+                ).filter(scheduled_for__range=(period.period_start, period.period_end))
+            ]
         rows.append(
             {
                 "action_id": str(item.action_id),
@@ -510,6 +534,9 @@ def monitoring_evidence(period, *, restricted=True):
 
 def validate_monitoring(period):
     from compliance.models import AssessmentState, ConformityResult
+
+    for update in period.risk_updates.select_related("risk", "linked_risk"):
+        update.validate_risk_register()
 
     required = m.PlanningAction.objects.filter(
         plan_revision=period.plan_revision, management_commitments__isnull=False
@@ -530,7 +557,11 @@ def validate_monitoring(period):
             and item["result"] in {ConformityResult.NONCONFORMING, ConformityResult.PARTIAL}
             for item in row["assessments"]
         )
-        failed = failed or any(item["outcome"] in {"PARTIAL", "FAILED"} for item in row["exercises"])
+        failed = failed or any(
+            item["outcome"] in {"PARTIAL", "FAILED"}
+            or (item["outcome"] == "SUCCESS" and (item["met_rto"] is False or item["met_rpo"] is False))
+            for item in row["exercises"]
+        )
         if (
             failed
             and not period.management_reviews.filter(action_id=row["action_id"], has_deviation=True).exists()

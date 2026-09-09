@@ -1,0 +1,321 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.shortcuts import get_object_or_404
+from rest_framework import decorators, response, serializers, viewsets
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import IsAuthenticated
+
+from governance import grc_views
+from governance.models import GRCReport, GRCReportProfile, RiskManagementProgram, RiskTreatmentReferral
+from governance.services import grc_reports as reports
+from governance.services import institutional_risks as risks
+
+
+class StrictSerializer(serializers.ModelSerializer):
+    def to_internal_value(self, data):
+        unknown = set(data) - {k for k, f in self.fields.items() if not f.read_only}
+        if unknown:
+            raise ValidationError({key: "Campo desconhecido ou somente leitura." for key in unknown})
+        return super().to_internal_value(data)
+
+
+class ProgramSerializer(StrictSerializer):
+    class Meta:
+        model = RiskManagementProgram
+        fields = ["id", "code", "name"]
+        read_only_fields = fields
+
+
+class RiskProgramViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsAuthenticated]
+    serializer_class = ProgramSerializer
+    queryset = RiskManagementProgram.objects.all()
+
+    @decorators.action(detail=True, methods=["get"])
+    def riscos(self, request, pk=None):
+        from governance.serializers import GovernanceRiskSerializer
+
+        rows = risks.visible_risks(request.user).filter(program=self.get_object())
+        return response.Response(GovernanceRiskSerializer(rows, many=True, context={"request": request}).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def incluir(self, request, pk=None):
+        from governance.models import GovernanceRisk
+
+        self.get_object()
+        if not risks.central_manager(request.user):
+            raise PermissionDenied
+        item = risks.institutionalize(
+            get_object_or_404(GovernanceRisk, pk=request.data.get("risk")), request.user
+        )
+        return response.Response({"risk": str(item.pk), "institutional_id": item.institutional_id})
+
+
+class ReferralSerializer(StrictSerializer):
+    class Meta:
+        model = RiskTreatmentReferral
+        fields = [
+            "id",
+            "risk",
+            "authority",
+            "reference",
+            "sent_on",
+            "expected_on",
+            "sent_document",
+            "outcome",
+            "decided_on",
+            "notes",
+        ]
+        read_only_fields = ["id", "outcome", "decided_on", "notes"]
+        extra_kwargs = {"sent_document": {"write_only": True}}
+
+
+class RiskReferralViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
+    serializer_class = ReferralSerializer
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        from governance.services.risks import can_manage_risk
+
+        return RiskTreatmentReferral.objects.filter(risk__in=risks.visible_risks(self.request.user)).filter(
+            risk_id__in=[
+                r.pk for r in risks.visible_risks(self.request.user) if can_manage_risk(self.request.user, r)
+            ]
+        )
+
+    def perform_create(self, serializer):
+        values = dict(serializer.validated_data)
+        risk = values.pop("risk")
+        try:
+            serializer.instance = risks.send_treatment(risk, self.request.user, **values)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+
+    @decorators.action(detail=True, methods=["post"])
+    def retorno(self, request, pk=None):
+        from governance.grc_forms import ReturnForm
+
+        form = ReturnForm(request.data, request.FILES)
+        if not form.is_valid():
+            raise ValidationError(form.errors)
+        try:
+            item = risks.return_treatment(self.get_object(), request.user, **form.cleaned_data)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["get"])
+    def documento(self, request, pk=None):
+        return grc_views.referral_download(request._request, self.get_object().pk)
+
+
+class ReportSerializer(StrictSerializer):
+    class Meta:
+        model = GRCReport
+        fields = [
+            "id",
+            "program",
+            "unit",
+            "profile",
+            "kind",
+            "cadence",
+            "period_start",
+            "period_end",
+            "as_of",
+            "due_date",
+            "recipients",
+            "columns",
+            "filters",
+            "layout",
+            "state",
+            "created_by",
+            "reviewer",
+            "review_notes",
+            "version",
+            "predecessor",
+            "generation_state",
+            "error",
+            "content_hash",
+        ]
+        read_only_fields = [
+            "id",
+            "state",
+            "created_by",
+            "reviewer",
+            "review_notes",
+            "version",
+            "predecessor",
+            "generation_state",
+            "error",
+            "content_hash",
+        ]
+
+    def validate(self, attrs):
+        obj = GRCReport() if not self.instance else GRCReport.objects.get(pk=self.instance.pk)
+        for k, v in attrs.items():
+            setattr(obj, k, v)
+        if not reports.can_report(self.context["request"].user, kind=obj.kind, unit_id=obj.unit_id):
+            raise PermissionDenied
+        try:
+            reports.validate_parameters(obj)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+        if obj.profile_id and (
+            obj.profile.kind != obj.kind
+            or obj.profile.program_id != obj.program_id
+            or obj.profile.unit_id != obj.unit_id
+        ):
+            raise ValidationError("Modelo fora do escopo.")
+        return attrs
+
+
+class GRCReportViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
+    serializer_class = ReportSerializer
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        return GRCReport.objects.filter(
+            pk__in=[
+                r.pk
+                for r in GRCReport.objects.all()
+                if reports.can_report(self.request.user, kind=r.kind, unit_id=r.unit_id)
+            ]
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        if (
+            serializer.instance.state not in {"DRAFT", "RETURNED"}
+            or serializer.instance.created_by_id != self.request.user.pk
+        ):
+            raise PermissionDenied
+        serializer.save()
+
+    @decorators.action(detail=False, methods=["get"])
+    def colunas(self, request):
+        try:
+            return response.Response(reports.columns_for(request.query_params.get("kind", "RISKS")))
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+
+    @decorators.action(detail=True, methods=["get"])
+    def previa(self, request, pk=None):
+        item = self.get_object()
+        try:
+            data = item.snapshot if item.state in {"REVIEW", "VALIDATED"} else reports.build_snapshot(item)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+        return response.Response(data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def submeter(self, request, pk=None):
+        from django.contrib.auth import get_user_model
+
+        reviewer = get_object_or_404(get_user_model(), pk=request.data.get("reviewer"))
+        try:
+            item = reports.submit_report(self.get_object(), request.user, reviewer)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def revisar(self, request, pk=None):
+        if request.data.get("outcome") not in {"VALIDATED", "RETURNED"}:
+            raise ValidationError("Selecione VALIDATED ou RETURNED.")
+        try:
+            item = reports.review_report(
+                self.get_object(),
+                request.user,
+                approve=request.data["outcome"] == "VALIDATED",
+                notes=request.data.get("notes", ""),
+            )
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def nova_versao(self, request, pk=None):
+        try:
+            item = reports.revise_report(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(item).data, status=201)
+
+    @decorators.action(detail=True, methods=["get"])
+    def arquivo(self, request, pk=None):
+        return grc_views.report_download(
+            request._request, self.get_object().pk, request.query_params.get("format", "PDF")
+        )
+
+    @decorators.action(detail=True, methods=["post"])
+    def comunicacao(self, request, pk=None):
+        from governance.grc_forms import CorrespondenceForm
+
+        form = CorrespondenceForm(request.data, request.FILES, actor=request.user)
+        if not form.is_valid():
+            raise ValidationError(form.errors)
+        try:
+            item = reports.record_correspondence(self.get_object(), request.user, **form.cleaned_data)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+        return response.Response({"id": str(item.pk)}, status=201)
+
+
+class ProfileSerializer(StrictSerializer):
+    class Meta:
+        model = GRCReportProfile
+        fields = [
+            "id",
+            "program",
+            "unit",
+            "kind",
+            "name",
+            "cadence",
+            "recipients",
+            "columns",
+            "filters",
+            "active",
+            "owner",
+        ]
+        read_only_fields = ["id", "owner"]
+
+    def validate(self, attrs):
+        from django.utils import timezone
+
+        values = {
+            f: attrs.get(f, getattr(self.instance or GRCReportProfile(), f))
+            for f in ("program", "unit", "kind", "cadence", "columns", "filters")
+        }
+        dummy = GRCReport(**values, period_start=timezone.localdate(), period_end=timezone.localdate())
+        try:
+            reports.ensure_report_access(self.context["request"].user, dummy)
+            reports.validate_parameters(dummy)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+        return attrs
+
+
+class GRCReportProfileViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
+    serializer_class = ProfileSerializer
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        return GRCReportProfile.objects.filter(
+            pk__in=[
+                p.pk
+                for p in GRCReportProfile.objects.all()
+                if reports.can_report(self.request.user, kind=p.kind, unit_id=p.unit_id)
+            ]
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+    def perform_update(self, serializer):
+        if serializer.instance.owner_id != self.request.user.pk:
+            raise PermissionDenied
+        serializer.save()

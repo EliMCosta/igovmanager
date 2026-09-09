@@ -1,0 +1,60 @@
+{% load l10n %}
+<section class="mb-4" aria-labelledby="planning-overview-title">
+  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">Direção e acompanhamento</span><h2 id="planning-overview-title">Planejamento de TIC e PDCA</h2></div></div>
+  <div class="row g-3 dashboard-metrics">
+    {% for item in planning_overview %}
+      <div class="col-sm-6 col-xl-4">
+        <article class="metric-card compact h-100{% if item.attention %} metric-attention{% endif %}">
+          <span><a href="{{ item.url }}">{{ item.label }}</a></span>
+          <a class="metric-value-link" href="{{ item.url }}" aria-label="{{ item.label }}: {{ item.value }}">{{ item.value }}</a>
+        </article>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <section class="panel dashboard-visual-panel h-100" aria-labelledby="strategy-chart-title">
+      <div class="panel-heading">
+        <div><span class="eyebrow text-primary">Estratégia</span><h2 id="strategy-chart-title">Objetivos e desempenho</h2></div>
+        <a href="{% url 'management:objective-list' %}">Ver objetivos <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
+      </div>
+      <div class="dashboard-strategy-grid">
+        <div>
+          <h3>Situação dos objetivos</h3>
+          {% if charts.objectives.total %}
+            <div class="dashboard-stacked-bar" role="group" aria-label="Distribuição de {{ charts.objectives.total }} objetivos por situação">
+              {% for segment in charts.objectives.segments %}{% if segment.count %}<a class="dashboard-segment dashboard-segment-{{ segment.tone }}" href="{{ segment.url }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}" aria-label="Ver {{ segment.count }} objetivo(s) em {{ segment.label }}"></a>{% endif %}{% endfor %}
+            </div>
+            <ul class="dashboard-legend">
+              {% for segment in charts.objectives.segments %}
+                <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a></li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="dashboard-chart-empty"><a href="{{ charts.objectives.url }}">Nenhum objetivo cadastrado neste escopo.</a></div>
+          {% endif %}
+        </div>
+        <div>
+          <h3>Último resultado dos indicadores</h3>
+          {% if charts.indicators.total %}
+            <div class="dashboard-donut-wrap">
+              <div class="dashboard-donut" style="{{ charts.indicators.style }}" role="group" aria-label="Resultados mais recentes de {{ charts.indicators.total }} indicadores ativos">
+                <span><a href="{{ charts.indicators.measured_url }}"><strong>{{ charts.indicators.measured }}</strong><small>medidos</small></a></span>
+              </div>
+              <ul class="dashboard-legend dashboard-legend-compact">
+                {% for segment in charts.indicators.segments %}
+                  <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a></li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% else %}
+            <div class="dashboard-chart-empty"><a href="{{ charts.indicators.url }}">Nenhum indicador ativo neste escopo.</a></div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  </div>
+
+</div>

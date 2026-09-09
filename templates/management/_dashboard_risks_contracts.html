@@ -1,0 +1,47 @@
+{% load l10n %}
+<div class="row g-4">
+  <div class="col-xl-6">
+    <section class="panel dashboard-visual-panel h-100" aria-labelledby="risk-matrix-title">
+      <div class="panel-heading">
+        <div><span class="eyebrow text-primary">Exposição residual</span><h2 id="risk-matrix-title">Matriz de riscos</h2></div>
+        <a href="{% url 'management:risk-list' %}">Ver riscos <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
+      </div>
+      {% if charts.risk_matrix.total %}
+        <div class="table-responsive dashboard-risk-wrap">
+          <table class="dashboard-risk-matrix">
+            <caption class="visually-hidden">Quantidade de riscos abertos por impacto e probabilidade residual</caption>
+            <thead><tr><th scope="col">Impacto ↓ / Probabilidade →</th>{% for probability in "12345" %}<th scope="col">{{ probability }}</th>{% endfor %}</tr></thead>
+            <tbody>
+              {% for row in charts.risk_matrix.rows %}
+                <tr><th scope="row">{{ row.impact }}</th>{% for cell in row.cells %}<td class="dashboard-risk-{{ cell.tone }}"><a href="{{ cell.url }}" aria-label="Impacto {{ cell.impact }}, probabilidade {{ cell.probability }}: {{ cell.count }} risco(s)">{{ cell.count }}</a></td>{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="dashboard-risk-axis">Baixa probabilidade <span aria-hidden="true">→</span> alta probabilidade · <a href="{{ charts.risk_matrix.url }}">{{ charts.risk_matrix.total }} risco{{ charts.risk_matrix.total|pluralize }} aberto{{ charts.risk_matrix.total|pluralize }}</a></div>
+      {% else %}
+        <div class="dashboard-chart-empty"><a href="{{ charts.risk_matrix.url }}">Nenhum risco aberto neste escopo.</a></div>
+      {% endif %}
+    </section>
+  </div>
+  <div class="col-xl-6">
+    <section class="panel dashboard-visual-panel h-100" aria-labelledby="renewal-chart-title">
+      <div class="panel-heading">
+        <div><span class="eyebrow text-primary">Portfólio contratual</span><h2 id="renewal-chart-title">Situação das renovações</h2></div>
+        <a href="{% url 'management:contract-list' %}">Ver contratos <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
+      </div>
+      {% if charts.renewals.total %}
+        <div class="dashboard-stacked-bar dashboard-renewal-bar" role="group" aria-label="Distribuição de {{ charts.renewals.total }} contratos ativos por situação de renovação">
+          {% for segment in charts.renewals.segments %}{% if segment.count %}<a class="dashboard-segment dashboard-segment-{{ segment.tone }}" href="{{ segment.url }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}" aria-label="Ver {{ segment.count }} contrato(s) em {{ segment.label }}"></a>{% endif %}{% endfor %}
+        </div>
+        <ul class="dashboard-legend dashboard-legend-two-columns">
+          {% for segment in charts.renewals.segments %}
+            <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="dashboard-chart-empty"><a href="{{ charts.renewals.url }}">Nenhum contrato ativo neste escopo.</a></div>
+      {% endif %}
+    </section>
+  </div>
+</div>

@@ -179,10 +179,11 @@ main:focus-visible {
 }
 
 .btn {
-  --bs-btn-padding-x: 1rem;
-  --bs-btn-padding-y: .62rem;
+  --bs-btn-padding-x: .8rem;
+  --bs-btn-padding-y: .42rem;
+  --bs-btn-font-size: .875rem;
   --bs-btn-font-weight: 670;
-  --bs-btn-border-radius: .65rem;
+  --bs-btn-border-radius: .4rem;
   display: inline-flex;
   gap: .45rem;
   align-items: center;
@@ -252,9 +253,10 @@ main:focus-visible {
 }
 
 .btn-sm {
-  --bs-btn-padding-y: .4rem;
-  --bs-btn-padding-x: .72rem;
-  --bs-btn-border-radius: .5rem;
+  --bs-btn-padding-y: .3rem;
+  --bs-btn-padding-x: .6rem;
+  --bs-btn-font-size: .8125rem;
+  --bs-btn-border-radius: .35rem;
 }
 
 /* Portal público */
@@ -583,8 +585,8 @@ main:focus-visible {
 }
 
 .section-space {
-  padding-top: clamp(2.5rem, 5vw, 4.5rem);
-  padding-bottom: clamp(2.5rem, 5vw, 4.5rem);
+  padding-top: clamp(1.5rem, 3vw, 2.5rem);
+  padding-bottom: clamp(1.5rem, 3vw, 2.5rem);
 }
 
 .section-heading,
@@ -599,7 +601,7 @@ main:focus-visible {
 
 .section-heading {
   align-items: end;
-  margin-bottom: 2rem;
+  margin-bottom: 1.25rem;
 }
 
 .section-heading h2,
@@ -610,7 +612,7 @@ main:focus-visible {
 }
 
 .section-heading h2 {
-  font-size: clamp(1.8rem, 3vw, 2.35rem);
+  font-size: clamp(1.5rem, 3vw, 1.85rem);
   letter-spacing: -.04em;
 }
 
@@ -624,27 +626,18 @@ main:focus-visible {
 
 .metric-card {
   position: relative;
-  min-height: 11rem;
+  height: 100%;
+  min-height: 8rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  padding: 1.45rem;
+  gap: .4rem;
+  padding: .85rem 1rem;
   border: 1px solid var(--gov-border);
-  border-radius: var(--gov-radius-lg);
+  border-radius: var(--gov-radius-sm);
   background: #fff;
-  box-shadow: var(--gov-shadow-sm);
-}
-
-.metric-card::after {
-  position: absolute;
-  width: 4.5rem;
-  height: 4.5rem;
-  right: -2.6rem;
-  bottom: -2.6rem;
-  border: .8rem solid var(--gov-primary-soft);
-  border-radius: 50%;
-  content: "";
+  box-shadow: 0 1px 2px rgb(18 47 42 / 4%);
 }
 
 .metric-card-top {
@@ -652,6 +645,13 @@ main:focus-visible {
   gap: .75rem;
   align-items: center;
   justify-content: space-between;
+}
+
+.metric-card-top > a,
+.metric-card-top > span,
+.metric-card > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .metric-card-icon {
@@ -682,7 +682,7 @@ main:focus-visible {
   position: relative;
   z-index: 1;
   color: var(--gov-ink);
-  font-size: 2.45rem;
+  font-size: 2rem;
   font-weight: 735;
   line-height: 1;
   letter-spacing: -.045em;
@@ -716,22 +716,21 @@ main:focus-visible {
 }
 
 .metric-card.compact {
-  min-height: 8.7rem;
-  padding: 1.18rem;
+  min-height: 5.5rem;
+  padding: .75rem 1rem;
 }
 
 .metric-card.compact > strong,
 .metric-card.compact > .metric-value-link {
-  font-size: 1.85rem;
+  font-size: 1.6rem;
 }
 
 .metric-card .metric-currency {
   font-size: 1.35rem !important;
-  white-space: nowrap;
 }
 
 .metric-card .metric-date {
-  font-size: 1.55rem !important;
+  font-size: 1.25rem !important;
 }
 
 .metric-card .metric-state {
@@ -780,13 +779,13 @@ main:focus-visible {
 
 .service-card {
   position: relative;
-  min-height: 18rem;
+  min-height: 14rem;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 1.55rem;
+  padding: 1rem;
   border: 1px solid var(--gov-border);
-  border-radius: var(--gov-radius-lg);
+  border-radius: var(--gov-radius-sm);
   color: inherit;
   background: #fff;
   box-shadow: 0 1px 2px rgb(18 47 42 / 4%);
@@ -819,9 +818,9 @@ main:focus-visible {
 
 .service-card h2,
 .service-card h3 {
-  margin: .65rem 0 .7rem;
+  margin: .5rem 0;
   color: var(--gov-ink);
-  font-size: 1.28rem;
+  font-size: 1.1rem;
   font-weight: 710;
   line-height: 1.3;
 }
@@ -869,7 +868,7 @@ main:focus-visible {
 }
 
 .public-footer {
-  padding: 2.5rem 0;
+  padding: 1.5rem 0;
   color: #c7dcd8;
   background: var(--gov-primary-deep);
   font-size: .88rem;
@@ -907,7 +906,7 @@ main:focus-visible {
 .page-heading {
   position: relative;
   overflow: hidden;
-  padding: 4rem 0;
+  padding: 2rem 0;
   color: #fff;
   background:
     radial-gradient(circle at 85% 10%, rgb(71 151 138 / 35%) 0, transparent 25%),
@@ -927,19 +926,19 @@ main:focus-visible {
 
 .page-heading h1 {
   max-width: 56rem;
-  margin: .65rem 0 .6rem;
+  margin: .4rem 0 .5rem;
   color: #fff;
-  font-size: clamp(2.2rem, 5vw, 3.55rem);
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
   font-weight: 750;
-  line-height: 1.08;
-  letter-spacing: -.045em;
+  line-height: 1.2;
+  letter-spacing: -.025em;
 }
 
 .page-heading p {
   max-width: 48rem;
   margin: 0;
   color: #d6e9e5;
-  font-size: 1.05rem;
+  font-size: .9375rem;
 }
 
 .search-bar {
@@ -958,7 +957,7 @@ main:focus-visible {
   gap: 1rem;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.75rem;
+  margin-bottom: 1rem;
   padding: .75rem;
   border: 1px solid var(--gov-border);
   border-radius: var(--gov-radius);
@@ -991,11 +990,13 @@ main:focus-visible {
 
 .detail-panel,
 .panel {
-  padding: 1.6rem;
+  --panel-padding: 1rem;
+  min-width: 0;
+  padding: var(--panel-padding);
   border: 1px solid var(--gov-border);
-  border-radius: var(--gov-radius-lg);
+  border-radius: var(--gov-radius-sm);
   background: #fff;
-  box-shadow: var(--gov-shadow-sm);
+  box-shadow: 0 1px 2px rgb(18 47 42 / 4%);
 }
 
 .detail-panel > :last-child,
@@ -1004,15 +1005,86 @@ main:focus-visible {
 }
 
 .detail-grid {
+  --detail-column-min: 12rem;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem 2rem;
-  margin: 2rem 0 0;
+  /* Fit the panel's width, with at most three columns and no viewport coupling. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--detail-column-min), (100% - 2rem) / 3)), 1fr));
+  gap: .65rem 1rem;
+  margin: .75rem 0;
+  font-size: .9375rem;
+  line-height: 1.5;
+  container: detail-fields / inline-size;
 }
 
-.detail-grid div {
-  padding-top: 1rem;
+.detail-grid-compact {
+  --detail-column-min: 10rem;
+}
+
+.detail-grid:first-child {
+  margin-top: 0;
+}
+
+.detail-grid > div {
+  min-width: 0;
+}
+
+.detail-grid > div > dt {
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  line-height: 1.5;
+}
+
+.detail-grid > div > dd {
+  min-width: 0;
+  margin: .15rem 0 0;
+  color: var(--gov-ink);
+}
+
+.detail-grid > .detail-field-wide {
+  grid-column: 1 / -1;
+}
+
+.detail-section + .detail-section,
+.detail-grid > .detail-field-wide:not(:first-child) {
+  padding-top: .65rem;
   border-top: 1px solid var(--gov-border);
+}
+
+.detail-section + .detail-section {
+  margin-top: 1rem;
+}
+
+.detail-section > :last-child {
+  margin-bottom: 0;
+}
+
+.detail-prose,
+.detail-field-wide > dd {
+  max-width: 75ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.detail-prose.lead {
+  font-size: .9375rem;
+  font-weight: 400;
+}
+
+/* Align narrative labels when the actual panel has enough reading space. */
+@container detail-fields (min-width: 36rem) {
+  .detail-grid > .detail-field-wide {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: 1rem;
+    align-items: baseline;
+  }
+
+  .detail-grid > .detail-field-wide > dd {
+    margin-top: 0;
+  }
 }
 
 dt {
@@ -1136,9 +1208,10 @@ dd {
 /* Componentes compartilhados */
 .form-control,
 .form-select {
-  min-height: 2.8rem;
+  min-height: 2.35rem;
   border-color: var(--gov-border-strong);
-  border-radius: .62rem;
+  border-radius: .4rem;
+  font-size: .9375rem;
   color: var(--gov-ink);
   background-color: #fff;
   box-shadow: inset 0 1px 2px rgb(18 47 42 / 3%);
@@ -1175,7 +1248,7 @@ textarea.form-control {
 }
 
 .form-label {
-  margin-bottom: .42rem;
+  margin-bottom: .3rem;
   color: var(--gov-ink-soft);
   font-size: .86rem;
   font-weight: 680;
@@ -1214,24 +1287,26 @@ textarea.form-control {
   --bs-table-color: var(--gov-ink-soft);
   --bs-table-hover-bg: #f6faf9;
   margin-bottom: 0;
-  font-size: .91rem;
+  font-size: .875rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
 }
 
 .table > :not(caption) > * > * {
-  padding: .9rem .85rem;
+  padding: .6rem .75rem;
   border-bottom-color: #e5ecea;
   vertical-align: middle;
 }
 
 .table thead th {
-  color: #63736f;
+  color: var(--gov-ink-soft);
   background: #f7f9f8;
   border-bottom-width: 1px;
-  font-size: .68rem;
-  font-weight: 740;
-  letter-spacing: .065em;
+  font-size: .75rem;
+  font-weight: 650;
+  letter-spacing: normal;
   white-space: nowrap;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .table tbody tr {
@@ -1252,16 +1327,16 @@ textarea.form-control {
 }
 
 .panel.table-responsive .table > :not(caption) > * > :first-child {
-  padding-left: 1.35rem;
+  padding-left: var(--panel-padding);
 }
 
 .panel.table-responsive .table > :not(caption) > * > :last-child {
-  padding-right: 1.35rem;
+  padding-right: var(--panel-padding);
 }
 
 .panel .table-responsive {
-  margin-right: -.4rem;
-  margin-left: -.4rem;
+  margin-right: 0;
+  margin-left: 0;
 }
 
 .dashboard-summary-table .table > :not(caption) > * > * {
@@ -1353,6 +1428,8 @@ textarea.form-control {
 /* Área de gestão */
 .management-body {
   background: var(--gov-bg);
+  font-size: .9375rem;
+  line-height: 1.5;
 }
 
 .management-body.sidebar-open {
@@ -1362,7 +1439,7 @@ textarea.form-control {
 .management-shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 17.75rem minmax(0, 1fr);
+  grid-template-columns: 16rem minmax(0, 1fr);
 }
 
 .sidebar {
@@ -1633,11 +1710,11 @@ textarea.form-control {
   position: sticky;
   z-index: 1020;
   top: 0;
-  min-height: 4.75rem;
+  min-height: 4rem;
   display: flex;
   gap: 1rem;
   align-items: center;
-  padding: .7rem 2rem;
+  padding: .5rem 1.25rem;
   border-bottom: 1px solid var(--gov-border);
   background: rgb(255 255 255 / 94%);
   box-shadow: 0 4px 15px rgb(18 47 42 / 3%);
@@ -1829,11 +1906,11 @@ textarea.form-control {
 .management-content {
   max-width: 100rem;
   margin: auto;
-  padding: 2rem;
+  padding: 1.25rem;
 }
 
 .management-breadcrumbs {
-  margin: -.35rem 0 1.35rem;
+  margin: 0 0 .65rem;
   color: var(--gov-muted);
   font-size: .76rem;
 }
@@ -1876,7 +1953,7 @@ textarea.form-control {
 }
 
 .module-navigation {
-  margin: -.55rem 0 1.65rem;
+  margin: 0 0 1rem;
   border-bottom: 1px solid var(--gov-border);
 }
 
@@ -1891,7 +1968,7 @@ textarea.form-control {
 .module-navigation-row a {
   position: relative;
   flex: 0 0 auto;
-  padding: .72rem .82rem;
+  padding: .6rem .75rem;
   border-radius: .55rem .55rem 0 0;
   color: var(--bs-link-color);
   font-size: .82rem;
@@ -1950,11 +2027,11 @@ textarea.form-control {
 
 .management-content > .search-bar {
   flex-wrap: wrap;
-  padding: .75rem;
+  padding: 1rem;
   border: 1px solid var(--gov-border);
   border-radius: var(--gov-radius);
   background: #fff;
-  box-shadow: var(--gov-shadow-sm);
+  box-shadow: none;
 }
 
 .management-content > .search-bar .search-input-wrap {
@@ -1980,25 +2057,27 @@ textarea.form-control {
 
 .content-heading {
   align-items: center;
-  margin-bottom: 1.8rem;
+  gap: .75rem 1rem;
+  margin-bottom: 1rem;
 }
 
 .content-heading h1 {
   color: var(--gov-ink);
-  font-size: clamp(1.8rem, 3vw, 2.35rem);
-  letter-spacing: -.04em;
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
+  letter-spacing: -.025em;
+  line-height: 1.25;
 }
 
 .content-heading p {
-  max-width: 50rem;
-  margin: .45rem 0 0;
+  max-width: 75ch;
+  margin: .35rem 0 0;
   color: var(--gov-muted);
-  font-size: .94rem;
+  font-size: .875rem;
 }
 
 .settings-overview {
   display: grid;
-  gap: 2rem;
+  gap: 1.25rem;
 }
 
 .settings-section-heading {
@@ -2028,7 +2107,7 @@ textarea.form-control {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 1.4rem;
+  padding: 1rem;
   border: 1px solid var(--gov-border);
   border-radius: var(--gov-radius);
   color: var(--gov-ink);
@@ -2050,7 +2129,7 @@ textarea.form-control {
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  margin-bottom: 1.1rem;
+  margin-bottom: .75rem;
   border-radius: var(--gov-radius-sm);
   color: var(--gov-primary);
   background: var(--gov-primary-soft);
@@ -2064,7 +2143,7 @@ textarea.form-control {
 }
 
 .settings-card > p {
-  margin: 0 0 1.4rem;
+  margin: 0 0 .85rem;
   color: var(--gov-muted);
   font-size: .875rem;
   line-height: 1.6;
@@ -2209,14 +2288,14 @@ textarea.form-control {
 
 .panel h2 {
   color: var(--gov-ink-soft);
-  font-size: 1.14rem;
+  font-size: 1rem;
   font-weight: 700;
   letter-spacing: -.02em;
 }
 
 .panel-heading {
   align-items: center;
-  margin-bottom: 1rem;
+  margin-bottom: .75rem;
 }
 
 .panel-heading h2 {
@@ -2635,14 +2714,14 @@ textarea.form-control {
 .dashboard-domain-card {
   display: flex;
   flex-direction: column;
-  padding: 1.25rem;
+  padding: var(--panel-padding);
 }
 
 .dashboard-domain-heading {
   display: flex;
   gap: .75rem;
   align-items: center;
-  margin-bottom: 1rem;
+  margin-bottom: .75rem;
 }
 
 .dashboard-domain-heading h3 {
@@ -2660,7 +2739,7 @@ textarea.form-control {
   gap: 1rem;
   align-items: center;
   justify-content: space-between;
-  padding: .75rem 0;
+  padding: .55rem 0;
   border-top: 1px solid var(--gov-border);
 }
 
@@ -2722,15 +2801,15 @@ textarea.form-control {
 }
 
 .list-filter-panel {
-  padding: 1rem 1.1rem 1.1rem;
+  padding: 1rem;
 }
 
 .list-filter-heading {
   display: flex;
-  gap: .75rem 1.5rem;
+  gap: 1rem 1.5rem;
   align-items: end;
   justify-content: space-between;
-  margin-bottom: 1rem;
+  margin-bottom: .75rem;
 }
 
 .list-filter-heading p {
@@ -2750,7 +2829,7 @@ textarea.form-control {
 .list-filter-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(10rem, 1fr));
-  gap: .9rem;
+  gap: .75rem;
   align-items: end;
 }
 
@@ -2764,7 +2843,7 @@ textarea.form-control {
 
 .list-filter-actions {
   display: flex;
-  gap: .6rem;
+  gap: .5rem;
   align-items: center;
   flex-wrap: wrap;
 }
@@ -2795,7 +2874,7 @@ textarea.form-control {
 }
 
 .dashboard-priority-panel > .table-responsive {
-  margin: 0 -.4rem;
+  margin: 0;
 }
 
 .dashboard-priority-table {
@@ -2887,20 +2966,20 @@ textarea.form-control {
 }
 
 .form-section + .form-section {
-  margin-top: 2rem;
+  margin-top: 1.25rem;
 }
 
 .form-section h2 {
-  margin-bottom: 1.25rem;
-  padding-bottom: .75rem;
+  margin-bottom: .75rem;
+  padding-bottom: .65rem;
   border-bottom: 1px solid var(--gov-border);
-  font-size: 1.15rem;
+  font-size: 1rem;
 }
 
 .form-fields-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.15rem 1.5rem;
+  gap: .85rem 1rem;
   align-items: start;
 }
 
@@ -2969,15 +3048,14 @@ textarea.form-control {
 
 .form-actions-sticky {
   display: flex;
-  gap: .75rem;
+  gap: .5rem;
   align-items: center;
   flex-wrap: wrap;
-  margin: 1.75rem -1.6rem -1.6rem;
-  padding: 1rem 1.6rem;
+  margin: 1.5rem calc(-1 * var(--panel-padding)) calc(-1 * var(--panel-padding));
+  padding: 1rem var(--panel-padding);
   border-top: 1px solid var(--gov-border);
-  border-radius: 0 0 var(--gov-radius-lg) var(--gov-radius-lg);
+  border-radius: 0 0 var(--gov-radius-sm) var(--gov-radius-sm);
   background: rgba(255, 255, 255, .96);
-  box-shadow: 0 -.5rem 1.2rem rgba(12, 48, 45, .06);
 }
 
 .unsaved-indicator {
@@ -3170,14 +3248,14 @@ textarea.form-control {
 
 .public-preview {
   margin-top: 1rem;
-  padding: 1.35rem;
+  padding: 1rem;
   border: 1px solid var(--gov-border);
   border-radius: var(--gov-radius);
   background: var(--gov-bg);
 }
 
 .public-preview .detail-grid {
-  margin-top: 1.25rem;
+  margin-top: 1rem;
 }
 
 .comparison-matrix {
@@ -3291,7 +3369,9 @@ textarea.form-control {
 .version-row {
   display: flex;
   flex-direction: column;
-  padding: .9rem 0;
+  min-width: 0;
+  padding: .65rem 0;
+  overflow-wrap: anywhere;
   border-top: 1px solid var(--gov-border);
 }
 
@@ -3411,8 +3491,8 @@ textarea.form-control {
   max-width: 55rem;
   margin-inline: auto;
   color: var(--gov-ink-soft);
-  font-size: 1.06rem;
-  line-height: 1.8;
+  font-size: 1rem;
+  line-height: 1.65;
 }
 
 .public-prose h2,
@@ -3480,6 +3560,12 @@ a.panel:focus-visible {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
+}
+
+@media (min-width: 1800px) {
+  .dashboard-metrics > div {
+    width: 16.666667%;
+  }
 }
 
 @media (max-width: 1199.98px) {
@@ -3559,6 +3645,30 @@ a.panel:focus-visible {
 }
 
 @media (max-width: 767.98px) {
+  .btn,
+  .form-control,
+  .form-select {
+    min-height: 2.75rem;
+  }
+
+  .form-control,
+  .form-select {
+    font-size: 1rem;
+  }
+
+  .metric-card.compact {
+    min-height: 3.5rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: .35rem .75rem;
+    align-items: center;
+  }
+
+  .metric-card.compact > small,
+  .metric-card.compact > .metric-card-top {
+    flex-basis: 100%;
+  }
+
   .planning-phase-tabs {
     display: none;
   }
@@ -3680,8 +3790,8 @@ a.panel:focus-visible {
   }
 
   .section-space {
-    padding-top: 3.75rem;
-    padding-bottom: 3.75rem;
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
   }
 
   .institutional-callout {
@@ -3751,12 +3861,16 @@ a.panel:focus-visible {
 
   .operational-table tbody tr {
     display: block;
-    margin: .85rem;
-    padding: .55rem .9rem;
+    margin: .65rem 0;
+    padding: .4rem .75rem;
     border: 1px solid var(--gov-border);
     border-radius: .8rem;
     background: #fff;
     box-shadow: var(--gov-shadow-sm);
+  }
+
+  .panel.operational-table tbody tr {
+    margin-inline: .75rem;
   }
 
   .operational-table tbody td {
@@ -3776,12 +3890,25 @@ a.panel:focus-visible {
   }
 
   .operational-table tbody td::before {
+    grid-column: 1;
+    grid-row: 1;
     color: var(--gov-muted);
     content: attr(data-label);
     font-size: .76rem;
-    font-weight: 750;
-    letter-spacing: .02em;
-    text-transform: uppercase;
+    font-weight: 650;
+  }
+
+  .operational-table tbody td > * {
+    min-width: 0;
+    grid-column: 2;
+  }
+
+  .operational-table tbody td[colspan] {
+    display: block;
+  }
+
+  .operational-table tbody td[colspan]::before {
+    display: none;
   }
 }
 
@@ -3869,7 +3996,7 @@ a.panel:focus-visible {
   }
 
   .management-content {
-    padding: 1.5rem .85rem;
+    padding: 1rem .85rem;
   }
 
   .topbar {
@@ -3920,21 +4047,8 @@ a.panel:focus-visible {
     justify-content: center;
   }
 
-  .panel,
-  .detail-panel {
-    padding: 1.2rem;
-    border-radius: .95rem;
-  }
-
   .panel.table-responsive {
     padding: 0;
-  }
-
-  .form-actions-sticky {
-    margin-right: -1.2rem;
-    margin-bottom: -1.2rem;
-    margin-left: -1.2rem;
-    padding: .9rem 1.2rem;
   }
 
   .unsaved-indicator {

@@ -11,15 +11,11 @@
         <div class="hero-content">
           <span class="eyebrow">Transparência e valor público</span>
           <h1>Tecnologia que sustenta os serviços da organização</h1>
-          <p class="lead">{% if institutional %}{{ institutional.payload.summary|default:institutional.payload.body|truncatewords:35 }}{% else %}Consulte processos, serviços, fornecedores, contratos e indicadores de TIC em uma visão clara, rastreável e atualizada.{% endif %}</p>
+          <p class="lead">{% if institutional %}{{ institutional.payload.summary|default:institutional.payload.body|truncatewords:35 }}{% else %}Consulte processos, serviços, fornecedores e contratos de TIC em uma visão clara, rastreável e atualizada.{% endif %}</p>
           <div class="hero-actions">
             <a class="btn btn-light btn-lg" href="{% url 'public:services' %}">
               Explorar serviços
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
-            </a>
-            <a class="hero-secondary-link" href="{% url 'public:indicators' %}">
-              Ver indicadores
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#chart"></use></svg>
             </a>
           </div>
           <span class="hero-trust">
@@ -65,7 +61,6 @@
 <section class="container section-space" aria-labelledby="resumo-title">
   <div class="section-heading">
     <div><span class="eyebrow text-primary">Painel executivo</span><h2 id="resumo-title">Governança em números</h2></div>
-    <a href="{% url 'public:indicators' %}">Ver indicadores completos <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
   </div>
   <div class="row g-4">
     <div class="col-sm-6 col-lg">

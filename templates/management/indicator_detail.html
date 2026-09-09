@@ -25,15 +25,15 @@
 </div>
 
 <section class="panel mb-4">
-  <p class="lead">{{ indicator.description }}</p>
+  <p class="lead detail-prose">{{ indicator.description }}</p>
   <dl class="detail-grid">
     <div><dt>Responsável</dt><dd>{{ indicator.owner.get_full_name|default:indicator.owner.username }}</dd></div>
     <div><dt>Nível de gestão</dt><dd>{{ indicator.get_management_level_display }}</dd></div>
     <div><dt>Natureza</dt><dd>{{ indicator.get_nature_display }}</dd></div>
     <div><dt>Unidade organizacional</dt><dd>{{ indicator.unit|default:"Institucional" }}</dd></div>
     <div><dt>Escopo</dt><dd>{% if indicator.service %}<a href="{% url 'management:service-detail' indicator.service.pk %}">{{ indicator.service.name }}</a>{% elif indicator.process %}<a href="{% url 'management:process-detail' indicator.process.pk %}">{{ indicator.process }}</a>{% elif indicator.contract %}<a href="{% url 'management:contract-detail' indicator.contract.pk %}">{{ indicator.contract.display_number }}</a>{% elif indicator.institutional_objective %}OEI {{ indicator.institutional_objective.code }}{% else %}<a href="{% url 'management:objective-detail' indicator.objective.pk %}">{{ indicator.objective }}</a>{% endif %}</dd></div>
-    <div><dt>Método de cálculo</dt><dd class="preline">{{ indicator.calculation_method }}</dd></div>
-    <div><dt>Regra de glosa</dt><dd class="preline">{{ indicator.deduction_rule|default:"Não aplicável" }}</dd></div>
+    <div class="detail-field-wide"><dt>Método de cálculo</dt><dd class="preline">{{ indicator.calculation_method }}</dd></div>
+    <div class="detail-field-wide"><dt>Regra de glosa</dt><dd class="preline">{{ indicator.deduction_rule|default:"Não aplicável" }}</dd></div>
   </dl>
 </section>
 

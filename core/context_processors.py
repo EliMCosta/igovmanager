@@ -8,7 +8,6 @@ from .unit_scope import available_management_units
 
 
 def navigation_context(request):
-    management_navigation = management_navigation_state(request)
     if not request.user.is_authenticated:
         return {
             "current_roles": [],
@@ -17,7 +16,7 @@ def navigation_context(request):
             "global_capabilities": [],
             "can_administer_access": False,
             "show_settings_navigation": False,
-            "management_navigation": management_navigation,
+            "management_navigation": management_navigation_state(request),
             "show_compliance_navigation": False,
             "unread_notifications": 0,
         }
@@ -44,6 +43,7 @@ def navigation_context(request):
     compliance_access = can_access_compliance(
         request.user, known_roles=current_roles, known_capabilities=capabilities,
     )
+    management_navigation = management_navigation_state(request, compliance_access=compliance_access)
     return {
         "current_roles": current_roles,
         "global_roles": list(global_assigned_roles),

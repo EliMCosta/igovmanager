@@ -4,11 +4,17 @@
 
 <div class="content-heading">
   <div><span class="eyebrow">{{ engagement.program.code }} · auditoria independente</span><h1>{{ engagement.reference }} — {{ engagement.title }}</h1><p>{{ engagement.audit_firm }} · iniciada em {{ engagement.starts_on|date:"d/m/Y" }} · {{ engagement.get_status_display }}</p></div>
-  {% if can_manage %}<div class="d-flex gap-2 flex-wrap">{% if engagement.status != 'CLOSED' %}<a class="btn btn-primary" href="{% url 'compliance:external-audit-diligence-create' engagement.pk %}">Registrar diligência</a><a class="btn btn-outline-primary" href="{% url 'compliance:external-report-create' engagement.pk %}">Registrar relatório</a>{% endif %}{% if engagement.status == 'REPORT_RECEIVED' %}<form method="post" action="{% url 'compliance:external-audit-engagement-close' engagement.pk %}">{% csrf_token %}<button class="btn btn-success">Encerrar auditoria</button></form>{% endif %}</div>{% endif %}
+  {% if can_manage %}<div class="d-flex gap-2 flex-wrap">{% if engagement.status != 'CLOSED' %}<a class="btn btn-primary" href="{% url 'compliance:external-audit-diligence-create' engagement.pk %}">Registrar diligência</a><a class="btn btn-outline-primary" href="{% url 'compliance:external-report-create' engagement.pk %}">Registrar relatório</a>{% endif %}{% if engagement.status == 'REPORT_RECEIVED' %}<form method="post" action="{% url 'compliance:external-audit-engagement-close' engagement.pk %}">{% csrf_token %}<button class="btn btn-success"{% if closure_issues %} disabled aria-describedby="audit-closure-issues"{% endif %}>Encerrar auditoria</button></form>{% endif %}</div>{% endif %}
 </div>
+<section class="panel mb-3"><h2 class="h5">Pendências e responsáveis</h2><p>Abra a pendência para consultar evidências e registrar a próxima decisão.</p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Registro</th><th>Próxima ação</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>
+{% for item in followups %}<tr><td>{{ item.kind }} · {{ item.title }}</td><td><a href="{{ item.url }}">{{ item.action }}</a></td><td>{{ item.responsible|default:"Não atribuído" }}</td><td>{{ item.due_date|date:"d/m/Y"|default:"Não definido" }}</td></tr>{% empty %}<tr><td colspan="4">Nenhuma pendência nos registros acessíveis.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if closure_issues %}<div id="audit-closure-issues" class="alert alert-info"><strong>Para encerrar a auditoria:</strong><ul class="mb-0">{% for issue in closure_issues %}<li>{{ issue }}</li>{% endfor %}</ul></div>{% endif %}
+<p class="small mb-0">O encerramento administrativo registra o atendimento das diligências e o envio das respostas. As providências continuam acompanhadas até a conclusão; a eficácia da correção depende de verificação posterior.</p></section>
 <div class="row g-3 mb-3">
   <div class="col-lg-7"><section class="panel h-100"><h2 class="h5">Escopo</h2><p>{{ engagement.scope|linebreaksbr }}</p></section></div>
-  <div class="col-lg-5"><section class="panel h-100"><dl><dt>Previsão do relatório</dt><dd>{{ engagement.expected_report_on|date:"d/m/Y"|default:"Não informada" }}</dd><dt>Registrada por</dt><dd>{{ engagement.registered_by }}</dd><dt>Observações</dt><dd>{{ engagement.notes|default:"—"|linebreaksbr }}</dd></dl></section></div>
+  <div class="col-lg-5"><section class="panel h-100"><dl class="detail-grid"><div><dt>Previsão do relatório</dt><dd>{{ engagement.expected_report_on|date:"d/m/Y"|default:"Não informada" }}</dd></div><div><dt>Registrada por</dt><dd>{{ engagement.registered_by }}</dd></div><div class="detail-field-wide"><dt>Observações</dt><dd>{{ engagement.notes|default:"—"|linebreaksbr }}</dd></div></dl></section></div>
 </div>
 <section class="panel mb-3">
   <div class="panel-heading"><h2 class="h5">Diligências pré-emissão</h2>{% if can_manage and engagement.status != 'CLOSED' %}<a href="{% url 'compliance:external-audit-diligence-create' engagement.pk %}">Nova diligência</a>{% endif %}</div>

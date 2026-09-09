@@ -32,6 +32,13 @@ def schedule_periodic_jobs() -> int:
     created += int(was_created)
 
     _, was_created = BackgroundJob.enqueue(
+        "risk.schedule_reviews",
+        unique_key=f"risk-reviews:{today}",
+        priority=43,
+    )
+    created += int(was_created)
+
+    _, was_created = BackgroundJob.enqueue(
         "guiding_document.schedule_alerts",
         unique_key=f"guiding-document-alerts:{today}",
         priority=42,
@@ -57,6 +64,9 @@ def schedule_periodic_jobs() -> int:
         unique_key=f"work-deadline-alerts:{today}",
         priority=46,
     )
+    created += int(was_created)
+
+    _, was_created = BackgroundJob.enqueue("grc.report.schedule", unique_key=f"grc-reports:{today}", priority=45)
     created += int(was_created)
 
     from integrations.models import GLPIConnection

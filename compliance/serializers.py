@@ -280,6 +280,7 @@ class ControlTestSerializer(serializers.ModelSerializer):
         model = ControlTest
         fields = [
             "id",
+            "approved_revision",
             "program_control",
             "name",
             "objective",
@@ -289,6 +290,8 @@ class ControlTestSerializer(serializers.ModelSerializer):
             "active",
             "sort_order",
         ]
+
+        read_only_fields = ["approved_revision"]
 
 
 class CampaignSerializer(serializers.ModelSerializer):
@@ -348,6 +351,10 @@ class CampaignSerializer(serializers.ModelSerializer):
         ]
 
 
+class AssessmentTestSerializer(serializers.Serializer):
+    test = serializers.UUIDField()
+
+
 class TestExecutionSerializer(serializers.ModelSerializer):
     class Meta:
         model = TestExecution
@@ -357,6 +364,18 @@ class TestExecutionSerializer(serializers.ModelSerializer):
 
 class AssessmentSerializer(serializers.ModelSerializer):
     tests = TestExecutionSerializer(source="test_runs", many=True, read_only=True)
+
+    def validate_risks(self, risks):
+        from core.permissions import scope_queryset
+        from governance.models import GovernanceRisk
+
+        visible = scope_queryset(GovernanceRisk.objects.all(), self.context["request"].user)
+        from governance.services.institutional_risks import central_manager
+        if self.instance.campaign.program.unit_id and not central_manager(self.context["request"].user):
+            visible = visible.filter(unit_id=self.instance.campaign.program.unit_id)
+        if len(risks) != visible.filter(pk__in=[risk.pk for risk in risks]).count():
+            raise serializers.ValidationError("Os riscos devem estar acessíveis e pertencer ao escopo do programa.")
+        return risks
 
     class Meta:
         model = ControlAssessment
@@ -378,6 +397,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
             "approved_at",
             "review_notes",
             "tests",
+            "risks",
             "created_at",
             "updated_at",
         ]
@@ -433,6 +453,22 @@ class EvidenceSerializer(serializers.ModelSerializer):
 
 
 class FindingSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        removed_fields = {
+            "status",
+            "remediation_summary",
+            "completion_notes",
+            "completed_by",
+            "completed_at",
+            "external_closure_notes",
+            "externally_closed_by",
+            "externally_closed_at",
+            "legacy_workflow",
+        }
+        if removed_fields.intersection(self.initial_data):
+            raise serializers.ValidationError("Achados não possuem ciclo de conclusão ou encerramento.")
+        return attrs
+
     class Meta:
         model = ComplianceFinding
         fields = [
@@ -448,14 +484,6 @@ class FindingSerializer(serializers.ModelSerializer):
             "owner",
             "response_due_date",
             "remediation_due_date",
-            "status",
-            "remediation_summary",
-            "completion_notes",
-            "completed_by",
-            "completed_at",
-            "external_closure_notes",
-            "externally_closed_by",
-            "externally_closed_at",
             "risk_disposition",
             "risk_justification",
             "risks",
@@ -470,14 +498,6 @@ class FindingSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "recommendation",
-            "status",
-            "remediation_summary",
-            "completion_notes",
-            "completed_by",
-            "completed_at",
-            "external_closure_notes",
-            "externally_closed_by",
-            "externally_closed_at",
         ]
 
 
@@ -815,10 +835,6 @@ class CatalogUploadSerializer(serializers.Serializer):
 
 
 class ReviewSerializer(serializers.Serializer):
-    notes = serializers.CharField(required=False, allow_blank=True)
-
-
-class FindingTransitionSerializer(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True)
 
 

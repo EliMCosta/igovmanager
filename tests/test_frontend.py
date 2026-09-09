@@ -144,7 +144,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             ]
         ],
         "planning_overview": [
-            {"label": label, "value": value, "url": "#scope-priorities-title", "attention": value > 0 and label not in {"Ciclos acessíveis", "Planos aprovados"}}
+            {"label": label, "value": value, "url": "/dashboard.html#scope-priorities-title", "attention": value > 0 and label not in {"Ciclos acessíveis", "Planos aprovados"}}
             for label, value in [
                 ("Ciclos acessíveis", 3), ("Planos aprovados", 2), ("Ciclos em atenção", 1),
                 ("Autorizações pendentes", 5), ("Regularizações vencidas", 2), ("Melhorias abertas", 8),
@@ -226,7 +226,8 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                  "request_url": "https://example.org/" + "atendimento" * 15},
     )
     for filename, template, route, extra in [
-        ("dashboard", "management/dashboard.html", "/gestao/", {}),
+        ("dashboard", "management/dashboard.html", "/gestao/", {"tab": "summary"}),
+        ("dashboard-planning", "management/dashboard.html", "/gestao/", {"tab": "planning"}),
         ("help", "management/help.html", "/gestao/ajuda/", {}),
         ("settings", "management/settings_overview.html", "/gestao/configuracoes/",
          {"user_count": 12, "role_count": 5, "unit_count": 3, "integration_count": 1,

@@ -1,11 +1,13 @@
 from django.urls import path
 
-from compliance import views
+from compliance import review_views, views
 
 app_name = "compliance"
 
 urlpatterns = [
-    path("", views.dashboard, name="compliance-dashboard"),
+    path("testes/<uuid:pk>/revisoes/", review_views.test_revisions, name="test-revisions"),
+    path("achados/<uuid:pk>/destinacao/", review_views.finding_disposition, name="finding-disposition"),
+    path("avaliacoes/<uuid:pk>/rta/", review_views.request_rta, name="assessment-rta"),
     path("controles-efetivos/", views.effective_control_list, name="effective-control-list"),
     path("acompanhamento/", views.tracking_list, name="tracking-list"),
     path("catalogo/", views.catalog_list, name="catalog-list"),
@@ -62,6 +64,7 @@ urlpatterns = [
     path("avaliacoes/", views.assessment_list, name="assessment-list"),
     path("evidencias/", views.evidence_list, name="evidence-list"),
     path("avaliacoes/<uuid:pk>/", views.assessment_detail, name="assessment-detail"),
+    path("avaliacoes/<uuid:pk>/adicionar-teste/", views.assessment_add_test, name="assessment-add-test"),
     path("avaliacoes/<uuid:pk>/executar/", views.assessment_execute, name="assessment-execute"),
     path("avaliacoes/<uuid:pk>/submeter/", views.assessment_submit, name="assessment-submit"),
     path("avaliacoes/<uuid:pk>/evidencias/", views.evidence_upload, name="evidence-upload"),
@@ -162,7 +165,7 @@ urlpatterns = [
     path("achados/", views.finding_list, name="finding-list"),
     path("achados/<uuid:pk>/", views.finding_detail, name="finding-detail"),
     path("achados/<uuid:pk>/editar/", views.finding_edit, name="finding-edit"),
-    path("achados/<uuid:pk>/mover/<str:target>/", views.finding_move, name="finding-move"),
+    path("achados/<uuid:pk>/reavaliar/", views.finding_reassess, name="finding-reassess"),
     path("achados/<uuid:pk>/riscos/", views.finding_link_risks, name="finding-link-risks"),
     path(
         "achados/<uuid:finding_pk>/providencias/nova/",

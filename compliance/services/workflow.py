@@ -20,6 +20,7 @@ from compliance.models import (
     ControlAssessment,
     ControlCadence,
     ControlException,
+    ControlTest,
     ExceptionStatus,
     ExecutionMode,
     ExternalAuditDiligence,
@@ -27,12 +28,15 @@ from compliance.models import (
     FindingAction,
     FindingActionStatus,
     FindingResponseStatus,
-    FindingStatus,
     ProgramControl,
     ProgramStatus,
+    RequirementClass,
+    RiskDisposition,
     TestExecution,
+    TestResult,
 )
 from compliance.permissions import can_manage_program, can_review_program
+from compliance.services.procedures import test_snapshot
 from core.models import (
     AuditEvent,
     BackgroundJob,
@@ -93,6 +97,7 @@ def _without_effective_exceptions(queryset, on_date: date):
         program_control_id=OuterRef("pk"),
         status=ExceptionStatus.APPROVED,
         valid_until__gte=on_date,
+        program_control__classification=RequirementClass.DSR,
     )
     return queryset.annotate(has_effective_exception=Exists(effective_exception)).filter(
         has_effective_exception=False
@@ -175,6 +180,9 @@ def start_campaign(
     items = list(queryset)
     if not items:
         raise ValidationError("Nenhum controle local foi selecionado para a campanha.")
+    for item in items:
+        if not item.tests.filter(active=True, approved_revision__state="APPROVED").exists():
+            raise ValidationError(f"O controle {item.control.code} exige pelo menos um procedimento de teste aprovado.")
     if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
         raise ValidationError("O revisor deve possuir papel de Gestor de conformidade no escopo do programa.")
     if reviewer and any(item.owner_id == reviewer.pk for item in items):
@@ -203,17 +211,12 @@ def start_campaign(
                 due_date=due_date,
             ),
         )
-        for test in item.tests.filter(active=True):
+        for test in item.tests.filter(active=True, approved_revision__state="APPROVED"):
             TestExecution.objects.create(
                 assessment=assessment,
                 test=test,
-                test_snapshot={
-                    "name": test.name,
-                    "objective": test.objective,
-                    "procedure": test.procedure,
-                    "expected_result": test.expected_result,
-                    "default_executor": str(test.default_executor_id or ""),
-                },
+                revision=test.approved_revision,
+                    test_snapshot=test_snapshot(test),
             )
         _notify(
             item.owner,
@@ -268,6 +271,76 @@ def cancel_campaign(
 
 
 @transaction.atomic
+def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestExecution:
+    assessment = (
+        ControlAssessment.objects.select_for_update(of=("self", "campaign"))
+        .select_related("campaign__program")
+        .get(pk=assessment.pk)
+    )
+    if assessment.executor_id != actor.pk and not can_manage_program(actor, assessment.campaign.program):
+        raise ValidationError("Somente o executor ou gestor do programa pode adicionar testes.")
+    if assessment.campaign.status != CampaignStatus.ACTIVE or assessment.state not in {
+        AssessmentState.DRAFT,
+        AssessmentState.IN_PROGRESS,
+        AssessmentState.RETURNED,
+    }:
+        raise ValidationError("A avaliação não está disponível para adicionar testes.")
+    test = ControlTest.objects.filter(
+        pk=test_id,
+        program_control_id=assessment.program_control_id,
+        active=True,
+    ).first()
+    if test is None:
+        raise ValidationError("Selecione um teste ativo do controle desta avaliação.")
+    if assessment.test_runs.filter(test=test).exists():
+        raise ValidationError("Este teste já foi adicionado à avaliação.")
+    return TestExecution.objects.create(
+        assessment=assessment,
+        test=test,
+        revision=test.approved_revision,
+                    test_snapshot=test_snapshot(test),
+    )
+
+
+def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
+    issues = []
+    if not assessment.test_runs.exists():
+        issues.append("Adicione pelo menos um teste e registre seu resultado antes de submeter a avaliação.")
+    if assessment.result not in ConformityResult.values or assessment.actual_maturity is None:
+        issues.append("Informe o resultado geral e a maturidade atual.")
+    if (
+        assessment.result in {ConformityResult.CONFORMS, ConformityResult.PARTIAL}
+        and not assessment.evidence.exists()
+    ):
+        issues.append("Resultado conforme ou parcial exige ao menos uma evidência.")
+    if assessment.result == ConformityResult.NOT_APPLICABLE and not assessment.justification.strip():
+        issues.append("Resultado não aplicável exige justificativa.")
+    if assessment.test_runs.filter(Q(result="") | Q(result__isnull=True)).exists():
+        issues.append("Registre o resultado de todos os testes antes de submeter.")
+    if (
+        assessment.result == ConformityResult.CONFORMS
+        and assessment.test_runs.exclude(result=TestResult.PASS).exists()
+    ):
+        issues.append("Resultado conforme exige que todos os testes tenham passado.")
+
+    if (
+        assessment.test_runs.exclude(result__in=TestResult.values)
+        .exclude(Q(result="") | Q(result__isnull=True))
+        .exists()
+    ):
+        issues.append("Selecione Passar ou Falhar para todos os testes antes de submeter.")
+    if assessment.test_runs.filter(result=TestResult.FAIL).exists() and not assessment.risks.exists():
+        issues.append("Há teste com falha. Vincule um ou mais riscos existentes ou novos antes de submeter.")
+    return issues
+
+
+def validate_assessment_result(assessment: ControlAssessment) -> None:
+    issues = assessment_submission_issues(assessment)
+    if issues:
+        raise ValidationError(issues)
+
+
+@transaction.atomic
 def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment:
     assessment = (
         ControlAssessment.objects.select_for_update(of=("self", "campaign"))
@@ -280,17 +353,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
         raise ValidationError("Somente o executor designado pode submeter a avaliação.")
     if assessment.state not in {AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED}:
         raise ValidationError("A avaliação não está disponível para submissão.")
-    if not assessment.result or assessment.actual_maturity is None:
-        raise ValidationError("Informe o resultado geral e a maturidade atual.")
-    if (
-        assessment.result in {ConformityResult.CONFORMS, ConformityResult.PARTIAL}
-        and not assessment.evidence.exists()
-    ):
-        raise ValidationError("Resultado conforme ou parcial exige ao menos uma evidência.")
-    if assessment.result == ConformityResult.NOT_APPLICABLE and not assessment.justification.strip():
-        raise ValidationError("Resultado não aplicável exige justificativa.")
-    if assessment.test_runs.filter(Q(result="") | Q(result__isnull=True)).exists():
-        raise ValidationError("Registre o resultado de todos os testes antes de submeter.")
+    validate_assessment_result(assessment)
     assessment.state = AssessmentState.SUBMITTED
     assessment.submitted_by = actor
     assessment.submitted_at = timezone.now()
@@ -344,7 +407,17 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
 
 
 @transaction.atomic
-def approve_assessment(assessment: ControlAssessment, actor, notes: str = "") -> ControlAssessment:
+def approve_assessment(
+    assessment: ControlAssessment,
+    actor,
+    notes: str = "",
+    *,
+    finding_details=None,
+    action_details=None,
+) -> ControlAssessment:
+    from compliance.permissions import can_coordinate_findings
+    from compliance.services.findings import create_finding_action
+
     assessment = (
         ControlAssessment.objects.select_for_update(of=("self", "campaign"))
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
@@ -360,21 +433,59 @@ def approve_assessment(assessment: ControlAssessment, actor, notes: str = "") ->
         raise ValidationError("O usuário não pode revisar avaliações neste escopo.")
     if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
         raise ValidationError("A avaliação está atribuída a outro revisor.")
+    has_finding = (
+        assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
+        or assessment.test_runs.filter(result=TestResult.FAIL).exists()
+    )
+    if finding_details or action_details:
+        if not has_finding or not can_coordinate_findings(actor, assessment.campaign.program):
+            raise ValidationError(
+                "O encaminhamento exige permissão para coordenar achados e uma avaliação com deficiência."
+            )
+        if finding_details and set(finding_details) - {"severity", "remediation_due_date"}:
+            raise ValidationError("Campos inválidos para encaminhar o achado.")
     now = timezone.now()
+    validate_assessment_result(assessment)
     assessment.state = AssessmentState.APPROVED
     assessment.approved_by = actor
     assessment.approved_at = now
     assessment.review_notes = notes
     assessment.save(update_fields=["state", "approved_by", "approved_at", "review_notes", "updated_at"])
-    if assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}:
-        ComplianceFinding.objects.get_or_create(
+    if has_finding:
+        finding, created = ComplianceFinding.objects.get_or_create(
             assessment=assessment,
             defaults={
                 "program": assessment.campaign.program,
                 "title": f"{assessment.program_control.control.code} — {assessment.get_result_display()}",
                 "description": assessment.justification or assessment.program_control.control.title,
+                "owner": assessment.program_control.owner,
             },
         )
+        from compliance.services.dispositions import create_pending
+        create_pending(finding, actor)
+        finding.risks.set(assessment.risks.all())
+        from governance.services.institutional_risks import institutionalize
+        for linked_risk in assessment.risks.all():
+            institutionalize(linked_risk, actor, finding=finding)
+        if finding.risks.exists():
+            finding.risk_disposition = RiskDisposition.LINKED
+            finding.save(update_fields=["risk_disposition", "updated_at"])
+        if finding_details:
+            for field, value in finding_details.items():
+                setattr(finding, field, value)
+            finding.full_clean()
+            finding.save()
+        if action_details:
+            create_finding_action(finding=finding, actor=actor, **action_details)
+        if created:
+            _notify(
+                finding.owner,
+                key=f"compliance-finding-assigned:{finding.pk}:{finding.owner_id}",
+                title=f"Achado do controle {assessment.program_control.control.code}",
+                message="Como Dono do controle, tome ciência do achado e providencie sua solução.",
+                link=f"/gestao/conformidade/achados/{finding.pk}/",
+                severity=NotificationSeverity.WARNING,
+            )
     item = assessment.program_control
     item.next_due = next_due_date(item.cadence, assessment.approved_at.date())
     item.save(update_fields=["next_due", "updated_at"])
@@ -442,6 +553,8 @@ def decide_exception(
         raise ValidationError("A exceção já foi decidida.")
     if actor.pk == exception.requested_by_id:
         raise ValidationError("O solicitante não pode decidir a própria exceção.")
+    if approve and exception.program_control.classification == RequirementClass.MCR:
+        raise ValidationError("Uma exceção não pode suspender a avaliação de MCR.")
     if approve and exception.valid_until < timezone.localdate():
         raise ValidationError("A validade da exceção já terminou; registre uma nova solicitação.")
     exception.status = ExceptionStatus.APPROVED if approve else ExceptionStatus.REJECTED
@@ -519,26 +632,6 @@ def schedule_compliance_work() -> dict:
                     link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
                     severity=NotificationSeverity.CRITICAL,
                 )
-    active_finding_statuses = {
-        FindingStatus.OPEN,
-        FindingStatus.REMEDIATING,
-        FindingStatus.VERIFYING,
-    }
-    for finding in ComplianceFinding.objects.select_related(
-        "owner", "assessment__program_control__control", "external_report"
-    ).filter(
-        remediation_due_date__lt=today,
-        owner__isnull=False,
-        status__in=active_finding_statuses,
-    ):
-        _notify(
-            finding.owner,
-            key=f"compliance-finding-overdue:{finding.pk}:{today.isoformat()}",
-            title=f"Providências atrasadas: {finding.source_label}",
-            message=f"O prazo das providências venceu em {finding.remediation_due_date:%d/%m/%Y}.",
-            link=f"/gestao/conformidade/achados/{finding.pk}/",
-            severity=NotificationSeverity.CRITICAL,
-        )
     response_findings = (
         ComplianceFinding.objects.select_related("owner", "external_report")
         .filter(
@@ -638,6 +731,7 @@ def schedule_compliance_work() -> dict:
                 )
             continue
         from governance.services.pdca import require_baseline
+
         if item.baseline_id not in planning_coverage:
             try:
                 require_baseline(item.baseline, on_date=today)
@@ -645,7 +739,17 @@ def schedule_compliance_work() -> dict:
             except ValidationError as exc:
                 planning_coverage[item.baseline_id] = " ".join(exc.messages)
         if planning_coverage[item.baseline_id]:
-            _notify(item.owner, key=f"compliance-planning-required:{item.baseline_id}:{today}:{item.owner_id}", title="Avaliação interna depende de planejamento", message=planning_coverage[item.baseline_id], link="/gestao/governanca/planejamento/", severity=NotificationSeverity.WARNING)
+            _notify(
+                item.owner,
+                key=f"compliance-planning-required:{item.baseline_id}:{today}:{item.owner_id}",
+                title="Avaliação interna depende de planejamento",
+                message=planning_coverage[item.baseline_id],
+                link="/gestao/governanca/planejamento/",
+                severity=NotificationSeverity.WARNING,
+            )
+            continue
+        if not item.tests.filter(active=True, approved_revision__state="APPROVED").exists():
+            _notify(item.owner, key=f"procedure-required:{item.pk}:{today}", title="Preparar procedimento de teste", message="A recorrência exige pelo menos um procedimento aprovado.", link=f"/gestao/conformidade/baselines/{item.baseline_id}/")
             continue
         campaign, _ = AssessmentCampaign.objects.get_or_create(
             program=item.baseline.program,
@@ -671,17 +775,12 @@ def schedule_compliance_work() -> dict:
             },
         )
         if was_created:
-            for test in item.tests.filter(active=True):
+            for test in item.tests.filter(active=True, approved_revision__state="APPROVED"):
                 TestExecution.objects.create(
                     assessment=assessment,
                     test=test,
-                    test_snapshot={
-                        "name": test.name,
-                        "objective": test.objective,
-                        "procedure": test.procedure,
-                        "expected_result": test.expected_result,
-                        "default_executor": str(test.default_executor_id or ""),
-                    },
+                    revision=test.approved_revision,
+                    test_snapshot=test_snapshot(test),
                 )
             _notify(
                 item.owner,

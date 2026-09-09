@@ -26,14 +26,13 @@ test("conformidade conecta todas as listas do trabalho de primeira e segunda lin
 }) => {
   await login(page, "carla.conformidade");
   const destinations = [
-    ["/gestao/conformidade/", "Conformidade"],
     [
       "/gestao/conformidade/controles-efetivos/",
       "Controles efetivos",
     ],
     [
       "/gestao/conformidade/acompanhamento/",
-      "Achados e diligências em aberto",
+      "Pendências de conformidade",
     ],
     ["/gestao/conformidade/programas/", "Programas de conformidade"],
     ["/gestao/conformidade/campanhas/", "Campanhas"],
@@ -45,7 +44,6 @@ test("conformidade conecta todas as listas do trabalho de primeira e segunda lin
       "Relatórios de auditoria independente",
     ],
     ["/gestao/conformidade/achados/", "Achados, respostas e providências"],
-    ["/gestao/conformidade/relatorios/", "Exportações de conformidade"],
   ];
 
   for (const [url, heading] of destinations) {
@@ -57,7 +55,6 @@ test("conformidade conecta todas as listas do trabalho de primeira e segunda lin
 
   const localNavigation = page.locator(".module-navigation-desktop");
   for (const label of [
-    "Visão geral",
     "Programas",
     "Avaliação de controles",
     "Auditoria",
@@ -69,6 +66,7 @@ test("conformidade conecta todas as listas do trabalho de primeira e segunda lin
     page,
     ".module-navigation-desktop nav:visible",
   );
+  await expect(localNavigation.getByRole("link", { name: "Exportações", exact: true })).toHaveCount(0);
 
   await page.goto("/gestao/conformidade/achados/");
   const internalFindings = page.getByRole("region", { name: /Achados internos/ });
@@ -84,6 +82,46 @@ test("conformidade conecta todas as listas do trabalho de primeira e segunda lin
     externalFindings.getByText("Registrar achado externo", { exact: true }),
   ).toBeVisible();
 });
+
+for (const width of [1440, 390]) {
+  test(`exportações e relatórios reúne contratos e conformidade em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await login(page, "carla.conformidade");
+    await page.goto("/gestao/exportacoes/");
+    const sidebar = page.locator(".sidebar");
+    await expect(sidebar.locator("details[open] > summary")).toHaveText("Operação");
+    await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exportações e relatórios");
+
+    const navigation = page.locator(
+      width < 768 ? ".module-navigation-mobile" : ".module-navigation-desktop",
+    );
+    if (width < 768) await navigation.locator("summary").click();
+    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Contratos");
+    await navigation.getByRole("link", { name: "Conformidade", exact: true }).click();
+    await expect(page).toHaveURL(/\/gestao\/conformidade\/relatorios\/$/);
+    await expect(page.getByRole("heading", { name: "Exportações e relatórios", exact: true })).toBeVisible();
+    await expect(page.locator(".management-breadcrumbs")).toContainText("Operação");
+    await expect(page.locator(".management-breadcrumbs")).not.toContainText("Resultados");
+    await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exportações e relatórios");
+    await expectNoDocumentOverflow(page);
+
+    if (width < 768) await navigation.locator("summary").click();
+    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Conformidade");
+    const creationMenu = page.locator(".creation-menu");
+    if (await creationMenu.count()) await creationMenu.locator("summary").click();
+    await page.locator('#conteudo a[href*="/relatorios/novo/"]').first().click();
+    await expect(page.getByRole("heading", { name: "Exportar resultados de conformidade" })).toBeVisible();
+    if (width < 768) await navigation.locator("summary").click();
+    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Conformidade");
+    await page.getByRole("link", { name: "Cancelar", exact: true }).click();
+    await expect(page).toHaveURL(/\/gestao\/conformidade\/relatorios\/$/);
+    if (width < 768) await navigation.locator("summary").click();
+    await navigation.getByRole("link", { name: "Contratos", exact: true }).click();
+    await expect(page).toHaveURL(/\/gestao\/exportacoes\/$/);
+    await expect(page.getByRole("heading", { name: "Exportações e relatórios", exact: true })).toBeVisible();
+    await expectNoDocumentOverflow(page);
+  });
+}
 
 test("planejamento oferece entrada local e seis áreas do planejamento", async ({
   page,
@@ -154,7 +192,7 @@ test("auditor independente consulta rastreabilidade e conformidade sem ações o
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   }
 
-  const assurance = await page.goto("/gestao/conformidade/");
+  const assurance = await page.goto("/gestao/?tab=compliance");
   expect(assurance.status()).toBe(200);
   await expect(page.getByRole("link", { name: "Novo programa", exact: true })).toHaveCount(0);
 });
@@ -209,13 +247,19 @@ test("navegação local e fases permanecem acessíveis em 390, 768 e 1440 px", a
 
     await page.goto("/gestao/conformidade/achados/");
     await expectNoDocumentOverflow(page);
+    await expect(page.locator(".module-navigation-secondary")).toHaveCount(0);
+    await expect(
+      page.locator(".module-navigation").getByRole("link", { name: "Achados", exact: true }),
+    ).toHaveCount(0);
     if (width === 390) {
-      await expect(page.locator(".module-navigation-mobile summary")).toContainText("Achados");
+      await expect(page.locator(".module-navigation-mobile summary")).toHaveText("Conformidade: Resultados");
+      await page.locator(".module-navigation-mobile summary").click();
+      await expect(page.locator('.module-navigation-mobile [aria-current="page"]')).toHaveText("Resultados");
     } else {
       const complianceNavigation = page.locator(".module-navigation-desktop");
       await expect(complianceNavigation).toBeVisible();
       await expect(
-        complianceNavigation.getByRole("link", { name: "Achados", exact: true }),
+        complianceNavigation.getByRole("link", { name: "Resultados", exact: true }),
       ).toHaveAttribute("aria-current", "page");
     }
 
@@ -238,10 +282,10 @@ test("drill-downs dos painéis são focáveis e responsivos", async ({ page }) =
 
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/gestao/conformidade/");
+    await page.goto("/gestao/?tab=compliance");
     await expectNoDocumentOverflow(page);
     await expect(
-      page.getByRole("heading", { name: "Conformidade", exact: true }),
+      page.getByRole("heading", { name: "Visão geral", exact: true }),
     ).toBeVisible();
     const metricLinks = page.locator(".metric-card a");
     expect(await metricLinks.count()).toBeGreaterThan(8);
@@ -251,7 +295,7 @@ test("drill-downs dos painéis são focáveis e responsivos", async ({ page }) =
     await expect(metricValue).toHaveCSS("text-decoration-line", "none");
     await expect(metricDetail).toHaveCSS("text-decoration-line", "none");
     await metricValue.hover();
-    await expect(metricValue).toHaveCSS("text-decoration-line", "underline");
+    await expect(metricValue).toHaveCSS("text-decoration-line", "none");
     await metricLinks.first().focus();
     await expect(metricLinks.first()).toBeFocused();
 
@@ -282,4 +326,52 @@ test("drill-downs dos painéis são focáveis e responsivos", async ({ page }) =
     page.getByRole("heading", { name: "Inventário de topologia", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Tipo")).toHaveValue("relations");
+});
+
+test("visão geral organiza assuntos em abas e preserva a unidade", async ({ page }) => {
+  await login(page, "carla.conformidade");
+  const tabs = [
+    ["summary", "Resumo executivo", "Prioridades do escopo"],
+    ["planning", "Planejamento", "Planejamento de TIC e PDCA"],
+    ["risks-contracts", "Riscos e contratos", "Matriz de riscos"],
+    ["compliance", "Conformidade", "Resultados por MCR/DSR"],
+  ];
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/gestao/");
+    for (const [key, label, heading] of tabs) {
+      const navigation = page.getByRole("navigation", { name: "Abas da Visão geral" });
+      const link = navigation.getByRole("link", { name: label, exact: true });
+      await link.focus();
+      await expect(link).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`\\?tab=${key}$`));
+      await expect(navigation.locator('[aria-current="page"]')).toHaveText(label);
+      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Visão geral", exact: true })).toBeVisible();
+      await expectNoDocumentOverflow(page);
+    }
+    const scope = page.getByLabel("Unidade analisada", { exact: true });
+    const selectedUnit = await scope.locator("option").nth(1).getAttribute("value");
+    await scope.selectOption(selectedUnit);
+    await expect(page).toHaveURL(/\?tab=compliance$/);
+    await page.reload();
+    await expect(scope).toHaveValue(selectedUnit);
+    await page.getByRole("navigation", { name: "Abas da Visão geral" })
+      .getByRole("link", { name: "Planejamento", exact: true }).click();
+    await expect(scope).toHaveValue(selectedUnit);
+    await page.goBack();
+    await expect(page).toHaveURL(/\?tab=compliance$/);
+    await expect(scope).toHaveValue(selectedUnit);
+    await scope.selectOption("");
+  }
+  const sidebar = page.locator("#managementSidebar");
+  await sidebar.locator("summary").filter({ hasText: /^Gestão$/ }).click();
+  const complianceEntry = sidebar.getByRole("link", { name: "Conformidade", exact: true });
+  await expect(complianceEntry).toHaveAttribute("href", "/gestao/conformidade/programas/");
+  await complianceEntry.click();
+  await expect(page).toHaveURL(/\/gestao\/conformidade\/programas\/$/);
+  await expect(page.locator(".module-navigation").getByRole("link", { name: "Visão geral", exact: true })).toHaveCount(0);
+  const removed = await page.goto("/gestao/conformidade/");
+  expect(removed.status()).toBe(404);
 });

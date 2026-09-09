@@ -15,7 +15,6 @@ test("portal público apresenta os snapshots conectados", async ({ page }) => {
     ["/contratos/", "ACE-001"],
     ["/documentos-direcionadores/", "Política de Segurança e Resiliência Digital"],
     ["/documentos-direcionadores/", "Plano Estratégico Institucional 2026–2029"],
-    ["/indicadores/", "Disponibilidade mensal do contrato de nuvem"],
   ];
   for (const [url, content] of pages) {
     const response = await page.goto(url);
@@ -50,4 +49,12 @@ test("Nginx armazena respostas públicas e ignora cache autenticado", async ({
   const authenticated = await page.goto(url);
   expect(authenticated.status()).toBe(200);
   expect(authenticated.headers()["x-cache-status"]).toBe("BYPASS");
+});
+
+test("indicadores não são acessíveis no portal público", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.locator('a[href^="/indicadores/"]')).toHaveCount(0);
+  for (const url of ["/indicadores/", "/indicadores/indicador-publicado/"]) {
+    expect((await request.get(url)).status()).toBe(404);
+  }
 });

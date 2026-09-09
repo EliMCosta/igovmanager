@@ -1100,6 +1100,7 @@ class PlanningTeamRole(models.TextChoices):
 
 
 class PlanningCycle(TimeStampedUUIDModel):
+    external_decisions = models.BooleanField("Deliberações externas documentadas pela TI", default=False)
     code = models.CharField(max_length=40, unique=True)
     title = models.CharField(max_length=220)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
@@ -3003,6 +3004,9 @@ class PlanningRiskResponse(models.TextChoices):
 
 
 class PlanningRisk(ICTPlanRevisionContent):
+    risk_register_justification = models.TextField(
+        "Justificativa de não vinculação ao registro central", blank=True
+    )
     action = models.ForeignKey(
         PlanningAction,
         on_delete=models.PROTECT,
@@ -3048,6 +3052,27 @@ class PlanningRisk(ICTPlanRevisionContent):
     def clean(self) -> None:
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
             raise ValidationError({"action": "A ação deve pertencer à mesma revisão."})
+        if self.linked_risk_id and self.plan_revision_id:
+            cycle = self.plan_revision.plan.cycle
+            if (
+                cycle.scope != PlanningScope.INSTITUTIONAL
+                and not cycle.covered_units.filter(pk=self.linked_risk.unit_id).exists()
+            ):
+                raise ValidationError({"linked_risk": "O risco deve pertencer à abrangência do ciclo."})
+
+    def validate_risk_register(self) -> None:
+        self.clean()
+        if self.linked_risk_id:
+            return
+        policy = RiskPolicy.current()
+        if policy is None:
+            raise ValidationError("A triagem exige política de risco vigente.")
+        if self.score >= policy.escalation_threshold or self.score > policy.tolerance_limit:
+            raise ValidationError(f"O risco material {self.code} exige vínculo com o registro central.")
+        if not self.risk_register_justification.strip():
+            raise ValidationError(
+                f"Vincule o risco {self.code} ao registro central ou justifique a não vinculação."
+            )
 
     @property
     def score(self) -> int:
@@ -3101,6 +3126,7 @@ def planning_decision_upload_path(instance: PlanningDecision, filename: str) -> 
 
 
 class PlanningDecision(TimeStampedUUIDModel):
+    external = models.BooleanField(default=False, editable=False)
     gate = models.CharField(max_length=20, choices=PlanningGate.choices)
     foundation = models.ForeignKey(
         PlanningFoundationRevision,
@@ -3162,7 +3188,7 @@ class PlanningDecision(TimeStampedUUIDModel):
         ]
 
     def clean(self) -> None:
-        if self.recorded_by_id and self.recorded_by_id == self.submitted_by_id:
+        if not self.external and self.recorded_by_id and self.recorded_by_id == self.submitted_by_id:
             raise ValidationError({"recorded_by": "O registrador deve ser diferente do submetente."})
         if bool(self.evidence) == bool(self.evidence_url):
             raise ValidationError("Informe exatamente uma evidência: PDF ou URL.")
@@ -3652,6 +3678,14 @@ class PlanningBudgetExecution(TimeStampedUUIDModel):
 
 
 class PlanningRiskUpdate(TimeStampedUUIDModel):
+    linked_risk = models.ForeignKey(
+        "GovernanceRisk",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="planning_monitoring_updates",
+        verbose_name="Risco do registro central",
+    )
     period = models.ForeignKey(
         PlanningMonitoringPeriod, on_delete=models.CASCADE, related_name="risk_updates"
     )
@@ -3681,9 +3715,32 @@ class PlanningRiskUpdate(TimeStampedUUIDModel):
     def clean(self) -> None:
         if self.risk_id and self.risk.plan_revision_id != self.period.plan_revision_id:
             raise ValidationError({"risk": "O risco não pertence ao plano monitorado."})
+        if self.linked_risk_id and self.period_id:
+            cycle = self.period.plan_revision.plan.cycle
+            if (
+                cycle.scope != PlanningScope.INSTITUTIONAL
+                and not cycle.covered_units.filter(pk=self.linked_risk.unit_id).exists()
+            ):
+                raise ValidationError({"linked_risk": "O risco deve pertencer à abrangência do ciclo."})
+
+    def validate_risk_register(self) -> None:
+        self.clean()
+        policy = RiskPolicy.current()
+        if policy is None:
+            raise ValidationError("O acompanhamento exige política de risco vigente.")
+        score = self.probability * self.impact
+        if (score >= policy.escalation_threshold or score > policy.tolerance_limit) and not (
+            self.linked_risk_id or self.risk.linked_risk_id
+        ):
+            raise ValidationError(
+                f"Vincule o risco material {self.risk.code} ao registro central no acompanhamento."
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        if self.period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
+        if self.period.state not in {
+            PlanningMonitoringState.OPEN,
+            PlanningMonitoringState.RETURNED,
+        }:
             raise ValidationError("O período não aceita atualizações.")
         self.full_clean()
         super().save(*args, **kwargs)
@@ -4542,6 +4599,13 @@ def risk_level(score: int, policy: RiskPolicy | None = None) -> str:
 
 
 class GovernanceRisk(TimeStampedUUIDModel):
+    program = models.ForeignKey("governance.RiskManagementProgram", on_delete=models.PROTECT, null=True, blank=True, related_name="risks")
+    institutional_id = models.CharField(max_length=40, unique=True, null=True, blank=True, editable=False)
+    institutionalized_at = models.DateTimeField(null=True, blank=True, editable=False)
+    risk_factors = models.TextField("Fatores de risco", blank=True)
+    observations = models.TextField("Observação", blank=True)
+    external_decision_required = models.BooleanField("Depende de decisão externa", default=False)
+    requested_resources = models.TextField("Recursos solicitados", blank=True)
     code = models.CharField(max_length=40)
     title = models.CharField(max_length=220)
     description = models.TextField()
@@ -4587,6 +4651,10 @@ class GovernanceRisk(TimeStampedUUIDModel):
         )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            previous = type(self).objects.get(pk=self.pk)
+            if previous.program_id and any(getattr(previous, f) != getattr(self, f) for f in ("program_id", "institutional_id", "institutionalized_at")):
+                raise ValidationError("O ingresso e o ID institucional do risco são imutáveis.")
         self.code = self.code.strip().upper()
         super().save(*args, **kwargs)
 
@@ -4608,7 +4676,26 @@ class GovernanceRisk(TimeStampedUUIDModel):
 
     @property
     def review_overdue(self) -> bool:
-        return self.status != RiskStatus.CLOSED and self.next_review < timezone.localdate()
+        return self.status != RiskStatus.CLOSED and (
+            self.next_review < timezone.localdate()
+            or (self.response == RiskResponse.ACCEPT and not self.acceptance_valid)
+        )
+
+    @property
+    def acceptance_valid(self) -> bool:
+        if self.response != RiskResponse.ACCEPT:
+            return False
+        latest = self.assessments.first()
+        policy = RiskPolicy.current()
+        return bool(
+            latest
+            and latest.response == RiskResponse.ACCEPT
+            and latest.accepted_until
+            and latest.accepted_until >= timezone.localdate()
+            and policy
+            and self.residual_score <= policy.tolerance_limit
+            and self.residual_score < policy.escalation_threshold
+        )
 
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
@@ -4634,7 +4721,7 @@ class GovernanceRiskControl(TimeStampedUUIDModel):
     def clean(self) -> None:
         if self.risk_id and self.program_control_id:
             program_unit_id = self.program_control.baseline.program.unit_id
-            if program_unit_id != self.risk.unit_id:
+            if program_unit_id != self.risk.unit_id and not self.risk.program_id:
                 raise ValidationError(
                     {"program_control": "O controle deve pertencer à unidade do risco."}
                 )
@@ -4658,6 +4745,7 @@ class RiskAssessmentDecision(models.TextChoices):
 
 
 class GovernanceRiskAssessment(TimeStampedUUIDModel):
+    reporting_snapshot = models.JSONField(default=dict, blank=True, editable=False)
     """Immutable record of a management risk assessment or treatment decision."""
 
     risk = models.ForeignKey(GovernanceRisk, on_delete=models.PROTECT, related_name="assessments")
@@ -4694,6 +4782,18 @@ class GovernanceRiskAssessment(TimeStampedUUIDModel):
             raise ValidationError({"policy": "A avaliação deve usar uma política aprovada."})
         if self.response == RiskResponse.ACCEPT and not self.accepted_until:
             raise ValidationError({"accepted_until": "A aceitação deve possuir prazo de validade."})
+        if self.response == RiskResponse.ACCEPT:
+            if self.accepted_until <= timezone.localdate():
+                raise ValidationError({"accepted_until": "A validade da aceitação deve ser futura."})
+            score = self.residual_probability * self.residual_impact
+            if score > self.policy.tolerance_limit or score >= self.policy.escalation_threshold:
+                raise ValidationError(
+                    "A exposição exige escalada à governança institucional e não pode ser aceita sob a política vigente. Registre tratamento ou revise formalmente a política."
+                )
+            if self.next_review > self.accepted_until:
+                raise ValidationError(
+                    {"next_review": "A revisão deve ocorrer até o vencimento da aceitação."}
+                )
         if self.decision == RiskAssessmentDecision.ACCEPTANCE and not self.rationale.strip():
             raise ValidationError({"rationale": "Justifique a aceitação do risco."})
 
@@ -5711,6 +5811,9 @@ class ContinuityExercise(TimeStampedUUIDModel):
             raise ValidationError({"cancellation_reason": "Informe o motivo do cancelamento."})
         if self.outcome == ExerciseOutcome.PLANNED and self.closed_at:
             raise ValidationError({"closed_at": "Um exercício planejado ainda não pode estar encerrado."})
+        if self.outcome == ExerciseOutcome.SUCCESS and self.plan_id:
+            if self.met_rto is False or self.met_rpo is False:
+                raise ValidationError({"outcome": "RTO/RPO descumprido exige resultado parcial ou falhou."})
 
     @property
     def met_rto(self) -> bool | None:
@@ -6299,6 +6402,15 @@ class ExportRequest(TimeStampedUUIDModel):
         )
 
 
+from governance.grc_models import (  # noqa: E402, F401
+    GRCReport,
+    GRCReportCorrespondence,
+    GRCReportProfile,
+    RiskInstitutionalOrigin,
+    RiskManagementProgram,
+    RiskTreatmentAction,
+    RiskTreatmentReferral,
+)
 from governance.pdca_models import (  # noqa: E402, F401
     PlanningAnnex,
     PlanningExecutionAuthorization,

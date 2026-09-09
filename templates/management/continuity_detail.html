@@ -41,10 +41,10 @@
     <div><dt>Responsável</dt><dd>{{ plan.owner.get_full_name|default:plan.owner.username }}</dd></div>
     <div><dt>Revisor</dt><dd>{% if plan.reviewer %}{{ plan.reviewer.get_full_name|default:plan.reviewer.username }}{% else %}—{% endif %}</dd></div>
     <div><dt>Aprovador</dt><dd>{% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% else %}—{% endif %}</dd></div>
-    <div><dt>Critérios de ativação</dt><dd class="preline">{{ plan.activation_criteria }}</dd></div>
-    <div><dt>Dependências críticas</dt><dd class="preline">{{ plan.dependencies|default:"—" }}</dd></div>
-    <div><dt>Procedimento de recuperação</dt><dd class="preline">{{ plan.recovery_procedure }}</dd></div>
-    <div><dt>Plano de comunicação</dt><dd class="preline">{{ plan.communication_plan }}</dd></div>
+    <div class="detail-field-wide"><dt>Critérios de ativação</dt><dd class="preline">{{ plan.activation_criteria }}</dd></div>
+    <div class="detail-field-wide"><dt>Dependências críticas</dt><dd class="preline">{{ plan.dependencies|default:"—" }}</dd></div>
+    <div class="detail-field-wide"><dt>Procedimento de recuperação</dt><dd class="preline">{{ plan.recovery_procedure }}</dd></div>
+    <div class="detail-field-wide"><dt>Plano de comunicação</dt><dd class="preline">{{ plan.communication_plan }}</dd></div>
   </dl>
   {% if plan.document_url %}<a href="{{ plan.document_url }}" rel="noopener">Abrir documento do plano ↗</a>{% endif %}
 </section>
@@ -73,10 +73,10 @@
                 <span>{{ item.cancellation_reason }}</span>
               {% else %}
                 <details><summary>Consultar resultado completo</summary>
-                  <dl><dt>Responsável</dt><dd>{{ item.led_by.get_full_name|default:item.led_by.username }}</dd>
-                  <dt>Achados</dt><dd class="preline">{{ item.findings|default:"—" }}</dd>
-                  <dt>Ações corretivas</dt><dd class="preline">{{ item.corrective_actions|default:"—" }}</dd>
-                  <dt>Prazo das ações</dt><dd>{{ item.action_due|date:"d/m/Y"|default:"—" }}</dd></dl>
+                  <dl class="detail-grid"><div><dt>Responsável</dt><dd>{{ item.led_by.get_full_name|default:item.led_by.username }}</dd></div>
+                  <div class="detail-field-wide"><dt>Achados</dt><dd class="preline">{{ item.findings|default:"—" }}</dd></div>
+                  <div class="detail-field-wide"><dt>Ações corretivas</dt><dd class="preline">{{ item.corrective_actions|default:"—" }}</dd></div>
+                  <div><dt>Prazo das ações</dt><dd>{{ item.action_due|date:"d/m/Y"|default:"—" }}</dd></div></dl>
                 </details>{% if item.closed_at %}<small class="d-block">Encerrado em {{ item.closed_at|date:"d/m/Y" }}</small>{% endif %}
               {% endif %}
             </td>

@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
-from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
+from django.db.models.signals import m2m_changed, post_delete, post_migrate, post_save, pre_save
 from django.dispatch import receiver
 
 from core.models import RoleAssignment
@@ -291,3 +291,19 @@ def enforce_planned_execution(sender, instance, raw=False, **kwargs):
             pdca.require_indicator(
                 instance.indicator, monitoring_period=instance.source_monitoring_period
             )
+
+
+@receiver(post_migrate)
+def ensure_institutional_risk_program(sender, using, apps=None, **kwargs):
+    if sender.name != "governance":
+        return
+    if apps is None:
+        from django.apps import apps
+    from django.db import connections
+    if "governance_riskmanagementprogram" not in connections[using].introspection.table_names():
+        return
+    try:
+        model = apps.get_model("governance", "RiskManagementProgram")
+    except LookupError:
+        return  # The program does not exist in historical migration states.
+    model.objects.using(using).get_or_create(code="RISCOS-TI")

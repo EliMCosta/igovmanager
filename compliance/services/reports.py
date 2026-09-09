@@ -134,8 +134,6 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             "assessment__program_control__control",
             "external_report",
             "owner",
-            "completed_by",
-            "externally_closed_by",
         )
         .prefetch_related("risks", "actions__evidence", "responses")
     )
@@ -156,23 +154,18 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             "title": finding.title,
             "severity": finding.severity,
             "severity_label": finding.get_severity_display(),
-            "status": finding.status,
-            "status_label": finding.get_status_display(),
+            "risk_link": finding.risk_link_label,
             "owner": finding.owner.get_username() if finding.owner else "",
             "response_due_date": (finding.response_due_date.isoformat() if finding.response_due_date else ""),
             "remediation_due_date": (
                 finding.remediation_due_date.isoformat() if finding.remediation_due_date else ""
             ),
             "remediation_plan": "; ".join(action.title for action in finding.actions.all()),
-            "remediation_summary": finding.remediation_summary,
             "latest_response_status": (
                 finding.responses.all()[0].get_status_display() if finding.responses.all() else ""
             ),
             "risks": [risk.code for risk in finding.risks.all()],
-            "verified_by": finding.completed_by.get_username() if finding.completed_by else "",
-            "verified_at": finding.completed_at.isoformat() if finding.completed_at else "",
-            "verification_notes": finding.completion_notes,
-            "external_closure": finding.external_closure_notes,
+
         }
         for finding in finding_queryset
     ]
@@ -264,17 +257,13 @@ def _csv_content(snapshot: dict) -> bytes:
             "Baseline",
             "Título",
             "Severidade",
-            "Situação",
+            "Registro de riscos",
             "Responsável",
             "Prazo da resposta",
             "Situação da resposta",
             "Prazo das providências",
             "Providências",
             "Riscos vinculados",
-            "Validado por",
-            "Validado em",
-            "Conclusão interna",
-            "Encerramento externo",
         ]
     )
     for item in snapshot["findings"]:
@@ -286,17 +275,13 @@ def _csv_content(snapshot: dict) -> bytes:
                 item["baseline_revision"],
                 item["title"],
                 item["severity_label"],
-                item["status_label"],
+                item["risk_link"],
                 item["owner"],
                 item["response_due_date"],
                 item["latest_response_status"],
                 item["remediation_due_date"],
                 item["remediation_plan"],
                 ", ".join(item["risks"]),
-                item["verified_by"],
-                item["verified_at"],
-                item["verification_notes"],
-                item["external_closure"],
             ]
         )
     writer.writerow([])
@@ -364,14 +349,13 @@ def _pdf_content(snapshot: dict) -> bytes:
         f"<td>{item['baseline_revision']}</td>"
         f"<td>{escape(item['title'])}</td>"
         f"<td>{escape(item['severity_label'])}</td>"
-        f"<td>{escape(item['status_label'])}</td>"
+        f"<td>{escape(item['risk_link'])}</td>"
         f"<td>{escape(item['owner'])}</td>"
         f"<td>{escape(item['response_due_date'])}</td>"
         f"<td>{escape(item['latest_response_status'])}</td>"
         f"<td>{escape(item['remediation_due_date'])}</td>"
         f"<td>{escape(item['remediation_plan'])}</td>"
         f"<td>{escape(', '.join(item['risks']))}</td>"
-        f"<td>{escape(item['verified_by'])}</td>"
         "</tr>"
         for item in snapshot["findings"]
     )
@@ -393,9 +377,9 @@ def _pdf_content(snapshot: dict) -> bytes:
     <tbody>{rows}</tbody></table>
     <h2>Achados</h2><table><thead><tr><th>Origem</th><th>Campanha</th><th>Baseline</th>
     <th>Título</th><th>Severidade</th>
-    <th>Situação</th><th>Responsável</th><th>Prazo da resposta</th><th>Resposta</th>
+    <th>Registro de riscos</th><th>Responsável</th><th>Prazo da resposta</th><th>Resposta</th>
     <th>Prazo das providências</th><th>Providências</th><th>Riscos</th>
-    <th>Validado por</th></tr></thead><tbody>{finding_rows}</tbody></table>
+    </tr></thead><tbody>{finding_rows}</tbody></table>
     <h2>Manifesto de evidências</h2><p>Os arquivos não integram este relatório.</p>
     <table><thead><tr><th>Controle</th><th>Título</th><th>Referência</th><th>ERL</th>
     <th>Sucede</th><th>SHA-256</th></tr></thead>
@@ -422,7 +406,11 @@ def generate_report(report: ComplianceReport) -> ComplianceReport:
             content = _csv_content(snapshot)
             extension = "csv"
         else:
-            content = _pdf_content(snapshot)
+            if snapshot.get("rta"):
+                from governance.services.grc_reports import render_pdf
+                content = render_pdf(snapshot)
+            else:
+                content = _pdf_content(snapshot)
             extension = "pdf"
         filename = f"conformidade-{report.program.code.casefold()}-{report.pk}.{extension}"
         with transaction.atomic():
@@ -444,4 +432,21 @@ def generate_report(report: ComplianceReport) -> ComplianceReport:
                 failed_report.error = str(exc)[:8000]
                 failed_report.save(update_fields=["status", "error", "updated_at"])
         raise
+    return report
+
+
+@transaction.atomic
+def create_rta(a, actor):
+    from core.models import BackgroundJob
+    if a.state != "APROVADA":
+        raise ValidationError("O RTA exige avaliação aprovada.")
+    rows = []
+    for run in a.test_runs.all():
+        rows.append([run.test_snapshot.get("name", ""), "\n".join(f"{label}: {run.test_snapshot.get(key, chr(8212))}" for key, label in [("version", "Versão"), ("objective", "Objetivo"), ("procedure", "Procedimento"), ("expected_result", "Resultado esperado")]), run.get_result_display(), run.notes])
+    rows.append(["Conclusão", a.justification, a.get_result_display(), f"Maturidade {a.actual_maturity}; alvo {a.snapshot.get('target_maturity')}"])
+    for e in a.evidence.all():
+        rows.append(["Evidência", e.title, e.sha256, e.original_name or e.url])
+    snapshot = {"rta": True, "title": f"RTA — {a.snapshot.get('control_code')} · {a.snapshot.get('control_title')}", "period_start": a.campaign.starts_on.isoformat(), "period_end": a.due_date.isoformat(), "as_of": a.approved_at.date().isoformat(), "recipients": f"Executor: {a.executor}; Revisor: {a.approved_by}", "version": 1, "consolidated_at": a.approved_at.isoformat(), "layout": "CARDS", "headers": ["Teste / registro", "Procedimento / evidência", "Resultado / hash", "Observação"], "rows": rows}
+    report = ComplianceReport.objects.create(program=a.campaign.program, campaign=a.campaign, format="PDF", requested_by=actor, snapshot=snapshot)
+    BackgroundJob.enqueue("compliance.report.generate", {"report_id": str(report.pk)}, unique_key=f"compliance-report:{report.pk}")
     return report

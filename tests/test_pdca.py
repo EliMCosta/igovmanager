@@ -1,3 +1,4 @@
+
 from datetime import timedelta
 
 import pytest
@@ -13,6 +14,7 @@ from governance.services import pdca
 from governance.services.planning import decide_plan_revision, submit_plan_revision
 from tests import test_compliance as compliance_cases
 from tests import test_planning_workspace as planning_cases
+from tests.procedure_helpers import prepare_procedures
 from tests.test_compliance import configured_baseline
 from tests.test_planning import _decision
 
@@ -57,6 +59,7 @@ def test_baseline_requires_approved_plan_and_internal_campaign_is_covered(planni
     assert frozen["controls"][0]["code"] == item.control.code
     assert not revision.snapshot["public"]["management"]["commitments"]
     activate_baseline(baseline, manager)
+    prepare_procedures(baseline.program)
     campaign = start_campaign(
         program=baseline.program,
         name="Avaliação interna planejada",
@@ -162,6 +165,7 @@ def test_urgent_authorization_is_segregated_bounded_and_definition_specific(plan
         evidence_url="https://atas.example.invalid/urgencia",
     )
     activate_baseline(baseline, manager)
+    prepare_procedures(baseline.program)
     campaign = start_campaign(
         program=baseline.program,
         name="Urgente",
@@ -171,6 +175,7 @@ def test_urgent_authorization_is_segregated_bounded_and_definition_specific(plan
     )
     assert campaign.assessments.exists()
     with pytest.raises(ValidationError, match="autorização urgente"):
+        prepare_procedures(baseline.program)
         start_campaign(
             program=baseline.program,
             name="Após prazo",
@@ -561,6 +566,7 @@ def test_monitoring_requires_disposition_for_approved_nonconformity(planning_cas
     approve(revision, manager, approver)
     activate_baseline(baseline, manager)
     today = timezone.localdate()
+    prepare_procedures(baseline.program)
     campaign = start_campaign(
         program=baseline.program,
         name="Verificação PDCA",
@@ -696,6 +702,7 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
     approve(revision, manager, approver)
     activate_baseline(baseline, manager)
     today = timezone.localdate()
+    prepare_procedures(baseline.program)
     campaign = start_campaign(
         program=baseline.program,
         name="Avaliações durante a deliberação",

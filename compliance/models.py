@@ -462,6 +462,14 @@ class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
         if self.source_type == BaselineRequirementSource.NORMATIVE and not self.source_revision_id:
             raise ValidationError({"source_revision": "Selecione a revisão normativa aprovada."})
         if self.source_revision_id:
+            if (
+                self.source_revision.document.kind
+                in {GuidingDocumentKind.LAW, GuidingDocumentKind.REGULATION, GuidingDocumentKind.CONTRACTUAL}
+                and self.classification != RequirementClass.MCR
+            ):
+                raise ValidationError(
+                    {"classification": "Obrigações externas incluídas no baseline devem ser MCR."}
+                )
             if self.source_revision.state != "APPROVED":
                 raise ValidationError({"source_revision": "Selecione uma revisão normativa aprovada."})
             if self.source_revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
@@ -762,15 +770,26 @@ class ControlException(TimeStampedUUIDModel):
             raise ValidationError(
                 {"program_control": "Somente controle institucional herdado aceita exceção."}
             )
+        if self.program_control_id and self.program_control.classification == RequirementClass.MCR:
+            raise ValidationError(
+                {
+                    "program_control": "Uma exceção não pode suspender a avaliação de MCR. Registre e teste a implementação alternativa do controle."
+                }
+            )
         if self.valid_until and self.valid_until <= timezone.localdate():
             raise ValidationError({"valid_until": "A validade deve ser uma data futura."})
 
     @property
     def effective(self) -> bool:
-        return self.status == ExceptionStatus.APPROVED and self.valid_until >= timezone.localdate()
+        return (
+            self.program_control.classification == RequirementClass.DSR
+            and self.status == ExceptionStatus.APPROVED
+            and self.valid_until >= timezone.localdate()
+        )
 
 
 class ControlTest(TimeStampedUUIDModel):
+    approved_revision = models.ForeignKey("compliance.ControlTestRevision", on_delete=models.PROTECT, null=True, blank=True, related_name="current_for_tests")
     program_control = models.ForeignKey(ProgramControl, on_delete=models.CASCADE, related_name="tests")
     name = models.CharField(max_length=240)
     objective = models.TextField()
@@ -862,6 +881,7 @@ class ControlAssessment(TimeStampedUUIDModel):
     actual_maturity = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MinValueValidator(0), MaxValueValidator(5)]
     )
+    risks = models.ManyToManyField(GovernanceRisk, blank=True, related_name="control_assessments")
     justification = models.TextField(blank=True)
     snapshot = models.JSONField(default=dict, editable=False)
     submitted_by = models.ForeignKey(
@@ -934,12 +954,12 @@ class ControlAssessment(TimeStampedUUIDModel):
 
 
 class TestResult(models.TextChoices):
-    PASS = "PASS", "Passou"
-    FAIL = "FAIL", "Falhou"
-    INCONCLUSIVE = "INCONCLUSIVE", "Inconclusivo"
+    PASS = "PASS", "Passar"
+    FAIL = "FAIL", "Falhar"
 
 
 class TestExecution(TimeStampedUUIDModel):
+    revision = models.ForeignKey("compliance.ControlTestRevision", on_delete=models.PROTECT, null=True, blank=True, related_name="executions")
     assessment = models.ForeignKey(ControlAssessment, on_delete=models.CASCADE, related_name="test_runs")
     test = models.ForeignKey(ControlTest, on_delete=models.PROTECT, null=True, blank=True)
     test_snapshot = models.JSONField(default=dict, editable=False)
@@ -957,6 +977,8 @@ class TestExecution(TimeStampedUUIDModel):
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.result and self.result not in TestResult.values:
+            raise ValidationError({"result": "Selecione Passar ou Falhar para o teste."})
         if self.assessment_id:
             state, campaign_status = ControlAssessment.objects.values_list(
                 "state", "campaign__status"
@@ -1601,14 +1623,6 @@ class ExternalAuditReport(TimeStampedUUIDModel):
         raise ValidationError("Relatórios de auditoria registrados não podem ser excluídos.")
 
 
-class FindingStatus(models.TextChoices):
-    OPEN = "ABERTO", "Aberto"
-    REMEDIATING = "EM_REMEDIACAO", "Providências em andamento"
-    VERIFYING = "AGUARDANDO_VERIFICACAO", "Aguardando validação da 2ª linha"
-    INTERNALLY_COMPLETED = "CONCLUIDO_INTERNAMENTE", "Concluído internamente"
-    CLOSED = "ENCERRADO", "Encerrado externamente"
-
-
 class RiskDisposition(models.TextChoices):
     PENDING = "PENDING", "Triagem pendente"
     LINKED = "LINKED", "Vinculado a risco"
@@ -1649,26 +1663,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
     )
     response_due_date = models.DateField(null=True, blank=True)
     remediation_due_date = models.DateField(null=True, blank=True)
-    status = models.CharField(max_length=24, choices=FindingStatus.choices, default=FindingStatus.OPEN)
-    remediation_summary = models.TextField(blank=True)
-    completion_notes = models.TextField(blank=True)
-    completed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="completed_compliance_findings",
-    )
-    completed_at = models.DateTimeField(null=True, blank=True)
-    external_closure_notes = models.TextField(blank=True)
-    externally_closed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="externally_closed_compliance_findings",
-    )
-    externally_closed_at = models.DateTimeField(null=True, blank=True)
+    legacy_workflow = models.JSONField(default=dict, blank=True, editable=False)
     risk_disposition = models.CharField(
         max_length=20, choices=RiskDisposition.choices, default=RiskDisposition.PENDING
     )
@@ -1676,7 +1671,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
     risks = models.ManyToManyField(GovernanceRisk, blank=True, related_name="compliance_findings")
 
     class Meta:
-        ordering = ["status", "-severity", "response_due_date", "remediation_due_date"]
+        ordering = ["-created_at", "-severity"]
         constraints = [
             models.CheckConstraint(
                 condition=(
@@ -1697,7 +1692,6 @@ class ComplianceFinding(TimeStampedUUIDModel):
             ),
         ]
         indexes = [
-            models.Index(fields=["status", "remediation_due_date"], name="finding_remediation_due_idx"),
             models.Index(fields=["response_due_date"], name="finding_response_due_idx"),
         ]
 
@@ -1782,22 +1776,10 @@ class ComplianceFinding(TimeStampedUUIDModel):
                 getattr(previous, field) != getattr(self, field) for field in source_fields
             ):
                 raise ValidationError("A origem e o conteúdo original do achado são imutáveis.")
-            finalized_fields = (
-                "severity",
-                "owner_id",
-                "risk_disposition",
-                "risk_justification",
-            )
-            if (
-                previous
-                and previous.status
-                in {FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED}
-                and any(
-                    getattr(previous, field) != getattr(self, field)
-                    for field in finalized_fields
-                )
-            ):
-                raise ValidationError("Achados finalizados devem ser reabertos antes da edição.")
+            if previous and previous.legacy_workflow != self.legacy_workflow:
+                raise ValidationError("O histórico do antigo fluxo de achados é imutável.")
+        if self._state.adding and self.legacy_workflow:
+            raise ValidationError("Novos achados não possuem ciclo de conclusão.")
         super().save(*args, **kwargs)
 
     @property
@@ -1807,10 +1789,14 @@ class ComplianceFinding(TimeStampedUUIDModel):
         return self.assessment.program_control.control.code
 
     @property
+    def risk_link_label(self) -> str:
+        return "Riscos vinculados" if self.risks.exists() else "Vínculo com risco pendente"
+
+    @property
     def overdue(self) -> bool:
         return bool(
             self.remediation_due_date
-            and self.status not in {FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED}
+            and self.actions.exclude(status=FindingActionStatus.COMPLETED).exists()
             and self.remediation_due_date < timezone.localdate()
         )
 
@@ -2090,3 +2076,5 @@ class ComplianceReport(TimeStampedUUIDModel):
         if self.status == ReportStatus.READY:
             raise ValidationError("Relatórios concluídos não podem ser excluídos.")
         return super().delete(*args, **kwargs)
+
+from compliance.review_models import ControlTestRevision, FindingDisposition  # noqa: E402, F401

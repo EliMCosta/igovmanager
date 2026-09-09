@@ -7,6 +7,7 @@
     <h1>{{ campaign.name }}</h1>
     <p>{{ campaign.starts_on|date:"d/m/Y" }} a {{ campaign.due_date|date:"d/m/Y" }} · {{ campaign.get_status_display }}</p>
   </div>
+  {% if can_export %}<a class="btn btn-outline-primary" href="{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}">Exportar resultados</a>{% endif %}
   {% if can_manage and campaign.status == 'ACTIVE' %}
     <details class="sensitive-action">
       <summary class="btn btn-outline-danger">Cancelar campanha</summary>

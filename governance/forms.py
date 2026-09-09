@@ -324,13 +324,17 @@ FIELD_LABELS = {
 }
 
 FIELD_DESCRIPTIONS = {
+    "risk_factors": "Registre causas e condições que favorecem o evento de risco.",
+    "observations": "Registre observações do acompanhamento, sem alterar a avaliação histórica.",
+    "external_decision_required": "Marque quando o tratamento depender de decisão externa documentada.",
+    "requested_resources": "Descreva os recursos submetidos à deliberação externa.",
+    "external_decisions": "Registre decisões formalizadas externamente mediante PDF, por usuário autorizado da TI.",
     "annex": "Escolha o anexo temático que será aprovado junto com esta revisão do plano.",
     "analysis": "Analise os resultados obtidos, indicando as evidências e os desvios encontrados.",
     "has_deviation": "Marque quando os resultados se afastarem do compromisso planejado.",
     "disposition": "Registre a decisão decorrente da avaliação ou a destinação da proposta.",
     "verification": "Descreva a verificação realizada e a evidência de eficácia da melhoria.",
     "task": "Vincule a tarefa que executará a providência, preservando a rastreabilidade.",
-
     "acceptance_criteria": "Descreva as condições que comprovarão a entrega do marco.",
     "baseline_progress_percent": "Informe o progresso conhecido no início da revisão.",
     "baseline_status": "Registre a situação de referência que será congelada no plano.",
@@ -341,7 +345,8 @@ FIELD_DESCRIPTIONS = {
     "estimated_people": "Informe quantas pessoas estão previstas para esta resposta.",
     "funding_source": "Identifique a origem prevista dos recursos orçamentários.",
     "goal": "Selecione a meta à qual esta ação contribuirá.",
-    "linked_risk": "Vincule um risco existente para consulta; sua avaliação no plano permanece independente.",
+    "linked_risk": "Vincule o risco ao registro central. Riscos acima da tolerância ou no limiar de escalada exigem este vínculo.",
+    "risk_register_justification": "Para riscos abaixo dos limites institucionais, justifique por que o acompanhamento pode permanecer apenas no plano.",
     "need": "Selecione uma necessidade aceita no inventário desta revisão.",
     "planned_amount": "Informe o valor orçamentário previsto para este item e exercício.",
     "planned_response": "Descreva como a necessidade de pessoal ou capacitação será atendida.",
@@ -354,7 +359,6 @@ FIELD_DESCRIPTIONS = {
     "indicator_commitments": "Selecione os compromissos de indicadores associados a esta meta.",
     "needs": "Selecione as necessidades aceitas que serão atendidas por esta ação.",
     "governance_risks": "Selecione riscos existentes para manter a rastreabilidade da ação.",
-
     "approval_body": "Selecione a instância de governança que aprova esta revisão normativa.",
     "achieved_rpo_hours": "Informe a perda máxima de dados observada no exercício, em horas.",
     "achieved_rto_hours": "Informe o tempo necessário para restabelecer o serviço no exercício, em horas.",
@@ -1468,7 +1472,7 @@ class GovernanceRiskForm(StyledModelForm):
         cleaned = super().clean()
         unit = cleaned.get("unit")
         controls = cleaned.get("program_control_ids") or []
-        if unit and any(control.baseline.program.unit_id != unit.pk for control in controls):
+        if unit and not self.instance.program_id and any(control.baseline.program.unit_id != unit.pk for control in controls):
             self.add_error(
                 "program_control_ids",
                 "Os controles relacionados devem pertencer à mesma unidade do risco.",
@@ -1488,6 +1492,10 @@ class GovernanceRiskForm(StyledModelForm):
             "code",
             "title",
             "description",
+            "risk_factors",
+            "observations",
+            "external_decision_required",
+            "requested_resources",
             "category",
             "unit",
             "owner",
@@ -1871,6 +1879,11 @@ class GLPIConnectionForm(StyledModelForm):
 
 
 class PlanningCycleForm(StyledModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance._state.adding:
+            self.initial.setdefault("external_decisions", True)
+
     class Meta:
         model = PlanningCycle
         fields = [
@@ -1885,6 +1898,7 @@ class PlanningCycleForm(StyledModelForm):
             "inventory_body",
             "final_body",
             "monitoring_cadence",
+            "external_decisions",
             "active",
         ]
         widgets = {"covered_units": forms.CheckboxSelectMultiple()}
@@ -2247,5 +2261,5 @@ class PlanningBudgetExecutionForm(StyledModelForm):
 class PlanningRiskUpdateForm(StyledModelForm):
     class Meta:
         model = PlanningRiskUpdate
-        fields = ["risk", "status", "probability", "impact", "narrative", "evidence_url"]
+        fields = ["risk", "status", "probability", "impact", "linked_risk", "narrative", "evidence_url"]
         widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}

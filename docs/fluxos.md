@@ -144,7 +144,7 @@ flowchart LR
 
 ## 3. OETICs, riscos e decisões de governança
 
-Três cadastros independentes com painel calculado na consulta — sem orquestração entre eles.
+Objetivos e decisões articulam o planejamento; riscos mantêm política institucional, histórico de avaliações e vínculos com os controles de conformidade e ações do plano.
 
 **Atores:** gestor de governança, consulta autenticada.
 
@@ -183,7 +183,9 @@ flowchart LR
   StartR --> TaskR1 --> TaskR2 --> EndR
 ```
 
-- Não há FK de risco para OETIC. Níveis (Baixo a Crítico) são calculados. Sem job.
+- Não há FK direta de risco para OETIC; a ligação ocorre pelas ações do planejamento. Avaliações e aceitações mantêm histórico imutável.
+- Aceitação exige validade futura e revisão até o vencimento, dentro da tolerância e abaixo do limiar de escalada. Fora desses limites, é necessário tratar o risco ou revisar formalmente a política institucional.
+- Riscos materiais do plano exigem vínculo com o registro central. Abaixo dos limites, a não vinculação exige justificativa. O acompanhamento permite vincular riscos que se tornaram materiais após a aprovação do plano.
 
 ### Decisões
 
@@ -212,7 +214,7 @@ flowchart LR
   StartP --> TaskP --> EndP
 ```
 
-- Não há timer neste domínio. O scheduler diário não alerta OETIC, risco ou decisão. O cálculo ocorre na leitura.
+- O scheduler diário alerta responsáveis por revisões de risco e aceitações inválidas, e encaminha riscos no limiar de escalada à governança institucional. OETICs e decisões mantêm cálculo de pendências na leitura.
 
 ## 4. Indicadores e fiscalização contratual
 
@@ -361,7 +363,7 @@ flowchart LR
   StartEx --> TaskEx1 --> TaskEx2 --> EndEx
 ```
 
-- Não exige plano `APPROVED`. Completar o exercício não muda o status do plano. `SUCCESS` é permitido mesmo com RTO/RPO descumprido. `CANCELLED` cancela o exercício.
+- A execução exige cobertura no planejamento. Completar o exercício não muda o status do plano. RTO/RPO descumprido impede `SUCCESS`; resultados antigos inconsistentes também exigem decisão sobre o desvio no PDCA. `CANCELLED` cancela o exercício.
 
 ### Fornecedores
 
@@ -477,6 +479,7 @@ flowchart TB
 ```
 
 - Unidade herda na criação da revisão. Pode ativar só com controles herdados.
+- Leis, regulamentos e obrigações contratuais incluídos no baseline são MCR. A ativação reconcilia os vínculos risco–controle com a nova revisão; controles removidos permanecem identificados para reavaliação do responsável.
 
 ### Acompanhamento
 
@@ -544,11 +547,16 @@ flowchart TB
 
 - Revisor é opcional. Sem revisor, qualquer 2ª linha do escopo (exceto o executor) decide.
 - Evidência obrigatória só para `CONFORME` / `PARCIAL`. `NÃO CONFORME` submete sem evidência. `N/A` exige justificativa.
+- `CONFORME` exige aprovação em todos os testes existentes, tanto na submissão quanto na aprovação.
 - Há cancelamento de campanha e recorrência diária por `next_due` (`compliance.schedule`). Não há reatribuição de revisor após o start.
 
 ## 10. Auditoria externa, diligências, achados, exceções e relatórios
 
 Diligência e relatório em paralelo; achado com triagem da coordenação e resposta formal independente das providências.
+
+Conformidade e gestão de riscos são processos distintos e integrados, conforme as responsabilidades descritas nos [fundamentos GRC do SCF](https://securecontrolsframework.com/grc-fundamentals). Conformidade identifica obrigações, avalia controles, registra achados e verifica correções. Cada achado deve criar ou vincular ao menos um risco no registro central. O achado é uma constatação preservada da avaliação de origem e não possui ciclo de conclusão ou encerramento. Probabilidade, impacto, resposta, plano de tratamento, aceitação e acompanhamento do risco pertencem à gestão de riscos.
+
+A criação de risco a partir do achado registra o vínculo na mesma transação, respeitando permissões e escopo. O vínculo notifica o responsável pelo risco para avaliar a exposição; não altera automaticamente sua avaliação. A conclusão pertence à avaliação do controle na campanha. Uma nova avaliação registra a situação posterior, preservando avaliações e achados anteriores. A aceitação do risco não torna o controle conforme nem dispensa MCR. Providências do achado documentam correções e evidências de conformidade; o plano de tratamento do risco é mantido no registro de riscos.
 
 **Atores:** 2ª linha / auditoria externa, 1ª linha / responsável, 2ª linha / revisão, coordenação de achados, gestor local, gestor global distinto, GovTIC, usuário / worker.
 
@@ -570,7 +578,7 @@ flowchart TB
   EndDil(("Diligência RESPONDED<br/>ou CLOSED"))
   StartRep(("Relatório externo<br/>recebido"))
   TaskRep["Vincular à auditoria,<br/>hash e individualizar achados"]:::user
-  EndRep(("Achados OPEN"))
+  EndRep(("Achados registrados"))
   TimerAud{{"Prazo de diligência<br/>ou resposta"}}:::timer
   TaskEsc["Avisar dono e escalar<br/>2ª linha se vencido"]:::svc
   EndEsc(("Alerta emitido"))
@@ -592,19 +600,19 @@ flowchart TB
 flowchart TB
   classDef user fill:#e8f0fe,stroke:#1565c0
 
-  StartFind(("Achado OPEN<br/>campanha ou relatório"))
-  TaskFind1["Triar risco, severidade,<br/>owner, prazo e providências"]:::user
-  TaskFind2["Executar providências<br/>e anexar evidências"]:::user
-  TaskFind3["Preparar resposta formal<br/>somente relatório externo"]:::user
-  TaskFind4["Revisar, aprovar e<br/>enviar a resposta"]:::user
-  TaskFind5["Submeter conclusão<br/>interna"]:::user
-  TaskFind6["Validar conclusão<br/>interna"]:::user
-  EndFind(("INTERNALLY_COMPLETED"))
+  Assessment["Concluir avaliação do controle<br/>no ciclo ou campanha"]:::user
+  Finding["Preservar achado e<br/>avaliação de origem"]:::user
+  RiskLink["Criar ou vincular riscos<br/>no registro central"]:::user
+  RiskFlow["Gestão de riscos: avaliar exposição,<br/>definir resposta e tratamento,<br/>acompanhar risco residual"]:::user
+  NextAssessment["Avaliar novamente o controle<br/>em outro ciclo ou campanha"]:::user
+  Response["Revisar e enviar resposta<br/>à auditoria externa"]:::user
+  Assessment --> Finding --> RiskLink --> RiskFlow --> NextAssessment
+  NextAssessment -->|"Novo resultado; histórico preservado"| Assessment
+  Finding -->|"Achado externo"| Response
 
-  StartFind --> TaskFind1 --> TaskFind2 --> TaskFind3 --> TaskFind4 --> TaskFind5 --> TaskFind6 --> EndFind
 ```
 
-- Resposta formal e providências são paralelas. `CLOSED` (encerramento externo) só existe para achado de relatório, depois da resposta `SENT`. 2ª linha pode devolver. Providência atrasada notifica só o dono.
+- O achado não é concluído, encerrado ou reaberto. A auditoria externa pode ser encerrada após as diligências e o envio das respostas formais, sem exigir um estado de encerramento dos achados. Registros do antigo fluxo são preservados como histórico imutável.
 
 ### Exceções
 
@@ -614,7 +622,7 @@ flowchart TB
   classDef svc fill:#fff3e0,stroke:#ef6c00
   classDef timer fill:#f3e5f5,stroke:#6a1b9a
 
-  StartE(("Controle herdado<br/>pede exceção"))
+  StartE(("Controle DSR herdado<br/>pede exceção"))
   TaskE1["Justificativa, compensações<br/>e validade"]:::user
   GwE{"Decisor diferente<br/>do solicitante?"}
   TaskE2["Decidir exceção"]:::user
@@ -632,6 +640,8 @@ flowchart TB
   GwE2 -->|"Não"| EndErej
   GwE2 -->|"Sim"| TaskE3 --> TimerE --> TaskE4 --> EndE
 ```
+
+Exceções não suspendem MCR: implementações alternativas devem permanecer sujeitas à avaliação. Aprovações antigas de exceções MCR também não retiram controles das campanhas ou seus resultados do painel.
 
 ### Relatórios gerados
 

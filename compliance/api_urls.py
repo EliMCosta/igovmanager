@@ -30,8 +30,11 @@ from compliance.api import (
     TestExecutionViewSet,
     TestViewSet,
 )
+from compliance.review_api import FindingDispositionViewSet, ProcedureRevisionViewSet
 
 router = DefaultRouter()
+router.register("revisoes-procedimentos", ProcedureRevisionViewSet, basename="procedure-revision")
+router.register("destinacoes-achados", FindingDispositionViewSet, basename="finding-disposition")
 router.register("catalogos", CatalogReleaseViewSet)
 router.register("dominios", DomainViewSet)
 router.register("controles", ControlViewSet, basename="compliance-control")

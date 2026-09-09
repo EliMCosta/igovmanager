@@ -10,7 +10,7 @@
 <section class="panel mb-4">
   <div class="d-flex justify-content-between gap-3 align-items-start flex-wrap">
     <div><span class="eyebrow text-primary">Política vigente</span><h2 class="h4 mb-1">Versão {{ current_policy.version }}</h2><p class="mb-0">Vigente desde {{ current_policy.effective_from|date:"d/m/Y" }} · próxima revisão {{ current_policy.next_review|date:"d/m/Y" }}</p></div>
-    <dl class="detail-grid mb-0"><div><dt>Médio</dt><dd>{{ current_policy.medium_threshold }}</dd></div><div><dt>Alto</dt><dd>{{ current_policy.high_threshold }}</dd></div><div><dt>Crítico</dt><dd>{{ current_policy.critical_threshold }}</dd></div><div><dt>Apetite / tolerância</dt><dd>{{ current_policy.appetite_limit }} / {{ current_policy.tolerance_limit }}</dd></div></dl>
+    <dl class="detail-grid detail-grid-compact mb-0"><div><dt>Médio</dt><dd>{{ current_policy.medium_threshold }}</dd></div><div><dt>Alto</dt><dd>{{ current_policy.high_threshold }}</dd></div><div><dt>Crítico</dt><dd>{{ current_policy.critical_threshold }}</dd></div><div><dt>Apetite / tolerância</dt><dd>{{ current_policy.appetite_limit }} / {{ current_policy.tolerance_limit }}</dd></div></dl>
   </div>
 </section>
 {% endif %}

@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required as django_login_requir
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -19,6 +19,8 @@ from django.views.decorators.http import require_POST
 
 from compliance.forms import (
     AssessmentForm,
+    AssessmentReviewForm,
+    AssessmentTestForm,
     BaselineCreateForm,
     BaselineDefaultsForm,
     BaselineRequirementForm,
@@ -46,7 +48,6 @@ from compliance.forms import (
     ProgramControlForm,
     ProgramForm,
     ReportRequestForm,
-    ReviewForm,
     RiskLinkForm,
     TestExecutionFormSet,
 )
@@ -80,7 +81,6 @@ from compliance.models import (
     FindingResponse,
     FindingResponseStatus,
     FindingSeverity,
-    FindingStatus,
     ProgramControl,
     ProgramStatus,
     ReportFormat,
@@ -90,6 +90,7 @@ from compliance.models import (
     SCFCatalogImport,
     SCFCatalogRelease,
     SCFControl,
+    TestResult,
 )
 from compliance.permissions import (
     can_access_compliance,
@@ -97,6 +98,7 @@ from compliance.permissions import (
     can_create_finding_action,
     can_download_evidence,
     can_edit_finding,
+    can_execute_assessment,
     can_handle_diligence,
     can_handle_finding_action,
     can_import_catalog,
@@ -116,7 +118,12 @@ from compliance.permissions import (
     scoped_programs,
 )
 from compliance.services.catalog import create_catalog_import
-from compliance.services.dashboard import compliance_posture
+from compliance.services.dashboard import (
+    compliance_posture,
+    diligence_next_action,
+    external_audit_followups,
+    pending_finding_followups,
+)
 from compliance.services.diligences import (
     close_diligence,
     close_external_audit_engagement,
@@ -124,6 +131,7 @@ from compliance.services.diligences import (
     create_external_audit_diligence,
     create_external_audit_engagement,
     decide_diligence_extension,
+    external_audit_closure_issues,
     request_diligence_extension,
     review_diligence_response,
     send_diligence_response,
@@ -142,8 +150,8 @@ from compliance.services.findings import (
     request_deadline_extension,
     review_finding_response,
     send_finding_response,
+    set_finding_risks,
     submit_finding_response,
-    transition_finding,
     transition_finding_action,
 )
 from compliance.services.programs import (
@@ -156,7 +164,9 @@ from compliance.services.programs import (
     rebuild_baseline_controls,
 )
 from compliance.services.workflow import (
+    add_assessment_test,
     approve_assessment,
+    assessment_submission_issues,
     cancel_campaign,
     decide_exception,
     inherited_result,
@@ -167,8 +177,6 @@ from compliance.services.workflow import (
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode, JobStatus
 from core.permissions import has_any_capability
-from work.models import TERMINAL_TASK_STATUSES, TaskKind
-from work.permissions import task_queryset_for_user
 
 
 def _error_message(exc: ValidationError) -> str:
@@ -204,6 +212,7 @@ def _program_action_options(programs, route_name: str, *, show_baseline: bool = 
 
 def login_required(view):
     """Require authentication and keep independent auditors read-only."""
+
     @django_login_required
     @wraps(view)
     def wrapped(request, *args, **kwargs):
@@ -249,8 +258,6 @@ def _finding_for_user(request, pk):
             "assessment__program_control__control",
             "external_report__engagement",
             "owner",
-            "completed_by",
-            "externally_closed_by",
         )
         .prefetch_related(
             "risks",
@@ -265,11 +272,15 @@ def _finding_for_user(request, pk):
 
 
 def _external_audit_engagement_for_user(request, pk):
-    visible_findings = scoped_findings(request.user)
+    visible_findings = scoped_findings(request.user).prefetch_related(
+        "responses",
+        "risks",
+        "actions__owner",
+        "deadline_extensions",
+    )
     visible_reports = (
         ExternalAuditReport.objects.filter(
-            Q(program__in=scoped_programs(request.user))
-            | Q(findings__in=visible_findings)
+            Q(program__in=scoped_programs(request.user)) | Q(findings__in=visible_findings)
         )
         .prefetch_related(Prefetch("findings", queryset=visible_findings))
         .distinct()
@@ -278,7 +289,12 @@ def _external_audit_engagement_for_user(request, pk):
         scoped_external_audit_engagements(request.user).prefetch_related(
             Prefetch(
                 "diligences",
-                queryset=scoped_external_audit_diligences(request.user).select_related("owner"),
+                queryset=scoped_external_audit_diligences(request.user)
+                .select_related("owner")
+                .prefetch_related(
+                    "responses",
+                    "deadline_extensions",
+                ),
             ),
             Prefetch("reports", queryset=visible_reports),
         ),
@@ -298,153 +314,6 @@ def _external_audit_diligence_for_user(request, pk):
         ),
         pk=pk,
     )
-
-
-@compliance_access
-def dashboard(request: HttpRequest) -> HttpResponse:
-    programs = scoped_programs(request.user)
-    assessments = scoped_assessments(request.user)
-    findings = scoped_findings(request.user)
-    diligences = scoped_external_audit_diligences(request.user)
-    open_diligence_statuses = {
-        ExternalAuditDiligenceStatus.RECEIVED,
-        ExternalAuditDiligenceStatus.IN_PROGRESS,
-        ExternalAuditDiligenceStatus.UNDER_REVIEW,
-    }
-    posture = compliance_posture(programs)
-    today = timezone.localdate()
-    operational_assessments = assessments.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
-        state=AssessmentState.APPROVED
-    )
-    open_findings = findings.exclude(
-        status__in={FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED}
-    )
-    open_diligences = diligences.filter(status__in=open_diligence_statuses)
-    my_followups = list(
-        task_queryset_for_user(request.user)
-        .filter(
-            assignee=request.user,
-            domain="conformidade",
-            kind=TaskKind.FOLLOW_UP,
-        )
-        .exclude(status__in=TERMINAL_TASK_STATUSES)
-        .order_by("due_date", "title")[:8]
-    )
-    open_finding_count = open_findings.count()
-    open_diligence_count = open_diligences.count()
-    classification_rows = []
-    for row in posture["classification_rows"]:
-        classification_rows.append(
-            {
-                **row,
-                "total_url": _filtered_url(
-                    "compliance:effective-control-list", classification=row["name"]
-                ),
-                "evaluated_url": _filtered_url(
-                    "compliance:effective-control-list",
-                    classification=row["name"],
-                    evaluation="evaluated",
-                ),
-                "result_urls": {
-                    result: _filtered_url(
-                        "compliance:effective-control-list",
-                        classification=row["name"],
-                        result=result,
-                    )
-                    for result in ConformityResult.values
-                },
-            }
-        )
-    source_rows = []
-    for row in posture["source_rows"]:
-        source_rows.append(
-            {
-                **row,
-                "total_url": _filtered_url("compliance:effective-control-list", source=row["name"]),
-                "evaluated_url": _filtered_url(
-                    "compliance:effective-control-list",
-                    source=row["name"],
-                    evaluation="evaluated",
-                ),
-                "result_urls": {
-                    result: _filtered_url(
-                        "compliance:effective-control-list",
-                        source=row["name"],
-                        result=result,
-                    )
-                    for result in ConformityResult.values
-                },
-            }
-        )
-    context = {
-        "program_count": programs.count(),
-        "control_count": posture["control_count"],
-        "assessment_count": posture["control_count"],
-        "approved_count": posture["evaluated_count"],
-        "coverage": posture["coverage"],
-        "overdue_count": operational_assessments.filter(due_date__lt=today).count(),
-        "classification_rows": classification_rows,
-        "source_rows": source_rows,
-        "maturity": posture["maturity"],
-        "controls_without_tests": posture["controls_without_tests"],
-        "exceptions": ControlException.objects.filter(
-            program_control__baseline__program__in=programs,
-            status__in=["REQUESTED", "APPROVED"],
-        ).count(),
-        "open_findings": open_finding_count,
-        "open_diligences": open_diligence_count,
-        "open_tracking_count": open_finding_count + open_diligence_count,
-        "late_remediations": open_findings.filter(remediation_due_date__lt=today).count(),
-        "late_responses": open_findings.filter(
-            external_report__isnull=False,
-            response_due_date__lt=today,
-        )
-        .exclude(responses__status=FindingResponseStatus.SENT)
-        .distinct()
-        .count(),
-        "late_diligences": open_diligences.filter(response_due_date__lt=today).count(),
-        "my_followups": my_followups,
-        "my_assessments": operational_assessments.filter(executor=request.user)
-        .order_by("-program_control__control__weight", "due_date")[:8],
-        "programs": programs[:8],
-        "urls": {
-            "programs": _filtered_url("compliance:program-list", focus="scope"),
-            "controls": reverse("compliance:effective-control-list"),
-            "coverage": _filtered_url(
-                "compliance:effective-control-list", evaluation="evaluated"
-            ),
-            "overdue_assessments": _filtered_url(
-                "compliance:assessment-list", focus="overdue"
-            ),
-            "without_tests": _filtered_url(
-                "compliance:effective-control-list", issue="no-test"
-            ),
-            "tracking": reverse("compliance:tracking-list"),
-            "findings": _filtered_url("compliance:tracking-list", type="finding"),
-            "diligences": _filtered_url(
-                "compliance:tracking-list", type="external-diligence"
-            ),
-            "late_responses": _filtered_url(
-                "compliance:tracking-list", deadline="response-overdue"
-            ),
-            "late_remediations": _filtered_url(
-                "compliance:tracking-list", deadline="remediation-overdue"
-            ),
-            "late_diligences": _filtered_url(
-                "compliance:tracking-list", deadline="diligence-overdue"
-            ),
-            "maturity_current": _filtered_url(
-                "compliance:effective-control-list", maturity="measured"
-            ),
-            "maturity_target": _filtered_url(
-                "compliance:effective-control-list", maturity="target-defined"
-            ),
-            "my_followups": _filtered_url(
-                "management:task-list", domain="conformidade", kind=TaskKind.FOLLOW_UP
-            ),
-        },
-    }
-    return render(request, "compliance/dashboard.html", context)
 
 
 @compliance_access
@@ -468,7 +337,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
     available_sources = sorted({value for row in rows for value in row["sources"]})
     if source not in {"", *available_sources}:
         source = ""
-    if issue not in {"", "no-test", "rasci-gap", "exception"}:
+    if issue not in {"", "no-test", "no-approved-test", "rasci-gap", "exception"}:
         issue = ""
     allowed_maturity = {"", "measured", "target-defined", "below-target", *map(str, range(6))}
     if maturity not in allowed_maturity:
@@ -497,9 +366,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
         rows = [row for row in rows if not row["assessment"]]
     if result == "attention":
         rows = [
-            row
-            for row in rows
-            if row["result"] in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
+            row for row in rows if row["result"] in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
         ]
     elif result:
         rows = [row for row in rows if row["result"] == result]
@@ -507,6 +374,8 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
         rows = [row for row in rows if row["classification"] == classification]
     if source:
         rows = [row for row in rows if source in row["sources"]]
+    if issue == "no-approved-test":
+        rows = [row for row in rows if row["approved_test_count"] == 0]
     if issue == "no-test":
         rows = [row for row in rows if row["test_count"] == 0]
     elif issue == "rasci-gap":
@@ -516,11 +385,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
     if maturity == "measured":
         rows = [row for row in rows if row["actual_maturity"] is not None]
     elif maturity == "target-defined":
-        rows = [
-            row
-            for row in rows
-            if row["assessment"] and row["target_maturity"] is not None
-        ]
+        rows = [row for row in rows if row["assessment"] and row["target_maturity"] is not None]
     elif maturity == "below-target":
         rows = [
             row
@@ -545,6 +410,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
             f"fonte: {source}" if source else None,
             {
                 "no-test": "sem teste cadastrado",
+                "no-approved-test": "sem procedimento aprovado",
                 "rasci-gap": "lacuna RASCI",
                 "exception": "com exceção efetiva",
             }.get(issue),
@@ -553,10 +419,20 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
                 "target-defined": "meta de maturidade definida",
                 "below-target": "maturidade abaixo da meta",
             }.get(maturity, f"maturidade {maturity}" if maturity else None),
-            f'busca: “{query}”' if query else None,
+            f"busca: “{query}”" if query else None,
         ]
         if label
     ]
+    program_permissions = {
+        program.pk: can_manage_program(request.user, program) for program in {row["program"] for row in page}
+    }
+    for row in page:
+        row["can_start_campaign"] = (
+            program_permissions[row["program"].pk]
+            and row["program"].status == ProgramStatus.ACTIVE
+            and not row["exception"]
+            and (row["program"].unit_id is None or row["program_control"].execution_mode == "LOCAL")
+        )
     return render(
         request,
         "compliance/effective_control_list.html",
@@ -582,6 +458,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
             "source_choices": available_sources,
             "issue_choices": [
                 ("no-test", "Sem teste cadastrado"),
+                ("no-approved-test", "Sem procedimento aprovado"),
                 ("rasci-gap", "Lacuna RASCI"),
                 ("exception", "Exceção efetiva"),
             ],
@@ -610,11 +487,7 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
     if deadline not in allowed_deadlines:
         deadline = ""
 
-    findings = (
-        scoped_findings(request.user)
-        .exclude(status__in={FindingStatus.INTERNALLY_COMPLETED, FindingStatus.CLOSED})
-        .prefetch_related("responses")
-    )
+    findings = pending_finding_followups(scoped_findings(request.user)).prefetch_related("responses")
     diligences = scoped_external_audit_diligences(request.user).filter(
         status__in={
             ExternalAuditDiligenceStatus.RECEIVED,
@@ -623,11 +496,13 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
         }
     )
     if query:
-        finding_query = Q(reference__icontains=query) | Q(title__icontains=query) | Q(
-            program__code__icontains=query
+        finding_query = (
+            Q(reference__icontains=query) | Q(title__icontains=query) | Q(program__code__icontains=query)
         )
-        diligence_query = Q(reference__icontains=query) | Q(title__icontains=query) | Q(
-            engagement__program__code__icontains=query
+        diligence_query = (
+            Q(reference__icontains=query)
+            | Q(title__icontains=query)
+            | Q(engagement__program__code__icontains=query)
         )
         findings = findings.filter(finding_query)
         diligences = diligences.filter(diligence_query)
@@ -643,10 +518,14 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
         findings = findings.none()
 
     if deadline == "response-overdue":
-        findings = findings.filter(
-            external_report__isnull=False,
-            response_due_date__lt=today,
-        ).exclude(responses__status=FindingResponseStatus.SENT).distinct()
+        findings = (
+            findings.filter(
+                external_report__isnull=False,
+                response_due_date__lt=today,
+            )
+            .exclude(responses__status=FindingResponseStatus.SENT)
+            .distinct()
+        )
         diligences = diligences.none()
     elif deadline == "remediation-overdue":
         findings = findings.filter(remediation_due_date__lt=today)
@@ -670,12 +549,10 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
                 "response_due_date": item.response_due_date,
                 "remediation_due_date": item.remediation_due_date,
                 "response_overdue": bool(
-                    item.response_due_date
-                    and item.response_due_date < today
-                    and not has_sent_response
+                    item.response_due_date and item.response_due_date < today and not has_sent_response
                 ),
                 "remediation_overdue": item.overdue,
-                "status": item.get_status_display(),
+                "status": item.risk_link_label,
                 "url": reverse("compliance:finding-detail", args=[item.pk]),
                 "sort_date": min(
                     [
@@ -729,13 +606,13 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
     applied_filters = [
         "em aberto",
         *[
-        label
-        for label in [
-            type_labels.get(tracking_type),
-            deadline_labels.get(deadline),
-            f'busca: “{query}”' if query else None,
-        ]
-        if label
+            label
+            for label in [
+                type_labels.get(tracking_type),
+                deadline_labels.get(deadline),
+                f"busca: “{query}”" if query else None,
+            ]
+            if label
         ],
     ]
     page = _page(request, rows)
@@ -799,8 +676,8 @@ def catalog_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
-            f'versão contém “{version}”' if version else None,
-            f'origem ou responsável contém “{source}”' if source else None,
+            f"versão contém “{version}”" if version else None,
+            f"origem ou responsável contém “{source}”" if source else None,
         ],
     )
     return render(
@@ -896,10 +773,13 @@ def import_detail(request: HttpRequest, pk) -> HttpResponse:
     if not can_import_catalog(request.user):
         raise PermissionDenied
     batch = get_object_or_404(SCFCatalogImport.objects.select_related("uploaded_by"), pk=pk)
-    confirmation_pending = batch.status == CatalogImportStatus.VALIDATED and BackgroundJob.objects.filter(
-        unique_key=f"compliance-catalog-import:{batch.pk}",
-        status__in=[JobStatus.PENDING, JobStatus.RUNNING, JobStatus.RETRY],
-    ).exists()
+    confirmation_pending = (
+        batch.status == CatalogImportStatus.VALIDATED
+        and BackgroundJob.objects.filter(
+            unique_key=f"compliance-catalog-import:{batch.pk}",
+            status__in=[JobStatus.PENDING, JobStatus.RUNNING, JobStatus.RETRY],
+        ).exists()
+    )
     return render(
         request,
         "management/scf_import_detail.html",
@@ -1015,7 +895,7 @@ def program_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
-            f'busca: “{query}”' if query else None,
+            f"busca: “{query}”" if query else None,
             focus_labels.get(focus),
             dict(ProgramStatus.choices).get(status),
         ],
@@ -1090,9 +970,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
             ),
             "exceptions": exceptions,
             "draft": baselines.filter(state=BaselineState.DRAFT).first(),
-            "active_campaign_count": program.campaigns.filter(
-                status=CampaignStatus.ACTIVE
-            ).count(),
+            "active_campaign_count": program.campaigns.filter(status=CampaignStatus.ACTIVE).count(),
         },
     )
 
@@ -1132,6 +1010,7 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
 @compliance_access
 def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
     from governance.services.pdca import baseline_references
+
     baseline = get_object_or_404(
         BaselineRevision.objects.select_related("program__unit", "release", "parent_revision"), pk=pk
     )
@@ -1146,11 +1025,7 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
         item.shared_evidence = (
             item.central_result.evidence.filter(shared_with_descendants=True) if item.central_result else []
         )
-    readiness = (
-        baseline_readiness(baseline)
-        if baseline.state == BaselineState.DRAFT
-        else []
-    )
+    readiness = baseline_readiness(baseline) if baseline.state == BaselineState.DRAFT else []
     return render(
         request,
         "compliance/baseline_detail.html",
@@ -1165,9 +1040,7 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
             "direct_form": DirectControlForm(baseline=baseline),
             "defaults_form": BaselineDefaultsForm(baseline=baseline),
             "readiness": readiness,
-            "baseline_ready": bool(readiness) and all(
-                item["ready"] for item in readiness
-            ),
+            "baseline_ready": bool(readiness) and all(item["ready"] for item in readiness),
         },
     )
 
@@ -1386,20 +1259,38 @@ def control_responsibility_remove(request: HttpRequest, pk) -> HttpResponse:
 def control_test_create(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
     ensure_program_access(request.user, item.baseline.program, manage=True)
+    assessment = None
+    if request.GET.get("assessment"):
+        try:
+            assessment = get_object_or_404(
+                scoped_assessments(request.user),
+                pk=request.GET["assessment"],
+                program_control=item,
+            )
+        except (ValidationError, ValueError):
+            raise Http404 from None
+    cancel_url = (
+        reverse("compliance:assessment-detail", args=[assessment.pk])
+        if assessment
+        else reverse("compliance:baseline-detail", args=[item.baseline_id])
+    )
     form = ControlTestForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         test = form.save(commit=False)
         test.program_control = item
         test.save()
-        messages.success(request, "Teste reutilizável criado.")
-        return redirect("compliance:baseline-detail", pk=item.baseline_id)
+        from compliance.services.procedures import draft_revision
+        draft_revision(test, request.user)
+        messages.success(request, "Procedimento criado em rascunho. Submeta-o à revisão antes de usar.")
+        return redirect("compliance:test-revisions", pk=test.pk)
+        return redirect(cancel_url)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
             "title": f"Novo teste — {item.control.code}",
-            "cancel_url": reverse("compliance:baseline-detail", args=[item.baseline_id]),
+            "cancel_url": cancel_url,
         },
     )
 
@@ -1522,7 +1413,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
-            f'busca: “{query}”' if query else None,
+            f"busca: “{query}”" if query else None,
             dict(CampaignStatus.choices).get(status),
             deadline_labels.get(deadline),
         ],
@@ -1552,9 +1443,37 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
-def campaign_create(request: HttpRequest, program_pk) -> HttpResponse:
+def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpResponse:
     program = _program_for_user(request, program_pk, manage=True)
-    form = CampaignForm(request.POST or None, program=program)
+    initial = {"starts_on": timezone.localdate()}
+    if finding:
+        controls = ProgramControl.objects.filter(baseline_id=program.current_baseline_id)
+        if program.unit_id:
+            controls = controls.filter(execution_mode="LOCAL")
+        control = get_object_or_404(
+            controls,
+            control__code=finding.assessment.program_control.control.code,
+        )
+        initial.update({"name": f"Reavaliação — {control.control.code}", "controls": [control.pk]})
+        reviewer = finding.assessment.reviewer
+        if (
+            reviewer
+            and reviewer.is_active
+            and reviewer.pk != control.owner_id
+            and can_review_program(reviewer, program)
+        ):
+            initial["reviewer"] = reviewer.pk
+    elif request.GET.get("control"):
+        try:
+            control = get_object_or_404(
+                ProgramControl,
+                pk=request.GET["control"],
+                baseline_id=program.current_baseline_id,
+            )
+        except ValidationError as exc:
+            raise Http404 from exc
+        initial["controls"] = [control.pk]
+    form = CampaignForm(request.POST or None, program=program, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             campaign = start_campaign(
@@ -1576,11 +1495,21 @@ def campaign_create(request: HttpRequest, program_pk) -> HttpResponse:
         "compliance/form.html",
         {
             "form": form,
-            "title": "Nova campanha de avaliação",
+            "title": "Reavaliar controle" if finding else "Nova campanha de avaliação",
+            "finding": finding,
+            "campaign_preparation": True,
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
             "program": program,
         },
     )
+
+
+@login_required
+def finding_reassess(request: HttpRequest, pk) -> HttpResponse:
+    finding = _finding_for_user(request, pk)
+    if not finding.assessment_id:
+        raise Http404
+    return campaign_create(request, finding.program_id, finding=finding)
 
 
 @login_required
@@ -1593,7 +1522,9 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
             {"missing_release": True},
         )
     query = request.GET.get("q", "").strip()
-    controls = program.current_baseline.controls.select_related("control__domain")
+    controls = program.current_baseline.controls.select_related("control__domain", "owner").annotate(
+        active_test_count=Count("tests", filter=Q(tests__active=True)),
+    )
     if program.unit_id:
         controls = controls.filter(execution_mode="LOCAL")
     if query:
@@ -1624,6 +1555,7 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
                 args=[program.pk],
             ),
             "release_id": "",
+            "campaign_preparation": True,
         },
     )
 
@@ -1679,6 +1611,7 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
                 "program_control__control", "executor", "reviewer"
             ),
             "can_manage": can_manage_program(request.user, campaign.program),
+            "can_export": not is_audit_user(request.user),
         },
     )
 
@@ -1737,6 +1670,8 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         "overdue": "avaliações vencidas de campanhas em execução",
         "latest-approved": "última avaliação aprovada por controle",
     }
+    for assessment in page:
+        assessment.can_execute = can_execute_assessment(request.user, assessment)
     filters = list_filter_context(
         clear_url=reverse("compliance:assessment-list"),
         total=page.paginator.count,
@@ -1768,7 +1703,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
-            f'busca: “{query}”' if query else None,
+            f"busca: “{query}”" if query else None,
             focus_labels.get(focus),
             dict(AssessmentState.choices).get(state),
         ],
@@ -1830,12 +1765,9 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
     creation_options = [
         {
             "label": (
-                f"{assessment.program_control.control.code} — "
-                f"{assessment.program_control.control.title}"
+                f"{assessment.program_control.control.code} — {assessment.program_control.control.title}"
             ),
-            "description": (
-                f"{assessment.campaign.program.code} · {assessment.campaign.name}"
-            ),
+            "description": (f"{assessment.campaign.program.code} · {assessment.campaign.name}"),
             "url": reverse("compliance:assessment-detail", args=[assessment.pk]),
         }
         for assessment in editable_assessments
@@ -1868,11 +1800,9 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
-            f'busca: “{query}”' if query else None,
+            f"busca: “{query}”" if query else None,
             dict(EvidenceKind.choices).get(kind),
-            {"shared": "evidências compartilháveis", "restricted": "evidências restritas"}.get(
-                sharing
-            ),
+            {"shared": "evidências compartilháveis", "restricted": "evidências restritas"}.get(sharing),
         ],
     )
     return render(
@@ -1891,31 +1821,60 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
 
 
 @compliance_access
-def assessment_detail(request: HttpRequest, pk) -> HttpResponse:
+def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResponse:
     assessment = _assessment_for_user(request, pk)
     central = inherited_result(assessment.program_control)
+    editable = assessment.campaign.status == CampaignStatus.ACTIVE and assessment.state in {
+        AssessmentState.DRAFT,
+        AssessmentState.IN_PROGRESS,
+        AssessmentState.RETURNED,
+    }
+    can_manage = can_manage_program(request.user, assessment.campaign.program)
     return render(
         request,
         "compliance/assessment_detail.html",
         {
             "assessment": assessment,
             "central_result": central,
-            "can_execute": assessment.executor_id == request.user.pk
-            and assessment.campaign.status == CampaignStatus.ACTIVE
-            and assessment.state
-            in {
-                AssessmentState.DRAFT,
-                AssessmentState.IN_PROGRESS,
-                AssessmentState.RETURNED,
-            },
+            "has_tests": assessment.test_runs.exists(),
+            "can_add_test": editable and (can_manage or assessment.executor_id == request.user.pk),
+            "can_create_test": editable and can_manage,
+            "test_form": AssessmentTestForm(assessment=assessment),
+            "can_execute": can_execute_assessment(request.user, assessment),
             "can_review": can_review_program(request.user, assessment.campaign.program)
             and assessment.campaign.status == CampaignStatus.ACTIVE
             and assessment.executor_id != request.user.pk
             and assessment.reviewer_id in {None, request.user.pk},
             "evidence_form": EvidenceForm(assessment=assessment),
-            "review_form": ReviewForm(),
+            "review_form": review_form
+            or AssessmentReviewForm(
+                program=assessment.campaign.program,
+                can_coordinate=can_coordinate_findings(request.user, assessment.campaign.program)
+                and (
+                    assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
+                    or assessment.test_runs.filter(result=TestResult.FAIL).exists()
+                ),
+                owner=assessment.program_control.owner_id,
+            ),
         },
     )
+
+
+@login_required
+@require_POST
+def assessment_add_test(request: HttpRequest, pk) -> HttpResponse:
+    assessment = _assessment_for_user(request, pk)
+    form = AssessmentTestForm(request.POST, assessment=assessment)
+    if form.is_valid():
+        try:
+            add_assessment_test(assessment, request.user, form.cleaned_data["test"].pk)
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Teste adicionado à avaliação. Registre o resultado antes de submeter.")
+    else:
+        messages.error(request, "; ".join(sum(form.errors.values(), [])))
+    return redirect("compliance:assessment-detail", pk=assessment.pk)
 
 
 @login_required
@@ -1928,29 +1887,75 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             .select_related("campaign", "program_control__control")
             .get(pk=assessment.pk)
         )
-    if assessment.campaign.status != CampaignStatus.ACTIVE or assessment.executor_id != request.user.pk or assessment.state in {
-        AssessmentState.SUBMITTED,
-        AssessmentState.APPROVED,
-    }:
+    if not can_execute_assessment(request.user, assessment):
         raise PermissionDenied
-    form = AssessmentForm(request.POST or None, instance=assessment)
+    form = AssessmentForm(request.POST or None, instance=assessment, user=request.user)
     formset = TestExecutionFormSet(
         request.POST or None,
         queryset=assessment.test_runs.all(),
         prefix="tests",
     )
-    if request.method == "POST" and form.is_valid() and formset.is_valid():
-        with transaction.atomic():
-            item = form.save(commit=False)
-            item.state = AssessmentState.IN_PROGRESS
-            item.save()
-            formset.save()
-        messages.success(request, "Execução salva em rascunho.")
-        return redirect("compliance:assessment-detail", pk=assessment.pk)
+    evidence_form = EvidenceForm(
+        request.POST if request.method == "POST" else None,
+        request.FILES or None,
+        assessment=assessment,
+        prefix="evidence",
+        empty_permitted=True,
+        use_required_attribute=False,
+    )
+    if request.method == "POST":
+        valid = all([form.is_valid(), formset.is_valid(), evidence_form.is_valid()])
+        if valid:
+            try:
+                with transaction.atomic():
+                    item = form.save(commit=False)
+                    item.state = AssessmentState.IN_PROGRESS
+                    item.save()
+                    form.save_m2m()
+                    formset.save()
+                    if evidence_form.has_changed():
+                        data = evidence_form.cleaned_data
+                        create_evidence(
+                            actor=request.user,
+                            program=assessment.campaign.program,
+                            assessment=assessment,
+                            title=data["title"],
+                            description=data["description"],
+                            upload=data["file"],
+                            url=data["url"],
+                            erl_code=data["erl_code"],
+                            shared=data["shared_with_descendants"],
+                            supersedes=data["supersedes"],
+                        )
+            except ValidationError as exc:
+                form.add_error(None, _error_message(exc))
+            else:
+                if request.POST.get("intent") == "submit":
+                    try:
+                        submit_assessment(assessment, request.user)
+                    except ValidationError as exc:
+                        messages.warning(
+                            request,
+                            "Rascunho e evidências salvos. A submissão está pendente: " + _error_message(exc),
+                        )
+                        return redirect("compliance:assessment-execute", pk=assessment.pk)
+                    messages.success(request, "Avaliação submetida para revisão de conformidade da 2ª linha.")
+                elif request.POST.get("intent") == "save":
+                    messages.success(request, "Rascunho e evidências salvos. Você pode continuar nesta tela.")
+                    return redirect("compliance:assessment-execute", pk=assessment.pk)
+                else:
+                    messages.success(request, "Execução salva em rascunho.")
+                return redirect("compliance:assessment-detail", pk=assessment.pk)
     return render(
         request,
         "compliance/assessment_execute.html",
-        {"assessment": assessment, "form": form, "formset": formset},
+        {
+            "assessment": assessment,
+            "form": form,
+            "formset": formset,
+            "evidence_form": evidence_form,
+            "submission_issues": assessment_submission_issues(assessment) if request.method == "GET" else [],
+        },
     )
 
 
@@ -1973,31 +1978,64 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
     assessment = _assessment_for_user(request, pk)
     if not can_review_program(request.user, assessment.campaign.program):
         raise PermissionDenied
-    form = ReviewForm(request.POST, required=decision == "devolver")
+    form = AssessmentReviewForm(
+        request.POST,
+        required=decision == "devolver",
+        program=assessment.campaign.program,
+        can_coordinate=decision == "aprovar"
+        and can_coordinate_findings(request.user, assessment.campaign.program)
+        and (
+            assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
+            or assessment.test_runs.filter(result=TestResult.FAIL).exists()
+        ),
+        owner=assessment.program_control.owner_id,
+    )
     if form.is_valid():
         try:
             if decision == "aprovar":
-                approve_assessment(assessment, request.user, form.cleaned_data["notes"])
+                data = form.cleaned_data
+                finding_details = {
+                    key: data[key] for key in ("severity", "remediation_due_date") if data.get(key)
+                }
+                action_details = None
+                if data.get("create_action"):
+                    action_details = {
+                        key: data[f"action_{key}"] for key in ("title", "description", "owner", "due_date")
+                    }
+                approve_assessment(
+                    assessment,
+                    request.user,
+                    data["notes"],
+                    finding_details=finding_details,
+                    action_details=action_details,
+                )
+                if finding_details or action_details:
+                    messages.success(request, "Revisão aprovada e encaminhamento da correção registrado.")
+                    return redirect("compliance:finding-detail", pk=assessment.findings.get().pk)
             else:
                 return_assessment(assessment, request.user, form.cleaned_data["notes"])
         except ValidationError as exc:
-            messages.error(request, _error_message(exc))
+            form.add_error(None, _error_message(exc))
         else:
             messages.success(request, "Revisão registrada.")
-    else:
-        messages.error(request, "Informe as observações obrigatórias.")
-    return redirect("compliance:assessment-detail", pk=assessment.pk)
+            return redirect("compliance:assessment-detail", pk=assessment.pk)
+    return assessment_detail(request, pk, review_form=form)
 
 
 @login_required
 @require_POST
 def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
     assessment = _assessment_for_user(request, pk)
-    if assessment.campaign.status != CampaignStatus.ACTIVE or assessment.executor_id != request.user.pk or assessment.state not in {
-        AssessmentState.DRAFT,
-        AssessmentState.IN_PROGRESS,
-        AssessmentState.RETURNED,
-    }:
+    if (
+        assessment.campaign.status != CampaignStatus.ACTIVE
+        or assessment.executor_id != request.user.pk
+        or assessment.state
+        not in {
+            AssessmentState.DRAFT,
+            AssessmentState.IN_PROGRESS,
+            AssessmentState.RETURNED,
+        }
+    ):
         raise PermissionDenied
     form = EvidenceForm(request.POST, request.FILES, assessment=assessment)
     if form.is_valid():
@@ -2121,7 +2159,7 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
-            f'busca: “{query}”' if query else None,
+            f"busca: “{query}”" if query else None,
             dict(ExternalAuditEngagementStatus.choices).get(status),
         ],
     )
@@ -2187,12 +2225,20 @@ def external_audit_engagement_create(request: HttpRequest, program_pk) -> HttpRe
 @compliance_access
 def external_audit_engagement_detail(request: HttpRequest, pk) -> HttpResponse:
     engagement = _external_audit_engagement_for_user(request, pk)
+    can_manage = can_manage_external_audit(request.user, engagement.program)
+    closure_issues = (
+        external_audit_closure_issues(engagement)
+        if can_manage and engagement.status != ExternalAuditEngagementStatus.CLOSED
+        else []
+    )
     return render(
         request,
         "compliance/external_audit_engagement_detail.html",
         {
             "engagement": engagement,
-            "can_manage": can_manage_external_audit(request.user, engagement.program),
+            "can_manage": can_manage,
+            "followups": external_audit_followups(engagement),
+            "closure_issues": closure_issues,
         },
     )
 
@@ -2239,9 +2285,7 @@ def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> Http
         {
             "form": form,
             "title": f"Nova diligência · {engagement.reference}",
-            "cancel_url": reverse(
-                "compliance:external-audit-engagement-detail", args=[engagement.pk]
-            ),
+            "cancel_url": reverse("compliance:external-audit-engagement-detail", args=[engagement.pk]),
             "engagement": engagement,
         },
     )
@@ -2251,33 +2295,6 @@ def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> Http
 def external_audit_diligence_detail(request: HttpRequest, pk) -> HttpResponse:
     diligence = _external_audit_diligence_for_user(request, pk)
     can_manage = can_manage_external_audit(request.user, diligence.engagement.program)
-    diligence_guidance = {
-        ExternalAuditDiligenceStatus.RECEIVED: {
-            "action": "Analisar a solicitação, reunir documentos e preparar a resposta.",
-            "responsible": diligence.owner,
-            "step": 1,
-        },
-        ExternalAuditDiligenceStatus.IN_PROGRESS: {
-            "action": "Concluir a resposta e submetê-la à revisão da 2ª linha.",
-            "responsible": diligence.owner,
-            "step": 2,
-        },
-        ExternalAuditDiligenceStatus.UNDER_REVIEW: {
-            "action": "Revisar a resposta; aprovar ou devolver com justificativa.",
-            "responsible": "Gestor de conformidade da 2ª linha",
-            "step": 3,
-        },
-        ExternalAuditDiligenceStatus.RESPONDED: {
-            "action": "Confirmar o envio e registrar o encerramento da diligência.",
-            "responsible": "Gestor de conformidade da 2ª linha",
-            "step": 4,
-        },
-        ExternalAuditDiligenceStatus.CLOSED: {
-            "action": "Fluxo concluído; documentos e decisões permanecem disponíveis para consulta.",
-            "responsible": "Histórico encerrado",
-            "step": 5,
-        },
-    }[diligence.status]
     return render(
         request,
         "compliance/external_audit_diligence_detail.html",
@@ -2291,7 +2308,7 @@ def external_audit_diligence_detail(request: HttpRequest, pk) -> HttpResponse:
             "response_form": FindingResponseForm(),
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
-            "next_action": diligence_guidance,
+            "next_action": diligence_next_action(diligence),
             "workflow_steps": [
                 "Receber",
                 "Preparar resposta",
@@ -2381,13 +2398,9 @@ def external_audit_diligence_response_submit(request: HttpRequest, pk) -> HttpRe
 
 @login_required
 @require_POST
-def external_audit_diligence_response_review(
-    request: HttpRequest, pk, decision: str
-) -> HttpResponse:
+def external_audit_diligence_response_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
     response = get_object_or_404(
-        ExternalAuditDiligenceResponse.objects.select_related(
-            "diligence__engagement__program"
-        ),
+        ExternalAuditDiligenceResponse.objects.select_related("diligence__engagement__program"),
         pk=pk,
         diligence__in=scoped_external_audit_diligences(request.user),
     )
@@ -2404,18 +2417,14 @@ def external_audit_diligence_response_review(
             messages.error(request, _error_message(exc))
         else:
             messages.success(request, "Revisão da resposta registrada.")
-    return redirect(
-        "compliance:external-audit-diligence-detail", pk=response.diligence_id
-    )
+    return redirect("compliance:external-audit-diligence-detail", pk=response.diligence_id)
 
 
 @login_required
 @require_POST
 def external_audit_diligence_response_send(request: HttpRequest, pk) -> HttpResponse:
     response = get_object_or_404(
-        ExternalAuditDiligenceResponse.objects.select_related(
-            "diligence__engagement__program"
-        ),
+        ExternalAuditDiligenceResponse.objects.select_related("diligence__engagement__program"),
         pk=pk,
         diligence__in=scoped_external_audit_diligences(request.user),
     )
@@ -2431,9 +2440,7 @@ def external_audit_diligence_response_send(request: HttpRequest, pk) -> HttpResp
             messages.error(request, _error_message(exc))
         else:
             messages.success(request, "Envio da resposta à diligência registrado.")
-    return redirect(
-        "compliance:external-audit-diligence-detail", pk=response.diligence_id
-    )
+    return redirect("compliance:external-audit-diligence-detail", pk=response.diligence_id)
 
 
 @login_required
@@ -2464,9 +2471,7 @@ def external_audit_diligence_extension_request(request: HttpRequest, pk) -> Http
         {
             "form": form,
             "title": "Solicitar prorrogação da diligência",
-            "cancel_url": reverse(
-                "compliance:external-audit-diligence-detail", args=[diligence.pk]
-            ),
+            "cancel_url": reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]),
             "diligence": diligence,
         },
     )
@@ -2474,13 +2479,9 @@ def external_audit_diligence_extension_request(request: HttpRequest, pk) -> Http
 
 @login_required
 @require_POST
-def external_audit_diligence_extension_decide(
-    request: HttpRequest, pk, decision: str
-) -> HttpResponse:
+def external_audit_diligence_extension_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
     extension = get_object_or_404(
-        ExternalAuditDiligenceExtension.objects.select_related(
-            "diligence__engagement__program"
-        ),
+        ExternalAuditDiligenceExtension.objects.select_related("diligence__engagement__program"),
         pk=pk,
         diligence__in=scoped_external_audit_diligences(request.user),
     )
@@ -2495,9 +2496,7 @@ def external_audit_diligence_extension_decide(
         messages.error(request, _error_message(exc))
     else:
         messages.success(request, "Decisão sobre a prorrogação registrada.")
-    return redirect(
-        "compliance:external-audit-diligence-detail", pk=extension.diligence_id
-    )
+    return redirect("compliance:external-audit-diligence-detail", pk=extension.diligence_id)
 
 
 @login_required
@@ -2545,12 +2544,16 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
             response_due_date__gte=timezone.localdate(),
             response_due_date__lte=timezone.localdate() + timedelta(days=30),
         )
-    eligible_engagements = ExternalAuditEngagement.objects.filter(
-        program__in=scoped_programs(
-            request.user,
-            capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
+    eligible_engagements = (
+        ExternalAuditEngagement.objects.filter(
+            program__in=scoped_programs(
+                request.user,
+                capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
+            )
         )
-    ).exclude(status=ExternalAuditEngagementStatus.CLOSED).select_related("program")
+        .exclude(status=ExternalAuditEngagementStatus.CLOSED)
+        .select_related("program")
+    )
     creation_options = [
         {
             "label": f"{engagement.reference} — {engagement.title}",
@@ -2584,7 +2587,7 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
-            f'busca: “{query}”' if query else None,
+            f"busca: “{query}”" if query else None,
             deadline_labels.get(deadline),
         ],
     )
@@ -2636,9 +2639,7 @@ def external_report_create(request: HttpRequest, engagement_pk) -> HttpResponse:
         {
             "form": form,
             "title": "Registrar relatório de auditoria independente",
-            "cancel_url": reverse(
-                "compliance:external-audit-engagement-detail", args=[engagement.pk]
-            ),
+            "cancel_url": reverse("compliance:external-audit-engagement-detail", args=[engagement.pk]),
             "engagement": engagement,
         },
     )
@@ -2648,8 +2649,7 @@ def _external_report_for_user(request, pk):
     visible_findings = scoped_findings(request.user).select_related("owner")
     return get_object_or_404(
         ExternalAuditReport.objects.filter(
-            Q(program__in=scoped_programs(request.user))
-            | Q(findings__in=visible_findings)
+            Q(program__in=scoped_programs(request.user)) | Q(findings__in=visible_findings)
         )
         .select_related("engagement", "program", "registered_by")
         .prefetch_related(Prefetch("findings", queryset=visible_findings))
@@ -2731,14 +2731,18 @@ def external_finding_create(request: HttpRequest, report_pk) -> HttpResponse:
 
 @compliance_access
 def finding_list(request: HttpRequest) -> HttpResponse:
-    eligible_reports = ExternalAuditReport.objects.filter(
-        program__in=scoped_programs(
-            request.user,
-            capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
-        ),
-    ).exclude(
-        engagement__status=ExternalAuditEngagementStatus.CLOSED,
-    ).select_related("engagement", "program")
+    eligible_reports = (
+        ExternalAuditReport.objects.filter(
+            program__in=scoped_programs(
+                request.user,
+                capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
+            ),
+        )
+        .exclude(
+            engagement__status=ExternalAuditEngagementStatus.CLOSED,
+        )
+        .select_related("engagement", "program")
+    )
     creation_options = [
         {
             "label": f"{report.reference} — {report.title}",
@@ -2750,12 +2754,9 @@ def finding_list(request: HttpRequest) -> HttpResponse:
     findings = scoped_findings(request.user).prefetch_related("responses")
     query = request.GET.get("q", "").strip()
     origin = request.GET.get("origin", "").strip()
-    status = request.GET.get("status", "").strip()
     severity = request.GET.get("severity", "").strip()
     if origin not in {"", "internal", "external"}:
         origin = ""
-    if status not in {"", *FindingStatus.values}:
-        status = ""
     if severity not in {"", *FindingSeverity.values}:
         severity = ""
     if query:
@@ -2772,8 +2773,6 @@ def finding_list(request: HttpRequest) -> HttpResponse:
             | Q(owner__last_name__icontains=query)
             | Q(owner__username__icontains=query)
         )
-    if status:
-        findings = findings.filter(status=status)
     if severity:
         findings = findings.filter(severity=severity)
     internal_queryset = findings.filter(assessment__isnull=False)
@@ -2812,13 +2811,6 @@ def finding_list(request: HttpRequest) -> HttpResponse:
                 empty_label="Todas as origens",
             ),
             choice_filter(
-                "status",
-                "Situação",
-                status,
-                FindingStatus.choices,
-                empty_label="Todas as situações",
-            ),
-            choice_filter(
                 "severity",
                 "Severidade",
                 severity,
@@ -2827,9 +2819,8 @@ def finding_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
-            f'busca: “{query}”' if query else None,
+            f"busca: “{query}”" if query else None,
             {"internal": "achados internos", "external": "achados externos"}.get(origin),
-            dict(FindingStatus.choices).get(status),
             dict(FindingSeverity.choices).get(severity),
         ],
     )
@@ -2842,7 +2833,6 @@ def finding_list(request: HttpRequest) -> HttpResponse:
             "creation_options": creation_options,
             "query": query,
             "origin": origin,
-            "status": status,
             "severity": severity,
             **filters,
         },
@@ -2854,10 +2844,10 @@ def finding_detail(request: HttpRequest, pk) -> HttpResponse:
     finding = _finding_for_user(request, pk)
     for action in finding.actions.all():
         action.user_can_handle = can_handle_finding_action(request.user, action)
+        action.evidence_form = FindingActionEvidenceForm(auto_id=f"action-{action.pk}-%s")
     can_respond = finding.owner_id == request.user.pk or can_coordinate_findings(
         request.user, finding.program
     )
-    can_submit_conclusion = finding.owner_id == request.user.pk
     response_statuses = {response.status for response in finding.responses.all()}
     has_open_or_sent_response = bool(
         response_statuses
@@ -2869,41 +2859,6 @@ def finding_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     deadline_extension_form = FindingDeadlineExtensionForm(finding=finding)
     can_edit = can_edit_finding(request.user, finding)
-    finding_guidance = {
-        FindingStatus.OPEN: {
-            "action": "Definir o tratamento e iniciar as providências.",
-            "responsible": finding.owner or "Coordenação do programa",
-            "step": 1,
-        },
-        FindingStatus.REMEDIATING: {
-            "action": "Concluir as providências, anexar evidências e submeter a síntese.",
-            "responsible": finding.owner or "Responsável da 1ª linha",
-            "step": 2,
-        },
-        FindingStatus.VERIFYING: {
-            "action": "Validar a conclusão ou devolver à 1ª linha com justificativa.",
-            "responsible": "Gestor de conformidade da 2ª linha",
-            "step": 3,
-        },
-        FindingStatus.INTERNALLY_COMPLETED: {
-            "action": (
-                "Registrar o encerramento externo após o envio da resposta."
-                if finding.external_report_id
-                else "Tratamento concluído e preservado para acompanhamento."
-            ),
-            "responsible": (
-                "Gestor de conformidade da 2ª linha"
-                if finding.external_report_id
-                else "Histórico interno"
-            ),
-            "step": 4,
-        },
-        FindingStatus.CLOSED: {
-            "action": "Fluxo encerrado; respostas, evidências e decisões são somente leitura.",
-            "responsible": "Histórico encerrado",
-            "step": 5,
-        },
-    }[finding.status]
     return render(
         request,
         "compliance/finding_detail.html",
@@ -2911,31 +2866,28 @@ def finding_detail(request: HttpRequest, pk) -> HttpResponse:
             "finding": finding,
             "can_coordinate": can_coordinate_findings(request.user, finding.program),
             "can_edit": can_edit,
+            "can_reassess": bool(finding.assessment_id)
+            and can_manage_program(request.user, finding.program)
+            and finding.program.status == ProgramStatus.ACTIVE
+            and ProgramControl.objects.filter(
+                baseline_id=finding.program.current_baseline_id,
+                control__code=finding.assessment.program_control.control.code,
+            )
+            .filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode="LOCAL"))
+            .exists(),
             "can_add_action": can_create_finding_action(request.user, finding),
             "can_respond": can_respond,
-            "can_submit_conclusion": can_submit_conclusion,
             "can_submit_response": can_respond
             and finding.external_report_id is not None
-            and finding.status != FindingStatus.CLOSED
             and not has_open_or_sent_response,
-            "can_request_extension": can_respond
-            and bool(deadline_extension_form.fields["kind"].choices),
+            "can_request_extension": can_respond and bool(deadline_extension_form.fields["kind"].choices),
             "can_review": can_review_program(request.user, finding.program),
             "has_sent_response": FindingResponseStatus.SENT in response_statuses,
-            "risk_form": RiskLinkForm(program=finding.program, finding=finding),
+            "risk_form": RiskLinkForm(program=finding.program, finding=finding, user=request.user),
             "response_form": FindingResponseForm(),
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
-            "action_evidence_form": FindingActionEvidenceForm(),
             "deadline_extension_form": deadline_extension_form,
-            "next_action": finding_guidance,
-            "workflow_steps": [
-                "Triar",
-                "Executar providências",
-                "Validar",
-                "Responder",
-                "Encerrar",
-            ],
         },
     )
 
@@ -2964,32 +2916,18 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 @require_POST
-def finding_move(request: HttpRequest, pk, target: str) -> HttpResponse:
-    finding = _finding_for_user(request, pk)
-    try:
-        transition_finding(finding, request.user, target, notes=request.POST.get("notes", ""))
-    except ValidationError as exc:
-        messages.error(request, _error_message(exc))
-    else:
-        messages.success(request, "Situação do achado atualizada.")
-    return redirect("compliance:finding-detail", pk=finding.pk)
-
-
-@login_required
-@require_POST
 def finding_link_risks(request: HttpRequest, pk) -> HttpResponse:
     finding = _finding_for_user(request, pk)
     if not can_edit_finding(request.user, finding):
         raise PermissionDenied
-    form = RiskLinkForm(request.POST, program=finding.program, finding=finding)
+    form = RiskLinkForm(request.POST, program=finding.program, finding=finding, user=request.user)
     if form.is_valid():
-        risks = form.cleaned_data["risks"]
-        finding.risks.set(risks)
-        finding.risk_disposition = "LINKED" if risks else "NOT_APPLICABLE"
-        finding.risk_justification = form.cleaned_data["no_link_justification"].strip()
-        finding.full_clean()
-        finding.save(update_fields=["risk_disposition", "risk_justification", "updated_at"])
-        messages.success(request, "Triagem de risco registrada.")
+        try:
+            set_finding_risks(finding, request.user, form.cleaned_data["risks"])
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            messages.success(request, "Achado encaminhado ao registro central de riscos.")
     else:
         messages.error(request, _error_message(ValidationError(form.errors.as_text())))
     return redirect("compliance:finding-detail", pk=finding.pk)
@@ -3000,7 +2938,11 @@ def finding_action_create(request: HttpRequest, finding_pk) -> HttpResponse:
     finding = _finding_for_user(request, finding_pk)
     if not can_create_finding_action(request.user, finding):
         raise PermissionDenied
-    form = FindingActionForm(request.POST or None, finding=finding)
+    form = FindingActionForm(
+        request.POST or None,
+        finding=finding,
+        initial={"owner": finding.owner_id, "due_date": finding.remediation_due_date},
+    )
     if request.method == "POST" and form.is_valid():
         try:
             create_finding_action(
@@ -3037,16 +2979,37 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
     if not can_handle_finding_action(request.user, action):
         raise PermissionDenied
     form = FindingActionCompletionForm(request.POST) if target == FindingActionStatus.COMPLETED else None
-    if form is not None and not form.is_valid():
-        messages.error(request, "Registre a conclusão da providência.")
+    evidence_form = None
+    if form is not None and (
+        request.FILES or any(request.POST.get(key) for key in ("title", "description", "url"))
+    ):
+        evidence_form = FindingActionEvidenceForm(request.POST, request.FILES)
+    valid = all([form is None or form.is_valid(), evidence_form is None or evidence_form.is_valid()])
+    if not valid:
+        errors = [
+            bound.errors.as_text() for bound in (form, evidence_form) if bound is not None and bound.errors
+        ]
+        messages.error(request, " ".join(errors))
     else:
         try:
-            transition_finding_action(
-                action,
-                request.user,
-                target,
-                completion_notes=form.cleaned_data["completion_notes"] if form else "",
-            )
+            with transaction.atomic():
+                action = FindingAction.objects.select_for_update().get(pk=action.pk)
+                if evidence_form is not None:
+                    data = evidence_form.cleaned_data
+                    create_action_evidence(
+                        actor=request.user,
+                        action=action,
+                        title=data["title"],
+                        description=data["description"],
+                        upload=data["file"],
+                        url=data["url"],
+                    )
+                transition_finding_action(
+                    action,
+                    request.user,
+                    target,
+                    completion_notes=form.cleaned_data["completion_notes"] if form else "",
+                )
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
@@ -3085,9 +3048,7 @@ def finding_action_evidence_upload(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def finding_action_evidence_remove(request: HttpRequest, pk) -> HttpResponse:
-    evidence = get_object_or_404(
-        EvidenceArtifact.objects.select_related("finding_action__finding"), pk=pk
-    )
+    evidence = get_object_or_404(EvidenceArtifact.objects.select_related("finding_action__finding"), pk=pk)
     if not evidence.finding_action_id:
         raise PermissionDenied
     finding_id = evidence.finding_action.finding_id
@@ -3107,9 +3068,7 @@ def finding_response_submit(request: HttpRequest, pk) -> HttpResponse:
     form = FindingResponseForm(request.POST)
     if form.is_valid():
         try:
-            submit_finding_response(
-                finding, request.user, response_text=form.cleaned_data["response_text"]
-            )
+            submit_finding_response(finding, request.user, response_text=form.cleaned_data["response_text"])
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
@@ -3167,9 +3126,7 @@ def finding_response_send(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def finding_deadline_extension_request(request: HttpRequest, finding_pk) -> HttpResponse:
     finding = _finding_for_user(request, finding_pk)
-    if finding.owner_id != request.user.pk and not can_coordinate_findings(
-        request.user, finding.program
-    ):
+    if finding.owner_id != request.user.pk and not can_coordinate_findings(request.user, finding.program):
         raise PermissionDenied
     form = FindingDeadlineExtensionForm(request.POST or None, finding=finding)
     if request.method == "POST" and form.is_valid():
@@ -3201,9 +3158,7 @@ def finding_deadline_extension_request(request: HttpRequest, finding_pk) -> Http
 @login_required
 @require_POST
 def finding_deadline_extension_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
-    extension = get_object_or_404(
-        FindingDeadlineExtension.objects.select_related("finding__program"), pk=pk
-    )
+    extension = get_object_or_404(FindingDeadlineExtension.objects.select_related("finding__program"), pk=pk)
     if not can_review_program(request.user, extension.finding.program):
         raise PermissionDenied
     try:
@@ -3224,14 +3179,10 @@ def finding_deadline_extension_decide(request: HttpRequest, pk, decision: str) -
 def report_list(request: HttpRequest) -> HttpResponse:
     programs = list(scoped_programs(request.user))
     campaign_program_ids = set(
-        AssessmentCampaign.objects.filter(program__in=programs).values_list(
-            "program_id", flat=True
-        )
+        AssessmentCampaign.objects.filter(program__in=programs).values_list("program_id", flat=True)
     )
     eligible_programs = [
-        program
-        for program in programs
-        if program.current_baseline_id or program.pk in campaign_program_ids
+        program for program in programs if program.current_baseline_id or program.pk in campaign_program_ids
     ]
     reports = ComplianceReport.objects.filter(program__in=programs).select_related(
         "program", "campaign", "requested_by"
@@ -3285,7 +3236,7 @@ def report_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
-            f'busca: “{query}”' if query else None,
+            f"busca: “{query}”" if query else None,
             dict(ReportStatus.choices).get(status),
             dict(ReportFormat.choices).get(report_format),
         ],
@@ -3295,6 +3246,9 @@ def report_list(request: HttpRequest) -> HttpResponse:
         "compliance/report_list.html",
         {
             "reports": page,
+            "has_pending_reports": any(
+                item.status in {ReportStatus.PENDING, ReportStatus.PROCESSING} for item in page
+            ),
             "page": page,
             "query": query,
             "status": status,
@@ -3314,19 +3268,35 @@ def report_request(request: HttpRequest, program_pk) -> HttpResponse:
     program = _program_for_user(request, program_pk)
     if request.method == "POST" and is_audit_user(request.user):
         raise PermissionDenied
-    form = ReportRequestForm(request.POST or None, program=program)
+    initial = {}
+    if request.GET.get("campaign"):
+        try:
+            campaign = get_object_or_404(program.campaigns, pk=request.GET["campaign"])
+        except ValidationError as exc:
+            raise Http404 from exc
+        initial["campaign"] = campaign.pk
+    form = ReportRequestForm(request.POST or None, program=program, initial=initial)
     if request.method == "POST" and form.is_valid():
-        report = form.save(commit=False)
-        report.program = program
-        report.requested_by = request.user
-        report.save()
-        BackgroundJob.enqueue(
-            "compliance.report.generate",
-            {"report_id": str(report.pk)},
-            unique_key=f"compliance-report:{report.pk}",
-            priority=60,
+        formats = (
+            ReportFormat.values if form.cleaned_data["format"] == "BOTH" else [form.cleaned_data["format"]]
         )
-        messages.success(request, "Exportação enviada para processamento.")
+        with transaction.atomic():
+            for report_format in formats:
+                report = ComplianceReport.objects.create(
+                    program=program,
+                    campaign=form.cleaned_data["campaign"],
+                    format=report_format,
+                    requested_by=request.user,
+                )
+                BackgroundJob.enqueue(
+                    "compliance.report.generate",
+                    {"report_id": str(report.pk)},
+                    unique_key=f"compliance-report:{report.pk}",
+                    priority=60,
+                )
+        messages.success(
+            request, "Exportação enviada para processamento. A lista será atualizada automaticamente."
+        )
         return redirect("compliance:report-list")
     return render(
         request,
@@ -3334,7 +3304,7 @@ def report_request(request: HttpRequest, program_pk) -> HttpResponse:
         {
             "form": form,
             "title": "Exportar resultados de conformidade",
-            "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
+            "cancel_url": reverse("compliance:report-list"),
             "program": program,
         },
     )

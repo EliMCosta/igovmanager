@@ -43,7 +43,6 @@ from compliance.models import (
     FindingAction,
     FindingActionStatus,
     FindingResponseStatus,
-    FindingStatus,
     ProgramStatus,
     ReferenceSourceKind,
     ReportFormat,
@@ -96,7 +95,6 @@ from compliance.services.findings import (
     review_finding_response,
     send_finding_response,
     submit_finding_response,
-    transition_finding,
     transition_finding_action,
 )
 from compliance.services.programs import (
@@ -108,6 +106,7 @@ from compliance.services.programs import (
 )
 from compliance.services.reports import build_report_snapshot, generate_report
 from compliance.services.workflow import (
+    add_assessment_test,
     approve_assessment,
     cancel_campaign,
     decide_exception,
@@ -137,6 +136,7 @@ from governance.models import (
 )
 from governance.services.responsibilities import collect_open_responsibilities
 from tests.planning_helpers import plan_execution
+from tests.procedure_helpers import approve_test, prepare_procedures
 
 
 def _passive_pdf_bytes() -> bytes:
@@ -234,7 +234,7 @@ def synthetic_scf_csv(*, duplicate=False, bad_cadence=False) -> bytes:
 def catalog_factory(user_factory):
     counter = 0
 
-    def create(version="test"):
+    def create(version="test", *, control_code="GOV-01"):
         nonlocal counter
         counter += 1
         importer = user_factory(role=None, username=f"importer{counter}")
@@ -249,7 +249,7 @@ def catalog_factory(user_factory):
         control = SCFControl.objects.create(
             release=release,
             domain=domain,
-            code="GOV-01",
+            code=control_code,
             source_domain_name="Governance",
             title="Governança",
             description="Descrição",
@@ -300,6 +300,19 @@ def configured_baseline(program, release, control, actor, *, parent_revision=Non
     return baseline, item
 
 
+def complete_control_test(assessment, actor):
+    test = ControlTest.objects.create(
+        program_control=assessment.program_control,
+        name="Verificação do controle", objective="Verificar implementação",
+        procedure="Inspecionar evidências", expected_result="Controle implementado",
+    )
+    approve_test(test)
+    assessment.test_runs.update(result="PASS")
+    run = add_assessment_test(assessment, actor, test.pk)
+    run.result = "PASS"
+    run.save()
+
+
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_campaign_cancellation_prevents_assessment_approval(catalog_factory, user_factory):
     import time
@@ -317,6 +330,7 @@ def test_concurrent_campaign_cancellation_prevents_assessment_approval(catalog_f
     baseline, _ = configured_baseline(program, release, control, executor)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
+    prepare_procedures(program)
     campaign = start_campaign(
         program=program,
         name="Campanha concorrente",
@@ -326,6 +340,7 @@ def test_concurrent_campaign_cancellation_prevents_assessment_approval(catalog_f
         reviewer=reviewer,
     )
     assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
     assessment.result = ConformityResult.NONCONFORMING
     assessment.actual_maturity = 0
     assessment.save()
@@ -454,6 +469,7 @@ def test_compliance_api_campaign_review_recovery_and_report_job(client, catalog_
     base = "/api/v1/conformidade/"
     plan_execution(baseline=baseline)
     assert client.post(base + f"baselines/{baseline.pk}/ativar/").status_code == 200
+    prepare_procedures(program)
     response = client.post(
         base + "campanhas/",
         {
@@ -469,6 +485,7 @@ def test_compliance_api_campaign_review_recovery_and_report_job(client, catalog_
     assert response.status_code == 201
     campaign = program.campaigns.get(pk=response.json()["id"])
     assessment = campaign.assessments.get()
+    complete_control_test(assessment, manager)
     url = base + f"avaliacoes/{assessment.pk}/"
     assert client.post(url + "submeter/").status_code == 400
     assessment.refresh_from_db()
@@ -541,6 +558,7 @@ def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle
     assert all(item["ready"] for item in readiness)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
+    prepare_procedures(program)
     campaign = start_campaign(
         program=program,
         name="Campanha a cancelar",
@@ -575,6 +593,7 @@ def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle
     with pytest.raises(ValidationError, match="arquivados"):
         create_next_baseline(program, release, manager)
     with pytest.raises(ValidationError, match="arquivados"):
+        prepare_procedures(program)
         start_campaign(
             program=program,
             name="Campanha indevida",
@@ -611,6 +630,7 @@ def test_cancelled_campaign_freezes_test_runs_and_evidence(
     )
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
+    prepare_procedures(program)
     campaign = start_campaign(
         program=program,
         name="Campanha com histórico",
@@ -691,6 +711,7 @@ def test_scheduler_replaces_cancelled_work_without_overdue_alerts(
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     yesterday = timezone.localdate() - timedelta(days=1)
+    prepare_procedures(program)
     cancelled = start_campaign(
         program=program,
         name="Recorrência cancelada",
@@ -724,6 +745,7 @@ def test_scheduler_does_not_recreate_a_same_day_cancelled_recurrence(
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
 
+    prepare_procedures(program)
     first = schedule_compliance_work()
     campaign = program.campaigns.get(status=CampaignStatus.ACTIVE)
     cancel_campaign(campaign, manager, reason="Recorrência cancelada para o ciclo atual.")
@@ -737,6 +759,7 @@ def test_scheduler_does_not_recreate_a_same_day_cancelled_recurrence(
 
 
 @pytest.mark.django_db
+
 def test_readiness_validates_all_rasci_assignees_and_link_scope(
     catalog_factory, user_factory, unit, other_unit
 ):
@@ -800,6 +823,7 @@ def test_campaign_api_requires_explicit_controls_from_the_active_baseline(
     baseline, item = configured_baseline(program, release, control, manager)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
+    prepare_procedures(program)
     client.force_login(manager)
     payload = {
         "program": str(program.pk),
@@ -1184,6 +1208,7 @@ def test_explicit_unit_adoption_and_central_result_inheritance(
     )
     plan_execution(baseline=parent_baseline)
     activate_baseline(parent_baseline, executor)
+    prepare_procedures(institutional)
     campaign = start_campaign(
         program=institutional,
         name="Central",
@@ -1193,6 +1218,18 @@ def test_explicit_unit_adoption_and_central_result_inheritance(
         reviewer=second_line,
     )
     assessment = campaign.assessments.get()
+    test = ControlTest.objects.create(
+        program_control=parent_item,
+        name="Teste institucional",
+        objective="Uniformizar a verificação",
+        procedure="Revisar a política",
+        expected_result="Política aprovada",
+    )
+    approve_test(test)
+    assessment.test_runs.update(result="PASS")
+    run = add_assessment_test(assessment, executor, test.pk)
+    run.result = "PASS"
+    run.save()
     assessment.result = ConformityResult.CONFORMS
     assessment.actual_maturity = 3
     assessment.save()
@@ -1213,13 +1250,7 @@ def test_explicit_unit_adoption_and_central_result_inheritance(
     )
     submit_assessment(assessment, executor)
     approve_assessment(assessment, second_line)
-    ControlTest.objects.create(
-        program_control=parent_item,
-        name="Teste institucional",
-        objective="Uniformizar a verificação",
-        procedure="Revisar a política",
-        expected_result="Política aprovada",
-    )
+
 
     unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     child = ComplianceProgram.objects.create(code="LOCAL", name="Unidade", unit=unit, parent=institutional)
@@ -1229,7 +1260,7 @@ def test_explicit_unit_adoption_and_central_result_inheritance(
     assert warnings == []
     child_item = child_baseline.controls.get()
     assert child_item.inherited and child_item.execution_mode == ExecutionMode.CENTRAL
-    assert child_item.tests.get().name == "Teste institucional"
+    assert child_item.tests.filter(name="Teste institucional").exists()
     plan_execution(baseline=child_baseline)
     activate_baseline(child_baseline, unit_manager)
     child.refresh_from_db()
@@ -1298,6 +1329,7 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
     assert exception_response.status_code == 200
     assert exception_response.context["total"] == 1
     assert exception_response.context["page"].object_list[0]["exception"].pk == exception.pk
+    prepare_procedures(child)
     schedule_compliance_work()
     assert item.assessments.count() == 0
     ControlException.objects.filter(pk=exception.pk).update(
@@ -1312,6 +1344,7 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
 
 
 @pytest.mark.django_db
+
 def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(catalog_factory, user_factory):
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -1320,6 +1353,7 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
     baseline, _ = configured_baseline(program, release, control, executor)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
+    prepare_procedures(program)
     campaign = start_campaign(
         program=program,
         name="Teste",
@@ -1329,6 +1363,7 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
         reviewer=second_line,
     )
     assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
     assert assessment.snapshot["executor_id"] == str(executor.pk)
     assert assessment.snapshot["reviewer_id"] == str(second_line.pk)
     assert assessment.snapshot["due_date"] == campaign.due_date.isoformat()
@@ -1352,7 +1387,7 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.APPROVED
     finding = ComplianceFinding.objects.get(assessment=assessment)
-    assert finding.status == FindingStatus.OPEN
+    assert finding.assessment_id == assessment.pk
     assert ComplianceFinding.objects.filter(assessment=assessment).count() == 1
     with pytest.raises(ValidationError, match="imutáveis"):
         assessment.save()
@@ -1403,6 +1438,7 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     assert reverse("compliance:campaign-create", args=[ready_program.pk]) in assessment_page
     assert reverse("compliance:campaign-create", args=[archived_program.pk]) not in assessment_page
 
+    prepare_procedures(ready_program)
     campaign = start_campaign(
         program=ready_program,
         name="Campanha navegável",
@@ -1420,6 +1456,17 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     assert "Nova exportação" in exports_page
     assert reverse("compliance:report-request", args=[ready_program.pk]) in exports_page
     assert reverse("compliance:report-request", args=[unready_program.pk]) not in exports_page
+
+    request_url = reverse("compliance:report-request", args=[ready_program.pk])
+    report_form = client.get(request_url)
+    assert report_form.status_code == 200
+    assert report_form.context["cancel_url"] == reverse("compliance:report-list")
+    assert report_form.context["management_navigation"]["item"] == "exports"
+    assert report_form.context["management_navigation"]["local_item"] == "compliance-reports"
+    submitted = client.post(request_url, {"format": ReportFormat.CSV, "campaign": campaign.pk})
+    assert submitted.status_code == 302
+    assert submitted.url == reverse("compliance:report-list")
+    assert ComplianceReport.objects.filter(program=ready_program, campaign=campaign, requested_by=manager).exists()
 
 
 @pytest.mark.django_db
@@ -1565,6 +1612,7 @@ def test_assessment_approval_advances_due_date_after_owner_role_is_removed(
     baseline, item = configured_baseline(program, release, control, executor)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
+    prepare_procedures(program)
     campaign = start_campaign(
         program=program,
         name="Teste após alteração de papel",
@@ -1574,6 +1622,7 @@ def test_assessment_approval_advances_due_date_after_owner_role_is_removed(
         reviewer=second_line,
     )
     assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
     assessment.result = ConformityResult.NOT_APPLICABLE
     assessment.actual_maturity = 0
     assessment.justification = "O controle não se aplica neste ciclo."
@@ -1591,155 +1640,8 @@ def test_assessment_approval_advances_due_date_after_owner_role_is_removed(
 
 
 @pytest.mark.django_db
-def test_finding_requires_second_line_validation(client, catalog_factory, user_factory):
-    release, control, _ = catalog_factory()
-    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
-    remediation_executor = user_factory(role=Role.COMPLIANCE_MANAGER)
-    verifier = user_factory(role=Role.COMPLIANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="INST", name="Institucional")
-    baseline, _ = configured_baseline(program, release, control, executor)
-    plan_execution(baseline=baseline)
-    activate_baseline(baseline, executor)
-    campaign = start_campaign(
-        program=program,
-        name="Teste",
-        starts_on=timezone.localdate(),
-        due_date=timezone.localdate(),
-        actor=executor,
-        reviewer=verifier,
-    )
-    assessment = campaign.assessments.get()
-    assessment.result = ConformityResult.NONCONFORMING
-    assessment.actual_maturity = 1
-    assessment.justification = "Falha"
-    assessment.save()
-    submit_assessment(assessment, executor)
-    approve_assessment(assessment, verifier)
-    finding = assessment.findings.get()
-    finding.response_due_date = timezone.localdate() + timedelta(days=10)
-    with pytest.raises(ValidationError, match="só se aplica"):
-        finding.full_clean()
-    finding.response_due_date = None
-    finding.severity = "HIGH"
-    finding.owner = executor
-    finding.remediation_due_date = timezone.localdate() + timedelta(days=20)
-    finding.risk_disposition = RiskDisposition.NOT_APPLICABLE
-    finding.risk_justification = "Desvio operacional sem alteração do cenário de risco."
-    finding.save()
-    client.force_login(executor)
-    findings_response = client.get(reverse("compliance:finding-list"))
-    assert list(findings_response.context["internal_findings"]) == [finding]
-    assert findings_response.context["external_findings"].paginator.count == 0
-    edit_response = client.get(reverse("compliance:finding-edit", args=[finding.pk]))
-    assert edit_response.status_code == 200
-    assert 'name="response_due_date"' not in edit_response.content.decode()
-    action = create_finding_action(
-        finding=finding,
-        actor=executor,
-        title="Corrigir configuração",
-        description="Aplicar a configuração aprovada.",
-        owner=remediation_executor,
-        due_date=finding.remediation_due_date,
-    )
-    transition_finding(finding, executor, FindingStatus.REMEDIATING)
-    action_evidence = create_action_evidence(
-        actor=remediation_executor,
-        action=action,
-        title="Registro da correção",
-        url="https://example.org/correcao",
-    )
-    with pytest.raises(ValidationError, match="avaliação e de providência"):
-        create_evidence(
-            actor=executor,
-            program=program,
-            assessment=assessment,
-            title="Sucessão entre origens distintas",
-            url="https://example.org/sucessao-invalida",
-            supersedes=action_evidence,
-        )
-    transition_finding_action(
-        action,
-        remediation_executor,
-        FindingActionStatus.COMPLETED,
-        completion_notes="Configuração aplicada.",
-    )
-    conclusion_url = reverse(
-        "compliance:finding-move",
-        args=[finding.pk, FindingStatus.VERIFYING],
-    )
-    client.force_login(verifier)
-    coordinator_detail = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
-    assert conclusion_url not in coordinator_detail.content.decode()
-    client.force_login(executor)
-    owner_detail = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
-    assert conclusion_url in owner_detail.content.decode()
-    with pytest.raises(ValidationError, match="1ª linha responsável"):
-        transition_finding(
-            finding,
-            verifier,
-            FindingStatus.VERIFYING,
-            notes="Coordenação tentando submeter e validar a conclusão.",
-        )
-    transition_finding(
-        finding,
-        executor,
-        FindingStatus.VERIFYING,
-        notes="Todas as providências foram executadas.",
-    )
-    with pytest.raises(ValidationError, match="2ª linha"):
-        transition_finding(
-            finding,
-            executor,
-            FindingStatus.INTERNALLY_COMPLETED,
-            notes="Eu mesmo validei.",
-        )
-    with pytest.raises(ValidationError, match="executou"):
-        transition_finding(
-            finding,
-            remediation_executor,
-            FindingStatus.INTERNALLY_COMPLETED,
-            notes="Validação pelo executor da providência.",
-        )
-    client.force_login(verifier)
-    detail_response = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
-    assert "Todas as providências foram executadas." in detail_response.content.decode()
-    transition_finding(
-        finding,
-        verifier,
-        FindingStatus.INTERNALLY_COMPLETED,
-        notes="Evidências e conclusão validadas.",
-    )
-    finding.refresh_from_db()
-    assert finding.status == FindingStatus.INTERNALLY_COMPLETED
-    assert finding.completed_by == verifier
-    assert finding.remediation_summary == "Todas as providências foram executadas."
-    assert finding.completion_notes == "Evidências e conclusão validadas."
-    detail_response = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
-    assert reverse("compliance:finding-edit", args=[finding.pk]) not in detail_response.content.decode()
-    assert client.get(reverse("compliance:finding-edit", args=[finding.pk])).status_code == 403
-    assert (
-        client.post(
-            reverse("compliance:finding-link-risks", args=[finding.pk]),
-            {"no_link_justification": "Tentativa posterior à conclusão."},
-        ).status_code
-        == 403
-    )
-    assert (
-        client.patch(
-            f"/api/v1/conformidade/achados/{finding.pk}/",
-            {"severity": "LOW"},
-            content_type="application/json",
-        ).status_code
-        == 403
-    )
-    finding.severity = "LOW"
-    with pytest.raises(ValidationError, match="reabertos"):
-        finding.save()
-
-
-@pytest.mark.django_db
 def test_external_audit_finding_tracks_response_and_providences_separately(
-    tmp_path, user_factory
+    tmp_path, user_factory, unit
 ):
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -1810,35 +1712,19 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
             remediation_due_date=deadline_finding.remediation_due_date
         )
         deadline_finding.refresh_from_db()
-        with pytest.raises(ValidationError, match="providência não pode ultrapassar"):
-            transition_finding(
-                deadline_finding,
-                second_line,
-                FindingStatus.REMEDIATING,
-            )
 
         unanswered_finding = create_external_finding(
             report=report,
             actor=second_line,
             reference="ACH-SEM-RESPOSTA",
-            title="Conclusão interna sem resposta externa",
+            title="Providência sem resposta externa",
             description="A providência terminou, mas a resposta externa continua pendente.",
             severity="LOW",
             owner=owner,
             response_due_date=timezone.localdate() - timedelta(days=1),
             remediation_due_date=timezone.localdate() + timedelta(days=30),
         )
-        ComplianceFinding.objects.filter(pk=unanswered_finding.pk).update(
-            status=FindingStatus.INTERNALLY_COMPLETED
-        )
         unanswered_finding.refresh_from_db()
-        with pytest.raises(ValidationError, match="resposta formal"):
-            transition_finding(
-                unanswered_finding,
-                second_line,
-                FindingStatus.CLOSED,
-                notes="Tentativa de encerramento sem resposta.",
-            )
         assert any(
             item["url"]
             == reverse("compliance:finding-detail", args=[unanswered_finding.pk])
@@ -1866,8 +1752,10 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
             job_type="notification.email",
             unique_key=f"email:{finding_notification.dedup_key}",
         ).exists()
-        finding.risk_disposition = RiskDisposition.NOT_APPLICABLE
-        finding.risk_justification = "O risco já está coberto pelo controle corretivo."
+        from tests.test_risk_governance import create_risk
+
+        finding.risks.add(create_risk(unit, owner))
+        finding.risk_disposition = RiskDisposition.LINKED
         finding.save()
         action = create_finding_action(
             finding=finding,
@@ -1935,7 +1823,6 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
         extension.justification = "Tentativa de alterar o histórico."
         with pytest.raises(ValidationError, match="imutável"):
             extension.save()
-        transition_finding(finding, second_line, FindingStatus.REMEDIATING)
 
         response = submit_finding_response(
             finding,
@@ -1969,7 +1856,6 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
         response.refresh_from_db()
         finding.refresh_from_db()
         assert response.status == FindingResponseStatus.SENT
-        assert finding.status == FindingStatus.REMEDIATING
         assert finding.response_overdue is False
         with pytest.raises(ValidationError, match="já foi enviada"):
             submit_finding_response(
@@ -1985,7 +1871,7 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
             owner,
             kind="REMEDIATION",
             requested_due_date=finding.remediation_due_date + timedelta(days=5),
-            justification="Solicitação pendente antes da conclusão do achado.",
+            justification="Solicitação pendente durante a execução da providência.",
         )
 
         create_action_evidence(
@@ -2012,30 +1898,11 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
             FindingActionStatus.COMPLETED,
             completion_notes="Nova versão publicada.",
         )
-        transition_finding(
-            finding,
-            owner,
-            FindingStatus.VERIFYING,
-            notes="Providência concluída com evidência anexada.",
-        )
-        with pytest.raises(ValidationError, match="prorrogação pendente"):
-            transition_finding(
-                finding,
-                second_line,
-                FindingStatus.INTERNALLY_COMPLETED,
-                notes="Conclusão ainda não pode ser validada.",
-            )
         decide_deadline_extension(
             stale_extension,
             second_line,
             approve=False,
             notes="As providências já foram concluídas no prazo vigente.",
-        )
-        transition_finding(
-            finding,
-            second_line,
-            FindingStatus.INTERNALLY_COMPLETED,
-            notes="Conclusão validada pela gestão de conformidade.",
         )
         with pytest.raises(ValidationError, match="após o envio"):
             request_deadline_extension(
@@ -2045,37 +1912,7 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
                 requested_due_date=finding.response_due_date + timedelta(days=1),
                 justification="Tentativa de prorrogar uma resposta já enviada.",
             )
-        with pytest.raises(ValidationError, match="conclusão interna"):
-            request_deadline_extension(
-                finding,
-                owner,
-                kind="REMEDIATION",
-                requested_due_date=finding.remediation_due_date + timedelta(days=1),
-                justification="Tentativa de prorrogar providências concluídas.",
-            )
-        transition_finding(
-            finding,
-            second_line,
-            FindingStatus.CLOSED,
-            notes="Encerramento confirmado no ofício EXT-45.",
-        )
         finding.refresh_from_db()
-        assert finding.status == FindingStatus.CLOSED
-        assert finding.external_closure_notes == "Encerramento confirmado no ofício EXT-45."
-        with pytest.raises(ValidationError, match="encerrados"):
-            submit_finding_response(
-                finding,
-                owner,
-                response_text="Tentativa de responder um achado encerrado.",
-            )
-        with pytest.raises(ValidationError, match="encerrados"):
-            request_deadline_extension(
-                finding,
-                owner,
-                kind="REMEDIATION",
-                requested_due_date=finding.remediation_due_date + timedelta(days=1),
-                justification="Tentativa de prorrogar um achado encerrado.",
-            )
         with pytest.raises(ValidationError, match="já foi decidida"):
             decide_deadline_extension(
                 stale_extension,
@@ -2216,7 +2053,7 @@ def test_second_line_registers_external_report_and_finding_through_web(
         assert response.status_code == 302
         detail = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
         assert detail.status_code == 200
-        assert "O envio da resposta e a conclusão das providências" in detail.content.decode()
+        assert "A resposta possui preparação, revisão e registro de envio" in detail.content.decode()
 
 
 @pytest.mark.django_db
@@ -2233,8 +2070,8 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(
     management_response = client.get(reverse("management:dashboard"))
     assert management_response.status_code == 200
     # Independent auditors hold the assurance-read capability: read-only access.
-    assert reverse("compliance:compliance-dashboard") in management_response.content.decode()
-    assert client.get(reverse("compliance:compliance-dashboard")).status_code == 200
+    assert 'href="?tab=compliance"' in management_response.content.decode()
+    assert client.get(reverse("management:dashboard") + "?tab=compliance").status_code == 200
     assert client.get("/api/v1/conformidade/relatorios-auditoria/").status_code == 200
     engagement_attempt = client.post(
         "/api/v1/conformidade/auditorias-externas/",
@@ -2655,6 +2492,7 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
     baseline, _ = configured_baseline(program, release, control, executor)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
+    prepare_procedures(program)
     campaign = start_campaign(
         program=program,
         name="Evidência",
@@ -2663,6 +2501,7 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
         actor=executor,
     )
     assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
     outsider = user_factory(role=Role.VIEWER)
     with pytest.raises(ValidationError, match="executor designado"):
         create_evidence(
@@ -2761,6 +2600,7 @@ def test_scheduler_does_not_duplicate_open_assessments(catalog_factory, user_fac
     )
     plan_execution(baseline=child_baseline)
     activate_baseline(child_baseline, executor)
+    prepare_procedures(program)
     first = schedule_compliance_work()
     second = schedule_compliance_work()
     assert first["created"] == 1
@@ -2770,6 +2610,7 @@ def test_scheduler_does_not_duplicate_open_assessments(catalog_factory, user_fac
 
 
 @pytest.mark.django_db
+
 def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factory, user_factory, monkeypatch):
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -2778,6 +2619,7 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
     baseline, _ = configured_baseline(program, release, control, executor)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
+    prepare_procedures(program)
     campaign = start_campaign(
         program=program,
         name="Relatório",
@@ -2787,6 +2629,7 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
         reviewer=second_line,
     )
     assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
     assessment.result = ConformityResult.NONCONFORMING
     assessment.actual_maturity = 1
     assessment.justification = "Controle ainda não implementado"
@@ -2906,7 +2749,7 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
 def test_navigation_and_api_are_authenticated_and_menu_precedes_risks(client, user_factory):
     viewer = user_factory(role=Role.VIEWER)
     client.force_login(viewer)
-    response = client.get(reverse("compliance:compliance-dashboard"))
+    response = client.get(reverse("management:dashboard") + "?tab=compliance")
     assert response.status_code == 200
     body = response.content.decode()
     assert body.index("Conformidade") < body.index("Riscos")
@@ -2930,6 +2773,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     plan_execution(baseline=baseline)
     activate_baseline(baseline, owner)
 
+    prepare_procedures(program)
     cancelled_campaign = start_campaign(
         program=program,
         name="Campanha cancelada",
@@ -2941,6 +2785,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     cancelled_assessment = cancelled_campaign.assessments.get()
     cancelled_campaign.assessments.update(due_date=today - timedelta(days=4))
     cancel_campaign(cancelled_campaign, owner, reason="Substituída por uma campanha vigente.")
+    prepare_procedures(program)
     active_campaign = start_campaign(
         program=program,
         name="Campanha vigente",
@@ -3020,44 +2865,25 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     )
 
     client.force_login(owner)
-    dashboard_response = client.get(reverse("compliance:compliance-dashboard"))
+    dashboard_response = client.get(reverse("management:dashboard") + "?tab=compliance")
     assert dashboard_response.status_code == 200
-    assert dashboard_response.context["overdue_count"] == 0
-    assert dashboard_response.context["open_findings"] == 2
-    assert dashboard_response.context["open_diligences"] == 1
-    assert dashboard_response.context["open_tracking_count"] == 3
-    assert dashboard_response.context["late_responses"] == 1
-    assert dashboard_response.context["late_remediations"] == 1
-    assert dashboard_response.context["late_diligences"] == 1
-    assert [
-        item.source_snapshot["type_label"]
-        for item in dashboard_response.context["my_followups"]
-    ] == [
-        "Diligência externa",
-        "Providência interna",
-        "Providência externa",
-    ]
+    assert dashboard_response.context["compliance_dashboard"]["overdue_count"] == 0
+    assert dashboard_response.context["compliance_dashboard"]["pending_findings"] == 2
+    assert dashboard_response.context["compliance_dashboard"]["open_diligences"] == 1
+    assert dashboard_response.context["compliance_dashboard"]["pending_tracking_count"] == 3
+    assert dashboard_response.context["compliance_dashboard"]["late_responses"] == 1
+    assert dashboard_response.context["compliance_dashboard"]["late_remediations"] == 1
+    assert dashboard_response.context["compliance_dashboard"]["late_diligences"] == 1
+    assert "my_followups" not in dashboard_response.context["compliance_dashboard"]
     body = dashboard_response.content.decode()
     assert "2 / 1" not in body
-    assert "3 <span class=\"metric-value-unit\">itens em aberto</span>" in body
-    for index in range(6):
-        FindingAction.objects.create(
-            finding=external_finding,
-            title=f"Providência adicional {index}",
-            description="Complementar a resposta.",
-            owner=owner,
-            due_date=today + timedelta(days=3 + index % 3),
-        )
-    limited_dashboard = client.get(reverse("compliance:compliance-dashboard"))
-    assert len(limited_dashboard.context["my_followups"]) == 8
-    assert (
-        limited_dashboard.context["my_followups"][0].source_snapshot["type_label"]
-        == "Diligência externa"
-    )
+    assert "3 <span class=\"metric-value-unit\">pendências</span>" in body
+    assert "Minhas tarefas abertas" not in body
 
+    program_control.tests.update(active=False)
     effective_response = client.get(
         reverse("compliance:effective-control-list"),
-        {"issue": "no-test"},
+        {"issue": "no-approved-test"},
     )
     assert effective_response.status_code == 200
     assert effective_response.context["total"] == 1
@@ -3126,6 +2952,7 @@ def test_api_enforces_unit_scope_assignment_access_and_viewer_read_only(
     item.save()
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
+    prepare_procedures(local)
     campaign = start_campaign(
         program=local,
         name="Atribuição",
@@ -3138,6 +2965,22 @@ def test_api_enforces_unit_scope_assignment_access_and_viewer_read_only(
     response = client.get("/api/v1/conformidade/avaliacoes/")
     assert response.status_code == 200
     assert [entry["id"] for entry in response.json()["results"]] == [str(assessment.pk)]
+
+
+@pytest.mark.django_db
+def test_report_exports_preserve_program_scope(client, user_factory, unit, other_unit):
+    manager = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
+    local = ComplianceProgram.objects.create(code="LOCAL-EXPORT", name="Local", unit=unit)
+    other = ComplianceProgram.objects.create(code="OTHER-EXPORT", name="Outra unidade", unit=other_unit)
+    local_report = ComplianceReport.objects.create(program=local, format=ReportFormat.CSV, requested_by=manager)
+    other_report = ComplianceReport.objects.create(program=other, format=ReportFormat.CSV, requested_by=manager)
+    client.force_login(manager)
+
+    listing = client.get(reverse("compliance:report-list"))
+    assert listing.status_code == 200
+    assert list(listing.context["reports"]) == [local_report]
+    assert client.get(reverse("compliance:report-request", args=[other.pk])).status_code == 403
+    assert client.get(reverse("compliance:report-download", args=[other_report.pk])).status_code == 403
 
 
 @pytest.mark.django_db

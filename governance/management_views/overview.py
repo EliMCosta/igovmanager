@@ -3,6 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import (
     Q,
 )
@@ -13,6 +14,8 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
+from compliance.permissions import can_access_compliance
+from compliance.services.dashboard import build_compliance_dashboard
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import (
     Notification,
@@ -55,8 +58,16 @@ def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def dashboard(request: HttpRequest) -> HttpResponse:
+    tab = request.GET.get("tab", "summary")
+    if tab not in {"summary", "planning", "risks-contracts", "compliance"}:
+        raise Http404("Aba desconhecida.")
+    if tab == "compliance" and not can_access_compliance(request.user):
+        raise PermissionDenied
     selected = getattr(request, "management_unit_scope", None)
     context = build_management_dashboard(request.user, str(selected.pk) if selected else "")
+    context["tab"] = tab
+    if tab == "compliance":
+        context["compliance_dashboard"] = build_compliance_dashboard(request.user)
     return render(request, "management/dashboard.html", context)
 
 

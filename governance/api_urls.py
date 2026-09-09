@@ -66,6 +66,12 @@ from governance.api import (
     TopologyEdgeViewSet,
     TopologyNodeViewSet,
 )
+from governance.grc_api import (
+    GRCReportProfileViewSet,
+    GRCReportViewSet,
+    RiskProgramViewSet,
+    RiskReferralViewSet,
+)
 from governance.pdca_api import (
     PlanningAnnexViewSet,
     PlanningAuthorizationViewSet,
@@ -77,6 +83,10 @@ from governance.pdca_api import (
 )
 
 router = DefaultRouter()
+router.register("governanca/programas-riscos", RiskProgramViewSet, basename="risk-program")
+router.register("governanca/encaminhamentos-riscos", RiskReferralViewSet, basename="risk-referral")
+router.register("governanca/relatorios-grc", GRCReportViewSet, basename="grc-report")
+router.register("governanca/modelos-relatorios-grc", GRCReportProfileViewSet, basename="grc-report-profile")
 router.register("governanca/planejamento/anexos", PlanningAnnexViewSet)
 router.register("governanca/planejamento/propostas-melhoria", PlanningProposalViewSet)
 router.register("governanca/planejamento/compromissos-gestao", PlanningCommitmentViewSet)

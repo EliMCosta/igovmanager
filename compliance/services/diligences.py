@@ -20,7 +20,7 @@ from compliance.models import (
     ExternalAuditDiligenceStatus,
     ExternalAuditEngagement,
     ExternalAuditEngagementStatus,
-    FindingStatus,
+    FindingResponseStatus,
 )
 from compliance.permissions import (
     can_handle_diligence,
@@ -105,6 +105,21 @@ def create_external_audit_engagement(
     return engagement
 
 
+def external_audit_closure_issues(engagement: ExternalAuditEngagement) -> list[str]:
+    issues = []
+    if engagement.status != ExternalAuditEngagementStatus.REPORT_RECEIVED:
+        issues.append("A auditoria externa só pode ser encerrada após o recebimento do relatório.")
+    if engagement.diligences.exclude(status=ExternalAuditDiligenceStatus.CLOSED).exists():
+        issues.append("Encerre todas as diligências antes de encerrar a auditoria externa.")
+    if (
+        ComplianceFinding.objects.filter(external_report__engagement=engagement)
+        .exclude(responses__status=FindingResponseStatus.SENT)
+        .exists()
+    ):
+        issues.append("Envie as respostas formais aos achados antes de encerrar a auditoria externa.")
+    return issues
+
+
 @transaction.atomic
 def close_external_audit_engagement(
     engagement: ExternalAuditEngagement,
@@ -117,16 +132,9 @@ def close_external_audit_engagement(
     )
     if not can_manage_external_audit(actor, engagement.program):
         raise ValidationError("Somente a 2ª linha pode encerrar auditorias externas.")
-    if engagement.status != ExternalAuditEngagementStatus.REPORT_RECEIVED:
-        raise ValidationError("A auditoria externa só pode ser encerrada após o recebimento do relatório.")
-    if engagement.diligences.exclude(status=ExternalAuditDiligenceStatus.CLOSED).exists():
-        raise ValidationError("Encerre todas as diligências antes de encerrar a auditoria externa.")
-    if (
-        ComplianceFinding.objects.filter(external_report__engagement=engagement)
-        .exclude(status=FindingStatus.CLOSED)
-        .exists()
-    ):
-        raise ValidationError("Encerre todos os achados antes de encerrar a auditoria externa.")
+    issues = external_audit_closure_issues(engagement)
+    if issues:
+        raise ValidationError(issues)
     engagement.status = ExternalAuditEngagementStatus.CLOSED
     engagement.save(update_fields=["status", "updated_at"])
     return engagement

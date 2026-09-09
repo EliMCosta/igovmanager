@@ -17,8 +17,6 @@ from governance.models import (
     GuidingDocumentRevisionState,
     GuidingDocumentVisibility,
     ICTPlanRevision,
-    IndicatorManagementLevel,
-    IndicatorNature,
     PlanningArtifact,
     PlanningArtifactKind,
     PlanningArtifactState,
@@ -347,7 +345,8 @@ def planning_detail(request: HttpRequest, slug: str) -> HttpResponse:
     )
     if not snapshot:
         raise Http404
-    if request.headers.get("If-None-Match") == f'"{snapshot.checksum}"':
+    checksum = hashlib.sha256(f"internal-indicators-v1:{snapshot.checksum}".encode()).hexdigest()
+    if request.headers.get("If-None-Match") == f'"{checksum}"':
         return HttpResponse(status=304)
     history = snapshot.publication.snapshots.order_by("-revision")
     return _cache_response(
@@ -357,7 +356,7 @@ def planning_detail(request: HttpRequest, slug: str) -> HttpResponse:
             "public/planning_detail.html",
             {"snapshot": snapshot, "history": history},
         ),
-        snapshot.checksum,
+        checksum,
     )
 
 
@@ -375,6 +374,9 @@ def planning_download(request: HttpRequest, slug: str) -> HttpResponse:
         plan_id=snapshot.publication.resource_id,
         snapshot_sha256=snapshot.payload.get("snapshot_sha256"),
     )
+    # Previously generated or signed PDFs may contain indicators in their immutable source.
+    if revision.snapshot.get("public", {}).get("indicators"):
+        raise Http404
     artifact = get_object_or_404(
         PlanningArtifact,
         pk=snapshot.payload.get("artifact_id"),
@@ -419,58 +421,8 @@ def page_detail(request: HttpRequest, slug: str) -> HttpResponse:
 
 
 def indicators(request: HttpRequest) -> HttpResponse:
-    contracts = list(
-        published_snapshots(PublicationResource.CONTRACT)[:PUBLIC_AGGREGATE_MAX_ITEMS]
-    )
-    states: dict[str, int] = {}
-    for item in contracts:
-        state = item.payload.get("renewal_state") or "Sem informação"
-        states[state] = states.get(state, 0) + 1
-    indicator_snapshots = published_snapshots(PublicationResource.INDICATOR)
-    query = _public_query(request)
-    if query is None:
-        return _invalid_search_response(request)
-    level = request.GET.get("level", "").strip()
-    nature = request.GET.get("nature", "").strip()
-    if level not in {"", *IndicatorManagementLevel.values}:
-        level = ""
-    if nature not in {"", *IndicatorNature.values}:
-        nature = ""
-    if level:
-        indicator_snapshots = indicator_snapshots.filter(
-            payload__management_level__code=level
-        )
-    if nature:
-        indicator_snapshots = indicator_snapshots.filter(payload__nature__code=nature)
-    indicator_snapshots = _search_snapshots(indicator_snapshots, query)
-    page = Paginator(indicator_snapshots, 12).get_page(request.GET.get("page"))
-    context = {
-        "count": len(contracts),
-        "value": sum((_decimal(item.payload.get("current_value")) for item in contracts), Decimal("0")),
-        "states": sorted(states.items()),
-        "indicators": page,
-        "page": page,
-        "query": query,
-        "level": level,
-        "nature": nature,
-        "level_choices": IndicatorManagementLevel.choices,
-        "nature_choices": IndicatorNature.choices,
-    }
-    return _cache_response(request, render(request, "public/indicators.html", context))
+    raise Http404
 
 
 def indicator_detail(request: HttpRequest, slug: str) -> HttpResponse:
-    snapshot = (
-        published_snapshots(PublicationResource.INDICATOR)
-        .filter(slug=slug)
-        .first()
-    )
-    if not snapshot:
-        raise Http404
-    if request.headers.get("If-None-Match") == f'"{snapshot.checksum}"':
-        return HttpResponse(status=304)
-    return _cache_response(
-        request,
-        render(request, "public/indicator_detail.html", {"snapshot": snapshot}),
-        snapshot.checksum,
-    )
+    raise Http404

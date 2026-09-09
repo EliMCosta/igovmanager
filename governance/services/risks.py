@@ -10,7 +10,7 @@ from compliance.models import (
     ProgramControl,
 )
 from compliance.services.dashboard import effective_control_rows
-from core.models import AuditEvent, CapabilityCode
+from core.models import AuditEvent, CapabilityCode, NotificationSeverity
 from core.permissions import has_any_capability, scope_queryset
 from governance.models import (
     GovernanceRisk,
@@ -21,6 +21,7 @@ from governance.models import (
     RiskPolicyState,
     RiskResponse,
 )
+from governance.services.review_support import notify, reviewer_queryset
 
 RISK_WRITE_ROLES = (CapabilityCode.GOVERNANCE_MANAGE,)
 RISK_TREATMENT_FIELDS = frozenset(
@@ -29,6 +30,8 @@ RISK_TREATMENT_FIELDS = frozenset(
         "residual_impact",
         "response",
         "treatment_plan",
+        "external_decision_required",
+        "requested_resources",
         "due_date",
         "next_review",
         "status",
@@ -128,6 +131,8 @@ def record_risk_snapshot(
     accepted_until=None,
 ) -> GovernanceRiskAssessment:
     _ensure_risk_manager(actor, risk)
+    from governance.services.institutional_risks import validate_risk_progress
+    validate_risk_progress(risk, rationale=rationale)
     if risk.response == RiskResponse.ACCEPT and not actor.is_superuser and actor.pk != risk.owner_id:
         raise PermissionDenied("Somente o responsável pelo risco pode registrar tratamento ou aceitação.")
     policy = _current_policy()
@@ -150,6 +155,13 @@ def record_risk_snapshot(
         raise ValidationError({"rationale": "Justifique a aceitação do risco."})
     values = _history_values(risk, policy, actor, decision, rationale.strip())
     values["accepted_until"] = accepted_until
+    values["reporting_snapshot"] = {
+        "title": risk.title, "code": risk.code, "description": risk.description,
+        "risk_factors": risk.risk_factors, "observations": risk.observations,
+        "owner": risk.owner.get_full_name() or risk.owner.username,
+        "unit": risk.unit.name, "category": str(risk.category),
+        "owner_id": str(risk.owner_id), "unit_id": str(risk.unit_id),
+    }
     history = GovernanceRiskAssessment.objects.create(**values)
     AuditEvent.append(
         action="RISK_ASSESSED",
@@ -218,6 +230,7 @@ def set_risk_controls(risk: GovernanceRisk, actor, controls) -> GovernanceRisk:
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     _ensure_risk_manager(actor, risk)
     controls = list(controls)
+    from governance.services.institutional_risks import central_manager
     allowed = scope_queryset(
         ProgramControl.objects.select_related("baseline__program"),
         actor,
@@ -225,11 +238,13 @@ def set_risk_controls(risk: GovernanceRisk, actor, controls) -> GovernanceRisk:
         capability=CapabilityCode.GOVERNANCE_MANAGE,
     ).filter(
         baseline__state="ACTIVE",
-        baseline__program__unit_id=risk.unit_id,
     )
+    if not (risk.program_id and central_manager(actor)):
+        allowed = allowed.filter(baseline__program__unit_id=risk.unit_id)
     allowed_ids = {item.pk for item in allowed}
     if any(control.pk not in allowed_ids for control in controls):
         raise PermissionDenied("Um controle relacionado está fora do escopo do risco.")
+    controls = list(allowed.filter(pk__in=[control.pk for control in controls]))
     current_ids = set(risk.program_controls.values_list("pk", flat=True))
     requested_ids = {control.pk for control in controls}
     for control in controls:
@@ -255,7 +270,64 @@ def _empty_result_counts() -> dict[str, int]:
         ConformityResult.NOT_APPLICABLE: 0,
         "UNTESTED": 0,
         "EXCEPTION": 0,
+        "RETIRED": 0,
     }
+
+
+@transaction.atomic
+def reconcile_baseline_risk_controls(baseline, actor) -> None:
+    """Move live risk links to the current control; retain removed links for review."""
+    current = {item.control.code: item for item in baseline.controls.select_related("control")}
+    # Use the same risk-before-links lock order as set_risk_controls.
+    list(
+        GovernanceRisk.objects.select_for_update(of=("self",))
+        .filter(control_links__program_control__baseline__program=baseline.program)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    links = list(
+        GovernanceRiskControl.objects.select_for_update(of=("self",))
+        .filter(program_control__baseline__program=baseline.program)
+        .exclude(program_control__baseline=baseline)
+        .select_related("program_control__control", "risk")
+        .order_by("risk_id", "pk")
+    )
+    for link in links:
+        old_id = str(link.program_control_id)
+        replacement = current.get(link.program_control.control.code)
+        if replacement:
+            existing = GovernanceRiskControl.objects.filter(
+                risk=link.risk, program_control=replacement
+            ).exists()
+            if existing:
+                link.delete()
+            else:
+                link.program_control = replacement
+                link.save(update_fields=["program_control", "updated_at"])
+        else:
+            GovernanceRisk.objects.filter(pk=link.risk_id, next_review__gt=timezone.localdate()).update(
+                next_review=timezone.localdate()
+            )
+            notify(
+                link.risk.owner,
+                key=f"risk-control-removed:{baseline.pk}:{link.pk}",
+                title=f"Reavalie o risco {link.risk.code}",
+                message=f"O controle {link.program_control.control.code} deixou de integrar o baseline vigente. Revise o tratamento e os vínculos do risco.",
+                link=f"/gestao/governanca/riscos/{link.risk_id}/",
+                severity=NotificationSeverity.WARNING,
+            )
+        AuditEvent.append(
+            action="RISK_CONTROL_RECONCILED" if replacement else "RISK_CONTROL_REMOVED_FROM_BASELINE",
+            object_type="governance.governancerisk",
+            object_id=str(link.risk_id),
+            actor=actor,
+            source="SYSTEM",
+            before={"program_control_id": old_id},
+            after={
+                "program_control_id": str(replacement.pk) if replacement else None,
+                "baseline_id": str(baseline.pk),
+            },
+        )
 
 
 def risk_exposure_posture(risk: GovernanceRisk) -> dict:
@@ -271,6 +343,7 @@ def risk_exposure_posture(risk: GovernanceRisk) -> dict:
             "within_appetite": None,
             "within_tolerance": None,
             "escalation_required": None,
+            "acceptance_valid": risk.acceptance_valid,
         }
     return {
         "policy_version": policy.version,
@@ -282,12 +355,51 @@ def risk_exposure_posture(risk: GovernanceRisk) -> dict:
         "within_appetite": risk.residual_score <= policy.appetite_limit,
         "within_tolerance": risk.residual_score <= policy.tolerance_limit,
         "escalation_required": risk.residual_score >= policy.escalation_threshold,
+        "acceptance_valid": risk.acceptance_valid,
     }
 
 
-def risk_control_posture(risk: GovernanceRisk) -> dict:
+@transaction.atomic
+def schedule_risk_reviews() -> dict:
+    today = timezone.localdate()
+    attention = 0
+    for risk in GovernanceRisk.objects.exclude(status="CLOSED").select_related("owner"):
+        posture = risk_exposure_posture(risk)
+        invalid_acceptance = risk.response == RiskResponse.ACCEPT and not posture["acceptance_valid"]
+        if risk.next_review > today and not invalid_acceptance and not posture["escalation_required"]:
+            continue
+        attention += 1
+        recipients = {risk.owner.pk: risk.owner}
+        if posture["escalation_required"]:
+            recipients.update({user.pk: user for user in reviewer_queryset(roles=RISK_WRITE_ROLES)})
+        for recipient in recipients.values():
+            notify(
+                recipient,
+                key=f"risk-review:{risk.pk}:{today}:{recipient.pk}",
+                title=f"Reavaliação de risco: {risk.code}",
+                message=(
+                    "A exposição exige deliberação da governança institucional."
+                    if posture["escalation_required"]
+                    else "A revisão está vencendo ou a aceitação perdeu a validade. Registre uma nova avaliação."
+                ),
+                link=f"/gestao/governanca/riscos/{risk.pk}/",
+                severity=NotificationSeverity.CRITICAL
+                if posture["escalation_required"]
+                else NotificationSeverity.WARNING,
+            )
+    return {"attention": attention}
+
+
+def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
+    findings = ComplianceFinding.objects.filter(risks=risk)
+    control_query = risk.program_controls.all()
+    if user is not None:
+        from compliance.permissions import scoped_findings, scoped_programs
+        findings = findings.filter(pk__in=scoped_findings(user).values("pk"))
+        control_query = control_query.filter(baseline__program__in=scoped_programs(user))
+    finding_count = findings.count()
     controls = list(
-        risk.program_controls.select_related(
+        control_query.select_related(
             "control", "baseline__program", "baseline__parent_revision"
         ).all()
     )
@@ -301,15 +413,14 @@ def risk_control_posture(risk: GovernanceRisk) -> dict:
             "untested_count": 0,
             "overdue_count": 0,
             "exception_count": 0,
+            "retired_count": 0,
             "maturity": {"current": None, "target": None, "gap": None},
-            "open_finding_count": 0,
+            "finding_count": finding_count,
         }
 
     from compliance.models import ComplianceProgram
 
-    programs = ComplianceProgram.objects.filter(
-        pk__in={control.baseline.program_id for control in controls}
-    )
+    programs = ComplianceProgram.objects.filter(pk__in={control.baseline.program_id for control in controls})
     rows = {
         row["program_control"].pk: row
         for row in effective_control_rows(programs)
@@ -327,7 +438,9 @@ def risk_control_posture(risk: GovernanceRisk) -> dict:
     for control in controls:
         row = rows.get(control.pk)
         weight = control.control.weight
-        if row and row["exception"]:
+        if control.baseline_id != control.baseline.program.current_baseline_id:
+            result = "RETIRED"
+        elif row and row["exception"]:
             result = "EXCEPTION"
             exception_count += 1
         elif row and row["assessment"]:
@@ -347,11 +460,6 @@ def risk_control_posture(risk: GovernanceRisk) -> dict:
         if control.next_due and control.next_due < today:
             overdue_count += 1
 
-    open_finding_count = (
-        ComplianceFinding.objects.filter(risks=risk)
-        .exclude(status__in=["INTERNALLY_COMPLETED", "CLOSED"])
-        .count()
-    )
     return {
         "exposure": risk_exposure_posture(risk),
         "control_count": len(controls),
@@ -361,10 +469,11 @@ def risk_control_posture(risk: GovernanceRisk) -> dict:
         "untested_count": result_counts["UNTESTED"],
         "overdue_count": overdue_count,
         "exception_count": exception_count,
+        "retired_count": result_counts["RETIRED"],
         "maturity": {
             "current": sum(current_maturity) / len(current_maturity) if current_maturity else None,
             "target": sum(target_maturity) / len(target_maturity) if target_maturity else None,
             "gap": sum(maturity_gaps) / len(maturity_gaps) if maturity_gaps else None,
         },
-        "open_finding_count": open_finding_count,
+        "finding_count": finding_count,
     }

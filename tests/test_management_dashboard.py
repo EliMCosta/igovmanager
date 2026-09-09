@@ -136,8 +136,6 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
     body = response.content.decode()
     assert "Saúde integrada da governança" in body
     assert 'aria-label="Selecionar unidade analisada"' in body
-    assert "Nenhum risco aberto neste escopo" in body
-    assert "Nenhum controle efetivo disponível neste escopo" in body
     assert "Nenhuma prioridade crítica identificada neste escopo" in body
     assert "Prioridades pessoais" not in body
     assert "Meu trabalho" not in body
@@ -515,7 +513,7 @@ def test_risk_list_keeps_controls_visible_and_combines_all_selected_filters(
     cleared = client.get(response.context["clear_filter_url"])
     cleared_body = cleared.content.decode()
     assert cleared.status_code == 200
-    assert len(cleared.context["filter_controls"]) == 5
+    assert len(cleared.context["filter_controls"]) == 6
     assert 'aria-label="Filtrar lista"' in cleared_body
     assert "Filtro aplicado:" not in cleared_body
     assert 'href="{}">Limpar filtro</a>'.format(reverse("management:risk-list")) in cleared_body
@@ -872,15 +870,15 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     aggregate = client.get(reverse("management:dashboard"))
     assert _kpi(aggregate, "Cobertura de conformidade")["value"] == 50
 
-    compliance_url = reverse("compliance:compliance-dashboard")
+    compliance_url = reverse("management:dashboard") + "?tab=compliance"
     selection = _select_unit(client, unit, next_url=compliance_url)
     assert selection.status_code == 302
     assert selection.url == compliance_url
 
     compliance = client.get(compliance_url)
-    assert compliance.context["coverage"] == 100
-    assert compliance.context["control_count"] == 1
-    assert compliance.context["approved_count"] == 1
+    assert compliance.context["compliance_dashboard"]["coverage"] == 100
+    assert compliance.context["compliance_dashboard"]["control_count"] == 1
+    assert compliance.context["compliance_dashboard"]["approved_count"] == 1
     assert compliance.context["management_unit_scope"]["selected"] == unit
 
     root = OrganizationUnit.objects.create(code="ROOT", name="Organização inteira")
@@ -891,10 +889,10 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     assert _select_unit(client, root).status_code == 302
     consolidated = client.get(reverse("management:dashboard"))
     compliance = client.get(compliance_url)
-    assert compliance.context["control_count"] == 3
-    assert compliance.context["approved_count"] == 1
-    assert compliance.context["coverage"] == _kpi(consolidated, "Cobertura de conformidade")["value"]
-    assert 33 <= compliance.context["coverage"] < 34
+    assert compliance.context["compliance_dashboard"]["control_count"] == 3
+    assert compliance.context["compliance_dashboard"]["approved_count"] == 1
+    assert compliance.context["compliance_dashboard"]["coverage"] == _kpi(consolidated, "Cobertura de conformidade")["value"]
+    assert 33 <= compliance.context["compliance_dashboard"]["coverage"] < 34
 
 
 @pytest.mark.django_db
@@ -1015,7 +1013,8 @@ def test_dashboard_scope_priorities_include_assigned_and_unassigned_attention_it
         "MINE · Objetivo MINE",
         "OTHER · Objetivo OTHER",
     }
-    assert '--segment-size: 100.0%' in response.content.decode()
+    planning = client.get(reverse("management:dashboard"), {"tab": "planning"})
+    assert '--segment-size: 100.0%' in planning.content.decode()
 
 
 @pytest.mark.django_db
@@ -1402,13 +1401,12 @@ def test_dashboard_prioritizes_the_earliest_finding_deadline_before_bounding(
     target = ComplianceFinding.objects.create(
         program=program,
         external_report=report,
-        reference="ACH-REMEDIACAO-MAIS-URGENTE",
-        title="Remediação mais urgente",
-        description="A remediação venceu antes do prazo de resposta.",
+        reference="ACH-RESPOSTA-MAIS-URGENTE",
+        title="Resposta mais urgente",
+        description="A resposta formal possui o prazo mais antigo.",
         severity=FindingSeverity.LOW,
         owner=viewer,
-        response_due_date=today + timedelta(days=100),
-        remediation_due_date=today - timedelta(days=100),
+        response_due_date=today - timedelta(days=100),
     )
     ComplianceFinding.objects.bulk_create(
         [
@@ -1417,7 +1415,7 @@ def test_dashboard_prioritizes_the_earliest_finding_deadline_before_bounding(
                 external_report=report,
                 reference=f"ACH-RESPOSTA-{index:02d}",
                 title=f"Resposta vencida {index:02d}",
-                description="Achado que preencheria o limite antes da remediação urgente.",
+                description="Achado que preencheria o limite antes da resposta mais urgente.",
                 severity=FindingSeverity.LOW,
                 owner=viewer,
                 response_due_date=today - timedelta(days=index + 1),
@@ -1476,3 +1474,82 @@ def test_executive_project_attention_link_includes_overdue_and_attention_only(cl
         projects[key].pk for key in ["OVERDUE", "ATTENTION"]
     }
     assert listing.context["selected_health"] == "ACTION_REQUIRED"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("tab", "expected", "absent"),
+    [
+        ("summary", "Prioridades do escopo", "Matriz de riscos"),
+        ("planning", "Planejamento de TIC e PDCA", "Prioridades do escopo"),
+        ("risks-contracts", "Matriz de riscos", "Resultados por MCR/DSR"),
+        ("compliance", "Resultados por MCR/DSR", "Situação das renovações"),
+    ],
+)
+def test_dashboard_tabs_render_their_content_and_preserve_unit(
+    client, unit, user_factory, tab, expected, absent
+):
+    from tests.test_frontend import assert_references_resolve
+
+    client.force_login(user_factory(role=Role.VIEWER, unit=unit))
+    url = reverse("management:dashboard") + f"?tab={tab}"
+    assert _select_unit(client, unit, next_url=url).url == url
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.context["tab"] == tab
+    assert response.context["filters"]["selected_unit"] == unit
+    body = response.content.decode()
+    assert expected in body
+    assert absent not in body
+    assert f'aria-current="page" href="?tab={tab}"' in body
+    assert f'name="next" value="{url}"' in body
+    assert_references_resolve(body)
+    if tab == "planning":
+        priorities_url = reverse("management:dashboard") + "?tab=summary#scope-priorities-title"
+        for metric in response.context["planning_overview"][-3:]:
+            assert metric["url"] == priorities_url
+        priorities = client.get(priorities_url)
+        assert 'id="scope-priorities-title"' in priorities.content.decode()
+    if tab == "compliance":
+        assert "Nenhum controle efetivo disponível neste escopo" in body
+        assert "Minhas tarefas abertas" not in body
+        assert "Minhas avaliações abertas" in body
+        assert "Maturidade média atual" in body
+        assert "compliance_dashboard" in response.context
+    else:
+        assert "compliance_dashboard" not in response.context
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("tab", ["unknown", ""])
+def test_dashboard_rejects_unknown_tabs(client, user_factory, tab):
+    client.force_login(user_factory())
+    assert client.get(reverse("management:dashboard"), {"tab": tab}).status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("role", "allowed"),
+    [(Role.VIEWER, True), (Role.AUDITOR, True), (Role.SERVICE_ARCHITECT, False), (None, False)],
+)
+def test_dashboard_compliance_tab_follows_module_permissions(client, unit, user_factory, role, allowed):
+    client.force_login(user_factory(role=role, unit=unit))
+    summary = client.get(reverse("management:dashboard"))
+    assert ('href="?tab=compliance"' in summary.content.decode()) is allowed
+    response = client.get(reverse("management:dashboard"), {"tab": "compliance"})
+    assert response.status_code == (200 if allowed else 403)
+    if allowed:
+        assert response.context["compliance_dashboard"]["chart"]["state"] == "empty"
+
+
+@pytest.mark.django_db
+def test_dashboard_only_builds_compliance_details_for_its_tab(client, user_factory, monkeypatch):
+    from governance.management_views import overview
+
+    client.force_login(user_factory())
+    def unexpected_load(user):
+        pytest.fail("Os detalhes de conformidade não devem ser carregados nesta aba.")
+
+    monkeypatch.setattr(overview, "build_compliance_dashboard", unexpected_load)
+    for tab in ["summary", "planning", "risks-contracts"]:
+        assert client.get(reverse("management:dashboard"), {"tab": tab}).status_code == 200

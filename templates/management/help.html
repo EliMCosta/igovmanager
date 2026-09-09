@@ -219,7 +219,7 @@
     </ol>
     <p><strong>Resultado:</strong> conjunto versionado de controles e responsabilidades pronto para avaliação.</p>
     <p><strong>Se não estiver pronto para ativar:</strong> siga as pendências de fontes, responsáveis e configuração. A fonte normativa precisa estar aprovada, no escopo correto e mapeada para a versão SCF utilizada.</p>
-    {% if show_compliance_navigation %}<p><a href="{% url 'compliance:compliance-dashboard' %}">Abrir Conformidade</a></p>{% endif %}
+    {% if show_compliance_navigation %}<p><a href="{% url 'compliance:program-list' %}">Abrir Conformidade</a></p>{% endif %}
     <a href="#indice">Voltar ao índice</a>
   </section>
 
@@ -243,10 +243,10 @@
     <p><strong>Para quem:</strong> responsáveis pelo atendimento, gestores de conformidade e auditores com acesso de consulta. Tenha o expediente, os prazos e os responsáveis.</p>
     <ol>
       <li>Em <strong>Conformidade</strong>, registre a auditoria externa e suas diligências ou relatórios. O recebimento de uma auditoria externa independe de planejamento prévio.</li>
-      <li>Abra o achado ou a diligência, confira prazo e responsável e registre documentos, ações e a triagem de risco pertinente.</li>
+      <li>Abra o achado ou a diligência, confira prazo e responsável e registre documentos e providências de conformidade. Crie ou vincule os riscos expostos pelo achado no registro central de riscos.</li>
       <li>Prepare a resposta e submeta à revisão da segunda linha. Se devolvida, ajuste o conteúdo; após aprovação, o responsável registra o envio externo e seu comprovante.</li>
       <li>Se necessário, use <strong>Solicitar prorrogação</strong>, com justificativa e nova data, e acompanhe a decisão. A solicitação pendente não altera o prazo vigente.</li>
-      <li>Registre a remediação e, separadamente, a confirmação de encerramento externo. Gere os relatórios disponíveis para acompanhar pendências e resultados.</li>
+      <li>Avalie e trate os riscos vinculados em <strong>Gestão → Riscos</strong>. Conclua a avaliação do controle na campanha. O achado permanece como constatação dessa avaliação; uma nova avaliação em outro ciclo demonstra a evolução do controle. O envio da resposta à auditoria é registrado separadamente. Gere os relatórios disponíveis para acompanhar pendências e resultados.</li>
     </ol>
     <p><strong>Resultado:</strong> atendimento rastreável desde o recebimento até a resposta e o encerramento.</p>
     <p><strong>Se não houver ação disponível:</strong> confira responsabilidade, etapa e função. O auditor independente consulta os registros; seu acesso não permite assumir as operações da gestão de conformidade.</p>
@@ -276,7 +276,7 @@
       <li>Em <strong>Operação → Importações</strong>, escolha o tipo de importação. Para contratos, envie o CSV em <strong>Enviar para validação</strong>; para SCF, use a importação própria do catálogo.</li>
       <li>Aguarde a validação e confira a prévia, os totais e os erros. Corrija o arquivo se necessário.</li>
       <li>Use <strong>Confirmar importação</strong> apenas após revisar a prévia. Aguarde a situação de conclusão e confira os registros resultantes.</li>
-      <li>Para exportar, abra a lista desejada e use <strong>Exportar</strong>, escolhendo o formato e a abrangência disponíveis. Acompanhe em <strong>Operação → Exportações</strong>.</li>
+      <li>Para exportar contratos, abra a lista e use <strong>Exportar</strong>, escolhendo o formato e a abrangência disponíveis. Acompanhe em <strong>Operação → Exportações e relatórios → Contratos</strong>. Para exportar resultados de conformidade, abra a aba <strong>Conformidade</strong> em <strong>Exportações e relatórios</strong> e use <strong>Nova exportação</strong>.</li>
       <li>Quando o processamento terminar, use <strong>Baixar arquivo</strong> e confira os dados e o período solicitado.</li>
     </ol>
     <p><strong>Resultado:</strong> dados importados após confirmação ou arquivo de saída pronto para baixar.</p>
