@@ -93,12 +93,7 @@ def _validate_passive_pdf(content: bytes) -> None:
 def _validate_office_member(info: zipfile.ZipInfo) -> str:
     name = info.filename
     path = PurePosixPath(name)
-    if (
-        not name
-        or "\\" in name
-        or path.is_absolute()
-        or any(part in {"", ".", ".."} for part in path.parts)
-    ):
+    if not name or "\\" in name or path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
         raise ValidationError("O documento Office contém caminhos internos inválidos.")
     mode = info.external_attr >> 16
     file_type = stat.S_IFMT(mode)
@@ -160,12 +155,9 @@ def _validate_passive_office(content: bytes, extension: str) -> None:
                             )
                         relation_type = attributes.get("type", "").casefold()
                         if any(
-                            marker in relation_type
-                            for marker in ("oleobject", "package", "attachedtemplate")
+                            marker in relation_type for marker in ("oleobject", "package", "attachedtemplate")
                         ):
-                            raise ValidationError(
-                                "O documento Office contém um relacionamento ativo."
-                            )
+                            raise ValidationError("O documento Office contém um relacionamento ativo.")
     except ValidationError:
         raise
     except (zipfile.BadZipFile, OSError) as exc:

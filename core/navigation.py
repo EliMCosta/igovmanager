@@ -351,6 +351,22 @@ _route("management", "project-list", "projects")
 _route("management", "project-create", "projects", "Novo projeto")
 _route("management", "project-detail", "projects", "Projeto", label_source="project.code")
 _route("management", "project-edit", "projects", "Editar projeto")
+_routes(
+    "management",
+    "projects",
+    (
+        "project-workspace",
+        "project-records",
+        "project-resource-create",
+        "project-resource-edit",
+        "project-record-action",
+        "project-schedule",
+        "project-dependency-create",
+        "project-dependency-edit",
+        "project-baseline-create",
+        "project-card-move",
+    ),
+)
 _route("management", "project-task-create", "projects", "Nova tarefa")
 _routes(
     "management",
@@ -924,7 +940,10 @@ for _route_name in (
     _route("management", _route_name, "contracts", local_item="contract-reviews")
 _route("management", "export-list", "exports", "Contratos")
 _route(
-    "management", "export-detail", "exports", "Exportação de contratos",
+    "management",
+    "export-detail",
+    "exports",
+    "Exportação de contratos",
     parents=(("Contratos", "management:export-list"),),
 )
 _route("management", "export-download", "exports")
@@ -1536,9 +1555,7 @@ def _empty_state() -> dict[str, object]:
 
 
 LOCAL_ITEMS = {
-    "compliance-reports": NavigationItem(
-        "compliance-reports", "Conformidade", "compliance:report-list"
-    ),
+    "compliance-reports": NavigationItem("compliance-reports", "Conformidade", "compliance:report-list"),
     "planning-objectives": NavigationItem(
         "planning-objectives", "Objetivos Estratégicos de TIC", "management:objective-list"
     ),
@@ -1581,9 +1598,7 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
             _local_link("exports", label="Contratos", active=local_item == "exports"),
         ]
         if compliance_access:
-            primary.append(
-                _local_link("compliance-reports", active=local_item == "compliance-reports")
-            )
+            primary.append(_local_link("compliance-reports", active=local_item == "compliance-reports"))
         return {"label": ITEMS[item].label, "primary": primary if len(primary) > 1 else [], "secondary": []}
 
     if item == "planning":

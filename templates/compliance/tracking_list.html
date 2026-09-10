@@ -17,14 +17,21 @@
   {% if applied_filters %}<div class="filter-summary mt-3" role="status"><strong>Filtro aplicado:</strong> {{ applied_filters|join:" · " }}</div>{% endif %}
 </section>
 
-<section class="panel mb-4">
-  <form method="get" class="row g-3 align-items-end" aria-label="Filtrar achados e diligências">
-    <div class="col-lg-5"><label class="form-label" for="tracking-q">Pesquisar</label><input class="form-control" id="tracking-q" name="q" type="search" value="{{ query }}" placeholder="Referência, título ou programa"></div>
-    <div class="col-md-4 col-lg-3"><label class="form-label" for="tracking-type">Tipo</label><select class="form-select" id="tracking-type" name="type"><option value="">Todos</option>{% for value, label in type_choices %}<option value="{{ value }}"{% if tracking_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-    <div class="col-md-4 col-lg-3"><label class="form-label" for="tracking-deadline">Prazo</label><select class="form-select" id="tracking-deadline" name="deadline"><option value="">Todos</option>{% for value, label in deadline_choices %}<option value="{{ value }}"{% if deadline == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-    <div class="col-md-4 col-lg-1"><button class="btn btn-primary w-100" type="submit">Filtrar</button></div>
-  </form>
-</section>
+<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar achados e diligências">
+  <div class="filter-search"><label class="visually-hidden" for="tracking-q">Pesquisar</label><input class="form-control" id="tracking-q" name="q" type="search" value="{{ query }}" placeholder="Referência, título ou programa"></div>
+  <details class="filter-options">
+    {% include "management/_filter_toggle.html" %}
+    <div class="filter-options-body">
+      <div class="filter-fields">
+        <div class="filter-field"><label class="form-label" for="tracking-type">Tipo</label><select class="form-select" id="tracking-type" name="type"><option value="">Todos</option>{% for value, label in type_choices %}<option value="{{ value }}"{% if tracking_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="form-label" for="tracking-deadline">Prazo</label><select class="form-select" id="tracking-deadline" name="deadline"><option value="">Todos</option>{% for value, label in deadline_choices %}<option value="{{ value }}"{% if deadline == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      </div>
+      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+    </div>
+  </details>
+  <button class="btn-icon btn btn-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>
+  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
+</form>
 
 <div class="panel table-responsive operational-table">
   <table class="table table-hover align-middle mb-0">

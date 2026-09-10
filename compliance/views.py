@@ -1280,6 +1280,7 @@ def control_test_create(request: HttpRequest, pk) -> HttpResponse:
         test.program_control = item
         test.save()
         from compliance.services.procedures import draft_revision
+
         draft_revision(test, request.user)
         messages.success(request, "Procedimento criado em rascunho. Submeta-o à revisão antes de usar.")
         return redirect("compliance:test-revisions", pk=test.pk)

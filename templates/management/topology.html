@@ -7,27 +7,31 @@
   <div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-primary" href="{% url 'management:topology-matrix' %}">Matriz de rastreabilidade</a>{% if can_edit_edges %}<a class="btn btn-primary" href="{% url 'management:edge-create' %}">Nova relação</a>{% endif %}</div>
 </div>
 
-<form class="panel mb-4 topology-search" method="get">
-  <div class="form-fields-grid">
-    <div class="form-field">
-      <label class="form-label" for="topology-query">Pesquisar nó</label>
-      <input class="form-control" id="topology-query" name="q" value="{{ query }}" placeholder="Nome, origem ou identificador externo">
-      <div class="form-text">A busca consulta todo o seu escopo; os primeiros 30 resultados aparecem abaixo.</div>
+<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
+  <div class="filter-search">
+    <label class="visually-hidden" for="topology-query">Pesquisar nó</label>
+    <input class="form-control" id="topology-query" name="q" value="{{ query }}" placeholder="Nome, origem ou identificador externo"></div>
+  <details class="filter-options">
+    {% include "management/_filter_toggle.html" %}
+    <div class="filter-options-body">
+      <div class="filter-fields">
+        <div class="filter-field">
+          <label class="form-label" for="root">Nó raiz</label>
+          <select class="form-select" id="root" name="root">
+          {% for node in nodes %}<option value="{{ node.pk }}" {% if root.pk == node.pk %}selected{% endif %}>{{ node.get_kind_display }} · {{ node.label }}</option>{% empty %}<option value="">Nenhum nó encontrado</option>{% endfor %}
+          </select>
+        </div>
+        <div class="filter-field">
+          <label class="form-label" for="depth">Profundidade</label>
+          <select class="form-select" id="depth" name="depth">
+          {% for value in "123456" %}<option value="{{ value }}"{% if depth|stringformat:"s" == value %} selected{% endif %}>{{ value }} {% if value == "1" %}nível{% else %}níveis{% endif %}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
-    <div class="form-field">
-      <label class="form-label" for="root">Nó raiz</label>
-      <select class="form-select" id="root" name="root" data-auto-submit>
-        {% for node in nodes %}<option value="{{ node.pk }}" {% if root.pk == node.pk %}selected{% endif %}>{{ node.get_kind_display }} · {{ node.label }}</option>{% empty %}<option value="">Nenhum nó encontrado</option>{% endfor %}
-      </select>
-    </div>
-    <div class="form-field">
-      <label class="form-label" for="depth">Profundidade</label>
-      <select class="form-select" id="depth" name="depth" data-auto-submit>
-        {% for value in "123456" %}<option value="{{ value }}"{% if depth|stringformat:"s" == value %} selected{% endif %}>{{ value }} {% if value == "1" %}nível{% else %}níveis{% endif %}</option>{% endfor %}
-      </select>
-    </div>
-  </div>
-  <div class="d-flex gap-2 flex-wrap mt-3"><button class="btn btn-primary">Explorar</button>{% if query %}<a class="btn btn-outline-secondary" href="{% url 'management:topology' %}">Limpar busca</a>{% endif %}{% if can_scope_node and can_edit_edges %}<a class="btn btn-outline-secondary" href="{% url 'management:topology-node-scope' root.pk %}">Definir unidade</a>{% endif %}</div>
+  </details>
+  <button class="btn btn-primary">Explorar</button>{% if query %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'management:topology' %}" title="Limpar busca" aria-label="Limpar busca">{% include "_action_icon.html" with name="clear" label="Limpar busca" %}</a>{% endif %}{% if can_scope_node and can_edit_edges %}<a class="btn btn-outline-secondary" href="{% url 'management:topology-node-scope' root.pk %}">Definir unidade</a>{% endif %}
 </form>
 
 {% if root %}
@@ -46,7 +50,7 @@
 
     <section class="panel mt-4">
       <div class="panel-heading"><div><h2 class="h5">Relações diretas</h2><p class="small text-muted mb-0">Edite ou remova ligações conectadas ao nó raiz.</p></div></div>
-      <div class="operational-list">{% for edge in related_edges %}<article class="border rounded p-3 mb-2 d-flex justify-content-between gap-3 align-items-start"><div><strong>{{ edge.source.label }}</strong> {{ edge.get_relation_display|lower }} <strong>{{ edge.target.label }}</strong>{% if edge.notes %}<small class="d-block text-muted">{{ edge.notes }}</small>{% endif %}</div>{% if can_edit_edges %}<div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-primary" href="{% url 'management:edge-edit' edge.pk %}">Editar</a><a class="btn btn-sm btn-outline-danger" href="{% url 'management:edge-delete' edge.pk %}">Remover</a></div>{% endif %}</article>{% empty %}<p class="text-muted mb-0">Nenhuma relação direta.</p>{% endfor %}</div>
+      <div class="operational-list">{% for edge in related_edges %}<article class="border rounded p-3 mb-2 d-flex justify-content-between gap-3 align-items-start"><div><strong>{{ edge.source.label }}</strong> {{ edge.get_relation_display|lower }} <strong>{{ edge.target.label }}</strong>{% if edge.notes %}<small class="d-block text-muted">{{ edge.notes }}</small>{% endif %}</div>{% if can_edit_edges %}<div class="d-flex gap-2 flex-wrap"><a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:edge-edit' edge.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a><a class="btn btn-sm btn-outline-danger" href="{% url 'management:edge-delete' edge.pk %}">Remover</a></div>{% endif %}</article>{% empty %}<p class="text-muted mb-0">Nenhuma relação direta.</p>{% endfor %}</div>
     </section>
   </div>
   <div class="col-xl-4">

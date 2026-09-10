@@ -1,4 +1,3 @@
-
 from datetime import timedelta
 
 import pytest
@@ -56,14 +55,16 @@ def assessment_setup(catalog_factory, user_factory):
 
 
 def create_test(assessment, **kwargs):
-    return approve_test(ControlTest.objects.create(
-        program_control=assessment.program_control,
-        name="Verificar acesso",
-        objective="Verificar permissões",
-        procedure="Inspecionar registros",
-        expected_result="Acessos autorizados",
-        **kwargs,
-    ))
+    return approve_test(
+        ControlTest.objects.create(
+            program_control=assessment.program_control,
+            name="Verificar acesso",
+            objective="Verificar permissões",
+            procedure="Inspecionar registros",
+            expected_result="Acessos autorizados",
+            **kwargs,
+        )
+    )
 
 
 @pytest.mark.parametrize("api", [False, True])
@@ -98,6 +99,7 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
     assert not assessment.test_runs.exists()
     revision = test.revisions.get(state="DRAFT")
     from compliance.services.procedures import review_revision, submit_revision
+
     submit_revision(revision, manager, reviewer)
     review_revision(revision, reviewer, approve=True)
     add_url = (
@@ -381,6 +383,7 @@ def test_assessment_risks_respect_scope_and_submission_lock(client, assessment_s
     risk = create_risk(unit, manager)
     foreign = create_risk(other_unit, manager)
     from core.models import RoleAssignment
+
     RoleAssignment.objects.filter(user=manager).update(unit=unit)
     form = AssessmentForm(instance=assessment, user=manager)
     assert list(form.fields["risks"].queryset) == [risk]
@@ -424,7 +427,7 @@ def test_list_does_not_offer_execution_for_other_executor(client, assessment_set
     response = client.get(reverse("compliance:assessment-list"))
     assert response.status_code == 200
     assert f'href="{execute_url}"' not in response.text
-    assert "Ver avaliação" in response.text
+    assert response.text.count(f'href="{reverse("compliance:assessment-detail", args=[assessment.pk])}"') == 1
     assert client.get(execute_url).status_code == 403
 
 
@@ -445,7 +448,10 @@ def test_list_does_not_offer_execution_for_locked_assessments(client, assessment
         response = client.get(reverse("compliance:assessment-list"))
         assert response.status_code == 200
         assert f'href="{execute_url}"' not in response.text
-        assert "Ver avaliação" in response.text
+        assert (
+            response.text.count(f'href="{reverse("compliance:assessment-detail", args=[assessment.pk])}"')
+            == 1
+        )
         assert client.get(execute_url).status_code == 403
 
 

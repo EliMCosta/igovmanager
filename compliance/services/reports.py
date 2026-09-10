@@ -165,7 +165,6 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                 finding.responses.all()[0].get_status_display() if finding.responses.all() else ""
             ),
             "risks": [risk.code for risk in finding.risks.all()],
-
         }
         for finding in finding_queryset
     ]
@@ -408,6 +407,7 @@ def generate_report(report: ComplianceReport) -> ComplianceReport:
         else:
             if snapshot.get("rta"):
                 from governance.services.grc_reports import render_pdf
+
                 content = render_pdf(snapshot)
             else:
                 content = _pdf_content(snapshot)
@@ -438,15 +438,56 @@ def generate_report(report: ComplianceReport) -> ComplianceReport:
 @transaction.atomic
 def create_rta(a, actor):
     from core.models import BackgroundJob
+
     if a.state != "APROVADA":
         raise ValidationError("O RTA exige avaliação aprovada.")
     rows = []
     for run in a.test_runs.all():
-        rows.append([run.test_snapshot.get("name", ""), "\n".join(f"{label}: {run.test_snapshot.get(key, chr(8212))}" for key, label in [("version", "Versão"), ("objective", "Objetivo"), ("procedure", "Procedimento"), ("expected_result", "Resultado esperado")]), run.get_result_display(), run.notes])
-    rows.append(["Conclusão", a.justification, a.get_result_display(), f"Maturidade {a.actual_maturity}; alvo {a.snapshot.get('target_maturity')}"])
+        rows.append(
+            [
+                run.test_snapshot.get("name", ""),
+                "\n".join(
+                    f"{label}: {run.test_snapshot.get(key, chr(8212))}"
+                    for key, label in [
+                        ("version", "Versão"),
+                        ("objective", "Objetivo"),
+                        ("procedure", "Procedimento"),
+                        ("expected_result", "Resultado esperado"),
+                    ]
+                ),
+                run.get_result_display(),
+                run.notes,
+            ]
+        )
+    rows.append(
+        [
+            "Conclusão",
+            a.justification,
+            a.get_result_display(),
+            f"Maturidade {a.actual_maturity}; alvo {a.snapshot.get('target_maturity')}",
+        ]
+    )
     for e in a.evidence.all():
         rows.append(["Evidência", e.title, e.sha256, e.original_name or e.url])
-    snapshot = {"rta": True, "title": f"RTA — {a.snapshot.get('control_code')} · {a.snapshot.get('control_title')}", "period_start": a.campaign.starts_on.isoformat(), "period_end": a.due_date.isoformat(), "as_of": a.approved_at.date().isoformat(), "recipients": f"Executor: {a.executor}; Revisor: {a.approved_by}", "version": 1, "consolidated_at": a.approved_at.isoformat(), "layout": "CARDS", "headers": ["Teste / registro", "Procedimento / evidência", "Resultado / hash", "Observação"], "rows": rows}
-    report = ComplianceReport.objects.create(program=a.campaign.program, campaign=a.campaign, format="PDF", requested_by=actor, snapshot=snapshot)
-    BackgroundJob.enqueue("compliance.report.generate", {"report_id": str(report.pk)}, unique_key=f"compliance-report:{report.pk}")
+    snapshot = {
+        "rta": True,
+        "title": f"RTA — {a.snapshot.get('control_code')} · {a.snapshot.get('control_title')}",
+        "period_start": a.campaign.starts_on.isoformat(),
+        "period_end": a.due_date.isoformat(),
+        "as_of": a.approved_at.date().isoformat(),
+        "recipients": f"Executor: {a.executor}; Revisor: {a.approved_by}",
+        "version": 1,
+        "consolidated_at": a.approved_at.isoformat(),
+        "layout": "CARDS",
+        "headers": ["Teste / registro", "Procedimento / evidência", "Resultado / hash", "Observação"],
+        "rows": rows,
+    }
+    report = ComplianceReport.objects.create(
+        program=a.campaign.program, campaign=a.campaign, format="PDF", requested_by=actor, snapshot=snapshot
+    )
+    BackgroundJob.enqueue(
+        "compliance.report.generate",
+        {"report_id": str(report.pk)},
+        unique_key=f"compliance-report:{report.pk}",
+    )
     return report

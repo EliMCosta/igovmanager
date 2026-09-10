@@ -266,12 +266,8 @@ def _institutional_context(
                 visibility=PlanningVisibility.PUBLIC,
             )
         )
-    institutional_revision = submit_guiding_document_revision(
-        institutional_revision, manager, approver
-    )
-    institutional_revision = approve_guiding_document_revision(
-        institutional_revision, approver
-    )
+    institutional_revision = submit_guiding_document_revision(institutional_revision, manager, approver)
+    institutional_revision = approve_guiding_document_revision(institutional_revision, approver)
     PlanningGuidingDocument.objects.create(
         foundation=foundation,
         document_revision=institutional_revision,
@@ -281,9 +277,7 @@ def _institutional_context(
 
 
 @pytest.mark.django_db
-def test_cycle_update_requires_authority_over_the_requested_scope(
-    unit, other_unit, user_factory
-):
+def test_cycle_update_requires_authority_over_the_requested_scope(unit, other_unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     approver = user_factory(role=Role.GOVERNANCE_MANAGER)
     cycle = _cycle(
@@ -385,9 +379,7 @@ def _approved_foundation(
         alignment_rationale="Confiabilidade dos serviços digitais.",
         visibility=PlanningVisibility.PUBLIC,
     )
-    for institutional_objective_version in (
-        institutional_revision.institutional_objective_versions.all()
-    ):
+    for institutional_objective_version in institutional_revision.institutional_objective_versions.all():
         PlanningNeedAlignment.objects.create(
             need=need,
             institutional_objective_version=institutional_objective_version,
@@ -443,18 +435,20 @@ def _strategic_content(
         objective=identity,
         plan_revision=revision,
         title="Elevar a confiabilidade digital",
-        description=(
-            "Descrição estratégica revisada." if changed else "Reduzir interrupções relevantes."
-        ),
+        description=("Descrição estratégica revisada." if changed else "Reduzir interrupções relevantes."),
         target_description="Atingir disponibilidade consolidada de 99,9%.",
         start_date=revision.start_date,
         target_date=revision.end_date,
         owner=manager,
         visibility=PlanningVisibility.PUBLIC,
     )
-    source_objective = InstitutionalObjectiveVersion.objects.filter(
-        document_revision__planning_sources__foundation=revision.foundation
-    ).order_by("sort_order", "objective__code").first()
+    source_objective = (
+        InstitutionalObjectiveVersion.objects.filter(
+            document_revision__planning_sources__foundation=revision.foundation
+        )
+        .order_by("sort_order", "objective__code")
+        .first()
+    )
     assert source_objective is not None
     ICTObjectiveAlignment.objects.create(
         ict_objective_version=objective,
@@ -523,7 +517,9 @@ def _tactical_content(revision, objective, indicator, need, manager):
         visibility=PlanningVisibility.PUBLIC,
     )
     action.needs.add(need)
-    PlanningNeedDisposition.objects.create(plan_revision=revision, need=need, state="INCLUDED", visibility=need.visibility)
+    PlanningNeedDisposition.objects.create(
+        plan_revision=revision, need=need, state="INCLUDED", visibility=need.visibility
+    )
     PlanningPersonnelAction.objects.create(
         plan_revision=revision,
         code="PES-001",
@@ -568,9 +564,7 @@ def _tactical_content(revision, objective, indicator, need, manager):
 
 
 @pytest.mark.django_db
-def test_planning_form_cancellations_return_to_the_contextual_phase(
-    client, user_factory
-):
+def test_planning_form_cancellations_return_to_the_contextual_phase(client, user_factory):
     manager = user_factory(superuser=True, username="planning.cancel.manager")
     approver = user_factory(superuser=True, username="planning.cancel.approver")
     cycle = _cycle(
@@ -669,6 +663,7 @@ def test_planning_form_cancellations_return_to_the_contextual_phase(
         response = client.get(url)
         assert response.status_code == 200, url
         from urllib.parse import parse_qs, urlparse
+
         destination = parse_qs(urlparse(response.context["cancel_url"]).query)
         if tab in {"strategy", "actions", "approvals"}:
             assert destination["tab"] == ["plan"]
@@ -698,9 +693,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         unit=unit,
     )
     objective.services.add(linked_service)
-    action, _budget, _risk = _tactical_content(
-        revision, objective, indicator, need, manager
-    )
+    action, _budget, _risk = _tactical_content(revision, objective, indicator, need, manager)
     goal = action.goal
     hash_with_indicator_mapping = _plan_content_hash(revision)
     goal.indicator_commitments.clear()
@@ -737,9 +730,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert revision.snapshot["public"]["indicators"] == []
     assert all(not goal["indicators"] for goal in revision.snapshot["public"]["goals"])
     client.force_login(editor)
-    api_revision = client.get(
-        f"/api/v1/governanca/planejamento/revisoes-planos/{revision.pk}/"
-    )
+    api_revision = client.get(f"/api/v1/governanca/planejamento/revisoes-planos/{revision.pk}/")
     assert api_revision.status_code == 200
     assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in str(api_revision.json()["snapshot"])
     client.logout()
@@ -764,9 +755,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         assert '<form class="planning-phase-select mb-4" method="get">' in body
         assert f'<option value="{tab}" selected>' in body
         if tab == "plan":
-            assert reverse(
-                "management:objective-detail", args=[objective.objective_id]
-            ) in body
+            assert reverse("management:objective-detail", args=[objective.objective_id]) in body
     client.logout()
     with pytest.raises(ValidationError, match="imutáveis"):
         revision.presentation = "Tentativa de adulteração"
@@ -794,10 +783,13 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     detail = client.get(reverse("public:planning-detail", args=[plan.slug]))
     assert detail.status_code == 200
     assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in detail.content.decode()
-    assert client.get(
-        reverse("public:planning-detail", args=[plan.slug]),
-        HTTP_IF_NONE_MATCH=detail["ETag"],
-    ).status_code == 304
+    assert (
+        client.get(
+            reverse("public:planning-detail", args=[plan.slug]),
+            HTTP_IF_NONE_MATCH=detail["ETag"],
+        ).status_code
+        == 304
+    )
     download = client.get(reverse("public:planning-download", args=[plan.slug]))
     assert download.status_code == 200
     assert download["ETag"] == f'"{public_artifact.sha256}"'
@@ -863,23 +855,13 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         raw_domain="indicadores",
     )["tasks"]
     period.refresh_from_db()
-    assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" in str(
-        period.snapshot["restricted"]
-    )
-    assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(
-        period.snapshot["internal"]
-    )
+    assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" in str(period.snapshot["restricted"])
+    assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(period.snapshot["internal"])
     client.force_login(editor)
-    monitoring_api = client.get(
-        f"/api/v1/governanca/planejamento/periodos/{period.pk}/"
-    )
+    monitoring_api = client.get(f"/api/v1/governanca/planejamento/periodos/{period.pk}/")
     assert monitoring_api.status_code == 200
-    assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(
-        monitoring_api.json()["snapshot"]
-    )
-    monitoring_page = client.get(
-        reverse("management:planning-monitoring-detail", args=[period.pk])
-    )
+    assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(monitoring_api.json()["snapshot"])
+    monitoring_page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
     assert monitoring_page.status_code == 200
     assert b"ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in monitoring_page.content
     decide_monitoring_period(period, approver, **_decision("ATA-MONITORAMENTO"))
@@ -897,9 +879,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     with pytest.raises(ValidationError, match="não aceita exclusões"):
         update.delete()
 
-    remaining_periods = list(
-        revision.monitoring_periods.order_by("period_start")[1:4]
-    )
+    remaining_periods = list(revision.monitoring_periods.order_by("period_start")[1:4])
 
     def fill_monitoring(candidate, *, status, progress):
         for monitored_action in (action, restricted_action):
@@ -1005,16 +985,12 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert cloned_revision.approval_carried_from is not None
     assert revision.state == ICTPlanRevisionState.SUPERSEDED
     assert set(
-        revision.monitoring_periods.filter(
-            state=PlanningMonitoringState.CANCELLED
-        ).values_list("pk", flat=True)
+        revision.monitoring_periods.filter(state=PlanningMonitoringState.CANCELLED).values_list(
+            "pk", flat=True
+        )
     ) == set(incomplete_period_ids)
 
-    for notification in Notification.objects.filter(
-        dedup_key__startswith="planning-"
-    ).exclude(
-        link=""
-    ):
+    for notification in Notification.objects.filter(dedup_key__startswith="planning-").exclude(link=""):
         resolve(urlsplit(notification.link).path)
 
 
@@ -1156,10 +1132,13 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
         {"tab": "plan", "section": "strategy"},
     )
     assert strategy_page.status_code == 200
-    assert reverse(
-        "management:planning-content-create",
-        args=["indicador", pdti_v2.pk],
-    ) in strategy_page.content.decode()
+    assert (
+        reverse(
+            "management:planning-content-create",
+            args=["indicador", pdti_v2.pk],
+        )
+        in strategy_page.content.decode()
+    )
 
     submit_plan_revision(pdti_v2, manager, approver)
     decide_plan_revision(pdti_v2, approver, **_decision("ATA-PDTI-2"))
@@ -1260,9 +1239,7 @@ def test_annual_clone_preserves_pdti_commitment_to_peti_objective(
     decide_plan_revision(pdti_revision, approver, **_decision("ATA-PDTI-CLONE"))
 
     cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager)
-    cloned_pdti = next(
-        item for item in cloned_revisions if item.plan.kind == ICTPlanKind.PDTI
-    )
+    cloned_pdti = next(item for item in cloned_revisions if item.plan.kind == ICTPlanKind.PDTI)
     cloned_pdti_commitment = PlanningIndicatorCommitment.objects.get(
         plan_revision=cloned_pdti,
         indicator=pdti_indicator,
@@ -1384,13 +1361,11 @@ def test_multiple_oei_alignments_reject_external_links_and_populate_snapshot(
     public = revision.snapshot["public"]
     assert len(internal["alignment_matrix"]) == 2
     assert len(public["alignment_matrix"]) == 2
-    assert {
-        item["institutional_objective"] for item in internal["alignment_matrix"]
-    } == {item.code for item in source_objectives}
+    assert {item["institutional_objective"] for item in internal["alignment_matrix"]} == {
+        item.code for item in source_objectives
+    }
     source_payload = internal["foundation"]["preparation"]["guiding_documents"]
-    assert source_payload[0]["revision_id"] == str(
-        source_objectives[0].document_revision_id
-    )
+    assert source_payload[0]["revision_id"] == str(source_objectives[0].document_revision_id)
     assert len(source_payload[0]["institutional_objectives"]) == 2
 
 
@@ -1427,9 +1402,7 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
 
     source = PlanningGuidingDocument.objects.get(foundation=foundation)
     previous_institutional_revision = source.document_revision
-    previous_objective = (
-        previous_institutional_revision.institutional_objective_versions.get()
-    )
+    previous_objective = previous_institutional_revision.institutional_objective_versions.get()
     current_document = previous_institutional_revision.document
     current_revision = GuidingDocumentRevision.objects.create(
         document=current_document,
@@ -1487,9 +1460,7 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
 
     cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager)
     cloned_source = PlanningGuidingDocument.objects.get(foundation=cloned_foundation)
-    cloned_objective = ICTStrategicObjectiveVersion.objects.get(
-        plan_revision=cloned_revisions[0]
-    )
+    cloned_objective = ICTStrategicObjectiveVersion.objects.get(plan_revision=cloned_revisions[0])
     assert cloned_source.document_revision == current_revision
     assert cloned_objective.institutional_alignments.get().institutional_objective_version == (
         current_objective
@@ -1497,18 +1468,14 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
 
 
 @pytest.mark.django_db
-def test_contributor_updates_owned_monitoring_item_without_monitor_role(
-    client, unit, user_factory
-):
+def test_contributor_updates_owned_monitoring_item_without_monitor_role(client, unit, user_factory):
     manager = user_factory(superuser=True, username="monitoring.manager")
     approver = user_factory(superuser=True, username="monitoring.approver")
     contributor_role = AccessRole.objects.create(
         code="PLANNING_MONITOR_CONTRIB_TEST",
         name="Contribuidor de acompanhamento",
     )
-    contributor_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE)
-    )
+    contributor_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE))
     contributor = user_factory(role=None, username="monitoring.contributor")
     RoleAssignment.objects.create(
         user=contributor,
@@ -1541,9 +1508,7 @@ def test_contributor_updates_owned_monitoring_item_without_monitor_role(
         ensure_monitor_contributor(contributor, cycle, owner_id=manager.pk)
 
     client.force_login(contributor)
-    detail = client.get(
-        reverse("management:planning-monitoring-detail", args=[period.pk])
-    )
+    detail = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
     assert detail.status_code == 200
     update_url = reverse(
         "management:planning-monitoring-update-create",
@@ -1571,9 +1536,7 @@ def test_contributor_updates_owned_monitoring_item_without_monitor_role(
 
 
 @pytest.mark.django_db
-def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(
-    client, unit, user_factory
-):
+def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(client, unit, user_factory):
     manager = user_factory(superuser=True, username="catalog.manager")
     approver = user_factory(superuser=True, username="catalog.approver")
     cycle = _cycle(
@@ -1600,7 +1563,7 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(
         version = ICTStrategicObjectiveVersion.objects.create(
             objective=identity,
             plan_revision=revision,
-                title=f"Definição {number}",
+            title=f"Definição {number}",
             description=f"Descrição {number}",
             target_description=f"Resultado {number}",
             start_date=start + timedelta(days=offset),
@@ -1609,11 +1572,7 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(
             visibility=PlanningVisibility.PUBLIC,
         )
         ICTPlanRevision.objects.filter(pk=revision.pk).update(
-            state=(
-                ICTPlanRevisionState.APPROVED
-                if number == 3
-                else ICTPlanRevisionState.SUPERSEDED
-            ),
+            state=(ICTPlanRevisionState.APPROVED if number == 3 else ICTPlanRevisionState.SUPERSEDED),
             approved_at=timezone.now(),
         )
         revision.refresh_from_db()
@@ -1667,9 +1626,7 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(
         next_review=start + timedelta(days=180),
     )
     future.processes.add(process)
-    ICTPlanRevision.objects.filter(pk=revisions[-1].pk).update(
-        state=ICTPlanRevisionState.SUPERSEDED
-    )
+    ICTPlanRevision.objects.filter(pk=revisions[-1].pk).update(state=ICTPlanRevisionState.SUPERSEDED)
     ICTPlanRevision.objects.filter(pk=future.plan_revision_id).update(
         state=ICTPlanRevisionState.APPROVED,
         approved_at=timezone.now(),
@@ -1685,9 +1642,7 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
     client.force_login(manager)
-    process_response = client.get(
-        reverse("management:process-detail", args=[process.pk])
-    )
+    process_response = client.get(reverse("management:process-detail", args=[process.pk]))
     assert process_response.status_code == 200
     assert upcoming_identity.code in process_response.content.decode()
 
@@ -1726,9 +1681,7 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(
 
 
 @pytest.mark.django_db
-def test_objective_version_api_creates_identity_atomically_and_removes_draft(
-    client, unit, user_factory
-):
+def test_objective_version_api_creates_identity_atomically_and_removes_draft(client, unit, user_factory):
     manager = user_factory(superuser=True, username="objective.api.manager")
     approver = user_factory(superuser=True, username="objective.api.approver")
     cycle = _cycle(
@@ -1782,9 +1735,7 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(
         },
     )
     assert incorporated_response.status_code == 201, incorporated_response.json()
-    incorporated = ICTStrategicObjectiveVersion.objects.get(
-        pk=incorporated_response.json()["id"]
-    )
+    incorporated = ICTStrategicObjectiveVersion.objects.get(pk=incorporated_response.json()["id"])
     assert incorporated.objective == existing_identity
 
     response = client.post(
@@ -1817,10 +1768,13 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(
         content_type="application/json",
     )
     assert immutable.status_code == 400
-    assert client.post(
-        "/api/v1/governanca/planejamento/objetivos-tic/",
-        {},
-    ).status_code == 405
+    assert (
+        client.post(
+            "/api/v1/governanca/planejamento/objetivos-tic/",
+            {},
+        ).status_code
+        == 405
+    )
     assert client.get("/api/v1/governanca/objetivos/").status_code == 404
     assert client.get("/gestao/governanca/objetivos/").status_code == 404
 
@@ -1832,9 +1786,7 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(
 
 
 @pytest.mark.django_db
-def test_overlapping_objective_versions_are_rechecked_at_submission_and_approval(
-    unit, user_factory
-):
+def test_overlapping_objective_versions_are_rechecked_at_submission_and_approval(unit, user_factory):
     manager = user_factory(superuser=True, username="overlap.manager")
     approver = user_factory(superuser=True, username="overlap.approver")
 
@@ -1875,9 +1827,7 @@ def test_overlapping_objective_versions_are_rechecked_at_submission_and_approval
 
 
 @pytest.mark.django_db
-def test_roleless_user_cannot_view_institutional_planning(
-    client, user_factory
-):
+def test_roleless_user_cannot_view_institutional_planning(client, user_factory):
     manager = user_factory(superuser=True, username="scope.institutional.manager")
     approver = user_factory(superuser=True, username="scope.institutional.approver")
     roleless = user_factory(role=None, username="scope.institutional.roleless")
@@ -1892,9 +1842,7 @@ def test_roleless_user_cannot_view_institutional_planning(
     client.force_login(roleless)
     api_response = client.get("/api/v1/governanca/planejamento/")
     assert api_response.status_code == 200
-    assert str(cycle.pk) not in {
-        item["id"] for item in api_response.json()["results"]
-    }
+    assert str(cycle.pk) not in {item["id"] for item in api_response.json()["results"]}
     html_response = client.get(reverse("management:planning-list"))
     assert html_response.status_code == 200
     assert cycle.code not in html_response.content.decode()
@@ -1906,9 +1854,7 @@ def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
         code="PLANNING_OWNER_VALIDATION_TEST",
         name="Gestor de planejamento para validação do responsável",
     )
-    manager_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.PLANNING_MANAGE)
-    )
+    manager_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.PLANNING_MANAGE))
     creator = user_factory(role=None, username="owner.validation.creator")
     RoleAssignment.objects.create(user=creator, role=manager_role, unit=None)
     owner_without_capability = user_factory(
@@ -1941,9 +1887,7 @@ def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
 
 
 @pytest.mark.django_db
-def test_campaign_rejects_pending_close_and_post_close_drafts(
-    client, unit, user_factory
-):
+def test_campaign_rejects_pending_close_and_post_close_drafts(client, unit, user_factory):
     manager = user_factory(superuser=True, username="campaign.state.manager")
     approver = user_factory(superuser=True, username="campaign.state.approver")
     cycle = _cycle(
@@ -2012,18 +1956,14 @@ def test_campaign_rejects_pending_close_and_post_close_drafts(
 
 
 @pytest.mark.django_db
-def test_selected_unit_contribution_requires_capability_team_and_unit(
-    client, unit, other_unit, user_factory
-):
+def test_selected_unit_contribution_requires_capability_team_and_unit(client, unit, other_unit, user_factory):
     manager = user_factory(superuser=True, username="scope.manager")
     approver = user_factory(superuser=True, username="scope.approver")
     contributor_role = AccessRole.objects.create(
         code="PLANNING_CONTRIBUTOR_TEST",
         name="Contribuidor de planejamento",
     )
-    contributor_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE)
-    )
+    contributor_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE))
     contributor = user_factory(role=None, username="scope.contributor")
     outsider = user_factory(role=None, username="scope.outsider")
     reader = user_factory(role=Role.VIEWER, unit=unit, username="scope.reader")
@@ -2095,21 +2035,13 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(
     )
 
     client.force_login(outsider)
-    denied_form = client.get(
-        reverse("management:planning-need-create", args=[campaign.pk])
-    )
+    denied_form = client.get(reverse("management:planning-need-create", args=[campaign.pk]))
     assert denied_form.status_code == 403
 
     client.force_login(contributor)
-    allowed_form = client.get(
-        reverse("management:planning-need-create", args=[campaign.pk])
-    )
+    allowed_form = client.get(reverse("management:planning-need-create", args=[campaign.pk]))
     assert allowed_form.status_code == 200
-    service_ids = set(
-        allowed_form.context["form"].fields["services"].queryset.values_list(
-            "pk", flat=True
-        )
-    )
+    service_ids = set(allowed_form.context["form"].fields["services"].queryset.values_list("pk", flat=True))
     assert own_service.pk in service_ids
     assert outside_service.pk not in service_ids
     cross_scope_need = client.post(
@@ -2159,9 +2091,7 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(
     restricted_references = client.get("/api/v1/governanca/planejamento/referencias/")
     assert restricted_references.status_code == 200
     assert not restricted_references.json()["results"]
-    delete_need = client.delete(
-        f"/api/v1/governanca/planejamento/necessidades/{need.pk}/"
-    )
+    delete_need = client.delete(f"/api/v1/governanca/planejamento/necessidades/{need.pk}/")
     assert delete_need.status_code == 403
     assert PlanningNeed.objects.filter(pk=need.pk).exists()
     with pytest.raises(ValidationError, match="histórico de decisão"):
@@ -2176,9 +2106,7 @@ def test_team_membership_cannot_be_moved_between_cycles(client, user_factory):
         code="PLANNING_MANAGER_IMMUTABLE_TEST",
         name="Gestor de planejamento para teste",
     )
-    manager_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.PLANNING_MANAGE)
-    )
+    manager_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.PLANNING_MANAGE))
     manager = user_factory(role=None, username="immutable.manager")
     RoleAssignment.objects.create(user=manager, role=manager_role, unit=None)
     source_cycle = _cycle(
@@ -2298,9 +2226,7 @@ def test_automatic_ranking_skips_positions_reserved_manually(unit, user_factory)
 
 
 @pytest.mark.django_db
-def test_legacy_plan_is_immutable_publishable_and_not_monitored(
-    unit, user_factory, settings, tmp_path
-):
+def test_legacy_plan_is_immutable_publishable_and_not_monitored(unit, user_factory, settings, tmp_path):
     settings.MEDIA_ROOT = tmp_path
     manager = user_factory(superuser=True, username="legacy.manager")
     approver = user_factory(superuser=True, username="legacy.approver")
@@ -2488,14 +2414,20 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         {"tab": "plan", "section": "strategy"},
     )
     strategy_body = strategy_page.content.decode()
-    assert reverse(
-        "management:planning-content-edit",
-        args=["indicador", revision.pk, commitment.pk],
-    ) in strategy_body
-    assert reverse(
-        "management:planning-content-delete",
-        args=["indicador", commitment.pk],
-    ) in strategy_body
+    assert (
+        reverse(
+            "management:planning-content-edit",
+            args=["indicador", revision.pk, commitment.pk],
+        )
+        in strategy_body
+    )
+    assert (
+        reverse(
+            "management:planning-content-delete",
+            args=["indicador", commitment.pk],
+        )
+        in strategy_body
+    )
     commitment.indicator.active = False
     commitment.indicator.save(update_fields=["active"])
     edit_page = client.get(
@@ -2568,12 +2500,8 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     assert approved_measurement.result == "MET"
     assert link.result == "MET"
     assert link.measurement_id == approved_measurement.pk
-    IndicatorMeasurement.objects.filter(pk=approved_measurement.pk).update(
-        source_monitoring_period=period
-    )
-    revision.monitoring_periods.filter(pk=period.pk).update(
-        state=PlanningMonitoringState.APPROVED
-    )
+    IndicatorMeasurement.objects.filter(pk=approved_measurement.pk).update(source_monitoring_period=period)
+    revision.monitoring_periods.filter(pk=period.pk).update(state=PlanningMonitoringState.APPROVED)
     approved_measurement.refresh_from_db()
     contract_review = ContractPerformanceReview.objects.create(
         contract=contract,
@@ -2603,16 +2531,10 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         )
     approve_contract_review(contract_review, approver)
     client.force_login(contract_reviewer)
-    assert client.get(
-        f"/api/v1/fiscalizacoes-contratuais/{contract_review.pk}/"
-    ).status_code == 404
-    contract_page = client.get(
-        reverse("management:contract-detail", args=[contract.pk])
-    )
+    assert client.get(f"/api/v1/fiscalizacoes-contratuais/{contract_review.pk}/").status_code == 404
+    contract_page = client.get(reverse("management:contract-detail", args=[contract.pk]))
     assert contract_page.status_code == 200
-    assert contract_review.pk not in {
-        item.pk for item in contract_page.context["performance_reviews"]
-    }
+    assert contract_review.pk not in {item.pk for item in contract_page.context["performance_reviews"]}
     with pytest.raises(ValidationError, match="ao menos uma medição aprovada"):
         resource_payload(commitment.indicator)
     accepted_monitoring = monitoring_payload(period)
@@ -2623,9 +2545,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
     client.force_login(manager)
-    monitoring_page = client.get(
-        reverse("management:planning-monitoring-detail", args=[period.pk])
-    )
+    monitoring_page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
     assert monitoring_page.status_code == 200
     assert "IND-001" in monitoring_page.content.decode()
     assert "IND-CANONICAL-RENAMED" not in monitoring_page.content.decode()
@@ -2660,34 +2580,20 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     )
     assert edit_response.status_code == 200
     assert edit_response.context["form"].fields["commitment"].disabled
-    indicator_page = client.get(
-        reverse("management:indicator-detail", args=[commitment.indicator_id])
-    )
+    indicator_page = client.get(reverse("management:indicator-detail", args=[commitment.indicator_id]))
     assert indicator_page.status_code == 200
-    assert provisional_link.measurement_id in {
-        item.pk for item in indicator_page.context["measurements"]
-    }
-    assert commitment.pk in {
-        item.pk for item in indicator_page.context["commitments"]
-    }
+    assert provisional_link.measurement_id in {item.pk for item in indicator_page.context["measurements"]}
+    assert commitment.pk in {item.pk for item in indicator_page.context["commitments"]}
 
     client.force_login(outsider)
-    assert client.get(
-        f"/api/v1/governanca/medicoes/{provisional_link.measurement_id}/"
-    ).status_code == 404
-    indicator_page = client.get(
-        reverse("management:indicator-detail", args=[commitment.indicator_id])
-    )
+    assert client.get(f"/api/v1/governanca/medicoes/{provisional_link.measurement_id}/").status_code == 404
+    indicator_page = client.get(reverse("management:indicator-detail", args=[commitment.indicator_id]))
     assert indicator_page.status_code == 200
-    assert provisional_link.measurement_id not in {
-        item.pk for item in indicator_page.context["measurements"]
-    }
+    assert provisional_link.measurement_id not in {item.pk for item in indicator_page.context["measurements"]}
     assert not list(indicator_page.context["commitments"])
     indicator_list = client.get(reverse("management:indicator-list"))
     listed_indicator = next(
-        item
-        for item in indicator_list.context["page"]
-        if item.pk == commitment.indicator_id
+        item for item in indicator_list.context["page"] if item.pk == commitment.indicator_id
     )
     assert listed_indicator.dashboard_actual is None
     assert listed_indicator.dashboard_result == "NO_DATA"
@@ -2732,9 +2638,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         code="PLAN_RESTRICTED_MEASURE_TEST",
         name="Contribuidor sem acesso restrito",
     )
-    contributor_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE)
-    )
+    contributor_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE))
     RoleAssignment.objects.create(
         user=outsider,
         role=contributor_role,

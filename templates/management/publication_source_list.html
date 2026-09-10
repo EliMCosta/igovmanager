@@ -11,23 +11,32 @@
   </div>
 </div>
 
-<form class="search-bar mb-4" method="get" role="search">
+<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
   <label class="visually-hidden" for="publication-source-search">Pesquisar fontes</label>
-  <div class="search-input-wrap">
+  <div class="filter-search search-input-wrap">
     <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
     <input class="form-control" id="publication-source-search" type="search" name="q" value="{{ query }}" placeholder="Código, nome, número ou título">
   </div>
-  <label class="visually-hidden" for="publication-source-type">Tipo</label>
-  <select class="form-select" id="publication-source-type" name="type" data-auto-submit>
-    <option value="">Todos os tipos</option>
-    {% for value, label in type_choices %}<option value="{{ value }}"{% if selected_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
-  <label class="visually-hidden" for="publication-source-unit">Unidade</label>
-  <select class="form-select" id="publication-source-unit" name="unit" data-auto-submit>
-    <option value="">Todas as unidades</option>
-    {% for value, label in unit_options %}<option value="{{ value }}"{% if selected_unit == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
+  <details class="filter-options">
+    {% include "management/_filter_toggle.html" %}
+    <div class="filter-options-body">
+      <div class="filter-fields">
+        <div class="filter-field"><label class="form-label" for="publication-source-type">Tipo</label>
+          <select class="form-select" id="publication-source-type" name="type">
+          <option value="">Todos os tipos</option>
+          {% for value, label in type_choices %}<option value="{{ value }}"{% if selected_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></div>
+        <div class="filter-field"><label class="form-label" for="publication-source-unit">Unidade</label>
+          <select class="form-select" id="publication-source-unit" name="unit">
+          <option value="">Todas as unidades</option>
+          {% for value, label in unit_options %}<option value="{{ value }}"{% if selected_unit == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></div>
+      </div>
+      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+    </div>
+  </details>
   <button class="btn btn-outline-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg> Filtrar</button>
+  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
 </form>
 
 <div class="panel table-responsive operational-table">

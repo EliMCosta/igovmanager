@@ -12,13 +12,13 @@
 </section>
 <section class="container section-space">
   <div class="catalog-toolbar">
-    <form class="search-bar" role="search" method="get">
+    <form class="filter-toolbar search-bar" role="search" method="get">
       <label class="visually-hidden" for="q">Pesquisar em {{ title|lower }}</label>
       <div class="search-input-wrap">
         <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
         <input id="q" name="q" type="search" class="form-control form-control-lg" value="{{ query }}" placeholder="Pesquisar por nome, objeto ou número">
       </div>
-      <button class="btn btn-primary" type="submit">Pesquisar</button>
+      <button class="btn-icon btn btn-primary" type="submit" title="Pesquisar" aria-label="Pesquisar">{% include "_action_icon.html" with name="search" label="Pesquisar" %}</button>
     </form>
     {% if resource_type == 'CONTRACT' %}
       <a class="btn btn-outline-primary flex-shrink-0" href="{% url 'public:contracts-csv' %}">

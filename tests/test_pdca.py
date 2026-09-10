@@ -1,4 +1,3 @@
-
 from datetime import timedelta
 
 import pytest
@@ -515,50 +514,6 @@ def test_commitment_scope_and_pdca_api_isolate_units(
     assert response.status_code == 404
 
 
-def test_migration_preserves_existing_work_without_retroactive_approval(planning_case, catalog_factory):
-    from importlib import import_module
-    from types import SimpleNamespace
-
-    from django.apps import apps
-    from django.db import connection
-
-    from work.models import Project
-    from work.services import create_project
-
-    manager, _, revision, _, baseline, _, _ = commitment_case(planning_case, catalog_factory)
-    # Reconstruct pre-migration execution; no historical approval is fabricated.
-    BaselineRevision.objects.filter(pk=baseline.pk).update(state="ACTIVE")
-    project = create_project(
-        actor=manager,
-        code="EXISTING",
-        title="Trabalho anterior",
-        description="Execução existente",
-        manager=manager,
-        planned_start=timezone.localdate(),
-        planned_end=timezone.localdate() + timedelta(days=20),
-    )
-    Project.objects.filter(pk=project.pk).update(status="ACTIVE")
-    schema_editor = SimpleNamespace(connection=connection)
-    for migration in (
-        "compliance.migrations.0011_baselinerevision_legacy_unplanned",
-        "work.migrations.0005_project_legacy_unplanned",
-    ):
-        import_module(migration).mark_existing_work(apps, schema_editor)
-    baseline.refresh_from_db()
-    project.refresh_from_db()
-    revision.refresh_from_db()
-    assert baseline.legacy_unplanned and baseline.state == "ACTIVE"
-    assert project.legacy_unplanned and project.status == "ACTIVE"
-    assert revision.state == "DRAFT"
-    assert not revision.snapshot
-    with pytest.raises(ValidationError, match="planejamento"):
-        pdca.require_baseline(baseline)
-    new_baseline = BaselineRevision.objects.create(
-        program=baseline.program, release=baseline.release, revision=2, created_by=manager
-    )
-    assert not new_baseline.legacy_unplanned
-
-
 def test_monitoring_requires_disposition_for_approved_nonconformity(planning_case, catalog_factory):
     from compliance.models import AssessmentState, ConformityResult, ControlAssessment
 
@@ -720,21 +675,34 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
         updated_by=manager,
     )
     improvement = m.PlanningImprovement.objects.create(
-        review=review, description="Acompanhar a implantação", owner=manager,
+        review=review,
+        description="Acompanhar a implantação",
+        owner=manager,
         due_date=today + timedelta(days=10),
     )
     for objective in m.ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision):
         m.PlanningObjectiveUpdate.objects.create(
-            period=period, objective_version=objective, status="ACTIVE", progress_percent=25,
-            narrative="Objetivo em andamento", updated_by=manager,
+            period=period,
+            objective_version=objective,
+            status="ACTIVE",
+            progress_percent=25,
+            narrative="Objetivo em andamento",
+            updated_by=manager,
         )
     update = m.PlanningActionUpdate.objects.create(
-        period=period, action=action, status="ACTIVE", progress_percent=25,
-        narrative="Ação em andamento", updated_by=manager,
+        period=period,
+        action=action,
+        status="ACTIVE",
+        progress_percent=25,
+        narrative="Ação em andamento",
+        updated_by=manager,
     )
     for commitment in m.PlanningIndicatorCommitment.objects.filter(plan_revision=revision):
         set_planning_indicator_measurement(
-            period, manager, commitment=commitment, actual_value=99,
+            period,
+            manager,
+            commitment=commitment,
+            actual_value=99,
             narrative="Indicador apurado no período",
         )
     if after_expiry:
@@ -749,9 +717,7 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
     task = create_task(actor=manager, title="Acompanhar a implantação", assignee=manager)
     client.force_login(manager)
     improvement_url = reverse("planningimprovement-detail", args=[improvement.pk])
-    response = client.patch(
-        improvement_url, {"task": str(task.pk)}, content_type="application/json"
-    )
+    response = client.patch(improvement_url, {"task": str(task.pk)}, content_type="application/json")
     assert response.status_code == 400
     improvement.refresh_from_db()
     assert improvement.task_id is None
@@ -760,8 +726,9 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
     assessment.save()
     assert pdca.monitoring_evidence(period) != frozen_snapshot["restricted"]["management_evidence"]
     for restricted, audience in [(True, "restricted"), (False, "internal")]:
-        assert monitoring_payload(period, restricted=restricted)["management_evidence"] == (
-            frozen_snapshot[audience]["management_evidence"]
+        assert (
+            monitoring_payload(period, restricted=restricted)["management_evidence"]
+            == (frozen_snapshot[audience]["management_evidence"])
         )
 
     decision = {**_decision("PDCA-EVIDENCE"), "outcome": outcome}
@@ -774,9 +741,7 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
     period.refresh_from_db()
     assert period.state == outcome
     assert period.snapshot == frozen_snapshot
-    response = client.patch(
-        improvement_url, {"task": str(task.pk)}, content_type="application/json"
-    )
+    response = client.patch(improvement_url, {"task": str(task.pk)}, content_type="application/json")
     assert response.status_code == 200
     improvement.refresh_from_db()
     assert improvement.task_id == task.pk
@@ -786,8 +751,9 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
         assert period.snapshot["restricted"]["management_evidence"] == pdca.monitoring_evidence(period)
         assert period.snapshot != frozen_snapshot
     else:
-        assert monitoring_payload(period)["management_evidence"] == (
-            frozen_snapshot["restricted"]["management_evidence"]
+        assert (
+            monitoring_payload(period)["management_evidence"]
+            == (frozen_snapshot["restricted"]["management_evidence"])
         )
 
 

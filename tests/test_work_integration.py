@@ -61,9 +61,14 @@ def test_removing_last_unit_representative_preserves_open_task_scope(unit, other
     replacement = user_factory(role=Role.VIEWER, unit=other_unit)
     today = timezone.localdate()
     project = create_project(
-        actor=admin, manager=admin, unit=unit, code="UNIT-REPRESENTATION",
-        title="Equipe de duas unidades", description="Execução compartilhada",
-        planned_start=today, planned_end=today + timedelta(days=30),
+        actor=admin,
+        manager=admin,
+        unit=unit,
+        code="UNIT-REPRESENTATION",
+        title="Equipe de duas unidades",
+        description="Execução compartilhada",
+        planned_start=today,
+        planned_end=today + timedelta(days=30),
     )
     member = add_project_member(actor=admin, project=project, user=representative, unit=other_unit)
     task = create_task(
@@ -736,10 +741,15 @@ def test_responsibility_source_survives_presentation_changes(unit, user_factory,
     admin = user_factory(role=Role.ADMIN)
     start = timezone.now() + timedelta(days=1)
     change = ChangeAssessment.objects.create(
-        external_reference="SOURCE-METADATA", title="Mudança em preparação",
-        description="Validar a identidade da origem", unit=unit,
+        external_reference="SOURCE-METADATA",
+        title="Mudança em preparação",
+        description="Validar a identidade da origem",
+        unit=unit,
         change_type=ReferenceValue.objects.get(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL"),
-        owner=owner, requester=owner, planned_start=start, planned_end=start + timedelta(hours=1),
+        owner=owner,
+        requester=owner,
+        planned_start=start,
+        planned_end=start + timedelta(hours=1),
         likelihood=2,
     )
     task = Task.objects.get(source_type="governance", source_object_id=str(change.pk))

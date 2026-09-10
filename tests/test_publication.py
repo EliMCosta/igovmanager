@@ -283,9 +283,7 @@ def test_preparing_existing_resource_does_not_cancel_assigned_publication_review
 
 
 @pytest.mark.django_db
-def test_scoped_editor_cannot_replace_another_editors_active_draft(
-    contract, unit, user_factory
-):
+def test_scoped_editor_cannot_replace_another_editors_active_draft(contract, unit, user_factory):
     editor = user_factory(role=Role.EDITOR, unit=unit)
     other_editor = user_factory(role=Role.EDITOR, unit=unit)
     publication = prepare_draft(contract, editor)
@@ -298,9 +296,7 @@ def test_scoped_editor_cannot_replace_another_editors_active_draft(
 
 
 @pytest.mark.django_db
-def test_public_routes_and_titles_come_from_the_approved_snapshot(
-    client, contract, unit, user_factory
-):
+def test_public_routes_and_titles_come_from_the_approved_snapshot(client, contract, unit, user_factory):
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     publication = prepare_draft(contract, editor)
@@ -414,9 +410,7 @@ def test_publication_source_picker_lists_only_eligible_scoped_sources_and_protec
             "unit": str(unit.pk),
         },
     )
-    assert [item["resource_id"] for item in filtered.context["page"]] == [
-        available_source.pk
-    ]
+    assert [item["resource_id"] for item in filtered.context["page"]] == [available_source.pk]
 
     prepared = client.post(prepare_url)
     assert prepared.status_code == 302
@@ -574,9 +568,7 @@ def test_indicator_editorial_snapshots_remain_internal(client, unit, user_factor
 
 
 @pytest.mark.django_db
-def test_legacy_indicator_snapshot_is_not_public(
-    client, user_factory
-):
+def test_legacy_indicator_snapshot_is_not_public(client, user_factory):
     editor = user_factory(role=Role.EDITOR)
     publication = Publication.objects.create(
         resource_type=PublicationResource.INDICATOR,
@@ -628,6 +620,7 @@ def test_legacy_indicator_snapshot_is_not_public(
     client.force_login(editor)
     assert client.get(reverse("public:indicators")).status_code == 404
     assert client.head(reverse("public:indicator-detail", args=[publication.slug])).status_code == 404
+
 
 @pytest.mark.django_db
 def test_indicator_publication_slugs_are_unique_across_units(
@@ -718,7 +711,8 @@ def test_legacy_plan_indicators_are_hidden_and_its_pdf_is_blocked(client, user_f
     assert "IND-RESTRITO" not in response.content.decode()
     assert "Resultado interno" not in response.content.decode()
     monkeypatch.setattr(
-        public_views, "get_object_or_404",
+        public_views,
+        "get_object_or_404",
         lambda *args, **kwargs: SimpleNamespace(snapshot={"public": content}),
     )
     download = client.get(reverse("public:planning-download", args=[publication.slug]))

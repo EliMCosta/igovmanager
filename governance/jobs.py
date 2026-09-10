@@ -93,6 +93,7 @@ def export_generate(payload: dict) -> dict:
 def grc_report_generate(payload):
     from governance.models import GRCReport
     from governance.services.grc_reports import generate_report
+
     report = generate_report(GRCReport.objects.get(pk=payload["report_id"]))
     return {"report_id": str(report.pk), "state": report.generation_state}
 
@@ -100,4 +101,5 @@ def grc_report_generate(payload):
 @job_handler("grc.report.schedule")
 def grc_report_schedule(payload):
     from governance.services.grc_reports import schedule_reports
+
     return schedule_reports()

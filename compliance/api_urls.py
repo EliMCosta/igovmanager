@@ -75,9 +75,7 @@ router.register(
     ExternalAuditDiligenceExtensionViewSet,
     basename="compliance-external-audit-diligence-extension",
 )
-router.register(
-    "relatorios-auditoria", ExternalAuditReportViewSet, basename="compliance-external-report"
-)
+router.register("relatorios-auditoria", ExternalAuditReportViewSet, basename="compliance-external-report")
 router.register("achados", FindingViewSet, basename="compliance-finding")
 router.register("providencias-achados", FindingActionViewSet, basename="compliance-finding-action")
 router.register("respostas-achados", FindingResponseViewSet, basename="compliance-finding-response")

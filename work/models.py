@@ -35,6 +35,24 @@ class ProjectStatus(models.TextChoices):
     CANCELLED = "CANCELLED", "Cancelado"
 
 
+class ProjectApproach(models.TextChoices):
+    TRADITIONAL = "TRADITIONAL", "Tradicional"
+    HYBRID = "HYBRID", "Tradicional + OKR"
+    SCRUM = "SCRUM", "SCRUM/Ágil"
+
+
+class ProjectManagerRole(models.TextChoices):
+    PROJECT_MANAGER = "PROJECT_MANAGER", "Gestor de projeto"
+    SCRUM_MASTER = "SCRUM_MASTER", "Scrum master"
+    TECHNICAL_LEAD = "TECHNICAL_LEAD", "Líder técnico"
+
+
+class TaskStructure(models.TextChoices):
+    PACKAGE = "PACKAGE", "Entrega / pacote de trabalho"
+    ACTIVITY = "ACTIVITY", "Atividade"
+    MILESTONE = "MILESTONE", "Marco"
+
+
 class TaskStatus(models.TextChoices):
     TODO = "TODO", "A fazer"
     IN_PROGRESS = "IN_PROGRESS", "Em andamento"
@@ -73,6 +91,9 @@ def _user_acts_in_scope(user, unit_id) -> bool:
 
 
 class Project(TimeStampedUUIDModel):
+    approach = models.CharField(
+        "Abordagem", max_length=16, choices=ProjectApproach.choices, default=ProjectApproach.TRADITIONAL
+    )
     legacy_unplanned = models.BooleanField(default=False, editable=False)
     code = models.CharField(max_length=40)
     title = models.CharField(max_length=220)
@@ -88,6 +109,21 @@ class Project(TimeStampedUUIDModel):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="managed_work_projects",
+        verbose_name="Responsável principal",
+    )
+    manager_role = models.CharField(
+        "Papel do responsável principal",
+        max_length=16,
+        choices=ProjectManagerRole.choices,
+        default=ProjectManagerRole.PROJECT_MANAGER,
+    )
+    product_manager = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="product_managed_work_projects",
+        verbose_name="Gestor de produto",
     )
     priority = models.CharField(
         max_length=12,
@@ -141,6 +177,13 @@ class Project(TimeStampedUUIDModel):
                 condition=Q(planned_end__gte=models.F("planned_start")),
                 name="work_project_date_order",
             ),
+            models.CheckConstraint(
+                condition=(
+                    Q(approach__in=["TRADITIONAL", "HYBRID"], manager_role="PROJECT_MANAGER")
+                    | Q(approach="SCRUM", manager_role__in=["SCRUM_MASTER", "TECHNICAL_LEAD"])
+                ),
+                name="work_project_approach_manager_role",
+            ),
         ]
         indexes = [
             models.Index(fields=["unit", "status"], name="work_project_unit_state_idx"),
@@ -151,12 +194,41 @@ class Project(TimeStampedUUIDModel):
         return f"{self.code} — {self.title}"
 
     def clean(self) -> None:
+        if self.approach == ProjectApproach.SCRUM:
+            if self.manager_role not in {
+                ProjectManagerRole.SCRUM_MASTER,
+                ProjectManagerRole.TECHNICAL_LEAD,
+            }:
+                raise ValidationError(
+                    {"manager_role": "Selecione Scrum master ou Líder técnico para SCRUM/Ágil."}
+                )
+        elif self.manager_role != ProjectManagerRole.PROJECT_MANAGER:
+            raise ValidationError({"manager_role": "As abordagens tradicionais exigem um gestor de projeto."})
+        if not self._state.adding:
+            if self.approach == ProjectApproach.TRADITIONAL and self.okr_cycles.exists():
+                raise ValidationError(
+                    "Um projeto com ciclos OKR deve manter abordagem Tradicional + OKR ou SCRUM/Ágil."
+                )
+            if (
+                self.planned_start
+                and self.planned_end
+                and self.okr_cycles.filter(
+                    Q(start_date__lt=self.planned_start) | Q(end_date__gt=self.planned_end)
+                ).exists()
+            ):
+                raise ValidationError("O período deixaria ciclos OKR fora do projeto.")
         self.code = self.code.strip().upper()
         if self.planned_start and self.planned_end and self.planned_end < self.planned_start:
             raise ValidationError({"planned_end": "O fim planejado não pode anteceder o início."})
         if self.manager_id and not _user_acts_in_scope(self.manager, self.unit_id):
             raise ValidationError(
-                {"manager": "O gestor deve estar ativo e atuar no escopo da unidade líder."}
+                {"manager": "O responsável principal deve estar ativo e atuar no escopo da unidade líder."}
+            )
+        if self.product_manager_id and not _user_acts_in_scope(self.product_manager, self.unit_id):
+            raise ValidationError(
+                {
+                    "product_manager": "O gestor de produto deve estar ativo e atuar no escopo da unidade líder."
+                }
             )
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("code", "unit_id").first()
@@ -192,7 +264,9 @@ class Project(TimeStampedUUIDModel):
 
     @property
     def progress_percent(self) -> int:
-        tasks = self.tasks.exclude(status=TaskStatus.CANCELLED)
+        tasks = self.tasks.filter(structure_type=TaskStructure.ACTIVITY, children__isnull=True).exclude(
+            status=TaskStatus.CANCELLED
+        )
         total = tasks.count()
         if not total:
             return 100 if self.status == ProjectStatus.COMPLETED else 0
@@ -246,8 +320,8 @@ class ProjectMember(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        if self.project.manager_id == self.user_id:
-            raise ValidationError("Transfira a gestão antes de remover o gestor da equipe.")
+        if self.user_id in {self.project.manager_id, self.project.product_manager_id}:
+            raise ValidationError("Altere o responsável no projeto antes de removê-lo da equipe.")
         if (
             self.project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
             .filter(assignee_id=self.user_id)
@@ -258,6 +332,20 @@ class ProjectMember(TimeStampedUUIDModel):
 
 
 class Task(TimeStampedUUIDModel):
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="children",
+        verbose_name="Item pai",
+    )
+    structure_type = models.CharField(
+        "Estrutura", max_length=16, choices=TaskStructure.choices, default=TaskStructure.ACTIVITY
+    )
+    position = models.PositiveIntegerField("Ordem na hierarquia", default=0)
+    board_position = models.PositiveIntegerField(default=0, editable=False)
+    acceptance_criteria = models.TextField("Critérios de aceite", blank=True)
     project = models.ForeignKey(
         Project,
         on_delete=models.PROTECT,
@@ -403,7 +491,10 @@ class Task(TimeStampedUUIDModel):
             return has_capability(self.assignee, self.required_capability_id, unit_id=scope)
         return True
 
-    def clean(self) -> None:
+    def clean(self, *, dependencies=None) -> None:
+        from .project_services import validate_structure
+
+        validate_structure(self, dependencies=dependencies)
         if self.required_role_id and self.required_capability_id:
             raise ValidationError("Selecione um papel ou uma capacidade, nunca ambos.")
         if self.required_role_id and not self.required_role.active:
@@ -712,3 +803,21 @@ class PlanningActionProjectLink(TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(fields=["action", "project"], name="uniq_planning_action_project")
         ]
+
+
+# Models are kept in a separate module to keep operational tasks focused.
+from .project_models import (  # noqa: E402, F401
+    CalendarException,
+    KeyResult,
+    KRContribution,
+    OKRCheckIn,
+    OKRCycle,
+    OKRObjective,
+    ProjectChange,
+    ProjectCharter,
+    ProjectCost,
+    ProjectRisk,
+    ProjectStakeholder,
+    ScheduleBaseline,
+    TaskDependency,
+)

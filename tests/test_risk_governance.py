@@ -77,7 +77,7 @@ def risk_payload(risk=None, **overrides):
 @pytest.mark.django_db
 def test_risk_policy_approve_supersedes_previous(unit, user_factory):
     actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=None)
-    assert RiskPolicy.current().version == 1  # seeded by migration 0024
+    assert RiskPolicy.current().version == 1  # Seeded during database initialization.
     draft = RiskPolicy.objects.create(version=2, notes="Ajuste de tolerância.")
 
     approved = approve_risk_policy(draft, actor)
@@ -86,9 +86,7 @@ def test_risk_policy_approve_supersedes_previous(unit, user_factory):
     assert approved.approved_by == actor
     draft.refresh_from_db()
     assert RiskPolicy.current().pk == approved.pk
-    assert (
-        RiskPolicy.objects.get(version=1).state == RiskPolicyState.SUPERSEDED
-    )
+    assert RiskPolicy.objects.get(version=1).state == RiskPolicyState.SUPERSEDED
     with pytest.raises(ValidationError):
         approve_risk_policy(approved, actor)
 
@@ -100,9 +98,7 @@ def test_risk_schema_describes_computed_response_types():
     assert fields["policy_version"]["nullable"] is True
     assert fields["posture"]["type"] == "object"
     assert fields["latest_assessment"]["nullable"] is True
-    assert fields["latest_assessment"]["allOf"] == [
-        {"$ref": "#/components/schemas/GovernanceRiskAssessment"}
-    ]
+    assert fields["latest_assessment"]["allOf"] == [{"$ref": "#/components/schemas/GovernanceRiskAssessment"}]
 
 
 @pytest.mark.django_db
@@ -131,9 +127,7 @@ def test_record_risk_snapshot_creates_assessment_and_audit_event(unit, user_fact
 
     assert history.policy == RiskPolicy.current()
     assert history.residual_probability == risk.residual_probability
-    assert AuditEvent.objects.filter(
-        action="RISK_ASSESSED", object_id=str(risk.pk)
-    ).exists()
+    assert AuditEvent.objects.filter(action="RISK_ASSESSED", object_id=str(risk.pk)).exists()
 
 
 @pytest.mark.django_db
@@ -151,9 +145,7 @@ def test_record_risk_snapshot_enforces_acceptance_rules(unit, user_factory):
         rationale="Dentro do apetite institucional.",
         accepted_until=timezone.localdate() + timedelta(days=180),
     )
-    fallback = record_risk_snapshot(
-        risk, owner, decision=RiskAssessmentDecision.REASSESSMENT
-    )
+    fallback = record_risk_snapshot(risk, owner, decision=RiskAssessmentDecision.REASSESSMENT)
     assert fallback.accepted_until is not None
     assert fallback.rationale == "Dentro do apetite institucional."
 
@@ -198,9 +190,7 @@ def test_risk_edit_by_non_owner_cannot_change_treatment(client, unit, user_facto
     risk.refresh_from_db()
     assert risk.residual_impact == 3
 
-    unchanged = client.post(
-        reverse("management:risk-edit", args=[risk.pk]), risk_payload(risk)
-    )
+    unchanged = client.post(reverse("management:risk-edit", args=[risk.pk]), risk_payload(risk))
     assert unchanged.status_code == 302
 
 
@@ -217,8 +207,6 @@ def test_risk_create_records_initial_snapshot(client, unit, user_factory):
     risk = GovernanceRisk.objects.get(code="R-WEB")
     assert response.url == reverse("management:risk-detail", args=[risk.pk])
     assert (
-        GovernanceRiskAssessment.objects.filter(
-            risk=risk, decision=RiskAssessmentDecision.INITIAL
-        ).count()
+        GovernanceRiskAssessment.objects.filter(risk=risk, decision=RiskAssessmentDecision.INITIAL).count()
         == 1
     )

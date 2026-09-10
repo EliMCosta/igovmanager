@@ -62,9 +62,7 @@ def record_authentication_failure(request, username: str) -> None:
             exponent = min(4, record.failures - threshold)
             seconds = min(MAX_BLOCK_SECONDS, 60 * (2**exponent))
             record.blocked_until = now + timedelta(seconds=seconds)
-        record.save(
-            update_fields=["failures", "window_started_at", "blocked_until", "updated_at"]
-        )
+        record.save(update_fields=["failures", "window_started_at", "blocked_until", "updated_at"])
 
 
 def clear_authentication_throttle(request, username: str) -> None:

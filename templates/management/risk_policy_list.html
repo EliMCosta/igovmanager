@@ -30,7 +30,7 @@
         <td>{{ policy.next_review|date:"d/m/Y" }}</td>
         <td class="text-end">
           {% if policy.state == 'DRAFT' and 'governance.strategy.manage' in global_capabilities %}
-            <a class="btn btn-sm btn-outline-primary" href="{% url 'management:risk-policy-edit' policy.pk %}">Editar</a>
+            <a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:risk-policy-edit' policy.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>
             <form class="d-inline" method="post" action="{% url 'management:risk-policy-approve' policy.pk %}">
               {% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">Aprovar</button>
             </form>

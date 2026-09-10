@@ -72,9 +72,7 @@ class TotpAuthenticationForm(AuthenticationForm):
         if credential is None:
             clear_totp_verification(self.request, user)
             if not TotpEnrollmentAuthorization.objects.filter(user=user).exists():
-                raise ValidationError(
-                    "O cadastro do MFA exige uma redefinição administrativa explícita."
-                )
+                raise ValidationError("O cadastro do MFA exige uma redefinição administrativa explícita.")
             return
         if not verify_and_consume_totp(user, self.cleaned_data.get("totp", "")):
             clear_totp_verification(self.request, user)

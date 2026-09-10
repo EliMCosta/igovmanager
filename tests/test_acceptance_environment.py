@@ -499,6 +499,41 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     assert client.get(reverse("management:project-detail", args=[project.pk])).status_code == 200
     for task in project.tasks.all():
         assert client.get(reverse("management:task-detail", args=[task.pk])).status_code == 200
+    from work.project_models import TaskDependency
+
+    client.force_login(admin)
+    for seeded_project in Project.objects.filter(code__startswith="ACE-PRJ-"):
+        assert seeded_project.tasks.filter(structure_type="PACKAGE").count() >= 2
+        assert seeded_project.tasks.filter(structure_type="MILESTONE").exists()
+        assert seeded_project.tasks.filter(parent__isnull=False).count() >= 5
+        assert not seeded_project.tasks.filter(origin="MANUAL", acceptance_criteria="").exists()
+        assert seeded_project.charter.scope
+        assert seeded_project.stakeholders.count() == 3
+        assert seeded_project.costs.get().delivery.structure_type == "PACKAGE"
+        assert seeded_project.project_risks.get().response
+        assert seeded_project.change_requests.get().state == "PENDING"
+        assert seeded_project.schedule_baselines.get().snapshot
+        assert TaskDependency.objects.filter(predecessor__project=seeded_project).count() >= 3
+        for view, extra_args in (
+            ("project-workspace", ["trabalho"]),
+            ("project-workspace", ["gantt"]),
+            ("project-schedule", []),
+            ("project-records", ["custos"]),
+        ):
+            assert (
+                client.get(reverse(f"management:{view}", args=[seeded_project.pk, *extra_args])).status_code
+                == 200
+            )
+    client.force_login(context.users["bruno.governanca"])
+    assert project.tasks.filter(parent__parent__isnull=False).exists()
+    assert set(TaskDependency.objects.values_list("dependency_type", flat=True)) == {"FS", "SS"}
+    milestone = project.tasks.get(structure_type="MILESTONE")
+    original_structure = milestone.structure_type
+    project.tasks.filter(pk=milestone.pk).update(structure_type="ACTIVITY")
+    with pytest.raises(CommandError, match="Planejamento detalhado incompleto"):
+        synthetic._verify_execution_data()
+    project.tasks.filter(pk=milestone.pk).update(structure_type=original_structure)
+
     period = revision.monitoring_periods.get(state="APPROVED")
     assert period.indicator_measurements.get().measurement.source_reference == "MON-ACE-001"
     assert period.decisions.get().snapshot_hash == period.content_hash

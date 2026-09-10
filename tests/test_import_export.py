@@ -187,9 +187,7 @@ def test_csv_stages_and_imports_34_contracts(user_factory, contract_csv):
 
 
 @pytest.mark.django_db
-def test_uploaded_csv_is_staged_asynchronously_and_raw_content_is_removed(
-    user_factory, contract_csv
-):
+def test_uploaded_csv_is_staged_asynchronously_and_raw_content_is_removed(user_factory, contract_csv):
     user = user_factory(role=Role.CONTRACT_MANAGER)
     content, filename = contract_csv
     batch = create_import_upload(content, filename, user)
@@ -205,9 +203,7 @@ def test_contract_import_form_accepts_csv_and_rejects_xlsx():
     csv_form = ImportUploadForm(
         files={"file": SimpleUploadedFile("contratos.csv", "Nº CONTRATO;ANO".encode())}
     )
-    xlsx_form = ImportUploadForm(
-        files={"file": SimpleUploadedFile("contratos.xlsx", b"PK")}
-    )
+    xlsx_form = ImportUploadForm(files={"file": SimpleUploadedFile("contratos.xlsx", b"PK")})
 
     assert csv_form.is_valid()
     assert not xlsx_form.is_valid()
@@ -236,16 +232,12 @@ def test_contract_import_api_accepts_csv_and_rejects_xlsx(client, user_factory, 
 
 
 @pytest.mark.django_db
-def test_contract_import_manager_can_read_batches_without_separate_view_capability(
-    client, user_factory
-):
+def test_contract_import_manager_can_read_batches_without_separate_view_capability(client, user_factory):
     role = AccessRole.objects.create(
         code="CONTRACT_IMPORT_OPERATOR",
         name="Operador de importações contratuais",
     )
-    role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.CONTRACT_IMPORT_MANAGE)
-    )
+    role.capabilities.add(Capability.objects.get(pk=CapabilityCode.CONTRACT_IMPORT_MANAGE))
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     batch = ImportBatch.objects.create(

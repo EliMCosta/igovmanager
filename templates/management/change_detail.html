@@ -10,7 +10,7 @@
   </div>
   <div class="d-flex gap-2 flex-wrap align-items-center">
     {% if change.glpi_url %}<a class="btn btn-outline-secondary" href="{{ change.glpi_url }}" rel="noopener">Abrir no GLPI ↗</a>{% endif %}
-    {% if workflow.can_edit %}<a class="btn btn-outline-primary" href="{% url 'management:change-edit' change.pk %}">Editar</a>{% endif %}
+    {% if workflow.can_edit %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:change-edit' change.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endif %}
     {% if workflow.can_submit %}
       <details class="workflow-action">
         <summary class="btn btn-primary">Avaliar impacto</summary>

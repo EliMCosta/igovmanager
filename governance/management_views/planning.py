@@ -1251,7 +1251,9 @@ def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse
     form = PlanningLegacyPlanForm(
         request.POST or None,
         request.FILES or None,
-        recorder_queryset=get_user_model().objects.filter(is_active=True) if plan.cycle.external_decisions else plan.cycle.final_body.members.filter(is_active=True).exclude(pk=request.user.pk),
+        recorder_queryset=get_user_model().objects.filter(is_active=True)
+        if plan.cycle.external_decisions
+        else plan.cycle.final_body.members.filter(is_active=True).exclude(pk=request.user.pk),
         strategic_queryset=ICTPlanRevision.objects.filter(
             plan__cycle=plan.cycle,
             plan__kind="PETI",

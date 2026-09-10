@@ -1,4 +1,3 @@
-
 from datetime import timedelta
 
 import pytest
@@ -340,7 +339,9 @@ def execution_case(catalog_factory, user_factory):
 
 
 @pytest.mark.django_db
-def test_assessment_review_buttons_respect_the_designated_reviewer(client, execution_case, user_factory, unit):
+def test_assessment_review_buttons_respect_the_designated_reviewer(
+    client, execution_case, user_factory, unit
+):
     from compliance.services.workflow import submit_assessment
 
     assessment, executor, reviewer = execution_case

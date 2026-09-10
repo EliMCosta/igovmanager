@@ -88,9 +88,7 @@ def test_ldap_resync_removes_obsolete_roles_and_preserves_manual_roles(settings,
 
     assert user.role_assignments.filter(pk=manual.pk).exists()
     assert not user.role_assignments.filter(pk=obsolete.pk).exists()
-    assert user.role_assignments.filter(
-        role=Role.GOVERNANCE_MANAGER, source=AssignmentSource.LDAP
-    ).exists()
+    assert user.role_assignments.filter(role=Role.GOVERNANCE_MANAGER, source=AssignmentSource.LDAP).exists()
 
 
 @pytest.mark.django_db

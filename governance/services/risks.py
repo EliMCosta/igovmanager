@@ -132,6 +132,7 @@ def record_risk_snapshot(
 ) -> GovernanceRiskAssessment:
     _ensure_risk_manager(actor, risk)
     from governance.services.institutional_risks import validate_risk_progress
+
     validate_risk_progress(risk, rationale=rationale)
     if risk.response == RiskResponse.ACCEPT and not actor.is_superuser and actor.pk != risk.owner_id:
         raise PermissionDenied("Somente o responsável pelo risco pode registrar tratamento ou aceitação.")
@@ -156,11 +157,16 @@ def record_risk_snapshot(
     values = _history_values(risk, policy, actor, decision, rationale.strip())
     values["accepted_until"] = accepted_until
     values["reporting_snapshot"] = {
-        "title": risk.title, "code": risk.code, "description": risk.description,
-        "risk_factors": risk.risk_factors, "observations": risk.observations,
+        "title": risk.title,
+        "code": risk.code,
+        "description": risk.description,
+        "risk_factors": risk.risk_factors,
+        "observations": risk.observations,
         "owner": risk.owner.get_full_name() or risk.owner.username,
-        "unit": risk.unit.name, "category": str(risk.category),
-        "owner_id": str(risk.owner_id), "unit_id": str(risk.unit_id),
+        "unit": risk.unit.name,
+        "category": str(risk.category),
+        "owner_id": str(risk.owner_id),
+        "unit_id": str(risk.unit_id),
     }
     history = GovernanceRiskAssessment.objects.create(**values)
     AuditEvent.append(
@@ -231,6 +237,7 @@ def set_risk_controls(risk: GovernanceRisk, actor, controls) -> GovernanceRisk:
     _ensure_risk_manager(actor, risk)
     controls = list(controls)
     from governance.services.institutional_risks import central_manager
+
     allowed = scope_queryset(
         ProgramControl.objects.select_related("baseline__program"),
         actor,
@@ -395,13 +402,12 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
     control_query = risk.program_controls.all()
     if user is not None:
         from compliance.permissions import scoped_findings, scoped_programs
+
         findings = findings.filter(pk__in=scoped_findings(user).values("pk"))
         control_query = control_query.filter(baseline__program__in=scoped_programs(user))
     finding_count = findings.count()
     controls = list(
-        control_query.select_related(
-            "control", "baseline__program", "baseline__parent_revision"
-        ).all()
+        control_query.select_related("control", "baseline__program", "baseline__parent_revision").all()
     )
     if not controls:
         return {

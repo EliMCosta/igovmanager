@@ -530,6 +530,7 @@ class TestViewSet(
             raise PermissionDenied
         test = serializer.save()
         from compliance.services.procedures import draft_revision
+
         try:
             draft_revision(test, self.request.user)
         except DjangoValidationError as exc:
@@ -544,13 +545,16 @@ class TestViewSet(
         if target and target.pk != item.program_control_id:
             raise ValidationError({"program_control": "Um teste não pode ser movido para outro controle."})
         from compliance.services.procedures import CONTENT, draft_revision
+
         changes = {k: v for k, v in serializer.validated_data.items() if k in CONTENT}
         if changes:
             try:
                 draft_revision(item, self.request.user, **changes)
             except DjangoValidationError as exc:
                 _translate_validation(exc)
-        metadata = {k: v for k, v in serializer.validated_data.items() if k not in CONTENT and k != "program_control"}
+        metadata = {
+            k: v for k, v in serializer.validated_data.items() if k not in CONTENT and k != "program_control"
+        }
         if metadata:
             for field, value in metadata.items():
                 setattr(item, field, value)
@@ -613,6 +617,7 @@ class AssessmentViewSet(
     @action(detail=True, methods=["post"])
     def rta(self, request, pk=None):
         from compliance.services.reports import create_rta
+
         try:
             report = create_rta(self.get_object(), request.user)
         except DjangoValidationError as exc:
@@ -980,9 +985,7 @@ class ExternalAuditDiligenceResponseViewSet(
     def get_queryset(self):
         return ExternalAuditDiligenceResponse.objects.filter(
             diligence__in=scoped_external_audit_diligences(self.request.user)
-        ).select_related(
-            "diligence__engagement__program", "prepared_by", "reviewed_by", "sent_by"
-        )
+        ).select_related("diligence__engagement__program", "prepared_by", "reviewed_by", "sent_by")
 
     def _review(self, request, approve):
         serializer = ReviewSerializer(data=request.data)
@@ -1081,10 +1084,14 @@ class ExternalAuditReportViewSet(
     parser_classes = [MultiPartParser, FormParser]
 
     def get_queryset(self):
-        return ExternalAuditReport.objects.filter(
-            Q(program__in=scoped_programs(self.request.user))
-            | Q(findings__in=scoped_findings(self.request.user))
-        ).select_related("engagement", "program", "registered_by").distinct()
+        return (
+            ExternalAuditReport.objects.filter(
+                Q(program__in=scoped_programs(self.request.user))
+                | Q(findings__in=scoped_findings(self.request.user))
+            )
+            .select_related("engagement", "program", "registered_by")
+            .distinct()
+        )
 
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -1112,9 +1119,7 @@ class ExternalAuditReportViewSet(
     def achados(self, request, pk=None):
         report = self.get_object()
         if request.method == "GET":
-            visible_findings = report.findings.filter(
-                pk__in=scoped_findings(request.user).values("pk")
-            )
+            visible_findings = report.findings.filter(pk__in=scoped_findings(request.user).values("pk"))
             return Response(FindingSerializer(visible_findings, many=True).data)
         if not can_register_external_report(request.user, report.program):
             raise PermissionDenied
@@ -1176,7 +1181,13 @@ class FindingViewSet(
         risks = serializer.validated_data.get("risks")
         unit_id = item.program.unit_id
         from governance.services.institutional_risks import central_manager
-        if unit_id is not None and not central_manager(self.request.user) and risks is not None and any(risk.unit_id != unit_id for risk in risks):
+
+        if (
+            unit_id is not None
+            and not central_manager(self.request.user)
+            and risks is not None
+            and any(risk.unit_id != unit_id for risk in risks)
+        ):
             raise ValidationError({"risks": "Os riscos devem pertencer ao mesmo escopo do programa."})
         disposition = serializer.validated_data.get(
             "risk_disposition", "LINKED" if risks else item.risk_disposition
@@ -1237,9 +1248,9 @@ class FindingActionViewSet(
     serializer_class = FindingActionSerializer
 
     def get_queryset(self):
-        return FindingAction.objects.filter(
-            finding__in=scoped_findings(self.request.user)
-        ).select_related("finding__program", "owner")
+        return FindingAction.objects.filter(finding__in=scoped_findings(self.request.user)).select_related(
+            "finding__program", "owner"
+        )
 
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -1283,9 +1294,9 @@ class FindingResponseViewSet(
     serializer_class = FindingResponseSerializer
 
     def get_queryset(self):
-        return FindingResponse.objects.filter(
-            finding__in=scoped_findings(self.request.user)
-        ).select_related("finding__program", "prepared_by", "reviewed_by", "sent_by")
+        return FindingResponse.objects.filter(finding__in=scoped_findings(self.request.user)).select_related(
+            "finding__program", "prepared_by", "reviewed_by", "sent_by"
+        )
 
     def _review(self, request, approve):
         serializer = ReviewSerializer(data=request.data)

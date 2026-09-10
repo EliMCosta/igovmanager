@@ -38,7 +38,11 @@ def effective_control_rows(programs) -> list[dict]:
         .prefetch_related("exceptions", "responsibilities__user")
         .annotate(
             test_count=Count("tests", distinct=True),
-            approved_test_count=Count("tests", filter=Q(tests__active=True, tests__approved_revision__state="APPROVED"), distinct=True),
+            approved_test_count=Count(
+                "tests",
+                filter=Q(tests__active=True, tests__approved_revision__state="APPROVED"),
+                distinct=True,
+            ),
             active_test_count=Count("tests", filter=Q(tests__active=True), distinct=True),
         )
     )

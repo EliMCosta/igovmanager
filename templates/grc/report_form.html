@@ -1,1 +1,29 @@
-{% extends 'management/base.html' %}{% load static %}{% block content %}<div class="content-heading"><div><h1>{{ title|default:"Preparar relatório periódico" }}</h1><p>Escolha o período, destinatários e informações que deseja apresentar.</p></div></div><form method="post" class="panel" id="grc-report-form">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% if field.name != 'columns' %}<p>{{ field.as_field_group }}</p>{% else %}{{ field }}{{ field.errors }}{% endif %}{% endfor %}<fieldset class="my-4"><legend>Colunas e ordem de apresentação</legend><label for="column-search">Pesquisar informação</label><input id="column-search" type="search" class="form-control mb-2"><button type="button" class="btn btn-outline-secondary mb-2" id="columns-reset">Restaurar padrão</button><div id="report-columns"></div><p class="small text-muted">Use Subir e Descer para ordenar as colunas. Os campos selecionados serão preservados no CSV e no PDF.</p></fieldset><button class="btn btn-primary">{{ button_label|default:"Salvar e visualizar prévia" }}</button> <a href="{% url 'management:grc-report-list' %}">Cancelar</a></form>{{ risk_columns|json_script:'risk-column-data' }}{{ performance_columns|json_script:'performance-column-data' }}{{ defaults|json_script:'default-column-data' }}<script src="{% static 'js/grc-reports.js' %}" defer></script>{% endblock %}
+{% extends 'management/base.html' %}
+{% load static %}
+{% block content %}
+<div class="content-heading"><div><h1>{{ title|default:"Preparar relatório periódico" }}</h1><p>Escolha o período, destinatários e informações que deseja apresentar. Campos marcados com asterisco são obrigatórios.</p></div></div>
+<form method="post" class="panel form-panel" id="grc-report-form" data-track-unsaved>
+  {% csrf_token %}
+  <section class="form-section" aria-labelledby="report-main-title">
+    <h2 id="report-main-title">Dados do relatório</h2>
+    {% include "management/_form_fields.html" %}
+  </section>
+  <fieldset class="form-section">
+    <legend class="h6">Colunas e ordem de apresentação</legend>
+    <label class="form-label" for="column-search">Pesquisar informação</label>
+    <input id="column-search" type="search" class="form-control mb-2">
+    <button type="button" class="btn btn-sm btn-outline-secondary mb-2" id="columns-reset">Restaurar padrão</button>
+    <div id="report-columns"></div>
+    <p class="form-text">Use Subir e Descer para ordenar as colunas. Os campos selecionados serão preservados no CSV e no PDF.</p>
+  </fieldset>
+  <div class="form-actions-sticky">
+    <button class="btn btn-primary" type="submit">{{ button_label|default:"Salvar e visualizar prévia" }}</button>
+    <a class="btn btn-outline-secondary" href="{% url 'management:grc-report-list' %}">Cancelar</a>
+    <span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span>
+  </div>
+</form>
+{{ risk_columns|json_script:'risk-column-data' }}
+{{ performance_columns|json_script:'performance-column-data' }}
+{{ defaults|json_script:'default-column-data' }}
+<script src="{% static 'js/grc-reports.js' %}" defer></script>
+{% endblock %}

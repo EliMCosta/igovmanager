@@ -92,9 +92,12 @@ def publication_unit_ids(publications: Iterable[Publication]) -> dict[UUID, str]
 def _planning_scope(publication: Publication | None = None, resource: ICTPlan | None = None):
     plan = resource
     if plan is None and publication and publication.resource_type == PublicationResource.PLAN:
-        plan = ICTPlan.objects.select_related("cycle").prefetch_related("cycle__covered_units").filter(
-            pk=publication.resource_id
-        ).first()
+        plan = (
+            ICTPlan.objects.select_related("cycle")
+            .prefetch_related("cycle__covered_units")
+            .filter(pk=publication.resource_id)
+            .first()
+        )
     if plan is None:
         return None
     if plan.cycle.scope == "INSTITUTIONAL":
@@ -117,10 +120,7 @@ def has_publication_capability(user, capability: str, publication: Publication) 
 
 
 def is_publication_administrator(user, publication: Publication) -> bool:
-    return all(
-        has_role(user, Role.ADMIN, unit_id=unit_id)
-        for unit_id in _publication_scope_ids(publication)
-    )
+    return all(has_role(user, Role.ADMIN, unit_id=unit_id) for unit_id in _publication_scope_ids(publication))
 
 
 def _validate_publication_reviewer(reviewer, publication: Publication, *, excluded_id) -> None:
@@ -181,9 +181,7 @@ def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
         planning_cycles = scoped_planning_cycles(user)
     plans = ICTPlan.objects.filter(cycle__in=planning_cycles)
     if scope is not None:
-        plans = plans.filter(
-            Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units__in=scope.unit_ids)
-        )
+        plans = plans.filter(Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units__in=scope.unit_ids))
     resources |= Q(resource_type=PublicationResource.PLAN, resource_id__in=plans.values("pk"))
     # Supplier publications and institutional pages require global access, as before.
     if unit_ids is None:
@@ -603,19 +601,21 @@ def _validate_guiding_document_publication(publication: Publication) -> None:
         or revision.document.current_revision_id != revision.pk
         or revision.source_sha256 != publication.draft_payload.get("source_sha256")
     ):
-        raise ValidationError(
-            "A revisão deste documento foi revogada ou deixou de ser publicável."
-        )
+        raise ValidationError("A revisão deste documento foi revogada ou deixou de ser publicável.")
 
 
 def _validate_plan_publication(publication: Publication) -> None:
     if publication.resource_type != PublicationResource.PLAN:
         return
-    revision = ICTPlanRevision.objects.select_related("plan").filter(
-        pk=publication.draft_payload.get("plan_revision_id"),
-        plan_id=publication.resource_id,
-        state=ICTPlanRevisionState.APPROVED,
-    ).first()
+    revision = (
+        ICTPlanRevision.objects.select_related("plan")
+        .filter(
+            pk=publication.draft_payload.get("plan_revision_id"),
+            plan_id=publication.resource_id,
+            state=ICTPlanRevisionState.APPROVED,
+        )
+        .first()
+    )
     artifact_id = publication.draft_payload.get("artifact_id")
     artifact = preferred_public_artifact(revision) if revision else None
     if (

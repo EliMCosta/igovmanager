@@ -4,6 +4,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from core.identity import ImmutableIdentityModel
 from core.models import TimeStampedUUIDModel
 
 
@@ -83,9 +84,7 @@ class GLPIConnection(TimeStampedUUIDModel):
                 "disponíveis somente na API legada."
             )
         if self.version == GLPIVersion.V11 and self.api_version != "v2.3":
-            raise ValidationError(
-                {"api_version": "A integração com GLPI 11 usa a API de alto nível v2.3."}
-            )
+            raise ValidationError({"api_version": "A integração com GLPI 11 usa a API de alto nível v2.3."})
 
     def __str__(self) -> str:
         return self.name
@@ -149,7 +148,7 @@ class WebhookState(models.TextChoices):
     FAILED = "FAILED", "Falhou"
 
 
-class WebhookEvent(models.Model):
+class WebhookEvent(ImmutableIdentityModel):
     id = models.BigAutoField(primary_key=True)
     connection = models.ForeignKey(GLPIConnection, on_delete=models.PROTECT, related_name="webhook_events")
     delivery_id = models.CharField(max_length=255)

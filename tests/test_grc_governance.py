@@ -157,8 +157,7 @@ def _active_pdf_bytes():
     for offset in offsets[1:]:
         content.extend(f"{offset:010d} 00000 n \n".encode())
     content.extend(
-        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
-        f"startxref\n{xref_offset}\n%%EOF\n".encode()
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n".encode()
     )
     return bytes(content)
 
@@ -380,15 +379,36 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
     client.force_login(viewer)
 
     dashboard_url = reverse("management:dashboard")
-    assert next(item["value"] for item in client.get(dashboard_url).context["domain_overview"][0]["items"] if item["label"] == "Lacunas RASCI") == 0
+    assert (
+        next(
+            item["value"]
+            for item in client.get(dashboard_url).context["domain_overview"][0]["items"]
+            if item["label"] == "Lacunas RASCI"
+        )
+        == 0
+    )
 
     owner.role_assignments.all().delete()
-    assert next(item["value"] for item in client.get(dashboard_url).context["domain_overview"][0]["items"] if item["label"] == "Lacunas RASCI") == 1
+    assert (
+        next(
+            item["value"]
+            for item in client.get(dashboard_url).context["domain_overview"][0]["items"]
+            if item["label"] == "Lacunas RASCI"
+        )
+        == 1
+    )
 
     owner.role_assignments.create(role=Role.VIEWER)
     owner.is_active = False
     owner.save(update_fields=["is_active"])
-    assert next(item["value"] for item in client.get(dashboard_url).context["domain_overview"][0]["items"] if item["label"] == "Lacunas RASCI") == 1
+    assert (
+        next(
+            item["value"]
+            for item in client.get(dashboard_url).context["domain_overview"][0]["items"]
+            if item["label"] == "Lacunas RASCI"
+        )
+        == 1
+    )
 
 
 @pytest.mark.django_db
@@ -483,9 +503,7 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
         code="GUIDING_DOC_REVIEW_ONLY_TEST",
         name="Revisor exclusivo de documentos direcionadores",
     )
-    review_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.GUIDING_DOCUMENTS_REVIEW)
-    )
+    review_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.GUIDING_DOCUMENTS_REVIEW))
     reviewer = user_factory(role=None, username="pei.review.only")
     RoleAssignment.objects.create(user=reviewer, role=review_role, unit=None)
     editor = user_factory(role=Role.EDITOR)
@@ -577,9 +595,7 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
             "code": "OEI-01",
             "title": "Elevar a qualidade dos serviços institucionais",
             "description": "Orientar a organização a resultados verificáveis.",
-            "expected_outcome": (
-                "Serviços prioritários com qualidade demonstrada."
-            ),
+            "expected_outcome": ("Serviços prioritários com qualidade demonstrada."),
             "theme": "",
             "key_results": [],
             "sort_order": 10,
@@ -592,9 +608,7 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     ]
     submit_for_review(publication, editor, publisher)
     approve(publication, publisher)
-    public_response = client.get(
-        reverse("public:guiding-document-detail", args=[document.slug])
-    )
+    public_response = client.get(reverse("public:guiding-document-detail", args=[document.slug]))
     assert public_response.status_code == 200
     public_body = public_response.content.decode()
     assert "Objetivos Estratégicos Institucionais (OEIs)" in public_body
@@ -620,13 +634,8 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
         add_normative_requirement(baseline, revision, classification="MCR")
 
     client.force_login(author)
-    identities = client.get(
-        "/api/v1/governanca/documentos-direcionadores/objetivos-institucionais/"
-    )
-    versions = client.get(
-        "/api/v1/governanca/documentos-direcionadores/"
-        "objetivos-institucionais-versoes/"
-    )
+    identities = client.get("/api/v1/governanca/documentos-direcionadores/objetivos-institucionais/")
+    versions = client.get("/api/v1/governanca/documentos-direcionadores/objetivos-institucionais-versoes/")
     assert identities.status_code == 200
     assert versions.status_code == 200
     assert {item["id"] for item in identities.json()["results"]} == {
@@ -650,12 +659,8 @@ def test_new_guiding_document_and_oetic_routes_replace_legacy_routes(
     assert client.get(reverse("management:guiding-document-list")).status_code == 200
     assert client.get(reverse("management:objective-list")).status_code == 200
     assert client.get(reverse("public:guiding-documents")).status_code == 200
-    assert client.get(
-        "/api/v1/governanca/documentos-direcionadores/"
-    ).status_code == 200
-    assert client.get(
-        "/api/v1/governanca/planejamento/objetivos-tic/"
-    ).status_code == 200
+    assert client.get("/api/v1/governanca/documentos-direcionadores/").status_code == 200
+    assert client.get("/api/v1/governanca/planejamento/objetivos-tic/").status_code == 200
 
     for legacy_url in (
         "/gestao/governanca/normativos/",
@@ -1142,7 +1147,7 @@ def test_normative_pdf_validation_and_alerts_are_idempotent(client, unit, user_f
     )
     assert rejected_publication.status_code == 200
     assert (
-            "Somente uma revisão aprovada de documento direcionador publicável pode ser preparada"
+        "Somente uma revisão aprovada de documento direcionador publicável pode ser preparada"
         in rejected_publication.content.decode()
     )
 
@@ -1245,7 +1250,12 @@ def test_normative_api_enforces_source_and_segregated_approval(
     )
     assert submitted.status_code == 200
     assert submitted.json()["content_hash"]
-    assert client.post(f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/approve/").status_code == 400
+    assert (
+        client.post(
+            f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/approve/"
+        ).status_code
+        == 400
+    )
 
     client.force_login(approver)
     approved = client.post(f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/approve/")
@@ -1469,9 +1479,7 @@ def test_governance_body_scope_change_validates_existing_members_and_decisions(
     decision_body.refresh_from_db()
     assert decision_body.unit_id == unit.pk
 
-    protected_delete = client.delete(
-        f"/api/v1/governanca/instancias/{decision_body.pk}/"
-    )
+    protected_delete = client.delete(f"/api/v1/governanca/instancias/{decision_body.pk}/")
     assert protected_delete.status_code == 400
     assert GovernanceBody.objects.filter(pk=decision_body.pk).exists()
 
@@ -1730,21 +1738,26 @@ def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
     assert "Nenhum documento direcionador encontrado." not in content
 
     catalog_link = f'href="{reverse("compliance:catalog-list")}"'
-    assert catalog_link in client.get(
-        reverse("management:guiding-document-list"), {"q": "Catálogo SCF"}
-    ).content.decode()
-    assert catalog_link in client.get(
-        reverse("management:guiding-document-list"), {"q": release.version}
-    ).content.decode()
-    assert catalog_link not in client.get(
-        reverse("management:guiding-document-list"), {"kind": "POLICY"}
-    ).content.decode()
-    assert catalog_link not in client.get(
-        reverse("management:guiding-document-list"), {"status": "DRAFT"}
-    ).content.decode()
-    assert catalog_link not in client.get(
-        reverse("management:guiding-document-list"), {"q": "LGPD"}
-    ).content.decode()
+    assert (
+        catalog_link
+        in client.get(reverse("management:guiding-document-list"), {"q": "Catálogo SCF"}).content.decode()
+    )
+    assert (
+        catalog_link
+        in client.get(reverse("management:guiding-document-list"), {"q": release.version}).content.decode()
+    )
+    assert (
+        catalog_link
+        not in client.get(reverse("management:guiding-document-list"), {"kind": "POLICY"}).content.decode()
+    )
+    assert (
+        catalog_link
+        not in client.get(reverse("management:guiding-document-list"), {"status": "DRAFT"}).content.decode()
+    )
+    assert (
+        catalog_link
+        not in client.get(reverse("management:guiding-document-list"), {"q": "LGPD"}).content.decode()
+    )
 
 
 @pytest.mark.django_db
@@ -1786,9 +1799,7 @@ def test_normative_api_deletes_draft_pdf_from_storage(
         assert revision.file.storage.exists(file_name)
 
         with django_capture_on_commit_callbacks(execute=True):
-            deleted = client.delete(
-                f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/"
-            )
+            deleted = client.delete(f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/")
 
         assert deleted.status_code == 204
         assert not revision.file.storage.exists(file_name)

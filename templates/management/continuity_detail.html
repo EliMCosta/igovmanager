@@ -65,7 +65,7 @@
             <td data-label="Ações">
               {% if item.outcome == 'PLANNED' and can_operate %}
                 <div class="d-flex gap-2 flex-wrap">
-                  <a class="btn btn-sm btn-outline-primary" href="{% url 'management:continuity-exercise-edit' plan.pk item.pk %}">Editar</a>
+                  <a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:continuity-exercise-edit' plan.pk item.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>
                   <a class="btn btn-sm btn-primary" href="{% url 'management:continuity-exercise-complete' item.pk %}">Concluir</a>
                   <details class="workflow-action"><summary class="btn btn-sm btn-outline-danger">Cancelar</summary><form method="post" action="{% url 'management:continuity-exercise-cancel' item.pk %}" class="workflow-popover">{% csrf_token %}<label class="form-label">Motivo<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label><button class="btn btn-sm btn-danger" data-confirm="Confirma o cancelamento do exercício?">Confirmar</button></form></details>
                 </div>

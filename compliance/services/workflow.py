@@ -182,7 +182,9 @@ def start_campaign(
         raise ValidationError("Nenhum controle local foi selecionado para a campanha.")
     for item in items:
         if not item.tests.filter(active=True, approved_revision__state="APPROVED").exists():
-            raise ValidationError(f"O controle {item.control.code} exige pelo menos um procedimento de teste aprovado.")
+            raise ValidationError(
+                f"O controle {item.control.code} exige pelo menos um procedimento de teste aprovado."
+            )
     if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
         raise ValidationError("O revisor deve possuir papel de Gestor de conformidade no escopo do programa.")
     if reviewer and any(item.owner_id == reviewer.pk for item in items):
@@ -216,7 +218,7 @@ def start_campaign(
                 assessment=assessment,
                 test=test,
                 revision=test.approved_revision,
-                    test_snapshot=test_snapshot(test),
+                test_snapshot=test_snapshot(test),
             )
         _notify(
             item.owner,
@@ -298,7 +300,7 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
         assessment=assessment,
         test=test,
         revision=test.approved_revision,
-                    test_snapshot=test_snapshot(test),
+        test_snapshot=test_snapshot(test),
     )
 
 
@@ -462,9 +464,11 @@ def approve_assessment(
             },
         )
         from compliance.services.dispositions import create_pending
+
         create_pending(finding, actor)
         finding.risks.set(assessment.risks.all())
         from governance.services.institutional_risks import institutionalize
+
         for linked_risk in assessment.risks.all():
             institutionalize(linked_risk, actor, finding=finding)
         if finding.risks.exists():
@@ -749,7 +753,13 @@ def schedule_compliance_work() -> dict:
             )
             continue
         if not item.tests.filter(active=True, approved_revision__state="APPROVED").exists():
-            _notify(item.owner, key=f"procedure-required:{item.pk}:{today}", title="Preparar procedimento de teste", message="A recorrência exige pelo menos um procedimento aprovado.", link=f"/gestao/conformidade/baselines/{item.baseline_id}/")
+            _notify(
+                item.owner,
+                key=f"procedure-required:{item.pk}:{today}",
+                title="Preparar procedimento de teste",
+                message="A recorrência exige pelo menos um procedimento aprovado.",
+                link=f"/gestao/conformidade/baselines/{item.baseline_id}/",
+            )
             continue
         campaign, _ = AssessmentCampaign.objects.get_or_create(
             program=item.baseline.program,

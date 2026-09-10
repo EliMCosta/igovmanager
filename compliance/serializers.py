@@ -305,16 +305,16 @@ class CampaignSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         controls = attrs.get("controls") or []
         if not controls:
-            raise serializers.ValidationError(
-                {"controls": "Selecione ao menos um controle para a campanha."}
-            )
+            raise serializers.ValidationError({"controls": "Selecione ao menos um controle para a campanha."})
         program = attrs.get("program")
         if program and any(item.baseline_id != program.current_baseline_id for item in controls):
             raise serializers.ValidationError(
                 {"controls": "Todos os controles devem pertencer ao baseline ativo do programa."}
             )
-        if program and program.unit_id and any(
-            item.execution_mode != ExecutionMode.LOCAL for item in controls
+        if (
+            program
+            and program.unit_id
+            and any(item.execution_mode != ExecutionMode.LOCAL for item in controls)
         ):
             raise serializers.ValidationError(
                 {"controls": "Programas de unidade aceitam somente controles de execução local."}
@@ -371,10 +371,13 @@ class AssessmentSerializer(serializers.ModelSerializer):
 
         visible = scope_queryset(GovernanceRisk.objects.all(), self.context["request"].user)
         from governance.services.institutional_risks import central_manager
+
         if self.instance.campaign.program.unit_id and not central_manager(self.context["request"].user):
             visible = visible.filter(unit_id=self.instance.campaign.program.unit_id)
         if len(risks) != visible.filter(pk__in=[risk.pk for risk in risks]).count():
-            raise serializers.ValidationError("Os riscos devem estar acessíveis e pertencer ao escopo do programa.")
+            raise serializers.ValidationError(
+                "Os riscos devem estar acessíveis e pertencer ao escopo do programa."
+            )
         return risks
 
     class Meta:

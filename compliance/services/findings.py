@@ -44,9 +44,13 @@ def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFin
     if not risks:
         raise ValidationError("Crie ou vincule ao menos um risco no registro central de riscos.")
     from governance.services.institutional_risks import central_manager, visible_risks
+
     visible = visible_risks(actor)
     if finding.program.unit_id and not central_manager(actor):
-        visible = visible.filter(Q(unit_id=finding.program.unit_id) | Q(institutional_origins__finding__program__unit_id=finding.program.unit_id)).distinct()
+        visible = visible.filter(
+            Q(unit_id=finding.program.unit_id)
+            | Q(institutional_origins__finding__program__unit_id=finding.program.unit_id)
+        ).distinct()
     risk_ids = {risk.pk for risk in risks}
     if set(visible.filter(pk__in=risk_ids).values_list("pk", flat=True)) != risk_ids:
         raise ValidationError("Os riscos devem estar acessíveis e pertencer ao escopo do programa.")
@@ -65,6 +69,7 @@ def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFin
         )
     for risk in risks:
         from governance.services.institutional_risks import institutionalize
+
         institutionalize(risk, actor, finding=finding)
         if risk.pk not in previous_ids:
             _notify_assignment(

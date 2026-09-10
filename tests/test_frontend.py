@@ -135,46 +135,95 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         "filters": {"scope_label": "Todo o meu escopo"},
         "charts": {"compliance": {"state": "empty", "total_url": "/services.html"}},
         "kpis": [
-            {"label": label, "value": 2, "detail": "Requer acompanhamento", "icon": icon,
-             "url": "/services.html", "value_url": "/services.html", "detail_url": "/services.html"}
+            {
+                "label": label,
+                "value": 2,
+                "detail": "Requer acompanhamento",
+                "icon": icon,
+                "url": "/services.html",
+                "value_url": "/services.html",
+                "detail_url": "/services.html",
+            }
             for label, icon in [
-                ("Objetivos em atenção", "target"), ("Riscos altos ou críticos", "risk"),
-                ("Indicadores em atenção", "indicator"), ("Cobertura de conformidade", "check-circle"),
-                ("Continuidade em atenção", "continuity"), ("Contratos críticos exigindo ação", "contracts"),
+                ("Objetivos em atenção", "target"),
+                ("Riscos altos ou críticos", "risk"),
+                ("Indicadores em atenção", "indicator"),
+                ("Cobertura de conformidade", "check-circle"),
+                ("Continuidade em atenção", "continuity"),
+                ("Contratos críticos exigindo ação", "contracts"),
             ]
         ],
         "planning_overview": [
-            {"label": label, "value": value, "url": "/dashboard.html#scope-priorities-title", "attention": value > 0 and label not in {"Ciclos acessíveis", "Planos aprovados"}}
+            {
+                "label": label,
+                "value": value,
+                "url": "/dashboard.html#scope-priorities-title",
+                "attention": value > 0 and label not in {"Ciclos acessíveis", "Planos aprovados"},
+            }
             for label, value in [
-                ("Ciclos acessíveis", 3), ("Planos aprovados", 2), ("Ciclos em atenção", 1),
-                ("Autorizações pendentes", 5), ("Regularizações vencidas", 2), ("Melhorias abertas", 8),
+                ("Ciclos acessíveis", 3),
+                ("Planos aprovados", 2),
+                ("Ciclos em atenção", 1),
+                ("Autorizações pendentes", 5),
+                ("Regularizações vencidas", 2),
+                ("Melhorias abertas", 8),
             ]
         ],
         "domain_overview": [
-            {"title": title, "icon": "governance", "url": "/services.html", "items": [
-                {"label": label, "value": 12, "url": "/services.html"} for label in labels
-            ]}
+            {
+                "title": title,
+                "icon": "governance",
+                "url": "/services.html",
+                "items": [{"label": label, "value": 12, "url": "/services.html"} for label in labels],
+            }
             for title, labels in [
-                ("Direção e governança", ["Decisões abertas", "Documentos direcionadores em atenção", "Lacunas RASCI"]),
-                ("Portfólio", ["Projetos ativos", "Projetos em atenção", "Serviços ativos", "Processos ativos", "Fornecedores visíveis", "Contratos ativos"]),
-                ("Operação e resiliência", ["Mudanças aguardando decisão", "Planos de continuidade em atenção", "Ações de fornecedores vencidas", "Nota média dos fornecedores"]),
+                (
+                    "Direção e governança",
+                    ["Decisões abertas", "Documentos direcionadores em atenção", "Lacunas RASCI"],
+                ),
+                (
+                    "Portfólio",
+                    [
+                        "Projetos ativos",
+                        "Projetos em atenção",
+                        "Serviços ativos",
+                        "Processos ativos",
+                        "Fornecedores visíveis",
+                        "Contratos ativos",
+                    ],
+                ),
+                (
+                    "Operação e resiliência",
+                    [
+                        "Mudanças aguardando decisão",
+                        "Planos de continuidade em atenção",
+                        "Ações de fornecedores vencidas",
+                        "Nota média dos fornecedores",
+                    ],
+                ),
             ]
         ],
-        "priorities": [{
-            "domain": "PDCA", "tone": "danger", "title": "PDTI-2026 · revisão 2",
-            "url": "/services.html", "unit": "TIC, INFRA",
-            "state": "5 autorizações pendentes · 2 regularizações vencidas · 8 melhorias abertas",
-        }],
+        "priorities": [
+            {
+                "domain": "PDCA",
+                "tone": "danger",
+                "title": "PDTI-2026 · revisão 2",
+                "url": "/services.html",
+                "unit": "TIC, INFRA",
+                "state": "5 autorizações pendentes · 2 regularizações vencidas · 8 melhorias abertas",
+            }
+        ],
         "csrf_token": "review-token",
         "show_settings_navigation": True,
         "can_administer_access": True,
         "global_capabilities": [
-            "settings.units.manage", "settings.integrations.view",
+            "settings.units.manage",
+            "settings.integrations.view",
             "settings.reference-data.manage",
         ],
-        "management_unit_scope": {"units": [
-            SimpleNamespace(pk="review", code="TIC", name="Unidade de tecnologia e governança")
-        ]},
+        "management_unit_scope": {
+            "units": [SimpleNamespace(pk="review", code="TIC", name="Unidade de tecnologia e governança")]
+        },
     }
     context["management_sidebar"] = sidebar_navigation(
         context["management_navigation"],
@@ -204,79 +253,268 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         '<div class="content-heading"><div><h1>{{ workflow_title }}</h1></div>'
         '<div class="d-flex">{% include "management/_workflow_controls.html" %}</div></div>'
         '<section class="panel"><h2>Prévia pública</h2><p>Conteúdo para revisão.</p></section>'
-        '{% endblock %}'
+        "{% endblock %}"
     )
     for label, title in [("short", "Publicação"), ("long", "ACE-PETIPDTI-2026 — PETI/PDTI 2026–2027")]:
-        (tmp_path / f"workflow-{label}.html").write_text(workflow_template.render(Context(context | {
-            "workflow_title": title,
-            "workflow": {"can_submit": True, "reviewer_choices": [
-                SimpleNamespace(pk=1, username="revisor", get_full_name="Revisor responsável"),
-            ]},
-            "submit_url": "/submit/",
-        })))
+        (tmp_path / f"workflow-{label}.html").write_text(
+            workflow_template.render(
+                Context(
+                    context
+                    | {
+                        "workflow_title": title,
+                        "workflow": {
+                            "can_edit": True,
+                            "can_submit": True,
+                            "reviewer_choices": [
+                                SimpleNamespace(
+                                    pk=1, username="revisor", get_full_name="Revisor responsável"
+                                ),
+                            ],
+                        },
+                        "submit_url": "/submit/",
+                        "edit_url": "/edit/",
+                    }
+                )
+            )
+        )
     from django.core.paginator import Paginator
 
+    pagination_template = Template(
+        '{% extends "management/base.html" %}{% block content %}'
+        '<h1>Resultados</h1>{% include "management/_pagination.html" %}{% endblock %}'
+    )
+    pagination_request = RequestFactory().get("/pagination.html", {"q": "rede", "results": "2"})
+    pagination_request.user = AnonymousUser()
+    (tmp_path / "pagination.html").write_text(
+        pagination_template.render(
+            Context(
+                context
+                | {
+                    "request": pagination_request,
+                    "page": Paginator(range(25), 10).page(2),
+                    "page_parameter": "results",
+                }
+            )
+        )
+    )
+
     snapshot = SimpleNamespace(
-        title="Atendimento de tecnologia", revision=1,
+        title="Atendimento de tecnologia",
+        revision=1,
         get_absolute_url="/detail.html",
-        payload={"name": "Atendimento de tecnologia", "service_type": "Serviço técnico",
-                 "description": "Suporte aos serviços digitais da organização.",
-                 "request_instructions": "Acesse o portal de atendimento.",
-                 "audience": "Servidores e colaboradores",
-                 "request_url": "https://example.org/" + "atendimento" * 15},
+        payload={
+            "name": "Atendimento de tecnologia",
+            "service_type": "Serviço técnico",
+            "description": "Suporte aos serviços digitais da organização.",
+            "request_instructions": "Acesse o portal de atendimento.",
+            "audience": "Servidores e colaboradores",
+            "request_url": "https://example.org/" + "atendimento" * 15,
+        },
     )
     for filename, template, route, extra in [
         ("dashboard", "management/dashboard.html", "/gestao/", {"tab": "summary"}),
         ("dashboard-planning", "management/dashboard.html", "/gestao/", {"tab": "planning"}),
         ("help", "management/help.html", "/gestao/ajuda/", {}),
-        ("settings", "management/settings_overview.html", "/gestao/configuracoes/",
-         {"user_count": 12, "role_count": 5, "unit_count": 3, "integration_count": 1,
-          "reference_count": 18}),
-        ("users", "management/user_list.html", "/gestao/configuracoes/usuarios/",
-         {"page": Paginator([], 10).page(1)}),
-        ("services", "management/service_list.html", "/gestao/servicos/",
-         {"page": Paginator([], 10).page(1), "filter_id": "services",
-          "filter_total": 0, "clear_filter_url": "/services.html",
-          "filter_controls": [
-              {"id": "service-q", "name": "q", "type": "search", "label": "Pesquisar"},
-              {"id": "service-type", "name": "type", "type": "select", "label": "Tipo",
-               "empty_label": "Todos os tipos", "choices": [("TECHNICAL", "Técnico")]},
-          ]}),
-        ("catalog", "public/resource_list.html", "/servicos/",
-         {"title": "Serviços", "resource_type": "SERVICE",
-          "snapshots": [snapshot], "page": Paginator([snapshot], 10).page(1)}),
-        ("detail", "public/resource_detail.html", "/servicos/",
-         {"snapshot": snapshot, "resource_type": "SERVICE"}),
+        (
+            "settings",
+            "management/settings_overview.html",
+            "/gestao/configuracoes/",
+            {
+                "user_count": 12,
+                "role_count": 5,
+                "unit_count": 3,
+                "integration_count": 1,
+                "reference_count": 18,
+            },
+        ),
+        (
+            "users",
+            "management/user_list.html",
+            "/gestao/configuracoes/usuarios/",
+            {"page": Paginator([], 10).page(1)},
+        ),
+        (
+            "tasks",
+            "management/task_list.html",
+            "/gestao/",
+            {
+                "page": Paginator([], 10).page(1),
+                "selected_tab": "following",
+                "statuses": [("TODO", "A fazer")],
+                "priorities": [("HIGH", "Alta")],
+            },
+        ),
+        (
+            "project-workspace",
+            "management/project_workspace.html",
+            "/gestao/",
+            {
+                "project": SimpleNamespace(
+                    pk="00000000-0000-0000-0000-000000000014",
+                    code="PRJ-1",
+                    title="Modernização",
+                    approach="HYBRID",
+                ),
+                "tab": "trabalho",
+                "priorities": [("HIGH", "Alta")],
+            },
+        ),
+        (
+            "topology-matrix",
+            "management/topology_matrix.html",
+            "/gestao/",
+            {"dependency_kinds": [("CONTRACT", "Contrato")]},
+        ),
+        ("effective-controls", "compliance/effective_control_list.html", "/gestao/", {}),
+        ("reports", "grc/report_list.html", "/gestao/", {"states": [("DRAFT", "Rascunho")]}),
+        ("contract-reviews", "management/contract_review_list.html", "/gestao/", {"mine": True}),
+        (
+            "services",
+            "management/service_list.html",
+            "/gestao/servicos/",
+            {
+                "page": Paginator([], 10).page(1),
+                "filter_id": "services",
+                "filter_total": 0,
+                "clear_filter_url": "/services.html",
+                "filter_controls": [
+                    {"id": "service-q", "name": "q", "type": "search", "label": "Pesquisar"},
+                    {
+                        "id": "service-type",
+                        "name": "type",
+                        "type": "select",
+                        "label": "Tipo",
+                        "empty_label": "Todos os tipos",
+                        "choices": [("TECHNICAL", "Técnico")],
+                    },
+                ],
+            },
+        ),
+        (
+            "catalog",
+            "public/resource_list.html",
+            "/servicos/",
+            {
+                "title": "Serviços",
+                "resource_type": "SERVICE",
+                "snapshots": [snapshot],
+                "page": Paginator([snapshot], 10).page(1),
+            },
+        ),
+        (
+            "detail",
+            "public/resource_detail.html",
+            "/servicos/",
+            {"snapshot": snapshot, "resource_type": "SERVICE"},
+        ),
     ]:
         fixture_request = RequestFactory().get(route)
         fixture_request.resolver_match = resolve(route)
         fixture_request.user = AnonymousUser()
-        fixture_context = context | {
-            "request": fixture_request,
-            "management_navigation": management_navigation_state(fixture_request),
-        } | extra
+        fixture_context = (
+            context
+            | {
+                "request": fixture_request,
+                "management_navigation": management_navigation_state(fixture_request),
+            }
+            | extra
+        )
         fixture_context["management_sidebar"] = sidebar_navigation(
             fixture_context["management_navigation"],
             global_capabilities=fixture_context["global_capabilities"],
             compliance_access=False,
         )
         (tmp_path / f"{filename}.html").write_text(render_to_string(template, fixture_context))
+    project = SimpleNamespace(
+        pk="00000000-0000-0000-0000-000000000014",
+        code="PRJ-UI",
+        title="Padronização da navegação do projeto",
+        approach="HYBRID",
+        get_approach_display="Híbrido",
+        get_status_display="Planejado",
+        status="PLANNED",
+        unit=SimpleNamespace(code="TIC"),
+        _meta=SimpleNamespace(model_name="fixture"),
+    )
+    for tab in [
+        "overview",
+        "trabalho",
+        "kanban",
+        "gantt",
+        "okrs",
+        "equipe",
+        "historico",
+        "gestao",
+        "records",
+    ]:
+        template = (
+            "project_detail"
+            if tab == "overview"
+            else "project_records"
+            if tab == "records"
+            else "project_workspace"
+        )
+        (tmp_path / f"project-{tab}.html").write_text(
+            render_to_string(
+                f"management/{template}.html",
+                context
+                | {
+                    "project": project,
+                    "detailed": True,
+                    "tab": "" if tab == "overview" else "gestao" if tab == "records" else tab,
+                    "title": "Custos",
+                    "outcomes": {"execution": 0, "okr_progress": None, "measurement_coverage": 0},
+                    "gantt_data": [],
+                    "gantt_editor_data": {},
+                    "calendar_data": [],
+                    "priorities": [],
+                },
+            )
+        )
     batch = SimpleNamespace(
-        pk="00000000-0000-0000-0000-000000000013", original_name="contratos.csv",
-        status="UPLOADED", summary={}, error="", parameters={}, get_status_display="Enviado",
+        pk="00000000-0000-0000-0000-000000000013",
+        original_name="contratos.csv",
+        status="UPLOADED",
+        summary={},
+        error="",
+        parameters={},
+        get_status_display="Enviado",
     )
     for filename, ready in [("import-pending", False), ("import-ready", True)]:
         batch.status = "VALIDATED" if ready else "UPLOADED"
         batch.summary = {"rows": 1, "VALID": 1} if ready else {}
         batch.get_status_display = "Validado" if ready else "Enviado"
-        rows = [SimpleNamespace(row_number=2, contract=None, normalized_data={
-            "number": "REV-UI", "year": 2026, "company": "Fornecedor", "unit": "TIC", "instruments": [],
-        }, status="VALID", get_status_display="Válida", messages=[])] if ready else []
-        (tmp_path / f"{filename}.html").write_text(render_to_string(
-            "management/import_detail.html", context | {
-                "batch": batch, "page": Paginator(rows, 10).page(1), "row_status": "",
-            },
-        ))
+        rows = (
+            [
+                SimpleNamespace(
+                    row_number=2,
+                    contract=None,
+                    normalized_data={
+                        "number": "REV-UI",
+                        "year": 2026,
+                        "company": "Fornecedor",
+                        "unit": "TIC",
+                        "instruments": [],
+                    },
+                    status="VALID",
+                    get_status_display="Válida",
+                    messages=[],
+                )
+            ]
+            if ready
+            else []
+        )
+        (tmp_path / f"{filename}.html").write_text(
+            render_to_string(
+                "management/import_detail.html",
+                context
+                | {
+                    "batch": batch,
+                    "page": Paginator(rows, 10).page(1),
+                    "row_status": "",
+                },
+            )
+        )
     (tmp_path / "screenshots").mkdir()
     # A real rendered pagination fragment with one selectable result.
     items = [
@@ -318,6 +556,6 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         "node",
         "acceptance/frontend.browser.cjs",
     ]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=180)
+    result = subprocess.run(command, capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     print(result.stdout)

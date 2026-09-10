@@ -20,33 +20,116 @@ from governance.management_views import (
     supplier_evaluations,
     topology,
 )
+from work import project_views
 from work import views as work_views
 
 app_name = "management"
 
 urlpatterns = [
+    path("projetos/<uuid:pk>/visoes/<str:tab>/", project_views.workspace, name="project-workspace"),
+    path("projetos/<uuid:pk>/registros/<str:kind>/", project_views.resource_list, name="project-records"),
+    path(
+        "projetos/<uuid:pk>/registros/<str:kind>/novo/",
+        project_views.resource_edit,
+        name="project-resource-create",
+    ),
+    path(
+        "projetos/<uuid:pk>/registros/<str:kind>/<uuid:record_pk>/editar/",
+        project_views.resource_edit,
+        name="project-resource-edit",
+    ),
+    path(
+        "projetos/<uuid:pk>/registros/<str:kind>/<uuid:record_pk>/acao/",
+        project_views.record_action,
+        name="project-record-action",
+    ),
+    path("projetos/<uuid:pk>/cronograma/", project_views.schedule_edit, name="project-schedule"),
+    path(
+        "projetos/<uuid:pk>/dependencias/nova/",
+        project_views.dependency_edit,
+        name="project-dependency-create",
+    ),
+    path(
+        "projetos/<uuid:pk>/dependencias/<uuid:dependency_pk>/",
+        project_views.dependency_edit,
+        name="project-dependency-edit",
+    ),
+    path(
+        "projetos/<uuid:pk>/linhas-base/nova/", project_views.baseline_create, name="project-baseline-create"
+    ),
+    path("projetos/<uuid:pk>/kanban/<uuid:task_pk>/", project_views.card_move, name="project-card-move"),
     path("governanca/modelos-relatorios/<uuid:pk>/", grc_views.profile_edit, name="grc-profile-edit"),
     path("governanca/riscos/programa/", grc_views.institutional_program, name="risk-program"),
     path("governanca/riscos/<uuid:pk>/institucionalizar/", grc_views.risk_admit, name="risk-admit"),
     path("governanca/riscos/<uuid:pk>/tratamento/", grc_views.risk_treatment, name="risk-treatment"),
-    path("governanca/encaminhamentos/<uuid:pk>/documento/", grc_views.referral_download, name="risk-referral-download"),
+    path(
+        "governanca/encaminhamentos/<uuid:pk>/documento/",
+        grc_views.referral_download,
+        name="risk-referral-download",
+    ),
     path("governanca/relatorios-grc/", grc_views.report_list, name="grc-report-list"),
     path("governanca/relatorios-grc/novo/", grc_views.report_edit, name="grc-report-create"),
     path("governanca/relatorios-grc/<uuid:pk>/", grc_views.report_detail, name="grc-report-detail"),
     path("governanca/relatorios-grc/<uuid:pk>/editar/", grc_views.report_edit, name="grc-report-edit"),
-    path("governanca/relatorios-grc/<uuid:pk>/arquivo/<str:format>/", grc_views.report_download, name="grc-report-download"),
-    path("governanca/relatorios-grc/<uuid:pk>/<str:action>/", grc_views.report_action, name="grc-report-action"),
-    path("governanca/correspondencias/<uuid:pk>/documento/", grc_views.correspondence_download, name="grc-correspondence-download"),
-    path("publicacoes/<uuid:pk>/previa-plano.pdf", publications.publication_plan_preview_download, name="publication-plan-preview-download"),
+    path(
+        "governanca/relatorios-grc/<uuid:pk>/arquivo/<str:format>/",
+        grc_views.report_download,
+        name="grc-report-download",
+    ),
+    path(
+        "governanca/relatorios-grc/<uuid:pk>/<str:action>/", grc_views.report_action, name="grc-report-action"
+    ),
+    path(
+        "governanca/correspondencias/<uuid:pk>/documento/",
+        grc_views.correspondence_download,
+        name="grc-correspondence-download",
+    ),
+    path(
+        "publicacoes/<uuid:pk>/previa-plano.pdf",
+        publications.publication_plan_preview_download,
+        name="publication-plan-preview-download",
+    ),
     path("governanca/planejamento/revisoes/<uuid:pk>/pdca/", pdca_views.workspace, name="planning-pdca"),
-    path("governanca/planejamento/revisoes/<uuid:pk>/baseline/novo/", pdca_views.baseline_create, name="planning-baseline-create"),
-    path("governanca/planejamento/revisoes/<uuid:pk>/baseline/<uuid:baseline_pk>/copiar/", pdca_views.copy_controls, name="planning-copy-controls"),
-    path("governanca/planejamento/revisoes/<uuid:pk>/urgencia/", pdca_views.authorization_request, name="planning-authorization-request"),
-    path("governanca/planejamento/revisoes/<uuid:pk>/urgencia/<uuid:authorization_pk>/", pdca_views.authorization_decide, name="planning-authorization-decide"),
-    path("governanca/planejamento/revisoes/<uuid:pk>/periodo/<uuid:period_pk>/analise/", pdca_views.review_edit, name="planning-review-create"),
-    path("governanca/planejamento/revisoes/<uuid:pk>/periodo/<uuid:period_pk>/analise/<uuid:review_pk>/", pdca_views.review_edit, name="planning-review-edit"),
-    path("governanca/planejamento/revisoes/<uuid:pk>/analise/<uuid:review_pk>/melhoria/", pdca_views.improvement_create, name="planning-improvement-create"),
-    path("governanca/planejamento/revisoes/<uuid:pk>/melhoria/<uuid:improvement_pk>/verificar/", pdca_views.improvement_verify, name="planning-improvement-verify"),
+    path(
+        "governanca/planejamento/revisoes/<uuid:pk>/baseline/novo/",
+        pdca_views.baseline_create,
+        name="planning-baseline-create",
+    ),
+    path(
+        "governanca/planejamento/revisoes/<uuid:pk>/baseline/<uuid:baseline_pk>/copiar/",
+        pdca_views.copy_controls,
+        name="planning-copy-controls",
+    ),
+    path(
+        "governanca/planejamento/revisoes/<uuid:pk>/urgencia/",
+        pdca_views.authorization_request,
+        name="planning-authorization-request",
+    ),
+    path(
+        "governanca/planejamento/revisoes/<uuid:pk>/urgencia/<uuid:authorization_pk>/",
+        pdca_views.authorization_decide,
+        name="planning-authorization-decide",
+    ),
+    path(
+        "governanca/planejamento/revisoes/<uuid:pk>/periodo/<uuid:period_pk>/analise/",
+        pdca_views.review_edit,
+        name="planning-review-create",
+    ),
+    path(
+        "governanca/planejamento/revisoes/<uuid:pk>/periodo/<uuid:period_pk>/analise/<uuid:review_pk>/",
+        pdca_views.review_edit,
+        name="planning-review-edit",
+    ),
+    path(
+        "governanca/planejamento/revisoes/<uuid:pk>/analise/<uuid:review_pk>/melhoria/",
+        pdca_views.improvement_create,
+        name="planning-improvement-create",
+    ),
+    path(
+        "governanca/planejamento/revisoes/<uuid:pk>/melhoria/<uuid:improvement_pk>/verificar/",
+        pdca_views.improvement_verify,
+        name="planning-improvement-verify",
+    ),
     path(
         "governanca/planejamento/revisoes/<uuid:revision_pk>/necessidades/<uuid:need_pk>/destinacao/",
         planning.planning_need_disposition,
@@ -168,13 +251,29 @@ urlpatterns = [
     path("contratos/novo/", contracts.contract_create, name="contract-create"),
     path("contratos/<uuid:pk>/", contracts.contract_detail, name="contract-detail"),
     path("contratos/<uuid:pk>/editar/", contracts.contract_edit, name="contract-edit"),
-    path("contratos/<uuid:pk>/instrumentos/<uuid:child_pk>/editar/", contracts.instrument_create, name="instrument-edit"),
+    path(
+        "contratos/<uuid:pk>/instrumentos/<uuid:child_pk>/editar/",
+        contracts.instrument_create,
+        name="instrument-edit",
+    ),
     path("contratos/<uuid:pk>/instrumentos/novo/", contracts.instrument_create, name="instrument-create"),
-    path("contratos/<uuid:pk>/responsaveis/<uuid:child_pk>/editar/", contracts.assignment_create, name="assignment-edit"),
+    path(
+        "contratos/<uuid:pk>/responsaveis/<uuid:child_pk>/editar/",
+        contracts.assignment_create,
+        name="assignment-edit",
+    ),
     path("contratos/<uuid:pk>/responsaveis/novo/", contracts.assignment_create, name="assignment-create"),
-    path("contratos/<uuid:pk>/financeiro/<uuid:child_pk>/editar/", contracts.financial_create, name="financial-edit"),
+    path(
+        "contratos/<uuid:pk>/financeiro/<uuid:child_pk>/editar/",
+        contracts.financial_create,
+        name="financial-edit",
+    ),
     path("contratos/<uuid:pk>/financeiro/novo/", contracts.financial_create, name="financial-create"),
-    path("contratos/<uuid:pk>/obrigacoes/<uuid:child_pk>/editar/", contracts.obligation_create, name="obligation-edit"),
+    path(
+        "contratos/<uuid:pk>/obrigacoes/<uuid:child_pk>/editar/",
+        contracts.obligation_create,
+        name="obligation-edit",
+    ),
     path("contratos/<uuid:pk>/obrigacoes/nova/", contracts.obligation_create, name="obligation-create"),
     path(
         "contratos/<uuid:pk>/fiscalizacoes/nova/",
@@ -367,7 +466,11 @@ urlpatterns = [
         planning.planning_artifact_download,
         name="planning-artifact-download",
     ),
-    path("governanca/planejamento/deliberacoes/<uuid:pk>/evidencia/", planning.planning_decision_evidence, name="planning-decision-evidence"),
+    path(
+        "governanca/planejamento/deliberacoes/<uuid:pk>/evidencia/",
+        planning.planning_decision_evidence,
+        name="planning-decision-evidence",
+    ),
     path(
         "governanca/planejamento/monitoramentos/<uuid:pk>/",
         planning.planning_monitoring_detail,
@@ -794,7 +897,11 @@ urlpatterns = [
     path("configuracoes/integracoes/", integrations.integration_list, name="integration-list"),
     path("configuracoes/integracoes/glpi/nova/", integrations.integration_edit, name="integration-create"),
     path("configuracoes/integracoes/glpi/<uuid:pk>/", integrations.integration_edit, name="integration-edit"),
-    path("configuracoes/integracoes/glpi/<uuid:pk>/testar/", integrations.integration_test, name="integration-test"),
+    path(
+        "configuracoes/integracoes/glpi/<uuid:pk>/testar/",
+        integrations.integration_test,
+        name="integration-test",
+    ),
     path(
         "configuracoes/integracoes/glpi/<uuid:pk>/sincronizar/",
         integrations.integration_sync,

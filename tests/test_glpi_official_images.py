@@ -52,25 +52,13 @@ def test_complete_sync_against_official_glpi_image(version):
         app_token=os.getenv(f"GLPI{version}_E2E_APP_TOKEN", "govtic-e2e-app-token"),
         user_token=os.getenv(f"GLPI{version}_E2E_USER_TOKEN", "govtic-e2e-user-token"),
         client_id=(
-            os.getenv("GLPI11_E2E_CLIENT_ID", "govtic-e2e-client")
-            if version == GLPIVersion.V11
-            else ""
+            os.getenv("GLPI11_E2E_CLIENT_ID", "govtic-e2e-client") if version == GLPIVersion.V11 else ""
         ),
         client_secret=(
-            os.getenv("GLPI11_E2E_CLIENT_SECRET", "govtic-e2e-secret")
-            if version == GLPIVersion.V11
-            else ""
+            os.getenv("GLPI11_E2E_CLIENT_SECRET", "govtic-e2e-secret") if version == GLPIVersion.V11 else ""
         ),
-        oauth_username=(
-            os.getenv("GLPI11_E2E_USERNAME", "glpi")
-            if version == GLPIVersion.V11
-            else ""
-        ),
-        oauth_password=(
-            os.getenv("GLPI11_E2E_PASSWORD", "glpi")
-            if version == GLPIVersion.V11
-            else ""
-        ),
+        oauth_username=(os.getenv("GLPI11_E2E_USERNAME", "glpi") if version == GLPIVersion.V11 else ""),
+        oauth_password=(os.getenv("GLPI11_E2E_PASSWORD", "glpi") if version == GLPIVersion.V11 else ""),
     )
     connection.full_clean()
     client = client_for(connection)
@@ -93,9 +81,7 @@ def test_complete_sync_against_official_glpi_image(version):
                 },
             )
         )
-        computer_id = _created_id(
-            client.create("Computer", {"name": f"GovTIC Computer {version} {suffix}"})
-        )
+        computer_id = _created_id(client.create("Computer", {"name": f"GovTIC Computer {version} {suffix}"}))
         contract_id = _created_id(
             client.create(
                 "Contract",
@@ -270,9 +256,7 @@ def test_complete_sync_against_official_glpi_image(version):
 
         client.update("Computer", computer_id, {"is_deleted": True})
         deleted_computer = next(
-            item
-            for item in client.list("Computer", start=0, limit=200)
-            if str(item["id"]) == computer_id
+            item for item in client.list("Computer", start=0, limit=200) if str(item["id"]) == computer_id
         )
         computer_mapping = sync_external_item(
             connection,

@@ -171,7 +171,13 @@ def create_project(
     unit=None,
     priority="NORMAL",
     institutional_objective=None,
+    approach="TRADITIONAL",
+    manager_role="PROJECT_MANAGER",
+    product_manager=None,
 ) -> Project:
+    from .project_services import lock_graph
+
+    lock_graph()
     if not has_capability(
         actor,
         CapabilityCode.PROJECTS_MANAGE,
@@ -183,11 +189,14 @@ def create_project(
         title=title,
         description=description,
         manager=manager,
+        manager_role=manager_role,
+        product_manager=product_manager,
         planned_start=planned_start,
         planned_end=planned_end,
         unit=unit,
         priority=priority,
         institutional_objective=institutional_objective,
+        approach=approach,
         created_by=actor,
         updated_by=actor,
     )
@@ -204,6 +213,9 @@ def create_project(
 
 @transaction.atomic
 def update_project(*, actor, project: Project, **changes) -> Project:
+    from .project_services import lock_graph
+
+    lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project):
         raise PermissionDenied("Você não pode administrar este projeto.")
@@ -211,10 +223,13 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         "title",
         "description",
         "manager",
+        "manager_role",
+        "product_manager",
         "priority",
         "planned_start",
         "planned_end",
         "institutional_objective",
+        "approach",
     }
     before_manager = project.manager_id
     for field, value in changes.items():
@@ -234,12 +249,19 @@ def update_project(*, actor, project: Project, **changes) -> Project:
 
 
 @transaction.atomic
-def transition_project(
-    *, actor, project: Project, target_status: str, justification: str = ""
-) -> Project:
+def transition_project(*, actor, project: Project, target_status: str, justification: str = "") -> Project:
+    from .project_services import lock_graph
+
+    lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project):
         raise PermissionDenied("Você não pode administrar este projeto.")
+    if target_status == ProjectStatus.COMPLETED:
+        charter = getattr(project, "charter", None)
+        if charter and not (charter.acceptance.strip() and charter.lessons_learned.strip()):
+            raise ValidationError("Registre o aceite e as lições aprendidas no termo de encerramento.")
+        if project.okr_cycles.filter(state="ACTIVE").exists():
+            raise ValidationError("Encerre os ciclos OKR ativos antes de concluir o projeto.")
     transitions = {
         ProjectStatus.PLANNED: {ProjectStatus.ACTIVE, ProjectStatus.CANCELLED},
         ProjectStatus.ACTIVE: {
@@ -255,16 +277,15 @@ def transition_project(
         raise ValidationError("Transição de projeto inválida.")
     if target_status in {ProjectStatus.CANCELLED, ProjectStatus.PAUSED} and not justification.strip():
         raise ValidationError("Informe a justificativa para esta transição.")
-    if target_status in TERMINAL_PROJECT_STATUSES and project.tasks.exclude(
-        status__in=TERMINAL_TASK_STATUSES
-    ).exists():
+    if (
+        target_status in TERMINAL_PROJECT_STATUSES
+        and project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
+    ):
         raise ValidationError("Encerre todas as tarefas antes de encerrar o projeto.")
     previous = project.status
     project.status = target_status
     project.status_note = justification.strip()
-    project.completed_at = (
-        timezone.now() if target_status in TERMINAL_PROJECT_STATUSES else None
-    )
+    project.completed_at = timezone.now() if target_status in TERMINAL_PROJECT_STATUSES else None
     project.updated_by = actor
     project.full_clean()
     project.save()
@@ -301,9 +322,7 @@ def add_project_member(*, actor, project: Project, user, unit) -> ProjectMember:
 
 @transaction.atomic
 def remove_project_member(*, actor, member: ProjectMember) -> None:
-    member = ProjectMember.objects.select_for_update().select_related("project", "user").get(
-        pk=member.pk
-    )
+    member = ProjectMember.objects.select_for_update().select_related("project", "user").get(pk=member.pk)
     if not can_manage_project(actor, member.project):
         raise PermissionDenied("Você não pode administrar a equipe deste projeto.")
     project = member.project
@@ -313,7 +332,7 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
 
 
 def _can_create_task_for(actor, *, project, unit, assignee, pooled: bool) -> bool:
-    if project and project.manager_id == actor.pk:
+    if project and can_manage_project(actor, project):
         return True
     if project and not can_view_project_detail(actor, project):
         return False
@@ -341,7 +360,14 @@ def create_task(
     due_date=None,
     required_role=None,
     required_capability=None,
+    parent=None,
+    structure_type="ACTIVITY",
+    position=0,
+    acceptance_criteria="",
 ) -> Task:
+    from .project_services import lock_graph
+
+    lock_graph()
     if project:
         project = Project.objects.select_for_update().get(pk=project.pk)
         if project.status in TERMINAL_PROJECT_STATUSES:
@@ -349,9 +375,7 @@ def create_task(
         if unit is None:
             unit = project.unit
     pooled = assignee is None
-    if not _can_create_task_for(
-        actor, project=project, unit=unit, assignee=assignee, pooled=pooled
-    ):
+    if not _can_create_task_for(actor, project=project, unit=unit, assignee=assignee, pooled=pooled):
         raise PermissionDenied("Você não pode criar esta tarefa.")
     task = Task(
         project=project,
@@ -366,6 +390,10 @@ def create_task(
         required_role=required_role,
         required_capability=required_capability,
         origin=TaskOrigin.MANUAL,
+        parent=parent,
+        structure_type=structure_type,
+        position=position,
+        acceptance_criteria=acceptance_criteria,
         created_by=actor,
         updated_by=actor,
     )
@@ -385,15 +413,16 @@ def create_task(
 
 @transaction.atomic
 def update_task(*, actor, task: Task, **changes) -> Task:
+    from .project_services import lock_graph
+
+    lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     if task.is_terminal:
         raise ValidationError("Tarefas encerradas são imutáveis.")
     if task.source_managed:
         raise ValidationError("Campos desta tarefa são controlados pelo módulo de origem.")
     self_owned = bool(
-        task.project_id is None
-        and task.created_by_id == actor.pk
-        and task.assignee_id == actor.pk
+        task.project_id is None and task.created_by_id == actor.pk and task.assignee_id == actor.pk
     )
     if not self_owned and not can_manage_task(actor, task):
         raise PermissionDenied("Você não pode editar esta tarefa.")
@@ -406,13 +435,21 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         "kind",
         "start_date",
         "due_date",
+        "parent",
+        "structure_type",
+        "position",
+        "acceptance_criteria",
     }
     previous_project_id = task.project_id
     previous_unit_id = task.unit_id
+    previous_dates = {field: getattr(task, field) for field in ("start_date", "due_date")}
     for field, value in changes.items():
         if field in editable:
             setattr(task, field, value)
-    if (task.project_id, task.unit_id) != (previous_project_id, previous_unit_id) and not _can_create_task_for(
+    if (task.project_id, task.unit_id) != (
+        previous_project_id,
+        previous_unit_id,
+    ) and not _can_create_task_for(
         actor,
         project=task.project,
         unit=task.unit,
@@ -420,18 +457,34 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         pooled=task.assignee_id is None,
     ):
         raise PermissionDenied("Você não pode mover esta tarefa para esse escopo.")
+    from .project_services import is_group, rollup
+
+    dates_changed = any(
+        field in changes and changes[field] != value for field, value in previous_dates.items()
+    )
+    if is_group(task) and dates_changed:
+        raise ValidationError("Datas de agrupadores são calculadas pelos filhos.")
+    if dates_changed and (task.incoming_dependencies.exists() or task.outgoing_dependencies.exists()):
+        raise ValidationError("Use a simulação de cronograma para alterar datas conectadas.")
     task.updated_by = actor
     task.full_clean()
     task.save()
+    if previous_project_id and previous_project_id != task.project_id:
+        rollup(Project.objects.get(pk=previous_project_id))
     _task_activity(task, actor, "UPDATED", "Dados da tarefa atualizados.")
     return task
 
 
 @transaction.atomic
 def assign_task(*, actor, task: Task, assignee) -> Task:
-    task = Task.objects.select_for_update(of=("self",)).select_related(
-        "project", "required_role", "required_capability"
-    ).get(pk=task.pk)
+    from .project_services import lock_graph
+
+    lock_graph()
+    task = (
+        Task.objects.select_for_update(of=("self",))
+        .select_related("project", "required_role", "required_capability")
+        .get(pk=task.pk)
+    )
     if task.is_terminal:
         raise ValidationError("Não é possível atribuir tarefa encerrada.")
     if not can_manage_task(actor, task):
@@ -468,9 +521,14 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
 
 @transaction.atomic
 def claim_task(*, actor, task: Task) -> Task:
-    task = Task.objects.select_for_update(of=("self",)).select_related(
-        "project", "required_role", "required_capability"
-    ).get(pk=task.pk)
+    from .project_services import lock_graph
+
+    lock_graph()
+    task = (
+        Task.objects.select_for_update(of=("self",))
+        .select_related("project", "required_role", "required_capability")
+        .get(pk=task.pk)
+    )
     if task.assignee_id:
         raise TaskClaimConflict("Esta tarefa já foi assumida por outra pessoa.")
     if not can_claim_task(actor, task):
@@ -489,6 +547,9 @@ def claim_task(*, actor, task: Task) -> Task:
 
 @transaction.atomic
 def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
+    from .project_services import lock_graph
+
+    lock_graph()
     justification = justification.strip()
     if not justification:
         raise ValidationError("Informe a justificativa da devolução.")
@@ -499,6 +560,9 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         raise ValidationError("Esta tarefa não possui função de pool registrada.")
     if task.assignee_id != actor.pk and not can_manage_task(actor, task):
         raise PermissionDenied("Você não pode devolver esta tarefa.")
+    from .project_services import guard_execution_reset
+
+    guard_execution_reset(task)
     previous = task.assignee
     task.assignee = None
     task.status = TaskStatus.TODO
@@ -529,10 +593,14 @@ def _require_task_planning(task: Task) -> None:
         return
     started = task.status in {TaskStatus.IN_PROGRESS, TaskStatus.WAITING}
     if task.status == TaskStatus.BLOCKED:
-        latest = task.activities.filter(
-            event_type="STATUS_CHANGED",
-            metadata__to__in=[TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.WAITING],
-        ).order_by("-created_at").first()
+        latest = (
+            task.activities.filter(
+                event_type="STATUS_CHANGED",
+                metadata__to__in=[TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.WAITING],
+            )
+            .order_by("-created_at")
+            .first()
+        )
         started = latest is not None and latest.metadata["to"] != TaskStatus.TODO
     if not started:
         from governance.services.pdca import require_project
@@ -542,17 +610,21 @@ def _require_task_planning(task: Task) -> None:
         require_project(task.project)
 
 
-@transaction.atomic
-def transition_task(
-    *, actor, task: Task, action: str, justification: str = ""
-) -> Task:
-    task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
+def prepare_task_transition(*, actor, task, action, justification="", dependencies=None, grouped=None):
+    """Validate and change an in-memory task; persistence belongs to the caller."""
     action = action.strip().casefold()
     justification = justification.strip()
-    previous = task.status
+    from .project_services import guard_transition
+
+    guard_transition(task, action, dependencies=dependencies, grouped=grouped)
+    from .project_services import execution_not_started, execution_start
+
+    cycle_start = execution_start(task)
+    cycle_unstarted = execution_not_started(task)
     if action in {"start", "done"}:
         from governance.models import GovernanceRisk, RiskTreatmentAction
         from governance.services.institutional_risks import require_treatment
+
         link = RiskTreatmentAction.objects.filter(task=task).select_related("risk").first()
         if link:
             require_treatment(GovernanceRisk.objects.select_for_update().get(pk=link.risk_id))
@@ -586,11 +658,7 @@ def transition_task(
         _require_assignee(actor, task)
         if task.source_managed:
             raise ValidationError("Conclua esta atividade no módulo de origem.")
-        if (
-            task.project_id
-            and task.status == TaskStatus.TODO
-            and task.project.status != ProjectStatus.ACTIVE
-        ):
+        if task.project_id and task.status == TaskStatus.TODO and task.project.status != ProjectStatus.ACTIVE:
             raise ValidationError("Ative o projeto antes de executar a tarefa.")
         if task.status not in {
             TaskStatus.IN_PROGRESS,
@@ -634,8 +702,36 @@ def transition_task(
     else:
         raise ValidationError("Ação de tarefa inválida.")
 
+    if dependencies is not None:
+        task._gantt_execution_unstarted = action == "reopen" or (
+            cycle_unstarted and action not in {"start", "done"}
+        )
+        task._gantt_execution_start = (
+            None
+            if action == "reopen"
+            else cycle_start
+            or (timezone.localdate() if cycle_unstarted and action in {"start", "done"} else None)
+        )
     task.updated_by = actor
-    task.full_clean()
+    if dependencies is None:
+        task.full_clean()
+    else:
+        from .project_services import validate_draft_task
+
+        validate_draft_task(task, dependencies)
+    return task
+
+
+@transaction.atomic
+def transition_task(*, actor, task: Task, action: str, justification: str = "") -> Task:
+    from .project_services import lock_graph
+
+    lock_graph()
+    task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
+    previous = task.status
+    action = action.strip().casefold()
+    justification = justification.strip()
+    prepare_task_transition(actor=actor, task=task, action=action, justification=justification)
     task.save()
     _task_activity(
         task,
@@ -652,9 +748,7 @@ def transition_task(
                 continue
             _notify(
                 recipient,
-                key=(
-                    f"work:task:{task.pk}:blocked:{task.updated_at.isoformat()}:{recipient.pk}"
-                ),
+                key=(f"work:task:{task.pk}:blocked:{task.updated_at.isoformat()}:{recipient.pk}"),
                 title="Tarefa bloqueada",
                 message=f"{task.title}: {justification}",
                 link=_task_link(task),
@@ -775,9 +869,10 @@ def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = N
 
 @transaction.atomic
 def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
-    attachment = TaskAttachment.objects.select_for_update().select_related("task").get(
-        pk=attachment.pk
-    )
+    from .project_services import lock_graph
+
+    lock_graph()
+    attachment = TaskAttachment.objects.select_for_update().select_related("task").get(pk=attachment.pk)
     task = attachment.task
     if task.is_terminal:
         raise ValidationError("Anexos de tarefa encerrada são imutáveis.")
@@ -785,6 +880,8 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
         raise ValidationError("Este anexo já foi retirado.")
     if attachment.uploaded_by_id != actor.pk and not can_manage_task(actor, task):
         raise PermissionDenied("Você não pode retirar este anexo.")
+    if attachment.okrcheckin_set.exists():
+        raise ValidationError("Este anexo é evidência de um check-in e deve ser preservado.")
     storage = attachment.file.storage
     stored_name = attachment.file.name
     attachment.removed_at = timezone.now()
@@ -793,9 +890,7 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
     attachment.full_clean()
     attachment.save()
     transaction.on_commit(lambda: storage.delete(stored_name))
-    _task_activity(
-        task, actor, "ATTACHMENT_REMOVED", f"Anexo retirado: {attachment.original_name}"
-    )
+    _task_activity(task, actor, "ATTACHMENT_REMOVED", f"Anexo retirado: {attachment.original_name}")
     return attachment
 
 
@@ -850,6 +945,9 @@ def _source_defaults(spec: SourceTaskSpec) -> dict:
 
 @transaction.atomic
 def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
+    from .project_services import lock_graph
+
+    lock_graph()
     if spec.required_role_id and spec.required_capability_id:
         raise ValidationError("A responsabilidade exige papel ou capacidade, nunca ambos.")
     if not spec.assignee_id and not (spec.required_role_id or spec.required_capability_id):
@@ -898,6 +996,9 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
     )
     responsibility_changed = current_responsibility != previous_responsibility
     if was_terminal or responsibility_changed:
+        from .project_services import guard_execution_reset
+
+        guard_execution_reset(task)
         task.status = TaskStatus.TODO
         task.closed_at = None
         task.status_note = ""
@@ -925,16 +1026,22 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
 
 @transaction.atomic
 def close_source_task(*, source_key: str, cancelled: bool = False, actor=None) -> bool:
+    from .project_services import lock_graph
+
+    lock_graph()
     task = Task.objects.select_for_update().filter(source_key=source_key).first()
     if task is None or task.is_terminal:
         return False
+    previous = task.status
     task.status = TaskStatus.CANCELLED if cancelled else TaskStatus.DONE
     task.closed_at = timezone.now()
     task.status_note = "Encerrada pelo módulo de origem."
     task.updated_by = actor
     task.full_clean()
     task.save()
-    _task_activity(task, actor, "SOURCE_CLOSED", task.status_note)
+    _task_activity(
+        task, actor, "SOURCE_CLOSED", task.status_note, metadata={"from": previous, "to": task.status}
+    )
     return True
 
 
@@ -962,9 +1069,11 @@ def _task_managers(task: Task) -> Iterable:
 def emit_deadline_alerts(*, today=None) -> dict[str, int]:
     today = today or timezone.localdate()
     sent = 0
-    tasks = Task.objects.exclude(status__in=TERMINAL_TASK_STATUSES).filter(
-        due_date__in=[today + timedelta(days=3), today, today - timedelta(days=1)]
-    ).select_related("assignee", "project__manager")
+    tasks = (
+        Task.objects.exclude(status__in=TERMINAL_TASK_STATUSES)
+        .filter(due_date__in=[today + timedelta(days=3), today, today - timedelta(days=1)])
+        .select_related("assignee", "project__manager")
+    )
     for task in tasks:
         delta = (task.due_date - today).days
         moment = "D-3" if delta == 3 else "DUE" if delta == 0 else "D+1"
@@ -979,9 +1088,7 @@ def emit_deadline_alerts(*, today=None) -> dict[str, int]:
             else list(_task_managers(task))
         )
         for recipient in recipients:
-            dedup_key = (
-                f"work:deadline:{task.pk}:{task.due_date.isoformat()}:{moment}:{recipient.pk}"
-            )
+            dedup_key = f"work:deadline:{task.pk}:{task.due_date.isoformat()}:{moment}:{recipient.pk}"
             existed = Notification.objects.filter(dedup_key=dedup_key).exists()
             notification = _notify(
                 recipient,
@@ -989,11 +1096,7 @@ def emit_deadline_alerts(*, today=None) -> dict[str, int]:
                 title=title,
                 message=task.title,
                 link=_task_link(task),
-                severity=(
-                    NotificationSeverity.WARNING
-                    if moment != "D+1"
-                    else NotificationSeverity.CRITICAL
-                ),
+                severity=(NotificationSeverity.WARNING if moment != "D+1" else NotificationSeverity.CRITICAL),
             )
             sent += int(notification is not None and not existed)
     return {"sent": sent}

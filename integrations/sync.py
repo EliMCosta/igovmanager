@@ -298,16 +298,13 @@ def _contract_supplier(mapping: ExternalMapping, external: dict) -> Supplier:
             defaults={"entity_type": ExternalEntityType.SUPPLIER},
         )
         if supplier_mapping.entity_type != ExternalEntityType.SUPPLIER:
-            raise GLPIError(
-                f"O identificador GLPI Supplier:{supplier_id} já possui um tipo incompatível."
-            )
+            raise GLPIError(f"O identificador GLPI Supplier:{supplier_id} já possui um tipo incompatível.")
     if supplier_mapping and supplier_mapping.local_id:
         supplier = Supplier.objects.filter(pk=supplier_mapping.local_id).first()
         if supplier:
             return supplier
     label = (
-        f"Fornecedor pendente do GLPI {str(mapping.connection_id)[:8]} "
-        f"{supplier_id or mapping.external_id}"
+        f"Fornecedor pendente do GLPI {str(mapping.connection_id)[:8]} {supplier_id or mapping.external_id}"
     )[:255]
     supplier = Supplier.objects.filter(
         legal_name=label,
@@ -472,9 +469,7 @@ def _mark_relation_deleted(mapping: ExternalMapping, external: dict) -> External
 def to_glpi_payload(mapping: ExternalMapping, local: dict) -> dict:
     if mapping.entity_type == ExternalEntityType.SUPPLIER:
         if local["status"] not in {SupplierStatus.ACTIVE, SupplierStatus.INACTIVE}:
-            raise GLPIError(
-                f"O estado local de fornecedor {local['status']} não possui equivalente no GLPI."
-            )
+            raise GLPIError(f"O estado local de fornecedor {local['status']} não possui equivalente no GLPI.")
         return {
             "name": local["legal_name"],
             "comment": local["trade_name"],
@@ -483,9 +478,7 @@ def to_glpi_payload(mapping: ExternalMapping, local: dict) -> dict:
         }
     if mapping.entity_type == ExternalEntityType.CONTRACT:
         if local["status"] not in {ContractStatus.NORMAL, ContractStatus.CLOSED}:
-            raise GLPIError(
-                f"O estado local de contrato {local['status']} não possui equivalente no GLPI."
-            )
+            raise GLPIError(f"O estado local de contrato {local['status']} não possui equivalente no GLPI.")
         payload = {
             "name": local["object"][:255],
             "num": f"{local['number']}/{local['year']}",
@@ -535,9 +528,7 @@ def sync_external_item(
     if entity_type == ExternalEntityType.CONTRACT_CI:
         local_relation = _mapping_local(mapping)
         local_relation_was_deleted = (
-            mapping.local_id
-            and local_relation is None
-            and mapping.baseline_local.get("active") is True
+            mapping.local_id and local_relation is None and mapping.baseline_local.get("active") is True
         )
         if (
             local_relation_was_deleted
@@ -730,8 +721,10 @@ def push_unmapped(
 
 @transaction.atomic
 def reconcile_mapping(mapping: ExternalMapping, choice: str, client: BaseGLPIClient) -> ExternalMapping:
-    mapping = ExternalMapping.objects.select_for_update(of=("self",)).select_related("connection").get(
-        pk=mapping.pk
+    mapping = (
+        ExternalMapping.objects.select_for_update(of=("self",))
+        .select_related("connection")
+        .get(pk=mapping.pk)
     )
     if not mapping.connection.enabled:
         raise ValidationError("A conexão está desabilitada.")
@@ -747,7 +740,9 @@ def reconcile_mapping(mapping: ExternalMapping, choice: str, client: BaseGLPICli
     current_local = _project_local(local_payload(mapping), previous_local)
     if current_local != previous_local:
         return _mark_conflict(
-            mapping, current_local, external,
+            mapping,
+            current_local,
+            external,
             "O registro local mudou após a identificação do conflito. Revise as versões e escolha novamente.",
         )
     if choice == "external":

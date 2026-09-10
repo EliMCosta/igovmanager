@@ -263,16 +263,17 @@ def test_content_need_choices_hide_restricted_needs(planning_case, user_factory,
 @pytest.mark.django_db
 def test_default_legacy_workspace_preserves_approved_foundation(client, planning_case):
     manager, _, cycle, foundation, _, revision, _ = planning_case
-    type(revision).objects.filter(pk=revision.pk).update(
-        origin="LEGACY", state="APPROVED", foundation=None
-    )
+    type(revision).objects.filter(pk=revision.pk).update(origin="LEGACY", state="APPROVED", foundation=None)
     type(revision.plan).objects.filter(pk=revision.plan_id).update(current_revision=revision)
     client.force_login(manager)
     endpoint = reverse("management:planning-cycle-detail", args=[cycle.pk])
     response = client.get(endpoint, {"tab": "overview"})
     assert response.status_code == 200
     assert response.context["foundation"] == foundation
-    assert reverse("management:planning-plan-revision-create", args=[revision.plan_id]) in response.content.decode()
+    assert (
+        reverse("management:planning-plan-revision-create", args=[revision.plan_id])
+        in response.content.decode()
+    )
     assert "Iniciar preparação" not in response.content.decode()
     # Explicit historical selection must not attach a newer foundation to the legacy document.
     response = client.get(endpoint, {"tab": "overview", "revision": revision.pk})
@@ -422,7 +423,9 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
         ),
     }
     root = Path(__file__).resolve().parents[1]
-    artifacts = Path(os.environ.get("GOVTIC_TEST_ARTIFACTS", root / "test-results")) / ("planning-workspace-" + mode.lower())
+    artifacts = Path(os.environ.get("GOVTIC_TEST_ARTIFACTS", root / "test-results")) / (
+        "planning-workspace-" + mode.lower()
+    )
     artifacts.mkdir(parents=True, exist_ok=True)
     command = [
         "podman",

@@ -17,3 +17,10 @@ def reconcile_work(payload: dict) -> dict:
 @job_handler("work.deadline_alerts")
 def work_deadline_alerts(payload: dict) -> dict:
     return emit_deadline_alerts()
+
+
+@job_handler("work.okr_reminders")
+def work_okr_reminders(payload: dict) -> dict:
+    from .project_services import emit_okr_reminders
+
+    return emit_okr_reminders()

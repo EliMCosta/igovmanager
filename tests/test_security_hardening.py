@@ -57,7 +57,7 @@ def _office_with_external_relationship() -> bytes:
 
 
 def test_spreadsheet_neutralizer_handles_unicode_controls_and_whitespace():
-    assert neutralize_spreadsheet_cell("\u200b\t=HYPERLINK(\"https://attacker.invalid\")").startswith("'")
+    assert neutralize_spreadsheet_cell('\u200b\t=HYPERLINK("https://attacker.invalid")').startswith("'")
     assert neutralize_spreadsheet_cell(" ordinary text") == " ordinary text"
     assert neutralize_spreadsheet_cell(42) == 42
 
@@ -205,9 +205,7 @@ def test_login_throttle_bounds_backend_and_audit_work(client, user_factory):
     user = user_factory(username="throttled-user")
     for _attempt in range(5):
         client.post("/conta/entrar/", {"username": user.username, "password": "wrong-password"})
-    blocked = client.post(
-        "/conta/entrar/", {"username": user.username, "password": "wrong-password"}
-    )
+    blocked = client.post("/conta/entrar/", {"username": user.username, "password": "wrong-password"})
 
     assert "Muitas tentativas" in blocked.content.decode()
     assert AuthenticationThrottle.objects.filter(blocked_until__gt=timezone.now()).exists()

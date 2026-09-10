@@ -6,7 +6,7 @@
     <dl class="detail-grid mt-3">{% for label, value in row.values %}<div{% if value|length > 160 %} class="detail-field-wide"{% endif %}><dt>{{ label }}</dt><dd class="text-preline">{{ value }}</dd></div>{% endfor %}</dl>
     {% for label, url in row.links %}<p><a href="{{ url }}">{{ label }}</a></p>{% endfor %}
     <div class="d-flex flex-wrap gap-2">
-    {% if group.editable %}<a class="btn btn-sm btn-outline-primary" href="{% url 'management:planning-content-edit' group.kind group.parent.pk row.item.pk %}{{ group.query }}">Editar</a>
+    {% if group.editable %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:planning-content-edit' group.kind group.parent.pk row.item.pk %}{{ group.query }}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>
     {% if group.deletable %}<form method="post" action="{% url 'management:planning-content-delete' group.kind row.item.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" data-confirm="Remover este item? Vínculos dependentes precisam ser resolvidos primeiro.">Remover</button></form>{% endif %}
     {% if group.kind == 'meta' %}<a class="btn btn-sm btn-primary" href="{% url 'management:planning-content-create' 'acao' group.parent.pk %}?goal={{ row.item.pk }}">Adicionar ação</a>{% endif %}
     {% if group.kind == 'acao' %}<a class="btn btn-sm btn-primary" href="{% url 'management:planning-content-create' 'marco' group.parent.pk %}?action={{ row.item.pk }}">Adicionar marco</a>{% endif %}{% endif %}

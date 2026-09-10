@@ -56,9 +56,7 @@ def test_legacy_contracts_are_enriched_from_real_relation_resources():
     with patch.object(
         client,
         "_raw_list",
-        side_effect=lambda item_type, **kwargs: (
-            [] if kwargs.get("is_deleted") else responses[item_type]
-        ),
+        side_effect=lambda item_type, **kwargs: ([] if kwargs.get("is_deleted") else responses[item_type]),
     ):
         contract = client.list("Contract")[0]
 
@@ -188,9 +186,7 @@ def test_glpi_11_connection_test_validates_both_apis():
     client.test_connection()
 
     assert [call.args[0] for call in client.list.call_args_list] == list(client.ROUTES)
-    assert [call.args[0] for call in client.legacy._raw_list.call_args_list] == list(
-        client.LEGACY_TYPES
-    )
+    assert [call.args[0] for call in client.legacy._raw_list.call_args_list] == list(client.LEGACY_TYPES)
 
 
 def test_glpi_11_requires_legacy_bridge_credentials():

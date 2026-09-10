@@ -102,6 +102,8 @@ admin.site.register(TopologyNode)
 admin.site.register(TopologyEdge)
 admin.site.register(ImportBatch)
 admin.site.register(ReferenceValue)
+
+
 @admin.register(ICTStrategicObjective)
 class ICTStrategicObjectiveAdmin(admin.ModelAdmin):
     list_display = ["code", "unit", "status", "progress_percent"]
@@ -110,6 +112,8 @@ class ICTStrategicObjectiveAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
 admin.site.register(GovernanceDecision)
 admin.site.register(GovernanceRisk)
 admin.site.register(PerformanceIndicator)

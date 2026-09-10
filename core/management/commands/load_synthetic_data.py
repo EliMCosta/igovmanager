@@ -25,8 +25,6 @@ class Command(BaseCommand):
         result = load_synthetic_data(path)
         result["work"] = reconcile_all_tasks()
         if result["work"]["failures"]:
-            raise CommandError(
-                f"Dados carregados, mas a reconciliação de tarefas falhou: {result['work']}"
-            )
+            raise CommandError(f"Dados carregados, mas a reconciliação de tarefas falhou: {result['work']}")
         status = "carregados" if result["created"] else "já estavam íntegros"
         self.stdout.write(self.style.SUCCESS(f"Dados sintéticos {status}: {result['counts']}"))

@@ -1,31 +1,39 @@
-{% include "management/_filter_summary.html" %}
-<section class="panel list-filter-panel mb-4" aria-labelledby="{{ filter_id }}-title">
-  <div class="list-filter-heading">
-    <div>
-      <h2 class="h5 mb-1" id="{{ filter_id }}-title">Filtros</h2>
-      <p class="mb-0">Combine um ou mais critérios para refinar a lista.</p>
-    </div>
-    {% if not active_filter %}<p class="list-filter-count mb-0" aria-live="polite"><strong>{{ filter_total }}</strong> resultado{{ filter_total|pluralize }}</p>{% endif %}
+<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
+  {% for control in filter_controls %}
+  {% if forloop.first and control.type == 'search' %}
+  <div class="filter-search">
+    <label class="visually-hidden" for="{{ control.id }}">{{ control.label }}</label>
+    <input class="form-control" id="{{ control.id }}" name="{{ control.name }}" type="search" value="{{ control.value }}" placeholder="{{ control.placeholder|default:control.label }}">
   </div>
-  <form method="get" class="list-filter-form" aria-label="Filtrar lista">
-    <div class="list-filter-grid">
-      {% for control in filter_controls %}
-        <div class="list-filter-field{% if control.wide %} list-filter-field-wide{% endif %}">
+  {% endif %}
+  {% endfor %}
+  {% if filter_controls|length > 1 or filter_controls.0.type != 'search' %}
+  <details class="filter-options">
+    {% include "management/_filter_toggle.html" %}
+    <div class="filter-options-body">
+      <div class="filter-fields">
+        {% for control in filter_controls %}
+        {% if not forloop.first or control.type != 'search' %}
+        <div class="filter-field">
           <label class="form-label" for="{{ control.id }}">{{ control.label }}</label>
           {% if control.type == "select" %}
-            <select class="form-select" id="{{ control.id }}" name="{{ control.name }}">
-              <option value="">{{ control.empty_label }}</option>
-              {% for value, label in control.choices %}<option value="{{ value }}"{% if control.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-            </select>
+          <select class="form-select" id="{{ control.id }}" name="{{ control.name }}">
+          <option value="">{{ control.empty_label }}</option>
+          {% for value, label in control.choices %}<option value="{{ value }}"{% if control.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
           {% else %}
-            <input class="form-control" id="{{ control.id }}" name="{{ control.name }}" type="{{ control.type }}" value="{{ control.value }}"{% if control.placeholder %} placeholder="{{ control.placeholder }}"{% endif %}>
+          <input class="form-control" id="{{ control.id }}" name="{{ control.name }}" type="{{ control.type }}" value="{{ control.value }}"{% if control.placeholder %} placeholder="{{ control.placeholder }}"{% endif %}>
           {% endif %}
         </div>
-      {% endfor %}
-      <div class="list-filter-actions">
-        <button class="btn btn-primary" type="submit">Aplicar filtros</button>
-        <a class="btn btn-outline-secondary" href="{{ clear_filter_url }}">Limpar filtro</a>
+        {% endif %}
+        {% endfor %}
       </div>
+      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
-  </form>
-</section>
+  </details>
+  {% endif %}
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>
+  {% if active_filter %}<a class="filter-clear" href="{{ clear_filter_url }}">Limpar filtro</a>{% endif %}
+  <span class="filter-result-count"><strong>{{ filter_total }}</strong> resultado{{ filter_total|pluralize }}</span>
+</form>
+{% include "management/_filter_summary.html" %}

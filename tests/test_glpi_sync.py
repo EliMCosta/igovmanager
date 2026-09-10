@@ -151,9 +151,7 @@ def test_reconciliation_preserves_changes_made_after_conflict(glpi_connection, c
     glpi_connection.save()
     client = Mock()
     initial = {"id": 7, "name": "Original", "registration_number": "11222333000181"}
-    mapping = sync_external_item(
-        glpi_connection, client, ExternalEntityType.SUPPLIER, "Supplier", initial
-    )
+    mapping = sync_external_item(glpi_connection, client, ExternalEntityType.SUPPLIER, "Supplier", initial)
     supplier = Supplier.objects.get(pk=mapping.local_id)
     supplier.legal_name = "Primeira edição"
     supplier.save()
@@ -515,9 +513,7 @@ def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_fa
         name="Leitor de integrações",
         description="Consulta integrações sem alterar configurações.",
     )
-    role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.SETTINGS_INTEGRATIONS_VIEW)
-    )
+    role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SETTINGS_INTEGRATIONS_VIEW))
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     client.force_login(user)
@@ -533,9 +529,7 @@ def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_fa
 
 
 @pytest.mark.django_db
-@override_settings(
-    GLPI_ALLOWED_ORIGINS={"https://glpi.example", "https://new-glpi.example"}
-)
+@override_settings(GLPI_ALLOWED_ORIGINS={"https://glpi.example", "https://new-glpi.example"})
 def test_glpi_endpoint_change_requires_new_secrets_and_clears_cached_tokens(
     client, glpi_connection, user_factory
 ):
@@ -643,9 +637,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
             content_type="application/json",
         )
     with patch("integrations.services.client_for", return_value=remote):
-        web_response = client.post(
-            reverse("management:integration-test", args=[glpi_connection.pk])
-        )
+        web_response = client.post(reverse("management:integration-test", args=[glpi_connection.pk]))
     remote.test_connection.side_effect = RuntimeError("credenciais inválidas")
     with patch("integrations.services.client_for", return_value=remote):
         failed_response = client.post(
@@ -665,7 +657,10 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
 @pytest.mark.django_db
 @pytest.mark.parametrize("channel", ["web", "api"])
 def test_connection_test_records_same_audit_and_handles_client_creation_failure(
-    client, glpi_connection, user_factory, channel,
+    client,
+    glpi_connection,
+    user_factory,
+    channel,
 ):
     from core.models import AuditEvent
 
@@ -691,4 +686,7 @@ def test_connection_test_records_same_audit_and_handles_client_creation_failure(
     assert response.status_code == (302 if channel == "web" else 400)
     glpi_connection.refresh_from_db()
     assert "Origem inválida" in glpi_connection.last_error
-    assert AuditEvent.objects.filter(action="GLPI_CONNECTION_TESTED", object_id=str(glpi_connection.pk)).count() == 1
+    assert (
+        AuditEvent.objects.filter(action="GLPI_CONNECTION_TESTED", object_id=str(glpi_connection.pk)).count()
+        == 1
+    )

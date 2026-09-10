@@ -321,11 +321,15 @@ def _request_reviewer_id(request):
 
 def _request_reviewer(request, *, roles, unit_id=None, exclude_user_ids=()):
     reviewer_id = _request_reviewer_id(request)
-    reviewer = reviewer_queryset(
-        roles=roles,
-        unit_id=unit_id,
-        exclude_user_ids=exclude_user_ids,
-    ).filter(pk=reviewer_id).first()
+    reviewer = (
+        reviewer_queryset(
+            roles=roles,
+            unit_id=unit_id,
+            exclude_user_ids=exclude_user_ids,
+        )
+        .filter(pk=reviewer_id)
+        .first()
+    )
     if reviewer is None:
         raise serializers.ValidationError({"reviewer": "O revisor não é elegível neste escopo."})
     return reviewer
@@ -333,10 +337,12 @@ def _request_reviewer(request, *, roles, unit_id=None, exclude_user_ids=()):
 
 def _request_reason(request, field="reason") -> str:
     try:
-        return serializers.CharField(error_messages={
-            "null": "Informe uma justificativa.",
-            "blank": "Informe uma justificativa.",
-        }).run_validation(request.data.get(field))
+        return serializers.CharField(
+            error_messages={
+                "null": "Informe uma justificativa.",
+                "blank": "Informe uma justificativa.",
+            }
+        ).run_validation(request.data.get(field))
     except serializers.ValidationError as exc:
         raise serializers.ValidationError({field: exc.detail}) from exc
 
@@ -381,9 +387,7 @@ class PlanningDecisionInputSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         if bool(attrs.get("evidence")) == bool(attrs.get("evidence_url")):
-            raise serializers.ValidationError(
-                "Informe exatamente uma evidência: arquivo PDF ou URL."
-            )
+            raise serializers.ValidationError("Informe exatamente uma evidência: arquivo PDF ou URL.")
         return attrs
 
 
@@ -604,11 +608,7 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
     }
 
     def get_queryset(self):
-        unit_ids = (
-            None
-            if globally_scoped(self.request.user)
-            else permitted_unit_ids(self.request.user)
-        )
+        unit_ids = None if globally_scoped(self.request.user) else permitted_unit_ids(self.request.user)
         return visible_contract_reviews(
             super().get_queryset(),
             self.request.user,
@@ -632,9 +632,7 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
         )
         allowed_ids = set(allowed.values_list("pk", flat=True))
         if any(item.pk not in allowed_ids for item in measurements):
-            raise PermissionDenied(
-                "Uma medição vinculada está fora do escopo visível da fiscalização."
-            )
+            raise PermissionDenied("Uma medição vinculada está fora do escopo visível da fiscalização.")
 
     def perform_create(self, serializer):
         self._check_contract_scope(serializer)
@@ -674,9 +672,7 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
     def return_item(self, request, pk=None):
         try:
-            review = return_contract_review(
-                self.get_object(), request.user, reason=_request_reason(request)
-            )
+            review = return_contract_review(self.get_object(), request.user, reason=_request_reason(request))
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(review).data)
@@ -700,9 +696,7 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
             exclude_user_ids={review.prepared_by_id},
         )
         try:
-            review = reassign_contract_review(
-                review, request.user, reviewer, reason=_request_reason(request)
-            )
+            review = reassign_contract_review(review, request.user, reviewer, reason=_request_reason(request))
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(review).data)
@@ -717,7 +711,11 @@ class ICTStrategicObjectiveViewSet(viewsets.ReadOnlyModelViewSet):
         items = objective_catalog(request.user)
         page = self.paginate_queryset(items)
         serializer = self.get_serializer(page if page is not None else items, many=True)
-        return self.get_paginated_response(serializer.data) if page is not None else response.Response(serializer.data)
+        return (
+            self.get_paginated_response(serializer.data)
+            if page is not None
+            else response.Response(serializer.data)
+        )
 
     def retrieve(self, request, *args, **kwargs):
         item = next(
@@ -769,9 +767,7 @@ class GovernanceBodyViewSet(ScopedModelViewSet):
 
 def _planning_restricted_cycle_ids(user) -> set:
     return {
-        cycle.pk
-        for cycle in scoped_planning_cycles(user)
-        if can_view_cycle(user, cycle, restricted=True)
+        cycle.pk for cycle in scoped_planning_cycles(user) if can_view_cycle(user, cycle, restricted=True)
     }
 
 
@@ -795,13 +791,9 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_update(self, serializer):
-        locked = PlanningCycle.objects.select_for_update(of=("self",)).get(
-            pk=serializer.instance.pk
-        )
+        locked = PlanningCycle.objects.select_for_update(of=("self",)).get(pk=serializer.instance.pk)
         requested_scope = serializer.validated_data.get("scope", locked.scope)
-        requested_units = serializer.validated_data.get(
-            "covered_units", list(locked.covered_units.all())
-        )
+        requested_units = serializer.validated_data.get("covered_units", list(locked.covered_units.all()))
         requested_owner = serializer.validated_data.get("owner", locked.owner)
         ensure_cycle_update_scope(
             self.request.user,
@@ -848,10 +840,7 @@ class PlanningTeamMemberViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = self.queryset.filter(cycle__in=scoped_planning_cycles(self.request.user))
         restricted_ids = _planning_restricted_cycle_ids(self.request.user)
-        return queryset.filter(
-            ~Q(visibility=PlanningVisibility.RESTRICTED)
-            | Q(cycle_id__in=restricted_ids)
-        )
+        return queryset.filter(~Q(visibility=PlanningVisibility.RESTRICTED) | Q(cycle_id__in=restricted_ids))
 
     def perform_create(self, serializer):
         cycle = serializer.validated_data["cycle"]
@@ -869,9 +858,7 @@ class PlanningTeamMemberViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        raise PermissionDenied(
-            "Desative a participação para preservar a composição histórica da equipe."
-        )
+        raise PermissionDenied("Desative a participação para preservar a composição histórica da equipe.")
 
 
 class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
@@ -890,9 +877,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
         cycle = serializer.validated_data["cycle"]
         ensure_cycle_manager(self.request.user, cycle)
         predecessor = cycle.current_foundation
-        revision = (
-            cycle.foundation_revisions.aggregate(value=Max("revision"))["value"] or 0
-        ) + 1
+        revision = (cycle.foundation_revisions.aggregate(value=Max("revision"))["value"] or 0) + 1
         try:
             serializer.save(
                 predecessor=predecessor,
@@ -933,9 +918,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="decidir-plano-trabalho")
     def decide_work_plan_action(self, request, pk=None):
         try:
-            item = decide_work_plan(
-                self.get_object(), request.user, **_planning_decision_payload(request)
-            )
+            item = decide_work_plan(self.get_object(), request.user, **_planning_decision_payload(request))
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
@@ -974,9 +957,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="decidir-inventario")
     def decide_inventory_action(self, request, pk=None):
         try:
-            item = decide_inventory(
-                self.get_object(), request.user, **_planning_decision_payload(request)
-            )
+            item = decide_inventory(self.get_object(), request.user, **_planning_decision_payload(request))
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
@@ -988,9 +969,7 @@ class PlanningNeedCampaignViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return self.queryset.filter(
-            foundation__cycle__in=scoped_planning_cycles(self.request.user)
-        )
+        return self.queryset.filter(foundation__cycle__in=scoped_planning_cycles(self.request.user))
 
     def perform_create(self, serializer):
         foundation = serializer.validated_data["foundation"]
@@ -1020,14 +999,11 @@ class PlanningFoundationContentViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        queryset = self.queryset.filter(
-            foundation__cycle__in=scoped_planning_cycles(self.request.user)
-        )
+        queryset = self.queryset.filter(foundation__cycle__in=scoped_planning_cycles(self.request.user))
         if any(field.name == "visibility" for field in queryset.model._meta.fields):
             restricted_ids = _planning_restricted_cycle_ids(self.request.user)
             queryset = queryset.filter(
-                ~Q(visibility=PlanningVisibility.RESTRICTED)
-                | Q(foundation__cycle_id__in=restricted_ids)
+                ~Q(visibility=PlanningVisibility.RESTRICTED) | Q(foundation__cycle_id__in=restricted_ids)
             )
         return queryset
 
@@ -1077,9 +1053,7 @@ class PlanningSWOTItemViewSet(PlanningFoundationContentViewSet):
 
 
 class PlanningFoundationSectionViewSet(PlanningFoundationContentViewSet):
-    queryset = PlanningFoundationSection.objects.select_related(
-        "foundation__cycle", "template_section"
-    )
+    queryset = PlanningFoundationSection.objects.select_related("foundation__cycle", "template_section")
     serializer_class = PlanningFoundationSectionSerializer
 
 
@@ -1248,18 +1222,12 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
 
     def _validate_relations(self, serializer, campaign):
         allowed_unit_ids = set(
-            need_contributor_units(self.request.user, campaign).values_list(
-                "pk", flat=True
-            )
+            need_contributor_units(self.request.user, campaign).values_list("pk", flat=True)
         )
         for field in ("services", "processes", "contracts"):
             values = serializer.validated_data.get(field)
-            if values is not None and any(
-                item.unit_id not in allowed_unit_ids for item in values
-            ):
-                raise PermissionDenied(
-                    "Um objeto relacionado está fora do seu escopo de contribuição."
-                )
+            if values is not None and any(item.unit_id not in allowed_unit_ids for item in values):
+                raise PermissionDenied("Um objeto relacionado está fora do seu escopo de contribuição.")
 
     def perform_create(self, serializer):
         campaign = serializer.validated_data["campaign"]
@@ -1318,12 +1286,14 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             item = triage_need(
                 self.get_object(),
                 request.user,
-                outcome=serializers.ChoiceField(choices=[
-                    PlanningNeedState.RETURNED,
-                    PlanningNeedState.ACCEPTED,
-                    PlanningNeedState.MERGED,
-                    PlanningNeedState.REJECTED,
-                ]).run_validation(request.data.get("outcome")),
+                outcome=serializers.ChoiceField(
+                    choices=[
+                        PlanningNeedState.RETURNED,
+                        PlanningNeedState.ACCEPTED,
+                        PlanningNeedState.MERGED,
+                        PlanningNeedState.REJECTED,
+                    ]
+                ).run_validation(request.data.get("outcome")),
                 reason=serializers.CharField(allow_blank=True).run_validation(request.data.get("reason", "")),
                 merged_into=merged_into,
             )
@@ -1377,9 +1347,7 @@ class PlanningNeedAlignmentViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = self.queryset.filter(
-            need__campaign__foundation__cycle__in=scoped_planning_cycles(
-                self.request.user
-            )
+            need__campaign__foundation__cycle__in=scoped_planning_cycles(self.request.user)
         )
         restricted_ids = _planning_restricted_cycle_ids(self.request.user)
         return queryset.filter(
@@ -1428,8 +1396,7 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
         )
         restricted_ids = _planning_restricted_cycle_ids(self.request.user)
         return queryset.filter(
-            ~Q(visibility=PlanningVisibility.RESTRICTED)
-            | Q(plan_revision__plan__cycle_id__in=restricted_ids)
+            ~Q(visibility=PlanningVisibility.RESTRICTED) | Q(plan_revision__plan__cycle_id__in=restricted_ids)
         )
 
     def _ensure_editable(self, revision):
@@ -1458,17 +1425,34 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
-
-    @extend_schema(responses=inline_serializer(name="PlanningProjectReference", many=True, fields={
-        "id": serializers.UUIDField(), "code": serializers.CharField(), "title": serializers.CharField(),
-        "status": serializers.CharField(), "progress_percent": serializers.IntegerField(), "planned_end": serializers.DateField(),
-    }))
-    @extend_schema(methods=["POST"], request=inline_serializer(name="PlanningProjectLinkCommand", fields={
-        "project": serializers.UUIDField(), "operation": serializers.ChoiceField(choices=["link", "remove"], default="link"),
-    }))
+    @extend_schema(
+        responses=inline_serializer(
+            name="PlanningProjectReference",
+            many=True,
+            fields={
+                "id": serializers.UUIDField(),
+                "code": serializers.CharField(),
+                "title": serializers.CharField(),
+                "status": serializers.CharField(),
+                "progress_percent": serializers.IntegerField(),
+                "planned_end": serializers.DateField(),
+            },
+        )
+    )
+    @extend_schema(
+        methods=["POST"],
+        request=inline_serializer(
+            name="PlanningProjectLinkCommand",
+            fields={
+                "project": serializers.UUIDField(),
+                "operation": serializers.ChoiceField(choices=["link", "remove"], default="link"),
+            },
+        ),
+    )
     @decorators.action(detail=True, methods=["get", "post"], url_path="projetos")
     def projects(self, request, pk=None):
         from work.planning import action_for_user, eligible_projects, link_project, project_references
+
         action = action_for_user(request.user, self.get_object().pk)
         if request.method == "POST":
             field = serializers.PrimaryKeyRelatedField(queryset=eligible_projects(action, request.user))
@@ -1480,16 +1464,39 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
                 link_project(actor=request.user, action=action, project=project, remove=operation == "remove")
             except DjangoValidationError as exc:
                 _raise_planning_validation(exc)
-        return response.Response([{"id": str(p.pk), "code": p.code, "title": p.title, "status": p.status, "progress_percent": p.progress_percent, "planned_end": p.planned_end} for p in project_references(action, request.user)])
+        return response.Response(
+            [
+                {
+                    "id": str(p.pk),
+                    "code": p.code,
+                    "title": p.title,
+                    "status": p.status,
+                    "progress_percent": p.progress_percent,
+                    "planned_end": p.planned_end,
+                }
+                for p in project_references(action, request.user)
+            ]
+        )
 
-    @extend_schema(request=ProjectSerializer, responses={201: inline_serializer(name="PlanningProjectCreated", fields={"id": serializers.UUIDField(), "code": serializers.CharField()})})
+    @extend_schema(
+        request=ProjectSerializer,
+        responses={
+            201: inline_serializer(
+                name="PlanningProjectCreated",
+                fields={"id": serializers.UUIDField(), "code": serializers.CharField()},
+            )
+        },
+    )
     @decorators.action(detail=True, methods=["post"], url_path="criar-projeto")
     def create_project(self, request, pk=None):
         from work.planning import create_linked_project
+
         serializer = ProjectSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         try:
-            project = create_linked_project(actor=request.user, action=self.get_object(), **serializer.validated_data)
+            project = create_linked_project(
+                actor=request.user, action=self.get_object(), **serializer.validated_data
+            )
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
         return response.Response({"id": str(project.pk), "code": project.code}, status=201)
@@ -1504,8 +1511,7 @@ class PlanningPlanContentViewSet(viewsets.ModelViewSet):
         )
         restricted_ids = _planning_restricted_cycle_ids(self.request.user)
         return queryset.filter(
-            ~Q(visibility=PlanningVisibility.RESTRICTED)
-            | Q(plan_revision__plan__cycle_id__in=restricted_ids)
+            ~Q(visibility=PlanningVisibility.RESTRICTED) | Q(plan_revision__plan__cycle_id__in=restricted_ids)
         )
 
     def _ensure_revision(self, revision):
@@ -1548,9 +1554,7 @@ class ICTStrategicObjectiveVersionViewSet(PlanningPlanContentViewSet):
 
     def _check_objective_scope(self, serializer):
         objective = serializer.validated_data.get("objective")
-        if objective and objective.pk not in {
-            item.pk for item in objective_catalog(self.request.user)
-        }:
+        if objective and objective.pk not in {item.pk for item in objective_catalog(self.request.user)}:
             raise PermissionDenied("O objetivo está fora do seu escopo de planejamento.")
         for field, model in (("services", Service), ("processes", ITProcess)):
             values = serializer.validated_data.get(field)
@@ -1584,16 +1588,12 @@ class ICTObjectiveAlignmentViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = self.queryset.filter(
-            ict_objective_version__plan_revision__plan__cycle__in=scoped_planning_cycles(
-                self.request.user
-            )
+            ict_objective_version__plan_revision__plan__cycle__in=scoped_planning_cycles(self.request.user)
         )
         restricted_ids = _planning_restricted_cycle_ids(self.request.user)
         return queryset.filter(
             ~Q(visibility=PlanningVisibility.RESTRICTED)
-            | Q(
-                ict_objective_version__plan_revision__plan__cycle_id__in=restricted_ids
-            )
+            | Q(ict_objective_version__plan_revision__plan__cycle_id__in=restricted_ids)
         )
 
     def _ensure_objective(self, objective):
@@ -1649,44 +1649,32 @@ class PlanningGoalViewSet(PlanningPlanContentViewSet):
 
 
 class PlanningMilestoneViewSet(PlanningPlanContentViewSet):
-    queryset = PlanningMilestone.objects.select_related(
-        "plan_revision__plan__cycle", "action"
-    )
+    queryset = PlanningMilestone.objects.select_related("plan_revision__plan__cycle", "action")
     serializer_class = PlanningMilestoneSerializer
 
 
 class PlanningPersonnelActionViewSet(PlanningPlanContentViewSet):
-    queryset = PlanningPersonnelAction.objects.select_related(
-        "plan_revision__plan__cycle", "owner"
-    )
+    queryset = PlanningPersonnelAction.objects.select_related("plan_revision__plan__cycle", "owner")
     serializer_class = PlanningPersonnelActionSerializer
 
 
 class PlanningBudgetItemViewSet(PlanningPlanContentViewSet):
-    queryset = PlanningBudgetItem.objects.select_related(
-        "plan_revision__plan__cycle", "action"
-    )
+    queryset = PlanningBudgetItem.objects.select_related("plan_revision__plan__cycle", "action")
     serializer_class = PlanningBudgetItemSerializer
 
 
 class PlanningCriticalSuccessFactorViewSet(PlanningPlanContentViewSet):
-    queryset = PlanningCriticalSuccessFactor.objects.select_related(
-        "plan_revision__plan__cycle"
-    )
+    queryset = PlanningCriticalSuccessFactor.objects.select_related("plan_revision__plan__cycle")
     serializer_class = PlanningCriticalSuccessFactorSerializer
 
 
 class PlanningRiskViewSet(PlanningPlanContentViewSet):
-    queryset = PlanningRisk.objects.select_related(
-        "plan_revision__plan__cycle", "action", "owner"
-    )
+    queryset = PlanningRisk.objects.select_related("plan_revision__plan__cycle", "action", "owner")
     serializer_class = PlanningRiskSerializer
 
 
 class PlanningPlanSectionViewSet(PlanningPlanContentViewSet):
-    queryset = PlanningPlanSection.objects.select_related(
-        "plan_revision__plan__cycle", "template_section"
-    )
+    queryset = PlanningPlanSection.objects.select_related("plan_revision__plan__cycle", "template_section")
     serializer_class = PlanningPlanSectionSerializer
 
 
@@ -1699,9 +1687,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
-        return self.queryset.filter(
-            plan_revision__plan__cycle__in=scoped_planning_cycles(self.request.user)
-        )
+        return self.queryset.filter(plan_revision__plan__cycle__in=scoped_planning_cycles(self.request.user))
 
     @decorators.action(detail=True, methods=["post"], url_path="atualizar-objetivo")
     def update_objective(self, request, pk=None):
@@ -1734,9 +1720,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
     def update_action(self, request, pk=None):
         period = self.get_object()
         action = get_object_or_404(PlanningAction, pk=request.data.get("action"))
-        ensure_monitor_contributor(
-            request.user, period.plan_revision.plan.cycle, owner_id=action.owner_id
-        )
+        ensure_monitor_contributor(request.user, period.plan_revision.plan.cycle, owner_id=action.owner_id)
         instance = PlanningActionUpdate.objects.filter(period=period, action=action).first()
         payload = request.data.copy()
         payload["period"] = str(period.pk)
@@ -1757,17 +1741,13 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
         )
         measurement_id = request.data.get("measurement")
         existing_measurement = (
-            get_object_or_404(IndicatorMeasurement, pk=measurement_id)
-            if measurement_id
-            else None
+            get_object_or_404(IndicatorMeasurement, pk=measurement_id) if measurement_id else None
         )
         if existing_measurement is not None and request.data.get("actual_value") not in {
             None,
             "",
         }:
-            raise serializers.ValidationError(
-                "Informe measurement ou actual_value, não ambos."
-            )
+            raise serializers.ValidationError("Informe measurement ou actual_value, não ambos.")
         try:
             item = set_planning_indicator_measurement(
                 period,
@@ -1793,12 +1773,8 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             pk=request.data.get("budget_item"),
         )
         owner_id = budget.action.owner_id if budget.action_id else period.plan_revision.plan.cycle.owner_id
-        ensure_monitor_contributor(
-            request.user, period.plan_revision.plan.cycle, owner_id=owner_id
-        )
-        instance = PlanningBudgetExecution.objects.filter(
-            period=period, budget_item=budget
-        ).first()
+        ensure_monitor_contributor(request.user, period.plan_revision.plan.cycle, owner_id=owner_id)
+        instance = PlanningBudgetExecution.objects.filter(period=period, budget_item=budget).first()
         payload = request.data.copy()
         payload["period"] = str(period.pk)
         serializer = PlanningBudgetExecutionSerializer(instance, data=payload)
@@ -1813,9 +1789,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
     def update_risk(self, request, pk=None):
         period = self.get_object()
         risk = get_object_or_404(PlanningRisk, pk=request.data.get("risk"))
-        ensure_monitor_contributor(
-            request.user, period.plan_revision.plan.cycle, owner_id=risk.owner_id
-        )
+        ensure_monitor_contributor(request.user, period.plan_revision.plan.cycle, owner_id=risk.owner_id)
         instance = PlanningRiskUpdate.objects.filter(period=period, risk=risk).first()
         payload = request.data.copy()
         payload["period"] = str(period.pk)
@@ -1888,9 +1862,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
-        documents = _scoped_guiding_document_queryset(
-            GuidingDocument.objects.all(), self.request.user
-        )
+        documents = _scoped_guiding_document_queryset(GuidingDocument.objects.all(), self.request.user)
         return self.queryset.filter(document__in=documents)
 
     def _ensure_manageable(self, document):
@@ -1961,10 +1933,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                 ) from exc
             revision.save()
             revision.controls.set(controls)
-            if (
-                document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
-                and document.current_revision_id
-            ):
+            if document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN and document.current_revision_id:
                 clone_institutional_content(document.current_revision, revision)
         return response.Response(
             self.get_serializer(revision).data,
@@ -2002,9 +1971,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
             revision.source_kind = source_kind
             if source_kind == "FILE":
                 if url:
-                    raise serializers.ValidationError(
-                        "Uma revisão em arquivo não pode possuir link oficial."
-                    )
+                    raise serializers.ValidationError("Uma revisão em arquivo não pode possuir link oficial.")
                 if upload:
                     try:
                         name, size, mime, digest = inspect_guiding_document_pdf(upload)
@@ -2089,9 +2056,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
     def return_item(self, request, pk=None):
         try:
-            item = return_revision(
-                self.get_object(), request.user, reason=_request_reason(request)
-            )
+            item = return_revision(self.get_object(), request.user, reason=_request_reason(request))
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(item).data)
@@ -2106,9 +2071,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
             exclude_user_ids={revision.created_by_id, revision.submitted_by_id},
         )
         try:
-            item = reassign_revision(
-                revision, request.user, reviewer, reason=_request_reason(request)
-            )
+            item = reassign_revision(revision, request.user, reviewer, reason=_request_reason(request))
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(item).data)
@@ -2217,9 +2180,7 @@ class InstitutionalThemeViewSet(viewsets.ModelViewSet):
         return self.queryset.filter(document_revision__document__in=documents)
 
     def perform_create(self, serializer):
-        _ensure_institutional_revision(
-            self.request.user, serializer.validated_data["document_revision"]
-        )
+        _ensure_institutional_revision(self.request.user, serializer.validated_data["document_revision"])
         try:
             serializer.save()
         except DjangoValidationError as exc:
@@ -2257,14 +2218,10 @@ class InstitutionalIndicatorTargetViewSet(viewsets.ModelViewSet):
         )
 
     def _ensure_version(self, version):
-        _ensure_institutional_revision(
-            self.request.user, version.document_revision
-        )
+        _ensure_institutional_revision(self.request.user, version.document_revision)
 
     def perform_create(self, serializer):
-        self._ensure_version(
-            serializer.validated_data["institutional_objective_version"]
-        )
+        self._ensure_version(serializer.validated_data["institutional_objective_version"])
         try:
             serializer.save()
         except DjangoValidationError as exc:
@@ -2351,6 +2308,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
 
     def get_queryset(self):
         from governance.services.institutional_risks import visible_risks
+
         if self.request.method in {"GET", "HEAD", "OPTIONS"}:
             return self.queryset.filter(pk__in=visible_risks(self.request.user).values("pk"))
         return super().get_queryset()
@@ -2359,6 +2317,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
     def adicionar_mitigacao(self, request, pk=None):
         from governance.grc_forms import TreatmentTaskForm
         from governance.services.institutional_risks import add_treatment_task
+
         form = TreatmentTaskForm(request.data)
         if not form.is_valid():
             raise serializers.ValidationError(form.errors)
@@ -2388,8 +2347,13 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
             if unit is None and serializer.instance is not None:
                 unit = serializer.instance.unit
             from governance.services.institutional_risks import central_manager
-            institutional = serializer.instance and serializer.instance.program_id and central_manager(self.request.user)
-            if unit is None or (not institutional and any(control.baseline.program.unit_id != unit.pk for control in controls)):
+
+            institutional = (
+                serializer.instance and serializer.instance.program_id and central_manager(self.request.user)
+            )
+            if unit is None or (
+                not institutional and any(control.baseline.program.unit_id != unit.pk for control in controls)
+            ):
                 raise serializers.ValidationError(
                     {"program_control_ids": "Os controles devem pertencer à unidade do risco."}
                 )
@@ -2464,7 +2428,9 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
             assessment = assess_risk(risk, request.user, **values)
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
-        return response.Response(GovernanceRiskAssessmentSerializer(assessment).data, status=status.HTTP_201_CREATED)
+        return response.Response(
+            GovernanceRiskAssessmentSerializer(assessment).data, status=status.HTTP_201_CREATED
+        )
 
 
 class PerformanceIndicatorViewSet(ScopedModelViewSet):
@@ -2489,9 +2455,9 @@ class PerformanceIndicatorViewSet(ScopedModelViewSet):
             "calculation_method",
         }
         current = self.get_object()
-        if current.measurements.filter(
-            state=MeasurementState.APPROVED
-        ).exists() and protected & set(serializer.validated_data):
+        if current.measurements.filter(state=MeasurementState.APPROVED).exists() and protected & set(
+            serializer.validated_data
+        ):
             changed = {
                 name
                 for name in protected & set(serializer.validated_data)
@@ -2588,9 +2554,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         if measurement.source_monitoring_period_id:
             raise PermissionDenied("A medição será decidida com o período de planejamento.")
         try:
-            measurement = return_measurement(
-                measurement, request.user, reason=_request_reason(request)
-            )
+            measurement = return_measurement(measurement, request.user, reason=_request_reason(request))
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(measurement).data)
@@ -2681,18 +2645,14 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
     def return_item(self, request, pk=None):
         try:
-            change = return_change(
-                self.get_object(), request.user, reason=_request_reason(request)
-            )
+            change = return_change(self.get_object(), request.user, reason=_request_reason(request))
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(change).data)
 
     def _decide(self, request, *, approve: bool):
         change = self.get_object()
-        if not has_any_capability(
-            request.user, CapabilityCode.CHANGES_REVIEW, unit_id=str(change.unit_id)
-        ):
+        if not has_any_capability(request.user, CapabilityCode.CHANGES_REVIEW, unit_id=str(change.unit_id)):
             raise PermissionDenied("A decisão exige o papel de gestor de governança.")
         try:
             change = decide_change(
@@ -2717,7 +2677,9 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
         from governance.services.oversight import close_change
 
         try:
-            change = close_change(self.get_object(), request.user, outcome=outcome, notes=_request_reason(request))
+            change = close_change(
+                self.get_object(), request.user, outcome=outcome, notes=_request_reason(request)
+            )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(change).data)
@@ -2740,9 +2702,7 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
             exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
         )
         try:
-            change = reassign_change(
-                change, request.user, reviewer, reason=_request_reason(request)
-            )
+            change = reassign_change(change, request.user, reviewer, reason=_request_reason(request))
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(change).data)
@@ -2806,9 +2766,7 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
     def return_item(self, request, pk=None):
         try:
-            plan = return_continuity_plan(
-                self.get_object(), request.user, reason=_request_reason(request)
-            )
+            plan = return_continuity_plan(self.get_object(), request.user, reason=_request_reason(request))
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(plan).data)
@@ -2816,9 +2774,7 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
         plan = self.get_object()
-        if not has_any_capability(
-            request.user, CapabilityCode.CONTINUITY_REVIEW, unit_id=str(plan.unit_id)
-        ):
+        if not has_any_capability(request.user, CapabilityCode.CONTINUITY_REVIEW, unit_id=str(plan.unit_id)):
             raise PermissionDenied("A aprovação exige o papel de gestor de governança.")
         try:
             plan = approve_continuity_plan(plan, request.user)
@@ -2836,9 +2792,7 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
             exclude_user_ids={plan.owner_id, plan.submitted_by_id},
         )
         try:
-            plan = reassign_continuity_plan(
-                plan, request.user, reviewer, reason=_request_reason(request)
-            )
+            plan = reassign_continuity_plan(plan, request.user, reviewer, reason=_request_reason(request))
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(plan).data)
@@ -3017,14 +2971,16 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
         input_serializer = SupplierActionCompletionInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
         evaluation = self.get_object()
-        responsible = reviewer_queryset(
-            roles=(CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,),
-            unit_id=evaluation.unit_id,
-        ).filter(pk=input_serializer.validated_data["responsible"]).first()
-        if responsible is None:
-            raise serializers.ValidationError(
-                {"responsible": "O responsável não é elegível neste escopo."}
+        responsible = (
+            reviewer_queryset(
+                roles=(CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,),
+                unit_id=evaluation.unit_id,
             )
+            .filter(pk=input_serializer.validated_data["responsible"])
+            .first()
+        )
+        if responsible is None:
+            raise serializers.ValidationError({"responsible": "O responsável não é elegível neste escopo."})
         try:
             evaluation = complete_supplier_action(
                 evaluation,
@@ -3040,9 +2996,7 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
 
 class ReferenceDataPermission(permissions.BasePermission):
     def has_permission(self, request, view):
-        return has_any_capability(
-            request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, unit_id=""
-        )
+        return has_any_capability(request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, unit_id="")
 
 
 class UnitSettingsPermission(permissions.BasePermission):
@@ -3166,9 +3120,11 @@ class CapabilityViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class AccessRoleViewSet(viewsets.ModelViewSet):
-    queryset = AccessRole.objects.annotate(assignment_count=Count("assignments")).prefetch_related(
-        "capabilities"
-    ).order_by("name", "code")
+    queryset = (
+        AccessRole.objects.annotate(assignment_count=Count("assignments"))
+        .prefetch_related("capabilities")
+        .order_by("name", "code")
+    )
     serializer_class = AccessRoleSerializer
     permission_classes = [AdminReferencePermission]
 
@@ -3383,9 +3339,9 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
     def submit(self, request, pk=None):
         publication = self.get_object()
         if publication.resource_type == "PLAN":
-            reviewer = get_user_model().objects.filter(
-                pk=_request_reviewer_id(request), is_active=True
-            ).first()
+            reviewer = (
+                get_user_model().objects.filter(pk=_request_reviewer_id(request), is_active=True).first()
+            )
             if reviewer is None:
                 raise serializers.ValidationError({"reviewer": "Selecione um publicador ativo."})
         else:
@@ -3435,9 +3391,9 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
     def reassign(self, request, pk=None):
         publication = self.get_object()
         if publication.resource_type == "PLAN":
-            reviewer = get_user_model().objects.filter(
-                pk=_request_reviewer_id(request), is_active=True
-            ).first()
+            reviewer = (
+                get_user_model().objects.filter(pk=_request_reviewer_id(request), is_active=True).first()
+            )
             if reviewer is None:
                 raise serializers.ValidationError({"reviewer": "Selecione um publicador ativo."})
         else:
@@ -3540,18 +3496,31 @@ class PlanningNeedDispositionViewSet(PlanningPlanContentViewSet):
     queryset = PlanningNeedDisposition.objects.select_related("plan_revision__plan__cycle", "need")
     serializer_class = PlanningNeedDispositionSerializer
 
-
     def perform_create(self, serializer):
         from governance.services.planning import set_need_disposition
+
         try:
-            serializer.instance = set_need_disposition(serializer.validated_data["plan_revision"], serializer.validated_data["need"], self.request.user, state=serializer.validated_data.get("state", "PENDING"), reason=serializer.validated_data.get("reason", ""))
+            serializer.instance = set_need_disposition(
+                serializer.validated_data["plan_revision"],
+                serializer.validated_data["need"],
+                self.request.user,
+                state=serializer.validated_data.get("state", "PENDING"),
+                reason=serializer.validated_data.get("reason", ""),
+            )
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
         from governance.services.planning import set_need_disposition
+
         item = serializer.instance
         try:
-            serializer.instance = set_need_disposition(item.plan_revision, item.need, self.request.user, state=serializer.validated_data.get("state", item.state), reason=serializer.validated_data.get("reason", item.reason))
+            serializer.instance = set_need_disposition(
+                item.plan_revision,
+                item.need,
+                self.request.user,
+                state=serializer.validated_data.get("state", item.state),
+                reason=serializer.validated_data.get("reason", item.reason),
+            )
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)

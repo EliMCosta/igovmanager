@@ -65,9 +65,7 @@ def source_can_view(*, user, task) -> bool:
     if adapter is not None:
         return adapter.can_view(user=user, task=task)
     participant_ids = {
-        int(value)
-        for value in task.source_snapshot.get("participant_ids", [])
-        if str(value).isdigit()
+        int(value) for value in task.source_snapshot.get("participant_ids", []) if str(value).isdigit()
     }
     if task.assignee_id:
         participant_ids.add(task.assignee_id)
@@ -79,8 +77,5 @@ def apply_source_assignment(*, task, assignee, actor) -> None:
         return
     adapter = get_adapter(task.source_type)
     if adapter is None:
-        raise ValidationError(
-            "A origem desta tarefa não permite alterar o responsável pela lista central."
-        )
+        raise ValidationError("A origem desta tarefa não permite alterar o responsável pela lista central.")
     adapter.apply_assignment(task=task, assignee=assignee, actor=actor)
-

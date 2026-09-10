@@ -7,7 +7,7 @@
 </div>
 <div class="workflow-hint" role="note">
   <strong>As avaliações não são criadas individualmente.</strong>
-  Elas são geradas por uma campanha, uma para cada controle selecionado. Use “Realizar teste” nas avaliações sob sua responsabilidade. Os testes são preparados antes da campanha. Em “Ver avaliação”, consulte os critérios e resultados.
+  Elas são geradas por uma campanha, uma para cada controle selecionado. Use “Realizar teste” nas avaliações sob sua responsabilidade. Os testes são preparados antes da campanha. Clique no controle para consultar os critérios e resultados da avaliação.
 </div>
 {% include "management/_list_filters.html" %}
 <div class="panel table-responsive operational-table">
@@ -16,17 +16,14 @@
     <tbody>
       {% for item in assessments %}
         <tr>
-          <td data-label="Controle"><a href="{% url 'compliance:assessment-detail' item.pk %}">{{ item.program_control.control.code }}</a></td>
+          <td data-label="Controle"><a class="record-link" href="{% url 'compliance:assessment-detail' item.pk %}"><strong class="d-block">{{ item.program_control.control.code }}</strong>{{ item.program_control.control.title }}</a></td>
           <td data-label="Campanha">{{ item.campaign.name }}</td>
           <td data-label="Executor">{{ item.executor }}</td>
           <td data-label="Prazo">{{ item.due_date|date:"d/m/Y" }}</td>
           <td data-label="Resultado">{{ item.get_result_display|default:"—" }}</td>
           <td data-label="Situação">{{ item.get_state_display }}</td>
           <td data-label="Ações">
-            <div class="d-flex gap-2 flex-wrap">
-              {% if item.can_execute %}<a class="btn btn-sm btn-primary" href="{% url 'compliance:assessment-execute' item.pk %}" aria-label="Realizar teste de {{ item.program_control.control.code }}">Realizar teste</a>{% endif %}
-              <a class="btn btn-sm btn-outline-secondary" href="{% url 'compliance:assessment-detail' item.pk %}" aria-label="Ver avaliação de {{ item.program_control.control.code }}">Ver avaliação</a>
-            </div>
+            {% if item.can_execute %}<a class="btn btn-sm btn-primary" href="{% url 'compliance:assessment-execute' item.pk %}" aria-label="Realizar teste de {{ item.program_control.control.code }}">Realizar teste</a>{% else %}<span class="text-muted">—</span>{% endif %}
           </td>
         </tr>
       {% empty %}<tr><td colspan="7">Nenhuma avaliação visível.</td></tr>{% endfor %}

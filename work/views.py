@@ -147,6 +147,10 @@ def project_list(request: HttpRequest) -> HttpResponse:
         health = ""
     for project in projects:
         project.detail_visible = can_view_project_detail(request.user, project)
+        if project.detail_visible:
+            from .project_queries import outcomes
+
+            project.outcomes = outcomes(project, request.user)
     context = {
         "page": _page(request, projects),
         "query": query,
@@ -178,7 +182,7 @@ def project_create(request: HttpRequest) -> HttpResponse:
             "form": form,
             "title": "Novo projeto",
             "eyebrow": "Portfólio",
-            "description": "Defina o escopo, o gestor e o período planejado.",
+            "description": "Defina o escopo, a abordagem, os responsáveis e o período planejado.",
             "cancel_url": reverse("management:project-list"),
         },
     )
@@ -453,9 +457,13 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": "Nova tarefa",
+            "title": "Novo item do projeto" if project else "Nova tarefa",
             "eyebrow": "Gestão",
-            "description": "A tarefa pode ser pessoal, distribuída ou destinada a um pool funcional.",
+            "description": (
+                "Cadastre uma entrega, um pacote de trabalho, uma atividade ou um marco."
+                if project
+                else "A tarefa pode ser pessoal, distribuída ou destinada a um pool funcional."
+            ),
             "cancel_url": cancel_url,
         },
     )

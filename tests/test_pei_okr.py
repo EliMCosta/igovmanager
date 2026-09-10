@@ -16,7 +16,6 @@ from governance.models import (
     GuidingDocument,
     GuidingDocumentKind,
     GuidingDocumentRevision,
-    GuidingDocumentRevisionState,
     GuidingDocumentSourceKind,
     GuidingDocumentVisibility,
     IndicatorDirection,
@@ -37,8 +36,6 @@ from governance.models import (
 from governance.services.guiding_documents import (
     approve_revision,
     clone_institutional_content,
-    recompute_review_content_hashes,
-    revision_content_hash,
     submit_revision,
 )
 from governance.services.publication import prepare_draft
@@ -155,9 +152,7 @@ def test_institutional_indicator_scope_rules(oei, user_factory, unit):
     assert scoped.unit_id is None
     assert scoped.definition_snapshot()["scope"]["type"] == "INSTITUTIONAL_OBJECTIVE"
 
-    with_unit = PerformanceIndicator(
-        code="IE02", institutional_objective=identity, unit=unit, **base
-    )
+    with_unit = PerformanceIndicator(code="IE02", institutional_objective=identity, unit=unit, **base)
     with pytest.raises(ValidationError, match="não pertencem a uma unidade"):
         with_unit.full_clean()
 
@@ -525,31 +520,6 @@ def test_project_portfolio_scopes_by_oei(pei, user_factory):
 
 
 @pytest.mark.django_db
-def test_recompute_review_content_hashes_unblocks_approval(pei, oei, user_factory):
-    document, revision, manager = pei
-    _identity, version = oei
-    version.visibility = PlanningVisibility.PUBLIC
-    version.save()
-    reviewer = user_factory(superuser=True, username="hash.reviewer")
-    submit_revision(revision, manager, reviewer)
-    revision.refresh_from_db()
-    assert revision.state == GuidingDocumentRevisionState.REVIEW
-    # Simulate a pre-migration hash that no longer matches the expanded payload.
-    GuidingDocumentRevision.objects.filter(pk=revision.pk).update(content_hash="0" * 64)
-    revision.refresh_from_db()
-    with pytest.raises(ValidationError, match="hash"):
-        approve_revision(revision, reviewer)
-    assert recompute_review_content_hashes() == 1
-    revision.refresh_from_db()
-    assert revision.content_hash == revision_content_hash(revision)
-    approve_revision(revision, reviewer)
-    revision.refresh_from_db()
-    document.refresh_from_db()
-    assert revision.state == GuidingDocumentRevisionState.APPROVED
-    assert document.current_revision_id == revision.pk
-
-
-@pytest.mark.django_db
 def test_clone_skips_targets_outside_new_vigency(pei, oei, user_factory):
     document, revision, manager = pei
     identity, version = oei
@@ -590,8 +560,9 @@ def test_clone_skips_targets_outside_new_vigency(pei, oei, user_factory):
     )
     clone_institutional_content(revision, follow_up)
     cloned_years = set(
-        follow_up.institutional_objective_versions.get()
-        .indicator_targets.values_list("fiscal_year", flat=True)
+        follow_up.institutional_objective_versions.get().indicator_targets.values_list(
+            "fiscal_year", flat=True
+        )
     )
     assert cloned_years == {year}
 

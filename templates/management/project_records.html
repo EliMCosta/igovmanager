@@ -1,0 +1,16 @@
+{% extends "management/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "management/_project_heading.html" %}
+{% include "management/_project_tabs.html" %}
+<div class="content-heading"><div><span class="eyebrow">{{ project.code }}</span><h2>{{ title }}</h2></div>{% if can_add %}<a class="btn btn-primary" href="{% url 'management:project-resource-create' project.pk kind %}{% if delivery %}?delivery={{ delivery.pk }}{% endif %}">Adicionar</a>{% endif %}</div>
+{% if kind == 'custos' %}<p>Cadastre custos somente quando houver. Os valores são vinculados diretamente à entrega ou ao pacote de trabalho selecionado.</p>{% if delivery %}<p><strong>{{ delivery.title }}</strong> · <a href="{% url 'management:project-records' project.pk kind %}">Ver todos os custos do projeto</a></p>{% endif %}{% endif %}
+{% for obj,values in records %}<article class="panel mb-3"><dl class="row">{% for label,value in values %}<dt class="col-md-3">{{ label|capfirst }}</dt><dd class="col-md-9 text-preline">{{ value|default_if_none:'—' }}</dd>{% endfor %}</dl>
+{% if obj.state %}<p>Situação: {{ obj.get_state_display }}</p>{% endif %}
+{% if can_manage and kind != 'check-ins' and kind != 'mudancas' %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:project-resource-edit' project.pk kind obj.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endif %}
+{% if can_manage and kind == 'ciclos' and obj.state != 'CLOSED' %}<form method="post" action="{% url 'management:project-record-action' project.pk kind obj.pk %}" class="d-flex gap-2 mt-3">{% csrf_token %}{% if obj.state == 'DRAFT' %}<button class="btn btn-primary" name="action" value="activate">Ativar ciclo</button>{% else %}<label>Avaliação final <textarea class="form-control" name="justification" required></textarea></label><button class="btn btn-primary" name="action" value="close">Encerrar ciclo</button>{% endif %}</form>{% endif %}
+{% if can_manage and kind == 'mudancas' and obj.state == 'PENDING' %}<form method="post" action="{% url 'management:project-record-action' project.pk kind obj.pk %}" class="d-flex gap-2 mt-3">{% csrf_token %}<label>Justificativa da decisão <textarea class="form-control" name="justification" required></textarea></label><button class="btn btn-primary" name="action" value="approve">Aprovar e aplicar</button><button class="btn btn-outline-danger" name="action" value="reject">Rejeitar</button></form>{% endif %}
+{% if can_manage %}{% if kind == 'calendario' or kind == 'contribuicoes' %}<form method="post" action="{% url 'management:project-record-action' project.pk kind obj.pk %}" class="d-flex gap-2 mt-3">{% csrf_token %}<label>Justificativa da remoção <input class="form-control" name="justification" required></label><button class="btn btn-outline-danger" type="submit">Remover</button></form>{% endif %}{% endif %}
+{% if obj.decision_note %}<p>{{ obj.decision_note }}</p>{% endif %}
+</article>{% empty %}<div class="panel">Nenhum registro.</div>{% endfor %}
+{% endblock %}

@@ -119,7 +119,9 @@ def test_submitted_plan_survives_person_name_change(planning_case, outcome):
 
 
 @pytest.mark.parametrize("assigner", ["manager", "admin"])
-def test_monitoring_recorder_reassignment_allows_new_recorder_to_decide(planning_case, user_factory, assigner):
+def test_monitoring_recorder_reassignment_allows_new_recorder_to_decide(
+    planning_case, user_factory, assigner
+):
     manager, approver, cycle, foundation, need, revision, action = planning_case
     submit_plan_revision(revision, manager, approver)
     decide_plan_revision(revision, approver, **_decision("APPROVE"))
@@ -313,9 +315,10 @@ def test_need_api_rejects_invalid_scores_without_changing_priority(planning_case
     for value in ("invalid", None, 1.5, {}, []):
         payload = {"scores": {code: {"value": value, "rationale": "Apuração"} for code in original}}
         assert client.post(url, payload, content_type="application/json").status_code == 400
-        assert dict(
-            m.PlanningNeedScore.objects.filter(need=need).values_list("criterion__code", "value")
-        ) == original
+        assert (
+            dict(m.PlanningNeedScore.objects.filter(need=need).values_list("criterion__code", "value"))
+            == original
+        )
     payload = {"scores": {code: {"value": 3, "rationale": "Apuração"} for code in original}}
     assert client.post(url, payload, content_type="application/json").status_code == 200
     assert set(m.PlanningNeedScore.objects.filter(need=need).values_list("value", flat=True)) == {3}
@@ -503,33 +506,6 @@ def test_completed_continuity_exercise_exposes_full_result(client, unit, user_fa
     assert exercise.findings in html
     assert exercise.corrective_actions in html
     assert "02/01/2026" in html and "15/01/2026" in html
-
-
-def test_contract_validity_migration_repairs_existing_cached_end_date(contract):
-    from importlib import import_module
-    from types import SimpleNamespace
-
-    from django.apps import apps
-
-    today = timezone.localdate()
-    m.ContractInstrument.objects.create(
-        contract=contract,
-        instrument_type="ORIGINAL",
-        start_date=today - timedelta(days=100),
-        end_date=today + timedelta(days=300),
-    )
-    m.ContractInstrument.objects.create(
-        contract=contract,
-        instrument_type="ADDENDUM",
-        sequence=1,
-        start_date=today,
-        end_date=today + timedelta(days=20),
-    )
-    m.Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=300))
-    migration = import_module("governance.migrations.0033_refresh_contract_validity")
-    migration.refresh_contract_validity(apps, SimpleNamespace(connection=SimpleNamespace(alias="default")))
-    contract.refresh_from_db()
-    assert contract.current_end_date == today + timedelta(days=20)
 
 
 @pytest.mark.parametrize("outcome", ["APPROVED", "RETURNED"])

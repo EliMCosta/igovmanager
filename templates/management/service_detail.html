@@ -4,7 +4,7 @@
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }}</p></div>
   <div class="d-flex gap-2">
-    {% if 'portfolio.services.manage' in capabilities %}<a class="btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}">Editar</a>{% endif %}
+    {% if 'portfolio.services.manage' in capabilities %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endif %}
     {% if 'publication.content.prepare' in capabilities %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endif %}
   </div>
 </div>

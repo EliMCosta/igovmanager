@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
+from core.identity import ImmutableIdentityModel
 from core.models import CapabilityCode, OrganizationUnit, RoleAssignment, TimeStampedUUIDModel
 
 
@@ -540,8 +541,7 @@ class Contract(TimeStampedUUIDModel):
         instruments = list(self.instruments.all())
         valued = [item for item in instruments if item.value is not None]
         dated = [
-            item for item in instruments
-            if item.end_date and item.instrument_type != InstrumentType.APOSTILLE
+            item for item in instruments if item.end_date and item.instrument_type != InstrumentType.APOSTILLE
         ]
         latest_valued = max(
             valued,
@@ -660,7 +660,7 @@ class FinancialEntry(TimeStampedUUIDModel):
         ]
 
 
-class GovernanceSettings(models.Model):
+class GovernanceSettings(ImmutableIdentityModel):
     singleton = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     organization_name = models.CharField(max_length=255, default="Organização Pública")
     institutional_description = models.TextField(blank=True)
@@ -732,9 +732,7 @@ class GovernanceBody(TimeStampedUUIDModel):
                     raise ValidationError(
                         {"unit": "A unidade não pode mudar enquanto houver decisões de outro escopo."}
                     )
-                if self.approved_guiding_document_revisions.exclude(
-                    document__unit_id=self.unit_id
-                ).exists():
+                if self.approved_guiding_document_revisions.exclude(document__unit_id=self.unit_id).exists():
                     raise ValidationError(
                         {
                             "unit": (
@@ -749,9 +747,7 @@ class GovernanceBody(TimeStampedUUIDModel):
             scope = models.Q(unit__isnull=True)
             if self.unit_id:
                 scope |= models.Q(unit_id=self.unit_id)
-            if not RoleAssignment.objects.filter(
-                scope, user=self.chair, role__active=True
-            ).exists():
+            if not RoleAssignment.objects.filter(scope, user=self.chair, role__active=True).exists():
                 raise ValidationError({"chair": "A presidência deve atuar no escopo da instância."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -831,26 +827,38 @@ class ICTStrategicObjective(TimeStampedUUIDModel):
         if getattr(self, "_definition_resolved", False):
             return getattr(self, "resolved_definition", None)
         today = timezone.localdate()
-        definitions = self.versions.select_related(
-            "owner", "plan_revision__plan__cycle"
-        ).prefetch_related("services", "processes")
-        active = definitions.filter(
-            plan_revision__state__in=["APPROVED", "SUPERSEDED"],
-            start_date__lte=today,
-            target_date__gte=today,
-        ).order_by("-start_date", "-plan_revision__approved_at").first()
+        definitions = self.versions.select_related("owner", "plan_revision__plan__cycle").prefetch_related(
+            "services", "processes"
+        )
+        active = (
+            definitions.filter(
+                plan_revision__state__in=["APPROVED", "SUPERSEDED"],
+                start_date__lte=today,
+                target_date__gte=today,
+            )
+            .order_by("-start_date", "-plan_revision__approved_at")
+            .first()
+        )
         if active:
             return active
-        ended = definitions.filter(
-            plan_revision__state__in=["APPROVED", "SUPERSEDED"],
-            target_date__lt=today,
-        ).order_by("-target_date", "-plan_revision__approved_at").first()
+        ended = (
+            definitions.filter(
+                plan_revision__state__in=["APPROVED", "SUPERSEDED"],
+                target_date__lt=today,
+            )
+            .order_by("-target_date", "-plan_revision__approved_at")
+            .first()
+        )
         if ended:
             return ended
-        return definitions.filter(
-            plan_revision__state="APPROVED",
-            start_date__gt=today,
-        ).order_by("start_date", "plan_revision__approved_at").first()
+        return (
+            definitions.filter(
+                plan_revision__state="APPROVED",
+                start_date__gt=today,
+            )
+            .order_by("start_date", "plan_revision__approved_at")
+            .first()
+        )
 
     @property
     def title(self) -> str:
@@ -945,28 +953,21 @@ class GovernanceDecision(TimeStampedUUIDModel):
         if self.decision_body_id:
             if not self.decision_body.active:
                 previous_body_id = (
-                    type(self)
-                    .objects.filter(pk=self.pk)
-                    .values_list("decision_body_id", flat=True)
-                    .first()
+                    type(self).objects.filter(pk=self.pk).values_list("decision_body_id", flat=True).first()
                     if not self._state.adding
                     else None
                 )
                 if previous_body_id != self.decision_body_id:
-                    raise ValidationError(
-                        {"decision_body": "Selecione uma instância decisória ativa."}
-                    )
+                    raise ValidationError({"decision_body": "Selecione uma instância decisória ativa."})
             if self.decision_body.unit_id not in {None, self.unit_id}:
                 raise ValidationError(
-                    {
-                        "decision_body": (
-                            "A instância decisória deve ser institucional ou da mesma unidade."
-                        )
-                    }
+                    {"decision_body": ("A instância decisória deve ser institucional ou da mesma unidade.")}
                 )
         if self.objective_id and self.objective.unit_id not in {None, self.unit_id}:
             raise ValidationError(
-                {"objective": "A decisão e o objetivo devem pertencer à mesma unidade ou ao escopo institucional."}
+                {
+                    "objective": "A decisão e o objetivo devem pertencer à mesma unidade ou ao escopo institucional."
+                }
             )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1053,9 +1054,7 @@ class PlanningTemplate(TimeStampedUUIDModel):
 
 
 class PlanningTemplateSection(TimeStampedUUIDModel):
-    template = models.ForeignKey(
-        PlanningTemplate, on_delete=models.CASCADE, related_name="optional_sections"
-    )
+    template = models.ForeignKey(PlanningTemplate, on_delete=models.CASCADE, related_name="optional_sections")
     code = models.CharField(max_length=60)
     title = models.CharField(max_length=220)
     applies_to = models.CharField(
@@ -1080,9 +1079,7 @@ class PlanningTemplateSection(TimeStampedUUIDModel):
     class Meta:
         ordering = ["sort_order", "title"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["template", "code"], name="uniq_planning_template_section_code"
-            )
+            models.UniqueConstraint(fields=["template", "code"], name="uniq_planning_template_section_code")
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1106,12 +1103,8 @@ class PlanningCycle(TimeStampedUUIDModel):
     slug = models.SlugField(max_length=220, unique=True, blank=True)
     mode = models.CharField(max_length=16, choices=PlanningMode.choices)
     scope = models.CharField(max_length=20, choices=PlanningScope.choices)
-    template = models.ForeignKey(
-        PlanningTemplate, on_delete=models.PROTECT, related_name="planning_cycles"
-    )
-    covered_units = models.ManyToManyField(
-        OrganizationUnit, blank=True, related_name="planning_cycles"
-    )
+    template = models.ForeignKey(PlanningTemplate, on_delete=models.PROTECT, related_name="planning_cycles")
+    covered_units = models.ManyToManyField(OrganizationUnit, blank=True, related_name="planning_cycles")
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -1161,18 +1154,20 @@ class PlanningCycle(TimeStampedUUIDModel):
         self.code = self.code.strip().upper()
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
-            if previous and self.plans.exists() and (
-                previous.mode != self.mode
-                or previous.scope != self.scope
-                or previous.template_id != self.template_id
+            if (
+                previous
+                and self.plans.exists()
+                and (
+                    previous.mode != self.mode
+                    or previous.scope != self.scope
+                    or previous.template_id != self.template_id
+                )
             ):
                 raise ValidationError(
                     "Modalidade, abrangência e template são imutáveis após inicializar os planos."
                 )
         if self.current_foundation_id and self.current_foundation.cycle_id != self.pk:
-            raise ValidationError(
-                {"current_foundation": "A base atual deve pertencer ao mesmo ciclo."}
-            )
+            raise ValidationError({"current_foundation": "A base atual deve pertencer ao mesmo ciclo."})
         if self.owner_id and not self.owner.is_active:
             raise ValidationError({"owner": "O responsável pelo ciclo deve estar ativo."})
 
@@ -1194,9 +1189,7 @@ class PlanningCycle(TimeStampedUUIDModel):
 
 
 class PlanningTeamMember(TimeStampedUUIDModel):
-    cycle = models.ForeignKey(
-        PlanningCycle, on_delete=models.CASCADE, related_name="team_memberships"
-    )
+    cycle = models.ForeignKey(PlanningCycle, on_delete=models.CASCADE, related_name="team_memberships")
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -1220,9 +1213,7 @@ class PlanningTeamMember(TimeStampedUUIDModel):
     class Meta:
         ordering = ["cycle", "role", "user__username"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["cycle", "user"], name="uniq_planning_cycle_team_user"
-            )
+            models.UniqueConstraint(fields=["cycle", "user"], name="uniq_planning_cycle_team_user")
         ]
 
     def clean(self) -> None:
@@ -1233,9 +1224,11 @@ class PlanningTeamMember(TimeStampedUUIDModel):
                 raise ValidationError({"unit": "A unidade deve estar coberta pelo ciclo."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        foundation = self.cycle.foundation_revisions.exclude(
-            state=PlanningFoundationState.READY
-        ).order_by("-revision").first()
+        foundation = (
+            self.cycle.foundation_revisions.exclude(state=PlanningFoundationState.READY)
+            .order_by("-revision")
+            .first()
+        )
         if foundation is None:
             foundation = self.cycle.current_foundation
         if foundation and foundation.state not in {
@@ -1247,9 +1240,7 @@ class PlanningTeamMember(TimeStampedUUIDModel):
             if previous is None or any(
                 getattr(previous, field) != getattr(self, field) for field in document_fields
             ):
-                raise ValidationError(
-                    "A equipe só pode mudar durante a preparação de uma revisão."
-                )
+                raise ValidationError("A equipe só pode mudar durante a preparação de uma revisão.")
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -1282,9 +1273,7 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
         "execution_capacity",
         "diagnosis_visibility",
     )
-    cycle = models.ForeignKey(
-        PlanningCycle, on_delete=models.PROTECT, related_name="foundation_revisions"
-    )
+    cycle = models.ForeignKey(PlanningCycle, on_delete=models.PROTECT, related_name="foundation_revisions")
     revision = models.PositiveIntegerField()
     predecessor = models.ForeignKey(
         "self",
@@ -1356,9 +1345,7 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
     class Meta:
         ordering = ["cycle", "-revision"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["cycle", "revision"], name="uniq_planning_foundation_revision"
-            ),
+            models.UniqueConstraint(fields=["cycle", "revision"], name="uniq_planning_foundation_revision"),
             models.UniqueConstraint(
                 fields=["cycle"],
                 condition=models.Q(
@@ -1396,12 +1383,14 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
                 frozen = self.PREPARATION_FIELDS + self.DIAGNOSIS_FIELDS
                 if any(getattr(previous, field) != getattr(self, field) for field in frozen):
                     raise ValidationError("O conteúdo submetido é imutável durante a deliberação.")
-            if previous and previous.state in {
-                PlanningFoundationState.DIAGNOSIS_DRAFT,
-                PlanningFoundationState.INVENTORY_RETURNED,
-            } and any(
-                getattr(previous, field) != getattr(self, field)
-                for field in self.PREPARATION_FIELDS
+            if (
+                previous
+                and previous.state
+                in {
+                    PlanningFoundationState.DIAGNOSIS_DRAFT,
+                    PlanningFoundationState.INVENTORY_RETURNED,
+                }
+                and any(getattr(previous, field) != getattr(self, field) for field in self.PREPARATION_FIELDS)
             ):
                 raise ValidationError("A preparação aprovada é imutável.")
         self.full_clean(exclude=["preparation_carried_from", "inventory_carried_from"])
@@ -1429,9 +1418,7 @@ class PlanningFoundationContent(TimeStampedUUIDModel):
         on_delete=models.CASCADE,
         related_name="%(class)ss",
     )
-    phase = models.CharField(
-        max_length=12, choices=FoundationItemPhase.choices, editable=False
-    )
+    phase = models.CharField(max_length=12, choices=FoundationItemPhase.choices, editable=False)
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
@@ -1445,9 +1432,9 @@ class PlanningFoundationContent(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.phase = self.content_phase
-        foundation_state = PlanningFoundationRevision.objects.values_list(
-            "state", flat=True
-        ).get(pk=self.foundation_id)
+        foundation_state = PlanningFoundationRevision.objects.values_list("state", flat=True).get(
+            pk=self.foundation_id
+        )
         blocked = {
             PlanningFoundationState.PREPARATION_REVIEW,
             PlanningFoundationState.INVENTORY_REVIEW,
@@ -1455,21 +1442,17 @@ class PlanningFoundationContent(TimeStampedUUIDModel):
         }
         if foundation_state in blocked:
             raise ValidationError("O conteúdo não pode mudar durante ou após a deliberação.")
-        if (
-            self.content_phase == FoundationItemPhase.PREPARATION
-            and foundation_state
-            in {
-                PlanningFoundationState.DIAGNOSIS_DRAFT,
-                PlanningFoundationState.INVENTORY_RETURNED,
-            }
-        ):
+        if self.content_phase == FoundationItemPhase.PREPARATION and foundation_state in {
+            PlanningFoundationState.DIAGNOSIS_DRAFT,
+            PlanningFoundationState.INVENTORY_RETURNED,
+        }:
             raise ValidationError("A preparação já foi aprovada e não pode ser alterada.")
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        foundation_state = PlanningFoundationRevision.objects.values_list(
-            "state", flat=True
-        ).get(pk=self.foundation_id)
+        foundation_state = PlanningFoundationRevision.objects.values_list("state", flat=True).get(
+            pk=self.foundation_id
+        )
         if foundation_state not in {
             PlanningFoundationState.PREPARATION_DRAFT,
             PlanningFoundationState.PREPARATION_RETURNED,
@@ -1478,14 +1461,10 @@ class PlanningFoundationContent(TimeStampedUUIDModel):
         }:
             raise ValidationError("O conteúdo não pode ser excluído neste estado.")
         phase = self.phase or self.content_phase
-        if (
-            phase == FoundationItemPhase.PREPARATION
-            and foundation_state
-            in {
-                PlanningFoundationState.DIAGNOSIS_DRAFT,
-                PlanningFoundationState.INVENTORY_RETURNED,
-            }
-        ):
+        if phase == FoundationItemPhase.PREPARATION and foundation_state in {
+            PlanningFoundationState.DIAGNOSIS_DRAFT,
+            PlanningFoundationState.INVENTORY_RETURNED,
+        }:
             raise ValidationError("A preparação já foi aprovada e não pode ser excluída.")
         return super().delete(*args, **kwargs)
 
@@ -1498,9 +1477,7 @@ class PlanningReferenceDocument(PlanningFoundationContent):
 
     class Meta(PlanningFoundationContent.Meta):
         constraints = [
-            models.UniqueConstraint(
-                fields=["foundation", "code"], name="uniq_planning_reference_code"
-            )
+            models.UniqueConstraint(fields=["foundation", "code"], name="uniq_planning_reference_code")
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1531,29 +1508,21 @@ class PlanningGuidingDocument(PlanningFoundationContent):
     def clean(self) -> None:
         revision = self.document_revision
         if revision.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
-            raise ValidationError(
-                {"document_revision": "Selecione uma revisão de plano institucional."}
-            )
+            raise ValidationError({"document_revision": "Selecione uma revisão de plano institucional."})
         if revision.state != GuidingDocumentRevisionState.APPROVED:
-            raise ValidationError(
-                {"document_revision": "O plano institucional deve estar aprovado."}
-            )
+            raise ValidationError({"document_revision": "O plano institucional deve estar aprovado."})
         if not GuidingDocument.objects.filter(
             pk=revision.document_id,
             current_revision_id=revision.pk,
         ).exists():
-            raise ValidationError(
-                {"document_revision": "Selecione a revisão institucional vigente."}
-            )
+            raise ValidationError({"document_revision": "Selecione a revisão institucional vigente."})
         today = timezone.localdate()
         if (
             not revision.effective_from
             or revision.effective_from > today
             or (revision.effective_to and revision.effective_to < today)
         ):
-            raise ValidationError(
-                {"document_revision": "O plano institucional deve estar vigente."}
-            )
+            raise ValidationError({"document_revision": "O plano institucional deve estar vigente."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -1571,9 +1540,7 @@ class PlanningPrinciple(PlanningFoundationContent):
 
     class Meta(PlanningFoundationContent.Meta):
         constraints = [
-            models.UniqueConstraint(
-                fields=["foundation", "code"], name="uniq_planning_principle_code"
-            )
+            models.UniqueConstraint(fields=["foundation", "code"], name="uniq_planning_principle_code")
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1688,13 +1655,9 @@ class PlanningNeedState(models.TextChoices):
 
 
 class PlanningNeed(TimeStampedUUIDModel):
-    campaign = models.ForeignKey(
-        PlanningNeedCampaign, on_delete=models.CASCADE, related_name="needs"
-    )
+    campaign = models.ForeignKey(PlanningNeedCampaign, on_delete=models.CASCADE, related_name="needs")
     code = models.CharField(max_length=60)
-    unit = models.ForeignKey(
-        OrganizationUnit, on_delete=models.PROTECT, related_name="planning_needs"
-    )
+    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="planning_needs")
     requester = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -1740,9 +1703,7 @@ class PlanningNeed(TimeStampedUUIDModel):
     class Meta:
         ordering = ["manual_rank", "code"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["campaign", "unit", "code"], name="uniq_planning_need_code"
-            )
+            models.UniqueConstraint(fields=["campaign", "unit", "code"], name="uniq_planning_need_code")
         ]
 
     def clean(self) -> None:
@@ -1755,9 +1716,7 @@ class PlanningNeed(TimeStampedUUIDModel):
         if self.state in {PlanningNeedState.MERGED, PlanningNeedState.REJECTED} and not self.decision_reason:
             raise ValidationError({"decision_reason": "Informe a justificativa da decisão."})
         if self.manual_rank and not self.rank_override_reason:
-            raise ValidationError(
-                {"rank_override_reason": "Justifique a alteração manual da classificação."}
-            )
+            raise ValidationError({"rank_override_reason": "Justifique a alteração manual da classificação."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -1813,9 +1772,7 @@ class PlanningNeed(TimeStampedUUIDModel):
         total_weight = sum((item.criterion.weight for item in scores), Decimal("0"))
         if not total_weight:
             return Decimal("0")
-        value = sum(
-            (Decimal(item.value) * item.criterion.weight for item in scores), Decimal("0")
-        )
+        value = sum((Decimal(item.value) * item.criterion.weight for item in scores), Decimal("0"))
         return (value / total_weight).quantize(Decimal("0.01"))
 
     def __str__(self) -> str:
@@ -1936,9 +1893,7 @@ class PlanningPriorityCriterion(TimeStampedUUIDModel):
     class Meta:
         ordering = ["sort_order", "code"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["foundation", "code"], name="uniq_planning_priority_criterion"
-            )
+            models.UniqueConstraint(fields=["foundation", "code"], name="uniq_planning_priority_criterion")
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1972,12 +1927,8 @@ class PlanningPriorityCriterion(TimeStampedUUIDModel):
 
 class PlanningNeedScore(TimeStampedUUIDModel):
     need = models.ForeignKey(PlanningNeed, on_delete=models.CASCADE, related_name="scores")
-    criterion = models.ForeignKey(
-        PlanningPriorityCriterion, on_delete=models.CASCADE, related_name="scores"
-    )
-    value = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(0), MaxValueValidator(5)]
-    )
+    criterion = models.ForeignKey(PlanningPriorityCriterion, on_delete=models.CASCADE, related_name="scores")
+    value = models.PositiveSmallIntegerField(validators=[MinValueValidator(0), MaxValueValidator(5)])
     rationale = models.TextField(blank=True)
     scored_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1987,9 +1938,7 @@ class PlanningNeedScore(TimeStampedUUIDModel):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-                fields=["need", "criterion"], name="uniq_planning_need_criterion_score"
-            )
+            models.UniqueConstraint(fields=["need", "criterion"], name="uniq_planning_need_criterion_score")
         ]
 
     def clean(self) -> None:
@@ -2003,8 +1952,7 @@ class PlanningNeedScore(TimeStampedUUIDModel):
             PlanningFoundationState.INVENTORY_RETURNED,
         }
         annual_preparation = bool(
-            foundation.predecessor_id
-            and foundation.state == PlanningFoundationState.PREPARATION_DRAFT
+            foundation.predecessor_id and foundation.state == PlanningFoundationState.PREPARATION_DRAFT
         )
         if not editable_diagnosis and not annual_preparation:
             raise ValidationError("As notas do inventário aprovado são imutáveis.")
@@ -2018,8 +1966,7 @@ class PlanningNeedScore(TimeStampedUUIDModel):
             PlanningFoundationState.INVENTORY_RETURNED,
         }
         annual_preparation = bool(
-            foundation.predecessor_id
-            and foundation.state == PlanningFoundationState.PREPARATION_DRAFT
+            foundation.predecessor_id and foundation.state == PlanningFoundationState.PREPARATION_DRAFT
         )
         if not editable_diagnosis and not annual_preparation:
             raise ValidationError("As notas do inventário aprovado são imutáveis.")
@@ -2122,9 +2069,7 @@ class ICTPlanRevision(TimeStampedUUIDModel):
         related_name="plan_revisions",
     )
     revision = models.PositiveIntegerField()
-    origin = models.CharField(
-        max_length=8, choices=ICTPlanOrigin.choices, default=ICTPlanOrigin.NATIVE
-    )
+    origin = models.CharField(max_length=8, choices=ICTPlanOrigin.choices, default=ICTPlanOrigin.NATIVE)
     predecessor = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,
@@ -2203,9 +2148,7 @@ class ICTPlanRevision(TimeStampedUUIDModel):
     class Meta:
         ordering = ["plan", "-revision"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["plan", "revision"], name="uniq_ict_plan_revision"
-            ),
+            models.UniqueConstraint(fields=["plan", "revision"], name="uniq_ict_plan_revision"),
             models.UniqueConstraint(
                 fields=["plan"],
                 condition=models.Q(
@@ -2228,44 +2171,28 @@ class ICTPlanRevision(TimeStampedUUIDModel):
         if self.end_date and self.start_date and self.end_date < self.start_date:
             raise ValidationError({"end_date": "O fim da vigência não pode anteceder o início."})
         if self.next_review and self.start_date:
-            review_base = (
-                self.predecessor.next_review
-                if self.predecessor_id
-                else self.start_date
-            )
-            maximum_review = _add_months(
-                review_base, self.plan.cycle.template.maximum_review_interval_months
-            )
+            review_base = self.predecessor.next_review if self.predecessor_id else self.start_date
+            maximum_review = _add_months(review_base, self.plan.cycle.template.maximum_review_interval_months)
             if self.next_review > maximum_review:
                 raise ValidationError(
                     {"next_review": "A revisão excede o intervalo máximo definido pelo template."}
                 )
             if self.next_review > self.end_date:
-                raise ValidationError(
-                    {"next_review": "A revisão não pode ocorrer após o fim da vigência."}
-                )
+                raise ValidationError({"next_review": "A revisão não pode ocorrer após o fim da vigência."})
         if self.plan.kind == ICTPlanKind.PDTI and self.start_date and self.end_date:
-            minimum_end = _add_months(
-                self.start_date, self.plan.cycle.template.minimum_pdti_months
-            )
+            minimum_end = _add_months(self.start_date, self.plan.cycle.template.minimum_pdti_months)
             if self.end_date < minimum_end:
                 raise ValidationError(
                     {"end_date": "A vigência do PDTI é menor que o mínimo definido pelo template."}
                 )
             if not self.strategic_plan_revision_id:
-                raise ValidationError(
-                    {"strategic_plan_revision": "Vincule uma revisão aprovada do PETI."}
-                )
+                raise ValidationError({"strategic_plan_revision": "Vincule uma revisão aprovada do PETI."})
         if self.strategic_plan_revision_id:
             strategic = self.strategic_plan_revision
             if strategic.plan.cycle_id != self.plan.cycle_id or strategic.plan.kind != ICTPlanKind.PETI:
-                raise ValidationError(
-                    {"strategic_plan_revision": "O PETI deve pertencer ao mesmo ciclo."}
-                )
+                raise ValidationError({"strategic_plan_revision": "O PETI deve pertencer ao mesmo ciclo."})
             if strategic.state != ICTPlanRevisionState.APPROVED:
-                raise ValidationError(
-                    {"strategic_plan_revision": "O PETI vinculado deve estar aprovado."}
-                )
+                raise ValidationError({"strategic_plan_revision": "O PETI vinculado deve estar aprovado."})
             if self.start_date < strategic.start_date or self.end_date > strategic.end_date:
                 raise ValidationError(
                     {"end_date": "A vigência do PDTI deve estar contida na vigência do PETI."}
@@ -2287,11 +2214,16 @@ class ICTPlanRevision(TimeStampedUUIDModel):
                 ICTPlanRevisionState.SUPERSEDED,
             }:
                 raise ValidationError("Revisões aprovadas são imutáveis.")
-            if previous and previous.state == ICTPlanRevisionState.REVIEW and any(
-                getattr(previous, field) != getattr(self, field)
-                for field in (
-                    *self.DOCUMENT_FIELDS, "content_hash",
-                    *(("snapshot", "snapshot_sha256") if previous.snapshot else ()),
+            if (
+                previous
+                and previous.state == ICTPlanRevisionState.REVIEW
+                and any(
+                    getattr(previous, field) != getattr(self, field)
+                    for field in (
+                        *self.DOCUMENT_FIELDS,
+                        "content_hash",
+                        *(("snapshot", "snapshot_sha256") if previous.snapshot else ()),
+                    )
                 )
             ):
                 raise ValidationError("A minuta submetida é imutável durante a deliberação.")
@@ -2313,29 +2245,24 @@ class ICTPlanRevision(TimeStampedUUIDModel):
             ICTPlanRevisionState.SUPERSEDED,
         }:
             return False
-        objective_revision = (
-            self.strategic_plan_revision
-            if self.plan.kind == ICTPlanKind.PDTI
-            else self
-        )
+        objective_revision = self.strategic_plan_revision if self.plan.kind == ICTPlanKind.PDTI else self
         if objective_revision is None:
             return True
-        objectives = ICTStrategicObjectiveVersion.objects.filter(
-            plan_revision=objective_revision
+        objectives = ICTStrategicObjectiveVersion.objects.filter(plan_revision=objective_revision)
+        return (
+            objectives.exists()
+            and not ICTObjectiveAlignment.objects.filter(ict_objective_version__in=objectives).exists()
         )
-        return objectives.exists() and not ICTObjectiveAlignment.objects.filter(
-            ict_objective_version__in=objectives
-        ).exists()
 
     @property
     def requires_strategic_realignment(self) -> bool:
         if not self.foundation_id:
             return False
-        return PlanningGuidingDocument.objects.filter(
-            foundation_id=self.foundation_id
-        ).exclude(
-            document_revision_id=models.F("document_revision__document__current_revision_id")
-        ).exists()
+        return (
+            PlanningGuidingDocument.objects.filter(foundation_id=self.foundation_id)
+            .exclude(document_revision_id=models.F("document_revision__document__current_revision_id"))
+            .exists()
+        )
 
 
 class ICTPlanRevisionContent(TimeStampedUUIDModel):
@@ -2430,9 +2357,7 @@ class PlanningStrategicTheme(ICTPlanRevisionContent):
 
     class Meta(ICTPlanRevisionContent.Meta):
         constraints = [
-            models.UniqueConstraint(
-                fields=["plan_revision", "code"], name="uniq_planning_theme_code"
-            )
+            models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_theme_code")
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -2469,9 +2394,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
     )
     title = models.CharField(max_length=220)
     description = models.TextField()
-    target_description = models.TextField(
-        help_text="Resultado mensurável que caracteriza o alcance."
-    )
+    target_description = models.TextField(help_text="Resultado mensurável que caracteriza o alcance.")
     start_date = models.DateField()
     target_date = models.DateField()
     owner = models.ForeignKey(
@@ -2519,11 +2442,15 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
                     )
                 }
             )
-        if self.start_date and self.target_date and not (
-            self.plan_revision.start_date
-            <= self.start_date
-            <= self.target_date
-            <= self.plan_revision.end_date
+        if (
+            self.start_date
+            and self.target_date
+            and not (
+                self.plan_revision.start_date
+                <= self.start_date
+                <= self.target_date
+                <= self.plan_revision.end_date
+            )
         ):
             raise ValidationError(
                 {"target_date": "O período do objetivo deve estar contido na vigência do plano."}
@@ -2553,9 +2480,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        plan_state = ICTPlanRevision.objects.values_list("state", flat=True).get(
-            pk=self.plan_revision_id
-        )
+        plan_state = ICTPlanRevision.objects.values_list("state", flat=True).get(pk=self.plan_revision_id)
         if plan_state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
@@ -2589,10 +2514,14 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
 
     @property
     def is_overdue(self) -> bool:
-        return self.objective.status not in {
-            ObjectiveStatus.ACHIEVED,
-            ObjectiveStatus.CANCELLED,
-        } and self.target_date < timezone.localdate()
+        return (
+            self.objective.status
+            not in {
+                ObjectiveStatus.ACHIEVED,
+                ObjectiveStatus.CANCELLED,
+            }
+            and self.target_date < timezone.localdate()
+        )
 
     def __str__(self) -> str:
         return f"{self.objective.code} — {self.title}"
@@ -2629,19 +2558,22 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
     def clean(self) -> None:
         if not self.contribution.strip():
             raise ValidationError({"contribution": "Descreva a contribuição para o OEI."})
-        ict_version = ICTStrategicObjectiveVersion.objects.select_related(
-            "plan_revision"
-        ).get(pk=self.ict_objective_version_id)
+        ict_version = ICTStrategicObjectiveVersion.objects.select_related("plan_revision").get(
+            pk=self.ict_objective_version_id
+        )
         if ict_version.plan_revision.state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
             raise ValidationError("O alinhamento de um OETIC submetido é imutável.")
         foundation_id = ict_version.plan_revision.foundation_id
-        if not foundation_id or not PlanningGuidingDocument.objects.filter(
-            foundation_id=foundation_id,
-            document_revision_id=self.institutional_objective_version.document_revision_id,
-        ).exists():
+        if (
+            not foundation_id
+            or not PlanningGuidingDocument.objects.filter(
+                foundation_id=foundation_id,
+                document_revision_id=self.institutional_objective_version.document_revision_id,
+            ).exists()
+        ):
             raise ValidationError(
                 {
                     "institutional_objective_version": (
@@ -2660,9 +2592,11 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        plan_state = ICTStrategicObjectiveVersion.objects.filter(
-            pk=self.ict_objective_version_id
-        ).values_list("plan_revision__state", flat=True).get()
+        plan_state = (
+            ICTStrategicObjectiveVersion.objects.filter(pk=self.ict_objective_version_id)
+            .values_list("plan_revision__state", flat=True)
+            .get()
+        )
         if plan_state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
@@ -2700,9 +2634,7 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
         if self.objective_id and self.plan_revision_id:
             revision = self.plan_revision
             expected_revision_id = (
-                revision.strategic_plan_revision_id
-                if revision.plan.kind == ICTPlanKind.PDTI
-                else revision.pk
+                revision.strategic_plan_revision_id if revision.plan.kind == ICTPlanKind.PDTI else revision.pk
             )
             if self.objective.plan_revision_id != expected_revision_id:
                 raise ValidationError(
@@ -2716,15 +2648,12 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
             kind = self.plan_revision.plan.kind
             level = self.indicator.management_level
             previous_indicator_id = (
-                type(self).objects.filter(pk=self.pk)
-                .values_list("indicator_id", flat=True)
-                .first()
+                type(self).objects.filter(pk=self.pk).values_list("indicator_id", flat=True).first()
                 if self.pk
                 else None
             )
-            if (
-                not self.indicator.active
-                and (self._state.adding or previous_indicator_id != self.indicator_id)
+            if not self.indicator.active and (
+                self._state.adding or previous_indicator_id != self.indicator_id
             ):
                 raise ValidationError({"indicator": "Selecione um indicador ativo."})
             if kind == ICTPlanKind.PETI and level != IndicatorManagementLevel.STRATEGIC:
@@ -2760,8 +2689,7 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.indicator_id and (
-            not self.definition_hash
-            or self.definition_snapshot.get("id") != str(self.indicator_id)
+            not self.definition_hash or self.definition_snapshot.get("id") != str(self.indicator_id)
         ):
             self.sync_definition()
         self.full_clean()
@@ -2793,18 +2721,14 @@ class PlanningGoal(ICTPlanRevisionContent):
 
     class Meta(ICTPlanRevisionContent.Meta):
         constraints = [
-            models.UniqueConstraint(
-                fields=["plan_revision", "code"], name="uniq_planning_goal_code"
-            )
+            models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_goal_code")
         ]
 
     def clean(self) -> None:
         if self.strategic_objective_id:
             strategic_revision = self.plan_revision.strategic_plan_revision or self.plan_revision
             if self.strategic_objective.plan_revision_id != strategic_revision.pk:
-                raise ValidationError(
-                    {"strategic_objective": "O objetivo deve pertencer ao PETI vinculado."}
-                )
+                raise ValidationError({"strategic_objective": "O objetivo deve pertencer ao PETI vinculado."})
         if self.target_date and not (
             self.plan_revision.start_date <= self.target_date <= self.plan_revision.end_date
         ):
@@ -2828,7 +2752,14 @@ class PlanningActionStatus(models.TextChoices):
 
 
 class PlanningAction(ICTPlanRevisionContent):
-    annex = models.ForeignKey("governance.PlanningAnnex", on_delete=models.PROTECT, null=True, blank=True, related_name="actions", verbose_name="Anexo temático")
+    annex = models.ForeignKey(
+        "governance.PlanningAnnex",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="actions",
+        verbose_name="Anexo temático",
+    )
     goal = models.ForeignKey(PlanningGoal, on_delete=models.PROTECT, related_name="actions")
     predecessor_action = models.ForeignKey(
         "self",
@@ -2858,18 +2789,14 @@ class PlanningAction(ICTPlanRevisionContent):
     services = models.ManyToManyField(Service, blank=True, related_name="planning_actions")
     processes = models.ManyToManyField(ITProcess, blank=True, related_name="planning_actions")
     contracts = models.ManyToManyField(Contract, blank=True, related_name="planning_actions")
-    governance_risks = models.ManyToManyField(
-        "GovernanceRisk", blank=True, related_name="planning_actions"
-    )
+    governance_risks = models.ManyToManyField("GovernanceRisk", blank=True, related_name="planning_actions")
     linked_indicators = models.ManyToManyField(
         "PerformanceIndicator", blank=True, related_name="planning_actions"
     )
 
     class Meta(ICTPlanRevisionContent.Meta):
         constraints = [
-            models.UniqueConstraint(
-                fields=["plan_revision", "code"], name="uniq_planning_action_code"
-            )
+            models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_action_code")
         ]
 
     def clean(self) -> None:
@@ -2887,10 +2814,11 @@ class PlanningAction(ICTPlanRevisionContent):
             raise ValidationError({"planned_start": "A ação começa antes da vigência do plano."})
         if self.planned_end and self.planned_end > self.plan_revision.end_date:
             raise ValidationError({"planned_end": "A ação termina após a vigência do plano."})
-        if self.predecessor_action_id and self.predecessor_action.plan_revision.plan_id != self.plan_revision.plan_id:
-            raise ValidationError(
-                {"predecessor_action": "A ação anterior deve pertencer ao mesmo plano."}
-            )
+        if (
+            self.predecessor_action_id
+            and self.predecessor_action.plan_revision.plan_id != self.plan_revision.plan_id
+        ):
+            raise ValidationError({"predecessor_action": "A ação anterior deve pertencer ao mesmo plano."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -2904,9 +2832,7 @@ class PlanningAction(ICTPlanRevisionContent):
 
 
 class PlanningMilestone(ICTPlanRevisionContent):
-    action = models.ForeignKey(
-        PlanningAction, on_delete=models.PROTECT, related_name="milestones"
-    )
+    action = models.ForeignKey(PlanningAction, on_delete=models.PROTECT, related_name="milestones")
     title = models.CharField(max_length=220)
     due_date = models.DateField()
     acceptance_criteria = models.TextField()
@@ -2914,8 +2840,10 @@ class PlanningMilestone(ICTPlanRevisionContent):
     def clean(self) -> None:
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
             raise ValidationError({"action": "A ação deve pertencer à mesma revisão."})
-        if self.due_date and self.action_id and not (
-            self.action.planned_start <= self.due_date <= self.action.planned_end
+        if (
+            self.due_date
+            and self.action_id
+            and not (self.action.planned_start <= self.due_date <= self.action.planned_end)
         ):
             raise ValidationError({"due_date": "O marco deve estar dentro do período da ação."})
 
@@ -3017,12 +2945,8 @@ class PlanningRisk(ICTPlanRevisionContent):
     code = models.CharField(max_length=60)
     title = models.CharField(max_length=220)
     description = models.TextField()
-    probability = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )
-    impact = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )
+    probability = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    impact = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
     response = models.CharField(max_length=16, choices=PlanningRiskResponse.choices)
     treatment = models.TextField()
     owner = models.ForeignKey(
@@ -3044,9 +2968,7 @@ class PlanningRisk(ICTPlanRevisionContent):
 
     class Meta(ICTPlanRevisionContent.Meta):
         constraints = [
-            models.UniqueConstraint(
-                fields=["plan_revision", "code"], name="uniq_planning_risk_code"
-            )
+            models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_risk_code")
         ]
 
     def clean(self) -> None:
@@ -3149,16 +3071,12 @@ class PlanningDecision(TimeStampedUUIDModel):
         blank=True,
         related_name="decisions",
     )
-    body = models.ForeignKey(
-        GovernanceBody, on_delete=models.PROTECT, related_name="planning_decisions"
-    )
+    body = models.ForeignKey(GovernanceBody, on_delete=models.PROTECT, related_name="planning_decisions")
     outcome = models.CharField(max_length=12, choices=PlanningDecisionOutcome.choices)
     reference = models.CharField(max_length=100)
     decided_on = models.DateField()
     opinion = models.TextField()
-    evidence = models.FileField(
-        upload_to=planning_decision_upload_path, max_length=500, blank=True
-    )
+    evidence = models.FileField(upload_to=planning_decision_upload_path, max_length=500, blank=True)
     evidence_url = models.URLField(blank=True)
     evidence_name = models.CharField(max_length=255, blank=True)
     evidence_sha256 = models.CharField(max_length=64, blank=True, editable=False)
@@ -3179,9 +3097,15 @@ class PlanningDecision(TimeStampedUUIDModel):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(foundation__isnull=False, plan_revision__isnull=True, monitoring_period__isnull=True)
-                    | models.Q(foundation__isnull=True, plan_revision__isnull=False, monitoring_period__isnull=True)
-                    | models.Q(foundation__isnull=True, plan_revision__isnull=True, monitoring_period__isnull=False)
+                    models.Q(
+                        foundation__isnull=False, plan_revision__isnull=True, monitoring_period__isnull=True
+                    )
+                    | models.Q(
+                        foundation__isnull=True, plan_revision__isnull=False, monitoring_period__isnull=True
+                    )
+                    | models.Q(
+                        foundation__isnull=True, plan_revision__isnull=True, monitoring_period__isnull=False
+                    )
                 ),
                 name="planning_decision_exactly_one_target",
             )
@@ -3226,9 +3150,7 @@ def planning_artifact_upload_path(instance: PlanningArtifact, filename: str) -> 
 
 
 class PlanningArtifact(TimeStampedUUIDModel):
-    plan_revision = models.ForeignKey(
-        ICTPlanRevision, on_delete=models.PROTECT, related_name="artifacts"
-    )
+    plan_revision = models.ForeignKey(ICTPlanRevision, on_delete=models.PROTECT, related_name="artifacts")
     kind = models.CharField(max_length=20, choices=PlanningArtifactKind.choices)
     state = models.CharField(
         max_length=12, choices=PlanningArtifactState.choices, default=PlanningArtifactState.PENDING
@@ -3279,9 +3201,7 @@ class PlanningArtifact(TimeStampedUUIDModel):
             if previous.state == PlanningArtifactState.WITHDRAWN:
                 raise ValidationError("Artefatos retirados são imutáveis.")
             immutable = ("plan_revision_id", "kind", "file", "filename", "size", "sha256")
-            if previous.file and any(
-                getattr(previous, field) != getattr(self, field) for field in immutable
-            ):
+            if previous.file and any(getattr(previous, field) != getattr(self, field) for field in immutable):
                 raise ValidationError("O conteúdo de um artefato é imutável.")
             if self.state == PlanningArtifactState.WITHDRAWN and not (
                 self.withdrawn_by_id and self.withdrawn_at and self.withdraw_reason.strip()
@@ -3343,7 +3263,8 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
         return bool(
             self.due_date
             and self.due_date < timezone.localdate()
-            and self.state in {
+            and self.state
+            in {
                 PlanningMonitoringState.OPEN,
                 PlanningMonitoringState.REVIEW,
                 PlanningMonitoringState.RETURNED,
@@ -3425,9 +3346,7 @@ class PlanningObjectiveUpdate(TimeStampedUUIDModel):
             self.objective_version_id
             and self.objective_version.plan_revision_id != self.period.plan_revision_id
         ):
-            raise ValidationError(
-                {"objective_version": "O objetivo não pertence ao plano monitorado."}
-            )
+            raise ValidationError({"objective_version": "O objetivo não pertence ao plano monitorado."})
         if self.status == ObjectiveStatus.ACHIEVED and self.progress_percent != 100:
             raise ValidationError({"progress_percent": "Um objetivo alcançado deve estar em 100%."})
 
@@ -3453,9 +3372,7 @@ class PlanningActionUpdate(TimeStampedUUIDModel):
     period = models.ForeignKey(
         PlanningMonitoringPeriod, on_delete=models.CASCADE, related_name="action_updates"
     )
-    action = models.ForeignKey(
-        PlanningAction, on_delete=models.PROTECT, related_name="progress_updates"
-    )
+    action = models.ForeignKey(PlanningAction, on_delete=models.PROTECT, related_name="progress_updates")
     status = models.CharField(max_length=12, choices=PlanningActionStatus.choices)
     progress_percent = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(0), MaxValueValidator(100)]
@@ -3471,9 +3388,7 @@ class PlanningActionUpdate(TimeStampedUUIDModel):
     class Meta:
         ordering = ["action__code"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["period", "action"], name="uniq_planning_period_action_update"
-            )
+            models.UniqueConstraint(fields=["period", "action"], name="uniq_planning_period_action_update")
         ]
 
     def clean(self) -> None:
@@ -3554,7 +3469,8 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
             source_period_id = self.measurement.source_monitoring_period_id
             if source_period_id and source_period_id != self.period_id:
                 source_link = (
-                    type(self).objects.filter(
+                    type(self)
+                    .objects.filter(
                         period_id=source_period_id,
                         measurement_id=self.measurement_id,
                     )
@@ -3564,10 +3480,7 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
                     )
                     .first()
                 )
-                if (
-                    source_link is None
-                    or source_link.period.state != PlanningMonitoringState.APPROVED
-                ):
+                if source_link is None or source_link.period.state != PlanningMonitoringState.APPROVED:
                     raise ValidationError(
                         {"measurement": "A origem de planejamento da medição não está aprovada."}
                     )
@@ -3578,11 +3491,7 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
                     and source_link.commitment.visibility != PlanningVisibility.PUBLIC
                 ):
                     raise ValidationError(
-                        {
-                            "measurement": (
-                                "Somente medições públicas podem ser reutilizadas em outro ciclo."
-                            )
-                        }
+                        {"measurement": ("Somente medições públicas podem ser reutilizadas em outro ciclo.")}
                     )
                 visibility_rank = {
                     PlanningVisibility.PUBLIC: 0,
@@ -3595,11 +3504,7 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
                     < visibility_rank[source_link.commitment.visibility]
                 ):
                     raise ValidationError(
-                        {
-                            "measurement": (
-                                "A reutilização não pode ampliar a visibilidade da medição."
-                            )
-                        }
+                        {"measurement": ("A reutilização não pode ampliar a visibilidade da medição.")}
                     )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -3691,12 +3596,8 @@ class PlanningRiskUpdate(TimeStampedUUIDModel):
     )
     risk = models.ForeignKey(PlanningRisk, on_delete=models.PROTECT, related_name="updates")
     status = models.CharField(max_length=12, choices=PlanningRiskStatus.choices)
-    probability = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )
-    impact = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )
+    probability = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    impact = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
     narrative = models.TextField()
     evidence_url = models.URLField(blank=True)
     updated_by = models.ForeignKey(
@@ -3707,9 +3608,7 @@ class PlanningRiskUpdate(TimeStampedUUIDModel):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-                fields=["period", "risk"], name="uniq_planning_period_risk_update"
-            )
+            models.UniqueConstraint(fields=["period", "risk"], name="uniq_planning_period_risk_update")
         ]
 
     def clean(self) -> None:
@@ -3832,16 +3731,14 @@ class GuidingDocument(TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         if self.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN and self.unit_id:
-            raise ValidationError(
-                {"unit": "Planos institucionais devem possuir abrangência institucional."}
-            )
+            raise ValidationError({"unit": "Planos institucionais devem possuir abrangência institucional."})
         if self.pk:
-            previous = (
-                type(self).objects.filter(pk=self.pk).values("unit_id", "kind").first()
-            )
-            if previous and (
-                previous["unit_id"] != self.unit_id or previous["kind"] != self.kind
-            ) and self.revisions.exists():
+            previous = type(self).objects.filter(pk=self.pk).values("unit_id", "kind").first()
+            if (
+                previous
+                and (previous["unit_id"] != self.unit_id or previous["kind"] != self.kind)
+                and self.revisions.exists()
+            ):
                 raise ValidationError(
                     "O tipo e o escopo do documento não podem mudar após criar uma revisão."
                 )
@@ -3852,9 +3749,7 @@ class GuidingDocument(TimeStampedUUIDModel):
                 scope = models.Q(unit__isnull=True)
                 if self.unit_id:
                     scope |= models.Q(unit_id=self.unit_id)
-                if not RoleAssignment.objects.filter(
-                    scope, user=self.owner, role__active=True
-                ).exists():
+                if not RoleAssignment.objects.filter(scope, user=self.owner, role__active=True).exists():
                     raise ValidationError({"owner": "O responsável deve atuar no escopo do documento."})
         if self.current_revision_id and self.current_revision.document_id != self.pk:
             raise ValidationError({"current_revision": "A revisão atual deve pertencer ao documento."})
@@ -3883,14 +3778,6 @@ class GuidingDocument(TimeStampedUUIDModel):
 def guiding_document_upload_path(instance: GuidingDocumentRevision, filename: str) -> str:
     suffix = Path(filename).suffix.lower()
     return f"governance/guiding-documents/{instance.document_id}/{uuid.uuid4()}{suffix}"
-
-
-def normative_upload_path(instance: GuidingDocumentRevision, filename: str) -> str:
-    """Serialized callable retained exclusively for historical migrations."""
-
-    suffix = Path(filename).suffix.lower()
-    parent_id = getattr(instance, "instrument_id", None) or instance.document_id
-    return f"governance/normatives/{parent_id}/{uuid.uuid4()}{suffix}"
 
 
 class GuidingDocumentRevision(TimeStampedUUIDModel):
@@ -3936,15 +3823,9 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
     )
     title = models.CharField(max_length=255)
     summary = models.TextField()
-    mission = models.TextField(
-        blank=True, help_text="Missão do plano institucional (PEI)."
-    )
-    vision = models.TextField(
-        blank=True, help_text="Visão de futuro do plano institucional (PEI)."
-    )
-    values = models.TextField(
-        blank=True, help_text="Valores institucionais, um por linha (PEI)."
-    )
+    mission = models.TextField(blank=True, help_text="Missão do plano institucional (PEI).")
+    vision = models.TextField(blank=True, help_text="Visão de futuro do plano institucional (PEI).")
+    values = models.TextField(blank=True, help_text="Valores institucionais, um por linha (PEI).")
     issuer = models.CharField(max_length=255)
     reference = models.CharField(max_length=180)
     jurisdiction = models.CharField(max_length=180, blank=True)
@@ -4074,9 +3955,7 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
             raise ValidationError({"approval_body": "Selecione uma instância aprovadora ativa."})
         if self.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
             if self.catalog_release_id:
-                raise ValidationError(
-                    {"catalog_release": "Planos institucionais não utilizam catálogo SCF."}
-                )
+                raise ValidationError({"catalog_release": "Planos institucionais não utilizam catálogo SCF."})
             if not self.effective_from or not self.effective_to:
                 raise ValidationError(
                     {"effective_from": "Informe o período completo de vigência do plano institucional."}
@@ -4086,9 +3965,7 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
                     {"approval_body": "Informe a instância aprovadora do plano institucional."}
                 )
         elif not self.catalog_release_id:
-            raise ValidationError(
-                {"catalog_release": "Selecione o catálogo SCF aplicável ao documento."}
-            )
+            raise ValidationError({"catalog_release": "Selecione o catálogo SCF aplicável ao documento."})
         if self.approval_body_id and self.approval_body.unit_id not in {
             None,
             self.document.unit_id,
@@ -4142,7 +4019,10 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
                 if previous.state == GuidingDocumentRevisionState.REVIEW:
                     raise ValidationError("Revisões submetidas são imutáveis.")
                 raise ValidationError("Revisões aprovadas são imutáveis.")
-            if previous.state == GuidingDocumentRevisionState.REVIEW and self.state != GuidingDocumentRevisionState.RETURNED:
+            if (
+                previous.state == GuidingDocumentRevisionState.REVIEW
+                and self.state != GuidingDocumentRevisionState.RETURNED
+            ):
                 changed = any(
                     getattr(previous, field) != getattr(self, field)
                     for field in self._FROZEN_AFTER_SUBMISSION
@@ -4196,9 +4076,7 @@ class InstitutionalTheme(TimeStampedUUIDModel):
         if not self.document_revision_id:
             return
         if self.document_revision.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
-            raise ValidationError(
-                {"document_revision": "Temas só podem integrar planos institucionais."}
-            )
+            raise ValidationError({"document_revision": "Temas só podem integrar planos institucionais."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -4206,9 +4084,11 @@ class InstitutionalTheme(TimeStampedUUIDModel):
             previous = type(self).objects.get(pk=self.pk)
             if previous.document_revision_id != self.document_revision_id:
                 raise ValidationError("A revisão do tema é imutável.")
-        revision_state = GuidingDocumentRevision.objects.filter(
-            pk=self.document_revision_id
-        ).values_list("state", flat=True).first()
+        revision_state = (
+            GuidingDocumentRevision.objects.filter(pk=self.document_revision_id)
+            .values_list("state", flat=True)
+            .first()
+        )
         if revision_state not in {
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
@@ -4218,9 +4098,9 @@ class InstitutionalTheme(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        revision_state = GuidingDocumentRevision.objects.values_list(
-            "state", flat=True
-        ).get(pk=self.document_revision_id)
+        revision_state = GuidingDocumentRevision.objects.values_list("state", flat=True).get(
+            pk=self.document_revision_id
+        )
         if revision_state not in {
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
@@ -4254,9 +4134,7 @@ class InstitutionalObjective(TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         if self.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
-            raise ValidationError(
-                {"document": "OEIs só podem pertencer a planos institucionais."}
-            )
+            raise ValidationError({"document": "OEIs só podem pertencer a planos institucionais."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -4317,18 +4195,16 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
         if not self.document_revision_id or not self.objective_id:
             return
         if self.document_revision.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
-            raise ValidationError(
-                {"document_revision": "OEIs só podem integrar planos institucionais."}
-            )
+            raise ValidationError({"document_revision": "OEIs só podem integrar planos institucionais."})
         if self.objective.document_id != self.document_revision.document_id:
-            raise ValidationError(
-                {"objective": "O OEI deve pertencer ao mesmo plano institucional."}
-            )
+            raise ValidationError({"objective": "O OEI deve pertencer ao mesmo plano institucional."})
         if self.theme_id and self.theme.document_revision_id != self.document_revision_id:
             raise ValidationError({"theme": "O tema deve pertencer à mesma revisão."})
-        revision_state = GuidingDocumentRevision.objects.filter(
-            pk=self.document_revision_id
-        ).values_list("state", flat=True).first()
+        revision_state = (
+            GuidingDocumentRevision.objects.filter(pk=self.document_revision_id)
+            .values_list("state", flat=True)
+            .first()
+        )
         if revision_state not in {
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
@@ -4346,9 +4222,9 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        revision_state = GuidingDocumentRevision.objects.values_list(
-            "state", flat=True
-        ).get(pk=self.document_revision_id)
+        revision_state = GuidingDocumentRevision.objects.values_list("state", flat=True).get(
+            pk=self.document_revision_id
+        )
         if revision_state not in {
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
@@ -4397,9 +4273,7 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
         if not self.institutional_objective_version_id or not self.indicator_id:
             return
         if self.indicator.institutional_objective_id != self.institutional_objective_version.objective_id:
-            raise ValidationError(
-                {"indicator": "O indicador deve estar vinculado a este OEI."}
-            )
+            raise ValidationError({"indicator": "O indicador deve estar vinculado a este OEI."})
         revision = self.institutional_objective_version.document_revision
         if revision.effective_from and self.fiscal_year < revision.effective_from.year:
             raise ValidationError(
@@ -4413,14 +4287,15 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
-            if (
-                previous.institutional_objective_version_id
-                != self.institutional_objective_version_id
-            ):
+            if previous.institutional_objective_version_id != self.institutional_objective_version_id:
                 raise ValidationError("A versão do OEI da meta é imutável.")
-        revision_state = GuidingDocumentRevision.objects.filter(
-            pk=self.institutional_objective_version.document_revision_id
-        ).values_list("state", flat=True).first()
+        revision_state = (
+            GuidingDocumentRevision.objects.filter(
+                pk=self.institutional_objective_version.document_revision_id
+            )
+            .values_list("state", flat=True)
+            .first()
+        )
         if revision_state not in {
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
@@ -4430,9 +4305,7 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        revision_state = GuidingDocumentRevision.objects.values_list(
-            "state", flat=True
-        ).get(
+        revision_state = GuidingDocumentRevision.objects.values_list("state", flat=True).get(
             pk=self.institutional_objective_version.document_revision_id
         )
         if revision_state not in {
@@ -4443,9 +4316,7 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
-        return (
-            f"{self.indicator.code} {self.fiscal_year} — {self.target_value}"
-        )
+        return f"{self.indicator.code} {self.fiscal_year} — {self.target_value}"
 
 
 class RiskResponse(models.TextChoices):
@@ -4521,15 +4392,12 @@ class RiskPolicy(TimeStampedUUIDModel):
         if not self.version:
             raise ValidationError({"version": "Informe a versão da política."})
         if not self.medium_threshold < self.high_threshold < self.critical_threshold:
-            raise ValidationError(
-                "Os limiares devem seguir a ordem médio < alto < crítico."
-            )
+            raise ValidationError("Os limiares devem seguir a ordem médio < alto < crítico.")
         if self.appetite_limit > self.tolerance_limit:
             raise ValidationError({"tolerance_limit": "A tolerância não pode ser menor que o apetite."})
         if self.escalation_threshold < self.tolerance_limit:
             raise ValidationError(
-                {"escalation_threshold": "A escalada não pode ocorrer abaixo da tolerância."
-                }
+                {"escalation_threshold": "A escalada não pode ocorrer abaixo da tolerância."}
             )
         if self.next_review < self.effective_from:
             raise ValidationError({"next_review": "A revisão deve ocorrer após a vigência."})
@@ -4599,7 +4467,13 @@ def risk_level(score: int, policy: RiskPolicy | None = None) -> str:
 
 
 class GovernanceRisk(TimeStampedUUIDModel):
-    program = models.ForeignKey("governance.RiskManagementProgram", on_delete=models.PROTECT, null=True, blank=True, related_name="risks")
+    program = models.ForeignKey(
+        "governance.RiskManagementProgram",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="risks",
+    )
     institutional_id = models.CharField(max_length=40, unique=True, null=True, blank=True, editable=False)
     institutionalized_at = models.DateTimeField(null=True, blank=True, editable=False)
     risk_factors = models.TextField("Fatores de risco", blank=True)
@@ -4653,7 +4527,10 @@ class GovernanceRisk(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
-            if previous.program_id and any(getattr(previous, f) != getattr(self, f) for f in ("program_id", "institutional_id", "institutionalized_at")):
+            if previous.program_id and any(
+                getattr(previous, f) != getattr(self, f)
+                for f in ("program_id", "institutional_id", "institutionalized_at")
+            ):
                 raise ValidationError("O ingresso e o ID institucional do risco são imutáveis.")
         self.code = self.code.strip().upper()
         super().save(*args, **kwargs)
@@ -4722,13 +4599,9 @@ class GovernanceRiskControl(TimeStampedUUIDModel):
         if self.risk_id and self.program_control_id:
             program_unit_id = self.program_control.baseline.program.unit_id
             if program_unit_id != self.risk.unit_id and not self.risk.program_id:
-                raise ValidationError(
-                    {"program_control": "O controle deve pertencer à unidade do risco."}
-                )
+                raise ValidationError({"program_control": "O controle deve pertencer à unidade do risco."})
             if self.program_control.baseline.state != "ACTIVE":
-                raise ValidationError(
-                    {"program_control": "O controle deve pertencer a um baseline ativo."}
-                )
+                raise ValidationError({"program_control": "O controle deve pertencer a um baseline ativo."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -5006,23 +4879,15 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         }
         if linked_units and linked_units != {self.unit_id}:
             raise ValidationError("Indicador e objetos vinculados devem pertencer à mesma unidade.")
-        if self.unit_id is None and any(
-            [self.service_id, self.process_id, self.contract_id]
-        ):
+        if self.unit_id is None and any([self.service_id, self.process_id, self.contract_id]):
             raise ValidationError("Indicadores institucionais devem estar vinculados a um objetivo global.")
         if self.institutional_objective_id:
             if self.unit_id:
-                raise ValidationError(
-                    "Indicadores de OEI são institucionais e não pertencem a uma unidade."
-                )
+                raise ValidationError("Indicadores de OEI são institucionais e não pertencem a uma unidade.")
             if self.management_level != IndicatorManagementLevel.STRATEGIC:
-                raise ValidationError(
-                    "Indicadores de OEI devem ter nível de gestão estratégico."
-                )
+                raise ValidationError("Indicadores de OEI devem ter nível de gestão estratégico.")
         if self.direction == IndicatorDirection.EXACT and self.warning_value is not None:
-            raise ValidationError(
-                {"warning_value": "Indicadores de valor exato não usam faixa de atenção."}
-            )
+            raise ValidationError({"warning_value": "Indicadores de valor exato não usam faixa de atenção."})
         if self.warning_value is not None:
             if self.direction == IndicatorDirection.AT_LEAST and self.warning_value > self.target_value:
                 raise ValidationError({"warning_value": "O alerta deve ser menor ou igual à meta."})
@@ -5079,13 +4944,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         self,
         values: dict[str, Any] | None = None,
     ) -> str:
-        values = values or {
-            field: getattr(self, field) for field in self.DEFINITION_FIELDS
-        }
+        values = values or {field: getattr(self, field) for field in self.DEFINITION_FIELDS}
         payload = {
-            field: (
-                str(value) if field.endswith("_id") and value is not None else value
-            )
+            field: (str(value) if field.endswith("_id") and value is not None else value)
             for field, value in values.items()
             if value is not None
         }
@@ -5108,9 +4969,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                 for field in self._meta.concrete_fields
                 for alias in (field.name, field.attname)
             }
-            requested_attnames = {
-                attname_by_field.get(field, field) for field in update_fields
-            }
+            requested_attnames = {attname_by_field.get(field, field) for field in update_fields}
         previous = (
             PerformanceIndicator.objects.filter(pk=self.pk)
             .values(
@@ -5153,16 +5012,14 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         self.full_clean(exclude=["definition_hash"])
         definition_fields = set(self.DEFINITION_FIELDS)
         definition_changed = (
-            requested_attnames is None
-            or self._state.adding
-            or bool(requested_attnames & definition_fields)
+            requested_attnames is None or self._state.adding or bool(requested_attnames & definition_fields)
         )
         if definition_changed:
             definition_values = None
             if self.pk and requested_attnames is not None:
-                definition_values = PerformanceIndicator.objects.values(
-                    *self.DEFINITION_FIELDS
-                ).get(pk=self.pk)
+                definition_values = PerformanceIndicator.objects.values(*self.DEFINITION_FIELDS).get(
+                    pk=self.pk
+                )
                 for field in requested_attnames & definition_fields:
                     definition_values[field] = getattr(self, field)
             self.definition_hash = self._definition_digest(definition_values)
@@ -5922,12 +5779,7 @@ class SupplierEvaluation(TimeStampedUUIDModel):
             raise ValidationError({"period_end": "O fim do período não pode anteceder o início."})
         validate_evaluator = bool(self.evaluator_id)
         if validate_evaluator and self.pk and self.state == EvaluationState.APPROVED:
-            previous = (
-                type(self)
-                .objects.filter(pk=self.pk)
-                .only("state", "evaluator_id", "unit_id")
-                .first()
-            )
+            previous = type(self).objects.filter(pk=self.pk).only("state", "evaluator_id", "unit_id").first()
             validate_evaluator = not (
                 previous
                 and previous.state == EvaluationState.APPROVED
@@ -5940,12 +5792,15 @@ class SupplierEvaluation(TimeStampedUUIDModel):
                 assignment_scope |= models.Q(unit_id=self.unit_id)
             if not self.evaluator.is_active:
                 raise ValidationError({"evaluator": "O avaliador selecionado não está ativo."})
-            if not self.evaluator.is_superuser and not RoleAssignment.objects.filter(
-                assignment_scope,
-                user_id=self.evaluator_id,
-                role__active=True,
-                role__capabilities__code=CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
-            ).exists():
+            if (
+                not self.evaluator.is_superuser
+                and not RoleAssignment.objects.filter(
+                    assignment_scope,
+                    user_id=self.evaluator_id,
+                    role__active=True,
+                    role__capabilities__code=CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
+                ).exists()
+            ):
                 raise ValidationError(
                     {"evaluator": "O avaliador não possui papel de gestão no escopo desta unidade."}
                 )
@@ -6136,7 +5991,7 @@ class TopologyEdge(TimeStampedUUIDModel):
         return f"{self.source} {self.get_relation_display().lower()} {self.target}"
 
 
-class TopologyReachability(models.Model):
+class TopologyReachability(ImmutableIdentityModel):
     ancestor = models.ForeignKey(TopologyNode, on_delete=models.CASCADE, related_name="reachable_descendants")
     descendant = models.ForeignKey(TopologyNode, on_delete=models.CASCADE, related_name="reachable_ancestors")
     depth = models.PositiveIntegerField()
@@ -6248,8 +6103,8 @@ class Publication(TimeStampedUUIDModel):
         return self.title
 
 
-class PublishedSnapshot(models.Model):
-    id = models.UUIDField(primary_key=True, editable=False)
+class PublishedSnapshot(ImmutableIdentityModel):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     publication = models.ForeignKey(Publication, on_delete=models.PROTECT, related_name="snapshots")
     revision = models.PositiveIntegerField()
     slug = models.SlugField(max_length=220)
@@ -6280,10 +6135,6 @@ class PublishedSnapshot(models.Model):
             allowed = set(kwargs.get("update_fields") or [])
             if allowed != {"withdrawn_at"}:
                 raise ValidationError("Snapshots publicados são imutáveis.")
-        if not self.id:
-            import uuid
-
-            self.id = uuid.uuid4()
         searchable_payload = json.dumps(self.payload, ensure_ascii=False, default=str)
         self.search_text = f"{self.title}\n{searchable_payload}"[:20_000]
         encoded = json.dumps(
@@ -6345,7 +6196,7 @@ class ImportRowStatus(models.TextChoices):
     IMPORTED = "IMPORTED", "Importado"
 
 
-class ImportRow(models.Model):
+class ImportRow(ImmutableIdentityModel):
     id = models.BigAutoField(primary_key=True)
     batch = models.ForeignKey(ImportBatch, on_delete=models.CASCADE, related_name="rows")
     row_number = models.PositiveIntegerField()

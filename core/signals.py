@@ -56,9 +56,7 @@ def preserve_auditor_independence(sender, instance, action, reverse, pk_set, **k
         assignments__user__role_assignments__role_id=Role.AUDITOR,
         assignments__user__role_assignments__role__active=True,
     ).exists():
-        raise ValidationError(
-            "Papéis de gestão de conformidade não podem ser atribuídos a um Auditor."
-        )
+        raise ValidationError("Papéis de gestão de conformidade não podem ser atribuídos a um Auditor.")
 
 
 def _request_metadata(request) -> dict[str, str]:

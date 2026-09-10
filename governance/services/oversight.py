@@ -57,9 +57,7 @@ def _ensure_contract_measurements_visible(review: ContractPerformanceReview, use
         {str(review.contract.unit_id)},
     ).exists():
         return
-    raise ValidationError(
-        "Uma medição vinculada está fora do escopo visível da fiscalização."
-    )
+    raise ValidationError("Uma medição vinculada está fora do escopo visível da fiscalização.")
 
 
 def visible_contract_reviews(queryset, user, visible_unit_ids: set[str] | None):
@@ -74,19 +72,17 @@ def visible_contract_reviews(queryset, user, visible_unit_ids: set[str] | None):
         visible_unit_ids,
     ).values("pk")
     through = ContractPerformanceReview.measurements.through
-    invisible_measurements = through.objects.filter(
-        contractperformancereview_id=OuterRef("pk")
-    ).exclude(indicatormeasurement_id__in=visible_measurement_ids)
-    return queryset.annotate(
-        _has_invisible_measurement=Exists(invisible_measurements)
-    ).filter(_has_invisible_measurement=False)
+    invisible_measurements = through.objects.filter(contractperformancereview_id=OuterRef("pk")).exclude(
+        indicatormeasurement_id__in=visible_measurement_ids
+    )
+    return queryset.annotate(_has_invisible_measurement=Exists(invisible_measurements)).filter(
+        _has_invisible_measurement=False
+    )
 
 
 def _ensure_individual_measurement(measurement: IndicatorMeasurement) -> None:
     if measurement.source_monitoring_period_id:
-        raise ValidationError(
-            "Medições originadas no planejamento são geridas pelo período de origem."
-        )
+        raise ValidationError("Medições originadas no planejamento são geridas pelo período de origem.")
 
 
 def _impact_score(services: list, processes: list, conflict_count: int) -> int:
@@ -322,7 +318,12 @@ def close_change(change, actor, *, outcome, notes):
         raise ValidationError("O usuário não pode encerrar mudanças neste escopo.")
     if change.status != ChangeStatus.APPROVED:
         raise ValidationError("Somente mudanças aprovadas podem registrar este resultado.")
-    if outcome not in {ChangeStatus.IMPLEMENTED, ChangeStatus.FAILED, ChangeStatus.CANCELLED, ChangeStatus.RETURNED}:
+    if outcome not in {
+        ChangeStatus.IMPLEMENTED,
+        ChangeStatus.FAILED,
+        ChangeStatus.CANCELLED,
+        ChangeStatus.RETURNED,
+    }:
         raise ValidationError("Resultado da mudança inválido.")
     notes = notes.strip()
     if not notes:
@@ -335,7 +336,9 @@ def close_change(change, actor, *, outcome, notes):
     else:
         change.implementation_notes = notes
     change.save()
-    record_transition(change, actor, "REPLAN" if outcome == ChangeStatus.RETURNED else outcome, metadata={"notes": notes})
+    record_transition(
+        change, actor, "REPLAN" if outcome == ChangeStatus.RETURNED else outcome, metadata={"notes": notes}
+    )
     notify(
         change.owner,
         key=f"change-result:{change.pk}:{change.updated_at.isoformat()}",
@@ -577,7 +580,11 @@ def reassign_measurement(
 
 
 def _contract_review_totals(review):
-    measurements = list(review.measurements.select_for_update(of=("self",)).select_related("indicator", "approved_by").order_by("pk"))
+    measurements = list(
+        review.measurements.select_for_update(of=("self",))
+        .select_related("indicator", "approved_by")
+        .order_by("pk")
+    )
     if any(item.state != MeasurementState.APPROVED for item in measurements):
         raise ValidationError("Todas as medições vinculadas devem estar aprovadas.")
     if any(item.indicator.contract_id != review.contract_id for item in measurements):
@@ -588,9 +595,11 @@ def _contract_review_totals(review):
         for item in measurements
     ):
         raise ValidationError("As medições devem encerrar no mês de referência da fiscalização.")
-    if ContractPerformanceReview.objects.exclude(pk=review.pk).filter(
-        measurements__in=measurements, state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED]
-    ).exists():
+    if (
+        ContractPerformanceReview.objects.exclude(pk=review.pk)
+        .filter(measurements__in=measurements, state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED])
+        .exists()
+    ):
         raise ValidationError("Uma medição já está vinculada a outra fiscalização submetida ou aprovada.")
     deduction = sum((item.deduction_amount for item in measurements), start=0)
     if deduction > review.gross_amount:
@@ -629,7 +638,9 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
     review.submitted_by = actor
     review.submitted_at = timezone.now()
     review.full_clean()
-    review.save(update_fields=["state", "reviewer", "submitted_by", "submitted_at", "deduction_amount", "updated_at"])
+    review.save(
+        update_fields=["state", "reviewer", "submitted_by", "submitted_at", "deduction_amount", "updated_at"]
+    )
     notify(
         reviewer,
         key=f"contract-review-submitted:{review.pk}:{review.submitted_at.isoformat()}",

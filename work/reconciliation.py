@@ -26,6 +26,7 @@ FUNCTIONAL_CAPABILITIES = {
     ("publicacoes", "execute"): CapabilityCode.PUBLICATIONS_PREPARE,
 }
 
+
 def _kind_for_group(group: str, legacy_kind: str = "") -> str:
     if legacy_kind == "followup":
         return TaskKind.FOLLOW_UP
@@ -104,29 +105,19 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
 
             old_snapshot = existing.source_snapshot if existing else {}
             old_participants = {
-                int(value)
-                for value in old_snapshot.get("participant_ids", [])
-                if str(value).isdigit()
+                int(value) for value in old_snapshot.get("participant_ids", []) if str(value).isdigit()
             }
             current_participants = {item["_candidate_user_id"] for item in candidates}
             participants = (
-                current_participants
-                if full
-                else (old_participants - affected_ids) | current_participants
+                current_participants if full else (old_participants - affected_ids) | current_participants
             )
             current_followers = {
                 item["_candidate_user_id"] for item in candidates if item["group"] == "follow"
             }
             old_followers = {
-                int(value)
-                for value in old_snapshot.get("automatic_follower_ids", [])
-                if str(value).isdigit()
+                int(value) for value in old_snapshot.get("automatic_follower_ids", []) if str(value).isdigit()
             }
-            followers = (
-                current_followers
-                if full
-                else (old_followers - affected_ids) | current_followers
-            )
+            followers = current_followers if full else (old_followers - affected_ids) | current_followers
             model_label = primary["_source_model"]
             assignment_field = primary["_assignment_field"]
             object_id = primary["_source_object_id"]
@@ -150,11 +141,7 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
                 "type_label": primary.get("type_label", ""),
             }
             spec = SourceTaskSpec(
-                source_type=(
-                    "compliance"
-                    if primary["domain_key"] == "conformidade"
-                    else "governance"
-                ),
+                source_type=("compliance" if primary["domain_key"] == "conformidade" else "governance"),
                 source_object_id=object_id,
                 responsibility_key=key,
                 title=primary["title"],
@@ -198,9 +185,7 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
         for task in open_tasks.exclude(source_key__in=active_source_keys):
             snapshot = dict(task.source_snapshot)
             participants = {
-                int(value)
-                for value in snapshot.get("participant_ids", [])
-                if str(value).isdigit()
+                int(value) for value in snapshot.get("participant_ids", []) if str(value).isdigit()
             }
             impacted = {
                 user_id
@@ -215,9 +200,7 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
                     result.closed += 1
                 continue
             followers = {
-                int(value)
-                for value in snapshot.get("automatic_follower_ids", [])
-                if str(value).isdigit()
+                int(value) for value in snapshot.get("automatic_follower_ids", []) if str(value).isdigit()
             }
             old_followers = set(followers)
             followers -= impacted
@@ -333,9 +316,7 @@ def reconcile_operational_tasks() -> dict[str, int]:
             result.failures += 1
     if result.failures:
         return result.as_dict()
-    stale = Task.objects.filter(source_type="operation").exclude(
-        status__in=TERMINAL_TASK_STATUSES
-    )
+    stale = Task.objects.filter(source_type="operation").exclude(status__in=TERMINAL_TASK_STATUSES)
     if active_keys:
         stale = stale.exclude(source_key__in=active_keys)
     for source_key in stale.values_list("source_key", flat=True):
@@ -347,7 +328,4 @@ def reconcile_operational_tasks() -> dict[str, int]:
 def reconcile_all_tasks() -> dict[str, int]:
     responsibility = reconcile_responsibilities()
     operation = reconcile_operational_tasks()
-    return {
-        key: responsibility[key] + operation[key]
-        for key in ReconciliationResult().as_dict()
-    }
+    return {key: responsibility[key] + operation[key] for key in ReconciliationResult().as_dict()}

@@ -6,6 +6,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
     const browser = await engine.launch();
     try {
       const page = await browser.newPage();
+      page.setDefaultTimeout(10000);
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       let fail = false;
@@ -35,6 +36,48 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         if (fs.existsSync(path)) return route.fulfill({ path });
         return route.fulfill({ status: 404, body: '' });
       });
+      for (const width of [390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        let baseline;
+        for (const tab of ['overview', 'trabalho', 'kanban', 'gantt', 'okrs', 'equipe', 'historico', 'gestao', 'records']) {
+          await page.goto(`http://frontend.test/project-${tab}.html`);
+          await page.evaluate(() => document.fonts.ready);
+          const tabs = page.getByRole('navigation', { name: 'Visões do projeto' });
+          const geometry = await tabs.evaluate(nav => {
+            const rect = nav.getBoundingClientRect();
+            return { x: rect.x, y: rect.y, width: rect.width,
+              links: [...nav.querySelectorAll('a')].map(link => link.getBoundingClientRect().x + nav.scrollLeft) };
+          });
+          baseline ??= geometry;
+          for (const key of ['x', 'y', 'width']) {
+            expect(Math.abs(geometry[key] - baseline[key]), `${name}: ${tab} ${key} at ${width}`).toBeLessThan(1);
+          }
+          geometry.links.forEach((x, i) => expect(Math.abs(x - baseline.links[i])).toBeLessThan(1));
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+        }
+      }
+      // Both public and management layouts keep their alignment when scrolling becomes necessary.
+      for (const fixture of ['public', 'settings']) {
+        await page.goto(`http://frontend.test/${fixture}.html`);
+        const selector = fixture === 'public' ? '.public-header .container' : '.management-content';
+        const menuSelector = fixture === 'public' ? '.public-header .nav-link' : '.module-navigation-row a';
+        const links = page.locator(menuSelector);
+        const initial = await links.evaluateAll(items => items.map(item => item.getBoundingClientRect().x));
+        for (let i = 0; i < await links.count(); i++) {
+          await links.evaluateAll((items, index) => items.forEach((item, j) => item.classList.toggle('active', j === index)), i);
+          const positions = await links.evaluateAll(items => items.map(item => item.getBoundingClientRect().x));
+          positions.forEach((x, j) => expect(Math.abs(x - initial[j])).toBeLessThan(1));
+        }
+        const before = await page.locator(selector).boundingBox();
+        await page.evaluate(() => {
+          const spacer = document.createElement('div');
+          spacer.style.height = '200vh';
+          document.body.append(spacer);
+        });
+        const after = await page.locator(selector).boundingBox();
+        expect(after.x).toBe(before.x);
+        expect(after.width).toBe(before.width);
+      }
       await page.goto('http://frontend.test/import-pending.html');
       await expect(page.getByRole('button', { name: 'Confirmar importação' })).toBeVisible({ timeout: 10000 });
       await expect(page.getByRole('heading', { name: 'Linhas do lote' })).toBeVisible();
@@ -44,6 +87,15 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         for (const width of [320, 390, 768, 1024, 1280, 1440]) {
           await page.setViewportSize({ width, height: 900 });
           await page.goto(`http://frontend.test/${fixture}.html`);
+          const edit = page.getByRole('link', { name: 'Editar', exact: true });
+          await expect(edit).toHaveAttribute('title', 'Editar');
+          await expect(edit.locator('svg')).toBeVisible();
+          const editBox = await edit.boundingBox();
+          expect(Math.abs(editBox.width - editBox.height)).toBeLessThan(1);
+          expect(editBox.width).toBeGreaterThanOrEqual(32);
+          expect(editBox.width).toBeLessThanOrEqual(44);
+          await edit.focus();
+          await expect(edit).toBeFocused();
           await page.getByText('Enviar para revisão', { exact: true }).click();
           await page.getByLabel('Revisor responsável').selectOption('1');
           const confirm = page.getByRole('button', { name: 'Confirmar envio', exact: true });
@@ -84,15 +136,104 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
             `${name}: ${fixture} overflow at ${width}`).toBe(true);
           if (fixture === 'users' && width <= 390) {
+            await page.locator('.filter-toggle').click();
             for (const label of ['Estado', 'Origem', 'Papel', 'Unidade']) {
               expect((await page.getByRole('combobox', { name: label, exact: true }).boundingBox()).width)
                 .toBeGreaterThan(150);
             }
+            await page.locator('.filter-toggle').press('Escape');
           }
           if (name === 'chromium' && [390, 1440].includes(width)) {
             await page.screenshot({ path: `/screenshots/${fixture}-${width}.png`, fullPage: true });
           }
         }
+      }
+      for (const fixture of ['services', 'users', 'tasks', 'project-workspace', 'topology-matrix', 'effective-controls', 'reports']) {
+        for (const width of [320, 390, 768, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(`http://frontend.test/${fixture}.html`);
+          const toolbar = page.locator('.filter-toolbar').first();
+          for (const tabs of await page.locator('.management-content .nav-tabs').all()) {
+            expect((await tabs.boundingBox()).height).toBeLessThan(60);
+            const current = tabs.locator('[aria-current="page"]');
+            await expect(current).toHaveCount(1);
+            await expect.poll(async () => {
+              const container = await tabs.boundingBox();
+              const link = await current.boundingBox();
+              return link.x >= container.x - 1 && link.x + link.width <= container.x + container.width + 1;
+            }).toBe(true);
+            const lastTab = tabs.getByRole('link').last();
+            await lastTab.focus();
+            await expect(lastTab).toBeFocused();
+            await expect(lastTab).toBeInViewport();
+          }
+          const toggle = toolbar.locator('.filter-toggle');
+          const options = toolbar.locator('.filter-options-body');
+          await expect(options).toBeHidden();
+          if (width === 1440) expect((await toolbar.boundingBox()).height).toBeLessThan(60);
+          await toggle.focus();
+          await toggle.press('Enter');
+          await expect(options).toBeVisible();
+          const bounds = await options.boundingBox();
+          expect(bounds.x).toBeGreaterThanOrEqual(0);
+          expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+          const firstControl = options.locator('input, select').first();
+          await firstControl.focus();
+          await firstControl.press('Escape');
+          await expect(options).toBeHidden();
+          await expect(toggle).toBeFocused();
+          await toggle.click();
+          await page.locator('h1').click();
+          await expect(options).toBeHidden();
+          if (name === 'chromium' && [390, 1440].includes(width)) {
+            await page.screenshot({ path: `/screenshots/filters-${fixture}-${width}.png` });
+            await toggle.click();
+            await page.screenshot({ path: `/screenshots/filters-${fixture}-${width}-open.png` });
+          }
+        }
+      }
+      await page.goto('http://frontend.test/tasks.html');
+      await page.locator('#task-q').fill('Atualização');
+      await page.locator('.filter-toggle').click();
+      await page.getByLabel('Situação', { exact: true }).selectOption('TODO');
+      await page.getByLabel('Prioridade', { exact: true }).selectOption('HIGH');
+      await expect(page.locator('[data-filter-count]')).toHaveText('2');
+      await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click();
+      await page.waitForURL(/tab=following/);
+      const taskQuery = new URL(page.url()).searchParams;
+      expect(taskQuery.get('q')).toBe('Atualização');
+      expect(taskQuery.get('status')).toBe('TODO');
+      expect(taskQuery.get('priority')).toBe('HIGH');
+      await page.goto('http://frontend.test/project-workspace.html');
+      await expect(page.getByRole('link', { name: 'Novo item do projeto', exact: true })).toBeVisible();
+      await page.locator('.filter-toggle').click();
+      await page.getByLabel('Prioridade', { exact: true }).selectOption('HIGH');
+      await page.getByLabel('Prazo até').fill('2026-10-01');
+      await page.getByLabel('Mostrar canceladas').check();
+      await expect(page.locator('[data-filter-count]')).toHaveText('3');
+      await page.locator('.filter-toggle').click();
+      await page.getByRole('button', { name: 'Filtrar', exact: true }).click();
+      await page.waitForURL(/cancelled=1/);
+      const projectQuery = new URL(page.url()).searchParams;
+      expect(projectQuery.get('priority')).toBe('HIGH');
+      expect(projectQuery.get('due')).toBe('2026-10-01');
+      expect(projectQuery.get('cancelled')).toBe('1');
+      await page.goto('http://frontend.test/contract-reviews.html');
+      await expect(page.locator('[data-filter-count]')).toHaveText('1');
+      await page.locator('.filter-toggle').click();
+      await page.getByLabel('Minha atuação').uncheck();
+      await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click();
+      await page.waitForURL(/mine=0/);
+      expect(new URL(page.url()).searchParams.getAll('mine')).toEqual(['0']);
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('http://frontend.test/pagination.html');
+        const pagination = page.getByRole('navigation', { name: 'Paginação', exact: true });
+        await expect(pagination.getByText('Página 2 de 3')).toBeVisible();
+        await expect(pagination.getByRole('link', { name: 'Anterior' })).toHaveAttribute('href', '?q=rede&results=1');
+        await expect(pagination.getByRole('link', { name: 'Próxima' })).toHaveAttribute('href', '?q=rede&results=3');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       }
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
@@ -199,7 +340,9 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await page.setViewportSize({ width: 390, height: 900 });
       await expect(toggle).toBeFocused();
       await toggle.click();
-      await page.locator('.sidebar-overlay').click({ position: { x: 380, y: 20 } });
+      const overlay = page.locator('.sidebar-overlay');
+      const overlayBox = await overlay.boundingBox();
+      await overlay.click({ position: { x: overlayBox.width - 10, y: 20 } });
       await expect(toggle).toBeFocused();
       await page.locator('[data-error-summary] a[href="#id_groups_group"]').click();
       await expect(page.locator('#id_groups_0')).toBeFocused();

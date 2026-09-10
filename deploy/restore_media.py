@@ -13,12 +13,7 @@ def _safe_parts(member: tarfile.TarInfo) -> tuple[str, ...]:
     path = PurePosixPath(name)
     if name in {".", "./"} and member.isdir():
         return ()
-    if (
-        not name
-        or "\\" in name
-        or path.is_absolute()
-        or any(part in {"", ".", ".."} for part in path.parts)
-    ):
+    if not name or "\\" in name or path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
         raise ValueError(f"Caminho inválido no arquivo de mídia: {name!r}")
     if not (member.isdir() or member.isreg()):
         raise ValueError(f"Tipo de entrada não permitido no arquivo de mídia: {name!r}")

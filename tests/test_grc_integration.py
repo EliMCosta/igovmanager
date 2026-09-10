@@ -1,4 +1,3 @@
-
 from datetime import timedelta
 
 import pytest
@@ -418,8 +417,11 @@ def test_risk_scheduler_escalates_and_alerts_expired_acceptance_once_per_day(uni
 def finding_case(local_baseline, user_factory):
     manager, baseline, item = local_baseline
     ControlTest.objects.create(
-        program_control=item, name="Verificar controle", objective="Verificar operação",
-        procedure="Inspecionar amostra", expected_result="Operação comprovada",
+        program_control=item,
+        name="Verificar controle",
+        objective="Verificar operação",
+        procedure="Inspecionar amostra",
+        expected_result="Operação comprovada",
     )
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     activate(baseline, manager)
@@ -443,13 +445,17 @@ def finding_case(local_baseline, user_factory):
     from compliance.models import CampaignStatus, ComplianceFinding
 
     type(assessment).objects.filter(pk=assessment.pk).update(
-        state=AssessmentState.APPROVED, approved_by=reviewer, approved_at=timezone.now(),
+        state=AssessmentState.APPROVED,
+        approved_by=reviewer,
+        approved_at=timezone.now(),
     )
     type(campaign).objects.filter(pk=campaign.pk).update(status=CampaignStatus.COMPLETED)
     assessment.refresh_from_db()
     finding = ComplianceFinding.objects.create(
-        assessment=assessment, program=baseline.program,
-        title="Falha no controle", description=assessment.justification,
+        assessment=assessment,
+        program=baseline.program,
+        title="Falha no controle",
+        description=assessment.justification,
     )
     finding.owner = manager
     finding.severity = "HIGH"
@@ -560,6 +566,7 @@ def test_finding_risk_handoff_enforces_permissions_and_scope(finding_case, unit,
     other_unit = OrganizationUnit.objects.create(code="OUTSIDE", name="Outra unidade")
     other_risk = create_risk(other_unit, manager)
     from core.models import RoleAssignment
+
     RoleAssignment.objects.filter(user=manager).update(unit=unit)
     with pytest.raises(ValidationError, match="escopo"):
         set_finding_risks(finding, manager, [other_risk])
@@ -730,16 +737,30 @@ def test_audit_closes_after_responses_without_closing_findings(finding_case, tmp
     internal_finding, manager, reviewer = finding_case
     today = timezone.localdate()
     engagement = ExternalAuditEngagement.objects.create(
-        program=internal_finding.program, reference="AUD-RECORD", title="Auditoria",
-        audit_firm="Auditoria", scope="Controles", starts_on=today, registered_by=reviewer,
+        program=internal_finding.program,
+        reference="AUD-RECORD",
+        title="Auditoria",
+        audit_firm="Auditoria",
+        scope="Controles",
+        starts_on=today,
+        registered_by=reviewer,
     )
     report = create_external_audit_report(
-        engagement=engagement, actor=reviewer, reference="REL-RECORD", title="Relatório",
-        issued_on=today, received_on=today, response_due_date=today,
+        engagement=engagement,
+        actor=reviewer,
+        reference="REL-RECORD",
+        title="Relatório",
+        issued_on=today,
+        received_on=today,
+        response_due_date=today,
         upload=SimpleUploadedFile("relatorio.txt", b"Constatacao da auditoria", content_type="text/plain"),
     )
     finding = create_external_finding(
-        report=report, actor=reviewer, reference="ACH-RECORD", title="Constatação", description="Desvio",
+        report=report,
+        actor=reviewer,
+        reference="ACH-RECORD",
+        title="Constatação",
+        description="Desvio",
         owner=manager,
     )
     with pytest.raises(ValidationError, match="respostas formais"):

@@ -11,7 +11,7 @@
   <div class="detail-panel">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
       <div><h2 class="h4">Versão pública aprovada</h2><p class="mb-0">Publicada em {{ snapshot.published_at|date:"d/m/Y H:i" }}.</p></div>
-      <a class="btn btn-primary" href="{% url 'public:planning-download' snapshot.slug %}">Baixar PDF público</a>
+      <a class="btn-icon btn btn-primary" href="{% url 'public:planning-download' snapshot.slug %}" title="Baixar PDF público" aria-label="Baixar PDF público">{% include "_action_icon.html" with name="download" label="Baixar PDF público" %}</a>
     </div>
     <dl class="detail-grid mt-4">
       <div><dt>Revisão</dt><dd>{{ snapshot.payload.revision }}</dd></div>
@@ -25,7 +25,7 @@
       {% for item in history %}<li class="list-group-item px-0 d-flex justify-content-between"><span>Versão editorial {{ item.revision }}</span><span>{{ item.published_at|date:"d/m/Y H:i" }}{% if item.withdrawn_at %} · substituída/retirada{% endif %}</span></li>{% endfor %}
     </ul>
   </div>
-  <a class="btn btn-outline-primary mt-4" href="{% url 'public:planning' %}">← Voltar ao planejamento</a>
+  <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:planning' %}" title="Voltar ao planejamento" aria-label="Voltar ao planejamento">{% include "_action_icon.html" with name="back" label="Voltar ao planejamento" %}</a>
 </section>
 
 {% endblock %}

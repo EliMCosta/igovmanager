@@ -3,10 +3,19 @@
 {% block title %}Fila de processamento{% endblock %}
 {% block content %}
 <div class="content-heading"><div><span class="eyebrow text-primary">Operação</span><h1>Fila de processamento</h1><p>Acompanhe trabalhos pendentes, em execução, concluídos e com erro.</p></div></div>
-<form class="search-bar mb-4" method="get">
-  <div class="search-input-wrap"><label class="visually-hidden" for="job-query">Pesquisar</label><input class="form-control" id="job-query" name="q" value="{{ query }}" placeholder="Tipo ou chave do trabalho"></div>
-  <label class="visually-hidden" for="job-status">Situação</label><select class="form-select" id="job-status" name="status" data-auto-submit><option value="">Todas as situações</option>{% for value, label in status_choices %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-  <button class="btn btn-outline-primary">Filtrar</button>
+<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
+  <div class="filter-search"><label class="visually-hidden" for="job-query">Pesquisar</label><input class="form-control" id="job-query" name="q" value="{{ query }}" placeholder="Tipo ou chave do trabalho"></div>
+  <details class="filter-options">
+    {% include "management/_filter_toggle.html" %}
+    <div class="filter-options-body">
+      <div class="filter-fields">
+        <div class="filter-field"><label class="form-label" for="job-status">Situação</label><select class="form-select" id="job-status" name="status"><option value="">Todas as situações</option>{% for value, label in status_choices %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      </div>
+      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+    </div>
+  </details>
+  <button class="btn-icon btn btn-outline-primary" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>
+  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
 </form>
 <div class="panel table-responsive operational-table"><table class="table align-middle"><thead><tr><th>Tipo</th><th>Situação</th><th>Tentativas</th><th>Agendamento</th><th>Conclusão</th><th>Erro</th></tr></thead><tbody>
 {% for job in page %}<tr><td data-label="Tipo"><a href="{% url 'management:job-detail' job.pk %}"><code>{{ job.job_type }}</code></a><small class="d-block text-muted">{{ job.pk }}</small></td><td data-label="Situação"><span class="badge text-bg-{{ job.status|status_class }}">{{ job.get_status_display }}</span></td><td data-label="Tentativas">{{ job.attempts }}/{{ job.max_attempts }}</td><td data-label="Agendamento">{{ job.run_at|date:"d/m/Y H:i:s" }}</td><td data-label="Conclusão">{{ job.finished_at|date:"d/m/Y H:i:s"|default:"—" }}</td><td data-label="Erro" class="job-error">{{ job.sanitized_error|truncatechars:160|default:"—" }}</td></tr>

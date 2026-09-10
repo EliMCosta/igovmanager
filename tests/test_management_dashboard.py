@@ -139,7 +139,13 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
     assert "Nenhuma prioridade crítica identificada neste escopo" in body
     assert "Prioridades pessoais" not in body
     assert "Meu trabalho" not in body
-    for removed in ["Minhas tarefas vencidas", "Pools disponíveis", "Trabalho em andamento", "Topologia e publicação", "Visão da governança"]:
+    for removed in [
+        "Minhas tarefas vencidas",
+        "Pools disponíveis",
+        "Trabalho em andamento",
+        "Topologia e publicação",
+        "Visão da governança",
+    ]:
         assert removed not in body
 
 
@@ -155,7 +161,7 @@ def test_management_dashboard_omits_processing_queue_even_for_admins(client, use
     assert "system_alerts" not in response.context
     body = response.content.decode()
     assert "Há 1 trabalho com erro definitivo" not in body
-    assert f'{reverse("management:job-list")}?status=DEAD' not in body
+    assert f"{reverse('management:job-list')}?status=DEAD" not in body
 
 
 @pytest.mark.django_db
@@ -178,9 +184,7 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
 ):
     viewer = user_factory(role=Role.VIEWER, unit=unit)
     RoleAssignment.objects.create(user=viewer, role=Role.VIEWER, unit=other_unit)
-    inactive_unit = OrganizationUnit.objects.create(
-        code="LEGACY", name="Unidade inativa", active=False
-    )
+    inactive_unit = OrganizationUnit.objects.create(code="LEGACY", name="Unidade inativa", active=False)
     RoleAssignment.objects.create(user=viewer, role=Role.VIEWER, unit=inactive_unit)
     forbidden_unit = OrganizationUnit.objects.create(code="FIN", name="Finanças")
     Service.objects.create(
@@ -275,9 +279,19 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
     assert _select_unit(client, inactive_unit).status_code == 302
     selected_inactive = client.get(reverse("management:dashboard"))
 
-    aggregate_services = next(item for item in aggregate.context["domain_overview"][1]["items"] if item["label"] == "Serviços ativos")
-    selected_services = next(item for item in selected.context["domain_overview"][1]["items"] if item["label"] == "Serviços ativos")
-    inactive_services = next(item for item in selected_inactive.context["domain_overview"][1]["items"] if item["label"] == "Serviços ativos")
+    aggregate_services = next(
+        item
+        for item in aggregate.context["domain_overview"][1]["items"]
+        if item["label"] == "Serviços ativos"
+    )
+    selected_services = next(
+        item for item in selected.context["domain_overview"][1]["items"] if item["label"] == "Serviços ativos"
+    )
+    inactive_services = next(
+        item
+        for item in selected_inactive.context["domain_overview"][1]["items"]
+        if item["label"] == "Serviços ativos"
+    )
     assert aggregate_services["value"] == 3
     assert selected_services["value"] == 1
     assert inactive_services["value"] == 1
@@ -286,15 +300,15 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
     assert selected.context["charts"]["compliance"]["state"] == "empty"
     selected_priority_urls = {item["url"] for item in selected.context["priorities"]}
     assert reverse("compliance:finding-detail", args=[unit_finding.pk]) in selected_priority_urls
-    assert (
-        reverse("compliance:finding-detail", args=[other_unit_finding.pk])
-        not in selected_priority_urls
-    )
+    assert reverse("compliance:finding-detail", args=[other_unit_finding.pk]) not in selected_priority_urls
     assert _select_unit(client, forbidden_unit).status_code == 404
-    assert client.post(
-        reverse("management:unit-scope-select"),
-        {"unit": "invalid"},
-    ).status_code == 404
+    assert (
+        client.post(
+            reverse("management:unit-scope-select"),
+            {"unit": "invalid"},
+        ).status_code
+        == 404
+    )
 
 
 @pytest.mark.django_db
@@ -419,9 +433,7 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
     assert client.get(met_segment["url"]).context["filter_total"] == met_segment["count"] == 0
 
     expired_segment = next(
-        item
-        for item in response.context["charts"]["renewals"]["segments"]
-        if item["key"] == "EXPIRED"
+        item for item in response.context["charts"]["renewals"]["segments"] if item["key"] == "EXPIRED"
     )
     expired_contracts = client.get(expired_segment["url"])
     assert expired_contracts.context["filter_total"] == expired_segment["count"] == 1
@@ -429,7 +441,7 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
 
 
 @pytest.mark.django_db
-def test_risk_list_keeps_controls_visible_and_combines_all_selected_filters(
+def test_risk_list_preserves_controls_and_combines_all_selected_filters(
     client,
     unit,
     user_factory,
@@ -516,7 +528,8 @@ def test_risk_list_keeps_controls_visible_and_combines_all_selected_filters(
     assert len(cleared.context["filter_controls"]) == 6
     assert 'aria-label="Filtrar lista"' in cleared_body
     assert "Filtro aplicado:" not in cleared_body
-    assert 'href="{}">Limpar filtro</a>'.format(reverse("management:risk-list")) in cleared_body
+    assert 'href="{}">Limpar filtro</a>'.format(reverse("management:risk-list")) in body
+    assert "Limpar filtro</a>" not in cleared_body
 
 
 @pytest.mark.django_db
@@ -891,7 +904,10 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     compliance = client.get(compliance_url)
     assert compliance.context["compliance_dashboard"]["control_count"] == 3
     assert compliance.context["compliance_dashboard"]["approved_count"] == 1
-    assert compliance.context["compliance_dashboard"]["coverage"] == _kpi(consolidated, "Cobertura de conformidade")["value"]
+    assert (
+        compliance.context["compliance_dashboard"]["coverage"]
+        == _kpi(consolidated, "Cobertura de conformidade")["value"]
+    )
     assert 33 <= compliance.context["compliance_dashboard"]["coverage"] < 34
 
 
@@ -979,9 +995,7 @@ def test_finding_action_owner_sees_compliance_task_without_compliance_role(
 
     assert task_response.status_code == 200
     assert [item.source_url for item in task_response.context["page"]] == [finding_url]
-    assert [item.title for item in task_response.context["page"]] == [
-        f"Providência · {action.title}"
-    ]
+    assert [item.title for item in task_response.context["page"]] == [f"Providência · {action.title}"]
     assert dashboard_response.context["charts"]["compliance"]["state"] != "restricted"
 
 
@@ -1014,7 +1028,7 @@ def test_dashboard_scope_priorities_include_assigned_and_unassigned_attention_it
         "OTHER · Objetivo OTHER",
     }
     planning = client.get(reverse("management:dashboard"), {"tab": "planning"})
-    assert '--segment-size: 100.0%' in planning.content.decode()
+    assert "--segment-size: 100.0%" in planning.content.decode()
 
 
 @pytest.mark.django_db
@@ -1054,9 +1068,7 @@ def test_dashboard_keeps_distinct_obligations_with_the_same_title(client, unit, 
 
 
 @pytest.mark.django_db
-def test_dashboard_keeps_supplier_actions_separate_by_unit(
-    client, unit, other_unit, user_factory
-):
+def test_dashboard_keeps_supplier_actions_separate_by_unit(client, unit, other_unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     RoleAssignment.objects.create(user=manager, role=Role.GOVERNANCE_MANAGER, unit=other_unit)
     supplier = Supplier.objects.create(legal_name="Fornecedor compartilhado")
@@ -1095,9 +1107,7 @@ def test_dashboard_keeps_supplier_actions_separate_by_unit(
 
 
 @pytest.mark.django_db
-def test_dashboard_keeps_older_approved_supplier_actions_until_they_are_resolved(
-    client, unit, user_factory
-):
+def test_dashboard_keeps_older_approved_supplier_actions_until_they_are_resolved(client, unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     supplier = Supplier.objects.create(legal_name="Fornecedor avaliado")
     today = timezone.localdate()
@@ -1141,14 +1151,10 @@ def test_dashboard_keeps_older_approved_supplier_actions_until_they_are_resolved
     overdue_actions = next(
         item for item in operation_items if item["label"] == "Ações de fornecedores vencidas"
     )
-    supplier_score = next(
-        item for item in operation_items if item["label"] == "Nota média dos fornecedores"
-    )
+    supplier_score = next(item for item in operation_items if item["label"] == "Nota média dos fornecedores")
     assert overdue_actions["value"] == 1
     assert supplier_score["value"] == Decimal("5")
-    assert any(
-        item["domain"] == "Fornecedores" for item in response.context["priorities"]
-    )
+    assert any(item["domain"] == "Fornecedores" for item in response.context["priorities"])
 
 
 @pytest.mark.django_db
@@ -1182,9 +1188,7 @@ def test_dashboard_does_not_prioritize_retired_processes(client, unit, user_fact
 
 
 @pytest.mark.django_db
-def test_dashboard_excludes_draft_continuity_plans_from_in_force_metrics(
-    client, unit, user_factory
-):
+def test_dashboard_excludes_draft_continuity_plans_from_in_force_metrics(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     service = Service.objects.create(
@@ -1226,9 +1230,7 @@ def test_dashboard_excludes_draft_continuity_plans_from_in_force_metrics(
     assert continuity_kpi["value"] == 1
     assert continuity_kpi["detail"] == "de 1 plano(s) vigente(s)"
     continuity_titles = {
-        item["title"]
-        for item in response.context["priorities"]
-        if item["domain"] == "Continuidade"
+        item["title"] for item in response.context["priorities"] if item["domain"] == "Continuidade"
     }
     assert continuity_titles == {"APPROVED · Plano vigente"}
 
@@ -1255,9 +1257,9 @@ def test_dashboard_uses_local_date_for_change_priorities(client, unit, user_fact
     with timezone.override("America/Sao_Paulo"):
         response = client.get(reverse("management:dashboard"))
 
-    assert next(
-        item for item in response.context["priorities"] if item["title"].startswith("ASSESSED")
-    )["due_date"] == date(2026, 8, 21)
+    assert next(item for item in response.context["priorities"] if item["title"].startswith("ASSESSED"))[
+        "due_date"
+    ] == date(2026, 8, 21)
 
 
 def test_priority_balancing_reserves_space_for_each_domain():
@@ -1326,16 +1328,16 @@ def test_dashboard_bounds_loaded_priority_records(client, unit, user_factory, mo
     today = timezone.localdate()
     for index in range(SCOPE_PRIORITY_LIMIT * 3):
         _planned_objective(
-                code=f"BOUND-{index:02d}",
-                title=f"Objetivo {index:02d}",
-                description="Objetivo usado para validar o limite de carregamento.",
-                unit=unit,
-                owner=owner,
-                start_date=today,
-                target_date=today + timedelta(days=index + 1),
-                status=ObjectiveStatus.AT_RISK,
-                target_description="Recuperar o objetivo.",
-                progress_percent=25,
+            code=f"BOUND-{index:02d}",
+            title=f"Objetivo {index:02d}",
+            description="Objetivo usado para validar o limite de carregamento.",
+            unit=unit,
+            owner=owner,
+            start_date=today,
+            target_date=today + timedelta(days=index + 1),
+            status=ObjectiveStatus.AT_RISK,
+            target_description="Recuperar o objetivo.",
+            progress_percent=25,
         )
     loaded_records = 0
     original_from_db = ICTStrategicObjective.from_db
@@ -1462,7 +1464,9 @@ def test_executive_project_attention_link_includes_overdue_and_attention_only(cl
         plan_execution(project=project)
         project.status = ProjectStatus.ACTIVE
         project.save()
-        Task.objects.create(title=code, unit=unit, project=project, assignee=owner, status=task_status, due_date=due)
+        Task.objects.create(
+            title=code, unit=unit, project=project, assignee=owner, status=task_status, due_date=due
+        )
         projects[code] = project
     client.force_login(owner)
     response = client.get(reverse("management:dashboard"))
@@ -1547,6 +1551,7 @@ def test_dashboard_only_builds_compliance_details_for_its_tab(client, user_facto
     from governance.management_views import overview
 
     client.force_login(user_factory())
+
     def unexpected_load(user):
         pytest.fail("Os detalhes de conformidade não devem ser carregados nesta aba.")
 

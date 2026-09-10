@@ -369,12 +369,19 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
     ]
     if include_planning:
         from governance.services.pdca import require_baseline
+
         try:
             require_baseline(baseline)
             planning_issue = 0
         except ValidationError:
             planning_issue = 1
-        definitions.append(("Planejamento aprovado ou início urgente autorizado", planning_issue, "Vincule o baseline a um compromisso e aprove o plano ou registre autorização urgente."))
+        definitions.append(
+            (
+                "Planejamento aprovado ou início urgente autorizado",
+                planning_issue,
+                "Vincule o baseline a um compromisso e aprove o plano ou registre autorização urgente.",
+            )
+        )
     return [
         {
             "label": label,
@@ -507,12 +514,19 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         after={"state": BaselineState.ACTIVE, "snapshot_hash": baseline.snapshot_hash},
     )
     from governance.services.review_support import notify
+
     recipients = {}
     for item in items:
         for assignment in item.responsibilities.select_related("user"):
             recipients.setdefault(assignment.user, []).append(item.control.code)
     for user, codes in recipients.items():
-        notify(user, key=f"baseline-planned:{baseline.pk}:{user.pk}", title="Controles de TI planejados", message=f"{program.name}: {', '.join(sorted(set(codes)))}", link=f"/gestao/conformidade/baselines/{baseline.pk}/")
+        notify(
+            user,
+            key=f"baseline-planned:{baseline.pk}:{user.pk}",
+            title="Controles de TI planejados",
+            message=f"{program.name}: {', '.join(sorted(set(codes)))}",
+            link=f"/gestao/conformidade/baselines/{baseline.pk}/",
+        )
     return baseline
 
 

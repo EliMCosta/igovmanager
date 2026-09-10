@@ -82,10 +82,16 @@ def test_dashboard_and_list_consolidate_hierarchy_and_clear_selection(client, us
         with CaptureQueriesContext(connection) as queries:
             dashboard = client.get(reverse("management:dashboard"))
         assert dashboard.status_code == 200
-        assert next(item["value"] for item in dashboard.context["domain_overview"][1]["items"] if item["label"] == "Serviços ativos") == len(expected)
+        assert next(
+            item["value"]
+            for item in dashboard.context["domain_overview"][1]["items"]
+            if item["label"] == "Serviços ativos"
+        ) == len(expected)
         tree_reads = [
-            query for query in queries
-            if 'SELECT "core_organizationunit"."id" AS "pk", "core_organizationunit"."parent_id"' in query["sql"]
+            query
+            for query in queries
+            if 'SELECT "core_organizationunit"."id" AS "pk", "core_organizationunit"."parent_id"'
+            in query["sql"]
         ]
         assert len(tree_reads) == (1 if selected else 0)
         listing = client.get(reverse("management:service-list"))
@@ -105,7 +111,9 @@ def test_parent_selection_never_grants_child_permissions(user_factory, scope_tre
     assert set(available_management_units(user)) == {scope_tree["root"]}
     RoleAssignment.objects.create(user=user, role=Role.VIEWER, unit=scope_tree["tic"])
     assert set(scope_queryset(Service.objects.all(), user)) == {services["root"], services["tic"]}
-    assert set(scope_queryset(Service.objects.all(), user, capability=CapabilityCode.SERVICES_MANAGE)) == set()
+    assert (
+        set(scope_queryset(Service.objects.all(), user, capability=CapabilityCode.SERVICES_MANAGE)) == set()
+    )
 
 
 def test_compliance_uses_authorized_descendants_and_institutional_records(client, user_factory, scope_tree):
@@ -127,7 +135,9 @@ def test_compliance_uses_authorized_descendants_and_institutional_records(client
 
     admin = user_factory(superuser=True)
     bind(admin, scope_tree["root"])
-    assert set(scoped_programs(admin)) == {programs[key] for key in ["root", "tic", "leaf", "adm", "institutional"]}
+    assert set(scoped_programs(admin)) == {
+        programs[key] for key in ["root", "tic", "leaf", "adm", "institutional"]
+    }
     assert can_view_program(admin, programs["institutional"])
     bind(admin, scope_tree["tic"])
     assert set(scoped_programs(admin)) == {programs["tic"], programs["leaf"]}
@@ -141,9 +151,14 @@ def test_shared_suppliers_and_topology_intersect_permissions_on_same_contract(us
     shared = Supplier.objects.create(legal_name="Compartilhado")
     denied = Supplier.objects.create(legal_name="Outra árvore e unidade proibida")
     for number, supplier, unit_key in [
-        ("1", shared, "tic"), ("2", shared, "leaf"), ("3", denied, "adm"), ("4", denied, "outside")
+        ("1", shared, "tic"),
+        ("2", shared, "leaf"),
+        ("3", denied, "adm"),
+        ("4", denied, "outside"),
     ]:
-        Contract.objects.create(number=number, year=2026, object=number, supplier=supplier, unit=scope_tree[unit_key])
+        Contract.objects.create(
+            number=number, year=2026, object=number, supplier=supplier, unit=scope_tree[unit_key]
+        )
     user = user_factory(role=Role.VIEWER, unit=scope_tree["root"])
     for key in ["tic", "outside"]:
         RoleAssignment.objects.create(user=user, role=Role.VIEWER, unit=scope_tree[key])
@@ -168,27 +183,45 @@ def test_publications_respect_subtree_and_authorization(user_factory, scope_tree
     services = services_for_tree(scope_tree)
     publications = {
         key: Publication.objects.create(
-            resource_type=PublicationResource.SERVICE, resource_id=service.pk, slug=key, title=key, created_by=author, updated_by=author
+            resource_type=PublicationResource.SERVICE,
+            resource_id=service.pk,
+            slug=key,
+            title=key,
+            created_by=author,
+            updated_by=author,
         )
         for key, service in services.items()
     }
-    page = Publication.objects.create(resource_type=PublicationResource.PAGE, slug="institutional", title="Página", created_by=author, updated_by=author)
+    page = Publication.objects.create(
+        resource_type=PublicationResource.PAGE,
+        slug="institutional",
+        title="Página",
+        created_by=author,
+        updated_by=author,
+    )
     user = user_factory(role=Role.VIEWER, unit=scope_tree["root"])
     RoleAssignment.objects.create(user=user, role=Role.VIEWER, unit=scope_tree["tic"])
     bind(user, scope_tree["root"])
     assert set(scoped_publications(user)) == {publications["root"], publications["tic"]}
     admin = user_factory(superuser=True)
     bind(admin, scope_tree["root"])
-    assert set(scoped_publications(admin)) == {page, *(publications[key] for key in ["root", "tic", "leaf", "adm"])}
+    assert set(scoped_publications(admin)) == {
+        page,
+        *(publications[key] for key in ["root", "tic", "leaf", "adm"]),
+    }
     bind(admin, scope_tree["tic"])
     assert set(scoped_publications(admin)) == {publications["tic"], publications["leaf"]}
 
 
-def test_tree_is_cached_only_for_current_request_and_detects_cycles(user_factory, scope_tree, django_assert_num_queries):
+def test_tree_is_cached_only_for_current_request_and_detects_cycles(
+    user_factory, scope_tree, django_assert_num_queries
+):
     user = user_factory(superuser=True)
     bind(user, scope_tree["root"])
     with django_assert_num_queries(1):
-        assert active_unit_scope(user).unit_ids == frozenset(str(scope_tree[key].pk) for key in ["root", "tic", "leaf", "adm"])
+        assert active_unit_scope(user).unit_ids == frozenset(
+            str(scope_tree[key].pk) for key in ["root", "tic", "leaf", "adm"]
+        )
         assert active_unit_scope(user) is resolve_unit_scope(scope_tree["root"])
     OrganizationUnit.objects.filter(pk=scope_tree["leaf"].pk).update(parent=scope_tree["outside"])
     bind(user, OrganizationUnit.objects.get(pk=scope_tree["root"].pk))
@@ -204,14 +237,26 @@ def test_work_counts_lists_and_details_share_scope(client, user_factory, scope_t
     projects, tasks = {}, {}
     for key, unit in {**scope_tree, "institutional": None}.items():
         projects[key] = Project.objects.create(
-            code=key, title=key, description=key, unit=unit, manager=user, created_by=user, updated_by=user,
-            planned_start=today - timedelta(days=10), planned_end=today + timedelta(days=30), status=ProjectStatus.PLANNED,
+            code=key,
+            title=key,
+            description=key,
+            unit=unit,
+            manager=user,
+            created_by=user,
+            updated_by=user,
+            planned_start=today - timedelta(days=10),
+            planned_end=today + timedelta(days=30),
+            status=ProjectStatus.PLANNED,
         )
         plan_execution(project=projects[key])
         projects[key].status = ProjectStatus.ACTIVE
         projects[key].save()
         tasks[key] = Task.objects.create(
-            title=key, unit=unit, project=projects[key], assignee=user, due_date=today - timedelta(days=1),
+            title=key,
+            unit=unit,
+            project=projects[key],
+            assignee=user,
+            due_date=today - timedelta(days=1),
         )
     client.force_login(user)
     for selected, expected in [
@@ -250,10 +295,16 @@ def test_planning_preserves_institutional_visibility_and_deduplicates_subtree(us
         "institutional": [],
     }.items():
         cycle = PlanningCycle.objects.create(
-            code=key, title=key, mode=PlanningMode.CONSOLIDATED,
+            code=key,
+            title=key,
+            mode=PlanningMode.CONSOLIDATED,
             scope=PlanningScope.SELECTED_UNITS if units else PlanningScope.INSTITUTIONAL,
-            template=PlanningTemplate.objects.get(code="SISP"), owner=owner, created_by=owner,
-            preparation_body=body, inventory_body=body, final_body=body,
+            template=PlanningTemplate.objects.get(code="SISP"),
+            owner=owner,
+            created_by=owner,
+            preparation_body=body,
+            inventory_body=body,
+            final_body=body,
         )
         cycle.covered_units.add(*units)
         cycles[key] = cycle

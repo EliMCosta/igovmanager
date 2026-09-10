@@ -85,7 +85,6 @@ PERSONAL_TASK_ACTION_LABELS = {
 }
 
 
-
 def _risk_policy_thresholds() -> tuple[int, int, int]:
     policy = RiskPolicy.current()
     if policy is None:

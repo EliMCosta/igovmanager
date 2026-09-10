@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import decorators, response, serializers, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -35,11 +37,15 @@ class ProcedureRevisionViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = RevisionSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return ControlTestRevision.objects.none()
         queryset = ControlTestRevision.objects.filter(
             test__program_control__baseline__program__in=scoped_programs(self.request.user)
         )
         if self.request.query_params.get("test"):
-            queryset = queryset.filter(test_id=serializers.UUIDField().run_validation(self.request.query_params["test"]))
+            queryset = queryset.filter(
+                test_id=serializers.UUIDField().run_validation(self.request.query_params["test"])
+            )
         return queryset
 
     @decorators.action(detail=False, methods=["post"])
@@ -85,9 +91,19 @@ class ProcedureRevisionViewSet(viewsets.ReadOnlyModelViewSet):
         return response.Response(self.get_serializer(item).data)
 
 
+@extend_schema(parameters=[OpenApiParameter("id", OpenApiTypes.UUID, OpenApiParameter.PATH)])
 class FindingDispositionViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        responses=inline_serializer(
+            "FindingDisposition",
+            fields={
+                "decision": serializers.ChoiceField(choices=["PENDING", "CORRECT", "REPLAN", "KEEP"]),
+                "rationale": serializers.CharField(allow_blank=True),
+            },
+        )
+    )
     def retrieve(self, request, pk=None):
         finding = get_object_or_404(scoped_findings(request.user), pk=pk)
         item = getattr(finding, "disposition", None)
@@ -95,6 +111,26 @@ class FindingDispositionViewSet(viewsets.ViewSet):
             {"decision": item.decision if item else "PENDING", "rationale": item.rationale if item else ""}
         )
 
+    @extend_schema(
+        request=inline_serializer(
+            "FindingDispositionInput",
+            fields={
+                "decision": serializers.ChoiceField(choices=["CORRECT", "REPLAN", "KEEP"]),
+                "rationale": serializers.CharField(),
+                "title": serializers.CharField(required=False, allow_blank=True),
+                "owner": serializers.IntegerField(required=False, allow_null=True),
+                "due_date": serializers.DateField(required=False, allow_null=True),
+            },
+        ),
+        responses=inline_serializer(
+            "FindingDispositionResult",
+            fields={
+                "decision": serializers.ChoiceField(choices=["CORRECT", "REPLAN", "KEEP"]),
+                "action": serializers.UUIDField(allow_null=True),
+                "baseline": serializers.UUIDField(allow_null=True),
+            },
+        ),
+    )
     @decorators.action(detail=True, methods=["post"])
     def decidir(self, request, pk=None):
         from compliance.review_views import DispositionForm

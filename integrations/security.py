@@ -20,9 +20,7 @@ def normalized_origin(value: str) -> str:
         or parsed.query
         or parsed.fragment
     ):
-        raise ValidationError(
-            {"base_url": "Informe uma URL HTTPS sem credenciais, consulta ou fragmento."}
-        )
+        raise ValidationError({"base_url": "Informe uma URL HTTPS sem credenciais, consulta ou fragmento."})
     try:
         port = parsed.port
     except ValueError as exc:
@@ -58,15 +56,9 @@ def validate_outbound_url(value: str) -> None:
         raise ValidationError({"base_url": "Não foi possível resolver a origem GLPI aprovada."}) from exc
     if not addresses:
         raise ValidationError({"base_url": "A origem GLPI aprovada não possui endereço de rede."})
-    allowed_private = {
-        normalized_origin(configured) for configured in settings.GLPI_ALLOWED_PRIVATE_ORIGINS
-    }
-    if origin not in allowed_private and any(
-        not address.is_global for address in addresses
-    ):
-        raise ValidationError(
-            {"base_url": "A origem GLPI resolveu para uma rede não pública ou reservada."}
-        )
+    allowed_private = {normalized_origin(configured) for configured in settings.GLPI_ALLOWED_PRIVATE_ORIGINS}
+    if origin not in allowed_private and any(not address.is_global for address in addresses):
+        raise ValidationError({"base_url": "A origem GLPI resolveu para uma rede não pública ou reservada."})
 
 
 def endpoint_identity(connection) -> tuple[object, ...]:

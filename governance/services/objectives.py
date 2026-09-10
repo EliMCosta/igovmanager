@@ -23,9 +23,7 @@ def _definition_queryset(user):
     cycle_ids = {cycle.pk for cycle in cycles}
     restricted_cycle_ids = {cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)}
     queryset = (
-        ICTStrategicObjectiveVersion.objects.filter(
-            plan_revision__plan__cycle_id__in=cycle_ids
-        )
+        ICTStrategicObjectiveVersion.objects.filter(plan_revision__plan__cycle_id__in=cycle_ids)
         .select_related(
             "owner",
             "plan_revision__plan__cycle",

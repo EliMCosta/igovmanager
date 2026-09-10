@@ -53,9 +53,7 @@ def _public_query(request: HttpRequest) -> str | None:
 
 def _search_snapshots(snapshots, query: str):
     if query:
-        snapshots = snapshots.filter(
-            Q(title__icontains=query) | Q(search_text__icontains=query)
-        )
+        snapshots = snapshots.filter(Q(title__icontains=query) | Q(search_text__icontains=query))
     return snapshots[:PUBLIC_SEARCH_MAX_RESULTS]
 
 
@@ -100,9 +98,7 @@ def home(request: HttpRequest) -> HttpResponse:
     service_count = service_snapshots.count()
     process_count = published_snapshots(PublicationResource.PROCESS).count()
     services = list(service_snapshots[:6])
-    contracts = list(
-        published_snapshots(PublicationResource.CONTRACT)[:PUBLIC_AGGREGATE_MAX_ITEMS]
-    )
+    contracts = list(published_snapshots(PublicationResource.CONTRACT)[:PUBLIC_AGGREGATE_MAX_ITEMS])
     suppliers_count = published_snapshots(PublicationResource.SUPPLIER).count()
     institutional = published_snapshots(PublicationResource.PAGE).filter(slug="inicio").first()
     context = {
@@ -171,7 +167,9 @@ def planning(request: HttpRequest) -> HttpResponse:
 
 def _public_guiding_document_snapshots():
     public_ids = GuidingDocument.objects.filter(visibility=GuidingDocumentVisibility.PUBLISHABLE).values("id")
-    return published_snapshots(PublicationResource.GUIDING_DOCUMENT).filter(publication__resource_id__in=public_ids)
+    return published_snapshots(PublicationResource.GUIDING_DOCUMENT).filter(
+        publication__resource_id__in=public_ids
+    )
 
 
 def guiding_documents(request: HttpRequest) -> HttpResponse:
@@ -257,8 +255,7 @@ def resource_detail(request: HttpRequest, resource_type: str, slug: str) -> Http
         )
         checksum_parts = [snapshot.checksum]
         checksum_parts.extend(
-            f"{item.publication.resource_id}:{item.slug}:{item.checksum}"
-            for item in related_services
+            f"{item.publication.resource_id}:{item.slug}:{item.checksum}" for item in related_services
         )
         checksum = hashlib.sha256("\0".join(checksum_parts).encode()).hexdigest()
         # The representation includes independently published services. Its ETag is authoritative;
@@ -338,11 +335,7 @@ def guiding_document_download(request: HttpRequest, slug: str) -> HttpResponse:
 
 
 def planning_detail(request: HttpRequest, slug: str) -> HttpResponse:
-    snapshot = (
-        published_snapshots(PublicationResource.PLAN)
-        .filter(slug=slug)
-        .first()
-    )
+    snapshot = published_snapshots(PublicationResource.PLAN).filter(slug=slug).first()
     if not snapshot:
         raise Http404
     checksum = hashlib.sha256(f"internal-indicators-v1:{snapshot.checksum}".encode()).hexdigest()
@@ -361,11 +354,7 @@ def planning_detail(request: HttpRequest, slug: str) -> HttpResponse:
 
 
 def planning_download(request: HttpRequest, slug: str) -> HttpResponse:
-    snapshot = (
-        published_snapshots(PublicationResource.PLAN)
-        .filter(slug=slug)
-        .first()
-    )
+    snapshot = published_snapshots(PublicationResource.PLAN).filter(slug=slug).first()
     if not snapshot:
         raise Http404
     revision = get_object_or_404(
@@ -405,12 +394,7 @@ def planning_download(request: HttpRequest, slug: str) -> HttpResponse:
 
 
 def page_detail(request: HttpRequest, slug: str) -> HttpResponse:
-    snapshot = (
-        published_snapshots(PublicationResource.PAGE)
-        .filter(slug=slug)
-        .order_by("-revision")
-        .first()
-    )
+    snapshot = published_snapshots(PublicationResource.PAGE).filter(slug=slug).order_by("-revision").first()
     if not snapshot:
         raise Http404
     return _cache_response(

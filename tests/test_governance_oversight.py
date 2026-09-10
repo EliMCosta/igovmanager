@@ -101,9 +101,7 @@ def test_change_workflow_appears_once_in_personal_tasks(unit, user_factory):
 
     tasks = collect_open_responsibilities(owner, raw_domain="mudancas")["tasks"]
 
-    assert [item["url"] for item in tasks] == [
-        reverse("management:change-detail", args=[change.pk])
-    ]
+    assert [item["url"] for item in tasks] == [reverse("management:change-detail", args=[change.pk])]
     assert tasks[0]["state"] == "Avaliar impacto e enviar"
 
 
@@ -267,9 +265,7 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
         measured_by=measurer,
     )
     client.force_login(approver)
-    rejected_delete = client.delete(
-        f"/api/v1/governanca/medicoes/{measurement.pk}/"
-    )
+    rejected_delete = client.delete(f"/api/v1/governanca/medicoes/{measurement.pk}/")
     assert rejected_delete.status_code == 403
     assert IndicatorMeasurement.objects.filter(pk=measurement.pk).exists()
     assert measurement.result == MeasurementResult.WARNING
@@ -306,25 +302,19 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
 
 
 @pytest.mark.django_db
-def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(
-    client, unit, user_factory
-):
+def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(client, unit, user_factory):
     author_role = AccessRole.objects.create(
         code="INDICATOR_AUTHOR_ONLY",
         name="Autor de indicadores",
         description="Registra e submete medições.",
     )
-    author_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.INDICATORS_MANAGE)
-    )
+    author_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.INDICATORS_MANAGE))
     reviewer_role = AccessRole.objects.create(
         code="INDICATOR_REVIEWER_ONLY",
         name="Revisor de indicadores",
         description="Revisa medições submetidas.",
     )
-    reviewer_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.INDICATORS_REVIEW)
-    )
+    reviewer_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.INDICATORS_REVIEW))
     author = user_factory(role=None)
     reviewer = user_factory(role=None)
     RoleAssignment.objects.create(user=author, role=author_role, unit=unit)
@@ -362,9 +352,7 @@ def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(
     plan_execution(indicator=measurement.indicator)
     submit_measurement(measurement, author, reviewer)
     client.force_login(reviewer)
-    approved = client.post(
-        f"/api/v1/governanca/medicoes/{measurement.pk}/approve/"
-    )
+    approved = client.post(f"/api/v1/governanca/medicoes/{measurement.pk}/approve/")
 
     assert approved.status_code == 200
     measurement.refresh_from_db()
@@ -373,9 +361,7 @@ def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(
 
 
 @pytest.mark.django_db
-def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited(
-    unit, user_factory
-):
+def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited(unit, user_factory):
     author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     first_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     second_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
@@ -532,15 +518,11 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
     )
     review.measurements.add(measurement)
     client.force_login(approver)
-    rejected_delete = client.delete(
-        f"/api/v1/fiscalizacoes-contratuais/{review.pk}/"
-    )
+    rejected_delete = client.delete(f"/api/v1/fiscalizacoes-contratuais/{review.pk}/")
     assert rejected_delete.status_code == 403
     assert ContractPerformanceReview.objects.filter(pk=review.pk).exists()
     submit_contract_review(review, inspector, approver)
-    rejected_edit = client.get(
-        reverse("management:contract-review-edit", args=[contract.pk, review.pk])
-    )
+    rejected_edit = client.get(reverse("management:contract-review-edit", args=[contract.pk, review.pk]))
     assert rejected_edit.status_code == 403
     with pytest.raises(ValidationError):
         approve_contract_review(review, inspector)
@@ -559,25 +541,19 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
 
 
 @pytest.mark.django_db
-def test_contract_review_authoring_requires_inspection_capability(
-    client, unit, user_factory
-):
+def test_contract_review_authoring_requires_inspection_capability(client, unit, user_factory):
     inspector_role = AccessRole.objects.create(
         code="CONTRACT_INSPECTOR_ONLY",
         name="Fiscal de contratos",
         description="Elabora fiscalizações mensais.",
     )
-    inspector_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT)
-    )
+    inspector_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT))
     reviewer_role = AccessRole.objects.create(
         code="CONTRACT_REVIEWER_ONLY",
         name="Revisor de contratos",
         description="Revisa fiscalizações mensais.",
     )
-    reviewer_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT_REVIEW)
-    )
+    reviewer_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT_REVIEW))
     inspector = user_factory(role=None)
     reviewer = user_factory(role=None)
     RoleAssignment.objects.create(user=inspector, role=inspector_role, unit=unit)
@@ -592,13 +568,9 @@ def test_contract_review_authoring_requires_inspection_capability(
     )
 
     client.force_login(reviewer)
-    denied = client.get(
-        reverse("management:contract-review-create", args=[contract.pk])
-    )
+    denied = client.get(reverse("management:contract-review-create", args=[contract.pk]))
     client.force_login(inspector)
-    allowed = client.get(
-        reverse("management:contract-review-create", args=[contract.pk])
-    )
+    allowed = client.get(reverse("management:contract-review-create", args=[contract.pk]))
     review = ContractPerformanceReview.objects.create(
         contract=contract,
         reference_month=timezone.localdate().replace(day=1),
@@ -736,23 +708,17 @@ def test_consolidated_contract_review_list_disables_my_work_filter_for_global_ad
 
 
 @pytest.mark.django_db
-def test_supplier_review_capability_can_complete_action_through_api(
-    client, unit, user_factory
-):
+def test_supplier_review_capability_can_complete_action_through_api(client, unit, user_factory):
     author_role = AccessRole.objects.create(
         code="SUPPLIER_EVALUATION_AUTHOR",
         name="Avaliador de fornecedores",
     )
-    author_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE)
-    )
+    author_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE))
     reviewer_role = AccessRole.objects.create(
         code="SUPPLIER_EVALUATION_REVIEWER",
         name="Revisor de fornecedores",
     )
-    reviewer_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW)
-    )
+    reviewer_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW))
     author = user_factory(role=None)
     reviewer = user_factory(role=None)
     RoleAssignment.objects.create(user=author, role=author_role, unit=unit)
@@ -915,9 +881,7 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
         findings="Atendimento adequado.",
     )
     client.force_login(approver)
-    rejected_delete = client.delete(
-        f"/api/v1/governanca/avaliacoes-fornecedores/{evaluation.pk}/"
-    )
+    rejected_delete = client.delete(f"/api/v1/governanca/avaliacoes-fornecedores/{evaluation.pk}/")
     assert rejected_delete.status_code == 403
     assert SupplierEvaluation.objects.filter(pk=evaluation.pk).exists()
     assert evaluation.overall_score == Decimal("4.00")
@@ -989,9 +953,7 @@ def test_supplier_evaluation_rejects_ineligible_evaluator_and_admin_can_repair_l
 
 
 @pytest.mark.django_db
-def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
-    client, unit, user_factory
-):
+def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     service = Service.objects.create(
@@ -1032,9 +994,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
     )
 
     client.force_login(owner)
-    delete_response = client.delete(
-        f"/api/v1/governanca/continuidade/exercicios/{completed_exercise.pk}/"
-    )
+    delete_response = client.delete(f"/api/v1/governanca/continuidade/exercicios/{completed_exercise.pk}/")
     assert delete_response.status_code == 403
     assert ContinuityExercise.objects.filter(pk=completed_exercise.pk).exists()
 
@@ -1092,9 +1052,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
     plan.refresh_from_db()
     assert plan.status == "RETIRED"
     assert plan.retired_by == owner
-    delete_plan_response = client.delete(
-        f"/api/v1/governanca/continuidade/planos/{plan.pk}/"
-    )
+    delete_plan_response = client.delete(f"/api/v1/governanca/continuidade/planos/{plan.pk}/")
     assert delete_plan_response.status_code == 403
     assert ContinuityPlan.objects.filter(pk=plan.pk).exists()
     assert plan.exercises.count() == 2
@@ -1302,12 +1260,8 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
         "/api/v1/governanca/medicoes/",
         {
             "indicator": str(indicator.pk),
-            "period_start": (
-                timezone.localdate().replace(day=1) - timedelta(days=60)
-            ).isoformat(),
-            "period_end": (
-                timezone.localdate().replace(day=1) - timedelta(days=1)
-            ).isoformat(),
+            "period_start": (timezone.localdate().replace(day=1) - timedelta(days=60)).isoformat(),
+            "period_end": (timezone.localdate().replace(day=1) - timedelta(days=1)).isoformat(),
             "actual_value": "96.0000",
             "deduction_amount": "0.00",
         },
@@ -1315,13 +1269,11 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
     )
     assert inactive_response.status_code == 400
     assert "ativo" in str(inactive_response.json())
-    inactive_detail = client.get(
-        reverse("management:indicator-detail", args=[indicator.pk])
-    )
+    inactive_detail = client.get(reverse("management:indicator-detail", args=[indicator.pk]))
     assert inactive_detail.status_code == 200
-    assert reverse(
-        "management:measurement-create", args=[indicator.pk]
-    ) not in inactive_detail.content.decode()
+    assert (
+        reverse("management:measurement-create", args=[indicator.pk]) not in inactive_detail.content.decode()
+    )
 
 
 @pytest.mark.django_db
@@ -1384,12 +1336,8 @@ def test_change_api_uses_submit_and_terminal_decision_actions(client, unit, user
 
 
 @pytest.mark.django_db
-def test_indicator_classification_exact_bimonthly_and_institutional_scope(
-    client, unit, user_factory
-):
-    manager = user_factory(
-        role=Role.GOVERNANCE_MANAGER, username="indicator.portfolio.manager"
-    )
+def test_indicator_classification_exact_bimonthly_and_institutional_scope(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, username="indicator.portfolio.manager")
     unit_of_measure = reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT")
     global_objective = ICTStrategicObjective.objects.create(code="OETIC-GLOBAL", unit=None)
     indicator = PerformanceIndicator.objects.create(
@@ -1499,9 +1447,7 @@ def test_indicator_api_requires_level_and_nature(client, unit, user_factory):
             "unit": str(unit.pk),
             "owner": manager.pk,
             "service": str(service.pk),
-            "unit_of_measure": str(
-                reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT").pk
-            ),
+            "unit_of_measure": str(reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT").pk),
             "direction": IndicatorDirection.AT_LEAST,
             "target_value": "95.0000",
             "periodicity": IndicatorPeriodicity.MONTHLY,

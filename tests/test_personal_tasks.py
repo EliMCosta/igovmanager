@@ -62,9 +62,7 @@ def _objective(*, code, unit, owner, due_date, status=ObjectiveStatus.AT_RISK):
 
 
 @pytest.mark.django_db
-def test_task_list_requires_authentication_and_marks_dedicated_menu_active(
-    client, unit, user_factory
-):
+def test_task_list_requires_authentication_and_marks_dedicated_menu_active(client, unit, user_factory):
     url = reverse("management:task-list")
     assert client.get(url).status_code == 302
 
@@ -145,10 +143,7 @@ def test_task_list_limits_assignments_and_filters_by_domain_and_authorized_unit(
     unit_response = client.get(reverse("management:task-list"))
     assert [item.domain for item in unit_response.context["page"]] == ["estrategia"]
 
-    assert (
-        client.get(reverse("management:task-list"), {"domain": "desconhecido"}).status_code
-        == 200
-    )
+    assert client.get(reverse("management:task-list"), {"domain": "desconhecido"}).status_code == 200
     assert _select_unit(client, forbidden_unit).status_code == 404
 
 
@@ -342,15 +337,11 @@ def test_compliance_tasks_are_visible_only_to_the_assigned_user(client, unit, us
     )
 
     client.force_login(executor)
-    assigned_response = client.get(
-        reverse("management:task-list"), {"domain": "conformidade"}
-    )
+    assigned_response = client.get(reverse("management:task-list"), {"domain": "conformidade"})
     assert [item.source_url for item in assigned_response.context["page"]] == [
         reverse("compliance:assessment-detail", args=[assessment.pk])
     ]
 
     client.force_login(unrelated)
-    unrelated_response = client.get(
-        reverse("management:task-list"), {"domain": "conformidade"}
-    )
+    unrelated_response = client.get(reverse("management:task-list"), {"domain": "conformidade"})
     assert unrelated_response.context["page"].paginator.count == 0

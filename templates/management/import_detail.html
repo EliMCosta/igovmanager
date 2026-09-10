@@ -6,7 +6,7 @@
 <div id="import-status-summary"{% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %} hx-get="{% url 'management:import-detail' batch.pk %}?row_status={{ row_status }}&page={{ page.number }}" hx-trigger="every 2s" hx-select="#import-status-summary" hx-swap="outerHTML"{% endif %}>
   <div class="content-heading">
     <div><span class="eyebrow text-primary">Importação contratual</span><h1>{{ batch.original_name }}</h1><p class="detail-prose"><span class="badge text-bg-{{ batch.status|status_class }}">{{ batch.get_status_display }}</span> · {{ batch.summary.rows|default:0 }} linhas</p></div>
-    <div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-secondary" href="{% url 'management:import-list' %}">Voltar às importações</a>{% if batch.status == 'VALIDATED' and not batch.summary.INVALID %}<form method="post" action="{% url 'management:import-confirm' batch.pk %}">{% csrf_token %}<button class="btn btn-primary" data-confirm="Confirma a aplicação definitiva das linhas validadas?">Confirmar importação</button></form>{% endif %}</div>
+    <div class="d-flex gap-2 flex-wrap"><a class="btn-icon btn btn-outline-secondary" href="{% url 'management:import-list' %}" title="Voltar às importações" aria-label="Voltar às importações">{% include "_action_icon.html" with name="back" label="Voltar às importações" %}</a>{% if batch.status == 'VALIDATED' and not batch.summary.INVALID %}<form method="post" action="{% url 'management:import-confirm' batch.pk %}">{% csrf_token %}<button class="btn btn-primary" data-confirm="Confirma a aplicação definitiva das linhas validadas?">Confirmar importação</button></form>{% endif %}</div>
   </div>
   {% if batch.error %}<div class="alert alert-danger">{{ batch.error }}</div>{% endif %}
   {% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %}<div class="alert alert-info d-flex align-items-center gap-3" role="status"><div class="spinner-border spinner-border-sm" aria-hidden="true"></div>A validação está sendo executada. O resultado da validação será carregado automaticamente.</div>{% endif %}
@@ -20,9 +20,19 @@
 {% if batch.parameters %}<section class="panel"><h2>Parâmetros encontrados</h2><pre class="payload-preview compact-json">{{ batch.parameters|pretty_json }}</pre></section>{% endif %}
 
 {% if batch.summary.rows %}
-<form class="search-bar mt-4 mb-3" method="get">
-  <label class="visually-hidden" for="row-status">Validação da linha</label>
-  <select class="form-select" id="row-status" name="row_status" data-auto-submit><option value="">Todas as linhas</option>{% for value, label in row_status_choices %}<option value="{{ value }}"{% if row_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
+  <details class="filter-options">
+    {% include "management/_filter_toggle.html" %}
+    <div class="filter-options-body">
+      <div class="filter-fields">
+        <div class="filter-field"><label class="form-label" for="row-status">Validação da linha</label>
+          <select class="form-select" id="row-status" name="row_status"><option value="">Todas as linhas</option>{% for value, label in row_status_choices %}<option value="{{ value }}"{% if row_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      </div>
+      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+    </div>
+  </details>
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>
+  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
 </form>
 <section class="panel table-responsive operational-table"><div class="panel-heading"><h2>Linhas do lote</h2><span class="badge text-bg-secondary">{{ page.paginator.count }}</span></div><table class="table table-sm align-middle"><thead><tr><th>Linha</th><th>Contrato</th><th>Empresa</th><th>Unidade</th><th>Instrumentos</th><th>Validação</th></tr></thead><tbody>
 {% for row in page %}<tr><td data-label="Linha">{{ row.row_number }}</td><td data-label="Contrato">{% if row.contract %}<a href="{% url 'management:contract-detail' row.contract.pk %}">{{ row.normalized_data.number }}/{{ row.normalized_data.year }}</a>{% else %}{{ row.normalized_data.number }}/{{ row.normalized_data.year }}{% endif %}</td><td data-label="Empresa">{{ row.normalized_data.company }}</td><td data-label="Unidade">{{ row.normalized_data.unit }}</td><td data-label="Instrumentos">{{ row.normalized_data.instruments|length }}</td><td data-label="Validação"><span class="badge text-bg-{{ row.status|status_class }}">{{ row.get_status_display }}</span>{% if row.messages %}<small class="d-block">{{ row.messages|join:", " }}</small>{% endif %}</td></tr>{% empty %}<tr><td colspan="6">Nenhuma linha corresponde ao filtro.</td></tr>{% endfor %}

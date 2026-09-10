@@ -18,7 +18,7 @@ class StrictSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
 
-class ProgramSerializer(StrictSerializer):
+class RiskProgramSerializer(StrictSerializer):
     class Meta:
         model = RiskManagementProgram
         fields = ["id", "code", "name"]
@@ -27,7 +27,7 @@ class ProgramSerializer(StrictSerializer):
 
 class RiskProgramViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated]
-    serializer_class = ProgramSerializer
+    serializer_class = RiskProgramSerializer
     queryset = RiskManagementProgram.objects.all()
 
     @decorators.action(detail=True, methods=["get"])
@@ -75,6 +75,8 @@ class RiskReferralViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return RiskTreatmentReferral.objects.none()
         from governance.services.risks import can_manage_risk
 
         return RiskTreatmentReferral.objects.filter(risk__in=risks.visible_risks(self.request.user)).filter(
@@ -109,7 +111,7 @@ class RiskReferralViewSet(viewsets.ModelViewSet):
         return grc_views.referral_download(request._request, self.get_object().pk)
 
 
-class ReportSerializer(StrictSerializer):
+class GRCReportSerializer(StrictSerializer):
     class Meta:
         model = GRCReport
         fields = [
@@ -171,10 +173,12 @@ class ReportSerializer(StrictSerializer):
 
 class GRCReportViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
-    serializer_class = ReportSerializer
+    serializer_class = GRCReportSerializer
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return GRCReport.objects.none()
         return GRCReport.objects.filter(
             pk__in=[
                 r.pk
@@ -304,6 +308,8 @@ class GRCReportProfileViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return GRCReportProfile.objects.none()
         return GRCReportProfile.objects.filter(
             pk__in=[
                 p.pk

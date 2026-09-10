@@ -207,8 +207,7 @@ class LegacyGLPIClient(BaseGLPIClient):
             response = self._send(method, path, **kwargs)
         if response.is_error:
             raise GLPIError(
-                f"A API legada do GLPI retornou HTTP {response.status_code}: "
-                f"{response.text[:500]}"
+                f"A API legada do GLPI retornou HTTP {response.status_code}: {response.text[:500]}"
             )
         return response.json() if response.content else None
 
@@ -269,9 +268,7 @@ class LegacyGLPIClient(BaseGLPIClient):
 
     def _supplier_rows(self) -> dict[str, list[dict]]:
         if self._contract_suppliers is None:
-            self._contract_suppliers = self._group_by_contract(
-                self._all_raw("Contract_Supplier")
-            )
+            self._contract_suppliers = self._group_by_contract(self._all_raw("Contract_Supplier"))
         return self._contract_suppliers
 
     def _cost_rows(self) -> dict[str, list[dict]]:
@@ -418,10 +415,7 @@ class LegacyGLPIClient(BaseGLPIClient):
 
         target = self._decimal(desired, context=f"contrato {contract_id}")
         other_total = sum(
-            (
-                self._decimal(row.get("cost"), context=f"ContractCost {row.get('id')}")
-                for row in other_rows
-            ),
+            (self._decimal(row.get("cost"), context=f"ContractCost {row.get('id')}") for row in other_rows),
             Decimal("0"),
         )
         managed_value = target - other_total
@@ -543,9 +537,7 @@ class V11GLPIClient(BaseGLPIClient):
         self.connection.access_token = ""
         self.connection.token_expires_at = None
         if not self.connection._state.adding:
-            self.connection.save(
-                update_fields=["access_token", "token_expires_at", "updated_at"]
-            )
+            self.connection.save(update_fields=["access_token", "token_expires_at", "updated_at"])
 
     def _access_token(self) -> str:
         if (
@@ -569,9 +561,7 @@ class V11GLPIClient(BaseGLPIClient):
             verify=self.connection.verify_tls,
         )
         if response.is_error:
-            raise GLPIError(
-                f"OAuth2 do GLPI 11 retornou HTTP {response.status_code}: {response.text[:500]}"
-            )
+            raise GLPIError(f"OAuth2 do GLPI 11 retornou HTTP {response.status_code}: {response.text[:500]}")
         try:
             data = response.json()
             self.connection.access_token = data["access_token"]
@@ -619,8 +609,7 @@ class V11GLPIClient(BaseGLPIClient):
             response = self._send(method, path, **kwargs)
         if response.is_error:
             raise GLPIError(
-                f"A API v2.3 do GLPI 11 retornou HTTP {response.status_code}: "
-                f"{response.text[:500]}"
+                f"A API v2.3 do GLPI 11 retornou HTTP {response.status_code}: {response.text[:500]}"
             )
         return response.json() if response.content else None
 

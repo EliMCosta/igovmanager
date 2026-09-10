@@ -523,31 +523,6 @@ def test_pdf_preserves_long_narratives(grc_case, layout):
     assert all(f"Providência{i:03d}:" in compact for i in range(160))
 
 
-def test_backfill_admits_only_proven_mcr_and_preserves_existing_identity(grc_case):
-    import importlib
-
-    from django.apps import apps
-
-    from governance.models import GovernanceRisk, RiskInstitutionalOrigin
-
-    a = failed_assessment(grc_case)
-    risk = grc_case[-1]
-    RiskInstitutionalOrigin.objects.all().delete()
-    GovernanceRisk.objects.filter(pk=risk.pk).update(
-        program=None, institutional_id=None, institutionalized_at=None
-    )
-    notifications = Notification.objects.count()
-    migration = importlib.import_module("governance.migrations.0037_institutional_risk_origins")
-    migration.forward(apps, None)
-    risk.refresh_from_db()
-    first = risk.institutionalized_at
-    migration.forward(apps, None)
-    risk.refresh_from_db()
-    assert risk.institutionalized_at == first
-    assert risk.institutional_origins.get().confirmed_at == a.approved_at
-    assert Notification.objects.count() == notifications
-
-
 def test_rta_and_disposition_end_to_end(grc_case, client, settings, tmp_path):
     from compliance.services.dispositions import decide_disposition
     from compliance.services.reports import create_rta, generate_report

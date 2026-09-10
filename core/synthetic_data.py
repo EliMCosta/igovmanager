@@ -255,6 +255,8 @@ from integrations.models import (
     WebhookState,
 )
 from work.models import PlanningActionProjectLink, Project, Task, TaskOrigin
+from work.project_models import TaskDependency
+from work.project_services import create_baseline, save_dependency, save_resource
 from work.services import (
     add_attachment,
     add_checklist_item,
@@ -268,7 +270,7 @@ from work.services import (
     transition_task,
 )
 
-DATASET_VERSION = "2026.2-realistic-v9"
+DATASET_VERSION = "2026.2-realistic-v10"
 DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
 CURRENT_PLANNING_CODE = "ACE-PETIPDTI-2026"
@@ -1688,6 +1690,7 @@ def _configure_program_controls(
             sort_order=index,
         )
         from compliance.services.procedures import draft_revision, review_revision, submit_revision
+
         author = get_user_model().objects.get(username="bruno.governanca")
         reviewer = get_user_model().objects.get(username="carla.conformidade")
         revision = draft_revision(test, author)
@@ -2117,6 +2120,38 @@ def _seed_work(context: SyntheticContext) -> None:
     for user in (diego, katia):
         add_project_member(actor=admin, project=project, user=user, unit=context.units["TIC"])
     project = transition_project(actor=admin, project=project, target_status="ACTIVE")
+    infrastructure = create_task(
+        actor=admin,
+        project=project,
+        assignee=bruno,
+        structure_type="PACKAGE",
+        title="Implantação da infraestrutura redundante",
+        position=1,
+        description="Inventário, conectividade e replicação do ambiente do portal.",
+        acceptance_criteria="Segundo nó disponível, replicação validada e inventário atualizado.",
+    )
+    validation = create_task(
+        actor=admin,
+        project=project,
+        assignee=katia,
+        structure_type="PACKAGE",
+        title="Homologação e transição para operação",
+        position=2,
+        description="Exercício de recuperação, aceite das áreas usuárias e passagem para sustentação.",
+        acceptance_criteria="RTO/RPO do ACE-PCN-01 demonstrados e operação orientada sobre o rollback.",
+    )
+    recovery = create_task(
+        actor=admin,
+        project=project,
+        assignee=diego,
+        parent=validation,
+        structure_type="PACKAGE",
+        title="Validação da recuperação",
+        position=1,
+        description="Preparar a janela e comprovar a recuperação do serviço.",
+        acceptance_criteria="Ata do exercício com tempos medidos e validação das áreas usuárias.",
+    )
+    tasks = []
     scenarios = (
         (
             "Validar inventário de dependências do portal",
@@ -2161,17 +2196,21 @@ def _seed_work(context: SyntheticContext) -> None:
             "Aquisição substituída pelo uso da infraestrutura de nuvem contratada.",
         ),
     )
-    for title, assignee, offset, transition, note in scenarios:
+    for position, (title, assignee, offset, transition, note) in enumerate(scenarios, start=1):
         task = create_task(
             actor=admin,
             project=project,
             title=title,
             description=note,
+            parent=recovery if position in {4, 5} else infrastructure,
+            position=position,
+            acceptance_criteria="Validação técnica registrada no checklist e evidências anexadas à tarefa.",
             assignee=assignee,
             start_date=context.today - timedelta(days=14),
             due_date=context.today + timedelta(days=offset),
             priority="HIGH" if offset < 0 else "NORMAL",
         )
+        tasks.append(task)
         follow_task(actor=bruno, task=task)
         item = add_checklist_item(actor=assignee, task=task, title="Registrar a validação técnica")
         if transition == "done":
@@ -2195,11 +2234,40 @@ def _seed_work(context: SyntheticContext) -> None:
     create_task(
         actor=admin,
         project=project,
+        parent=validation,
+        position=2,
+        acceptance_criteria="Roteiro revisado por arquiteto e vinculado à mudança CHG-ACE-001.",
         title="Revisar roteiro de rollback do cluster",
         description="Revisão por arquiteto antes da janela de mudança CHG-ACE-001.",
         required_role=AccessRole.objects.get(pk="SERVICE_ARCHITECT"),
         start_date=context.today,
         due_date=context.today + timedelta(days=5),
+    )
+    portal_acceptance = create_task(
+        actor=admin,
+        project=project,
+        assignee=bruno,
+        parent=validation,
+        title="Aceite da redundância do portal",
+        structure_type="MILESTONE",
+        position=3,
+        start_date=context.today + timedelta(days=35),
+        due_date=context.today + timedelta(days=35),
+        description="Decisão de entrada em operação após o exercício de recuperação.",
+        acceptance_criteria="Áreas usuárias e TIC aprovam a ata com os resultados de RTO/RPO.",
+    )
+    save_dependency(actor=admin, predecessor=tasks[1], successor=tasks[4], lag=1)
+    save_dependency(actor=admin, predecessor=tasks[2], successor=tasks[4])
+    save_dependency(actor=admin, predecessor=tasks[4], successor=portal_acceptance)
+    _seed_project_records(
+        context,
+        project,
+        delivery=infrastructure,
+        estimated="80000.00",
+        actual="32000.00",
+        scope="Implantar segundo nó, replicação, conectividade e homologar a recuperação do portal.",
+        risk_title="Atraso na liberação de conectividade pelo fornecedor",
+        risk_response="Escalonar a liberação com o fiscal do contrato e testar a rota antes da homologação.",
     )
     training = create_project(
         actor=admin,
@@ -2214,14 +2282,198 @@ def _seed_work(context: SyntheticContext) -> None:
     )
 
     PlanningActionProjectLink.objects.create(action=action, project=training, created_by=admin)
-    create_task(
+    preparation = create_task(
         actor=admin,
         project=training,
+        assignee=bruno,
+        structure_type="PACKAGE",
+        position=1,
+        title="Preparação da capacitação",
+        description="Organizar instrutor, laboratório, material e participantes.",
+        acceptance_criteria="Laboratório testado e material aprovado pela equipe de operação.",
+    )
+    execution = create_task(
+        actor=admin,
+        project=training,
+        assignee=bruno,
+        structure_type="PACKAGE",
+        position=2,
+        title="Execução e avaliação da capacitação",
+        description="Realizar oficina prática e avaliar a autonomia dos operadores.",
+        acceptance_criteria="Participantes executam o roteiro de recuperação e registram a avaliação.",
+    )
+    organization = create_task(
+        actor=admin,
+        project=training,
+        parent=preparation,
+        position=1,
+        acceptance_criteria="Instrutor confirmado, participantes convocados e laboratório reservado.",
         assignee=bruno,
         title="Organizar capacitação em recuperação de serviços",
         description="Definir instrutor, participantes e laboratório para a ação ACE-PESSOAL-01.",
         start_date=training.planned_start,
         due_date=training.planned_start + timedelta(days=7),
+    )
+
+    material = create_task(
+        actor=admin,
+        project=training,
+        assignee=bruno,
+        parent=preparation,
+        position=2,
+        title="Preparar laboratório e roteiro de recuperação",
+        description="Reproduzir o ambiente redundante em laboratório e revisar o roteiro de exercícios.",
+        acceptance_criteria="Roteiro executado integralmente em laboratório sem acesso à produção.",
+        start_date=training.planned_start,
+        due_date=training.planned_start + timedelta(days=12),
+    )
+    ready = create_task(
+        actor=admin,
+        project=training,
+        assignee=bruno,
+        parent=preparation,
+        position=3,
+        title="Prontidão da capacitação aprovada",
+        structure_type="MILESTONE",
+        start_date=training.planned_start + timedelta(days=15),
+        due_date=training.planned_start + timedelta(days=15),
+        description="Verificar infraestrutura, conteúdo e disponibilidade dos participantes.",
+        acceptance_criteria="Gestor aprova material, laboratório e lista de participantes.",
+    )
+    workshop = create_task(
+        actor=admin,
+        project=training,
+        assignee=bruno,
+        parent=execution,
+        position=1,
+        title="Realizar oficina de recuperação de serviços",
+        description="Simular falha do nó principal, failover e restauração em laboratório.",
+        acceptance_criteria="Presença registrada e cada participante conclui o exercício prático.",
+        start_date=training.planned_start + timedelta(days=18),
+        due_date=training.planned_start + timedelta(days=22),
+    )
+    evaluation = create_task(
+        actor=admin,
+        project=training,
+        assignee=bruno,
+        parent=execution,
+        position=2,
+        title="Consolidar avaliação dos operadores",
+        description="Consolidar resultados dos exercícios e identificar reforços de capacitação.",
+        acceptance_criteria="Pelo menos 80% dos participantes executam a recuperação sem auxílio.",
+        start_date=training.planned_start + timedelta(days=25),
+        due_date=training.planned_start + timedelta(days=30),
+    )
+    finished = create_task(
+        actor=admin,
+        project=training,
+        assignee=bruno,
+        parent=execution,
+        position=3,
+        title="Equipe habilitada para recuperação",
+        structure_type="MILESTONE",
+        description="Aceite da capacitação pelo gestor e pela equipe de operação.",
+        acceptance_criteria="Relatório de avaliação aprovado e material disponibilizado à sustentação.",
+        start_date=training.planned_end,
+        due_date=training.planned_end,
+    )
+    save_dependency(actor=admin, predecessor=organization, successor=material, dependency_type="SS")
+    for predecessor, successor in (
+        (organization, ready),
+        (material, ready),
+        (ready, workshop),
+        (workshop, evaluation),
+        (evaluation, finished),
+    ):
+        save_dependency(actor=admin, predecessor=predecessor, successor=successor)
+    _seed_project_records(
+        context,
+        training,
+        delivery=preparation,
+        estimated="12000.00",
+        actual="0.00",
+        scope="Preparar laboratório, capacitar operadores e avaliar a recuperação de serviços em oficina prática.",
+        risk_title="Indisponibilidade dos operadores durante a oficina",
+        risk_response="Reservar agenda com antecedência e dividir participantes em turmas com cobertura operacional.",
+    )
+
+
+def _seed_project_records(context, project, *, delivery, estimated, actual, scope, risk_title, risk_response):
+    admin = context.users["admin.local"]
+    save_resource(
+        actor=admin,
+        project=project,
+        kind="abertura",
+        values={
+            "justification": project.description,
+            "scope": scope,
+            "sponsor": "Diretoria de Tecnologia da Informação e Comunicação",
+            "success_criteria": delivery.acceptance_criteria,
+        },
+    )
+    for name, role, expectations in (
+        ("Coordenação de TIC", "Patrocinador", "Entregas aceitas dentro do prazo e orçamento aprovados."),
+        (
+            "Equipe de operação",
+            "Responsável pela sustentação",
+            "Roteiros testados e conhecimento transferido.",
+        ),
+        (
+            "Áreas usuárias do portal",
+            "Validador do serviço",
+            "Continuidade do atendimento durante a transição.",
+        ),
+    ):
+        save_resource(
+            actor=admin,
+            project=project,
+            kind="partes-interessadas",
+            values={
+                "name": name,
+                "role": role,
+                "expectations": expectations,
+            },
+        )
+    cost = save_resource(
+        actor=admin,
+        project=project,
+        kind="custos",
+        values={
+            "delivery": delivery,
+            "description": delivery.title,
+            "estimated": Decimal(estimated),
+            "actual": Decimal(actual),
+        },
+    )
+    save_resource(
+        actor=admin,
+        project=project,
+        kind="riscos",
+        values={
+            "title": risk_title,
+            "assessment": "Probabilidade média e impacto alto: pode postergar o aceite da entrega.",
+            "response": risk_response,
+        },
+    )
+    save_resource(
+        actor=admin,
+        project=project,
+        kind="mudancas",
+        values={
+            "title": "Reserva adicional de suporte especializado",
+            "justification": "Solicitar reforço para acompanhar os exercícios de recuperação.",
+            "scope_impact": "Apoio especializado durante a validação, preservando as entregas previstas.",
+            "schedule_impact": "Sem alteração das datas; decisão necessária antes da execução dos exercícios.",
+            "cost_impact": "Acréscimo proposto de R$ 2.000,00, sujeito à aprovação do gestor.",
+            "cost": cost,
+            "proposed_estimated": Decimal(estimated) + Decimal("2000.00"),
+        },
+    )
+    create_baseline(
+        actor=admin,
+        project=project,
+        title="Cronograma de referência para aceite",
+        justification="Registrar EAP, marcos e dependências para comparar a execução do projeto.",
     )
 
 
@@ -2571,6 +2823,20 @@ def _verify_execution_data() -> None:
     projects = Project.objects.filter(code__startswith="ACE-PRJ-")
     for project in projects:
         project.full_clean()
+        if not (
+            project.tasks.filter(structure_type="PACKAGE", children__isnull=False).exists()
+            and project.tasks.filter(structure_type="MILESTONE").exists()
+            and project.schedule_baselines.exists()
+            and hasattr(project, "charter")
+            and project.stakeholders.exists()
+            and project.costs.exists()
+            and project.project_risks.exists()
+            and project.change_requests.exists()
+            and TaskDependency.objects.filter(predecessor__project=project).exists()
+        ):
+            raise CommandError(f"Planejamento detalhado incompleto no projeto {project.code}.")
+        for dependency in TaskDependency.objects.filter(predecessor__project=project):
+            dependency.full_clean()
         for task in project.tasks.all():
             task.full_clean()
             if task.is_terminal != (task.closed_at is not None):
@@ -2613,6 +2879,15 @@ def _dataset_counts() -> dict[str, int]:
         "manual_tasks": Task.objects.filter(
             project__code__startswith="ACE-PRJ-", origin=TaskOrigin.MANUAL
         ).count(),
+        "project_packages": Task.objects.filter(
+            project__code__startswith="ACE-PRJ-", structure_type="PACKAGE"
+        ).count(),
+        "project_milestones": Task.objects.filter(
+            project__code__startswith="ACE-PRJ-", structure_type="MILESTONE"
+        ).count(),
+        "project_dependencies": TaskDependency.objects.filter(
+            predecessor__project__code__startswith="ACE-PRJ-"
+        ).count(),
         "monitoring_reports": PlanningMonitoringPeriod.objects.filter(state="APPROVED").count(),
         "planning_improvements": PlanningImprovement.objects.count(),
         "services": Service.objects.count(),
@@ -2654,7 +2929,10 @@ def verify_synthetic_data() -> dict[str, int]:
     counts = _dataset_counts()
     minimums = {
         "projects": 2,
-        "manual_tasks": 8,
+        "manual_tasks": 19,
+        "project_packages": 5,
+        "project_milestones": 3,
+        "project_dependencies": 9,
         "monitoring_reports": 1,
         "planning_improvements": 1,
         "services": 4,

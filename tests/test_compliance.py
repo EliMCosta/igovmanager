@@ -303,8 +303,10 @@ def configured_baseline(program, release, control, actor, *, parent_revision=Non
 def complete_control_test(assessment, actor):
     test = ControlTest.objects.create(
         program_control=assessment.program_control,
-        name="Verificação do controle", objective="Verificar implementação",
-        procedure="Inspecionar evidências", expected_result="Controle implementado",
+        name="Verificação do controle",
+        objective="Verificar implementação",
+        procedure="Inspecionar evidências",
+        expected_result="Controle implementado",
     )
     approve_test(test)
     assessment.test_runs.update(result="PASS")
@@ -602,9 +604,9 @@ def test_readiness_campaign_cancellation_and_program_archival_complete_the_cycle
             actor=manager,
         )
 
-    events = AuditEvent.objects.filter(
-        object_id__in=[str(campaign.pk), str(program.pk)]
-    ).values_list("action", flat=True)
+    events = AuditEvent.objects.filter(object_id__in=[str(campaign.pk), str(program.pk)]).values_list(
+        "action", flat=True
+    )
     assert set(events) >= {
         "COMPLIANCE_CAMPAIGN_CANCELLED",
         "COMPLIANCE_PROGRAM_ARCHIVED",
@@ -682,9 +684,7 @@ def test_cancelled_campaign_freezes_test_runs_and_evidence(
 
 
 @pytest.mark.django_db
-def test_scheduler_does_not_create_work_for_an_archived_program(
-    catalog_factory, user_factory
-):
+def test_scheduler_does_not_create_work_for_an_archived_program(catalog_factory, user_factory):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="ARCH-SCHED", name="Programa arquivado")
@@ -701,9 +701,7 @@ def test_scheduler_does_not_create_work_for_an_archived_program(
 
 
 @pytest.mark.django_db
-def test_scheduler_replaces_cancelled_work_without_overdue_alerts(
-    catalog_factory, user_factory
-):
+def test_scheduler_replaces_cancelled_work_without_overdue_alerts(catalog_factory, user_factory):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="CANCEL-SCHED", name="Campanha cancelada")
@@ -759,7 +757,6 @@ def test_scheduler_does_not_recreate_a_same_day_cancelled_recurrence(
 
 
 @pytest.mark.django_db
-
 def test_readiness_validates_all_rasci_assignees_and_link_scope(
     catalog_factory, user_factory, unit, other_unit
 ):
@@ -797,10 +794,7 @@ def test_readiness_validates_all_rasci_assignees_and_link_scope(
 def test_internal_program_list_is_paginated_in_groups_of_thirty(client, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     ComplianceProgram.objects.bulk_create(
-        [
-            ComplianceProgram(code=f"PAG-{index:02d}", name=f"Programa {index:02d}")
-            for index in range(31)
-        ]
+        [ComplianceProgram(code=f"PAG-{index:02d}", name=f"Programa {index:02d}") for index in range(31)]
     )
     client.force_login(manager)
 
@@ -1196,9 +1190,7 @@ def test_baseline_defaults_rechecks_state_before_bulk_update(
 
 
 @pytest.mark.django_db
-def test_explicit_unit_adoption_and_central_result_inheritance(
-    client, catalog_factory, user_factory, unit
-):
+def test_explicit_unit_adoption_and_central_result_inheritance(client, catalog_factory, user_factory, unit):
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
@@ -1250,7 +1242,6 @@ def test_explicit_unit_adoption_and_central_result_inheritance(
     )
     submit_assessment(assessment, executor)
     approve_assessment(assessment, second_line)
-
 
     unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     child = ComplianceProgram.objects.create(code="LOCAL", name="Unidade", unit=unit, parent=institutional)
@@ -1344,7 +1335,6 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
 
 
 @pytest.mark.django_db
-
 def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(catalog_factory, user_factory):
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -1466,13 +1456,13 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     submitted = client.post(request_url, {"format": ReportFormat.CSV, "campaign": campaign.pk})
     assert submitted.status_code == 302
     assert submitted.url == reverse("compliance:report-list")
-    assert ComplianceReport.objects.filter(program=ready_program, campaign=campaign, requested_by=manager).exists()
+    assert ComplianceReport.objects.filter(
+        program=ready_program, campaign=campaign, requested_by=manager
+    ).exists()
 
 
 @pytest.mark.django_db
-def test_program_form_cancel_returns_creation_to_list_and_edit_to_detail(
-    client, user_factory
-):
+def test_program_form_cancel_returns_creation_to_list_and_edit_to_detail(client, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(
         code="CANCEL-CONTEXT",
@@ -1484,9 +1474,7 @@ def test_program_form_cancel_returns_creation_to_list_and_edit_to_detail(
     edition = client.get(reverse("compliance:program-edit", args=[program.pk]))
 
     assert creation.context["cancel_url"] == reverse("compliance:program-list")
-    assert edition.context["cancel_url"] == reverse(
-        "compliance:program-detail", args=[program.pk]
-    )
+    assert edition.context["cancel_url"] == reverse("compliance:program-detail", args=[program.pk])
 
 
 @pytest.mark.django_db
@@ -1508,14 +1496,15 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
     )
     client.force_login(second_line)
 
-    engagements_page = client.get(
-        reverse("compliance:external-audit-engagement-list")
-    ).content.decode()
+    engagements_page = client.get(reverse("compliance:external-audit-engagement-list")).content.decode()
     assert "Nova auditoria externa" in engagements_page
-    assert reverse(
-        "compliance:external-audit-engagement-create",
-        args=[program.pk],
-    ) in engagements_page
+    assert (
+        reverse(
+            "compliance:external-audit-engagement-create",
+            args=[program.pk],
+        )
+        in engagements_page
+    )
 
     reports_page = client.get(reverse("compliance:external-report-list")).content.decode()
     assert "Registrar relatório" in reports_page
@@ -1562,9 +1551,7 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
     engagement.save(update_fields=["status", "updated_at"])
     viewer = user_factory(role=Role.VIEWER)
     client.force_login(viewer)
-    engagements_page = client.get(
-        reverse("compliance:external-audit-engagement-list")
-    ).content.decode()
+    engagements_page = client.get(reverse("compliance:external-audit-engagement-list")).content.decode()
     reports_page = client.get(reverse("compliance:external-report-list")).content.decode()
     findings_page = client.get(reverse("compliance:finding-list")).content.decode()
     assert "Nova auditoria externa" not in engagements_page
@@ -1593,9 +1580,7 @@ def test_external_audit_manager_can_open_creation_without_program_review_capabil
     )
     client.force_login(manager)
 
-    response = client.get(
-        reverse("compliance:external-audit-engagement-create", args=[program.pk])
-    )
+    response = client.get(reverse("compliance:external-audit-engagement-create", args=[program.pk]))
 
     assert response.status_code == 200
 
@@ -1640,9 +1625,7 @@ def test_assessment_approval_advances_due_date_after_owner_role_is_removed(
 
 
 @pytest.mark.django_db
-def test_external_audit_finding_tracks_response_and_providences_separately(
-    tmp_path, user_factory, unit
-):
+def test_external_audit_finding_tracks_response_and_providences_separately(tmp_path, user_factory, unit):
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     action_owner = user_factory(role=Role.SERVICE_ARCHITECT)
@@ -1726,8 +1709,7 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
         )
         unanswered_finding.refresh_from_db()
         assert any(
-            item["url"]
-            == reverse("compliance:finding-detail", args=[unanswered_finding.pk])
+            item["url"] == reverse("compliance:finding-detail", args=[unanswered_finding.pk])
             for item in collect_open_responsibilities(owner, raw_domain="conformidade")["tasks"]
         )
 
@@ -1744,9 +1726,7 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
         )
         finding_notification = Notification.objects.get(
             recipient=owner,
-            dedup_key=(
-                f"compliance-external-finding-assigned:{finding.pk}:{finding.owner_id}"
-            ),
+            dedup_key=(f"compliance-external-finding-assigned:{finding.pk}:{finding.owner_id}"),
         )
         assert BackgroundJob.objects.filter(
             job_type="notification.email",
@@ -1773,8 +1753,9 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
         )
         notification_title_max_length = Notification._meta.get_field("title").max_length
         assert action.title == "R" * 240
-        assert action_notification.title == (
-            f"Providência atribuída: {action.title}"[:notification_title_max_length]
+        assert (
+            action_notification.title
+            == (f"Providência atribuída: {action.title}"[:notification_title_max_length])
         )
         assert BackgroundJob.objects.filter(
             job_type="notification.email",
@@ -1958,9 +1939,7 @@ def test_external_audit_engagement_can_be_closed_after_pending_work_is_resolved(
         )
 
     client.force_login(second_line)
-    response = client.post(
-        reverse("compliance:external-audit-engagement-close", args=[engagement.pk])
-    )
+    response = client.post(reverse("compliance:external-audit-engagement-close", args=[engagement.pk]))
 
     assert response.status_code == 302
     engagement.refresh_from_db()
@@ -1990,9 +1969,7 @@ def test_external_audit_engagement_can_be_closed_after_pending_work_is_resolved(
 
 
 @pytest.mark.django_db
-def test_second_line_registers_external_report_and_finding_through_web(
-    tmp_path, client, user_factory
-):
+def test_second_line_registers_external_report_and_finding_through_web(tmp_path, client, user_factory):
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="WEB-EXT", name="Achados externos pela web")
@@ -2010,9 +1987,7 @@ def test_second_line_registers_external_report_and_finding_through_web(
     )
     engagement = ExternalAuditEngagement.objects.get(reference="AUD-WEB-01")
     assert response.status_code == 302
-    assert response.url == reverse(
-        "compliance:external-audit-engagement-detail", args=[engagement.pk]
-    )
+    assert response.url == reverse("compliance:external-audit-engagement-detail", args=[engagement.pk])
     with override_settings(MEDIA_ROOT=tmp_path):
         response = client.post(
             reverse("compliance:external-report-create", args=[engagement.pk]),
@@ -2044,9 +2019,7 @@ def test_second_line_registers_external_report_and_finding_through_web(
                 "severity": "HIGH",
                 "owner": str(owner.pk),
                 "response_due_date": report.response_due_date.isoformat(),
-                "remediation_due_date": (
-                    timezone.localdate() + timedelta(days=30)
-                ).isoformat(),
+                "remediation_due_date": (timezone.localdate() + timedelta(days=30)).isoformat(),
             },
         )
         finding = ComplianceFinding.objects.get(reference="ACH-WEB-01")
@@ -2057,9 +2030,7 @@ def test_second_line_registers_external_report_and_finding_through_web(
 
 
 @pytest.mark.django_db
-def test_external_audit_reports_api_is_for_second_line_not_audit_unit(
-    tmp_path, client, user_factory, unit
-):
+def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, client, user_factory, unit):
     audit_user = user_factory(role=Role.AUDITOR)
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -2109,9 +2080,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(
                 "title": "Evidências prévias",
                 "request_text": "Apresentar documentos antes da emissão do relatório.",
                 "received_on": timezone.localdate().isoformat(),
-                "response_due_date": (
-                    timezone.localdate() + timedelta(days=5)
-                ).isoformat(),
+                "response_due_date": (timezone.localdate() + timedelta(days=5)).isoformat(),
                 "owner": str(owner.pk),
             },
         )
@@ -2219,28 +2188,16 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(
         assert "risk_disposition" in inconsistent_risk_response.json()["error"]["detail"]
 
         client.force_login(action_owner)
-        scoped_children = client.get(
-            f"/api/v1/conformidade/relatorios-auditoria/{report_id}/achados/"
-        )
+        scoped_children = client.get(f"/api/v1/conformidade/relatorios-auditoria/{report_id}/achados/")
         assert scoped_children.status_code == 200
         assert [item["id"] for item in scoped_children.json()] == [str(visible_finding.pk)]
-        report_detail = client.get(
-            reverse("compliance:external-report-detail", args=[report_id])
-        )
+        report_detail = client.get(reverse("compliance:external-report-detail", args=[report_id]))
         assert report_detail.status_code == 200
         assert "Achado pela API" in report_detail.content.decode()
         assert "Achado reservado a outra equipe" not in report_detail.content.decode()
+        assert client.get(reverse("compliance:external-report-download", args=[report_id])).status_code == 403
         assert (
-            client.get(
-                reverse("compliance:external-report-download", args=[report_id])
-            ).status_code
-            == 403
-        )
-        assert (
-            client.get(
-                f"/api/v1/conformidade/relatorios-auditoria/{report_id}/download/"
-            ).status_code
-            == 403
+            client.get(f"/api/v1/conformidade/relatorios-auditoria/{report_id}/download/").status_code == 403
         )
         engagement_detail = client.get(
             reverse("compliance:external-audit-engagement-detail", args=[engagement_id])
@@ -2258,9 +2215,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(
         assert listed_engagement.reports.count() == 1
 
         client.force_login(second_line)
-        response = client.post(
-            f"/api/v1/conformidade/auditorias-externas/{engagement_id}/encerrar/"
-        )
+        response = client.post(f"/api/v1/conformidade/auditorias-externas/{engagement_id}/encerrar/")
         assert response.status_code == 400
 
 
@@ -2276,9 +2231,7 @@ def test_audit_role_cannot_be_combined_with_compliance_roles(user_factory):
 
 
 @pytest.mark.django_db
-def test_pre_report_diligence_is_linked_reviewed_sent_and_closed(
-    tmp_path, client, user_factory
-):
+def test_pre_report_diligence_is_linked_reviewed_sent_and_closed(tmp_path, client, user_factory):
     coordinator = user_factory(role=Role.COMPLIANCE_MANAGER)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -2327,9 +2280,7 @@ def test_pre_report_diligence_is_linked_reviewed_sent_and_closed(
     ).exists()
     assert Notification.objects.filter(
         recipient=reviewer,
-        dedup_key__startswith=(
-            f"external-audit-diligence-escalation:{overdue_diligence.pk}:"
-        ),
+        dedup_key__startswith=(f"external-audit-diligence-escalation:{overdue_diligence.pk}:"),
     ).exists()
     assert any(
         item["url"]
@@ -2610,7 +2561,6 @@ def test_scheduler_does_not_duplicate_open_assessments(catalog_factory, user_fac
 
 
 @pytest.mark.django_db
-
 def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factory, user_factory, monkeypatch):
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -2877,7 +2827,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     assert "my_followups" not in dashboard_response.context["compliance_dashboard"]
     body = dashboard_response.content.decode()
     assert "2 / 1" not in body
-    assert "3 <span class=\"metric-value-unit\">pendências</span>" in body
+    assert '3 <span class="metric-value-unit">pendências</span>' in body
     assert "Minhas tarefas abertas" not in body
 
     program_control.tests.update(active=False)
@@ -2895,9 +2845,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     assert invalid_response.context["issue"] == ""
     assert invalid_response.context["total"] == 1
 
-    assert client.get(
-        reverse("compliance:assessment-list"), {"focus": "overdue"}
-    ).context["total"] == 0
+    assert client.get(reverse("compliance:assessment-list"), {"focus": "overdue"}).context["total"] == 0
     for deadline in ["response-overdue", "remediation-overdue", "diligence-overdue"]:
         response = client.get(reverse("compliance:tracking-list"), {"deadline": deadline})
         assert response.status_code == 200
@@ -2910,10 +2858,12 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
         {"domain": "conformidade"},
     )
     assert task_response.status_code == 200
-    assert {
-        item.title.split(" · ", 1)[0]
-        for item in task_response.context["page"].object_list
-    } == {"Achado", "Avaliação", "Diligência", "Providência"}
+    assert {item.title.split(" · ", 1)[0] for item in task_response.context["page"].object_list} == {
+        "Achado",
+        "Avaliação",
+        "Diligência",
+        "Providência",
+    }
 
 
 @pytest.mark.django_db
@@ -2972,8 +2922,12 @@ def test_report_exports_preserve_program_scope(client, user_factory, unit, other
     manager = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
     local = ComplianceProgram.objects.create(code="LOCAL-EXPORT", name="Local", unit=unit)
     other = ComplianceProgram.objects.create(code="OTHER-EXPORT", name="Outra unidade", unit=other_unit)
-    local_report = ComplianceReport.objects.create(program=local, format=ReportFormat.CSV, requested_by=manager)
-    other_report = ComplianceReport.objects.create(program=other, format=ReportFormat.CSV, requested_by=manager)
+    local_report = ComplianceReport.objects.create(
+        program=local, format=ReportFormat.CSV, requested_by=manager
+    )
+    other_report = ComplianceReport.objects.create(
+        program=other, format=ReportFormat.CSV, requested_by=manager
+    )
     client.force_login(manager)
 
     listing = client.get(reverse("compliance:report-list"))
@@ -3005,8 +2959,9 @@ def test_report_download_is_audited_for_web_and_api(tmp_path, client, user_facto
         assert api_response.status_code == 200
 
     assert set(
-        AuditEvent.objects.filter(action="DOWNLOAD", object_id=str(report.pk))
-        .values_list("source", flat=True)
+        AuditEvent.objects.filter(action="DOWNLOAD", object_id=str(report.pk)).values_list(
+            "source", flat=True
+        )
     ) == {"WEB", "API"}
 
 

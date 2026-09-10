@@ -8,7 +8,7 @@ from core.models import AccessRole, Capability, OrganizationUnit
 from governance.models import InstitutionalObjective
 
 from .models import Project, ProjectMember, Task, TaskPoolPolicy
-from .permissions import project_queryset_for_user
+from .permissions import project_queryset_for_user, task_queryset_for_user
 
 
 class StyledFormMixin:
@@ -38,7 +38,10 @@ class ProjectForm(StyledModelForm):
             "title",
             "description",
             "unit",
+            "approach",
+            "manager_role",
             "manager",
+            "product_manager",
             "priority",
             "institutional_objective",
             "planned_start",
@@ -49,7 +52,7 @@ class ProjectForm(StyledModelForm):
             "title": "Título",
             "description": "Descrição",
             "unit": "Unidade líder",
-            "manager": "Gestor",
+            "manager": "Responsável principal",
             "priority": "Prioridade",
             "institutional_objective": "OEI preponderante (PEI)",
             "planned_start": "Início planejado",
@@ -60,13 +63,18 @@ class ProjectForm(StyledModelForm):
             "planned_start": forms.DateInput(attrs={"type": "date"}),
             "planned_end": forms.DateInput(attrs={"type": "date"}),
         }
+        help_texts = {
+            "manager_role": "Tradicional e Tradicional + OKR: gestor de projeto. SCRUM/Ágil: Scrum master ou líder técnico.",
+            "product_manager": "Opcional.",
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
-        self.fields["manager"].queryset = get_user_model().objects.filter(is_active=True).order_by(
-            "first_name", "last_name", "username"
+        self.fields["manager"].queryset = (
+            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
         )
+        self.fields["product_manager"].queryset = self.fields["manager"].queryset
         approved_oeis = InstitutionalObjective.objects.filter(
             document__current_revision__isnull=False,
             versions__document_revision_id=F("document__current_revision_id"),
@@ -76,9 +84,7 @@ class ProjectForm(StyledModelForm):
             approved_oeis = InstitutionalObjective.objects.filter(
                 Q(pk__in=approved_oeis.values("pk")) | Q(pk=selected_id)
             )
-        self.fields["institutional_objective"].queryset = approved_oeis.distinct().order_by(
-            "code"
-        )
+        self.fields["institutional_objective"].queryset = approved_oeis.distinct().order_by("code")
         self.fields["institutional_objective"].required = False
         if self.instance and not self.instance._state.adding:
             self.fields["code"].disabled = True
@@ -93,8 +99,8 @@ class ProjectMemberForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["user"].queryset = get_user_model().objects.filter(is_active=True).order_by(
-            "first_name", "last_name", "username"
+        self.fields["user"].queryset = (
+            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
         )
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
 
@@ -109,6 +115,10 @@ class TaskForm(StyledModelForm):
             "description",
             "priority",
             "kind",
+            "structure_type",
+            "parent",
+            "position",
+            "acceptance_criteria",
             "start_date",
             "due_date",
             "assignee",
@@ -128,6 +138,14 @@ class TaskForm(StyledModelForm):
             "required_role": "Papel requerido",
             "required_capability": "Capacidade requerida",
         }
+        help_texts = {
+            "structure_type": (
+                "Entregas decompõem o escopo; uma entrega sem outras entregas abaixo é um pacote de trabalho. "
+                "Atividades executam o trabalho e marcos indicam eventos de duração zero no cronograma."
+            ),
+            "parent": "Selecione a entrega, o pacote de trabalho ou a atividade a que este item pertence.",
+            "acceptance_criteria": "Condições verificáveis para aceitar a entrega ou concluir a atividade.",
+        }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 5}),
             "start_date": forms.DateInput(attrs={"type": "date"}),
@@ -137,12 +155,30 @@ class TaskForm(StyledModelForm):
     def __init__(self, *args, actor=None, project=None, **kwargs):
         super().__init__(*args, **kwargs)
         projects = project_queryset_for_user(actor, detail=True) if actor else Project.objects.none()
-        self.fields["project"].queryset = projects.exclude(
-            status__in=["COMPLETED", "CANCELLED"]
-        ).order_by("code")
+        self.fields["project"].queryset = projects.exclude(status__in=["COMPLETED", "CANCELLED"]).order_by(
+            "code"
+        )
+        current_project = project
+        if project is None and self.is_bound:
+            from uuid import UUID
+
+            try:
+                current_project = projects.filter(pk=UUID(self.data.get("project", ""))).first()
+            except (ValueError, TypeError, AttributeError):
+                current_project = None
+        elif project is None and self.instance.project_id:
+            current_project = self.instance.project
+        self.fields["parent"].queryset = (
+            task_queryset_for_user(actor)
+            .filter(project=current_project, source_managed=False)
+            .exclude(pk=self.instance.pk)
+            .exclude(structure_type="MILESTONE")
+            if current_project
+            else Task.objects.none()
+        )
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
-        self.fields["assignee"].queryset = get_user_model().objects.filter(is_active=True).order_by(
-            "first_name", "last_name", "username"
+        self.fields["assignee"].queryset = (
+            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
         )
         self.fields["required_role"].queryset = AccessRole.objects.filter(active=True)
         self.fields["required_capability"].queryset = Capability.objects.all()
@@ -178,8 +214,8 @@ class TaskAssignmentForm(StyledFormMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["assignee"].queryset = get_user_model().objects.filter(is_active=True).order_by(
-            "first_name", "last_name", "username"
+        self.fields["assignee"].queryset = (
+            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
         )
         self._style_fields()
 

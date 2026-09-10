@@ -10,6 +10,34 @@ from django.utils.html import format_html
 
 register = template.Library()
 
+ACTION_ICON_PATHS = {
+    "edit": "M16 3l5 5M3 21l5-1L21 7a2 2 0 0 0-4-4L4 16z",
+    "search": "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
+    "filter": "M3 4h18l-7 8v7l-4 2v-9z",
+    "download": "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+    "back": "M19 12H5m6-6-6 6 6 6",
+    "clear": "M6 6l12 12M6 18 18 6",
+    "add": "M12 5v14M5 12h14",
+    "undo": "M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12",
+    "redo": "m15 4 5 5-5 5M20 9H10a6 6 0 0 0 0 12",
+    "start": "M5 4v16M19 5l-9 7 9 7z",
+    "calendar": "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M11 14h2v2h-2z",
+    "keyboard": "M2 5h20v14H2zM6 9h1m4 0h1m4 0h1M6 12h1m4 0h1m4 0h1M7 16h10",
+    "expand": "M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6",
+    "collapse": "M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6",
+    "expand_all": "m7 8 5-5 5 5M7 16l5 5 5-5",
+    "collapse_all": "m7 3 5 5 5-5M7 21l5-5 5 5",
+}
+
+
+@register.simple_tag
+def action_icon(name):
+    path = ACTION_ICON_PATHS[name]
+    return format_html(
+        '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="{}"/></svg>',
+        path,
+    )
+
 
 @register.filter
 def form_field_anchor(bound_field) -> str:
@@ -252,9 +280,16 @@ def planning_relations(item, user):
     if item is None:
         return []
     label = item._meta.model_name
-    relations = {"service": "services", "itprocess": "processes", "contract": "contracts", "governancerisk": "governance_risks"}
+    relations = {
+        "service": "services",
+        "itprocess": "processes",
+        "contract": "contracts",
+        "governancerisk": "governance_risks",
+    }
     cycles = scoped_planning_cycles(user)
-    actions = PlanningAction.objects.filter(plan_revision__plan__cycle__in=cycles).select_related("plan_revision__plan__cycle")
+    actions = PlanningAction.objects.filter(plan_revision__plan__cycle__in=cycles).select_related(
+        "plan_revision__plan__cycle"
+    )
     if isinstance(item, Project):
         actions = actions.filter(project_links__project=item)
     elif label in relations:
@@ -266,15 +301,59 @@ def planning_relations(item, user):
         return []
     result = []
     for action in actions.distinct():
-        if visible(PlanningAction.objects.filter(pk=action.pk), user, action.plan_revision.plan.cycle).exists():
-            result.append({"title": str(action), "context": f"{action.plan_revision.plan.code} · revisão {action.plan_revision.revision}", "url": cycle_url(action.plan_revision.plan.cycle, "plan", revision=action.plan_revision, section="actions") + "#item-" + str(action.pk)})
+        if visible(
+            PlanningAction.objects.filter(pk=action.pk), user, action.plan_revision.plan.cycle
+        ).exists():
+            result.append(
+                {
+                    "title": str(action),
+                    "context": f"{action.plan_revision.plan.code} · revisão {action.plan_revision.revision}",
+                    "url": cycle_url(
+                        action.plan_revision.plan.cycle,
+                        "plan",
+                        revision=action.plan_revision,
+                        section="actions",
+                    )
+                    + "#item-"
+                    + str(action.pk),
+                }
+            )
     if label in {"service", "itprocess", "contract"}:
-        needs = PlanningNeed.objects.filter(campaign__foundation__cycle__in=cycles, **{relations[label]: item}).select_related("campaign__foundation__cycle")
+        needs = PlanningNeed.objects.filter(
+            campaign__foundation__cycle__in=cycles, **{relations[label]: item}
+        ).select_related("campaign__foundation__cycle")
         for need in needs.distinct():
-            if visible(PlanningNeed.objects.filter(pk=need.pk), user, need.campaign.foundation.cycle).exists():
-                result.append({"title": str(need), "context": "Necessidade · " + need.campaign.foundation.cycle.code, "url": cycle_url(need.campaign.foundation.cycle, "needs", foundation=need.campaign.foundation) + "#need-" + str(need.pk)})
+            if visible(
+                PlanningNeed.objects.filter(pk=need.pk), user, need.campaign.foundation.cycle
+            ).exists():
+                result.append(
+                    {
+                        "title": str(need),
+                        "context": "Necessidade · " + need.campaign.foundation.cycle.code,
+                        "url": cycle_url(
+                            need.campaign.foundation.cycle, "needs", foundation=need.campaign.foundation
+                        )
+                        + "#need-"
+                        + str(need.pk),
+                    }
+                )
     if label == "governancerisk":
-        for risk in PlanningRisk.objects.filter(linked_risk=item, plan_revision__plan__cycle__in=cycles).select_related("plan_revision__plan__cycle"):
+        for risk in PlanningRisk.objects.filter(
+            linked_risk=item, plan_revision__plan__cycle__in=cycles
+        ).select_related("plan_revision__plan__cycle"):
             if visible(PlanningRisk.objects.filter(pk=risk.pk), user, risk.plan_revision.plan.cycle).exists():
-                result.append({"title": risk.title, "context": "Risco do plano · " + risk.plan_revision.plan.code, "url": cycle_url(risk.plan_revision.plan.cycle, "plan", revision=risk.plan_revision, section="resources") + "#item-" + str(risk.pk)})
+                result.append(
+                    {
+                        "title": risk.title,
+                        "context": "Risco do plano · " + risk.plan_revision.plan.code,
+                        "url": cycle_url(
+                            risk.plan_revision.plan.cycle,
+                            "plan",
+                            revision=risk.plan_revision,
+                            section="resources",
+                        )
+                        + "#item-"
+                        + str(risk.pk),
+                    }
+                )
     return result

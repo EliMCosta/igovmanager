@@ -1,10 +1,21 @@
 {% extends "management/base.html" %}
 {% block title %}Copiar controles do catálogo SCF{% endblock %}
 {% block content %}
-<div class="content-heading"><div><h1>Copiar controles do catálogo SCF</h1><p>{{ revision.plan.code }} · revisão {{ revision.revision }} · {{ baseline.program }} · SCF {{ baseline.release.version }}</p></div><a class="btn btn-outline-primary" href="{% url 'management:planning-pdca' revision.pk %}">Voltar ao PDCA</a></div>
-<section class="panel mb-4">
-<form method="get" class="row g-3"><div class="col-md-6"><label class="form-label" for="q">Código ou texto</label><input id="q" name="q" class="form-control" value="{{ request.GET.q }}"></div><div class="col-md-4"><label class="form-label" for="domain">Domínio</label><select id="domain" name="domain" class="form-select"><option value="">Todos</option>{% for domain in domains %}<option value="{{ domain.pk }}"{% if request.GET.domain == domain.pk|stringformat:'s' %} selected{% endif %}>{{ domain }}</option>{% endfor %}</select></div><div class="col-md-2 align-self-end"><button class="btn btn-primary">Filtrar</button></div></form>
-</section>
+<div class="content-heading"><div><h1>Copiar controles do catálogo SCF</h1><p>{{ revision.plan.code }} · revisão {{ revision.revision }} · {{ baseline.program }} · SCF {{ baseline.release.version }}</p></div><a class="btn-icon btn btn-outline-primary" href="{% url 'management:planning-pdca' revision.pk %}" title="Voltar ao PDCA" aria-label="Voltar ao PDCA">{% include "_action_icon.html" with name="back" label="Voltar ao PDCA" %}</a></div>
+<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
+  <div class="filter-search"><label class="visually-hidden" for="q">Código ou texto</label><input id="q" name="q" type="search" class="form-control" value="{{ request.GET.q }}" placeholder="Código ou texto"></div>
+  <details class="filter-options">
+    {% include "management/_filter_toggle.html" %}
+    <div class="filter-options-body">
+      <div class="filter-fields">
+        <div class="filter-field"><label class="form-label" for="domain">Domínio</label><select id="domain" name="domain" class="form-select"><option value="">Todos</option>{% for domain in domains %}<option value="{{ domain.pk }}"{% if request.GET.domain == domain.pk|stringformat:'s' %} selected{% endif %}>{{ domain }}</option>{% endfor %}</select></div>
+      </div>
+      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+    </div>
+  </details>
+  <button class="btn-icon btn btn-primary" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>
+  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
+</form>
 <section class="panel"><form method="post">{% csrf_token %}
 {{ form.non_field_errors }}{{ form.controls.errors }}
 <p>Selecione os controles para este baseline. A cópia preserva a origem SCF e as configurações dos controles já adicionados.</p>

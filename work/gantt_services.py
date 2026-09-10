@@ -1,0 +1,537 @@
+"""Transactional Gantt editing with a read-only, in-memory preview."""
+
+from copy import deepcopy
+from datetime import date
+from uuid import UUID, uuid5
+
+from django.contrib.auth import get_user_model
+from django.core import signing
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+
+from core.models import AccessRole, Capability
+
+from .models import Project, Task, TaskDependency, TaskStatus, TaskStructure
+from .permissions import can_manage_project, can_manage_task, can_view_task
+from .project_queries import workspace_data
+from .project_services import (
+    ProjectConflict,
+    calculate_rollup,
+    calculate_schedule,
+    connected_projects,
+    fingerprint,
+    lock_graph,
+    record,
+    require_detail,
+    require_manager,
+    rollup,
+    save_dependency,
+    schedule_snapshot,
+    validate_dependency,
+    validate_draft_task,
+    validate_executed_dependency,
+)
+from .services import (
+    assign_task,
+    create_task,
+    prepare_task_transition,
+    return_task_to_pool,
+    transition_task,
+    update_task,
+)
+
+SALT = "work.gantt"
+
+
+def _load(actor, project):
+    require_detail(actor, project)
+    projects = connected_projects(project)
+    tasks = {
+        str(task.pk): task
+        for task in Task.objects.filter(project__in=projects)
+        .prefetch_related("activities")
+        .select_related("project", "parent", "assignee", "required_role", "required_capability", "unit")
+    }
+    dependencies = {}
+    for dep in TaskDependency.objects.filter(successor__project__in=projects):
+        dep.predecessor = tasks[str(dep.predecessor_id)]
+        dep.successor = tasks[str(dep.successor_id)]
+        dependencies[str(dep.pk)] = dep
+    return projects, tasks, dependencies
+
+
+def _version(projects):
+    return fingerprint(schedule_snapshot(projects))
+
+
+def capabilities(actor, task, grouped):
+    group = task.pk in grouped or task.structure_type == TaskStructure.PACKAGE
+    edit = can_manage_task(actor, task) and not task.is_terminal and not task.source_managed
+    dates = edit and not group and task.status == TaskStatus.TODO
+    reason = (
+        ""
+        if dates
+        else (
+            "Datas calculadas pelas atividades filhas."
+            if group
+            else "Atividade controlada pelo módulo de origem."
+            if task.source_managed
+            else "Somente atividades não iniciadas podem ser reagendadas."
+            if task.status != TaskStatus.TODO
+            else "Você não tem permissão para reagendar esta atividade."
+        )
+    )
+    actions = []
+    if not group:
+        if task.assignee_id == actor.pk:
+            if task.status in {TaskStatus.TODO, TaskStatus.WAITING, TaskStatus.BLOCKED}:
+                actions.append("start")
+            if task.status == TaskStatus.IN_PROGRESS:
+                actions.append("wait")
+            if task.status in {TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.WAITING}:
+                actions.append("block")
+            if not task.is_terminal and not task.source_managed:
+                actions.append("done")
+        if can_manage_task(actor, task) and not task.source_managed:
+            actions.append("reopen" if task.is_terminal else "cancel")
+    return {
+        "edit": edit,
+        "dates": dates,
+        "reason": reason,
+        "actions": actions,
+        "dependencies": can_manage_task(actor, task),
+    }
+
+
+def editor_data(*, actor, project):
+    projects, tasks, dependencies = _load(actor, project)
+    data = workspace_data(project, actor)
+    grouped = {task.parent_id for task in tasks.values() if task.parent_id}
+    for row in data["tasks"]:
+        task = tasks[row["id"]]
+        row["capabilities"] = capabilities(actor, task, grouped)
+        row["required_role"] = str(task.required_role_id) if task.required_role_id else None
+        row["required_capability"] = str(task.required_capability_id) if task.required_capability_id else None
+    # Editing the connected graph requires the same access as the schedule editor.
+    allowed = (
+        all(can_manage_project(actor, item) for item in projects)
+        and all(can_view_task(actor, task) for task in tasks.values())
+        and project.status not in {"COMPLETED", "CANCELLED"}
+    )
+    data.update(
+        {
+            "version": _version(projects),
+            "can_edit": allowed,
+            "dependency_graph": [
+                {"predecessor": str(dep.predecessor_id), "successor": str(dep.successor_id)}
+                for dep in dependencies.values()
+                if dep.successor.project_id != project.pk
+            ]
+            if allowed
+            else [],
+            "reason": ""
+            if allowed
+            else "A edição exige acesso de gestão ao cronograma completo e projeto aberto.",
+            "actor": actor.pk,
+            "start": project.planned_start.isoformat(),
+            "end": project.planned_end.isoformat(),
+            "users": [],
+            "roles": [],
+            "capabilities": [],
+        }
+    )
+    if allowed:
+        user_ids = {project.manager_id, *project.memberships.values_list("user_id", flat=True)}
+        data["users"] = [
+            {"id": user.pk, "label": user.get_full_name() or user.username}
+            for user in get_user_model().objects.filter(pk__in=user_ids, is_active=True)
+        ]
+        data["roles"] = [
+            {"id": str(obj.pk), "label": str(obj)} for obj in AccessRole.objects.filter(active=True)
+        ]
+        data["capabilities"] = [{"id": str(obj.pk), "label": str(obj)} for obj in Capability.objects.all()]
+    return data
+
+
+def _task_values(task):
+    return {
+        "title": task.title,
+        "start": task.start_date.isoformat() if task.start_date else None,
+        "end": task.due_date.isoformat() if task.due_date else None,
+        "status": task.status,
+        "assignee": task.assignee_id,
+        "type": task.structure_type,
+        "parent": str(task.parent_id) if task.parent_id else None,
+        "required_role": task.required_role_id,
+        "required_capability": task.required_capability_id,
+        "acceptance_criteria": task.acceptance_criteria,
+        "assignee_name": (task.assignee.get_full_name() or task.assignee.username)
+        if task.assignee
+        else "Pool",
+    }
+
+
+def _dependency_values(dep, refs):
+    return {
+        "predecessor": refs[dep.predecessor_id],
+        "successor": refs[dep.successor_id],
+        "lag": dep.lag,
+        "dependency_type": dep.dependency_type,
+    }
+
+
+def _related(model, pk):
+    if pk is None:
+        return None
+    try:
+        return model.objects.get(pk=pk)
+    except (model.DoesNotExist, ValueError, TypeError, ValidationError) as exc:
+        raise ValidationError("Referência inválida no rascunho.") from exc
+
+
+def _check_dependency(dep, dependencies, grouped):
+    validate_dependency(dep, dependencies=dependencies.values(), grouped=grouped)
+    if any(
+        other.pk != dep.pk
+        and other.predecessor_id == dep.predecessor_id
+        and other.successor_id == dep.successor_id
+        and other.dependency_type == dep.dependency_type
+        for other in dependencies.values()
+    ):
+        raise ValidationError("Esta dependência já existe.")
+    validate_executed_dependency(dep)
+
+
+@transaction.atomic
+def _preview(*, actor, project, version, operations):
+    projects, tasks, dependencies = _load(actor, project)
+    for item in projects:
+        require_manager(actor, item)
+    if project.status in {"COMPLETED", "CANCELLED"}:
+        raise ValidationError("Projeto encerrado não pode ser editado.")
+    if any(not can_view_task(actor, task) for task in tasks.values()):
+        raise PermissionDenied("O cronograma contém atividades restritas.")
+    if version != _version(projects):
+        raise ProjectConflict("O cronograma mudou; atualize a página antes de revisar o rascunho.")
+    before = {key: _task_values(task) for key, task in tasks.items()}
+    refs = {task.pk: key for key, task in tasks.items()}
+    before_deps = {key: _dependency_values(dep, refs) for key, dep in dependencies.items()}
+    steps = []
+    for index, op in enumerate(operations):
+        try:
+            kind, ref = op["type"], op["ref"]
+            grouped = {task.parent_id for task in tasks.values() if task.parent_id}
+            if kind == "create":
+                if not ref.startswith("new:") or ref in tasks:
+                    raise ValidationError("Referência de nova atividade inválida ou duplicada.")
+                parent = _related(Task, op.get("parent"))
+                if parent and (str(parent.pk) not in tasks or parent.project_id != project.pk):
+                    raise PermissionDenied("Agrupador fora do projeto.")
+                if parent:
+                    parent = tasks[str(parent.pk)]
+                    if any(
+                        d.predecessor_id == parent.pk or d.successor_id == parent.pk
+                        for d in dependencies.values()
+                    ):
+                        raise ValidationError("Remova as dependências antes de adicionar filhos.")
+                task = Task(
+                    id=uuid5(project.pk, ref),
+                    project=project,
+                    unit=project.unit,
+                    title=op["title"],
+                    start_date=op["start"],
+                    due_date=op["end"],
+                    structure_type=op["structure_type"],
+                    parent=parent,
+                    assignee=_related(get_user_model(), op.get("assignee")),
+                    required_role=_related(AccessRole, op.get("required_role")),
+                    required_capability=_related(Capability, op.get("required_capability")),
+                    acceptance_criteria=op.get("acceptance_criteria", ""),
+                    created_by=actor,
+                    updated_by=actor,
+                )
+                validate_draft_task(task, dependencies.values())
+                task._state.adding = False
+                tasks[ref] = task
+                refs[task.pk] = ref
+            elif kind in {"dependency", "remove_dependency"}:
+                existing = dependencies.get(ref)
+                if existing and existing.successor.project_id != project.pk:
+                    raise PermissionDenied("Dependência de outro projeto.")
+                if existing and not op.get("justification", "").strip():
+                    raise ValidationError("Informe a justificativa da alteração da dependência.")
+                if kind == "remove_dependency":
+                    if not existing:
+                        raise ValidationError("Dependência não encontrada.")
+                    del dependencies[ref]
+                else:
+                    left, right = tasks.get(op["predecessor"]), tasks.get(op["successor"])
+                    if (
+                        not left
+                        or not right
+                        or right.project_id != project.pk
+                        or (not existing and left.project_id != project.pk)
+                    ):
+                        raise PermissionDenied("Crie ligações entre atividades deste projeto.")
+                    if (
+                        existing
+                        and existing.predecessor.project_id != project.pk
+                        and (left.pk != existing.predecessor_id or right.pk != existing.successor_id)
+                    ):
+                        raise ValidationError(
+                            "Mantenha os extremos da dependência externa; altere apenas o intervalo."
+                        )
+                    if not existing and (not ref.startswith("link:") or ref in before_deps):
+                        raise ValidationError("Referência de nova dependência inválida.")
+                    dep = TaskDependency(
+                        id=existing.pk if existing else uuid5(project.pk, ref),
+                        predecessor=left,
+                        successor=right,
+                        lag=op["lag"],
+                        dependency_type=op.get(
+                            "dependency_type", existing.dependency_type if existing else "FS"
+                        ),
+                        created_by=actor,
+                    )
+                    _check_dependency(dep, dependencies, grouped)
+                    dependencies[ref] = dep
+            else:
+                task = tasks.get(ref)
+                if not task or task.project_id != project.pk or not can_manage_task(actor, task):
+                    raise PermissionDenied("Atividade fora do projeto ou sem permissão.")
+                if kind == "transition":
+                    prepare_task_transition(
+                        actor=actor,
+                        task=task,
+                        action=op["action"],
+                        justification=op.get("justification", ""),
+                        dependencies=list(dependencies.values()),
+                        grouped=grouped,
+                    )
+                elif kind == "dates":
+                    if not capabilities(actor, task, grouped)["dates"]:
+                        raise ValidationError(capabilities(actor, task, grouped)["reason"])
+                elif kind == "update":
+                    if not capabilities(actor, task, grouped)["edit"]:
+                        raise ValidationError("Esta atividade não permite editar dados.")
+                    task.title = op["title"]
+                    validate_draft_task(task, dependencies.values())
+                elif kind == "assign":
+                    if not capabilities(actor, task, grouped)["edit"]:
+                        raise ValidationError("Esta atividade não permite alterar responsável.")
+                    task.assignee = _related(get_user_model(), op["assignee"])
+                    if task.assignee is None:
+                        if not op.get("justification", "").strip():
+                            raise ValidationError("Informe a justificativa da devolução ao pool.")
+                        from .project_services import guard_execution_reset
+
+                        guard_execution_reset(task, dependencies.values())
+                        task._gantt_execution_start = None
+                        task._gantt_execution_unstarted = True
+                        task.status, task.closed_at = TaskStatus.TODO, None
+                    validate_draft_task(task, dependencies.values())
+            # Recalculate after each scheduling operation, preserving ordered status transitions.
+            schedule = []
+            if kind in {"create", "dates", "dependency", "remove_dependency"}:
+                ids = {str(t.pk): t for t in tasks.values()}
+                changes = (
+                    {str(tasks[ref].pk): {"start": op["start"], "end": op["end"]}}
+                    if kind in {"create", "dates"}
+                    else {}
+                )
+                schedule, conflicts = calculate_schedule(
+                    projects=projects,
+                    tasks=ids,
+                    dependencies=dependencies.values(),
+                    changes=changes,
+                )
+                if conflicts:
+                    raise ValidationError(conflicts)
+                for change in schedule:
+                    target = ids[change["id"]]
+                    target.start_date, target.due_date = (
+                        date.fromisoformat(change["start"]),
+                        date.fromisoformat(change["end"]),
+                    )
+                    validate_draft_task(target, dependencies.values())
+                schedule = [{**change, "id": refs[UUID(change["id"])]} for change in schedule]
+            calculate_rollup(list(tasks.values()))
+            steps.append({"operation": op, "schedule": schedule})
+        except ValidationError as exc:
+            raise ValidationError([f"Operação {index + 1}: {message}" for message in exc.messages]) from exc
+    changes = []
+    for key, task in tasks.items():
+        after = _task_values(task)
+        if before.get(key) != after:
+            changes.append(
+                {
+                    "kind": "task",
+                    "id": key,
+                    "title": task.title,
+                    "before": before.get(key),
+                    "after": after,
+                    "project": str(task.project_id),
+                    "indirect": not any(op["ref"] == key for op in operations),
+                }
+            )
+    after_deps = {key: _dependency_values(dep, refs) for key, dep in dependencies.items()}
+    for key in sorted(before_deps.keys() | after_deps.keys()):
+        if before_deps.get(key) != after_deps.get(key):
+            changes.append(
+                {
+                    "kind": "dependency",
+                    "id": key,
+                    "before": before_deps.get(key),
+                    "after": after_deps.get(key),
+                    "projects": sorted(
+                        {
+                            str(tasks[values[field]].project_id)
+                            for values in (before_deps.get(key), after_deps.get(key))
+                            if values
+                            for field in ("predecessor", "successor")
+                        }
+                    ),
+                }
+            )
+    return changes, steps, projects
+
+
+def simulate_gantt(*, actor, project, version, operations):
+    from .gantt_serializers import GanttSimulationSerializer
+
+    payload = GanttSimulationSerializer(data={"version": version, "operations": operations})
+    payload.is_valid(raise_exception=True)
+    try:
+        changes, _, _ = _preview(actor=actor, project=project, **payload.validated_data)
+    except ProjectConflict:
+        raise
+    except ValidationError as exc:
+        return {"changes": [], "conflicts": exc.messages, "token": None, "version": version}
+    serialized = GanttSimulationSerializer(payload.validated_data).data
+    token = signing.dumps(
+        {"actor": actor.pk, "project": str(project.pk), "review": fingerprint(changes), **serialized},
+        salt=SALT,
+        compress=True,
+    )
+    return {"changes": changes, "conflicts": [], "token": token, "version": version}
+
+
+@transaction.atomic
+def apply_gantt(*, actor, project, token):
+    from .gantt_serializers import GanttSimulationSerializer
+
+    lock_graph()
+    try:
+        payload = signing.loads(token, salt=SALT, max_age=3600)
+    except signing.BadSignature as exc:
+        raise ProjectConflict("A revisão expirou ou é inválida; revise novamente.") from exc
+    if payload["actor"] != actor.pk or payload["project"] != str(project.pk):
+        raise PermissionDenied("Esta revisão pertence a outro usuário ou projeto.")
+    projects = connected_projects(project)
+    list(Project.objects.select_for_update().filter(pk__in=[p.pk for p in projects]).order_by("pk"))
+    list(Task.objects.select_for_update().filter(project__in=projects).order_by("pk"))
+    project.refresh_from_db()
+    parsed = GanttSimulationSerializer(data=payload)
+    parsed.is_valid(raise_exception=True)
+    changes, steps, projects = _preview(actor=actor, project=project, **parsed.validated_data)
+    if fingerprint(changes) != payload["review"]:
+        raise ProjectConflict("Os impactos mudaram; revise novamente antes de aplicar.")
+    ids = {}
+
+    def task_for(ref):
+        return Task.objects.get(pk=ids.get(ref, ref))
+
+    for step in steps:
+        op = deepcopy(step["operation"])
+        kind, ref = op.pop("type"), op.pop("ref")
+        if kind == "create":
+            op["start_date"], op["due_date"] = op.pop("start"), op.pop("end")
+            for field, model in (
+                ("assignee", get_user_model()),
+                ("parent", Task),
+                ("required_role", AccessRole),
+                ("required_capability", Capability),
+            ):
+                op[field] = _related(model, op.get(field))
+            task = create_task(actor=actor, project=project, **op)
+            ids[ref] = str(task.pk)
+        elif kind == "update":
+            update_task(actor=actor, task=task_for(ref), **op)
+        elif kind == "assign":
+            if op["assignee"] is None:
+                return_task_to_pool(
+                    actor=actor, task=task_for(ref), justification=op.get("justification", "")
+                )
+            else:
+                assign_task(
+                    actor=actor, task=task_for(ref), assignee=_related(get_user_model(), op["assignee"])
+                )
+        elif kind == "transition":
+            transition_task(actor=actor, task=task_for(ref), **op)
+        elif kind in {"dependency", "remove_dependency"}:
+            dep = (
+                TaskDependency.objects.filter(pk=ids.get(ref, ref)).first()
+                if not ref.startswith("link:") or ref in ids
+                else None
+            )
+            if kind == "remove_dependency":
+                save_dependency(
+                    actor=actor,
+                    instance=dep,
+                    predecessor=dep.predecessor,
+                    successor=dep.successor,
+                    remove=True,
+                    justification=op["justification"],
+                )
+            else:
+                dep = save_dependency(
+                    actor=actor,
+                    instance=dep,
+                    predecessor=task_for(op["predecessor"]),
+                    successor=task_for(op["successor"]),
+                    lag=op["lag"],
+                    dependency_type=op.get("dependency_type"),
+                    justification=op.get("justification", ""),
+                )
+                ids[ref] = str(dep.pk)
+        for change in step["schedule"]:
+            task = task_for(change["id"])
+            task.start_date, task.due_date = (
+                date.fromisoformat(change["start"]),
+                date.fromisoformat(change["end"]),
+            )
+            task.updated_by = actor
+            task.full_clean()
+            task.save()
+        for item in projects:
+            rollup(item)
+    committed_changes = deepcopy(changes)
+    for change in committed_changes:
+        change["id"] = ids.get(change["id"], change["id"])
+        if change["kind"] == "dependency":
+            for values in (change["before"], change["after"]):
+                if values:
+                    for field in ("predecessor", "successor"):
+                        values[field] = ids.get(values[field], values[field])
+    for item in projects:
+        own_changes = [
+            change
+            for change in committed_changes
+            if change.get("project") == str(item.pk) or str(item.pk) in change.get("projects", [])
+        ]
+        if own_changes:
+            record(
+                item,
+                actor,
+                "GANTT_APPLIED",
+                "Edição do Gantt aplicada após revisão.",
+                {"changes": own_changes},
+            )
+    return {
+        "changes": committed_changes,
+        "conflicts": [],
+        "token": None,
+        "version": _version(connected_projects(project)),
+        "ids": ids,
+        "workspace": editor_data(actor=actor, project=project),
+    }

@@ -34,14 +34,12 @@ def navigation_context(request):
         capabilities = set(CapabilityCode.values)
         global_capabilities = set(CapabilityCode.values)
     current_roles = assigned_roles
-    global_assigned_roles = {
-        role_id for role_id, unit_id, _ in assignment_rows if unit_id is None
-    }
-    can_administer_access = bool(
-        request.user.is_superuser or Role.ADMIN in global_assigned_roles
-    )
+    global_assigned_roles = {role_id for role_id, unit_id, _ in assignment_rows if unit_id is None}
+    can_administer_access = bool(request.user.is_superuser or Role.ADMIN in global_assigned_roles)
     compliance_access = can_access_compliance(
-        request.user, known_roles=current_roles, known_capabilities=capabilities,
+        request.user,
+        known_roles=current_roles,
+        known_capabilities=capabilities,
     )
     management_navigation = management_navigation_state(request, compliance_access=compliance_access)
     return {

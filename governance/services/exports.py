@@ -43,8 +43,12 @@ def _contract_rows(user, *, unit_id=""):
         unit = OrganizationUnit.objects.get(pk=unit_id)
         queryset = queryset.filter(unit_scope_query(unit))
     for contract in queryset:
-        managers = [item.name for item in contract.assignments.all() if item.active and item.role == "MANAGER"]
-        inspectors = [item.name for item in contract.assignments.all() if item.active and item.role != "MANAGER"]
+        managers = [
+            item.name for item in contract.assignments.all() if item.active and item.role == "MANAGER"
+        ]
+        inspectors = [
+            item.name for item in contract.assignments.all() if item.active and item.role != "MANAGER"
+        ]
         yield [
             contract.display_number,
             contract.supplier.legal_name,

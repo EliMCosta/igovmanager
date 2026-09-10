@@ -111,7 +111,6 @@ FIELD_LABELS = {
     "indicator_commitments": "Metas dos indicadores",
     "needs": "Necessidades atendidas",
     "governance_risks": "Riscos corporativos relacionados",
-
     "achieved_rpo_hours": "RPO alcançado (horas)",
     "achieved_rto_hours": "RTO alcançado (horas)",
     "action_due": "Prazo das ações",
@@ -864,9 +863,7 @@ class AccessRoleForm(StyledModelForm):
             cleaned_data.get("active")
             and capabilities is not None
             and self.instance.has_assigned_auditors()
-            and AUDITOR_INCOMPATIBLE_CAPABILITIES.intersection(
-                capabilities.values_list("code", flat=True)
-            )
+            and AUDITOR_INCOMPATIBLE_CAPABILITIES.intersection(capabilities.values_list("code", flat=True))
         ):
             self.add_error(
                 "capabilities",
@@ -888,8 +885,8 @@ class RoleAssignmentForm(StyledModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["role"].queryset = AccessRole.objects.filter(active=True)
-        self.fields["user"].queryset = (
-            get_user_model().objects.order_by("first_name", "last_name", "username")
+        self.fields["user"].queryset = get_user_model().objects.order_by(
+            "first_name", "last_name", "username"
         )
 
 
@@ -949,7 +946,7 @@ class ContractPerformanceReviewForm(StyledModelForm):
     field_labels = {"summary": "Relatório da fiscalização"}
     field_descriptions = {
         "summary": "Registre a análise da fiscalização, os resultados apurados e as ocorrências do período.",
-        "measurements": "Selecione medições que encerram no mês de referência e ainda não foram usadas em outra fiscalização submetida ou aprovada."
+        "measurements": "Selecione medições que encerram no mês de referência e ainda não foram usadas em outra fiscalização submetida ou aprovada.",
     }
 
     reference_month = forms.DateField(
@@ -1264,12 +1261,10 @@ class GuidingDocumentRevisionForm(StyledModelForm):
 class InstitutionalObjectiveVersionForm(StyledModelForm):
     field_descriptions = {
         "existing_objective": (
-            "Selecione a identidade estável de um OEI já usado em outra revisão "
-            "deste plano institucional."
+            "Selecione a identidade estável de um OEI já usado em outra revisão deste plano institucional."
         ),
         "new_code": (
-            "Informe um código único para criar uma nova identidade de OEI neste "
-            "plano institucional."
+            "Informe um código único para criar uma nova identidade de OEI neste plano institucional."
         ),
     }
     existing_objective = forms.ModelChoiceField(
@@ -1317,9 +1312,7 @@ class InstitutionalObjectiveVersionForm(StyledModelForm):
         objective = data.get("existing_objective")
         code = data.get("new_code", "").strip().upper()
         if bool(objective) == bool(code):
-            raise forms.ValidationError(
-                "Selecione um OEI existente ou informe exatamente um novo código."
-            )
+            raise forms.ValidationError("Selecione um OEI existente ou informe exatamente um novo código.")
         data["new_code"] = code
         return data
 
@@ -1353,19 +1346,16 @@ class InstitutionalIndicatorTargetForm(StyledModelForm):
     def __init__(self, *args, objective_version=None, **kwargs):
         super().__init__(*args, **kwargs)
         if objective_version is not None:
-            self.fields["indicator"].queryset = (
-                PerformanceIndicator.objects.filter(
-                    institutional_objective_id=objective_version.objective_id,
-                    active=True,
-                ).order_by("code")
-            )
+            self.fields["indicator"].queryset = PerformanceIndicator.objects.filter(
+                institutional_objective_id=objective_version.objective_id,
+                active=True,
+            ).order_by("code")
 
 
 class PlanningGuidingDocumentForm(StyledModelForm):
     field_descriptions = {
         "document_revision": (
-            "Selecione uma revisão vigente e aprovada de plano institucional para "
-            "fundamentar o ciclo."
+            "Selecione uma revisão vigente e aprovada de plano institucional para fundamentar o ciclo."
         )
     }
 
@@ -1382,13 +1372,9 @@ class PlanningGuidingDocumentForm(StyledModelForm):
 class ICTObjectiveAlignmentForm(StyledModelForm):
     field_descriptions = {
         "institutional_objective_version": (
-            "Selecione um OEI pertencente aos planos institucionais escolhidos para "
-            "este ciclo."
+            "Selecione um OEI pertencente aos planos institucionais escolhidos para este ciclo."
         ),
-        "contribution": (
-            "Explique como o OETIC contribui concretamente para o resultado esperado "
-            "do OEI."
-        ),
+        "contribution": ("Explique como o OETIC contribui concretamente para o resultado esperado do OEI."),
     }
 
     class Meta:
@@ -1411,8 +1397,7 @@ class ICTObjectiveAlignmentForm(StyledModelForm):
 class PlanningNeedAlignmentForm(StyledModelForm):
     field_descriptions = {
         "institutional_objective_version": (
-            "Selecione um OEI pertencente aos planos institucionais escolhidos para "
-            "este ciclo."
+            "Selecione um OEI pertencente aos planos institucionais escolhidos para este ciclo."
         )
     }
 
@@ -1472,7 +1457,11 @@ class GovernanceRiskForm(StyledModelForm):
         cleaned = super().clean()
         unit = cleaned.get("unit")
         controls = cleaned.get("program_control_ids") or []
-        if unit and not self.instance.program_id and any(control.baseline.program.unit_id != unit.pk for control in controls):
+        if (
+            unit
+            and not self.instance.program_id
+            and any(control.baseline.program.unit_id != unit.pk for control in controls)
+        ):
             self.add_error(
                 "program_control_ids",
                 "Os controles relacionados devem pertencer à mesma unidade do risco.",
@@ -1821,9 +1810,7 @@ class GLPIConnectionForm(StyledModelForm):
         if self.instance and self.instance.pk:
             from integrations.security import ENDPOINT_FIELDS, required_secret_fields
 
-            endpoint_changed = any(
-                cleaned.get(field) != self.initial.get(field) for field in ENDPOINT_FIELDS
-            )
+            endpoint_changed = any(cleaned.get(field) != self.initial.get(field) for field in ENDPOINT_FIELDS)
             self._endpoint_changed = endpoint_changed
             if endpoint_changed:
                 required = required_secret_fields(cleaned.get("version", self.instance.version))
@@ -2042,9 +2029,7 @@ class PlanningDecisionForm(forms.Form):
     evidence = forms.FileField(
         label="Ata ou evidência em PDF",
         required=False,
-        widget=forms.ClearableFileInput(
-            attrs={"class": "form-control", "accept": "application/pdf,.pdf"}
-        ),
+        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
     )
     evidence_url = forms.URLField(
         label="URL da ata ou evidência",
@@ -2070,9 +2055,7 @@ class PlanningSignedArtifactForm(forms.Form):
     )
     file = forms.FileField(
         label="Arquivo PDF assinado",
-        widget=forms.ClearableFileInput(
-            attrs={"class": "form-control", "accept": "application/pdf,.pdf"}
-        ),
+        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
     )
 
 
@@ -2124,9 +2107,7 @@ class PlanningLegacyPlanForm(forms.Form):
     decision_evidence = forms.FileField(
         label="Ata ou evidência da decisão em PDF",
         required=False,
-        widget=forms.ClearableFileInput(
-            attrs={"class": "form-control", "accept": "application/pdf,.pdf"}
-        ),
+        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
     )
     decision_evidence_url = forms.URLField(
         label="URL da ata ou evidência da decisão",
@@ -2135,9 +2116,7 @@ class PlanningLegacyPlanForm(forms.Form):
     )
     signed_pdf = forms.FileField(
         label="Plano aprovado em PDF",
-        widget=forms.ClearableFileInput(
-            attrs={"class": "form-control", "accept": "application/pdf,.pdf"}
-        ),
+        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
     )
     public = forms.BooleanField(
         label="O PDF pode ser publicado",
@@ -2149,18 +2128,12 @@ class PlanningLegacyPlanForm(forms.Form):
     def __init__(self, *args, recorder_queryset=None, strategic_queryset=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["recorder"].queryset = recorder_queryset or get_user_model().objects.none()
-        self.fields["strategic_plan_revision"].queryset = (
-            strategic_queryset or ICTPlanRevision.objects.none()
-        )
+        self.fields["strategic_plan_revision"].queryset = strategic_queryset or ICTPlanRevision.objects.none()
 
     def clean(self):
         cleaned = super().clean()
-        if bool(cleaned.get("decision_evidence")) == bool(
-            cleaned.get("decision_evidence_url")
-        ):
-            raise forms.ValidationError(
-                "Informe exatamente uma evidência da decisão: PDF ou URL."
-            )
+        if bool(cleaned.get("decision_evidence")) == bool(cleaned.get("decision_evidence_url")):
+            raise forms.ValidationError("Informe exatamente uma evidência da decisão: PDF ou URL.")
         return cleaned
 
 
@@ -2235,13 +2208,9 @@ class PlanningIndicatorMeasurementForm(forms.Form):
         existing = cleaned.get("existing_measurement")
         actual = cleaned.get("actual_value")
         if existing and actual is not None:
-            raise forms.ValidationError(
-                "Selecione uma medição aprovada ou informe um novo valor, não ambos."
-            )
+            raise forms.ValidationError("Selecione uma medição aprovada ou informe um novo valor, não ambos.")
         if not existing and actual is None:
-            raise forms.ValidationError(
-                "Selecione uma medição aprovada ou informe o novo valor apurado."
-            )
+            raise forms.ValidationError("Selecione uma medição aprovada ou informe o novo valor apurado.")
         return cleaned
 
 

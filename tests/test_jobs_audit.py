@@ -108,9 +108,7 @@ def test_global_admin_can_retry_dead_job_and_action_is_audited(client, user_fact
     assert job.status == JobStatus.RETRY
     assert job.attempts == 0
     assert job.finished_at is None
-    event = AuditEvent.objects.get(
-        action="BACKGROUND_JOB_RETRY", object_id=str(job.pk), actor=admin
-    )
+    event = AuditEvent.objects.get(action="BACKGROUND_JOB_RETRY", object_id=str(job.pk), actor=admin)
     assert event.metadata["reason"] == "Falha transitória corrigida na origem."
 
 
@@ -172,6 +170,4 @@ def test_dead_job_retry_requires_justification(client, user_factory):
     assert response.status_code == 302
     job.refresh_from_db()
     assert job.status == JobStatus.DEAD
-    assert not AuditEvent.objects.filter(
-        action="BACKGROUND_JOB_RETRY", object_id=str(job.pk)
-    ).exists()
+    assert not AuditEvent.objects.filter(action="BACKGROUND_JOB_RETRY", object_id=str(job.pk)).exists()

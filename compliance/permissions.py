@@ -47,8 +47,7 @@ def can_access_compliance(user, *, known_roles=None, known_capabilities=None) ->
         known_roles = set(known_roles)
         if Role.AUDITOR in known_roles and not user.is_superuser:
             return bool(
-                known_capabilities is not None
-                and COMPLIANCE_ASSURANCE_CAPABILITY in known_capabilities
+                known_capabilities is not None and COMPLIANCE_ASSURANCE_CAPABILITY in known_capabilities
             ) or has_capability(user, COMPLIANCE_ASSURANCE_CAPABILITY)
         if user.is_superuser or (
             known_capabilities is not None
@@ -119,8 +118,11 @@ def can_execute_assessment(user, assessment) -> bool:
     return (
         assessment.executor_id == user.pk
         and assessment.campaign.status == CampaignStatus.ACTIVE
-        and assessment.state in {
-            AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED,
+        and assessment.state
+        in {
+            AssessmentState.DRAFT,
+            AssessmentState.IN_PROGRESS,
+            AssessmentState.RETURNED,
         }
     )
 

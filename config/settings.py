@@ -233,6 +233,20 @@ SPECTACULAR_SETTINGS = {
         "ApprovalStateEnum": "governance.models.MeasurementState.choices",
         "SyncStateEnum": "integrations.models.SyncState.choices",
         "WebhookStateEnum": "integrations.models.WebhookState.choices",
+        "PlanningVisibilityEnum": "governance.models.PlanningVisibility.choices",
+        "RiskStatusEnum": "governance.models.RiskStatus.choices",
+        "TaskStatusEnum": "work.models.TaskStatus.choices",
+        "ResponseStatusEnum": "compliance.models.FindingResponseStatus.choices",
+        "DeadlineExtensionStatusEnum": "compliance.models.DeadlineExtensionStatus.choices",
+        "CapabilityCodeEnum": "core.models.CapabilityCode.choices",
+        "ControlCadenceEnum": "compliance.models.ControlCadence.choices",
+        "GRCReportCadenceEnum": [("MONTHLY", "Mensal"), ("QUARTERLY", "Trimestral"), ("ANNUAL", "Anual")],
+        "GRCReportKindEnum": [
+            ("RISKS", "Gestão institucional de riscos"),
+            ("PERFORMANCE", "Conformidade e desempenho"),
+        ],
+        "TaskActionEnum": ["start", "wait", "block", "done", "cancel", "reopen"],
+        "FindingDispositionDecisionEnum": ["CORRECT", "REPLAN", "KEEP"],
     },
 }
 

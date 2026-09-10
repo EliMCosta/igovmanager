@@ -43,6 +43,7 @@ from governance.services.review_support import (
 MAX_GUIDING_DOCUMENT_SIZE = MAX_SAFE_PDF_SIZE
 GUIDING_DOCUMENT_REVIEW_ROLES = (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,)
 
+
 def inspect_guiding_document_pdf(upload) -> tuple[str, int, str, str]:
     return inspect_safe_pdf(upload, document_label="documento direcionador")
 
@@ -106,14 +107,12 @@ def revision_content_hash(revision: GuidingDocumentRevision) -> str:
                         "fiscal_year": target.fiscal_year,
                         "target_value": str(target.target_value),
                     }
-                    for target in item.indicator_targets.order_by(
-                        "indicator__code", "fiscal_year"
-                    )
+                    for target in item.indicator_targets.order_by("indicator__code", "fiscal_year")
                 ],
             }
-            for item in revision.institutional_objective_versions.select_related(
-                "objective"
-            ).order_by("sort_order", "objective__code")
+            for item in revision.institutional_objective_versions.select_related("objective").order_by(
+                "sort_order", "objective__code"
+            )
         ],
     }
     return hashlib.sha256(
@@ -166,28 +165,6 @@ def validate_revision_content(revision: GuidingDocumentRevision) -> None:
         raise ValidationError("Mapeie ao menos um controle SCF antes de submeter a revisão.")
     if controls.exclude(release_id=revision.catalog_release_id).exists():
         raise ValidationError("Todos os controles devem pertencer ao catálogo SCF selecionado.")
-
-
-def recompute_review_content_hashes() -> int:
-    """Refresh stored hashes for revisions in REVIEW after hash-payload changes.
-
-    Uses QuerySet.update to bypass submission immutability on content_hash.
-    Returns the number of revisions updated. Safe to call from data migrations.
-    """
-    updated = 0
-    revisions = GuidingDocumentRevision.objects.filter(
-        state=GuidingDocumentRevisionState.REVIEW
-    ).select_related("document")
-    now = timezone.now()
-    for revision in revisions:
-        new_hash = revision_content_hash(revision)
-        if revision.content_hash != new_hash:
-            GuidingDocumentRevision.objects.filter(pk=revision.pk).update(
-                content_hash=new_hash,
-                updated_at=now,
-            )
-            updated += 1
-    return updated
 
 
 def clone_institutional_content(
@@ -364,7 +341,9 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
 
 
 @transaction.atomic
-def reassign_revision(revision: GuidingDocumentRevision, actor, reviewer, *, reason: str) -> GuidingDocumentRevision:
+def reassign_revision(
+    revision: GuidingDocumentRevision, actor, reviewer, *, reason: str
+) -> GuidingDocumentRevision:
     revision = (
         GuidingDocumentRevision.objects.select_for_update(of=("self",))
         .select_related("document", "reviewer")
@@ -469,9 +448,13 @@ def _notification_recipients(document: GuidingDocument):
 def _notify_planning_realignment(revision: GuidingDocumentRevision) -> None:
     from governance.models import PlanningGuidingDocument
 
-    sources = PlanningGuidingDocument.objects.filter(
-        document_revision__document_id=revision.document_id,
-    ).exclude(document_revision_id=revision.pk).select_related("foundation__cycle__owner")
+    sources = (
+        PlanningGuidingDocument.objects.filter(
+            document_revision__document_id=revision.document_id,
+        )
+        .exclude(document_revision_id=revision.pk)
+        .select_related("foundation__cycle__owner")
+    )
     for source in sources:
         cycle = source.foundation.cycle
         notify(
@@ -482,10 +465,7 @@ def _notify_planning_realignment(revision: GuidingDocumentRevision) -> None:
                 f"A revisão {revision.revision} de {revision.document.code} foi aprovada. "
                 "Atualize os OEIs usados nas próximas submissões do planejamento de TIC."
             ),
-            link=(
-                reverse("management:planning-cycle-detail", args=[cycle.pk])
-                + "?tab=preparation"
-            ),
+            link=(reverse("management:planning-cycle-detail", args=[cycle.pk]) + "?tab=preparation"),
             severity=NotificationSeverity.WARNING,
         )
 

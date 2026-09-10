@@ -18,51 +18,57 @@
   {% if applied_filters %}<div class="filter-summary mt-3" role="status"><strong>Filtro aplicado:</strong> {{ applied_filters|join:" · " }} <a href="{% url 'compliance:effective-control-list' %}">Limpar filtro</a></div>{% endif %}
 </section>
 
-<section class="panel mb-4">
-  <form method="get" class="row g-3 align-items-end" aria-label="Filtrar controles efetivos">
-    <div class="col-lg-4">
-      <label class="form-label" for="effective-q">Pesquisar</label>
-      <input class="form-control" id="effective-q" name="q" type="search" value="{{ query }}" placeholder="Programa, controle ou fonte">
+<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar controles efetivos">
+  <div class="filter-search">
+    <label class="visually-hidden" for="effective-q">Pesquisar</label>
+    <input class="form-control" id="effective-q" name="q" type="search" value="{{ query }}" placeholder="Programa, controle ou fonte">
+  </div>
+  <details class="filter-options">
+    {% include "management/_filter_toggle.html" %}
+    <div class="filter-options-body">
+      <div class="filter-fields">
+        <div class="filter-field">
+          <label class="form-label" for="effective-evaluation">Avaliação</label>
+          <select class="form-select" id="effective-evaluation" name="evaluation">
+          <option value="">Todas</option>{% for value, label in evaluation_choices %}<option value="{{ value }}"{% if evaluation == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="filter-field">
+          <label class="form-label" for="effective-result">Resultado</label>
+          <select class="form-select" id="effective-result" name="result">
+          <option value="">Todos</option>{% for value, label in result_choices %}<option value="{{ value }}"{% if result == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="filter-field">
+          <label class="form-label" for="effective-classification">Classe</label>
+          <select class="form-select" id="effective-classification" name="classification">
+          <option value="">Todas</option>{% for value, label in classification_choices %}<option value="{{ value }}"{% if classification == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="filter-field">
+          <label class="form-label" for="effective-source">Fonte</label>
+          <select class="form-select" id="effective-source" name="source">
+          <option value="">Todas</option>{% for value in source_choices %}<option value="{{ value }}"{% if source == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="filter-field">
+          <label class="form-label" for="effective-issue">Lacuna</label>
+          <select class="form-select" id="effective-issue" name="issue">
+          <option value="">Todas</option>{% for value, label in issue_choices %}<option value="{{ value }}"{% if issue == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="filter-field">
+          <label class="form-label" for="effective-maturity">Maturidade</label>
+          <select class="form-select" id="effective-maturity" name="maturity">
+          <option value="">Todas</option>{% for value, label in maturity_choices %}<option value="{{ value }}"{% if maturity == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
-    <div class="col-sm-6 col-lg-2">
-      <label class="form-label" for="effective-evaluation">Avaliação</label>
-      <select class="form-select" id="effective-evaluation" name="evaluation">
-        <option value="">Todas</option>{% for value, label in evaluation_choices %}<option value="{{ value }}"{% if evaluation == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-sm-6 col-lg-2">
-      <label class="form-label" for="effective-result">Resultado</label>
-      <select class="form-select" id="effective-result" name="result">
-        <option value="">Todos</option>{% for value, label in result_choices %}<option value="{{ value }}"{% if result == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-sm-6 col-lg-2">
-      <label class="form-label" for="effective-classification">Classe</label>
-      <select class="form-select" id="effective-classification" name="classification">
-        <option value="">Todas</option>{% for value, label in classification_choices %}<option value="{{ value }}"{% if classification == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-sm-6 col-lg-2">
-      <label class="form-label" for="effective-source">Fonte</label>
-      <select class="form-select" id="effective-source" name="source">
-        <option value="">Todas</option>{% for value in source_choices %}<option value="{{ value }}"{% if source == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-sm-6 col-lg-3">
-      <label class="form-label" for="effective-issue">Lacuna</label>
-      <select class="form-select" id="effective-issue" name="issue">
-        <option value="">Todas</option>{% for value, label in issue_choices %}<option value="{{ value }}"{% if issue == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-sm-6 col-lg-3">
-      <label class="form-label" for="effective-maturity">Maturidade</label>
-      <select class="form-select" id="effective-maturity" name="maturity">
-        <option value="">Todas</option>{% for value, label in maturity_choices %}<option value="{{ value }}"{% if maturity == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-lg-3 d-flex gap-2"><button class="btn btn-primary" type="submit">Aplicar filtros</button><a class="btn btn-outline-secondary" href="{% url 'compliance:effective-control-list' %}">Limpar</a></div>
-  </form>
-</section>
+  </details>
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button><a class="btn-icon btn btn-outline-secondary" href="{% url 'compliance:effective-control-list' %}" title="Limpar" aria-label="Limpar">{% include "_action_icon.html" with name="clear" label="Limpar" %}</a>
+</form>
 
 <div class="panel table-responsive operational-table">
   <table class="table table-hover align-middle mb-0">

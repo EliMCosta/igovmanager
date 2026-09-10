@@ -1,0 +1,4 @@
+{% include "management/_form_errors.html" %}
+<div class="form-fields-grid form-fields-block">
+  {% for field in form %}{% include "management/_form_field.html" %}{% endfor %}
+</div>

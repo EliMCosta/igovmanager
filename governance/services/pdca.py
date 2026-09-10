@@ -344,7 +344,9 @@ def require_indicator(indicator, *, monitoring_period=None):
             and approved_revision(revision, monitoring_period.period_end)
         ):
             return commitment
-        raise ValidationError("A medição exige compromisso em planejamento aprovado para o período acompanhado.")
+        raise ValidationError(
+            "A medição exige compromisso em planejamento aprovado para o período acompanhado."
+        )
     for commitment in m.PlanningIndicatorCommitment.objects.filter(indicator=indicator).select_related(
         "plan_revision__plan"
     ):

@@ -6,4 +6,7 @@ class CoreConfig(AppConfig):
     name = "core"
 
     def ready(self) -> None:
+        from .identity import protect_framework_identifiers
+
+        protect_framework_identifiers(self.apps)
         from . import signals  # noqa: F401

@@ -6,8 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, ValidationError
-from django.db import connection, transaction
-from django.db.migrations.executor import MigrationExecutor
+from django.db import transaction
 from django.urls import reverse
 
 from compliance.models import ComplianceProgram
@@ -25,56 +24,6 @@ from core.models import (
 )
 from governance.models import GovernanceBody, ServiceType
 from integrations.models import ExternalEntityType, ExternalMapping, GLPIConnection, GLPIVersion
-
-CURRENT_SCHEMA_TARGET = [
-    ("core", "0013_alter_capability_code"),
-    ("governance", "0039_treatment_submission_document"),
-    ("compliance", "0015_preserve_legacy_procedures"),
-    ("integrations", "0004_unique_external_local_owner"),
-    ("work", "0005_project_legacy_unplanned"),
-]
-
-
-@pytest.mark.django_db(transaction=True)
-def test_access_role_migration_preserves_codes_sources_and_scopes():
-    old_target = [("core", "0006_totpcredential")]
-    new_target = [("core", "0007_access_roles_and_capabilities")]
-    executor = MigrationExecutor(connection)
-    executor.migrate(old_target)
-    old_apps = executor.loader.project_state(old_target).apps
-
-    try:
-        User = old_apps.get_model("auth", "User")
-        Unit = old_apps.get_model("core", "OrganizationUnit")
-        Assignment = old_apps.get_model("core", "RoleAssignment")
-        local_user = User.objects.create(username="legacy-local")
-        ldap_user = User.objects.create(username="legacy-ldap")
-        unit = Unit.objects.create(code="MIG-RBAC", name="Unidade migrada")
-        Assignment.objects.create(user=local_user, role="ADMIN", unit=None, source="LOCAL")
-        Assignment.objects.create(
-            user=ldap_user,
-            role="SERVICE_ARCHITECT",
-            unit=unit,
-            source="LDAP",
-        )
-
-        executor = MigrationExecutor(connection)
-        executor.migrate(new_target)
-        new_apps = executor.loader.project_state(new_target).apps
-        AccessRole = new_apps.get_model("core", "AccessRole")
-        MigratedAssignment = new_apps.get_model("core", "RoleAssignment")
-
-        assert AccessRole.objects.filter(protected=True, active=True).count() == 10
-        assert set(
-            MigratedAssignment.objects.filter(user_id__in=[local_user.pk, ldap_user.pk])
-            .order_by("source")
-            .values_list("role_id", "source", "unit_id")
-        ) == {
-            ("ADMIN", "LOCAL", None),
-            ("SERVICE_ARCHITECT", "LDAP", unit.pk),
-        }
-    finally:
-        MigrationExecutor(connection).migrate(CURRENT_SCHEMA_TARGET)
 
 
 @pytest.mark.django_db

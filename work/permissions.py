@@ -3,8 +3,8 @@ from __future__ import annotations
 from django.contrib.auth import get_user_model
 from django.db.models import Exists, OuterRef, Q, QuerySet
 
-from core.models import CapabilityCode, RoleAssignment
-from core.permissions import has_capability
+from core.models import CapabilityCode, Role, RoleAssignment
+from core.permissions import has_capability, has_role
 
 from .adapters import source_can_view
 from .models import (
@@ -26,11 +26,8 @@ def can_manage_project(user, project: Project) -> bool:
         return False
     return bool(
         user.is_superuser
-        or has_capability(
-            user,
-            CapabilityCode.PROJECTS_MANAGE,
-            unit_id=_scope_value(project.unit_id),
-        )
+        or has_role(user, Role.ADMIN, unit_id=_scope_value(project.unit_id))
+        or user.pk in {project.created_by_id, project.manager_id}
     )
 
 
@@ -71,6 +68,7 @@ def project_queryset_for_user(user, *, detail: bool = False) -> QuerySet[Project
     else:
         candidate = queryset.filter(
             Q(manager=user)
+            | Q(created_by=user)
             | Q(memberships__user=user)
             | Q(unit_id__in=assignments.filter(unit__isnull=False).values("unit_id"))
         ).distinct()
@@ -178,7 +176,7 @@ def can_manage_task(user, task: Task) -> bool:
         return False
     manager = bool(
         user.is_superuser
-        or (task.project_id and task.project.manager_id == user.pk)
+        or (task.project_id and can_manage_project(user, task.project))
         or has_capability(
             user,
             CapabilityCode.TASKS_MANAGE,
@@ -230,7 +228,7 @@ def task_queryset_for_user(
     if user.is_superuser and not (claimable_only or managed_only):
         return queryset
 
-    managed = Q(project__manager=user)
+    managed = Q(project__manager=user) | Q(project__created_by=user)
     if user.is_superuser:
         managed = Q(pk__isnull=False)
     else:
@@ -240,7 +238,15 @@ def task_queryset_for_user(
             role__active=True,
             role__capabilities__code=CapabilityCode.TASKS_MANAGE,
         )
-        managed |= Q(Exists(management_assignments))
+        project_admin_assignments = RoleAssignment.objects.filter(
+            Q(unit__isnull=True) | Q(unit_id=OuterRef("project__unit_id")),
+            user=user,
+            role_id=Role.ADMIN,
+            role__active=True,
+        )
+        managed |= Q(Exists(management_assignments)) | (
+            Q(project__isnull=False) & Q(Exists(project_admin_assignments))
+        )
     direct = (
         Q(assignee=user)
         | Q(followers__user=user)

@@ -52,13 +52,13 @@
   {% endif %}
   </div>
   {% if resource_type == 'SERVICE' %}
-    <a class="btn btn-outline-primary mt-4" href="{% url 'public:services' %}">← Voltar aos serviços</a>
+    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:services' %}" title="Voltar aos serviços" aria-label="Voltar aos serviços">{% include "_action_icon.html" with name="back" label="Voltar aos serviços" %}</a>
   {% elif resource_type == 'PROCESS' %}
-    <a class="btn btn-outline-primary mt-4" href="{% url 'public:processes' %}">← Voltar aos processos</a>
+    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:processes' %}" title="Voltar aos processos" aria-label="Voltar aos processos">{% include "_action_icon.html" with name="back" label="Voltar aos processos" %}</a>
   {% elif resource_type == 'SUPPLIER' %}
-    <a class="btn btn-outline-primary mt-4" href="{% url 'public:suppliers' %}">← Voltar aos fornecedores</a>
+    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:suppliers' %}" title="Voltar aos fornecedores" aria-label="Voltar aos fornecedores">{% include "_action_icon.html" with name="back" label="Voltar aos fornecedores" %}</a>
   {% else %}
-    <a class="btn btn-outline-primary mt-4" href="{% url 'public:contracts' %}">← Voltar aos contratos</a>
+    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:contracts' %}" title="Voltar aos contratos" aria-label="Voltar aos contratos">{% include "_action_icon.html" with name="back" label="Voltar aos contratos" %}</a>
   {% endif %}
 </section>
 {% endblock %}

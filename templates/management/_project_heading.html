@@ -1,0 +1,3 @@
+<div class="content-heading">
+  <div><span class="eyebrow text-primary">Projeto · {{ project.get_approach_display }}</span><h1>{{ project.code }} — {{ project.title }}</h1><p>{{ project.get_status_display }} · {{ project.unit.code|default:"Institucional" }}{% if project.institutional_objective %} · OEI {{ project.institutional_objective.code }}{% endif %}</p></div>
+</div>

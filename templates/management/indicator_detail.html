@@ -11,7 +11,7 @@
   </div>
   <div class="d-flex gap-2 flex-wrap">
     {% if 'governance.indicators.manage' in capabilities %}
-      <a class="btn btn-outline-primary" href="{% url 'management:indicator-edit' indicator.pk %}">Editar indicador</a>
+      <a class="btn-icon btn btn-outline-primary" href="{% url 'management:indicator-edit' indicator.pk %}" title="Editar indicador" aria-label="Editar indicador">{% include "_action_icon.html" with name="edit" label="Editar indicador" %}</a>
       {% if indicator.active %}<a class="btn btn-primary" href="{% url 'management:measurement-create' indicator.pk %}">Nova medição</a>{% endif %}
     {% endif %}
     {% if can_publish %}<form method="post" action="{% url 'management:publication-prepare' 'INDICATOR' indicator.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">Preparar publicação</button></form>{% endif %}

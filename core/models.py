@@ -14,11 +14,13 @@ from django.db import connection, models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from .identity import ImmutableIdentityModel
+
 User = get_user_model()
 logger = logging.getLogger(__name__)
 
 
-class TimeStampedUUIDModel(models.Model):
+class TimeStampedUUIDModel(ImmutableIdentityModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -268,7 +270,8 @@ CAPABILITY_METADATA = {
 }
 
 
-class Capability(models.Model):
+class Capability(ImmutableIdentityModel):
+    id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     code = models.CharField(primary_key=True, max_length=80, choices=CapabilityCode.choices)
     name = models.CharField(max_length=160)
     description = models.TextField()
@@ -289,7 +292,8 @@ class Capability(models.Model):
         raise ValidationError("O catálogo de capacidades é imutável.")
 
 
-class AccessRole(models.Model):
+class AccessRole(ImmutableIdentityModel):
+    id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     code = models.CharField(primary_key=True, max_length=32)
     name = models.CharField(max_length=120)
     description = models.TextField(blank=True)
@@ -336,9 +340,7 @@ class AccessRole(models.Model):
             and self.capabilities.filter(code__in=AUDITOR_INCOMPATIBLE_CAPABILITIES).exists()
             and self.has_assigned_auditors()
         ):
-            raise ValidationError(
-                "Papéis de gestão de conformidade não podem ser ativados para um Auditor."
-            )
+            raise ValidationError("Papéis de gestão de conformidade não podem ser ativados para um Auditor.")
 
     def has_assigned_auditors(self) -> bool:
         if self._state.adding:
@@ -437,10 +439,13 @@ class RoleAssignment(TimeStampedUUIDModel):
 
         other_assignments = type(self).objects.filter(user_id=self.user_id).exclude(pk=self.pk)
         role_id = self.role_id or ""
-        if role_id == Role.AUDITOR and other_assignments.filter(
-            role__active=True,
-            role__capabilities__code__in=AUDITOR_INCOMPATIBLE_CAPABILITIES,
-        ).exists():
+        if (
+            role_id == Role.AUDITOR
+            and other_assignments.filter(
+                role__active=True,
+                role__capabilities__code__in=AUDITOR_INCOMPATIBLE_CAPABILITIES,
+            ).exists()
+        ):
             raise ValidationError(
                 {"role": "O papel Auditor não pode coexistir com papéis de gestão de conformidade."}
             )
@@ -489,12 +494,8 @@ class RoleAssignment(TimeStampedUUIDModel):
             or ComplianceFinding.objects.filter(owner_id=self.user_id, external_report__isnull=False)
             .exclude(responses__status="SENT")
             .exists()
-            or FindingAction.objects.exclude(status="COMPLETED")
-            .filter(owner_id=self.user_id)
-            .exists()
-            or ExternalAuditDiligence.objects.exclude(status="CLOSED")
-            .filter(owner_id=self.user_id)
-            .exists()
+            or FindingAction.objects.exclude(status="COMPLETED").filter(owner_id=self.user_id).exists()
+            or ExternalAuditDiligence.objects.exclude(status="CLOSED").filter(owner_id=self.user_id).exists()
         )
         if active_responsibilities:
             raise ValidationError(
@@ -552,7 +553,7 @@ class TotpCredential(TimeStampedUUIDModel):
         return f"TOTP de {self.user.get_username()}"
 
 
-class AuthenticationThrottle(models.Model):
+class AuthenticationThrottle(ImmutableIdentityModel):
     key = models.CharField(max_length=64, primary_key=True, editable=False)
     failures = models.PositiveIntegerField(default=0)
     window_started_at = models.DateTimeField()
@@ -577,7 +578,7 @@ class TotpEnrollmentAuthorization(TimeStampedUUIDModel):
         return f"Cadastro TOTP autorizado para {self.user.get_username()}"
 
 
-class AuditEvent(models.Model):
+class AuditEvent(ImmutableIdentityModel):
     id = models.BigAutoField(primary_key=True)
     occurred_at = models.DateTimeField(default=timezone.now, editable=False, db_index=True)
     actor = models.ForeignKey(
@@ -710,7 +711,7 @@ class JobStatus(models.TextChoices):
     DEAD = "DEAD", "Erro definitivo"
 
 
-class BackgroundJob(models.Model):
+class BackgroundJob(ImmutableIdentityModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     job_type = models.CharField(max_length=100, db_index=True)
     payload = models.JSONField(default=dict)
@@ -777,9 +778,17 @@ class BackgroundJob(models.Model):
                 if exhausted
                 else "Trava expirada; trabalho recuperado automaticamente."
             )
-            job.save(update_fields=[
-                "status", "finished_at", "locked_at", "locked_by", "run_at", "last_error", "updated_at",
-            ])
+            job.save(
+                update_fields=[
+                    "status",
+                    "finished_at",
+                    "locked_at",
+                    "locked_by",
+                    "run_at",
+                    "last_error",
+                    "updated_at",
+                ]
+            )
             recovered += 1
         return recovered
 
@@ -825,7 +834,17 @@ class BackgroundJob(models.Model):
         self.finished_at = timezone.now()
         self.locked_at = None
         self.locked_by = ""
-        self.save(update_fields=["status", "result", "last_error", "finished_at", "locked_at", "locked_by", "updated_at"])
+        self.save(
+            update_fields=[
+                "status",
+                "result",
+                "last_error",
+                "finished_at",
+                "locked_at",
+                "locked_by",
+                "updated_at",
+            ]
+        )
 
     @transaction.atomic
     def fail(self, error: Exception) -> None:

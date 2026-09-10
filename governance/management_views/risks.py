@@ -71,6 +71,7 @@ def _limit_risk_controls(form, request: HttpRequest, risk=None) -> None:
         roles=GOVERNANCE_WRITE_ROLES,
     ).filter(baseline__state="ACTIVE")
     from governance.services.institutional_risks import central_manager
+
     if risk is not None and not (risk.program_id and central_manager(request.user)):
         queryset = queryset.filter(baseline__program__unit_id=risk.unit_id)
     form.fields["program_control_ids"].queryset = queryset
@@ -79,6 +80,7 @@ def _limit_risk_controls(form, request: HttpRequest, risk=None) -> None:
 @login_required
 def risk_list(request: HttpRequest) -> HttpResponse:
     from governance.services.institutional_risks import visible_risks
+
     queryset = visible_risks(request.user).select_related("unit", "owner", "category")
     management_scope = request.GET.get("management_scope", "")
     if management_scope == "departmental":
@@ -142,7 +144,16 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="risk-filters",
         controls=[
-            choice_filter("management_scope", "Gestão do risco", management_scope, [("departmental", "Exclusivamente departamental"), ("institutional", "Programa institucional")], empty_label="Todas as responsabilidades"),
+            choice_filter(
+                "management_scope",
+                "Gestão do risco",
+                management_scope,
+                [
+                    ("departmental", "Exclusivamente departamental"),
+                    ("institutional", "Programa institucional"),
+                ],
+                empty_label="Todas as responsabilidades",
+            ),
             search_filter(
                 "q",
                 "Pesquisar",
@@ -184,7 +195,10 @@ def risk_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
-            {"departmental": "gestão exclusivamente departamental", "institutional": "programa institucional"}.get(management_scope),
+            {
+                "departmental": "gestão exclusivamente departamental",
+                "institutional": "programa institucional",
+            }.get(management_scope),
             f"busca: “{query}”" if query else None,
             labels.get(focus),
             dict(RiskStatus.choices).get(status),
@@ -398,21 +412,30 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
     visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
     visible_contracts = scope_queryset(Contract.objects.select_related("supplier"), request.user)
     from governance.services.institutional_risks import visible_risks
+
     risk = get_object_or_404(
         (
-            GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
+            GovernanceRisk.objects.select_related("unit", "owner", "category")
+            .prefetch_related(
                 Prefetch("services", queryset=visible_services),
                 Prefetch("processes", queryset=visible_processes),
                 Prefetch("contracts", queryset=visible_contracts),
-                Prefetch("program_controls", queryset=ProgramControl.objects.filter(baseline__program__in=scoped_programs(request.user)).select_related("control", "baseline__program")),
+                Prefetch(
+                    "program_controls",
+                    queryset=ProgramControl.objects.filter(
+                        baseline__program__in=scoped_programs(request.user)
+                    ).select_related("control", "baseline__program"),
+                ),
                 "assessments__policy",
                 "assessments__assessed_by",
-            ).filter(pk__in=visible_risks(request.user).values("pk"))
+            )
+            .filter(pk__in=visible_risks(request.user).values("pk"))
         ),
         pk=pk,
     )
     from governance.services.institutional_risks import central_manager
     from governance.services.risks import can_manage_risk
+
     return render(
         request,
         "management/risk_detail.html",

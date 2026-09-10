@@ -3,7 +3,7 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">Configurações · Usuários</span><h1>{{ managed_user.get_full_name|default:managed_user.username }}</h1><p>{{ managed_user.username }} · {{ managed_user.email|default:'Sem e-mail' }}</p></div>
-  {% if not managed_user.is_superuser %}<a class="btn btn-outline-primary" href="{% url 'management:responsible-edit' managed_user.pk %}">Editar usuário</a>{% endif %}
+  {% if not managed_user.is_superuser %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:responsible-edit' managed_user.pk %}" title="Editar usuário" aria-label="Editar usuário">{% include "_action_icon.html" with name="edit" label="Editar usuário" %}</a>{% endif %}
 </div>
 <div class="row g-4">
   <div class="col-lg-4"><section class="panel h-100"><h2>Identidade</h2><dl class="detail-grid"><div><dt>Origem</dt><dd>{{ managed_user.identity_metadata.get_source_display|default:'Referência local' }}</dd></div><div><dt>Estado</dt><dd>{{ managed_user.is_active|yesno:'Ativo,Inativo' }}</dd></div><div><dt>Última sincronização</dt><dd>{{ managed_user.identity_metadata.last_directory_sync_at|date:'d/m/Y H:i'|default:'—' }}</dd></div><div><dt>Último login</dt><dd>{{ managed_user.last_login|date:'d/m/Y H:i'|default:'Nunca' }}</dd></div></dl>{% if managed_user.identity_metadata.source == 'LDAP' %}<p class="small text-muted">Nome, identificador e e-mail são sincronizados e somente leitura. A desativação feita aqui não é revertida no próximo login.</p>{% endif %}</section></div>

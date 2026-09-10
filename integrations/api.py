@@ -36,9 +36,7 @@ class GLPIConnectionViewSet(viewsets.ModelViewSet):
         try:
             job = request_connection_sync(connection, request_id=request.request_id)
         except ValidationError as exc:
-            return response.Response(
-                {"detail": exc.messages[0]}, status=status.HTTP_409_CONFLICT
-            )
+            return response.Response({"detail": exc.messages[0]}, status=status.HTTP_409_CONFLICT)
         return response.Response({"job_id": job.pk}, status=status.HTTP_202_ACCEPTED)
 
     @decorators.action(detail=True, methods=["post"])
@@ -47,9 +45,7 @@ class GLPIConnectionViewSet(viewsets.ModelViewSet):
         try:
             test_connection(connection, actor=request.user)
         except ValidationError as exc:
-            return response.Response(
-                {"detail": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return response.Response({"detail": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
         return response.Response({"connected": True})
 
 
@@ -61,9 +57,7 @@ class ExternalMappingViewSet(viewsets.ReadOnlyModelViewSet):
     @extend_schema(request=ReconciliationInputSerializer)
     @decorators.action(detail=True, methods=["post"])
     def reconcile(self, request, pk=None):
-        if not has_any_capability(
-            request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, unit_id=""
-        ):
+        if not has_any_capability(request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, unit_id=""):
             return response.Response({"detail": "Sem permissão."}, status=status.HTTP_403_FORBIDDEN)
         mapping = self.get_object()
         payload = ReconciliationInputSerializer(data=request.data)
@@ -75,9 +69,7 @@ class ExternalMappingViewSet(viewsets.ReadOnlyModelViewSet):
             return response.Response(
                 {"detail": exc.messages[0]},
                 status=(
-                    status.HTTP_400_BAD_REQUEST
-                    if exc.code == "invalid_choice"
-                    else status.HTTP_409_CONFLICT
+                    status.HTTP_400_BAD_REQUEST if exc.code == "invalid_choice" else status.HTTP_409_CONFLICT
                 ),
             )
         return response.Response({"job_id": job.pk}, status=status.HTTP_202_ACCEPTED)

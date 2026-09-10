@@ -1144,10 +1144,7 @@ def collect_open_responsibilities(
             personal_findings = personal_findings.filter(unit_scope_query(selected_unit, "program__unit"))
         records["findings"] = list(
             _dashboard_findings(personal_findings)
-            .filter(
-                Q(response_due_date__lt=today, _dashboard_response_sent=False)
-                | Q(risks__isnull=True)
-            )
+            .filter(Q(response_due_date__lt=today, _dashboard_response_sent=False) | Q(risks__isnull=True))
             .select_related("program__unit")
         )
         personal_diligences = ExternalAuditDiligence.objects.filter(

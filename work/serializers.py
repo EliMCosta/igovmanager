@@ -134,6 +134,16 @@ class TaskRequirementSerializer(serializers.Serializer):
 
 
 class ProjectSerializer(serializers.ModelSerializer):
+    outcomes = serializers.SerializerMethodField()
+
+    def get_outcomes(self, obj) -> dict | None:
+        request = self.context.get("request")
+        if not request or not can_view_project_detail(request.user, obj):
+            return None
+        from .project_queries import outcomes
+
+        return outcomes(obj, request.user)
+
     progress = serializers.IntegerField(source="progress_percent", read_only=True)
     health = serializers.CharField(read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
@@ -150,6 +160,8 @@ class ProjectSerializer(serializers.ModelSerializer):
             "description",
             "unit",
             "manager",
+            "manager_role",
+            "product_manager",
             "priority",
             "priority_label",
             "planned_start",
@@ -158,6 +170,8 @@ class ProjectSerializer(serializers.ModelSerializer):
             "status_label",
             "status_note",
             "institutional_objective",
+            "approach",
+            "outcomes",
             "progress",
             "health",
             "team",
@@ -199,13 +213,46 @@ class ProjectSerializer(serializers.ModelSerializer):
             if "code" in attrs and attrs["code"].strip().upper() != self.instance.code:
                 raise serializers.ValidationError({"code": "O código do projeto é imutável."})
             if "unit" in attrs and attrs["unit"] != self.instance.unit:
-                raise serializers.ValidationError(
-                    {"unit": "A unidade líder do projeto é imutável."}
-                )
+                raise serializers.ValidationError({"unit": "A unidade líder do projeto é imutável."})
         return attrs
 
 
 class TaskSerializer(serializers.ModelSerializer):
+    version = serializers.DateTimeField(source="updated_at", read_only=True)
+    contributions = serializers.SerializerMethodField()
+
+    def get_contributions(self, obj) -> list[str]:
+        request = self.context.get("request")
+        if not request or not obj.project_id or not can_view_project_detail(request.user, obj.project):
+            return []
+        return [str(pk) for pk in obj.okr_contributions.values_list("key_result_id", flat=True)]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if (
+            request
+            and instance.project_id
+            and instance.children.exists()
+            and can_view_project_detail(request.user, instance.project)
+        ):
+            from .project_queries import workspace_data
+
+            row = next(
+                row
+                for row in workspace_data(instance.project, request.user)["tasks"]
+                if row["id"] == str(instance.pk)
+            )
+            data.update(
+                start_date=row["start"],
+                due_date=row["end"],
+                status=row["status"],
+                status_label=row["status_label"],
+            )
+        if request and instance.parent_id and not can_view_task(request.user, instance.parent):
+            data["parent"] = None
+        return data
+
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     priority_label = serializers.CharField(source="get_priority_display", read_only=True)
     origin_label = serializers.CharField(source="get_origin_display", read_only=True)
@@ -230,6 +277,13 @@ class TaskSerializer(serializers.ModelSerializer):
             "status",
             "status_label",
             "kind",
+            "version",
+            "contributions",
+            "structure_type",
+            "parent",
+            "position",
+            "board_position",
+            "acceptance_criteria",
             "kind_label",
             "origin",
             "origin_label",
@@ -258,6 +312,7 @@ class TaskSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = [
+            "board_position",
             "id",
             "status",
             "origin",
@@ -289,9 +344,7 @@ class TaskSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         role = attrs.get("required_role", getattr(self.instance, "required_role", None))
-        capability = attrs.get(
-            "required_capability", getattr(self.instance, "required_capability", None)
-        )
+        capability = attrs.get("required_capability", getattr(self.instance, "required_capability", None))
         assignee = attrs.get("assignee", getattr(self.instance, "assignee", None))
         if role and capability:
             raise serializers.ValidationError("Selecione papel ou capacidade, nunca ambos.")
@@ -304,9 +357,7 @@ class TaskSerializer(serializers.ModelSerializer):
                 )
             controlled = {"assignee", "required_role", "required_capability"} & set(attrs)
             if controlled:
-                raise serializers.ValidationError(
-                    "Use as ações próprias de atribuição e devolução ao pool."
-                )
+                raise serializers.ValidationError("Use as ações próprias de atribuição e devolução ao pool.")
         return attrs
 
 
@@ -340,9 +391,7 @@ class TaskPoolPolicySerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         role = attrs.get("required_role", getattr(self.instance, "required_role", None))
-        capability = attrs.get(
-            "required_capability", getattr(self.instance, "required_capability", None)
-        )
+        capability = attrs.get("required_capability", getattr(self.instance, "required_capability", None))
         if bool(role) == bool(capability):
             raise serializers.ValidationError("Selecione exatamente um papel ou uma capacidade.")
         if self.instance:
@@ -359,9 +408,7 @@ class ReasonInputSerializer(serializers.Serializer):
 
 
 class AssignmentInputSerializer(serializers.Serializer):
-    assignee = serializers.PrimaryKeyRelatedField(
-        queryset=get_user_model().objects.filter(is_active=True)
-    )
+    assignee = serializers.PrimaryKeyRelatedField(queryset=get_user_model().objects.filter(is_active=True))
 
 
 class CommentInputSerializer(serializers.Serializer):

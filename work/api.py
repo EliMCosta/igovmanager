@@ -66,7 +66,10 @@ def _run(function, /, *args, **kwargs):
         raise ValidationError(_validation_detail(exc)) from exc
 
 
-class ProjectViewSet(viewsets.ModelViewSet):
+from .project_api import ProjectWorkspaceMixin  # noqa: E402
+
+
+class ProjectViewSet(ProjectWorkspaceMixin, viewsets.ModelViewSet):
     serializer_class = ProjectSerializer
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
@@ -356,9 +359,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             metadata={"task_id": str(task.pk), "sha256": attachment.sha256},
         )
         response = FileResponse(attachment.file.open("rb"), content_type="application/octet-stream")
-        response["Content-Disposition"] = content_disposition_header(
-            True, attachment.original_name
-        )
+        response["Content-Disposition"] = content_disposition_header(True, attachment.original_name)
         response["X-Content-Type-Options"] = "nosniff"
         response["Cache-Control"] = "private, no-store"
         return response
@@ -410,9 +411,7 @@ class TaskPoolPolicyViewSet(viewsets.ModelViewSet):
 
     def update(self, request, *args, **kwargs):
         policy = self.get_object()
-        serializer = self.get_serializer(
-            policy, data=request.data, partial=kwargs.get("partial", False)
-        )
+        serializer = self.get_serializer(policy, data=request.data, partial=kwargs.get("partial", False))
         serializer.is_valid(raise_exception=True)
         policy = _run(
             configure_pool_policy,
@@ -420,9 +419,7 @@ class TaskPoolPolicyViewSet(viewsets.ModelViewSet):
             unit=policy.unit,
             required_role=policy.required_role,
             required_capability=policy.required_capability,
-            self_claim_enabled=serializer.validated_data.get(
-                "self_claim_enabled", policy.self_claim_enabled
-            ),
+            self_claim_enabled=serializer.validated_data.get("self_claim_enabled", policy.self_claim_enabled),
         )
         return Response(self.get_serializer(policy).data)
 

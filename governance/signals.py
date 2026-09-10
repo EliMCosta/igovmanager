@@ -182,8 +182,8 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
         if not instance.plan_revision_id:
             return
     plan_revision_id = instance.plan_revision_id
-    plan_state = ICTPlanRevision.objects.select_for_update().values_list("state", flat=True).get(
-        pk=plan_revision_id
+    plan_state = (
+        ICTPlanRevision.objects.select_for_update().values_list("state", flat=True).get(pk=plan_revision_id)
     )
     if plan_state not in {
         ICTPlanRevisionState.DRAFT,
@@ -193,15 +193,13 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
     if isinstance(instance, PlanningGoal) and action == "pre_add":
         allowed_revision_ids = {instance.plan_revision_id}
         if instance.plan_revision.strategic_plan_revision_id:
-            allowed_revision_ids.add(
-                instance.plan_revision.strategic_plan_revision_id
-            )
-        if instance.indicator_commitments.model.objects.filter(
-            pk__in=kwargs.get("pk_set") or set()
-        ).exclude(plan_revision_id__in=allowed_revision_ids).exists():
-            raise ValidationError(
-                "Os indicadores da meta devem pertencer ao plano ou ao PETI vinculado."
-            )
+            allowed_revision_ids.add(instance.plan_revision.strategic_plan_revision_id)
+        if (
+            instance.indicator_commitments.model.objects.filter(pk__in=kwargs.get("pk_set") or set())
+            .exclude(plan_revision_id__in=allowed_revision_ids)
+            .exists()
+        ):
+            raise ValidationError("Os indicadores da meta devem pertencer ao plano ou ao PETI vinculado.")
 
 
 for planning_sender in (
@@ -288,9 +286,7 @@ def enforce_planned_execution(sender, instance, raw=False, **kwargs):
         if (previous is None or previous.state in {"DRAFT", "RETURNED"}) and not (
             previous and previous.legacy_unplanned
         ):
-            pdca.require_indicator(
-                instance.indicator, monitoring_period=instance.source_monitoring_period
-            )
+            pdca.require_indicator(instance.indicator, monitoring_period=instance.source_monitoring_period)
 
 
 @receiver(post_migrate)
@@ -300,6 +296,7 @@ def ensure_institutional_risk_program(sender, using, apps=None, **kwargs):
     if apps is None:
         from django.apps import apps
     from django.db import connections
+
     if "governance_riskmanagementprogram" not in connections[using].introspection.table_names():
         return
     try:

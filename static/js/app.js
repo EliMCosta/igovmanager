@@ -1,6 +1,26 @@
 (() => {
   "use strict";
 
+  const projectApproach = document.querySelector('select[name="approach"]');
+  const projectManagerRole = document.querySelector('select[name="manager_role"]');
+  if (projectApproach && projectManagerRole) {
+    const updateManagerRoles = () => {
+      const scrum = projectApproach.value === "SCRUM";
+      for (const option of projectManagerRole.options) {
+        const allowed = scrum
+          ? ["SCRUM_MASTER", "TECHNICAL_LEAD"].includes(option.value)
+          : option.value === "PROJECT_MANAGER";
+        option.hidden = !allowed;
+        option.disabled = !allowed;
+      }
+      if (projectManagerRole.selectedOptions[0]?.disabled) {
+        projectManagerRole.value = scrum ? "SCRUM_MASTER" : "PROJECT_MANAGER";
+      }
+    };
+    projectApproach.addEventListener("change", updateManagerRoles);
+    updateManagerRoles();
+  }
+
   const sidebar = document.querySelector(".sidebar");
   const toggle = document.querySelector("[data-sidebar-toggle]");
 
@@ -96,6 +116,63 @@
       if (control.form) control.form.requestSubmit();
     });
   });
+
+  const initializedFilters = new WeakSet();
+  const initializeFilters = () => document.querySelectorAll(".filter-options").forEach((details) => {
+    if (initializedFilters.has(details)) return;
+    initializedFilters.add(details);
+    const summary = details.querySelector("summary");
+    const count = details.querySelector("[data-filter-count]");
+    const updateCount = () => {
+      const selected = Array.from(details.querySelectorAll("input, select"))
+        .filter((control) => control.type !== "hidden" && !control.disabled
+          && (control.type === "checkbox" || control.type === "radio" ? control.checked : control.value));
+      count.hidden = selected.length === 0;
+      count.textContent = selected.length;
+      count.setAttribute("aria-label", `${selected.length} filtro${selected.length === 1 ? " selecionado" : "s selecionados"}`);
+      summary.title = selected.map((control) => {
+        const label = control.labels?.[0]?.textContent.trim() || control.getAttribute("aria-label");
+        const value = control.tagName === "SELECT" ? control.selectedOptions[0].textContent.trim() : control.value;
+        return control.type === "checkbox" ? label : `${label}: ${value}`;
+      }).join(" · ");
+    };
+    updateCount();
+    details.addEventListener("change", updateCount);
+    details.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && details.open) {
+        event.preventDefault();
+        details.open = false;
+        summary.focus();
+      }
+    });
+    details.addEventListener("focusout", () => {
+      requestAnimationFrame(() => {
+        if (!details.contains(document.activeElement)) details.open = false;
+      });
+    });
+  });
+  initializeFilters();
+  document.addEventListener("htmx:load", initializeFilters);
+  document.addEventListener("click", (event) => {
+    document.querySelectorAll(".filter-options[open]").forEach((details) => {
+      if (details.open && !details.contains(event.target)) details.open = false;
+    });
+  });
+
+  const tabNavigation = document.querySelectorAll(".management-content .nav-tabs");
+  const revealCurrentTab = (navigation) => {
+    const current = navigation.querySelector(".nav-link.active");
+    if (!current) return;
+    const container = navigation.getBoundingClientRect();
+    const link = current.getBoundingClientRect();
+    if (link.left < container.left || link.right > container.right) {
+      navigation.scrollLeft += link.left - container.left - (navigation.clientWidth - link.width) / 2;
+    }
+  };
+  const tabResizeObserver = new ResizeObserver((entries) => {
+    entries.forEach(({ target }) => revealCurrentTab(target));
+  });
+  tabNavigation.forEach((navigation) => tabResizeObserver.observe(navigation));
 
   document.addEventListener("submit", (event) => {
     const submitter = event.submitter;

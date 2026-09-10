@@ -3,15 +3,21 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">Topologia</span><h1>Matriz consumidor × dependência</h1><p>Rastreabilidade transitiva entre processos, serviços de negócio, CIs e contratos no seu escopo.</p></div>
-  <a class="btn btn-outline-primary" href="{% url 'management:topology' %}">Voltar ao grafo</a>
+  <a class="btn-icon btn btn-outline-primary" href="{% url 'management:topology' %}" title="Voltar ao grafo" aria-label="Voltar ao grafo">{% include "_action_icon.html" with name="back" label="Voltar ao grafo" %}</a>
 </div>
-<form class="panel mb-4" method="get">
-  <div class="form-fields-grid">
-    <div class="form-field"><label class="form-label" for="consumer-filter">Consumidor</label><input class="form-control" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="Processo ou serviço"></div>
-    <div class="form-field"><label class="form-label" for="dependency-filter">Dependência</label><input class="form-control" id="dependency-filter" name="dependency" value="{{ dependency_query }}" placeholder="CI ou contrato"></div>
-    <div class="form-field"><label class="form-label" for="kind-filter">Tipo de dependência</label><select class="form-select" id="kind-filter" name="kind" data-auto-submit><option value="">Todos</option>{% for value, label in dependency_kinds %}<option value="{{ value }}"{% if dependency_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-  </div>
-  <div class="d-flex gap-2 flex-wrap mt-3"><button class="btn btn-primary">Aplicar filtros</button><button class="btn btn-outline-primary" formaction="{% url 'management:topology-matrix-export' %}">Exportar CSV</button>{% if consumer_query or dependency_query or dependency_kind %}<a class="btn btn-outline-secondary" href="{% url 'management:topology-matrix' %}">Limpar</a>{% endif %}</div>
+<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
+  <div class="filter-search"><label class="visually-hidden" for="consumer-filter">Consumidor</label><input class="form-control" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="Processo ou serviço"></div>
+  <details class="filter-options">
+    {% include "management/_filter_toggle.html" %}
+    <div class="filter-options-body">
+      <div class="filter-fields">
+        <div class="filter-field"><label class="form-label" for="dependency-filter">Dependência</label><input class="form-control" id="dependency-filter" name="dependency" value="{{ dependency_query }}" placeholder="CI ou contrato"></div>
+        <div class="filter-field"><label class="form-label" for="kind-filter">Tipo de dependência</label><select class="form-select" id="kind-filter" name="kind"><option value="">Todos</option>{% for value, label in dependency_kinds %}<option value="{{ value }}"{% if dependency_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      </div>
+      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+    </div>
+  </details>
+  <button class="btn-icon btn btn-outline-primary" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button><button class="btn btn-outline-primary" formaction="{% url 'management:topology-matrix-export' %}">Exportar CSV</button>{% if consumer_query or dependency_query or dependency_kind %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'management:topology-matrix' %}" title="Limpar" aria-label="Limpar">{% include "_action_icon.html" with name="clear" label="Limpar" %}</a>{% endif %}
 </form>
 {% if matrix.truncated %}<div class="alert alert-info">A visualização foi limitada aos primeiros 50 processos, serviços e dependências. O CSV exporta todas as relações que correspondem aos filtros.</div>{% endif %}
 {% if matrix.services or matrix.processes %}{% if matrix.dependencies %}

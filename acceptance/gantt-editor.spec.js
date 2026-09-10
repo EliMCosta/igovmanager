@@ -1,0 +1,369 @@
+const { test, expect } = require("@playwright/test");
+
+async function setup(page, overrides = {}) {
+  const tasks = [
+    { id: "stage", title: "Planejamento", type: "PACKAGE", group: true, parent: null },
+    { id: "first", title: "Preparar integração", type: "ACTIVITY", parent: "stage" },
+    { id: "second", title: "Validar integração", type: "ACTIVITY", parent: "stage" },
+    { id: "fixed", title: "Em execução", type: "ACTIVITY", parent: null, status: "IN_PROGRESS" },
+    { id: "milestone", title: "Publicação", type: "MILESTONE", parent: null, end: "2026-09-09" },
+  ].map(item => ({ start: "2026-09-09", end: "2026-09-11", status: "TODO", assignee: 1, assignee_name: "Equipe",
+    capabilities: { edit: true, dates: true, reason: "Datas indisponíveis" }, progress: 0, status_label: "A fazer", priority_label: "Normal", priority: "NORMAL", url: "#", dependencies: [], ...item }));
+  const data = { project: "test", version: "base-version", actor: 1, can_edit: true, start: "2026-09-01", end: "2026-12-31", tasks, dependencies: [],
+    users: [{ id: 1, label: "Equipe" }], roles: [], capabilities: [], ...overrides };
+  await page.goto("about:blank");
+  await page.setContent(`<section class="project-timeline" data-project-viewport>
+    <div class="project-view-toolbar"><h2>Cronograma</h2><div class="project-timeline-controls">
+    <div data-hierarchy-controls><button data-hierarchy-all="expand">Expandir tudo</button><button data-hierarchy-all="collapse">Recolher tudo</button></div>
+    <select data-gantt-scale><option>Day</option><option selected>Week</option><option>Month</option></select><button data-gantt-start>Início</button><button data-gantt-today>Hoje</button>
+    <div data-gantt-editor-toolbar data-simulate-url="https://gantt.test/gantt/simular/" data-apply-url="https://gantt.test/gantt/aplicar/" data-data-url="https://gantt.test/gantt/dados/">
+      <input type="hidden" name="csrfmiddlewaretoken" value="test"><button data-gantt-edit>Editar Gantt</button>
+      <div data-gantt-edit-actions hidden><button data-gantt-new>Nova atividade</button><button data-gantt-undo>Desfazer</button><button data-gantt-redo>Refazer</button><button data-gantt-discard>Descartar</button><button data-gantt-review>Revisar e aplicar</button><button data-gantt-help>Atalhos</button></div><span data-gantt-editor-message role="status"></span>
+    </div>
+    <button class="btn btn-sm btn-icon" data-gantt-expand data-project-expand aria-pressed="false" hidden title="Expandir Gantt" aria-label="Expandir Gantt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/></svg><span class="visually-hidden" data-action-label>Expandir Gantt</span></button><span data-gantt-expand-message data-project-expand-message role="status"></span>
+    </div></div>
+    <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Atividades</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.parent || ""}"><button data-hierarchy-toggle="${task.id}" data-title="${task.title}" aria-expanded="true"><span>▾</span></button>${task.title}<button data-gantt-locate="${task.id}">Localizar</button></div>`).join("")}</div><div id="project-gantt" tabindex="0"></div></div>
+    <div data-gantt-selection></div>
+    <script type="application/json" id="project-gantt-data">${JSON.stringify(tasks.map(task => ({ ...task, name: task.title })))}</script>
+    <script type="application/json" id="project-calendar-data">[{"date":"2026-09-14","working":false}]</script>
+    <script type="application/json" id="project-gantt-editor-data">${JSON.stringify(data)}</script></section>`);
+  await page.addStyleTag({ path: "static/vendor/bootstrap.min.css" });
+  await page.addStyleTag({ path: "static/vendor/frappe-gantt.css" });
+  await page.addStyleTag({ path: "static/css/govtic.css" });
+  await page.addStyleTag({ path: "static/css/project-workspace.css" });
+  await page.addScriptTag({ path: "static/vendor/frappe-gantt.umd.js" });
+  await page.addScriptTag({ path: "static/js/gantt-dependencies.js" });
+  await page.addScriptTag({ path: "static/js/project-workspace.js" });
+  await page.addScriptTag({ path: "static/js/gantt-editor.js" });
+  await page.getByRole("button", { name: "Editar Gantt", exact: true }).click();
+  return data;
+}
+
+async function select(page, id) {
+  await page.locator(`[data-gantt-row="${id}"] .project-gantt-locate`).click();
+}
+
+test("expandir Gantt aproveita a tela e preserva a edição ao restaurar", async ({ page }) => {
+  await setup(page);
+  await page.locator(".project-timeline").evaluate(element => {
+    const heading = document.createElement("header");
+    heading.style.height = "180px";
+    heading.textContent = "Projeto / Cronograma";
+    element.before(heading);
+  });
+  await expect.poll(async () => {
+    const box = await page.locator(".project-timeline").boundingBox();
+    return Math.abs(box.y + box.height - (await page.evaluate(() => innerHeight)) + 24);
+  }).toBeLessThan(2);
+  await page.locator("[data-gantt-scale]").selectOption("Month");
+  await select(page, "first");
+  await page.keyboard.press("Alt+ArrowRight");
+  const container = page.locator("#project-gantt .gantt-container");
+  const original = await container.boundingBox();
+  await page.getByRole("button", { name: "Expandir Gantt", exact: true }).click();
+  await expect(page.locator(".project-timeline")).toHaveJSProperty("clientHeight", await page.evaluate(() => innerHeight));
+  const restore = page.getByRole("button", { name: "Restaurar visualização", exact: true });
+  await expect(restore).toHaveAttribute("aria-pressed", "true");
+  await expect(restore.locator("svg").nth(1)).toBeVisible();
+  await expect(restore.locator("svg").first()).toBeHidden();
+  expect((await container.boundingBox()).height).toBeGreaterThan(original.height);
+  expect(Math.abs((await page.locator("[data-gantt-list]").boundingBox()).height - (await container.boundingBox()).height)).toBeLessThan(2);
+  await page.locator("[data-gantt-scale]").selectOption("Week");
+  await restore.click();
+  await expect(page.locator("[data-gantt-expand]")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("[data-gantt-expand]")).toBeFocused();
+  await expect(page.locator("[data-gantt-scale]")).toHaveValue("Week");
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("1 alterações pendentes");
+  expect((await container.boundingBox()).height).toBe(original.height);
+  expect(Math.abs((await page.locator("[data-gantt-list]").boundingBox()).height - original.height)).toBeLessThan(2);
+  await page.getByRole("button", { name: "Expandir Gantt", exact: true }).click();
+  await expect(restore).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(page.locator("[data-gantt-expand]")).toHaveAttribute("aria-pressed", "false");
+});
+
+for (const scale of ["Day", "Week", "Month"]) {
+  test(`edição compacta com mouse e teclado na escala ${scale}`, async ({ page }) => {
+    const errors = []; page.on("pageerror", error => errors.push(error.message));
+    await setup(page);
+    await page.locator("[data-gantt-scale]").selectOption(scale);
+    await select(page, "first");
+    const row = await page.locator('[data-gantt-row="first"]').boundingBox();
+    const bar = await page.locator('.bar-wrapper[data-id="first"] .bar').boundingBox();
+    expect(row.height).toBe(27); await expect(page.locator('.bar-wrapper[data-id="first"] .bar')).toHaveAttribute("height", "20");
+    expect(Math.abs(row.y + row.height / 2 - bar.y - bar.height / 2)).toBeLessThan(2);
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect(page.locator("[data-gantt-selection]")).toContainText("2026-09-10 → 2026-09-15");
+    await page.keyboard.press("Control+z");
+    await expect(page.locator("[data-gantt-selection]")).toContainText("2026-09-09 → 2026-09-11");
+    await page.keyboard.press("Control+Shift+z");
+    await expect(page.locator("[data-gantt-selection]")).toContainText("2026-09-10 → 2026-09-15");
+    const handle = page.locator('.bar-wrapper[data-id="first"] [data-gesture="right"]');
+    await handle.scrollIntoViewIfNeeded(); const box = await handle.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down(); await page.mouse.move(box.x + 45, box.y + box.height / 2, { steps: 5 });
+    await expect(page.locator(".gantt-drag-preview")).toBeVisible();
+    await page.mouse.up();
+    await expect(page.locator("[data-gantt-editor-message]")).toContainText("2 alterações pendentes");
+    await select(page, "fixed"); await page.keyboard.press("Alt+ArrowRight");
+    await expect(page.locator("[data-gantt-editor-message]")).toContainText("Datas indisponíveis");
+    await expect(page.locator('.bar-wrapper[data-id="fixed"] [data-gesture="move"]')).toHaveCount(0);
+    await select(page, "milestone"); await page.keyboard.press("Alt+ArrowRight");
+    await expect(page.locator("[data-gantt-selection]")).toContainText("2026-09-10 → 2026-09-10");
+    await expect(page.locator('.bar-wrapper[data-id="milestone"] [data-gesture="right"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("criação, edição, ligações, revisão e falha de rede preservam rascunho", async ({ page }) => {
+  const errors = []; page.on("pageerror", error => errors.push(error.message));
+  await setup(page);
+  await page.getByRole("button", { name: "Nova atividade", exact: true }).click();
+  await page.getByLabel("Título", { exact: true }).fill("Nova atividade gráfica");
+  await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
+  await expect(page.locator("[data-gantt-selection]")).toContainText("Nova atividade gráfica");
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Título", { exact: true }).fill("Nome revisado");
+  await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
+  await select(page, "first"); await page.keyboard.press("l"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
+  await expect(page.locator(".gantt-dependency-target")).toHaveCount(1);
+  const arrow = page.locator(".gantt-dependency-target");
+  await arrow.focus(); await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByLabel("Intervalo em dias úteis").fill("2");
+  await page.getByLabel("Justificativa da alteração / remoção").fill("Aguardar validação");
+  await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
+  let request;
+  await page.route("**/gantt/simular/", async route => {
+    request = route.request().postDataJSON();
+    await route.fulfill({ json: { changes: [{ kind: "task", id: "first", title: "Preparar integração", before: { title: "Preparar integração", start: "2026-09-09", end: "2026-09-11", status: "TODO", assignee_name: "Equipe" }, after: { title: "Preparar integração", start: "2026-09-10", end: "2026-09-15", status: "TODO", assignee_name: "Equipe" }, indirect: true }], conflicts: [], token: "review-token" } });
+  });
+  await page.getByRole("button", { name: "Revisar e aplicar", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("impacto indireto");
+  expect(request.operations.map(op => op.type)).toEqual(["create", "update", "dependency", "dependency"]);
+  await page.route("**/gantt/aplicar/", route => route.abort("failed"));
+  await page.getByRole("button", { name: "Aplicar todas as alterações" }).click();
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("rascunho foi preservado");
+  await page.getByRole("button", { name: "Voltar ao rascunho" }).click();
+  await expect(page.getByRole("button", { name: "Desfazer", exact: true })).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test("cancelar arraste, atalhos em campos e recolher grupos", async ({ page }) => {
+  await setup(page);
+  await select(page, "first");
+  const bar = await page.locator('.bar-wrapper[data-id="first"] [data-gesture="move"]').boundingBox();
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2); await page.mouse.down();
+  await page.mouse.move(bar.x + bar.width / 2 + 30, bar.y + bar.height / 2);
+  await page.keyboard.press("Escape"); await page.mouse.up();
+  await expect(page.locator("[data-gantt-selection]")).toContainText("2026-09-09 → 2026-09-11");
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Título", { exact: true }).fill("Nome novo");
+  await page.getByLabel("Título", { exact: true }).press("n");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  await page.getByRole("button", { name: "Recolher tudo", exact: true }).click();
+  await expect(page.locator('.bar-wrapper[data-id="first"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Expandir tudo", exact: true }).click();
+  await expect(page.locator('.bar-wrapper[data-id="first"]')).toBeVisible();
+});
+
+test("arrastar barras e conectores, remover ligação e desfazer", async ({ page }) => {
+  const errors = []; page.on("pageerror", error => errors.push(error.message));
+  await setup(page);
+  await page.locator("[data-gantt-scale]").selectOption("Day");
+  await select(page, "first");
+  const move = page.locator('.bar-wrapper[data-id="first"] [data-gesture="move"]');
+  await move.scrollIntoViewIfNeeded(); let box = await move.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 45, box.y + box.height / 2, { steps: 5 }); await page.mouse.up();
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("1 alterações pendentes");
+  const left = page.locator('.bar-wrapper[data-id="first"] [data-gesture="left"]');
+  await left.scrollIntoViewIfNeeded(); box = await left.boundingBox(); await page.mouse.move(box.x + 4, box.y + 10); await page.mouse.down();
+  await page.mouse.move(box.x + 49, box.y + 10, { steps: 5 }); await page.mouse.up();
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("2 alterações pendentes");
+  const connector = page.locator('.bar-wrapper[data-id="first"] [data-port="F"]');
+  await connector.scrollIntoViewIfNeeded(); box = await connector.boundingBox();
+  const target = await page.locator('.bar-wrapper[data-id="second"] [data-port="S"]').boundingBox();
+  await page.mouse.move(box.x + 5, box.y + 5); await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 5 }); await page.mouse.up();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator(".gantt-dependency-target").focus(); await page.keyboard.press("Delete");
+  await page.getByLabel("Justificativa da alteração / remoção").fill("Ligação desnecessária");
+  await page.getByRole("button", { name: "Remover ligação do rascunho" }).click();
+  await expect(page.locator(".gantt-dependency-target")).toHaveCount(0);
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect(page.locator(".gantt-dependency-target")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test("Gantt integrado salva lote real e preserva escala e seleção", async ({ page }) => {
+  test.skip(!process.env.GANTT_EDITOR_FIXTURE, "Requer servidor e banco isolados do editor");
+  const fixture = JSON.parse(require("node:fs").readFileSync(process.env.GANTT_EDITOR_FIXTURE, "utf8"));
+  const baseURL = process.env.ACCEPTANCE_BASE_URL || "http://127.0.0.1:8879";
+  await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
+  const errors = []; page.on("pageerror", error => errors.push(error.message));
+  await page.goto(`${baseURL}/gestao/projetos/${fixture.project}/visoes/gantt/`);
+  await page.getByRole("button", { name: "Editar Gantt", exact: true }).click();
+  await page.locator("[data-gantt-scale]").selectOption("Month");
+  await select(page, fixture.first);
+  await page.keyboard.press("Alt+ArrowRight");
+  await page.getByRole("button", { name: "Nova atividade", exact: true }).click();
+  await page.getByLabel("Título", { exact: true }).fill("Atividade criada no Gantt");
+  await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
+  await page.getByRole("button", { name: "Revisar e aplicar", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("impacto indireto");
+  await expect(page.getByRole("dialog")).toContainText("Atividade criada no Gantt");
+  await page.getByRole("button", { name: "Aplicar todas as alterações" }).click();
+  await expect(page.getByRole("button", { name: "Editar Gantt", exact: true })).toBeVisible();
+  await expect(page.locator("[data-gantt-scale]")).toHaveValue("Month");
+  await expect(page.locator("[data-gantt-selection]")).toContainText("Atividade criada no Gantt");
+  const state = await page.request.get(`${baseURL}/api/v1/projetos/${fixture.project}/gantt/dados/`);
+  expect(state.ok()).toBeTruthy();
+  expect((await state.json()).tasks.some(task => task.title === "Atividade criada no Gantt")).toBeTruthy();
+  await page.screenshot({ path: "test-results/gantt-editor-integrated.png", fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+async function ctrlBar(page, id) {
+  const bar = page.locator(`.bar-wrapper[data-id="${id}"] [data-gesture="move"]`);
+  await bar.click({ modifiers: ["Control"] });
+}
+const port = (page, id, side) => page.locator(`.bar-wrapper[data-id="${id}"] [data-port="${side}"]`);
+
+for (const scale of ["Day", "Week", "Month"]) {
+  test(`multiseleção e lote sem diálogos em ${scale}`, async ({ page }) => {
+    const errors = []; page.on("pageerror", error => errors.push(error.message));
+    await setup(page);
+    await page.locator("[data-gantt-scale]").selectOption(scale);
+    await select(page, "first"); await ctrlBar(page, "second");
+    await expect(page.locator(".bar-wrapper.is-selected")).toHaveCount(2);
+    await expect(page.locator("[data-gantt-selection]")).toContainText("2 selecionada(s)");
+    await ctrlBar(page, "second"); await expect(page.locator(".bar-wrapper.is-selected")).toHaveCount(1);
+    await ctrlBar(page, "second");
+    await page.keyboard.down("Control");
+    await port(page, "first", "F").click();
+    await port(page, "fixed", "S").click(); await port(page, "milestone", "S").click();
+    await expect(page.locator(".gantt-provisional-links .gantt-typed-line[aria-label]")).toHaveCount(4);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await port(page, "milestone", "S").click();
+    await expect(page.locator(".gantt-provisional-links .gantt-typed-line[aria-label]")).toHaveCount(2);
+    await port(page, "milestone", "S").click();
+    await page.keyboard.up("Control");
+    await expect(page.locator(".gantt-dependency-target")).toHaveCount(4);
+    await expect(page.locator(".bar-wrapper.is-selected")).toHaveCount(2);
+    await page.keyboard.press("Control+z"); await expect(page.locator(".gantt-dependency-target")).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+z"); await expect(page.locator(".gantt-dependency-target")).toHaveCount(4);
+    await page.keyboard.down("Control"); await port(page, "first", "S").click(); await port(page, "milestone", "F").click();
+    await page.keyboard.press("Escape"); await page.keyboard.up("Control");
+    await expect(page.locator(".gantt-dependency-target")).toHaveCount(4);
+    await expect(page.locator(".bar-wrapper.is-selected")).toHaveCount(2);
+    await page.locator("[data-gantt-scale]").selectOption(scale === "Month" ? "Day" : "Month");
+    await expect(page.locator(".bar-wrapper.is-selected")).toHaveCount(2);
+    await page.getByRole("button", { name: "Recolher tudo" }).click();
+    await expect(page.locator('.bar-wrapper.is-selected[data-id="first"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("quatro tipos, duplicatas e ciclos preservam destinos válidos", async ({ page }) => {
+  await setup(page); await select(page, "first");
+  for (const from of ["S", "F"]) {
+    await page.keyboard.down("Control"); await port(page, "first", from).click();
+    await port(page, "second", "S").click(); await port(page, "second", "F").click(); await page.keyboard.up("Control");
+  }
+  await expect(page.locator(".gantt-dependency-target")).toHaveCount(4);
+  for (const type of ["FS", "SS", "FF", "SF"]) await expect(page.locator(`.gantt-dependency-target[aria-label*="· ${type} ·"]`)).toHaveCount(1);
+  await page.keyboard.down("Control"); await port(page, "first", "F").click();
+  await port(page, "first", "S").click(); await port(page, "second", "S").click();
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("2 ignoradas");
+  await page.keyboard.up("Control"); await expect(page.locator(".gantt-dependency-target")).toHaveCount(4);
+  await select(page, "second"); await page.keyboard.down("Control"); await port(page, "second", "F").click();
+  await port(page, "milestone", "S").click(); await port(page, "first", "S").click();
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("ciclo");
+  await page.keyboard.up("Control"); await expect(page.locator(".gantt-dependency-target")).toHaveCount(5);
+});
+
+test("agrupadores, permissões, origem externa e rolagem durante o gesto", async ({ page }) => {
+  const data = await setup(page);
+  data.tasks.find(task => task.id === "fixed").capabilities.dependencies = false;
+  data.tasks.find(task => task.id === "milestone").source_managed = true;
+  await setup(page, data);
+  await select(page, "stage"); await ctrlBar(page, "first");
+  await page.keyboard.down("Control"); await port(page, "first", "F").click();
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("Desmarque os agrupadores: Planejamento");
+  await page.keyboard.up("Control");
+  await select(page, "first");
+  await page.keyboard.down("Control"); await port(page, "first", "F").click();
+  await port(page, "second", "S").click();
+  const svgHandle = await page.locator("#project-gantt svg").elementHandle();
+  const container = page.locator("#project-gantt .gantt-container");
+  await container.evaluate(element => { element.scrollLeft += 50; });
+  const scroll = await container.evaluate(element => element.scrollLeft);
+  await port(page, "fixed", "S").click();
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("Destino recusado");
+  await port(page, "milestone", "S").click();
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("origem externa");
+  expect(await svgHandle.evaluate(element => element.isConnected)).toBeTruthy();
+  expect(await container.evaluate(element => element.scrollLeft)).toBe(scroll);
+  await page.keyboard.up("Control");
+  await expect(page.locator(".gantt-dependency-target")).toHaveCount(1);
+  await select(page, "milestone");
+  await page.keyboard.down("Control"); await port(page, "milestone", "F").click();
+  await port(page, "second", "S").click(); await page.keyboard.up("Control");
+  await expect(page.locator(".gantt-dependency-target")).toHaveCount(2);
+});
+
+test("lote gráfico integrado grava relações tipadas e restaura multiseleção", async ({ page }) => {
+  test.skip(!process.env.GANTT_EDITOR_FIXTURE, "Requer servidor e banco isolados do editor");
+  const fixture = JSON.parse(require("node:fs").readFileSync(process.env.GANTT_EDITOR_FIXTURE, "utf8"));
+  const baseURL = process.env.ACCEPTANCE_BASE_URL;
+  await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
+  await page.goto(`${baseURL}/gestao/projetos/${fixture.project}/visoes/gantt/`);
+  await page.getByRole("button", { name: "Editar Gantt", exact: true }).click();
+  await page.getByRole("button", { name: "Nova atividade", exact: true }).click();
+  await page.getByLabel("Título", { exact: true }).fill("Destino de várias origens");
+  await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
+  const destination = await page.locator(".bar-wrapper.is-active").getAttribute("data-id");
+  await select(page, fixture.first); await ctrlBar(page, fixture.second);
+  await page.keyboard.down("Control"); await port(page, fixture.first, "S").click();
+  await port(page, destination, "S").click(); await page.keyboard.up("Control");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("2 relações adicionadas");
+  await page.getByRole("button", { name: "Revisar e aplicar", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("SS");
+  await page.getByRole("button", { name: "Aplicar todas as alterações" }).click();
+  await expect(page.getByRole("button", { name: "Editar Gantt", exact: true })).toBeVisible();
+  await expect(page.locator(".bar-wrapper.is-selected")).toHaveCount(2);
+  const response = await page.request.get(`${baseURL}/api/v1/projetos/${fixture.project}/gantt/dados/`);
+  const state = await response.json();
+  const task = state.tasks.find(task => task.title === "Destino de várias origens");
+  expect(state.dependencies.filter(dep => dep.successor === task.id && dep.dependency_type === "SS")).toHaveLength(2);
+  await expect(page.locator('.gantt-dependency-target[aria-label*="· SS ·"]')).toHaveCount(2);
+});
+
+test("cliques rápidos com Ctrl não abrem painéis", async ({ page }) => {
+  await setup(page); await select(page, "first");
+  await page.keyboard.down("Control");
+  await page.locator('.bar-wrapper[data-id="second"] [data-gesture="move"]').dblclick();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await port(page, "first", "F").click();
+  await port(page, "second", "S").dblclick();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".gantt-provisional-links .gantt-typed-line[aria-label]")).toHaveCount(0);
+  await page.keyboard.up("Control");
+  await expect(page.locator(".gantt-dependency-target")).toHaveCount(0);
+});
+
+test("destino que fecha ciclo por outro projeto é recusado durante os cliques", async ({ page }) => {
+  await setup(page, { dependency_graph: [{ predecessor: "second", successor: "external" }, { predecessor: "external", successor: "first" }] });
+  await select(page, "first"); await page.keyboard.down("Control");
+  await port(page, "first", "F").click(); await port(page, "milestone", "S").click();
+  await port(page, "second", "S").click();
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("ciclo");
+  await expect(page.locator(".gantt-provisional-links .gantt-typed-line[aria-label]")).toHaveCount(1);
+  await page.keyboard.up("Control");
+  await expect(page.locator(".gantt-dependency-target")).toHaveCount(1);
+});

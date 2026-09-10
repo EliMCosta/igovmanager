@@ -75,9 +75,7 @@ def has_role(user: AbstractBaseUser, *roles: str, unit_id: str | None = None) ->
     return _assignments_in_scope(user, unit_id=unit_id).filter(role_id__in=roles).exists()
 
 
-def has_any_capability(
-    user: AbstractBaseUser, *capabilities: str, unit_id: str | None = None
-) -> bool:
+def has_any_capability(user: AbstractBaseUser, *capabilities: str, unit_id: str | None = None) -> bool:
     if not user.is_authenticated:
         return False
     if user.is_superuser:
@@ -85,14 +83,12 @@ def has_any_capability(
     effective = _effective_capabilities(user, capabilities)
     if not effective:
         return False
-    return _assignments_in_scope(user, unit_id=unit_id).filter(
-        role__capabilities__code__in=effective
-    ).exists()
+    return (
+        _assignments_in_scope(user, unit_id=unit_id).filter(role__capabilities__code__in=effective).exists()
+    )
 
 
-def has_capability(
-    user: AbstractBaseUser, capability: str, *, unit_id: str | None = None
-) -> bool:
+def has_capability(user: AbstractBaseUser, capability: str, *, unit_id: str | None = None) -> bool:
     return has_any_capability(user, capability, unit_id=unit_id)
 
 

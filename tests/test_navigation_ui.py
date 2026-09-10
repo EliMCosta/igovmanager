@@ -42,7 +42,8 @@ def _render_management_base(route_name, *, kwargs=None, extra=None):
     }
     context.update(extra or {})
     context["management_navigation"] = management_navigation_state(
-        request, compliance_access=context["show_compliance_navigation"],
+        request,
+        compliance_access=context["show_compliance_navigation"],
     )
     context["management_sidebar"] = sidebar_navigation(
         context["management_navigation"],
@@ -67,10 +68,13 @@ def _sidebar(body):
     ],
 )
 def test_settings_gear_links_to_overview_and_marks_current_section(route_name, current):
-    sidebar = _sidebar(_render_management_base(
-        route_name, extra={"show_settings_navigation": True},
-    ))
-    footer = sidebar[sidebar.index('<div class="sidebar-footer">'):]
+    sidebar = _sidebar(
+        _render_management_base(
+            route_name,
+            extra={"show_settings_navigation": True},
+        )
+    )
+    footer = sidebar[sidebar.index('<div class="sidebar-footer">') :]
     gear = re.search(r'<a class="sidebar-settings[^>]+>', footer).group()
     assert f'href="{reverse("management:settings-overview")}"' in gear
     assert 'aria-label="Configurações"' in gear
@@ -86,9 +90,12 @@ def test_settings_gear_links_to_overview_and_marks_current_section(route_name, c
 
 
 def test_settings_gear_hidden_without_permission():
-    sidebar = _sidebar(_render_management_base(
-        "management:dashboard", extra={"show_settings_navigation": False},
-    ))
+    sidebar = _sidebar(
+        _render_management_base(
+            "management:dashboard",
+            extra={"show_settings_navigation": False},
+        )
+    )
     assert "sidebar-settings" not in sidebar
     assert reverse("management:settings-overview") not in sidebar
 
@@ -117,8 +124,7 @@ def test_nav_attrs_preserves_existing_contract_and_supports_base_classes():
     assert nav_attrs(current, "target") == 'class="active" aria-current="page"'
     assert nav_attrs(other, "target") == ""
     assert (
-        nav_attrs(current, "target", base_class="nav-link")
-        == 'class="nav-link active" aria-current="page"'
+        nav_attrs(current, "target", base_class="nav-link") == 'class="nav-link active" aria-current="page"'
     )
     assert nav_attrs(other, "target", base_class="nav-link") == 'class="nav-link"'
 
@@ -166,9 +172,9 @@ def test_every_internal_list_keeps_combinable_filter_controls_visible(client, us
             flags=re.DOTALL,
         )
         assert get_forms, f"{route_name} não exibe controles de filtro após a limpeza"
-        assert any(
-            len(re.findall(r'\bname="[^"]+"', form)) >= 2 for form in get_forms
-        ), f"{route_name} não permite combinar critérios de filtro"
+        assert any(len(re.findall(r'\bname="[^"]+"', form)) >= 2 for form in get_forms), (
+            f"{route_name} não permite combinar critérios de filtro"
+        )
 
 
 @pytest.mark.parametrize(
@@ -183,8 +189,7 @@ def test_public_navigation_marks_list_and_detail_as_current(route_name, kwargs):
 
     assert body.count('aria-current="page"') == 1
     assert (
-        f'<a class="nav-link active" aria-current="page" href="{reverse("public:services")}">'
-        "Serviços</a>"
+        f'<a class="nav-link active" aria-current="page" href="{reverse("public:services")}">Serviços</a>'
     ) in body
 
 
@@ -210,9 +215,7 @@ def test_management_scope_selection_submits_without_a_redundant_action_button():
     assert 'id="management-unit-scope" name="unit" data-auto-submit' in form
     assert "<button" not in form
 
-    app_script = (
-        Path(__file__).resolve().parents[1] / "static/js/app.js"
-    ).read_text(encoding="utf-8")
+    app_script = (Path(__file__).resolve().parents[1] / "static/js/app.js").read_text(encoding="utf-8")
     assert 'querySelectorAll("[data-auto-submit]")' in app_script
     assert "control.form.requestSubmit()" in app_script
 
@@ -238,14 +241,12 @@ def test_management_sidebar_keeps_parent_current_across_child_pages(route_name, 
     sidebar = _sidebar(body)
 
     assert sidebar.count('aria-current="page"') == 1
-    assert (
-        f'<a class="active" aria-current="page" href="{reverse("management:service-list")}">'
-        in sidebar
-    )
+    assert f'<a class="active" aria-current="page" href="{reverse("management:service-list")}">' in sidebar
     assert sidebar.count('name="management-sections" open') == 1
     assert re.search(
         r'<details class="sidebar-section current-branch" name="management-sections" open>\s*'
-        r'<summary>Portfólio</summary>', sidebar,
+        r"<summary>Portfólio</summary>",
+        sidebar,
     )
 
 
@@ -278,10 +279,7 @@ def test_planning_uses_one_navigation_entry_for_cycles_and_objectives(route_name
     sidebar = _sidebar(body)
 
     assert sidebar.count('aria-current="page"') == 1
-    assert (
-        f'<a class="active" aria-current="page" href="{reverse("management:planning-list")}">'
-        in sidebar
-    )
+    assert f'<a class="active" aria-current="page" href="{reverse("management:planning-list")}">' in sidebar
     assert "Ciclos PETI/PDTI" not in sidebar
     assert "Objetivos Estratégicos de TIC" not in sidebar
     assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
@@ -320,14 +318,10 @@ def test_compliance_uses_one_navigation_entry(route_name, kwargs):
     sidebar = _sidebar(body)
 
     assert sidebar.count('aria-current="page"') == 1
-    assert (
-        '<a class="active" aria-current="page" '
-        f'href="{reverse("compliance:program-list")}">'
-        in sidebar
-    )
+    assert f'<a class="active" aria-current="page" href="{reverse("compliance:program-list")}">' in sidebar
     assert sidebar.count('name="management-sections" open') == 1
-    assert '<summary>Gestão</summary>' in sidebar
-    assert '<span>Conformidade</span>' in sidebar
+    assert "<summary>Gestão</summary>" in sidebar
+    assert "<span>Conformidade</span>" in sidebar
     assert 'class="sidebar-subsection' not in sidebar
     assert 'class="sidebar-nav-branch' not in sidebar
     assert 'name="compliance-sections"' not in sidebar
@@ -352,7 +346,8 @@ def test_catalog_navigation_is_owned_by_normatives(route_name, kwargs):
     )
     assert re.search(
         r'<details class="sidebar-section current-branch" name="management-sections" open>\s*'
-        r'<summary>Governança</summary>', sidebar,
+        r"<summary>Governança</summary>",
+        sidebar,
     )
     assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
     assert "Catálogo SCF" not in sidebar
@@ -398,9 +393,7 @@ def test_planning_local_navigation_connects_cycles_and_objectives():
         ),
     ],
 )
-def test_compliance_local_navigation_reaches_every_contextual_list(
-    route_name, expected_links
-):
+def test_compliance_local_navigation_reaches_every_contextual_list(route_name, expected_links):
     body = _render_management_base(route_name)
 
     assert 'aria-label="Navegação de Conformidade"' in body
@@ -414,8 +407,7 @@ def test_compliance_programs_expose_the_persistent_local_navigation():
 
     assert 'aria-label="Navegação de Conformidade"' in body
     assert (
-        f'class="active" aria-current="page" '
-        f'href="{reverse("compliance:program-list")}">Programas</a>'
+        f'class="active" aria-current="page" href="{reverse("compliance:program-list")}">Programas</a>'
     ) in body
 
     local = body.split('aria-label="Navegação de Conformidade"', 1)[1].split("</nav>", 1)[0]
@@ -442,14 +434,13 @@ def test_compliance_separates_audits_and_results_into_focused_groups(route_name,
     assert desktop.count('class="module-navigation-row') == 1
     assert ">Achados</a>" not in desktop
     assert "module-navigation-secondary" not in body
-    mobile = body[end:body.index("</details>", end)]
+    mobile = body[end : body.index("</details>", end)]
     assert "<summary>Conformidade: Resultados</summary>" in mobile
     assert "Nesta seção" not in mobile
     for navigation in (desktop, mobile):
         assert navigation.count('aria-current="page"') == 1
         assert (
-            f'class="active" aria-current="page" '
-            f'href="{reverse("compliance:finding-list")}">Resultados</a>'
+            f'class="active" aria-current="page" href="{reverse("compliance:finding-list")}">Resultados</a>'
         ) in navigation
     for label in ("Exportações", "Auditorias", "Relatórios recebidos"):
         assert f">{label}</a>" not in desktop
@@ -471,14 +462,13 @@ def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kw
     body = _render_management_base(route_name, kwargs=kwargs)
     sidebar = _sidebar(body)
     assert sidebar.count('aria-current="page"') == 1
-    assert (
-        f'<a class="active" aria-current="page" href="{reverse("management:export-list")}">'
-    ) in sidebar
+    assert (f'<a class="active" aria-current="page" href="{reverse("management:export-list")}">') in sidebar
     assert "<span>Exportações e relatórios</span>" in sidebar
     assert "Exportações de contratos" not in sidebar
     assert re.search(
         r'<details class="sidebar-section current-branch" name="management-sections" open>\s*'
-        r'<summary>Operação</summary>', sidebar,
+        r"<summary>Operação</summary>",
+        sidebar,
     )
 
     breadcrumbs = _breadcrumbs(body)
@@ -495,19 +485,19 @@ def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kw
     mobile_start = body.index('<details class="module-navigation-mobile">', desktop_start)
     for navigation in (
         body[desktop_start:mobile_start],
-        body[mobile_start:body.index("</details>", mobile_start)],
+        body[mobile_start : body.index("</details>", mobile_start)],
     ):
         assert navigation.count('aria-current="page"') == 1
-        assert (
-            f'class="active" aria-current="page" href="{reverse(destination)}">{tab}</a>'
-        ) in navigation
+        assert (f'class="active" aria-current="page" href="{reverse(destination)}">{tab}</a>') in navigation
         assert f'href="{reverse("management:export-list")}">Contratos</a>' in navigation
         assert f'href="{reverse("compliance:report-list")}">Conformidade</a>' in navigation
     assert f"<summary>Exportações e relatórios: {tab}</summary>" in body
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("role,can_access", [(Role.COMPLIANCE_MANAGER, True), (Role.SERVICE_ARCHITECT, False)])
+@pytest.mark.parametrize(
+    "role,can_access", [(Role.COMPLIANCE_MANAGER, True), (Role.SERVICE_ARCHITECT, False)]
+)
 def test_export_tabs_follow_compliance_access(client, user_factory, role, can_access):
     client.force_login(user_factory(role=role))
     response = client.get(reverse("management:export-list"))
@@ -570,9 +560,7 @@ def test_contextual_creation_menu_uses_native_expansion_only_when_selection_is_n
 
 
 def test_sidebar_preserves_role_visibility_without_empty_sections():
-    body = _render_management_base(
-        "management:publication-list", extra={"show_compliance_navigation": False}
-    )
+    body = _render_management_base("management:publication-list", extra={"show_compliance_navigation": False})
     sidebar = _sidebar(body)
 
     assert "Conformidade" not in sidebar
@@ -610,8 +598,7 @@ def test_breadcrumbs_resolve_dynamic_cycle_and_contract_parents():
     )
     planning_breadcrumbs = _breadcrumbs(planning)
     assert (
-        f'href="{reverse("management:planning-cycle-detail", args=[cycle_id])}">'
-        "PDTI-2027</a>"
+        f'href="{reverse("management:planning-cycle-detail", args=[cycle_id])}">PDTI-2027</a>'
     ) in planning_breadcrumbs
 
     contract_id = uuid4()
@@ -623,8 +610,7 @@ def test_breadcrumbs_resolve_dynamic_cycle_and_contract_parents():
     )
     contract_breadcrumbs = _breadcrumbs(contract_body)
     assert (
-        f'href="{reverse("management:contract-detail", args=[contract_id])}">'
-        "42/2026</a>"
+        f'href="{reverse("management:contract-detail", args=[contract_id])}">42/2026</a>'
     ) in contract_breadcrumbs
 
 
@@ -659,9 +645,11 @@ def test_breadcrumbs_resolve_plan_period_indicator_and_continuity_parents():
         },
     )
     period_breadcrumbs = _breadcrumbs(period_body)
-    assert period_breadcrumbs.index("PETI-PDTI-2027") < period_breadcrumbs.index(
-        "PDTI-2027"
-    ) < period_breadcrumbs.index("01/2027–03/2027")
+    assert (
+        period_breadcrumbs.index("PETI-PDTI-2027")
+        < period_breadcrumbs.index("PDTI-2027")
+        < period_breadcrumbs.index("01/2027–03/2027")
+    )
 
     indicator_id = uuid4()
     indicator = SimpleNamespace(pk=indicator_id, name="Disponibilidade")
@@ -671,8 +659,7 @@ def test_breadcrumbs_resolve_plan_period_indicator_and_continuity_parents():
         extra={"indicator": indicator},
     )
     assert (
-        f'href="{reverse("management:indicator-detail", args=[indicator_id])}">'
-        "Disponibilidade</a>"
+        f'href="{reverse("management:indicator-detail", args=[indicator_id])}">Disponibilidade</a>'
     ) in _breadcrumbs(measurement_body)
 
     continuity_id = uuid4()
@@ -683,8 +670,7 @@ def test_breadcrumbs_resolve_plan_period_indicator_and_continuity_parents():
         extra={"plan": continuity},
     )
     assert (
-        f'href="{reverse("management:continuity-detail", args=[continuity_id])}">'
-        "Continuidade do portal</a>"
+        f'href="{reverse("management:continuity-detail", args=[continuity_id])}">Continuidade do portal</a>'
     ) in _breadcrumbs(exercise_body)
 
 
@@ -710,9 +696,11 @@ def test_breadcrumbs_name_nested_work_items_in_edit_flows():
         },
     )
     monitoring_breadcrumbs = _breadcrumbs(monitoring)
-    assert monitoring_breadcrumbs.index("PETI-PDTI-2027") < monitoring_breadcrumbs.index(
-        "PDTI-2027"
-    ) < monitoring_breadcrumbs.index("01/2027–03/2027")
+    assert (
+        monitoring_breadcrumbs.index("PETI-PDTI-2027")
+        < monitoring_breadcrumbs.index("PDTI-2027")
+        < monitoring_breadcrumbs.index("01/2027–03/2027")
+    )
 
     contract_id = uuid4()
     contract = SimpleNamespace(pk=contract_id, display_number="42/2026")
@@ -725,9 +713,7 @@ def test_breadcrumbs_name_nested_work_items_in_edit_flows():
         },
     )
     review_breadcrumbs = _breadcrumbs(review_body)
-    assert review_breadcrumbs.index("42/2026") < review_breadcrumbs.index(
-        "Fiscalização 08/2026"
-    )
+    assert review_breadcrumbs.index("42/2026") < review_breadcrumbs.index("Fiscalização 08/2026")
 
     indicator_id = uuid4()
     measurement_body = _render_management_base(
@@ -842,9 +828,11 @@ def test_compliance_breadcrumbs_resolve_audit_diligence_report_and_finding():
         extra={"report": report},
     )
     report_breadcrumbs = _breadcrumbs(report_body)
-    assert report_breadcrumbs.index("AUD-PROG") < report_breadcrumbs.index(
-        "AUD-01"
-    ) < report_breadcrumbs.index("REL-01")
+    assert (
+        report_breadcrumbs.index("AUD-PROG")
+        < report_breadcrumbs.index("AUD-01")
+        < report_breadcrumbs.index("REL-01")
+    )
 
     finding = SimpleNamespace(
         pk=finding_id,
@@ -861,20 +849,18 @@ def test_compliance_breadcrumbs_resolve_audit_diligence_report_and_finding():
     )
     finding_breadcrumbs = _breadcrumbs(finding_body)
     assert (
-        f'href="{reverse("compliance:finding-detail", args=[finding_id])}">'
-        "Controle sem evidência</a>"
+        f'href="{reverse("compliance:finding-detail", args=[finding_id])}">Controle sem evidência</a>'
     ) in finding_breadcrumbs
-    assert finding_breadcrumbs.index("AUD-PROG") < finding_breadcrumbs.index(
-        "AUD-01"
-    ) < finding_breadcrumbs.index("REL-01") < finding_breadcrumbs.index(
-        "Controle sem evidência"
+    assert (
+        finding_breadcrumbs.index("AUD-PROG")
+        < finding_breadcrumbs.index("AUD-01")
+        < finding_breadcrumbs.index("REL-01")
+        < finding_breadcrumbs.index("Controle sem evidência")
     )
 
 
 def test_compliance_breadcrumbs_show_the_full_nested_path():
-    assessment = SimpleNamespace(
-        program_control=SimpleNamespace(control=SimpleNamespace(code="AC-01"))
-    )
+    assessment = SimpleNamespace(program_control=SimpleNamespace(control=SimpleNamespace(code="AC-01")))
     body = _render_management_base(
         "compliance:assessment-detail",
         kwargs={"pk": uuid4()},
@@ -908,8 +894,8 @@ def test_pagination_distinguishes_current_page_from_disabled_controls():
     assert '<li class="page-item active" aria-current="page">' in body
     assert '<span class="page-link">Página 2 de 3</span>' in body
     assert "page-item active disabled" not in body
-    assert '?q=rede&amp;page=1' in body
-    assert '?q=rede&amp;page=3' in body
+    assert "?q=rede&amp;page=1" in body
+    assert "?q=rede&amp;page=3" in body
 
     first_page = Paginator(range(25), 10).page(1)
     first_body = render_to_string(
@@ -918,7 +904,7 @@ def test_pagination_distinguishes_current_page_from_disabled_controls():
         request=request,
     )
     assert (
-        '<li class="page-item disabled"><a class="page-link" aria-disabled="true">Anterior</a>'
+        '<li class="page-item disabled"><span class="page-link" aria-disabled="true">Anterior</span>'
         in first_body
     )
 
@@ -931,14 +917,17 @@ def test_pagination_distinguishes_current_page_from_disabled_controls():
         {"page": page, "page_parameter": "internos"},
         request=grouped_request,
     )
-    assert '?internos=1&amp;externos=3' in grouped_body
-    assert '?internos=3&amp;externos=3' in grouped_body
+    assert "?internos=1&amp;externos=3" in grouped_body
+    assert "?internos=3&amp;externos=3" in grouped_body
 
 
 def test_every_generic_form_render_declares_a_deterministic_cancel_destination():
     root = Path(__file__).resolve().parents[1]
     for relative_path, template_name in (
-        *((str(path.relative_to(root)), "management/form.html") for path in (root / "governance/management_views").glob("*.py")),
+        *(
+            (str(path.relative_to(root)), "management/form.html")
+            for path in (root / "governance/management_views").glob("*.py")
+        ),
         ("compliance/views.py", "compliance/form.html"),
     ):
         tree = ast.parse((root / relative_path).read_text())
@@ -952,11 +941,7 @@ def test_every_generic_form_render_declares_a_deterministic_cancel_destination()
                 and isinstance(call.args[2], ast.Dict)
             ):
                 continue
-            keys = {
-                key.value
-                for key in call.args[2].keys
-                if isinstance(key, ast.Constant)
-            }
+            keys = {key.value for key in call.args[2].keys if isinstance(key, ast.Constant)}
             assert "cancel_url" in keys, f"{relative_path}:{call.lineno}"
 
     assert "data-history-back" not in (root / "templates/management/form.html").read_text()

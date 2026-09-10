@@ -11,6 +11,7 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from core.identity import ImmutableIdentityModel
 from core.models import OrganizationUnit, Role, RoleAssignment, TimeStampedUUIDModel
 from governance.models import (
     Contract,
@@ -56,7 +57,7 @@ class SCFCatalogImport(TimeStampedUUIDModel):
         return f"{self.original_name} — {self.get_status_display()}"
 
 
-class ImmutableCatalogModel(models.Model):
+class ImmutableCatalogModel(ImmutableIdentityModel):
     class Meta:
         abstract = True
 
@@ -404,7 +405,11 @@ class DraftBaselineComponent:
     def _ensure_draft_baseline(self) -> None:
         if not self.baseline_id:
             return
-        state = BaselineRevision.objects.select_for_update().values_list("state", flat=True).get(pk=self.baseline_id)
+        state = (
+            BaselineRevision.objects.select_for_update()
+            .values_list("state", flat=True)
+            .get(pk=self.baseline_id)
+        )
         if state != BaselineState.DRAFT:
             raise ValidationError("Os componentes de um baseline ativo são imutáveis.")
 
@@ -549,12 +554,8 @@ class ProgramControl(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável operacional deve estar ativo."})
-            if RoleAssignment.objects.filter(
-                user=self.owner, role=Role.AUDITOR, role__active=True
-            ).exists():
-                raise ValidationError(
-                    {"owner": "A unidade AUDIT não atua na gestão de conformidade."}
-                )
+            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR, role__active=True).exists():
+                raise ValidationError({"owner": "A unidade AUDIT não atua na gestão de conformidade."})
             unit_id = self.baseline.program.unit_id
             if (
                 not self.owner.is_superuser
@@ -678,9 +679,7 @@ class ControlResponsibility(TimeStampedUUIDModel):
                 raise ValidationError("O responsável operacional deve permanecer com o papel R.")
         if not self.user.is_active:
             raise ValidationError({"user": "A responsabilidade deve ser atribuída a uma pessoa ativa."})
-        if RoleAssignment.objects.filter(
-            user=self.user, role=Role.AUDITOR, role__active=True
-        ).exists():
+        if RoleAssignment.objects.filter(user=self.user, role=Role.AUDITOR, role__active=True).exists():
             raise ValidationError({"user": "A unidade AUDIT não atua na gestão de conformidade."})
         unit_id = self.program_control.baseline.program.unit_id
         if (
@@ -789,7 +788,13 @@ class ControlException(TimeStampedUUIDModel):
 
 
 class ControlTest(TimeStampedUUIDModel):
-    approved_revision = models.ForeignKey("compliance.ControlTestRevision", on_delete=models.PROTECT, null=True, blank=True, related_name="current_for_tests")
+    approved_revision = models.ForeignKey(
+        "compliance.ControlTestRevision",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="current_for_tests",
+    )
     program_control = models.ForeignKey(ProgramControl, on_delete=models.CASCADE, related_name="tests")
     name = models.CharField(max_length=240)
     objective = models.TextField()
@@ -959,7 +964,13 @@ class TestResult(models.TextChoices):
 
 
 class TestExecution(TimeStampedUUIDModel):
-    revision = models.ForeignKey("compliance.ControlTestRevision", on_delete=models.PROTECT, null=True, blank=True, related_name="executions")
+    revision = models.ForeignKey(
+        "compliance.ControlTestRevision",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="executions",
+    )
     assessment = models.ForeignKey(ControlAssessment, on_delete=models.CASCADE, related_name="test_runs")
     test = models.ForeignKey(ControlTest, on_delete=models.PROTECT, null=True, blank=True)
     test_snapshot = models.JSONField(default=dict, editable=False)
@@ -980,9 +991,9 @@ class TestExecution(TimeStampedUUIDModel):
         if self.result and self.result not in TestResult.values:
             raise ValidationError({"result": "Selecione Passar ou Falhar para o teste."})
         if self.assessment_id:
-            state, campaign_status = ControlAssessment.objects.values_list(
-                "state", "campaign__status"
-            ).get(pk=self.assessment_id)
+            state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
+                pk=self.assessment_id
+            )
             if state not in {
                 AssessmentState.DRAFT,
                 AssessmentState.IN_PROGRESS,
@@ -994,9 +1005,9 @@ class TestExecution(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        state, campaign_status = ControlAssessment.objects.values_list(
-            "state", "campaign__status"
-        ).get(pk=self.assessment_id)
+        state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
+            pk=self.assessment_id
+        )
         if state not in {
             AssessmentState.DRAFT,
             AssessmentState.IN_PROGRESS,
@@ -1064,7 +1075,9 @@ class EvidenceArtifact(TimeStampedUUIDModel):
         if self.test_execution_id and self.test_execution.assessment_id != self.assessment_id:
             raise ValidationError({"test_execution": "O teste deve pertencer à avaliação informada."})
         if self.assessment_id and self.finding_action_id:
-            raise ValidationError("A evidência deve pertencer a uma avaliação ou a uma providência, não a ambas.")
+            raise ValidationError(
+                "A evidência deve pertencer a uma avaliação ou a uma providência, não a ambas."
+            )
         if self.finding_action_id and self.finding_action.finding.program_id != self.program_id:
             raise ValidationError({"finding_action": "A providência deve pertencer ao mesmo programa."})
         if self.finding_action_id and self.erl_code:
@@ -1101,9 +1114,9 @@ class EvidenceArtifact(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.assessment_id:
-            state, campaign_status = ControlAssessment.objects.values_list(
-                "state", "campaign__status"
-            ).get(pk=self.assessment_id)
+            state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
+                pk=self.assessment_id
+            )
             if state not in {
                 AssessmentState.DRAFT,
                 AssessmentState.IN_PROGRESS,
@@ -1122,9 +1135,9 @@ class EvidenceArtifact(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self._state.adding and self.assessment_id:
-            state, campaign_status = ControlAssessment.objects.values_list(
-                "state", "campaign__status"
-            ).get(pk=self.assessment_id)
+            state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
+                pk=self.assessment_id
+            )
             if state not in {
                 AssessmentState.DRAFT,
                 AssessmentState.IN_PROGRESS,
@@ -1139,10 +1152,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 raise ValidationError("Evidências não podem ser anexadas a providência concluída.")
         if self.pk:
             previous = (
-                type(self)
-                .objects.select_related("assessment", "finding_action")
-                .filter(pk=self.pk)
-                .first()
+                type(self).objects.select_related("assessment", "finding_action").filter(pk=self.pk).first()
             )
             if (
                 previous
@@ -1299,12 +1309,8 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável pela diligência deve estar ativo."})
-            if RoleAssignment.objects.filter(
-                user=self.owner, role=Role.AUDITOR, role__active=True
-            ).exists():
-                raise ValidationError(
-                    {"owner": "A unidade AUDIT não atua no atendimento de diligências."}
-                )
+            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR, role__active=True).exists():
+                raise ValidationError({"owner": "A unidade AUDIT não atua no atendimento de diligências."})
             if (
                 not self.owner.is_superuser
                 and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
@@ -1338,7 +1344,8 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
     @property
     def overdue(self) -> bool:
         return bool(
-            self.status not in {
+            self.status
+            not in {
                 ExternalAuditDiligenceStatus.RESPONDED,
                 ExternalAuditDiligenceStatus.CLOSED,
             }
@@ -1579,18 +1586,16 @@ class ExternalAuditReport(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.engagement_id and self.engagement.program_id != self.program_id:
-            raise ValidationError(
-                {"engagement": "A auditoria externa deve pertencer ao mesmo programa."}
-            )
+            raise ValidationError({"engagement": "A auditoria externa deve pertencer ao mesmo programa."})
         if self.engagement_id and self.issued_on:
             if self.issued_on < self.engagement.starts_on:
-                raise ValidationError(
-                    {"issued_on": "O relatório não pode anteceder o início da auditoria."}
-                )
+                raise ValidationError({"issued_on": "O relatório não pode anteceder o início da auditoria."})
         if self.issued_on and self.received_on and self.received_on < self.issued_on:
             raise ValidationError({"received_on": "O recebimento não pode anteceder a emissão."})
         if self.received_on and self.response_due_date and self.response_due_date < self.received_on:
-            raise ValidationError({"response_due_date": "O prazo de resposta não pode anteceder o recebimento."})
+            raise ValidationError(
+                {"response_due_date": "O prazo de resposta não pode anteceder o recebimento."}
+            )
         if self.sha256 and len(self.sha256) != 64:
             raise ValidationError({"sha256": "O hash SHA-256 do relatório é inválido."})
 
@@ -1630,9 +1635,7 @@ class RiskDisposition(models.TextChoices):
 
 
 class ComplianceFinding(TimeStampedUUIDModel):
-    program = models.ForeignKey(
-        ComplianceProgram, on_delete=models.PROTECT, related_name="findings"
-    )
+    program = models.ForeignKey(ComplianceProgram, on_delete=models.PROTECT, related_name="findings")
     assessment = models.ForeignKey(
         ControlAssessment,
         on_delete=models.PROTECT,
@@ -1703,11 +1706,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
                 raise ValidationError({"assessment": "A avaliação deve pertencer ao mesmo programa."})
             if self.response_due_date:
                 raise ValidationError(
-                    {
-                        "response_due_date": (
-                            "Prazo de resposta só se aplica a achado de relatório externo."
-                        )
-                    }
+                    {"response_due_date": ("Prazo de resposta só se aplica a achado de relatório externo.")}
                 )
         if self.external_report_id:
             if self.external_report.program_id != self.program_id:
@@ -1716,10 +1715,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
                 raise ValidationError({"reference": "Informe a referência do achado no relatório."})
             if not self.response_due_date:
                 raise ValidationError({"response_due_date": "Informe o prazo de resposta do achado."})
-            if (
-                self.response_due_date
-                and self.response_due_date < self.external_report.received_on
-            ):
+            if self.response_due_date and self.response_due_date < self.external_report.received_on:
                 raise ValidationError(
                     {
                         "response_due_date": (
@@ -1728,25 +1724,21 @@ class ComplianceFinding(TimeStampedUUIDModel):
                     }
                 )
         if self.risk_disposition == RiskDisposition.NOT_APPLICABLE and not self.risk_justification.strip():
-            raise ValidationError({"risk_justification": "Justifique por que o achado não requer vínculo com risco."})
+            raise ValidationError(
+                {"risk_justification": "Justifique por que o achado não requer vínculo com risco."}
+            )
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável pelo achado deve estar ativo."})
-            if RoleAssignment.objects.filter(
-                user=self.owner, role=Role.AUDITOR, role__active=True
-            ).exists():
-                raise ValidationError(
-                    {"owner": "A unidade AUDIT não atua na gestão de conformidade."}
-                )
+            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR, role__active=True).exists():
+                raise ValidationError({"owner": "A unidade AUDIT não atua na gestão de conformidade."})
             if (
                 not self.owner.is_superuser
                 and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
                 .filter(Q(unit__isnull=True) | Q(unit_id=self.program.unit_id))
                 .exists()
             ):
-                raise ValidationError(
-                    {"owner": "O responsável pelo achado não atua no escopo do programa."}
-                )
+                raise ValidationError({"owner": "O responsável pelo achado não atua no escopo do programa."})
         if (
             self.pk
             and self.remediation_due_date
@@ -1772,9 +1764,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
                 "description",
                 "recommendation",
             )
-            if previous and any(
-                getattr(previous, field) != getattr(self, field) for field in source_fields
-            ):
+            if previous and any(getattr(previous, field) != getattr(self, field) for field in source_fields):
                 raise ValidationError("A origem e o conteúdo original do achado são imutáveis.")
             if previous and previous.legacy_workflow != self.legacy_workflow:
                 raise ValidationError("O histórico do antigo fluxo de achados é imutável.")
@@ -1851,21 +1841,15 @@ class FindingAction(TimeStampedUUIDModel):
             return
         if not self.owner.is_active:
             raise ValidationError({"owner": "O responsável pela providência deve estar ativo."})
-        if RoleAssignment.objects.filter(
-            user=self.owner, role=Role.AUDITOR, role__active=True
-        ).exists():
-            raise ValidationError(
-                {"owner": "A unidade AUDIT não atua na gestão de conformidade."}
-            )
+        if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR, role__active=True).exists():
+            raise ValidationError({"owner": "A unidade AUDIT não atua na gestão de conformidade."})
         if (
             not self.owner.is_superuser
             and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
             .filter(Q(unit__isnull=True) | Q(unit_id=self.finding.program.unit_id))
             .exists()
         ):
-            raise ValidationError(
-                {"owner": "O responsável pela providência não atua no escopo do programa."}
-            )
+            raise ValidationError({"owner": "O responsável pela providência não atua no escopo do programa."})
         if self.finding.remediation_due_date and self.due_date > self.finding.remediation_due_date:
             raise ValidationError(
                 {"due_date": "O prazo da providência não pode ultrapassar o prazo do achado."}
@@ -1923,9 +1907,7 @@ class FindingResponse(TimeStampedUUIDModel):
     class Meta:
         ordering = ["-revision"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["finding", "revision"], name="uniq_finding_response_revision"
-            )
+            models.UniqueConstraint(fields=["finding", "revision"], name="uniq_finding_response_revision")
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -2076,5 +2058,6 @@ class ComplianceReport(TimeStampedUUIDModel):
         if self.status == ReportStatus.READY:
             raise ValidationError("Relatórios concluídos não podem ser excluídos.")
         return super().delete(*args, **kwargs)
+
 
 from compliance.review_models import ControlTestRevision, FindingDisposition  # noqa: E402, F401

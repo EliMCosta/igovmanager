@@ -70,7 +70,11 @@ def _date(value: Any) -> str | None:
     value = str(value).strip()
     for date_format in (None, "%d/%m/%Y"):
         try:
-            parsed = date.fromisoformat(value) if date_format is None else datetime.strptime(value, date_format).date()
+            parsed = (
+                date.fromisoformat(value)
+                if date_format is None
+                else datetime.strptime(value, date_format).date()
+            )
         except ValueError:
             continue
         return parsed.isoformat()
@@ -359,9 +363,7 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     imported = 0
     for row in batch.rows.select_for_update().order_by("row_number"):
         data = row.normalized_data
-        unit, _ = OrganizationUnit.objects.get_or_create(
-            code=data["unit"], defaults={"name": data["unit"]}
-        )
+        unit, _ = OrganizationUnit.objects.get_or_create(code=data["unit"], defaults={"name": data["unit"]})
         supplier, _ = Supplier.objects.update_or_create(
             cnpj=data["cnpj"],
             defaults={"legal_name": data["company"]},

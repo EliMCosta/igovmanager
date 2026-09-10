@@ -98,7 +98,6 @@ from governance.services.planning import (
 SCOPE_PRIORITY_LIMIT = 12
 
 
-
 CHART_COLORS = {
     "success": "var(--dashboard-success)",
     "warning": "var(--dashboard-warning)",
@@ -106,7 +105,6 @@ CHART_COLORS = {
     "info": "var(--dashboard-info)",
     "neutral": "var(--dashboard-neutral)",
 }
-
 
 
 CONTRACT_ACTION_STATES = (
@@ -117,12 +115,10 @@ CONTRACT_ACTION_STATES = (
 )
 
 
-
 def _filtered_url(route_name: str, **filters) -> str:
     query = urlencode({key: value for key, value in filters.items() if value not in {None, ""}})
     url = reverse(route_name)
     return f"{url}?{query}" if query else url
-
 
 
 def _segments(definitions: list[tuple[str, str, int, str]]) -> list[dict]:
@@ -139,7 +135,6 @@ def _segments(definitions: list[tuple[str, str, int, str]]) -> list[dict]:
     ]
 
 
-
 def _donut_style(segments: list[dict]) -> str:
     if not sum(item["count"] for item in segments):
         return "background: var(--gov-bg-strong)"
@@ -152,7 +147,6 @@ def _donut_style(segments: list[dict]) -> str:
     if current < 100:
         stops.append(f"{CHART_COLORS['neutral']} {current}% 100%")
     return f"background: conic-gradient({', '.join(stops)})"
-
 
 
 def _balanced_priorities(items: list[dict], *, limit: int, per_domain: int = 2) -> list[dict]:
@@ -186,7 +180,6 @@ def _balanced_priorities(items: list[dict], *, limit: int, per_domain: int = 2) 
     return selected
 
 
-
 def _bounded_records(
     queryset,
     priority_filter: Q,
@@ -194,7 +187,6 @@ def _bounded_records(
     ordering: tuple,
 ) -> list:
     return list(queryset.filter(priority_filter).order_by(*ordering)[:SCOPE_PRIORITY_LIMIT])
-
 
 
 def _critical_contracts_requiring_action(queryset, *, services):
@@ -218,7 +210,6 @@ def _critical_contracts_requiring_action(queryset, *, services):
             _dashboard_renewal_state__in=CONTRACT_ACTION_STATES,
         )
     )
-
 
 
 def build_management_dashboard(user, raw_unit: str = "") -> dict:
@@ -280,9 +271,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     )
     open_risk_count = sum(risk_cells.values())
     high_risk_count = sum(
-        count
-        for (probability, impact), count in risk_cells.items()
-        if probability * impact >= high_threshold
+        count for (probability, impact), count in risk_cells.items() if probability * impact >= high_threshold
     )
 
     indicator_queryset = _with_indicator_result(
@@ -622,7 +611,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             Q(campaign__program__unit_id__in=compliance_unit_ids) | Q(executor=user)
         ).distinct()
     if selected_unit is not None:
-        all_scoped_assessments = all_scoped_assessments.filter(unit_scope_query(selected_unit, "campaign__program__unit"))
+        all_scoped_assessments = all_scoped_assessments.filter(
+            unit_scope_query(selected_unit, "campaign__program__unit")
+        )
     compliance_access = not (not access.is_superuser and access.has_role(Role.AUDITOR)) and (
         access.has_capability_in_scope(CapabilityCode.COMPLIANCE_VIEW, selected_unit)
         or all_scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
@@ -1023,7 +1014,6 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 )
             )
 
-
     kpis = [
         {
             "label": "Objetivos em atenção",
@@ -1073,12 +1063,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             if compliance_results["PARCIAL"] or compliance_results["NAO_CONFORME"]
             else "default",
             "url": _filtered_url("management:dashboard", tab="compliance"),
-            "value_url": _filtered_url(
-                "compliance:effective-control-list", evaluation="evaluated"
-            ),
-            "detail_url": _filtered_url(
-                "compliance:effective-control-list", result="attention"
-            ),
+            "value_url": _filtered_url("compliance:effective-control-list", evaluation="evaluated"),
+            "detail_url": _filtered_url("compliance:effective-control-list", result="attention"),
             "format": "percent",
             "state": compliance_state,
         },
@@ -1145,9 +1131,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     "label": "Lacunas RASCI",
                     "value": rasci_gaps,
                     "state": compliance_state,
-                    "url": _filtered_url(
-                        "compliance:effective-control-list", issue="rasci-gap"
-                    ),
+                    "url": _filtered_url("compliance:effective-control-list", issue="rasci-gap"),
                 },
             ],
         },
@@ -1252,9 +1236,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     "value": average_supplier_score,
                     "format": "decimal",
                     "state": "ready" if average_supplier_score is not None else "empty",
-                    "url": _filtered_url(
-                        "management:supplier-evaluation-list", focus="latest-approved"
-                    ),
+                    "url": _filtered_url("management:supplier-evaluation-list", focus="latest-approved"),
                 },
             ],
         },
@@ -1265,7 +1247,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "units": units,
             "selected_unit": selected_unit,
             "selected_unit_id": str(selected_unit.pk) if selected_unit else "",
-            "scope_label": f"{selected_unit.code} e unidades subordinadas" if selected_unit else "Todo o meu escopo",
+            "scope_label": f"{selected_unit.code} e unidades subordinadas"
+            if selected_unit
+            else "Todo o meu escopo",
         },
         "kpis": kpis,
         "charts": {

@@ -27,31 +27,41 @@
   {% endif %}
 </div>
 
-<form class="search-bar mb-4" method="get" role="search">
+<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
   <input type="hidden" name="mine" value="0">
-  <div class="form-check align-self-center px-2">
-    <input class="form-check-input" id="review-mine" type="checkbox" name="mine" value="1" data-auto-submit{% if mine %} checked{% endif %}>
-    <label class="form-check-label" for="review-mine">Minha atuação</label>
-  </div>
-  <label class="visually-hidden" for="review-state">Estado</label>
-  <select class="form-select" id="review-state" name="state" data-auto-submit>
-    <option value="">Todos os estados</option>
-    {% for value, label in state_choices %}<option value="{{ value }}"{% if selected_state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
-  <label class="visually-hidden" for="review-unit">Unidade</label>
-  <select class="form-select" id="review-unit" name="unit" data-auto-submit>
-    <option value="">Todas as unidades</option>
-    {% for unit in units %}<option value="{{ unit.pk }}"{% if selected_unit == unit.pk|stringformat:'s' %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>{% endfor %}
-  </select>
-  <label class="visually-hidden" for="review-contract">Contrato</label>
-  <select class="form-select" id="review-contract" name="contract" data-auto-submit>
-    <option value="">Todos os contratos</option>
-    {% for contract in contracts %}<option value="{{ contract.pk }}"{% if selected_contract == contract.pk|stringformat:'s' %} selected{% endif %}>{{ contract.display_number }} — {{ contract.supplier.legal_name }}</option>{% endfor %}
-  </select>
-  <div>
-    <label class="visually-hidden" for="review-month">Mês de referência</label>
-    <input class="form-control" id="review-month" type="month" name="month" value="{{ selected_month }}" data-auto-submit>
-  </div>
+  <details class="filter-options">
+    {% include "management/_filter_toggle.html" %}
+    <div class="filter-options-body">
+      <div class="filter-fields">
+        <div class="form-check filter-checkbox">
+          <input class="form-check-input" id="review-mine" type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}>
+          <label class="form-check-label" for="review-mine">Minha atuação</label>
+        </div>
+        <div class="filter-field"><label class="form-label" for="review-state">Estado</label>
+          <select class="form-select" id="review-state" name="state">
+          <option value="">Todos os estados</option>
+          {% for value, label in state_choices %}<option value="{{ value }}"{% if selected_state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></div>
+        <div class="filter-field"><label class="form-label" for="review-unit">Unidade</label>
+          <select class="form-select" id="review-unit" name="unit">
+          <option value="">Todas as unidades</option>
+          {% for unit in units %}<option value="{{ unit.pk }}"{% if selected_unit == unit.pk|stringformat:'s' %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>{% endfor %}
+          </select></div>
+        <div class="filter-field"><label class="form-label" for="review-contract">Contrato</label>
+          <select class="form-select" id="review-contract" name="contract">
+          <option value="">Todos os contratos</option>
+          {% for contract in contracts %}<option value="{{ contract.pk }}"{% if selected_contract == contract.pk|stringformat:'s' %} selected{% endif %}>{{ contract.display_number }} — {{ contract.supplier.legal_name }}</option>{% endfor %}
+          </select></div>
+        <div class="filter-field">
+          <label class="form-label" for="review-month">Mês de referência</label>
+          <input class="form-control" id="review-month" type="month" name="month" value="{{ selected_month }}">
+        </div>
+      </div>
+      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+    </div>
+  </details>
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>
+  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
 </form>
 
 <div class="panel table-responsive operational-table">

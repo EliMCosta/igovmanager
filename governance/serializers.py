@@ -147,9 +147,7 @@ class PlanningCycleSerializer(serializers.ModelSerializer):
         ]
 
 
-class PlanningTeamMemberSerializer(
-    ImmutableParentSerializerMixin, serializers.ModelSerializer
-):
+class PlanningTeamMemberSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("cycle",)
 
     class Meta:
@@ -158,9 +156,7 @@ class PlanningTeamMemberSerializer(
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class PlanningFoundationRevisionSerializer(
-    ImmutableParentSerializerMixin, serializers.ModelSerializer
-):
+class PlanningFoundationRevisionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("cycle",)
 
     state_label = serializers.CharField(source="get_state_display", read_only=True)
@@ -372,9 +368,7 @@ class PlanningRiskUpdateSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
 
 
-class PlanningNeedCampaignSerializer(
-    ImmutableParentSerializerMixin, serializers.ModelSerializer
-):
+class PlanningNeedCampaignSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("foundation",)
 
     class Meta:
@@ -391,9 +385,7 @@ class PlanningNeedCampaignSerializer(
         ]
 
 
-class PlanningContentSerializer(
-    ImmutableParentSerializerMixin, serializers.ModelSerializer
-):
+class PlanningContentSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("foundation", "plan_revision")
 
     class Meta:
@@ -426,9 +418,7 @@ class PlanningFoundationSectionSerializer(PlanningContentSerializer):
         model = PlanningFoundationSection
 
 
-class PlanningPriorityCriterionSerializer(
-    ImmutableParentSerializerMixin, serializers.ModelSerializer
-):
+class PlanningPriorityCriterionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("foundation",)
 
     class Meta:
@@ -443,9 +433,7 @@ class PlanningStrategicThemeSerializer(PlanningContentSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class ICTStrategicObjectiveVersionSerializer(
-    ImmutableParentSerializerMixin, serializers.ModelSerializer
-):
+class ICTStrategicObjectiveVersionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("plan_revision", "objective")
     objective = serializers.PrimaryKeyRelatedField(
         queryset=ICTStrategicObjective.objects.all(),
@@ -464,26 +452,20 @@ class ICTStrategicObjectiveVersionSerializer(
         attrs = super().validate(attrs)
         if self.instance is not None:
             if "new_code" in attrs or "new_unit" in attrs:
-                raise serializers.ValidationError(
-                    "O código e o escopo da identidade são imutáveis."
-                )
+                raise serializers.ValidationError("O código e o escopo da identidade são imutáveis.")
             return attrs
         objective = attrs.get("objective")
         code = attrs.pop("new_code", "").strip().upper()
         unit = attrs.pop("new_unit", None)
         if bool(objective) == bool(code):
-            raise serializers.ValidationError(
-                "Informe um objetivo existente ou exatamente um novo código."
-            )
+            raise serializers.ValidationError("Informe um objetivo existente ou exatamente um novo código.")
         self.new_objective_values = {"code": code, "unit": unit} if code else None
         return attrs
 
     @transaction.atomic
     def create(self, validated_data):
         if self.new_objective_values:
-            validated_data["objective"] = ICTStrategicObjective.objects.create(
-                **self.new_objective_values
-            )
+            validated_data["objective"] = ICTStrategicObjective.objects.create(**self.new_objective_values)
         return super().create(validated_data)
 
     class Meta:
@@ -513,13 +495,9 @@ class ICTStrategicObjectiveVersionSerializer(
         validators = []
 
 
-class ICTObjectiveAlignmentSerializer(
-    ImmutableParentSerializerMixin, serializers.ModelSerializer
-):
+class ICTObjectiveAlignmentSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("ict_objective_version",)
-    ict_objective_code = serializers.CharField(
-        source="ict_objective_version.objective.code", read_only=True
-    )
+    ict_objective_code = serializers.CharField(source="ict_objective_version.objective.code", read_only=True)
     institutional_objective_code = serializers.CharField(
         source="institutional_objective_version.objective.code", read_only=True
     )
@@ -530,9 +508,7 @@ class ICTObjectiveAlignmentSerializer(
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class PlanningNeedAlignmentSerializer(
-    ImmutableParentSerializerMixin, serializers.ModelSerializer
-):
+class PlanningNeedAlignmentSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("need",)
     institutional_objective_code = serializers.CharField(
         source="institutional_objective_version.objective.code", read_only=True
@@ -899,9 +875,8 @@ class ResponsibleSerializer(serializers.ModelSerializer):
 
 
 class RoleAssignmentSerializer(ValidatedModelSerializer):
-    role = serializers.SlugRelatedField(
-        slug_field="code", queryset=AccessRole.objects.filter(active=True)
-    )
+    role = serializers.SlugRelatedField(slug_field="code", queryset=AccessRole.objects.filter(active=True))
+
     class Meta:
         model = RoleAssignment
         fields = "__all__"
@@ -913,7 +888,7 @@ class CapabilitySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Capability
-        fields = ["code", "name", "description", "category", "category_label"]
+        fields = ["id", "code", "name", "description", "category", "category_label"]
         read_only_fields = fields
 
 
@@ -929,6 +904,7 @@ class AccessRoleSerializer(ValidatedModelSerializer):
     class Meta:
         model = AccessRole
         fields = [
+            "id",
             "code",
             "name",
             "description",
@@ -939,22 +915,18 @@ class AccessRoleSerializer(ValidatedModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["protected", "assignment_count", "created_at", "updated_at"]
+        read_only_fields = ["id", "protected", "assignment_count", "created_at", "updated_at"]
 
     def validate(self, attrs):
         if "code" in attrs:
             code = attrs["code"].strip().upper()
             if not code.replace("_", "").isalnum():
-                raise serializers.ValidationError(
-                    {"code": "Use somente letras, números e sublinhado."}
-                )
+                raise serializers.ValidationError({"code": "Use somente letras, números e sublinhado."})
             existing = AccessRole.objects.filter(code__iexact=code)
             if self.instance is not None:
                 existing = existing.exclude(pk=self.instance.pk)
             if existing.exists():
-                raise serializers.ValidationError(
-                    {"code": "Já existe um papel com este código."}
-                )
+                raise serializers.ValidationError({"code": "Já existe um papel com este código."})
             attrs["code"] = code
         if self.instance:
             if self.instance.protected and attrs:
@@ -969,19 +941,11 @@ class AccessRoleSerializer(ValidatedModelSerializer):
             if (
                 effective_active
                 and self.instance.has_assigned_auditors()
-                and any(
-                    capability.code in AUDITOR_INCOMPATIBLE_CAPABILITIES
-                    for capability in capabilities
-                )
+                and any(capability.code in AUDITOR_INCOMPATIBLE_CAPABILITIES for capability in capabilities)
             ):
                 field = "capabilities" if "capabilities" in attrs else "active"
                 raise serializers.ValidationError(
-                    {
-                        field: (
-                            "Papéis de gestão de conformidade não podem ser atribuídos "
-                            "a um Auditor."
-                        )
-                    }
+                    {field: ("Papéis de gestão de conformidade não podem ser atribuídos a um Auditor.")}
                 )
         return super().validate(attrs)
 
@@ -1190,9 +1154,7 @@ class InstitutionalObjectiveSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class InstitutionalObjectiveVersionSerializer(
-    ImmutableParentSerializerMixin, serializers.ModelSerializer
-):
+class InstitutionalObjectiveVersionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("document_revision", "objective")
     objective = serializers.PrimaryKeyRelatedField(
         queryset=InstitutionalObjective.objects.all(), required=False
@@ -1209,9 +1171,7 @@ class InstitutionalObjectiveVersionSerializer(
         objective = attrs.get("objective")
         code = attrs.pop("new_code", "").strip().upper()
         if bool(objective) == bool(code):
-            raise serializers.ValidationError(
-                "Informe um OEI existente ou exatamente um novo código."
-            )
+            raise serializers.ValidationError("Informe um OEI existente ou exatamente um novo código.")
         revision = attrs.get("document_revision")
         if objective and revision and objective.document_id != revision.document_id:
             raise serializers.ValidationError(
@@ -1390,7 +1350,13 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
         request = self.context.get("request")
         if request:
             from compliance.permissions import scoped_programs
-            data["program_controls"] = [str(pk) for pk in instance.program_controls.filter(baseline__program__in=scoped_programs(request.user)).values_list("pk", flat=True)]
+
+            data["program_controls"] = [
+                str(pk)
+                for pk in instance.program_controls.filter(
+                    baseline__program__in=scoped_programs(request.user)
+                ).values_list("pk", flat=True)
+            ]
         return data
 
     def validate(self, attrs):
@@ -1417,7 +1383,9 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
     def get_posture(self, obj) -> dict:
         from governance.services.risks import risk_control_posture
 
-        return risk_control_posture(obj, self.context.get("request").user if self.context.get("request") else None)
+        return risk_control_posture(
+            obj, self.context.get("request").user if self.context.get("request") else None
+        )
 
     class Meta:
         model = GovernanceRisk
@@ -1428,8 +1396,13 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "code",
             "title",
             "description",
-            "program", "institutional_id", "institutionalized_at",
-            "risk_factors", "observations", "external_decision_required", "requested_resources",
+            "program",
+            "institutional_id",
+            "institutionalized_at",
+            "risk_factors",
+            "observations",
+            "external_decision_required",
+            "requested_resources",
             "category",
             "unit",
             "owner",
@@ -1459,7 +1432,9 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "posture",
         ]
         read_only_fields = [
-            "program", "institutional_id", "institutionalized_at",
+            "program",
+            "institutional_id",
+            "institutionalized_at",
             "id",
             "created_at",
             "updated_at",

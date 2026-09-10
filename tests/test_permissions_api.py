@@ -199,23 +199,17 @@ def test_read_scope_does_not_expand_write_scope(client, unit, other_unit, user_f
 
 
 @pytest.mark.django_db
-def test_contract_record_and_inspection_capabilities_remain_separate(
-    client, unit, user_factory
-):
+def test_contract_record_and_inspection_capabilities_remain_separate(client, unit, user_factory):
     manager_role = AccessRole.objects.create(
         code="CONTRACT_RECORD_EDITOR",
         name="Editor de contratos",
     )
-    manager_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.CONTRACTS_MANAGE)
-    )
+    manager_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.CONTRACTS_MANAGE))
     inspector_role = AccessRole.objects.create(
         code="CONTRACT_INSPECTION_EDITOR",
         name="Fiscal de contratos",
     )
-    inspector_role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT)
-    )
+    inspector_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT))
     manager = user_factory(role=None)
     inspector = user_factory(role=None)
     RoleAssignment.objects.create(user=manager, role=manager_role, unit=unit)
@@ -280,10 +274,7 @@ def _assert_cannot_read_unit_drafts(client, user, instrument, body):
     assert listed.status_code == 200
     assert "POL-DRAFT-UNIT" not in listed.content.decode()
     api_ids = {
-        item["id"]
-        for item in client.get(
-            "/api/v1/governanca/documentos-direcionadores/"
-        ).json()["results"]
+        item["id"] for item in client.get("/api/v1/governanca/documentos-direcionadores/").json()["results"]
     }
     assert str(instrument.pk) not in api_ids
     org = client.get(reverse("management:organization"))
@@ -308,10 +299,7 @@ def test_contract_inspector_cannot_read_unit_draft_normatives(client, unit, user
     listed = client.get(reverse("management:guiding-document-list"))
     assert "POL-DRAFT-UNIT" in listed.content.decode()
     api_ids = {
-        item["id"]
-        for item in client.get(
-            "/api/v1/governanca/documentos-direcionadores/"
-        ).json()["results"]
+        item["id"] for item in client.get("/api/v1/governanca/documentos-direcionadores/").json()["results"]
     }
     assert str(instrument.pk) in api_ids
 
@@ -342,7 +330,9 @@ def test_roles_and_capabilities_have_explicit_scoped_checks(unit, other_unit, us
     assert not has_role(architect, CapabilityCode.SERVICES_MANAGE, unit_id=str(unit.pk))
     assert has_capability(architect, CapabilityCode.SERVICES_MANAGE, unit_id=str(unit.pk))
     assert has_any_capability(
-        architect, CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.SERVICES_MANAGE,
+        architect,
+        CapabilityCode.CONTRACTS_MANAGE,
+        CapabilityCode.SERVICES_MANAGE,
         unit_id=str(unit.pk),
     )
     assert not has_any_capability(architect, Role.SERVICE_ARCHITECT, unit_id=str(unit.pk))

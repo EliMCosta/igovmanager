@@ -1,0 +1,600 @@
+from datetime import date
+from uuid import UUID
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Sum
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from core.unit_scope import active_unit_scope
+
+from .gantt_services import editor_data
+from .models import (
+    KeyResult,
+    OKRCycle,
+    OKRObjective,
+    ProjectChange,
+    Task,
+    TaskDependency,
+    TaskStatus,
+    WorkPriority,
+)
+from .permissions import can_manage_project, can_view_task, project_queryset_for_user, task_queryset_for_user
+from .project_forms import BaselineForm, DependencyForm, ScheduleForm, record_form
+from .project_queries import cost_totals, workspace_data
+from .project_services import (
+    RESOURCE_MODELS,
+    ProjectConflict,
+    apply_schedule,
+    baseline_visible,
+    carry_objective,
+    create_baseline,
+    decide_change,
+    move_card,
+    remove_resource,
+    require_detail,
+    resource_queryset,
+    save_dependency,
+    save_resource,
+    simulate_schedule,
+    transition_cycle,
+)
+
+RESOURCE_LABELS = {
+    "calendario": "Calendário do projeto",
+    "ciclos": "Ciclos OKR",
+    "objetivos": "Objetivos",
+    "resultados-chave": "Resultados-chave",
+    "check-ins": "Check-ins",
+    "contribuicoes": "Contribuições",
+    "abertura": "Termo de abertura e encerramento",
+    "partes-interessadas": "Partes interessadas",
+    "custos": "Custos por entrega / pacote de trabalho",
+    "riscos": "Riscos do projeto",
+    "mudancas": "Solicitações de mudança",
+}
+
+
+def project_for_request(request, pk):
+    project = get_object_or_404(project_queryset_for_user(request.user, detail=True), pk=pk)
+    scope = active_unit_scope(request.user)
+    if scope is not None and not scope.contains(project.unit_id):
+        raise Http404("Projeto fora da unidade analisada.")
+    require_detail(request.user, project)
+    return project
+
+
+def workspace_url(project, tab="trabalho"):
+    return reverse("management:project-workspace", args=[project.pk, tab])
+
+
+@login_required
+def workspace(request, pk, tab):
+    if tab not in {"trabalho", "kanban", "gantt", "okrs", "equipe", "historico", "gestao"}:
+        raise Http404
+    project = project_for_request(request, pk)
+    if tab == "okrs" and project.approach == "TRADITIONAL":
+        raise Http404
+    data = workspace_data(project, request.user, unit_scope=active_unit_scope(request.user))
+    rows = data["tasks"]
+    by_id = {row["id"]: row for row in rows}
+    for row in rows:
+        ancestors = []
+        parent = by_id.get(row["parent"])
+        while parent:
+            ancestors.append(parent["id"])
+            parent = by_id.get(parent["parent"])
+        row["ancestors"] = " ".join(ancestors)
+    for key, field in [
+        ("assignee", "assignee"),
+        ("unit", "unit"),
+        ("priority", "priority"),
+    ]:
+        value = request.GET.get(key, "")
+        if value:
+            rows = [row for row in rows if str(row[field]) == value]
+    if delivery := request.GET.get("delivery"):
+        rows = [row for row in rows if row["id"] == delivery or delivery in row["ancestors"].split()]
+    if request.GET.get("due"):
+        try:
+            due = date.fromisoformat(request.GET["due"])
+        except ValueError:
+            due = None
+        if due:
+            rows = [row for row in rows if row["end"] and date.fromisoformat(row["end"]) <= due]
+    if request.GET.get("q"):
+        rows = [row for row in rows if request.GET["q"].casefold() in row["title"].casefold()]
+    for key, path in [
+        ("cycle", "okr_contributions__key_result__objective__cycle_id"),
+        ("objective", "okr_contributions__key_result__objective_id"),
+        ("key_result", "okr_contributions__key_result_id"),
+    ]:
+        value = request.GET.get(key)
+        if value:
+            try:
+                UUID(value)
+                ids = {
+                    str(i)
+                    for i in Task.objects.filter(project=project, **{path: value}).values_list(
+                        "pk", flat=True
+                    )
+                }
+            except ValueError:
+                ids = set()
+            rows = [row for row in rows if row["id"] in ids]
+    if request.GET.get("cancelled") != "1":
+        rows = [row for row in rows if row["status"] != TaskStatus.CANCELLED]
+    today = timezone.localdate()
+    for row in rows:
+        row["end_date"] = date.fromisoformat(row["end"]) if row["end"] else None
+        row["overdue"] = bool(
+            row["end_date"]
+            and row["end_date"] < today
+            and row["status"] not in {TaskStatus.DONE, TaskStatus.CANCELLED}
+        )
+        row["priority_label"] = WorkPriority(row["priority"]).label
+        row["assignee_initials"] = "".join(word[0] for word in row["assignee_name"].split()[:2]).upper()
+        row["url"] = reverse("management:task-detail", args=[row["id"]])
+    if tab == "trabalho":
+        costs = {
+            str(item["delivery_id"]): item
+            for item in project.costs.filter(delivery_id__in=[row["id"] for row in rows])
+            .values("delivery_id")
+            .annotate(estimated=Sum("estimated"), actual=Sum("actual"))
+        }
+        for row in rows:
+            row["costs"] = costs.get(row["id"])
+    scheduled_rows = [row for row in rows if row["start"] and row["end"]]
+    scheduled_ids = {row["id"] for row in scheduled_rows}
+    visible_ids = {row["id"] for row in rows}
+    dependencies = [dep for dep in data["dependencies"] if dep["successor"] in visible_ids]
+    gantt = [
+        {
+            "id": row["id"],
+            "name": ("◆ " if row["type"] == "MILESTONE" else "") + row["title"],
+            "start": row["start"],
+            "end": row["end"],
+            "progress": row["progress"],
+            "status_label": row["status_label"],
+            "assignee_name": row["assignee_name"],
+            "priority_label": row["priority_label"],
+            "type": row["type"],
+            "group": row["group"],
+            "overdue": row["overdue"],
+            "blocked_by_dependency": row["blocked_by_dependency"],
+            "blocked_start": row["blocked_start"],
+            "blocked_finish": row["blocked_finish"],
+            "url": row["url"],
+            "dependencies": [
+                dep["predecessor"]
+                for dep in dependencies
+                if dep["successor"] == row["id"] and dep["predecessor"] in scheduled_ids
+            ],
+            "custom_class": f"project-status-{row['status'].lower()}",
+        }
+        for row in scheduled_rows
+    ]
+    context = {
+        "project": project,
+        "tab": tab,
+        "can_manage": can_manage_project(request.user, project),
+        "rows": rows,
+        "scope_rows": [row for row in rows if row["type"] == "PACKAGE"],
+        "execution_rows": [
+            {
+                **row,
+                "ancestors": " ".join(
+                    ancestor for ancestor in row["ancestors"].split() if by_id[ancestor]["type"] != "PACKAGE"
+                ),
+                "depth": sum(by_id[ancestor]["type"] != "PACKAGE" for ancestor in row["ancestors"].split()),
+            }
+            for row in rows
+            if row["type"] != "PACKAGE"
+        ],
+        "scheduled_rows": scheduled_rows,
+        "unscheduled_rows": [row for row in rows if not row["start"] or not row["end"]],
+        "workspace_summary": {
+            "total": sum(not row["group"] for row in rows),
+            "done": sum(not row["group"] and row["status"] == TaskStatus.DONE for row in rows),
+            "overdue": sum(not row["group"] and row["overdue"] for row in rows),
+            "blocked": sum(
+                not row["group"]
+                and row["status"] not in {TaskStatus.DONE, TaskStatus.CANCELLED}
+                and (row["status"] == TaskStatus.BLOCKED or row["blocked_by_dependency"])
+                for row in rows
+            ),
+        },
+        "status_choices": [
+            (value, label)
+            for value, label in TaskStatus.choices
+            if value != TaskStatus.CANCELLED or request.GET.get("cancelled") == "1"
+        ],
+        "outcomes": data["outcomes"],
+        "dependencies": dependencies,
+        "columns": [
+            (
+                value,
+                label,
+                sorted(
+                    [row for row in rows if row["status"] == value and not row["group"]],
+                    key=lambda row: (row["board_position"], row["id"]),
+                ),
+            )
+            for value, label in TaskStatus.choices
+            if value != TaskStatus.CANCELLED or request.GET.get("cancelled") == "1"
+        ],
+        "gantt_data": gantt,
+        "gantt_editor_data": editor_data(actor=request.user, project=project) if tab == "gantt" else None,
+        "calendar_data": [
+            {"date": c.date.isoformat(), "label": c.label, "working": c.working}
+            for c in project.calendar_exceptions.all()
+        ],
+        "members": project.memberships.select_related("user", "unit"),
+        "priorities": WorkPriority.choices,
+        "deliveries": [row for row in data["tasks"] if row["group"]],
+        "cycles": project.okr_cycles.prefetch_related("objectives__key_results__checkins"),
+        "objectives": OKRObjective.objects.filter(cycle__project=project),
+        "key_results": KeyResult.objects.filter(objective__cycle__project=project),
+        "resources": [
+            (kind, label)
+            for kind, label in RESOURCE_LABELS.items()
+            if kind in {"abertura", "partes-interessadas", "custos", "riscos", "mudancas"}
+        ],
+        "cost_totals": cost_totals(project),
+    }
+    baseline_id = request.GET.get("baseline")
+    # Historical snapshots can include task titles that are now restricted.
+    if tab == "gantt" and all(can_view_task(request.user, t) for t in project.tasks.all()):
+        baselines = project.schedule_baselines.filter(
+            pk__in=[
+                item.pk for item in project.schedule_baselines.all() if baseline_visible(request.user, item)
+            ]
+        )
+        context["baselines"] = baselines
+        try:
+            baseline = baselines.filter(pk=UUID(baseline_id)).first() if baseline_id else baselines.first()
+        except ValueError:
+            baseline = None
+        if baseline:
+            current = {row["id"]: row for row in data["tasks"]}
+            comparison = []
+            previous_ids = set()
+            for old in baseline.snapshot["tasks"]:
+                previous_ids.add(old["id"])
+                new = current.get(old["id"])
+                comparison.append(
+                    {
+                        "title": old["title"],
+                        "before": old["end"],
+                        "after": new["end"] if new else None,
+                        "deviation": (date.fromisoformat(new["end"]) - date.fromisoformat(old["end"])).days
+                        if new and new["end"] and old["end"]
+                        else None,
+                        "structural_change": not new
+                        or new["parent"] != old["parent"]
+                        or new["type"] != old["type"],
+                    }
+                )
+            comparison.extend(
+                {
+                    "title": row["title"],
+                    "before": None,
+                    "after": row["end"],
+                    "deviation": None,
+                    "structural_change": True,
+                }
+                for row in data["tasks"]
+                if row["id"] not in previous_ids
+            )
+            context.update(baseline=baseline, comparison=comparison)
+    return render(request, "management/project_workspace.html", context)
+
+
+def cost_delivery(request, project):
+    value = request.GET.get("delivery")
+    if not value:
+        return None
+    try:
+        delivery_id = UUID(value)
+    except ValueError as exc:
+        raise Http404("Pacote de trabalho inválido.") from exc
+    return get_object_or_404(
+        task_queryset_for_user(request.user), pk=delivery_id, project=project, structure_type="PACKAGE"
+    )
+
+
+@login_required
+def resource_list(request, pk, kind):
+    if kind not in RESOURCE_MODELS:
+        raise Http404
+    project = project_for_request(request, pk)
+    delivery = cost_delivery(request, project) if kind == "custos" else None
+    queryset = resource_queryset(kind, project)
+    if kind == "custos":
+        queryset = queryset.filter(delivery__in=task_queryset_for_user(request.user)).select_related(
+            "delivery"
+        )
+        if delivery:
+            queryset = queryset.filter(delivery=delivery)
+    records = list(queryset)
+    if kind == "contribuicoes":
+        records = [obj for obj in records if can_view_task(request.user, obj.task)]
+    if kind == "check-ins":
+        records = [
+            obj
+            for obj in records
+            if not obj.attachment_id or can_view_task(request.user, obj.attachment.task)
+        ]
+    from .project_services import RESOURCE_FIELDS
+
+    rows = []
+    for obj in records:
+        values = []
+        for name in RESOURCE_FIELDS[kind]:
+            value = getattr(obj, name)
+            if name in {"indicator", "institutional_risk"} and value:
+                from .project_services import can_reference
+
+                if not can_reference(request.user, value):
+                    value = "Referência restrita"
+            values.append((obj._meta.get_field(name).verbose_name, value))
+        rows.append((obj, values))
+    return render(
+        request,
+        "management/project_records.html",
+        {
+            "project": project,
+            "kind": kind,
+            "title": RESOURCE_LABELS[kind],
+            "records": rows,
+            "delivery": delivery,
+            "can_manage": can_manage_project(request.user, project),
+            "can_add": (can_manage_project(request.user, project) or kind == "check-ins")
+            and not (kind == "abertura" and records),
+            "tab": "okrs"
+            if kind in {"ciclos", "objetivos", "resultados-chave", "check-ins", "contribuicoes"}
+            else "gestao",
+        },
+    )
+
+
+@login_required
+def resource_edit(request, pk, kind, record_pk=None):
+    if kind not in RESOURCE_MODELS or (kind == "check-ins" and record_pk is not None):
+        raise Http404
+    project = project_for_request(request, pk)
+    if kind != "check-ins" and not can_manage_project(request.user, project):
+        raise PermissionDenied
+    instance = get_object_or_404(resource_queryset(kind, project), pk=record_pk) if record_pk else None
+    form = record_form(
+        kind,
+        actor=request.user,
+        project=project,
+        data=request.POST if request.method == "POST" else None,
+        instance=instance,
+    )
+    delivery = cost_delivery(request, project) if kind == "custos" else None
+    if delivery and instance is None and request.method == "GET":
+        form.initial["delivery"] = delivery
+    if request.method == "POST" and form.is_valid():
+        try:
+            values = dict(form.cleaned_data)
+            reason = values.pop("adjustment_reason", "")
+            save_resource(
+                actor=request.user,
+                project=project,
+                kind=kind,
+                values=values,
+                instance=instance,
+                justification=reason,
+            )
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, "Registro salvo.")
+            if kind == "custos":
+                url = reverse("management:project-records", args=[pk, kind])
+                return redirect(f"{url}?delivery={values['delivery'].pk}")
+            return redirect("management:project-records", pk=pk, kind=kind)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "title": RESOURCE_LABELS[kind],
+            "description": (
+                "Registre aqui riscos da execução do projeto. "
+                "Riscos de produtos e serviços devem ser cadastrados em GESTÃO > Riscos."
+            )
+            if kind == "riscos"
+            else "",
+            "form": form,
+            "cancel_url": reverse("management:project-records", args=[pk, kind]),
+        },
+    )
+
+
+@login_required
+def schedule_edit(request, pk):
+    project = project_for_request(request, pk)
+    form = ScheduleForm(request.POST or None, actor=request.user, project=project)
+    result, error, code = None, "", 200
+    if request.method == "POST" and request.POST.get("token"):
+        try:
+            apply_schedule(actor=request.user, project=project, token=request.POST["token"])
+        except ValidationError as exc:
+            form = ScheduleForm(actor=request.user, project=project)
+            error = "; ".join(exc.messages)
+            code = 409 if isinstance(exc, ProjectConflict) else 400
+        else:
+            messages.success(request, "Cronograma atualizado.")
+            return redirect(workspace_url(project, "gantt"))
+    elif request.method == "POST" and form.is_valid():
+        values = form.cleaned_data
+        limits = {}
+        if values["project_start"] or values["project_end"]:
+            limits[str(project.pk)] = {
+                "start": values["project_start"] or project.planned_start,
+                "end": values["project_end"] or project.planned_end,
+            }
+        for name, value in values.items():
+            if name.startswith("connected_") and value:
+                project_id = (
+                    name[len("connected_") : -len("_start")]
+                    if name.endswith("_start")
+                    else name[len("connected_") : -len("_end")]
+                )
+                from .models import Project
+
+                linked = Project.objects.get(pk=project_id)
+                limits[project_id] = {
+                    "start": values.get(f"connected_{project_id}_start") or linked.planned_start,
+                    "end": values.get(f"connected_{project_id}_end") or linked.planned_end,
+                }
+        try:
+            result = simulate_schedule(
+                actor=request.user,
+                project=project,
+                changes={str(values["task"].pk): {"start": values["start"], "end": values["end"]}},
+                project_dates=limits,
+            )
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+    return render(
+        request,
+        "management/project_schedule.html",
+        {"project": project, "form": form, "simulation": result, "error": error},
+        status=code,
+    )
+
+
+@login_required
+def dependency_edit(request, pk, dependency_pk=None):
+    project = project_for_request(request, pk)
+    instance = (
+        get_object_or_404(TaskDependency, pk=dependency_pk, successor__project=project)
+        if dependency_pk
+        else None
+    )
+    initial = (
+        {
+            "predecessor": instance.predecessor_id,
+            "successor": instance.successor_id,
+            "lag": instance.lag,
+            "dependency_type": instance.dependency_type,
+        }
+        if instance
+        else None
+    )
+    form = DependencyForm(request.POST or None, actor=request.user, project=project, initial=initial)
+    if not instance:
+        form.fields.pop("remove")
+    if request.method == "POST" and form.is_valid():
+        try:
+            save_dependency(actor=request.user, instance=instance, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            return redirect(workspace_url(project, "gantt"))
+    return render(
+        request,
+        "management/form.html",
+        {
+            "title": "Dependência",
+            "form": form,
+            "cancel_url": workspace_url(project, "gantt"),
+        },
+    )
+
+
+@login_required
+def baseline_create(request, pk):
+    project = project_for_request(request, pk)
+    form = BaselineForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            create_baseline(actor=request.user, project=project, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            return redirect(workspace_url(project, "gantt"))
+    return render(
+        request,
+        "management/form.html",
+        {"title": "Registrar linha de base", "form": form, "cancel_url": workspace_url(project, "gantt")},
+    )
+
+
+@login_required
+@require_POST
+def card_move(request, pk, task_pk):
+    project = project_for_request(request, pk)
+    task = get_object_or_404(Task, project=project, pk=task_pk)
+    try:
+        move_card(
+            actor=request.user,
+            task=task,
+            version=request.POST.get("version", ""),
+            action=request.POST.get("action", ""),
+            justification=request.POST.get("justification", ""),
+            before=request.POST.get("before") or None,
+        )
+    except PermissionDenied as exc:
+        messages.error(request, str(exc))
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+        return render(
+            request,
+            "management/project_action_error.html",
+            {"project": project, "error": "; ".join(exc.messages)},
+            status=409 if isinstance(exc, ProjectConflict) else 400,
+        )
+    query = request.GET.urlencode()
+    return redirect(workspace_url(project, "kanban") + (f"?{query}" if query else ""))
+
+
+@login_required
+@require_POST
+def record_action(request, pk, kind, record_pk):
+    project = project_for_request(request, pk)
+    try:
+        if kind in {"calendario", "contribuicoes"}:
+            obj = get_object_or_404(resource_queryset(kind, project), pk=record_pk)
+            remove_resource(
+                actor=request.user,
+                project=project,
+                kind=kind,
+                instance=obj,
+                justification=request.POST.get("justification", ""),
+            )
+        elif kind == "ciclos":
+            cycle = get_object_or_404(OKRCycle, pk=record_pk, project=project)
+            transition_cycle(
+                actor=request.user,
+                cycle=cycle,
+                action=request.POST.get("action"),
+                justification=request.POST.get("justification", ""),
+            )
+        elif kind == "objetivos":
+            obj = get_object_or_404(OKRObjective, pk=record_pk, cycle__project=project)
+            cycle = get_object_or_404(OKRCycle, pk=request.POST.get("target_cycle"), project=project)
+            carry_objective(actor=request.user, objective=obj, target_cycle=cycle)
+        elif kind == "mudancas":
+            obj = get_object_or_404(ProjectChange, pk=record_pk, project=project)
+            if request.POST.get("action") not in {"approve", "reject"}:
+                raise ValidationError("Decisão inválida.")
+            decide_change(
+                actor=request.user,
+                change=obj,
+                approve=request.POST["action"] == "approve",
+                justification=request.POST.get("justification", ""),
+            )
+        else:
+            raise Http404
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    return redirect("management:project-records", pk=pk, kind=kind)

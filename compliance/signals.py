@@ -48,7 +48,9 @@ def protect_assessment_risks(sender, instance, action, reverse, pk_set, **kwargs
         return
     assessments = ControlAssessment.objects.select_for_update(of=("self",))
     if reverse:
-        assessments = assessments.filter(pk__in=pk_set) if pk_set is not None else assessments.filter(risks=instance)
+        assessments = (
+            assessments.filter(pk__in=pk_set) if pk_set is not None else assessments.filter(risks=instance)
+        )
     else:
         assessments = assessments.filter(pk=instance.pk)
     if any(
@@ -56,4 +58,6 @@ def protect_assessment_risks(sender, instance, action, reverse, pk_set, **kwargs
         or campaign_status != CampaignStatus.ACTIVE
         for state, campaign_status in assessments.values_list("state", "campaign__status")
     ):
-        raise ValidationError("Riscos de avaliação submetida ou aprovada e de campanha encerrada são imutáveis.")
+        raise ValidationError(
+            "Riscos de avaliação submetida ou aprovada e de campanha encerrada são imutáveis."
+        )

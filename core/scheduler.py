@@ -66,7 +66,15 @@ def schedule_periodic_jobs() -> int:
     )
     created += int(was_created)
 
-    _, was_created = BackgroundJob.enqueue("grc.report.schedule", unique_key=f"grc-reports:{today}", priority=45)
+    _, was_created = BackgroundJob.enqueue(
+        "grc.report.schedule", unique_key=f"grc-reports:{today}", priority=45
+    )
+    created += int(was_created)
+
+    week = timezone.localdate() - timedelta(days=timezone.localdate().weekday())
+    _, was_created = BackgroundJob.enqueue(
+        "work.okr_reminders", unique_key=f"work-okr:{week.isoformat()}", priority=46
+    )
     created += int(was_created)
 
     from integrations.models import GLPIConnection

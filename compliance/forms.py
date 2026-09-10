@@ -932,6 +932,7 @@ class RiskLinkForm(forms.Form):
             scope_queryset(GovernanceRisk.objects.all(), user) if user else GovernanceRisk.objects.none()
         )
         from governance.services.institutional_risks import central_manager
+
         if program and program.unit_id and not (user and central_manager(user)):
             queryset = queryset.filter(unit_id=program.unit_id)
         self.fields["risks"].queryset = queryset

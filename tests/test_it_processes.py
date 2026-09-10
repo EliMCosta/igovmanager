@@ -625,9 +625,7 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
     assert "Processo reservado TIC" not in objective_content
     assert "Processo reservado TIC" not in risk_content
 
-    objective_api = client.get(
-        f"/api/v1/governanca/planejamento/objetivos-tic/{objective.pk}/"
-    )
+    objective_api = client.get(f"/api/v1/governanca/planejamento/objetivos-tic/{objective.pk}/")
     removed_objective_api = client.get(f"/api/v1/governanca/objetivos/{objective.pk}/")
     risk_api = client.get(f"/api/v1/governanca/riscos/{risk.pk}/")
     assert objective_api.status_code == 200

@@ -177,9 +177,7 @@ class LDAPBackend(BaseBackend):
 
     @staticmethod
     @transaction.atomic
-    def _resolve_directory_user(
-        attributes: dict[str, Any], *, provider: str, subject: str
-    ):
+    def _resolve_directory_user(attributes: dict[str, Any], *, provider: str, subject: str):
         create_candidates = []
         normalized = set()
 
@@ -228,9 +226,7 @@ class LDAPBackend(BaseBackend):
             legacy_identities[0].save(update_fields=["provider", "subject", "updated_at"])
             return legacy_identities[0].user, False
 
-        if User.objects.select_for_update().filter(
-            username__iexact=create_candidates[0]
-        ).exists():
+        if User.objects.select_for_update().filter(username__iexact=create_candidates[0]).exists():
             raise ImproperlyConfigured(
                 "O identificador LDAP conflita com uma conta local e exige conciliação administrativa."
             )
@@ -278,7 +274,9 @@ class LDAPBackend(BaseBackend):
                 desired_assignments.append((access_role.pk, unit))
         with transaction.atomic():
             try:
-                desired_keys = {(role_code, unit.pk if unit else None) for role_code, unit in desired_assignments}
+                desired_keys = {
+                    (role_code, unit.pk if unit else None) for role_code, unit in desired_assignments
+                }
                 obsolete_ids = [
                     assignment.pk
                     for assignment in RoleAssignment.objects.select_for_update(of=("self",)).filter(
