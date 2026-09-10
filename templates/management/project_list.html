@@ -3,7 +3,7 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">Portfólio</span><h1>Projetos</h1><p>Visão consolidada de execução, saúde e progresso do portfólio.</p></div>
-  {% if can_create %}<a class="btn btn-primary" href="{% url 'management:project-create' %}">Novo projeto</a>{% endif %}
+  {% if can_create %}{% module_link 'management:project-create' hide %}<a class="btn btn-primary" href="{% url 'management:project-create' %}">Novo projeto</a>{% endmodule_link %}{% endif %}
 </div>
 <form method="get" class="filter-toolbar mb-3" aria-label="Filtrar projetos">
   <div class="filter-search"><label class="visually-hidden" for="project-q">Pesquisar</label><input class="form-control" id="project-q" name="q" value="{{ query }}" placeholder="Código, título ou descrição"></div>
@@ -18,7 +18,7 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>{% if query or selected_status or selected_health or selected_unit %}<a href="{% url 'management:project-list' %}">Limpar filtros</a>{% endif %}
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>{% if query or selected_status or selected_health or selected_unit %}{% module_link 'management:project-list' %}<a href="{% url 'management:project-list' %}">Limpar filtros</a>{% endmodule_link %}{% endif %}
 </form>
 <section class="panel">
   <div class="table-responsive operational-table">
@@ -27,7 +27,7 @@
       <tbody>
         {% for project in page %}
         <tr>
-          <td data-label="Projeto"><div><a class="record-link" href="{% url 'management:project-detail' project.pk %}"><strong class="d-block">{{ project.code }}</strong>{{ project.title }}</a><small class="d-block">{{ project.get_approach_display }}</small>{% if not project.detail_visible %}<small class="d-block text-muted">Resumo do projeto</small>{% elif project.outcomes %}<small class="d-block">OKR: {{ project.outcomes.okr_progress|default_if_none:"Sem ciclo ativo" }} · Cobertura: {{ project.outcomes.measurement_coverage }}%{% if project.outcomes.dependency_conflict %} · Dependência pendente{% endif %}</small>{% endif %}</div></td>
+          <td data-label="Projeto"><div>{% module_link 'management:project-detail' %}<a class="record-link" href="{% url 'management:project-detail' project.pk %}"><strong class="d-block">{{ project.code }}</strong>{{ project.title }}</a>{% endmodule_link %}<small class="d-block">{{ project.get_approach_display }}</small>{% if not project.detail_visible %}<small class="d-block text-muted">Resumo do projeto</small>{% elif project.outcomes %}<small class="d-block">OKR: {{ project.outcomes.okr_progress|default_if_none:"Sem ciclo ativo" }} · Cobertura: {{ project.outcomes.measurement_coverage }}%{% if project.outcomes.dependency_conflict %} · Dependência pendente{% endif %}</small>{% endif %}</div></td>
           <td data-label="Unidade líder">{{ project.unit.code|default:"Institucional" }}</td>
           <td data-label="Situação">{{ project.get_status_display }}</td>
           <td data-label="Saúde"><span class="badge text-bg-{% if project.health == 'OVERDUE' %}danger{% elif project.health == 'ATTENTION' %}warning{% else %}success{% endif %}">{% if project.health == 'OVERDUE' %}Atrasado{% elif project.health == 'ATTENTION' %}Atenção{% elif project.health == 'ON_TRACK' %}Em dia{% else %}{{ project.get_status_display }}{% endif %}</span></td>

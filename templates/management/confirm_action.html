@@ -9,7 +9,7 @@
   <textarea class="form-control" id="action-reason" name="reason" rows="4" required>{{ request.POST.reason }}</textarea>
   <div class="form-actions-sticky">
     <button class="btn btn-danger" data-confirm="Confirma esta ação?">{{ submit_label|default:"Confirmar" }}</button>
-    <a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancelar</a>
+    {% module_link cancel_url hide %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancelar</a>{% endmodule_link %}
     <span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span>
   </div>
 </form>

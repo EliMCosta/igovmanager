@@ -6,7 +6,7 @@
     <h1>Programas de conformidade</h1>
     <p>Escopo institucional e de unidade, fixado a revisões imutáveis.</p>
   </div>
-  {% if can_manage %}<a class="btn btn-primary" href="{% url 'compliance:program-create' %}">Novo programa</a>{% endif %}
+  {% if can_manage %}{% module_link 'compliance:program-create' hide %}<a class="btn btn-primary" href="{% url 'compliance:program-create' %}">Novo programa</a>{% endmodule_link %}{% endif %}
 </div>
 {% include "management/_list_filters.html" %}
 <div class="workflow-hint" role="note">
@@ -20,15 +20,15 @@
       {% for item in programs %}
         <tr>
           <td>{{ item.code }}</td>
-          <td><a href="{% url 'compliance:program-detail' item.pk %}">{{ item.name }}</a></td>
+          <td>{% module_link 'compliance:program-detail' %}<a href="{% url 'compliance:program-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}</td>
           <td>{{ item.unit|default:"Institucional" }}</td>
           <td>{% if item.current_baseline %}r{{ item.current_baseline.revision }} · SCF {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="badge text-bg-warning">Adoção pendente</span>{% endif %}</td>
           <td>{{ item.get_status_display }}</td>
           <td>
             {% if item.user_can_manage %}
               <div class="table-actions">
-                <a href="{% url 'compliance:baseline-create' item.pk %}">{% if item.current_baseline %}Nova revisão{% else %}Criar baseline{% endif %}</a>
-                {% if item.user_can_start_campaign %}<a href="{% url 'compliance:campaign-create' item.pk %}">Nova campanha</a>{% endif %}
+                {% module_link 'compliance:baseline-create' %}<a href="{% url 'compliance:baseline-create' item.pk %}">{% if item.current_baseline %}Nova revisão{% else %}Criar baseline{% endif %}</a>{% endmodule_link %}
+                {% if item.user_can_start_campaign %}{% module_link 'compliance:campaign-create' %}<a href="{% url 'compliance:campaign-create' item.pk %}">Nova campanha</a>{% endmodule_link %}{% endif %}
               </div>
             {% else %}—{% endif %}
           </td>

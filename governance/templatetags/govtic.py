@@ -146,6 +146,10 @@ def management_breadcrumbs(context):
                 except NoReverseMatch:
                     if skip_if_missing:
                         continue
+        request = context.get("request")
+        availability = getattr(request, "module_availability", None)
+        if availability is not None and item.get("url") and not availability.url_enabled(item["url"]):
+            item.pop("url")
         breadcrumbs.append(item)
     return {"breadcrumbs": breadcrumbs}
 

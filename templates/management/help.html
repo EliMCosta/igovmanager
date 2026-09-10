@@ -147,7 +147,7 @@
     </ol>
     <p><strong>Resultado:</strong> trabalho distribuído e acompanhado na linha do tempo.</p>
     <p><strong>Se não puder avançar:</strong> a ativação exige cobertura autorizada no planejamento; cadastrar um projeto avulso não autoriza sua execução. Para concluir, confira a situação, o checklist e as tarefas abertas do projeto. Tarefas gerenciadas pela origem têm conclusão, cancelamento e reabertura controlados pelo módulo de origem.</p>
-    <p><a href="{% url 'management:task-list' %}">Abrir Tarefas</a></p>
+    <p>{% module_link 'management:task-list' %}<a href="{% url 'management:task-list' %}">Abrir Tarefas</a>{% endmodule_link %}</p>
     <a href="#indice">Voltar ao índice</a>
   </section>
 
@@ -219,7 +219,7 @@
     </ol>
     <p><strong>Resultado:</strong> conjunto versionado de controles e responsabilidades pronto para avaliação.</p>
     <p><strong>Se não estiver pronto para ativar:</strong> siga as pendências de fontes, responsáveis e configuração. A fonte normativa precisa estar aprovada, no escopo correto e mapeada para a versão SCF utilizada.</p>
-    {% if show_compliance_navigation %}<p><a href="{% url 'compliance:program-list' %}">Abrir Conformidade</a></p>{% endif %}
+    {% if show_compliance_navigation %}<p>{% module_link 'compliance:program-list' %}<a href="{% url 'compliance:program-list' %}">Abrir Conformidade</a>{% endmodule_link %}</p>{% endif %}
     <a href="#indice">Voltar ao índice</a>
   </section>
 

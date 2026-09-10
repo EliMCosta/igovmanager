@@ -16,10 +16,10 @@
         <span>A fiscalização será criada no contexto do contrato selecionado.</span>
         <div class="creation-menu-options">
           {% for contract in eligible_contracts %}
-            <a href="{% url 'management:contract-review-create' contract.pk %}">
+            {% module_link 'management:contract-review-create' %}<a href="{% url 'management:contract-review-create' contract.pk %}">
               <strong>{{ contract.display_number }}</strong>
               <span>{{ contract.supplier.legal_name }} · {{ contract.unit.code }}</span>
-            </a>
+            </a>{% endmodule_link %}
           {% endfor %}
         </div>
       </div>
@@ -71,7 +71,7 @@
       {% for item in page %}
         <tr>
           <td data-label="Referência">{{ item.reference_month|date:"m/Y" }}</td>
-          <td data-label="Contrato"><a href="{% url 'management:contract-detail' item.contract_id %}">{{ item.contract.display_number }}</a><span class="d-block small text-muted">{{ item.contract.supplier.legal_name }}</span></td>
+          <td data-label="Contrato">{% module_link 'management:contract-detail' %}<a href="{% url 'management:contract-detail' item.contract_id %}">{{ item.contract.display_number }}</a>{% endmodule_link %}<span class="d-block small text-muted">{{ item.contract.supplier.legal_name }}</span></td>
           <td data-label="Unidade">{{ item.contract.unit.code }}</td>
           <td data-label="Responsáveis">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}{% if item.reviewer %}<span class="d-block small text-muted">Revisão: {{ item.reviewer.get_full_name|default:item.reviewer.username }}</span>{% endif %}</td>
           <td data-label="Valor aceito">{{ item.accepted_amount|brl }}{% if item.calculated_deduction_amount %}<span class="d-block small text-muted">Glosa {{ item.calculated_deduction_amount|brl }}</span>{% endif %}</td>

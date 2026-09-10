@@ -26,7 +26,7 @@
     {% endif %}
     <div class="form-actions-sticky">
       <button class="btn btn-primary" type="submit"{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ submit_label|default:"Salvar" }}</button>
-      <a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</a>
+      {% module_link cancel_url hide %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</a>{% endmodule_link %}
       <span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span>
     </div>
   </form>

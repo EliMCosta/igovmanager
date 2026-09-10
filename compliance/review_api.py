@@ -134,11 +134,14 @@ class FindingDispositionViewSet(viewsets.ViewSet):
     @decorators.action(detail=True, methods=["post"])
     def decidir(self, request, pk=None):
         from compliance.review_views import DispositionForm
+        from core.module_access import require_modules
 
         finding = get_object_or_404(scoped_findings(request.user), pk=pk)
         form = DispositionForm(request.data, actor=request.user, finding=finding)
         if not form.is_valid():
             raise ValidationError(form.errors)
+        if form.cleaned_data["decision"] == "REPLAN":
+            require_modules(request, "compliance-programs")
         try:
             item = dispositions.decide_disposition(finding, request.user, **form.cleaned_data)
         except DjangoValidationError as exc:

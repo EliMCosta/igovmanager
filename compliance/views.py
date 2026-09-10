@@ -176,6 +176,7 @@ from compliance.services.workflow import (
 )
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode, JobStatus
+from core.module_access import require_modules
 from core.permissions import has_any_capability
 
 
@@ -1907,6 +1908,8 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
     if request.method == "POST":
         valid = all([form.is_valid(), formset.is_valid(), evidence_form.is_valid()])
         if valid:
+            if evidence_form.has_changed():
+                require_modules(request, "compliance-evidence")
             try:
                 with transaction.atomic():
                     item = form.save(commit=False)
@@ -2984,6 +2987,7 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
     if form is not None and (
         request.FILES or any(request.POST.get(key) for key in ("title", "description", "url"))
     ):
+        require_modules(request, "compliance-evidence")
         evidence_form = FindingActionEvidenceForm(request.POST, request.FILES)
     valid = all([form is None or form.is_valid(), evidence_form is None or evidence_form.is_valid()])
     if not valid:

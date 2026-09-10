@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models.deletion import ProtectedError
 from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
 
@@ -13,6 +14,10 @@ class ProtectedDeletionConflict(APIException):
 
 
 def exception_handler(exc, context):
+    from core.module_access import ModuleDisabled
+
+    if isinstance(exc, ModuleDisabled):
+        return Response({"detail": str(exc)}, status=403)
     if isinstance(exc, ProtectedError):
         exc = ProtectedDeletionConflict()
     if isinstance(exc, DjangoValidationError):

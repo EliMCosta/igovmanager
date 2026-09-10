@@ -247,6 +247,41 @@ def test_external_decision_is_required_for_current_treatment(grc_case):
         risks.require_treatment(risk)
 
 
+@pytest.mark.parametrize("channel", ["web", "api"])
+def test_disabled_programs_block_replanning_without_changing_finding(grc_case, client, channel):
+    from core.models import ModuleConfiguration
+
+    finding = failed_assessment(grc_case).findings.get()
+    manager = grc_case[0]
+    baseline_count = finding.program.baselines.count()
+    ModuleConfiguration.objects.create(disabled_keys=["compliance-programs"])
+    client.force_login(manager)
+    payload = {
+        "decision": "REPLAN",
+        "rationale": "Revisar o controle",
+        "title": "Preparar revisão",
+        "owner": manager.pk,
+        "due_date": (timezone.localdate() + timedelta(days=5)).isoformat(),
+    }
+    if channel == "web":
+        url = reverse("compliance:finding-disposition", args=[finding.pk])
+        form = client.get(url).context["form"]
+        assert "REPLAN" not in dict(form.fields["decision"].choices)
+        response = client.post(url, payload)
+        assert "Este módulo foi desabilitado" in response.content.decode()
+    else:
+        response = client.post(
+            reverse("finding-disposition-decidir", args=[finding.pk]),
+            payload,
+            content_type="application/json",
+        )
+        assert response.json() == {"detail": "Este módulo foi desabilitado pelo Administrador."}
+    assert response.status_code == 403
+    finding.disposition.refresh_from_db()
+    assert finding.disposition.decision == "PENDING"
+    assert finding.program.baselines.count() == baseline_count
+
+
 def test_program_manager_can_replan_disposition(grc_case):
     from compliance.services.dispositions import decide_disposition
 

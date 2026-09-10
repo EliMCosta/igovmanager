@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from core.module_access import availability_for_request
 from core.unit_scope import active_unit_scope
 
 from .gantt_services import editor_data
@@ -78,6 +79,7 @@ def workspace(request, pk, tab):
     if tab not in {"trabalho", "kanban", "gantt", "okrs", "equipe", "historico", "gestao"}:
         raise Http404
     project = project_for_request(request, pk)
+    task_links_enabled = availability_for_request(request).enabled("tasks")
     if tab == "okrs" and project.approach == "TRADITIONAL":
         raise Http404
     data = workspace_data(project, request.user, unit_scope=active_unit_scope(request.user))
@@ -169,7 +171,7 @@ def workspace(request, pk, tab):
             "blocked_by_dependency": row["blocked_by_dependency"],
             "blocked_start": row["blocked_start"],
             "blocked_finish": row["blocked_finish"],
-            "url": row["url"],
+            "url": row["url"] if task_links_enabled else "",
             "dependencies": [
                 dep["predecessor"]
                 for dep in dependencies

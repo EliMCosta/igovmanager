@@ -5,8 +5,8 @@
     {% for item in planning_overview %}
       <div class="col-sm-6 col-xl-4">
         <article class="metric-card compact h-100{% if item.attention %} metric-attention{% endif %}">
-          <span><a href="{{ item.url }}">{{ item.label }}</a></span>
-          <a class="metric-value-link" href="{{ item.url }}" aria-label="{{ item.label }}: {{ item.value }}">{{ item.value }}</a>
+          <span>{% module_link item.url %}<a href="{{ item.url }}">{{ item.label }}</a>{% endmodule_link %}</span>
+          {% module_link item.url %}<a class="metric-value-link" href="{{ item.url }}" aria-label="{{ item.label }}: {{ item.value }}">{{ item.value }}</a>{% endmodule_link %}
         </article>
       </div>
     {% endfor %}
@@ -18,22 +18,22 @@
     <section class="panel dashboard-visual-panel h-100" aria-labelledby="strategy-chart-title">
       <div class="panel-heading">
         <div><span class="eyebrow text-primary">Estratégia</span><h2 id="strategy-chart-title">Objetivos e desempenho</h2></div>
-        <a href="{% url 'management:objective-list' %}">Ver objetivos <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
+        {% module_link 'management:objective-list' %}<a href="{% url 'management:objective-list' %}">Ver objetivos <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
       </div>
       <div class="dashboard-strategy-grid">
         <div>
           <h3>Situação dos objetivos</h3>
           {% if charts.objectives.total %}
             <div class="dashboard-stacked-bar" role="group" aria-label="Distribuição de {{ charts.objectives.total }} objetivos por situação">
-              {% for segment in charts.objectives.segments %}{% if segment.count %}<a class="dashboard-segment dashboard-segment-{{ segment.tone }}" href="{{ segment.url }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}" aria-label="Ver {{ segment.count }} objetivo(s) em {{ segment.label }}"></a>{% endif %}{% endfor %}
+              {% for segment in charts.objectives.segments %}{% if segment.count %}<span class="dashboard-segment dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}">{% module_link segment.url hide %}<a class="dashboard-segment-link" href="{{ segment.url }}" aria-label="Ver {{ segment.count }} objetivo(s) em {{ segment.label }}"></a>{% endmodule_link %}</span>{% endif %}{% endfor %}
             </div>
             <ul class="dashboard-legend">
               {% for segment in charts.objectives.segments %}
-                <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a></li>
+                <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span>{% module_link segment.url %}<a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a>{% endmodule_link %}</li>
               {% endfor %}
             </ul>
           {% else %}
-            <div class="dashboard-chart-empty"><a href="{{ charts.objectives.url }}">Nenhum objetivo cadastrado neste escopo.</a></div>
+            <div class="dashboard-chart-empty">{% module_link charts.objectives.url %}<a href="{{ charts.objectives.url }}">Nenhum objetivo cadastrado neste escopo.</a>{% endmodule_link %}</div>
           {% endif %}
         </div>
         <div>
@@ -41,16 +41,16 @@
           {% if charts.indicators.total %}
             <div class="dashboard-donut-wrap">
               <div class="dashboard-donut" style="{{ charts.indicators.style }}" role="group" aria-label="Resultados mais recentes de {{ charts.indicators.total }} indicadores ativos">
-                <span><a href="{{ charts.indicators.measured_url }}"><strong>{{ charts.indicators.measured }}</strong><small>medidos</small></a></span>
+                <span>{% module_link charts.indicators.measured_url %}<a href="{{ charts.indicators.measured_url }}"><strong>{{ charts.indicators.measured }}</strong><small>medidos</small></a>{% endmodule_link %}</span>
               </div>
               <ul class="dashboard-legend dashboard-legend-compact">
                 {% for segment in charts.indicators.segments %}
-                  <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span><a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a></li>
+                  <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span>{% module_link segment.url %}<a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a>{% endmodule_link %}</li>
                 {% endfor %}
               </ul>
             </div>
           {% else %}
-            <div class="dashboard-chart-empty"><a href="{{ charts.indicators.url }}">Nenhum indicador ativo neste escopo.</a></div>
+            <div class="dashboard-chart-empty">{% module_link charts.indicators.url %}<a href="{{ charts.indicators.url }}">Nenhum indicador ativo neste escopo.</a>{% endmodule_link %}</div>
           {% endif %}
         </div>
       </div>

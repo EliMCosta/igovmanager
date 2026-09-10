@@ -4,7 +4,7 @@
   {% endif %}
   <div class="workflow-controls-actions">
     {% if workflow.can_edit and edit_url %}
-      <a class="btn-icon btn btn-sm btn-outline-primary" href="{{ edit_url }}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>
+      {% module_link edit_url hide %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{{ edit_url }}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endmodule_link %}
     {% endif %}
     {% if workflow.can_submit and submit_url %}
       <details class="workflow-action">

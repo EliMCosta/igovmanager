@@ -1,6 +1,6 @@
 {% if options %}
   {% if options|length == 1 %}
-    <a class="btn btn-primary" href="{{ options.0.url }}">{{ label }}</a>
+    {% module_link options.0.url hide %}<a class="btn btn-primary" href="{{ options.0.url }}">{{ label }}</a>{% endmodule_link %}
   {% else %}
     <details class="creation-menu">
       <summary class="btn btn-primary">{{ label }}</summary>
@@ -9,10 +9,10 @@
         <ul>
           {% for option in options %}
             <li>
-              <a href="{{ option.url }}">
+              {% module_link option.url %}<a href="{{ option.url }}">
                 <strong>{{ option.label }}</strong>
                 {% if option.description %}<span>{{ option.description }}</span>{% endif %}
-              </a>
+              </a>{% endmodule_link %}
             </li>
           {% endfor %}
         </ul>

@@ -1,0 +1,208 @@
+"""Global module availability, independent of user permissions."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
+from django.urls import Resolver404, resolve, reverse
+
+from core.navigation import BRANCHES, ITEMS, LOCAL_ITEMS, ROUTES, SECTIONS
+
+
+@dataclass(frozen=True)
+class Module:
+    key: str
+    label: str
+    parent: str = ""
+    url_name: str = ""
+
+
+class ModuleDisabled(PermissionDenied):
+    pass
+
+
+def _catalog():
+    modules = {}
+
+    def add(key, label, parent="", url_name=""):
+        modules[key] = Module(key, label, parent, url_name)
+
+    for section, label in SECTIONS.items():
+        if section == "settings":
+            continue
+        group = f"section-{section}"
+        add(group, label)
+        for item in ITEMS.values():
+            if item.section != section or not item.icon:
+                continue
+            add(item.key, item.label, group, item.url_name)
+            if item.key == "compliance":
+                for child in ITEMS.values():
+                    if child.area != "compliance" or child.key == "compliance":
+                        continue
+                    if child.branch and child.branch not in modules:
+                        add(child.branch, BRANCHES[child.branch], "compliance")
+                    add(child.key, child.label, child.branch or "compliance", child.url_name)
+            children = {
+                "planning": (
+                    ("planning-cycles", "Ciclos e planos", item.url_name),
+                    (
+                        "planning-objectives",
+                        LOCAL_ITEMS["planning-objectives"].label,
+                        LOCAL_ITEMS["planning-objectives"].url_name,
+                    ),
+                ),
+                "contracts": (
+                    ("contracts-register", "Contratos", item.url_name),
+                    ("contract-reviews", "Fiscalizações", LOCAL_ITEMS["contract-reviews"].url_name),
+                ),
+                "publications": (
+                    ("publications-register", "Publicações", item.url_name),
+                    ("publication-sources", "Preparar conteúdo", LOCAL_ITEMS["publication-sources"].url_name),
+                ),
+                "exports": (
+                    ("exports-contracts", "Contratos", item.url_name),
+                    ("compliance-reports", "Conformidade", LOCAL_ITEMS["compliance-reports"].url_name),
+                ),
+            }.get(item.key, ())
+            for key, child_label, url_name in children:
+                add(key, child_label, item.key, url_name)
+    return modules
+
+
+MODULES = _catalog()
+FIXED_ITEMS = frozenset(key for key, item in ITEMS.items() if item.section == "settings" or not item.section)
+
+# Requirements beyond the owning screen: these routes execute another module's work.
+HTML_EXTRA_REQUIREMENTS = {
+    ("management", "project-task-create"): ("tasks",),
+    ("management", "planning-action-project-create"): ("projects",),
+    ("management", "planning-action-projects"): ("projects",),
+    ("management", "planning-indicator-commitment-sync"): ("indicators",),
+    ("management", "planning-copy-controls"): ("compliance-programs",),
+    ("management", "project-card-move"): ("tasks",),
+    ("management", "project-schedule"): ("tasks",),
+    ("management", "import-confirm"): ("contracts-register",),
+    ("management", "scf-import-confirm"): ("compliance-programs",),
+    ("management", "scf-import-upload"): ("compliance",),
+    ("management", "scf-import-detail"): ("compliance",),
+    ("compliance", "finding-action-evidence-upload"): ("compliance-evidence",),
+    ("compliance", "finding-action-evidence-remove"): ("compliance-evidence",),
+    ("compliance", "finding-link-risks"): ("risks",),
+    ("compliance", "external-finding-create"): ("compliance-findings",),
+    ("compliance", "assessment-rta"): ("compliance-reports",),
+}
+
+
+def html_requirements(namespace, name):
+    owner = ROUTES.get((namespace, name))
+    if owner is None:
+        if namespace in {"management", "compliance"}:
+            raise ImproperlyConfigured(f"Rota sem módulo: {namespace}:{name}")
+        return ()
+    key = owner.local_item or owner.item
+    key = {
+        "planning": "planning-cycles",
+        "contracts": "contracts-register",
+        "publications": "publications-register",
+        "exports": "exports-contracts",
+    }.get(key, key)
+    key = {
+        ("compliance", "test-revisions"): "compliance-programs",
+        ("compliance", "finding-disposition"): "compliance-findings",
+        ("compliance", "assessment-rta"): "compliance-assessments",
+    }.get((namespace, name), key)
+    if key in FIXED_ITEMS:
+        return ()
+    if key not in MODULES:
+        raise ImproperlyConfigured(f"Módulo desconhecido: {key}")
+    requirements = (key,)
+    if namespace == "compliance":
+        requirements += ("compliance",)
+    return requirements + HTML_EXTRA_REQUIREMENTS.get((namespace, name), ())
+
+
+class ModuleAvailability:
+    def __init__(self, disabled=()):
+        self.disabled = frozenset(disabled)
+
+    def enabled(self, key):
+        while key:
+            if key in self.disabled:
+                return False
+            key = MODULES[key].parent
+        return True
+
+    def allows(self, requirements):
+        return all(self.enabled(key) for key in requirements)
+
+    def route_enabled(self, name):
+        namespace, _, route = name.rpartition(":")
+        return self.allows(html_requirements(namespace, route))
+
+    def url_enabled(self, url):
+        parts = urlsplit(str(url or ""))
+        if parts.netloc or not parts.path.startswith("/"):
+            return True
+        try:
+            match = resolve(parts.path)
+        except Resolver404:
+            return True
+        return self.allows(route_requirements(match))
+
+    def destination(self, key, *, compliance_access=True):
+        """First available entry, retaining the catalog's navigation order."""
+        if not self.enabled(key) or (key.startswith("compliance") and not compliance_access):
+            return ""
+        module = MODULES[key]
+        if module.url_name and self.route_enabled(module.url_name):
+            return reverse(module.url_name)
+        for child in MODULES.values():
+            if child.parent == key and (
+                url := self.destination(child.key, compliance_access=compliance_access)
+            ):
+                return url
+        return ""
+
+
+def availability_for_request(request):
+    if not hasattr(request, "module_availability"):
+        from core.models import ModuleConfiguration
+
+        disabled = ModuleConfiguration.objects.filter(pk=1).values_list("disabled_keys", flat=True).first()
+        request.module_availability = ModuleAvailability(disabled or ())
+    return request.module_availability
+
+
+def route_requirements(match):
+    if match.namespace in {"management", "compliance"}:
+        return html_requirements(match.namespace, match.url_name)
+    view_class = getattr(match.func, "cls", None)
+    if view_class:
+        from core.module_api import API_ACTION_REQUIREMENTS, API_EXEMPT_VIEWS, API_MODULES
+
+        identifier = f"{view_class.__module__}.{view_class.__name__}"
+        if identifier in API_EXEMPT_VIEWS:
+            return ()
+        if identifier not in API_MODULES:
+            raise ImproperlyConfigured(f"API sem módulo: {identifier}")
+        requirements = API_MODULES[identifier]
+        # An action's availability is the same for every HTTP method.
+        actions = set(getattr(match.func, "actions", {}).values())
+        for action in actions:
+            requirements += API_ACTION_REQUIREMENTS.get((identifier, action), ())
+        return requirements
+    if str(getattr(match, "route", "")).startswith("api/v1/"):
+        from core.module_api import API_EXEMPT_ROUTES
+
+        if (match.namespace, match.url_name) not in API_EXEMPT_ROUTES:
+            raise ImproperlyConfigured(f"API sem módulo: {match.namespace}:{match.url_name}")
+    return ()
+
+
+def require_modules(request, *keys):
+    """Check payload-dependent operations at the view boundary, before mutation."""
+    if not availability_for_request(request).allows(keys):
+        raise ModuleDisabled("Este módulo foi desabilitado pelo Administrador.")

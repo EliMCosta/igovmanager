@@ -4,14 +4,14 @@
   <ul class="pagination mb-0">
     {% if page.has_previous %}
       {% page_url page_parameter|default:"page" page.previous_page_number as previous_url %}
-      <li class="page-item"><a class="page-link" href="{{ previous_url }}">Anterior</a></li>
+      <li class="page-item">{% module_link previous_url %}<a class="page-link" href="{{ previous_url }}">Anterior</a>{% endmodule_link %}</li>
     {% else %}
       <li class="page-item disabled"><span class="page-link" aria-disabled="true">Anterior</span></li>
     {% endif %}
     <li class="page-item active" aria-current="page"><span class="page-link">Página {{ page.number }} de {{ page.paginator.num_pages }}</span></li>
     {% if page.has_next %}
       {% page_url page_parameter|default:"page" page.next_page_number as next_url %}
-      <li class="page-item"><a class="page-link" href="{{ next_url }}">Próxima</a></li>
+      <li class="page-item">{% module_link next_url %}<a class="page-link" href="{{ next_url }}">Próxima</a>{% endmodule_link %}</li>
     {% else %}
       <li class="page-item disabled"><span class="page-link" aria-disabled="true">Próxima</span></li>
     {% endif %}

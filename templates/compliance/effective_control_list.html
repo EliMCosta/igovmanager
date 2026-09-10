@@ -15,7 +15,7 @@
     <div class="col-md-4"><span class="text-muted d-block">Cobertura aprovada no escopo</span><strong class="h3">{{ posture.coverage }}%</strong> <span>{{ posture.evaluated_count }} de {{ posture.control_count }}</span></div>
     <div class="col-md-4"><span class="text-muted d-block">Maturidade média atual / meta</span><strong class="h3">{{ posture.maturity.current|floatformat:1|default:"—" }} / {{ posture.maturity.target|floatformat:1|default:"—" }}</strong></div>
   </div>
-  {% if applied_filters %}<div class="filter-summary mt-3" role="status"><strong>Filtro aplicado:</strong> {{ applied_filters|join:" · " }} <a href="{% url 'compliance:effective-control-list' %}">Limpar filtro</a></div>{% endif %}
+  {% if applied_filters %}<div class="filter-summary mt-3" role="status"><strong>Filtro aplicado:</strong> {{ applied_filters|join:" · " }} {% module_link 'compliance:effective-control-list' %}<a href="{% url 'compliance:effective-control-list' %}">Limpar filtro</a>{% endmodule_link %}</div>{% endif %}
 </section>
 
 <form method="get" class="filter-toolbar mb-3" aria-label="Filtrar controles efetivos">
@@ -67,7 +67,7 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button><a class="btn-icon btn btn-outline-secondary" href="{% url 'compliance:effective-control-list' %}" title="Limpar" aria-label="Limpar">{% include "_action_icon.html" with name="clear" label="Limpar" %}</a>
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>{% module_link 'compliance:effective-control-list' hide %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'compliance:effective-control-list' %}" title="Limpar" aria-label="Limpar">{% include "_action_icon.html" with name="clear" label="Limpar" %}</a>{% endmodule_link %}
 </form>
 
 <div class="panel table-responsive operational-table">
@@ -76,8 +76,8 @@
     <tbody>
       {% for row in page %}
         <tr>
-          <td data-label="Programa"><a href="{% url 'compliance:program-detail' row.program.pk %}">{{ row.program.code }}</a></td>
-          <td data-label="Controle"><a href="{% url 'compliance:control-detail' row.control.pk %}"><strong>{{ row.control.code }}</strong></a><br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span>{% if row.can_start_campaign %}<br><a href="{% url 'compliance:campaign-create' row.program.pk %}?control={{ row.program_control.pk }}">Avaliar este controle</a>{% endif %}</td>
+          <td data-label="Programa">{% module_link 'compliance:program-detail' %}<a href="{% url 'compliance:program-detail' row.program.pk %}">{{ row.program.code }}</a>{% endmodule_link %}</td>
+          <td data-label="Controle">{% module_link 'compliance:control-detail' %}<a href="{% url 'compliance:control-detail' row.control.pk %}"><strong>{{ row.control.code }}</strong></a>{% endmodule_link %}<br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span>{% if row.can_start_campaign %}<br>{% module_link 'compliance:campaign-create' %}<a href="{% url 'compliance:campaign-create' row.program.pk %}?control={{ row.program_control.pk }}">Avaliar este controle</a>{% endmodule_link %}{% endif %}</td>
           <td data-label="Classe / fontes">{{ row.program_control.get_classification_display }}<br><span class="text-muted">{{ row.origins|join:", "|default:"Sem origem declarada" }}</span></td>
           <td data-label="Execução">{{ row.program_control.get_execution_mode_display }}{% if row.inherited_assessment %}<br><span class="badge text-bg-info">Resultado central herdado</span>{% endif %}</td>
           <td data-label="Testes">{% if not row.approved_test_count %}<span class="badge text-bg-warning">Procedimento pendente de aprovação</span><br>{% endif %}{{ row.test_count }} cadastrado{{ row.test_count|pluralize }}{% if row.active_test_count != row.test_count %}<br><span class="text-muted">{{ row.active_test_count }} ativo{{ row.active_test_count|pluralize }}</span>{% endif %}</td>
@@ -85,7 +85,7 @@
           <td data-label="Exceção">{% if row.exception %}<span class="badge text-bg-warning">Efetiva até {{ row.exception.valid_until|date:"d/m/Y" }}</span>{% else %}—{% endif %}</td>
           <td data-label="Última avaliação aprovada efetiva">
             {% if row.assessment %}
-              {% if row.inherited_assessment %}<strong>{{ row.result_label }}</strong>{% else %}<a href="{% url 'compliance:assessment-detail' row.assessment.pk %}"><strong>{{ row.result_label }}</strong></a>{% endif %}
+              {% if row.inherited_assessment %}<strong>{{ row.result_label }}</strong>{% else %}{% module_link 'compliance:assessment-detail' %}<a href="{% url 'compliance:assessment-detail' row.assessment.pk %}"><strong>{{ row.result_label }}</strong></a>{% endmodule_link %}{% endif %}
               <br><span class="text-muted">{{ row.assessment.approved_at|date:"d/m/Y H:i" }} · maturidade {{ row.actual_maturity|default:"—" }}</span>
             {% elif row.exception %}<span class="text-muted">Desconsiderada pela exceção efetiva</span>
             {% else %}<span class="text-muted">Não avaliado</span>{% endif %}

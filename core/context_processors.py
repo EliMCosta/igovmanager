@@ -8,6 +8,8 @@ from .unit_scope import available_management_units
 
 
 def navigation_context(request):
+    from core.module_access import availability_for_request
+
     if not request.user.is_authenticated:
         return {
             "current_roles": [],
@@ -20,6 +22,7 @@ def navigation_context(request):
             "show_compliance_navigation": False,
             "unread_notifications": 0,
         }
+    availability = availability_for_request(request)
     assignment_rows = list(
         RoleAssignment.objects.filter(user=request.user, role__active=True)
         .values_list("role_id", "unit_id", "role__capabilities__code")
@@ -60,11 +63,12 @@ def navigation_context(request):
             )
         ),
         "management_navigation": management_navigation,
-        "show_compliance_navigation": compliance_access,
+        "show_compliance_navigation": compliance_access and availability.enabled("compliance"),
         "management_sidebar": sidebar_navigation(
             management_navigation,
             global_capabilities=global_capabilities,
             compliance_access=compliance_access,
+            availability=availability,
         ),
         "unread_notifications": Notification.objects.filter(recipient=request.user, read_at=None).count(),
         "management_unit_scope": {

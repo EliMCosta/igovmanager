@@ -3,7 +3,7 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">Topologia</span><h1>Matriz consumidor × dependência</h1><p>Rastreabilidade transitiva entre processos, serviços de negócio, CIs e contratos no seu escopo.</p></div>
-  <a class="btn-icon btn btn-outline-primary" href="{% url 'management:topology' %}" title="Voltar ao grafo" aria-label="Voltar ao grafo">{% include "_action_icon.html" with name="back" label="Voltar ao grafo" %}</a>
+  {% module_link 'management:topology' hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:topology' %}" title="Voltar ao grafo" aria-label="Voltar ao grafo">{% include "_action_icon.html" with name="back" label="Voltar ao grafo" %}</a>{% endmodule_link %}
 </div>
 <form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
   <div class="filter-search"><label class="visually-hidden" for="consumer-filter">Consumidor</label><input class="form-control" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="Processo ou serviço"></div>
@@ -17,7 +17,7 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button><button class="btn btn-outline-primary" formaction="{% url 'management:topology-matrix-export' %}">Exportar CSV</button>{% if consumer_query or dependency_query or dependency_kind %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'management:topology-matrix' %}" title="Limpar" aria-label="Limpar">{% include "_action_icon.html" with name="clear" label="Limpar" %}</a>{% endif %}
+  <button class="btn-icon btn btn-outline-primary" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button><button class="btn btn-outline-primary" formaction="{% url 'management:topology-matrix-export' %}">Exportar CSV</button>{% if consumer_query or dependency_query or dependency_kind %}{% module_link 'management:topology-matrix' hide %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'management:topology-matrix' %}" title="Limpar" aria-label="Limpar">{% include "_action_icon.html" with name="clear" label="Limpar" %}</a>{% endmodule_link %}{% endif %}
 </form>
 {% if matrix.truncated %}<div class="alert alert-info">A visualização foi limitada aos primeiros 50 processos, serviços e dependências. O CSV exporta todas as relações que correspondem aos filtros.</div>{% endif %}
 {% if matrix.services or matrix.processes %}{% if matrix.dependencies %}

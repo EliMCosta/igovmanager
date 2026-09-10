@@ -1,7 +1,7 @@
 {% extends "management/base.html" %}
 {% block title %}Copiar controles do catálogo SCF{% endblock %}
 {% block content %}
-<div class="content-heading"><div><h1>Copiar controles do catálogo SCF</h1><p>{{ revision.plan.code }} · revisão {{ revision.revision }} · {{ baseline.program }} · SCF {{ baseline.release.version }}</p></div><a class="btn-icon btn btn-outline-primary" href="{% url 'management:planning-pdca' revision.pk %}" title="Voltar ao PDCA" aria-label="Voltar ao PDCA">{% include "_action_icon.html" with name="back" label="Voltar ao PDCA" %}</a></div>
+<div class="content-heading"><div><h1>Copiar controles do catálogo SCF</h1><p>{{ revision.plan.code }} · revisão {{ revision.revision }} · {{ baseline.program }} · SCF {{ baseline.release.version }}</p></div>{% module_link 'management:planning-pdca' hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:planning-pdca' revision.pk %}" title="Voltar ao PDCA" aria-label="Voltar ao PDCA">{% include "_action_icon.html" with name="back" label="Voltar ao PDCA" %}</a>{% endmodule_link %}</div>
 <form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
   <div class="filter-search"><label class="visually-hidden" for="q">Código ou texto</label><input id="q" name="q" type="search" class="form-control" value="{{ request.GET.q }}" placeholder="Código ou texto"></div>
   <details class="filter-options">
@@ -24,6 +24,6 @@
 <button class="btn btn-primary mt-3">Copiar controles selecionados</button>
 </form>
 <nav aria-label="Páginas do catálogo" class="mt-3">{% if page.has_previous %}<a href="?q={{ request.GET.q|urlencode }}&amp;domain={{ request.GET.domain|urlencode }}&amp;page={{ page.previous_page_number }}">Anterior</a>{% endif %} · Página {{ page.number }} de {{ page.paginator.num_pages }} · {% if page.has_next %}<a href="?q={{ request.GET.q|urlencode }}&amp;domain={{ request.GET.domain|urlencode }}&amp;page={{ page.next_page_number }}">Próxima</a>{% endif %}</nav>
-<a class="btn btn-outline-primary mt-3" href="{% url 'compliance:baseline-detail' baseline.pk %}">Configurar controles, responsáveis e avaliações</a>
+{% module_link 'compliance:baseline-detail' hide %}<a class="btn btn-outline-primary mt-3" href="{% url 'compliance:baseline-detail' baseline.pk %}">Configurar controles, responsáveis e avaliações</a>{% endmodule_link %}
 </section>
 {% endblock %}

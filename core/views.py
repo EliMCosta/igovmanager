@@ -153,6 +153,10 @@ def health(request):
 
 
 def error_403(request: HttpRequest, exception=None) -> HttpResponse:
+    from core.module_access import ModuleDisabled
+
+    if isinstance(exception, ModuleDisabled):
+        return render(request, "management/module_disabled.html", {"message": str(exception)}, status=403)
     return render(request, "403.html", status=403)
 
 

@@ -20,6 +20,28 @@ User = get_user_model()
 logger = logging.getLogger(__name__)
 
 
+class ModuleConfiguration(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    disabled_keys = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(id=1), name="module_configuration_singleton")]
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def clean(self):
+        from core.module_access import MODULES
+
+        if self.pk != 1:
+            raise ValidationError("A configuração de módulos deve ser global e única.")
+        if not isinstance(self.disabled_keys, list) or any(
+            not isinstance(key, str) or key not in MODULES for key in self.disabled_keys
+        ):
+            raise ValidationError({"disabled_keys": "Selecione apenas módulos configuráveis válidos."})
+
+
 class TimeStampedUUIDModel(ImmutableIdentityModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)

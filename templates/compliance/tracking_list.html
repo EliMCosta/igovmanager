@@ -12,7 +12,7 @@
 <section class="panel mb-4">
   <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
     <p class="mb-0"><strong>{{ total }}</strong> registro{{ total|pluralize }} encontrado{{ total|pluralize }}</p>
-    {% if applied_filters %}<a href="{% url 'compliance:tracking-list' %}">Limpar filtro</a>{% endif %}
+    {% if applied_filters %}{% module_link 'compliance:tracking-list' %}<a href="{% url 'compliance:tracking-list' %}">Limpar filtro</a>{% endmodule_link %}{% endif %}
   </div>
   {% if applied_filters %}<div class="filter-summary mt-3" role="status"><strong>Filtro aplicado:</strong> {{ applied_filters|join:" · " }}</div>{% endif %}
 </section>
@@ -40,8 +40,8 @@
       {% for row in page %}
         <tr>
           <td data-label="Tipo"><span class="badge text-bg-secondary">{{ row.type }}</span></td>
-          <td data-label="Registro"><a href="{{ row.url }}"><strong>{{ row.reference }}</strong><br>{{ row.title }}</a></td>
-          <td data-label="Programa"><a href="{% url 'compliance:program-detail' row.program.pk %}">{{ row.program.code }}</a></td>
+          <td data-label="Registro">{% module_link row.url %}<a href="{{ row.url }}"><strong>{{ row.reference }}</strong><br>{{ row.title }}</a>{% endmodule_link %}</td>
+          <td data-label="Programa">{% module_link 'compliance:program-detail' %}<a href="{% url 'compliance:program-detail' row.program.pk %}">{{ row.program.code }}</a>{% endmodule_link %}</td>
           <td data-label="Responsável">{{ row.owner|default:"—" }}</td>
           <td data-label="Prazo de resposta">{% if row.response_due_date %}<span{% if row.response_overdue %} class="text-danger"{% endif %}>{{ row.response_due_date|date:"d/m/Y" }}</span>{% else %}—{% endif %}</td>
           <td data-label="Prazo de providências">{% if row.remediation_due_date %}<span{% if row.remediation_overdue %} class="text-danger"{% endif %}>{{ row.remediation_due_date|date:"d/m/Y" }}</span>{% else %}—{% endif %}</td>

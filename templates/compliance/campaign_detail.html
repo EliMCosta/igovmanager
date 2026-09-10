@@ -7,16 +7,16 @@
     <h1>{{ campaign.name }}</h1>
     <p>{{ campaign.starts_on|date:"d/m/Y" }} a {{ campaign.due_date|date:"d/m/Y" }} · {{ campaign.get_status_display }}</p>
   </div>
-  {% if can_export %}<a class="btn btn-outline-primary" href="{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}">Exportar resultados</a>{% endif %}
+  {% if can_export %}{% module_link 'compliance:report-request' hide %}<a class="btn btn-outline-primary" href="{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}">Exportar resultados</a>{% endmodule_link %}{% endif %}
   {% if can_manage and campaign.status == 'ACTIVE' %}
     <details class="sensitive-action">
       <summary class="btn btn-outline-danger">Cancelar campanha</summary>
-      <form class="panel mt-2" method="post" action="{% url 'compliance:campaign-cancel' campaign.pk %}">
+      {% module_link 'compliance:campaign-cancel' hide %}<form class="panel mt-2" method="post" action="{% url 'compliance:campaign-cancel' campaign.pk %}">
         {% csrf_token %}
         <label class="form-label" for="campaign-cancel-reason">Justificativa *</label>
         <textarea class="form-control" id="campaign-cancel-reason" name="reason" rows="3" required></textarea>
         <button class="btn btn-danger btn-sm mt-3" data-confirm="As avaliações abertas serão preservadas somente para histórico. Confirma o cancelamento?">Confirmar cancelamento</button>
-      </form>
+      </form>{% endmodule_link %}
     </details>
   {% endif %}
 </div>
@@ -28,7 +28,7 @@
 <div class="panel table-responsive operational-table">
   <table class="table">
     <thead><tr><th>Controle</th><th>Executor da 1ª linha</th><th>Revisor da 2ª linha</th><th>Resultado</th><th>Situação</th></tr></thead>
-    <tbody>{% for item in assessments %}<tr><td data-label="Controle"><a href="{% url 'compliance:assessment-detail' item.pk %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a></td><td data-label="Executor">{{ item.executor }}</td><td data-label="Revisor">{{ item.reviewer|default:"Não atribuído" }}</td><td data-label="Resultado">{{ item.get_result_display|default:"—" }}</td><td data-label="Situação">{{ item.get_state_display }}</td></tr>{% empty %}<tr><td colspan="5">Nenhuma avaliação nesta campanha.</td></tr>{% endfor %}</tbody>
+    <tbody>{% for item in assessments %}<tr><td data-label="Controle">{% module_link 'compliance:assessment-detail' %}<a href="{% url 'compliance:assessment-detail' item.pk %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}</td><td data-label="Executor">{{ item.executor }}</td><td data-label="Revisor">{{ item.reviewer|default:"Não atribuído" }}</td><td data-label="Resultado">{{ item.get_result_display|default:"—" }}</td><td data-label="Situação">{{ item.get_state_display }}</td></tr>{% empty %}<tr><td colspan="5">Nenhuma avaliação nesta campanha.</td></tr>{% endfor %}</tbody>
   </table>
 </div>
 {% endblock %}

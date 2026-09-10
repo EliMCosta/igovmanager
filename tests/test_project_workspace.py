@@ -59,6 +59,23 @@ def project_setup(user_factory):
     return actor, project
 
 
+def test_disabled_tasks_preserve_project_gantt_without_links_or_editor(project_setup, client):
+    from core.models import ModuleConfiguration
+
+    actor, project = project_setup
+    task = task_for(actor, project, "Referência preservada")
+    ModuleConfiguration.objects.create(disabled_keys=["tasks"])
+    client.force_login(actor)
+    response = client.get(reverse("management:project-workspace", args=[project.pk, "gantt"]))
+    assert response.status_code == 200
+    assert all(row["url"] == "" for row in response.context["gantt_data"])
+    body = response.content.decode()
+    assert task.title in body
+    assert f'href="{reverse("management:task-detail", args=[task.pk])}"' not in body
+    assert "data-gantt-editor-toolbar" not in body
+    assert 'id="project-gantt-editor-data"' not in body
+
+
 def task_for(actor, project, title, **values):
     day = timezone.localdate()
     return create_task(
@@ -70,6 +87,23 @@ def task_for(actor, project, title, **values):
         due_date=values.pop("due_date", day + timedelta(days=2)),
         **values,
     )
+
+
+@pytest.mark.parametrize("disabled", [False, True])
+def test_kanban_drag_controls_follow_task_availability(project_setup, client, disabled):
+    from core.models import ModuleConfiguration
+
+    actor, project = project_setup
+    task = task_for(actor, project, "Atividade no quadro")
+    if disabled:
+        ModuleConfiguration.objects.create(disabled_keys=["tasks"])
+    client.force_login(actor)
+    response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert task.title in body
+    for marker in ("data-card-handle", 'class="project-card-form"', 'class="project-card-actions"'):
+        assert (marker in body) is not disabled
 
 
 def okr_for(actor, project, decreasing=False):

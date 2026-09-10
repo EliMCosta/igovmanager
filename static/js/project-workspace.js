@@ -89,8 +89,8 @@
           bar.setAttribute("aria-pressed", String(bar.dataset.id === id));
         });
         list.querySelectorAll("[data-gantt-row]").forEach(row => row.classList.toggle("is-selected", row.dataset.ganttRow === id));
-        const link = document.createElement("a");
-        link.href = task.url;
+        const link = document.createElement(task.url ? "a" : "span");
+        if (task.url) link.href = task.url;
         link.textContent = task.name;
         const status = document.createElement("span");
         status.className = `project-selection-status ${task.custom_class}`;

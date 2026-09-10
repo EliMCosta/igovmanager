@@ -12,7 +12,7 @@ from django.db.models import (
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import (
@@ -20,11 +20,14 @@ from core.models import (
     AssignmentSource,
     AuditEvent,
     CapabilityCode,
+    ModuleConfiguration,
     OrganizationUnit,
     Role,
     RoleAssignment,
     UserIdentitySource,
 )
+from core.module_access import MODULES, availability_for_request
+from core.module_forms import ModuleConfigurationForm
 from core.permissions import (
     capabilities_for_user,
     is_access_administrator,
@@ -46,6 +49,54 @@ from governance.models import (
     ReferenceValueKind,
 )
 from integrations.models import GLPIConnection
+
+
+@global_roles_required(Role.ADMIN)
+@require_http_methods(["GET", "POST"])
+def module_settings(request: HttpRequest) -> HttpResponse:
+    availability = availability_for_request(request)
+    form = ModuleConfigurationForm(
+        request.POST if request.method == "POST" else None,
+        initial={"enabled_keys": [key for key in MODULES if key not in availability.disabled]},
+    )
+    if request.method == "POST" and form.is_valid():
+        disabled = sorted(set(MODULES) - set(form.cleaned_data["enabled_keys"]))
+        with transaction.atomic():
+            ModuleConfiguration.objects.get_or_create(pk=1)
+            configuration = ModuleConfiguration.objects.select_for_update().get(pk=1)
+            before = list(configuration.disabled_keys)
+            configuration.disabled_keys = disabled
+            configuration.save(update_fields=["disabled_keys"])
+            AuditEvent.append(
+                action="settings.modules.saved",
+                object_type="ModuleConfiguration",
+                object_id="1",
+                actor=request.user,
+                before={"disabled_keys": before},
+                after={"disabled_keys": disabled},
+            )
+        messages.success(request, "Módulos e menus atualizados.")
+        return redirect("management:module-settings")
+    enabled = set(form["enabled_keys"].value() or ())
+    sections = []
+    for module in MODULES.values():
+        ancestors = []
+        parent = module.parent
+        while parent:
+            ancestors.append(parent)
+            parent = MODULES[parent].parent
+        if not module.parent:
+            sections.append({"label": module.label, "items": []})
+        sections[-1]["items"].append(
+            {
+                "key": module.key,
+                "label": module.label,
+                "ancestors": " ".join(ancestors),
+                "depth": len(ancestors),
+                "checked": module.key in enabled,
+            }
+        )
+    return render(request, "management/module_settings.html", {"form": form, "sections": sections})
 
 
 @login_required

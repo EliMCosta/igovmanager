@@ -25,7 +25,7 @@ from compliance.services.diligences import (
 )
 from compliance.services.findings import create_finding_action
 from compliance.services.workflow import add_assessment_test, approve_assessment
-from core.models import AccessRole, BackgroundJob, CapabilityCode, Role
+from core.models import AccessRole, BackgroundJob, CapabilityCode, ModuleConfiguration, Role
 from tests import test_compliance_assessment_tests as assessment_cases
 from tests.test_frontend import assert_references_resolve
 from tests.test_risk_governance import create_risk
@@ -187,6 +187,36 @@ def test_draft_save_remains_on_execution_screen_and_checks_executor(client, exec
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.IN_PROGRESS
     assert assessment.submitted_at is None
+
+
+@pytest.mark.parametrize("upload", [False, True])
+def test_disabled_evidence_blocks_inline_assessment_upload_before_saving(
+    client, execution, tmp_path, settings, upload
+):
+    settings.MEDIA_ROOT = tmp_path
+    assessment, run, owner, _ = execution
+    ModuleConfiguration.objects.create(disabled_keys=["compliance-evidence"])
+    client.force_login(owner)
+    url = reverse("compliance:assessment-execute", args=[assessment.pk])
+    page = client.get(url)
+    assert page.status_code == 200
+    assert 'name="evidence-title"' not in page.content.decode()
+    evidence = {"evidence-title": "Amostra"}
+    if upload:
+        evidence["evidence-file"] = SimpleUploadedFile("sample.txt", b"Verified")
+    else:
+        evidence["evidence-url"] = "https://example.org/sample"
+    response = client.post(url, execution_data(run, intent="save", **evidence))
+    assert response.status_code == 403
+    assessment.refresh_from_db()
+    run.refresh_from_db()
+    assert assessment.state == AssessmentState.DRAFT
+    assert run.result == ""
+    assert not assessment.evidence.exists()
+    assert not list(tmp_path.rglob("*.*"))
+    assert client.post(url, execution_data(run, intent="save")).status_code == 302
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.IN_PROGRESS
 
 
 def test_review_assigns_correction_without_changing_control_owner(client, execution, unit, user_factory):
@@ -354,6 +384,47 @@ def test_completion_requires_notes_and_evidence(client, execution):
     client.post(url, {"completion_notes": "Feito"})
     action.refresh_from_db()
     assert action.status == FindingActionStatus.OPEN
+
+
+@pytest.mark.parametrize("upload", [False, True])
+def test_disabled_evidence_blocks_inline_action_upload(client, execution, tmp_path, settings, upload):
+    settings.MEDIA_ROOT = tmp_path
+    assessment, _, owner, _ = execution
+    finding = ComplianceFinding.objects.create(
+        program=assessment.campaign.program,
+        assessment=assessment,
+        title="Falha",
+        description="Constatação",
+        owner=owner,
+    )
+    action = create_finding_action(
+        finding=finding,
+        actor=owner,
+        title="Corrigir",
+        description="Detalhes",
+        owner=owner,
+        due_date=timezone.localdate(),
+    )
+    ModuleConfiguration.objects.create(disabled_keys=["compliance-evidence"])
+    client.force_login(owner)
+    page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
+    assert page.status_code == 200
+    assert "Adicionar evidência" not in page.content.decode()
+    data = {"completion_notes": "Feito", "title": "Comprovação"}
+    if upload:
+        data["file"] = SimpleUploadedFile("sample.txt", b"Verified")
+    else:
+        data["url"] = "https://example.org/sample"
+    url = reverse("compliance:finding-action-move", args=[action.pk, "COMPLETED"])
+    assert client.post(url, data).status_code == 403
+    action.refresh_from_db()
+    assert action.status == FindingActionStatus.OPEN
+    assert not action.evidence.exists()
+    assert not list(tmp_path.rglob("*.*"))
+    start_url = reverse("compliance:finding-action-move", args=[action.pk, "IN_PROGRESS"])
+    assert client.post(start_url).status_code == 302
+    action.refresh_from_db()
+    assert action.status == FindingActionStatus.IN_PROGRESS
 
 
 def test_reassessment_prefills_current_control_and_creates_fresh_tests(client, execution, unit, user_factory):

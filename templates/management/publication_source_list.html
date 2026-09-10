@@ -53,12 +53,12 @@
           </td>
           <td data-label="Ação">
             {% if item.publication.state == 'REVIEW' %}
-              <a class="btn btn-sm btn-outline-primary" href="{% url 'management:publication-detail' item.publication.pk %}">Abrir revisão</a>
+              {% module_link 'management:publication-detail' hide %}<a class="btn btn-sm btn-outline-primary" href="{% url 'management:publication-detail' item.publication.pk %}">Abrir revisão</a>{% endmodule_link %}
             {% else %}
-              <form method="post" action="{% url 'management:publication-prepare' item.resource_type item.resource_id %}">
+              {% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' item.resource_type item.resource_id %}">
                 {% csrf_token %}
                 <button class="btn btn-sm btn-primary" type="submit">{% if item.publication %}Atualizar rascunho{% else %}Preparar{% endif %}</button>
-              </form>
+              </form>{% endmodule_link %}
             {% endif %}
           </td>
         </tr>

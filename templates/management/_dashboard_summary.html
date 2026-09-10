@@ -6,12 +6,12 @@
       <div class="col-sm-6 col-xl-4">
         <article class="metric-card compact dashboard-kpi h-100{% if kpi.tone == 'attention' %} metric-attention{% elif kpi.tone == 'danger' %} dashboard-kpi-danger{% endif %}">
           <div class="metric-card-top">
-            {% if kpi.state == 'restricted' %}<span>{{ kpi.label }}</span>{% else %}<a href="{{ kpi.url }}">{{ kpi.label }}</a>{% endif %}
+            {% if kpi.state == 'restricted' %}<span>{{ kpi.label }}</span>{% else %}{% module_link kpi.url %}<a href="{{ kpi.url }}">{{ kpi.label }}</a>{% endmodule_link %}{% endif %}
             <span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ kpi.icon }}"></use></svg></span>
           </div>
           {% if kpi.state == 'restricted' %}<strong>—</strong><small>{{ kpi.detail }}</small>{% else %}
-            <a class="metric-value-link{% if kpi.format == 'currency' %} metric-currency{% endif %}" href="{{ kpi.value_url }}" aria-label="{{ kpi.label }}: {% if kpi.format == 'percent' %}{{ kpi.value }} por cento{% else %}{{ kpi.value }}{% endif %}">{% if kpi.format == 'currency' %}{{ kpi.value|brl }}{% elif kpi.format == 'percent' %}{{ kpi.value }}%{% else %}{{ kpi.value }}{% endif %}</a>
-            <small><a href="{{ kpi.detail_url }}">{{ kpi.detail }}</a></small>
+            {% module_link kpi.value_url %}<a class="metric-value-link{% if kpi.format == 'currency' %} metric-currency{% endif %}" href="{{ kpi.value_url }}" aria-label="{{ kpi.label }}: {% if kpi.format == 'percent' %}{{ kpi.value }} por cento{% else %}{{ kpi.value }}{% endif %}">{% if kpi.format == 'currency' %}{{ kpi.value|brl }}{% elif kpi.format == 'percent' %}{{ kpi.value }}%{% else %}{{ kpi.value }}{% endif %}</a>{% endmodule_link %}
+            <small>{% module_link kpi.detail_url %}<a href="{{ kpi.detail_url }}">{{ kpi.detail }}</a>{% endmodule_link %}</small>
           {% endif %}
         </article>
       </div>
@@ -29,15 +29,15 @@
           <dl>
             {% for item in domain.items %}
               <div>
-                <dt>{% if item.state == 'restricted' %}<span>{{ item.label }}</span>{% else %}<a href="{{ item.url }}">{{ item.label }}</a>{% endif %}</dt>
+                <dt>{% if item.state == 'restricted' %}<span>{{ item.label }}</span>{% else %}{% module_link item.url %}<a href="{{ item.url }}">{{ item.label }}</a>{% endmodule_link %}{% endif %}</dt>
                 <dd>
-                  {% if item.state == 'restricted' %}<strong>—</strong>{% elif item.state == 'empty' %}<a href="{{ item.url }}"><strong>Sem dados</strong></a>{% else %}<a href="{{ item.url }}"><strong>{% if item.format == 'decimal' %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}</strong></a>{% endif %}
-                  {% if item.details %}<span>{% for detail in item.details %}{% if not forloop.first %} · {% endif %}<a href="{{ detail.url }}">{% if detail.format == 'currency' %}{{ detail.value|brl }}{% else %}{{ detail.value }}{% endif %} {{ detail.label }}</a>{% endfor %}</span>{% elif item.detail %}<span>{% if item.detail_format == 'currency' %}<a href="{{ item.url }}">{{ item.detail|brl }} sob gestão</a>{% else %}{{ item.detail }}{% endif %}</span>{% endif %}
+                  {% if item.state == 'restricted' %}<strong>—</strong>{% elif item.state == 'empty' %}{% module_link item.url %}<a href="{{ item.url }}"><strong>Sem dados</strong></a>{% endmodule_link %}{% else %}{% module_link item.url %}<a href="{{ item.url }}"><strong>{% if item.format == 'decimal' %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}</strong></a>{% endmodule_link %}{% endif %}
+                  {% if item.details %}<span>{% for detail in item.details %}{% if not forloop.first %} · {% endif %}{% module_link detail.url %}<a href="{{ detail.url }}">{% if detail.format == 'currency' %}{{ detail.value|brl }}{% else %}{{ detail.value }}{% endif %} {{ detail.label }}</a>{% endmodule_link %}{% endfor %}</span>{% elif item.detail %}<span>{% if item.detail_format == 'currency' %}{% module_link item.url %}<a href="{{ item.url }}">{{ item.detail|brl }} sob gestão</a>{% endmodule_link %}{% else %}{{ item.detail }}{% endif %}</span>{% endif %}
                 </dd>
               </div>
             {% endfor %}
           </dl>
-          <a class="dashboard-domain-link" href="{{ domain.url }}">Explorar domínio <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
+          {% module_link domain.url %}<a class="dashboard-domain-link" href="{{ domain.url }}">Explorar domínio <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
         </article>
       </div>
     {% endfor %}
@@ -54,7 +54,7 @@
             <thead><tr><th>Prioridade</th><th>Unidade</th><th>Prazo</th></tr></thead>
             <tbody>
               {% for item in priorities %}
-                <tr><td><span class="badge text-bg-{{ item.tone }}">{{ item.domain }}</span><a href="{{ item.url }}">{{ item.title }}</a><small>{{ item.state }}</small></td><td>{{ item.unit }}</td><td>{% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"d/m/Y" }}</time>{% else %}<span class="text-muted">Sem data</span>{% endif %}</td></tr>
+                <tr><td><span class="badge text-bg-{{ item.tone }}">{{ item.domain }}</span>{% module_link item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% endmodule_link %}<small>{{ item.state }}</small></td><td>{{ item.unit }}</td><td>{% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"d/m/Y" }}</time>{% else %}<span class="text-muted">Sem data</span>{% endif %}</td></tr>
               {% endfor %}
             </tbody>
           </table>

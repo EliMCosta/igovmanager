@@ -4,8 +4,8 @@
 <div class="content-heading">
   <div><span class="eyebrow text-primary">Gestão</span><h1>Tarefas</h1><p>Responsabilidades pessoais, pools funcionais e atividades sincronizadas da plataforma.</p></div>
   <div class="d-flex gap-2 flex-wrap">
-    <a class="btn btn-primary" href="{% url 'management:task-create' %}">Nova tarefa</a>
-    {% if can_manage_pools %}<a class="btn btn-outline-secondary" href="{% url 'management:pool-policy-list' %}">Políticas de pool</a>{% endif %}
+    {% module_link 'management:task-create' hide %}<a class="btn btn-primary" href="{% url 'management:task-create' %}">Nova tarefa</a>{% endmodule_link %}
+    {% if can_manage_pools %}{% module_link 'management:pool-policy-list' hide %}<a class="btn btn-outline-secondary" href="{% url 'management:pool-policy-list' %}">Políticas de pool</a>{% endmodule_link %}{% endif %}
   </div>
 </div>
 
@@ -40,7 +40,7 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}<a href="{% url 'management:task-list' %}?tab={{ selected_tab }}">Limpar filtros</a>{% endif %}
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}{% module_link 'management:task-list' %}<a href="{% url 'management:task-list' %}?tab={{ selected_tab }}">Limpar filtros</a>{% endmodule_link %}{% endif %}
 </form>
 
 <section class="panel">
@@ -50,8 +50,8 @@
       <tbody>
         {% for task in page %}
           <tr>
-            <td data-label="Tarefa"><div><a class="record-link" href="{% url 'management:task-detail' task.pk %}"><strong>{{ task.title }}</strong></a><small class="d-block text-muted">{{ task.domain_label|default:task.get_origin_display }}</small></div></td>
-            <td data-label="Projeto">{% if task.project %}<a href="{% url 'management:project-detail' task.project.pk %}">{{ task.project.code }}</a>{% else %}<span class="text-muted">Avulsa</span>{% endif %}</td>
+            <td data-label="Tarefa"><div>{% module_link 'management:task-detail' %}<a class="record-link" href="{% url 'management:task-detail' task.pk %}"><strong>{{ task.title }}</strong></a>{% endmodule_link %}<small class="d-block text-muted">{{ task.domain_label|default:task.get_origin_display }}</small></div></td>
+            <td data-label="Projeto">{% if task.project %}{% module_link 'management:project-detail' %}<a href="{% url 'management:project-detail' task.project.pk %}">{{ task.project.code }}</a>{% endmodule_link %}{% else %}<span class="text-muted">Avulsa</span>{% endif %}</td>
             <td data-label="Responsável/função">{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% elif task.required_role %}{{ task.required_role.name }}{% else %}{{ task.required_capability.name }}{% endif %}</td>
             <td data-label="Situação"><span class="badge text-bg-{% if task.status == 'BLOCKED' %}danger{% elif task.status == 'DONE' %}success{% elif task.status == 'IN_PROGRESS' %}primary{% else %}secondary{% endif %}">{{ task.get_status_display }}</span></td>
             <td data-label="Prioridade">{{ task.get_priority_display }}</td>

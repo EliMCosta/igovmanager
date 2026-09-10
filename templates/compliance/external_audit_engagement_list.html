@@ -14,7 +14,7 @@
     <tbody>
       {% for item in engagements %}
         <tr>
-          <td><a href="{% url 'compliance:external-audit-engagement-detail' item.pk %}">{{ item.reference }} — {{ item.title }}</a></td>
+          <td>{% module_link 'compliance:external-audit-engagement-detail' %}<a href="{% url 'compliance:external-audit-engagement-detail' item.pk %}">{{ item.reference }} — {{ item.title }}</a>{% endmodule_link %}</td>
           <td>{{ item.audit_firm }}</td><td>{{ item.program.code }}</td><td>{{ item.starts_on|date:"d/m/Y" }}</td>
           <td>{{ item.diligences.count }}</td><td>{{ item.reports.count }}</td><td>{{ item.get_status_display }}</td>
         </tr>

@@ -150,9 +150,6 @@
 .project-scope .project-view-toolbar { align-items: flex-start; gap: 1rem; }
 .project-scope .project-view-toolbar > div:first-child { flex: 1 1 22rem; }
 .project-scope .project-view-toolbar p { color: var(--gov-muted); max-width: 52rem; line-height: 1.6; }
-.project-scope-root { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .85rem; margin-bottom: 1rem; padding: .85rem 1rem; border-left: 3px solid var(--gov-primary); border-radius: .35rem; background: var(--gov-primary-soft); color: var(--gov-primary-dark); }
-.project-scope-root strong { font-size: .9rem; }
-.project-scope-code { flex-shrink: 0; font-size: .7rem; font-weight: 700; letter-spacing: .04em; }
 .project-scope-table { min-width: 52rem; }
 .project-scope-table > :not(caption) > * > * { padding: 1rem; }
 .project-scope-table thead th { padding-block: .65rem; color: var(--gov-muted); }

@@ -17,6 +17,29 @@ from .models import TotpCredential, TotpEnrollmentAuthorization
 from .unit_scope import bind_management_unit_scope
 
 
+class ModuleAvailabilityMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        from django.shortcuts import render
+
+        from core.module_access import availability_for_request, route_requirements
+
+        if not request.path.startswith(("/gestao/", "/api/v1/")):
+            return None
+        requirements = route_requirements(request.resolver_match)
+        if requirements and not availability_for_request(request).allows(requirements):
+            message = "Este módulo foi desabilitado pelo Administrador."
+            if request.path.startswith("/api/"):
+                return JsonResponse({"detail": message}, status=403)
+            return render(request, "management/module_disabled.html", {"message": message}, status=403)
+        return None
+
+
 class RequestContextMiddleware:
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response

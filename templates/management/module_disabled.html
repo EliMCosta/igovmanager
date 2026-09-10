@@ -1,0 +1,7 @@
+{% extends "management/base.html" %}
+{% block title %}Módulo desabilitado{% endblock %}
+{% block content %}
+<h1>Módulo desabilitado</h1>
+<p>{{ message }}</p>
+<a class="btn btn-primary" href="{% url 'management:dashboard' %}">Voltar à visão geral</a>
+{% endblock %}

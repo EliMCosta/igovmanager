@@ -804,6 +804,7 @@ urlpatterns = [
         name="supplier-evaluation-complete-action",
     ),
     path("configuracoes/", settings.settings_overview, name="settings-overview"),
+    path("configuracoes/modulos/", settings.module_settings, name="module-settings"),
     path("configuracoes/unidades/", settings.unit_list, name="unit-list"),
     path("configuracoes/unidades/", settings.unit_list, name="reference-data"),
     path("configuracoes/unidades/nova/", settings.unit_edit, name="unit-create"),

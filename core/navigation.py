@@ -220,6 +220,9 @@ ITEMS = {
     "settings-overview": NavigationItem(
         "settings-overview", "Visão geral", "management:settings-overview", "settings"
     ),
+    "settings-modules": NavigationItem(
+        "settings-modules", "Módulos e menus", "management:module-settings", "settings"
+    ),
     "settings-users": NavigationItem("settings-users", "Usuários", "management:user-list", "settings"),
     "settings-roles": NavigationItem(
         "settings-roles", "Papéis e permissões", "management:access-role-list", "settings"
@@ -990,6 +993,7 @@ _route("management", "job-list", "jobs")
 _route("management", "job-detail", "jobs", "Detalhe do trabalho")
 _route("management", "job-retry", "jobs")
 _route("management", "settings-overview", "settings-overview")
+_route("management", "module-settings", "settings-modules")
 _route("management", "user-list", "settings-users")
 _route("management", "user-detail", "settings-users", "Usuário", label_source="managed_user.username")
 _route("management", "responsible-create", "settings-users", "Novo usuário")
@@ -1508,7 +1512,10 @@ _route(
 _route("compliance", "report-download", "exports", local_item="compliance-reports")
 
 
-def sidebar_navigation(state, *, global_capabilities, compliance_access):
+def sidebar_navigation(state, *, global_capabilities, compliance_access, availability=None):
+    from core.module_access import ModuleAvailability
+
+    availability = availability or ModuleAvailability()
     sections = []
     for section, label in SECTIONS.items():
         links = []
@@ -1521,11 +1528,14 @@ def sidebar_navigation(state, *, global_capabilities, compliance_access):
                 global_capabilities
             ):
                 continue
+            url = availability.destination(item.key, compliance_access=compliance_access)
+            if not url:
+                continue
             links.append(
                 {
                     "key": item.key,
                     "label": item.label,
-                    "url": reverse(item.url_name),
+                    "url": url,
                     "icon": item.icon,
                     "active": state["item"] == item.key or bool(item.area and state["area"] == item.area),
                 }
@@ -1725,6 +1735,27 @@ def management_navigation_state(request, *, compliance_access: bool = False) -> 
 
     state["breadcrumbs"] = breadcrumbs
     state["local_navigation"] = _local_navigation(state, compliance_access=compliance_access)
+    availability = getattr(request, "module_availability", None)
+    if availability is not None:
+        from core.module_access import MODULES
+
+        local = state["local_navigation"]
+        for level in ("primary", "secondary"):
+            visible = []
+            for link in local.get(level, []):
+                key = {
+                    "exports": "exports-contracts",
+                    "contracts": "contracts-register",
+                    "publications": "publications-register",
+                }.get(link["key"], link["key"])
+                url = (
+                    availability.destination(key, compliance_access=compliance_access)
+                    if key in MODULES
+                    else link["url"]
+                )
+                if url and availability.url_enabled(url):
+                    visible.append({**link, "url": url})
+            local[level] = visible
     return state
 
 

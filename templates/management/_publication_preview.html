@@ -20,7 +20,7 @@
       <p>Vigência: {{ payload.start_date|ptbr_date }} a {{ payload.end_date|ptbr_date }}</p>
       <p class="preline detail-prose">{{ payload.content.plan.presentation }}</p>
       {% include "public/_planning_content.html" with payload=payload only %}
-      <a class="btn btn-outline-primary" href="{% url 'management:publication-plan-preview-download' publication.pk %}">Conferir PDF público desta publicação</a>
+      {% module_link 'management:publication-plan-preview-download' hide %}<a class="btn btn-outline-primary" href="{% url 'management:publication-plan-preview-download' publication.pk %}">Conferir PDF público desta publicação</a>{% endmodule_link %}
     {% elif publication.resource_type == 'PAGE' %}
       <p class="lead detail-prose">{{ payload.summary }}</p><div class="preline">{{ payload.body }}</div>
     {% endif %}

@@ -10,6 +10,18 @@
 </div>
 <div class="settings-overview">
 {% if can_administer_access %}
+  <section class="settings-section" aria-labelledby="settings-modules-title">
+    <div class="settings-section-heading">
+      <h2 id="settings-modules-title">Funcionalidades</h2>
+      <p>Escolha os módulos disponíveis para toda a organização.</p>
+    </div>
+    <div class="settings-grid">
+      <a class="settings-card" href="{% url 'management:module-settings' %}">
+        <h3>Módulos e menus</h3>
+        <p>Habilite módulos e submenus da gestão e suas APIs.</p>
+      </a>
+    </div>
+  </section>
   <section class="settings-section" aria-labelledby="settings-access-title">
     <div class="settings-section-heading">
       <h2 id="settings-access-title">Acessos</h2>

@@ -11,10 +11,10 @@
   </div>
   <div class="d-flex gap-2 flex-wrap">
     {% if 'governance.indicators.manage' in capabilities %}
-      <a class="btn-icon btn btn-outline-primary" href="{% url 'management:indicator-edit' indicator.pk %}" title="Editar indicador" aria-label="Editar indicador">{% include "_action_icon.html" with name="edit" label="Editar indicador" %}</a>
-      {% if indicator.active %}<a class="btn btn-primary" href="{% url 'management:measurement-create' indicator.pk %}">Nova medição</a>{% endif %}
+      {% module_link 'management:indicator-edit' hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:indicator-edit' indicator.pk %}" title="Editar indicador" aria-label="Editar indicador">{% include "_action_icon.html" with name="edit" label="Editar indicador" %}</a>{% endmodule_link %}
+      {% if indicator.active %}{% module_link 'management:measurement-create' hide %}<a class="btn btn-primary" href="{% url 'management:measurement-create' indicator.pk %}">Nova medição</a>{% endmodule_link %}{% endif %}
     {% endif %}
-    {% if can_publish %}<form method="post" action="{% url 'management:publication-prepare' 'INDICATOR' indicator.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">Preparar publicação</button></form>{% endif %}
+    {% if can_publish %}{% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' 'INDICATOR' indicator.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">Preparar publicação</button></form>{% endmodule_link %}{% endif %}
   </div>
 </div>
 
@@ -31,7 +31,7 @@
     <div><dt>Nível de gestão</dt><dd>{{ indicator.get_management_level_display }}</dd></div>
     <div><dt>Natureza</dt><dd>{{ indicator.get_nature_display }}</dd></div>
     <div><dt>Unidade organizacional</dt><dd>{{ indicator.unit|default:"Institucional" }}</dd></div>
-    <div><dt>Escopo</dt><dd>{% if indicator.service %}<a href="{% url 'management:service-detail' indicator.service.pk %}">{{ indicator.service.name }}</a>{% elif indicator.process %}<a href="{% url 'management:process-detail' indicator.process.pk %}">{{ indicator.process }}</a>{% elif indicator.contract %}<a href="{% url 'management:contract-detail' indicator.contract.pk %}">{{ indicator.contract.display_number }}</a>{% elif indicator.institutional_objective %}OEI {{ indicator.institutional_objective.code }}{% else %}<a href="{% url 'management:objective-detail' indicator.objective.pk %}">{{ indicator.objective }}</a>{% endif %}</dd></div>
+    <div><dt>Escopo</dt><dd>{% if indicator.service %}{% module_link 'management:service-detail' %}<a href="{% url 'management:service-detail' indicator.service.pk %}">{{ indicator.service.name }}</a>{% endmodule_link %}{% elif indicator.process %}{% module_link 'management:process-detail' %}<a href="{% url 'management:process-detail' indicator.process.pk %}">{{ indicator.process }}</a>{% endmodule_link %}{% elif indicator.contract %}{% module_link 'management:contract-detail' %}<a href="{% url 'management:contract-detail' indicator.contract.pk %}">{{ indicator.contract.display_number }}</a>{% endmodule_link %}{% elif indicator.institutional_objective %}OEI {{ indicator.institutional_objective.code }}{% else %}{% module_link 'management:objective-detail' %}<a href="{% url 'management:objective-detail' indicator.objective.pk %}">{{ indicator.objective }}</a>{% endmodule_link %}{% endif %}</dd></div>
     <div class="detail-field-wide"><dt>Método de cálculo</dt><dd class="preline">{{ indicator.calculation_method }}</dd></div>
     <div class="detail-field-wide"><dt>Regra de glosa</dt><dd class="preline">{{ indicator.deduction_rule|default:"Não aplicável" }}</dd></div>
   </dl>
@@ -49,8 +49,8 @@
             <td data-label="Valor">{{ item.actual_value }} {{ indicator.unit_of_measure.label }}</td>
             <td data-label="Resultado"><span class="badge text-bg-{{ item.result|status_class }}">{{ item.result_label }}</span></td>
             <td data-label="Glosa">{{ item.deduction_amount|brl }}</td>
-            <td data-label="Fonte/evidência">{% if item.evidence_url %}<a href="{{ item.evidence_url }}" rel="noopener">Abrir</a>{% else %}{{ item.source_reference|default:"—" }}{% endif %}</td>
-            <td data-label="Origem da aprovação">{% if item.source_monitoring_period_id %}<a href="{% url 'management:planning-monitoring-detail' item.source_monitoring_period_id %}">Período de acompanhamento</a>{% else %}Fluxo individual{% endif %}</td>
+            <td data-label="Fonte/evidência">{% if item.evidence_url %}{% module_link item.evidence_url %}<a href="{{ item.evidence_url }}" rel="noopener">Abrir</a>{% endmodule_link %}{% else %}{{ item.source_reference|default:"—" }}{% endif %}</td>
+            <td data-label="Origem da aprovação">{% if item.source_monitoring_period_id %}{% module_link 'management:planning-monitoring-detail' %}<a href="{% url 'management:planning-monitoring-detail' item.source_monitoring_period_id %}">Período de acompanhamento</a>{% endmodule_link %}{% else %}Fluxo individual{% endif %}</td>
             <td data-label="Estado"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span>{% if item.legacy_unplanned %}<small class="d-block">Registro anterior ao planejamento integrado; planeje as próximas medições.</small>{% endif %}</td>
             <td data-label="Ações">
               {% url 'management:measurement-edit' indicator.pk item.pk as edit_url %}
@@ -75,7 +75,7 @@
 <section class="panel mt-4">
   <div class="panel-heading"><h2>Compromissos de PETI/PDTI</h2></div>
   {% for item in commitments %}
-    <div class="version-row"><div class="d-flex justify-content-between gap-3"><div><strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="d-block">Meta contextual {{ item.target_value }} {{ item.definition_snapshot.unit_of_measure.label }} · prazo {{ item.target_date|date:"d/m/Y" }} · OETIC {{ item.objective.code }}</span></div><div>{% if item.definition_stale %}<span class="badge text-bg-warning">Definição desatualizada</span>{% else %}<span class="badge text-bg-success">Definição sincronizada</span>{% endif %}<a class="btn btn-sm btn-outline-primary ms-2" href="{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}">Abrir plano</a></div></div></div>
+    <div class="version-row"><div class="d-flex justify-content-between gap-3"><div><strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="d-block">Meta contextual {{ item.target_value }} {{ item.definition_snapshot.unit_of_measure.label }} · prazo {{ item.target_date|date:"d/m/Y" }} · OETIC {{ item.objective.code }}</span></div><div>{% if item.definition_stale %}<span class="badge text-bg-warning">Definição desatualizada</span>{% else %}<span class="badge text-bg-success">Definição sincronizada</span>{% endif %}{% module_link 'management:planning-cycle-detail' hide %}<a class="btn btn-sm btn-outline-primary ms-2" href="{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}">Abrir plano</a>{% endmodule_link %}</div></div></div>
   {% empty %}<p>Este indicador ainda não foi assumido como compromisso de um plano.</p>{% endfor %}
 </section>
 {% endblock %}

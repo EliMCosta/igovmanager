@@ -1,0 +1,325 @@
+from types import SimpleNamespace
+from unittest.mock import patch
+from uuid import uuid4
+
+import pytest
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.db import IntegrityError, transaction
+from django.template import Context, Template
+from django.template.loader import render_to_string
+from django.test import Client, RequestFactory
+from django.urls import URLResolver, get_resolver, resolve, reverse
+
+from core.models import AuditEvent, ModuleConfiguration, Role
+from core.module_access import (
+    FIXED_ITEMS,
+    HTML_EXTRA_REQUIREMENTS,
+    MODULES,
+    ModuleAvailability,
+    availability_for_request,
+    html_requirements,
+    route_requirements,
+)
+from core.module_api import API_ACTION_REQUIREMENTS, API_EXEMPT_ROUTES, API_EXEMPT_VIEWS, API_MODULES
+from core.navigation import ROUTES, management_navigation_state, sidebar_navigation
+
+
+@pytest.fixture
+def admin_client(client, user_factory):
+    client.force_login(user_factory(role=Role.ADMIN))
+    return client
+
+
+def selection(*disabled):
+    return {"enabled_keys": [key for key in MODULES if key not in disabled]}
+
+
+@pytest.mark.django_db
+def test_default_configuration_needs_no_row_and_loads_once_per_request(django_assert_num_queries):
+    request = RequestFactory().get("/gestao/")
+    with django_assert_num_queries(1):
+        assert all(availability_for_request(request).enabled(key) for key in MODULES)
+    assert not ModuleConfiguration.objects.exists()
+
+
+@pytest.mark.django_db
+def test_settings_save_reenable_and_audit(admin_client):
+    url = reverse("management:module-settings")
+    assert url == "/gestao/configuracoes/modulos/"
+    page = admin_client.get(url)
+    assert page.status_code == 200
+    assert set(page.context["form"]["enabled_keys"].value()) == set(MODULES)
+
+    assert admin_client.post(url, selection("planning", "planning-objectives")).status_code == 302
+    configuration = ModuleConfiguration.objects.get()
+    assert configuration.disabled_keys == ["planning", "planning-objectives"]
+    event = AuditEvent.objects.get(action="settings.modules.saved")
+    assert event.before == {"disabled_keys": []}
+    assert event.after == {"disabled_keys": configuration.disabled_keys}
+
+    # The parent's selection does not overwrite a child's own setting.
+    assert admin_client.post(url, selection("planning-objectives")).status_code == 302
+    assert admin_client.get(reverse("management:planning-list")).status_code == 200
+    assert admin_client.get(reverse("management:objective-list")).status_code == 403
+    assert admin_client.post(url, selection()).status_code == 302
+    assert admin_client.get(reverse("management:objective-list")).status_code == 200
+
+
+@pytest.mark.django_db
+def test_saving_empty_selection_keeps_fixed_navigation_and_public_portal(admin_client):
+    assert admin_client.post(reverse("management:module-settings"), {"enabled_keys": []}).status_code == 302
+    for name in ("dashboard", "help", "notification-list", "settings-overview", "module-settings"):
+        assert admin_client.get(reverse(f"management:{name}")).status_code == 200
+    assert admin_client.get(reverse("management:service-list")).status_code == 403
+    assert admin_client.get(reverse("public:home")).status_code == 200
+    assert admin_client.get(reverse("management:settings-overview")).context["management_sidebar"] == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("global_admin", [False, True])
+def test_only_global_admin_can_read_and_save(client, user_factory, unit, global_admin):
+    user = user_factory(role=Role.ADMIN if global_admin else Role.VIEWER, unit=unit if global_admin else None)
+    client.force_login(user)
+    url = reverse("management:module-settings")
+    assert client.get(url).status_code == 403
+    assert client.post(url, selection("services")).status_code == 403
+    assert not ModuleConfiguration.objects.exists()
+
+
+@pytest.mark.django_db
+def test_verified_superuser_can_configure_but_cannot_bypass_disabled_module(client, user_factory):
+    user = user_factory(superuser=True)
+    client.force_login(user)
+    # MFA has independent coverage; represent an already-verified session here.
+    with patch("core.middleware.requires_totp", return_value=False):
+        assert client.post(reverse("management:module-settings"), selection("services")).status_code == 302
+        assert client.get(reverse("management:service-list")).status_code == 403
+        assert client.get("/api/v1/servicos/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_csrf_required(user_factory):
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user_factory(role=Role.ADMIN))
+    assert client.post(reverse("management:module-settings"), selection("services")).status_code == 403
+    assert not ModuleConfiguration.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("invalid", ["not-a-module", "settings-overview", "dashboard"])
+def test_invalid_selection_does_not_change_configuration(admin_client, invalid):
+    response = admin_client.post(reverse("management:module-settings"), {"enabled_keys": [invalid]})
+    assert response.status_code == 200
+    assert response.context["form"].errors
+    assert not ModuleConfiguration.objects.exists()
+    with pytest.raises(ValidationError):
+        ModuleConfiguration(disabled_keys=[invalid]).save()
+
+
+@pytest.mark.django_db
+def test_audit_failure_rolls_back_configuration(admin_client):
+    ModuleConfiguration.objects.create(disabled_keys=["risks"])
+    with patch("core.models.AuditEvent.append", side_effect=RuntimeError("audit unavailable")):
+        with pytest.raises(RuntimeError, match="audit unavailable"):
+            admin_client.post(reverse("management:module-settings"), selection("services"))
+    assert ModuleConfiguration.objects.get().disabled_keys == ["risks"]
+
+
+@pytest.mark.django_db
+def test_database_enforces_single_global_row():
+    with transaction.atomic(), pytest.raises(IntegrityError):
+        ModuleConfiguration.objects.bulk_create([ModuleConfiguration(pk=2)])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("disabled", "html", "api"),
+    [
+        ("services", "management:service-list", "/api/v1/servicos/"),
+        ("projects", "management:project-list", "/api/v1/projetos/"),
+        ("section-management", "management:risk-list", "/api/v1/governanca/riscos/"),
+        ("contract-reviews", "management:contract-review-list", "/api/v1/fiscalizacoes-contratuais/"),
+        ("compliance-assessments", "compliance:assessment-list", "/api/v1/conformidade/avaliacoes/"),
+        ("compliance", "compliance:report-list", "/api/v1/conformidade/relatorios/"),
+    ],
+)
+def test_disabled_modules_block_html_and_api_reads_and_writes(admin_client, disabled, html, api):
+    ModuleConfiguration.objects.create(disabled_keys=[disabled])
+    for method in (admin_client.get, admin_client.post):
+        response = method(reverse(html))
+        assert response.status_code == 403
+        assert "Este módulo foi desabilitado" in response.content.decode()
+        response = method(api)
+        assert response.status_code == 403
+        assert response.json() == {"detail": "Este módulo foi desabilitado pelo Administrador."}
+
+
+@pytest.mark.django_db
+def test_download_and_shared_actions_block_before_looking_up_objects(admin_client):
+    ModuleConfiguration.objects.create(disabled_keys=["compliance-evidence", "projects", "tasks"])
+    pk = uuid4()
+    paths = [
+        reverse("compliance:evidence-download", args=[pk]),
+        f"/api/v1/conformidade/evidencias/{pk}/download/",
+        reverse("management:planning-action-project-create", args=[pk]),
+    ]
+    for path in paths:
+        assert admin_client.post(path).status_code == 403
+    assert admin_client.post(f"/api/v1/projetos/{pk}/kanban/mover/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_project_actions_cannot_change_disabled_tasks(admin_client):
+    ModuleConfiguration.objects.create(disabled_keys=["tasks"])
+    pk = uuid4()
+    for path in (
+        f"/api/v1/projetos/{pk}/kanban/mover/",
+        f"/api/v1/projetos/{pk}/cronograma/aplicar/",
+        reverse("management:project-task-create", args=[pk]),
+        reverse("management:project-card-move", args=[pk, uuid4()]),
+    ):
+        assert admin_client.post(path).status_code == 403
+    assert admin_client.get(reverse("management:project-list")).status_code == 200
+
+
+@pytest.mark.django_db
+def test_disabled_findings_block_external_creation_on_web_and_api(admin_client):
+    ModuleConfiguration.objects.create(disabled_keys=["compliance-findings"])
+    for name in ("compliance:external-finding-create", "compliance-external-report-achados"):
+        url = reverse(name, args=[uuid4()])
+        assert admin_client.get(url).status_code == 403
+        assert admin_client.post(url, {}).status_code == 403
+
+
+@pytest.mark.parametrize("disabled", [False, True])
+@pytest.mark.parametrize(
+    ("template_name", "chart_key", "module", "route"),
+    [
+        ("_dashboard_compliance_chart.html", "", "compliance-programs", "compliance:program-list"),
+        ("_dashboard_planning.html", "objectives", "planning-objectives", "management:objective-list"),
+        ("_dashboard_risks_contracts.html", "renewals", "contracts-register", "management:contract-list"),
+    ],
+)
+def test_dashboard_segments_remain_visible_when_destination_disabled(
+    template_name, chart_key, module, route, disabled
+):
+    request = RequestFactory().get("/gestao/")
+    request.module_availability = ModuleAvailability([module] if disabled else [])
+    url = reverse(route)
+    chart = {
+        "total": 1,
+        "segments": [{"count": 1, "percent": 100, "tone": "success", "label": "Ativo", "url": url}],
+    }
+    context = (
+        {"request": request, "charts": {chart_key: chart}}
+        if chart_key
+        else {"request": request, "chart": chart}
+    )
+    body = render_to_string(f"management/{template_name}", context)
+    assert 'class="dashboard-segment dashboard-segment-success"' in body
+    assert 'style="--segment-size: 100%"' in body
+    assert 'title="Ativo: 1"' in body
+    assert ('class="dashboard-segment-link"' in body) is not disabled
+    assert (f'href="{url}"' in body) is not disabled
+
+
+def test_navigation_chooses_available_submenu_and_omits_empty_branches():
+    availability = ModuleAvailability(["compliance-programs", "compliance-campaigns", "contracts-register"])
+    state = {"item": "", "area": "", "section": ""}
+    sections = sidebar_navigation(
+        state, global_capabilities=[], compliance_access=True, availability=availability
+    )
+    links = {item["key"]: item["url"] for section in sections for item in section["items"]}
+    assert links["compliance"] == reverse("compliance:assessment-list")
+    assert links["contracts"] == reverse("management:contract-review-list")
+    request = RequestFactory().get(reverse("compliance:assessment-list"))
+    request.resolver_match = resolve(request.path)
+    request.module_availability = availability
+    local = management_navigation_state(request, compliance_access=True)["local_navigation"]
+    branch = next(link for link in local["primary"] if link["key"] == "compliance-assessment")
+    assert branch["url"] == reverse("compliance:assessment-list")
+    assert all(link["key"] != "compliance-programs" for link in local["primary"])
+    assert all(link["key"] != "compliance-campaigns" for link in local["secondary"])
+
+
+def test_export_fallback_respects_compliance_permission():
+    availability = ModuleAvailability(["exports-contracts"])
+    assert availability.destination("exports", compliance_access=False) == ""
+    assert availability.destination("exports", compliance_access=True) == reverse("compliance:report-list")
+
+
+def test_reference_links_keep_labels_but_actions_disappear():
+    request = RequestFactory().get("/gestao/")
+    request.module_availability = ModuleAvailability(["services"])
+    template = Template(
+        "{% module_link 'management:service-list' %}<a href='/gestao/servicos/'>Serviço existente</a>{% endmodule_link %}"
+        "{% module_link 'management:service-create' hide %}<a href='/gestao/servicos/novo/'>Novo serviço</a>{% endmodule_link %}"
+    )
+    assert template.render(Context({"request": request})) == "Serviço existente"
+
+
+def test_catalog_and_all_html_routes_have_valid_requirements():
+    assert not set(MODULES) & FIXED_ITEMS
+    for key in MODULES:
+        ancestors = set()
+        while key:
+            assert key not in ancestors
+            ancestors.add(key)
+            key = MODULES[key].parent
+    for namespace, name in ROUTES:
+        assert set(html_requirements(namespace, name)) <= set(MODULES)
+    assert set(HTML_EXTRA_REQUIREMENTS) <= set(ROUTES)
+    with pytest.raises(ImproperlyConfigured):
+        html_requirements("management", "unregistered-module")
+
+
+def test_all_api_resources_and_actions_have_explicit_ownership():
+    seen = set()
+    actions = set()
+
+    def visit(patterns):
+        for pattern in patterns:
+            if isinstance(pattern, URLResolver):
+                visit(pattern.url_patterns)
+                continue
+            cls = getattr(pattern.callback, "cls", None)
+            if cls is None:
+                continue
+            identifier = f"{cls.__module__}.{cls.__name__}"
+            seen.add(identifier)
+            actions.update(
+                (identifier, action) for action in getattr(pattern.callback, "actions", {}).values()
+            )
+            requirements = route_requirements(SimpleNamespace(namespace="", func=pattern.callback))
+            assert set(requirements) <= set(MODULES)
+
+    visit(get_resolver().url_patterns)
+    assert seen == set(API_MODULES) | API_EXEMPT_VIEWS
+    assert set(API_ACTION_REQUIREMENTS) <= actions
+
+
+def test_api_function_routes_require_explicit_exemption():
+    seen = set()
+
+    def visit(patterns, prefix="", namespace=""):
+        for pattern in patterns:
+            path = prefix + str(pattern.pattern)
+            if isinstance(pattern, URLResolver):
+                visit(pattern.url_patterns, path, pattern.namespace or namespace)
+            elif path.startswith("api/v1/") and getattr(pattern.callback, "cls", None) is None:
+                seen.add((namespace, pattern.name))
+                assert (
+                    route_requirements(
+                        SimpleNamespace(
+                            namespace=namespace, url_name=pattern.name, func=pattern.callback, route=path
+                        )
+                    )
+                    == ()
+                )
+
+    visit(get_resolver().url_patterns)
+    assert seen == API_EXEMPT_ROUTES
+    with pytest.raises(ImproperlyConfigured, match="API sem módulo"):
+        route_requirements(
+            SimpleNamespace(namespace="", url_name="new-api", func=lambda: None, route="api/v1/new/")
+        )

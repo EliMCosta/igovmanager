@@ -4,8 +4,8 @@
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }}</p></div>
   <div class="d-flex gap-2">
-    {% if 'portfolio.services.manage' in capabilities %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endif %}
-    {% if 'publication.content.prepare' in capabilities %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endif %}
+    {% if 'portfolio.services.manage' in capabilities %}{% module_link 'management:service-edit' hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endmodule_link %}{% endif %}
+    {% if 'publication.content.prepare' in capabilities %}{% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endmodule_link %}{% endif %}
   </div>
 </div>
 <div class="panel">
@@ -35,12 +35,12 @@
   </section>
 </div>
 <div class="row g-4 mt-1">
-  <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Indicadores</h2><a href="{% url 'management:indicator-list' %}">Ver todos</a></div>{% for item in service.indicators.all %}<div class="person-row"><a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a><span>Meta {{ item.target_value }} {{ item.unit_of_measure.label }}</span></div>{% empty %}<p>Nenhum indicador.</p>{% endfor %}</section></div>
-  <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Continuidade</h2><a href="{% url 'management:continuity-list' %}">Ver planos</a></div>{% for item in service.continuity_plans.all %}<div class="person-row"><a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a><span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum plano.</p>{% endfor %}</section></div>
+  <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Indicadores</h2>{% module_link 'management:indicator-list' %}<a href="{% url 'management:indicator-list' %}">Ver todos</a>{% endmodule_link %}</div>{% for item in service.indicators.all %}<div class="person-row">{% module_link 'management:indicator-detail' %}<a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>Meta {{ item.target_value }} {{ item.unit_of_measure.label }}</span></div>{% empty %}<p>Nenhum indicador.</p>{% endfor %}</section></div>
+  <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Continuidade</h2>{% module_link 'management:continuity-list' %}<a href="{% url 'management:continuity-list' %}">Ver planos</a>{% endmodule_link %}</div>{% for item in service.continuity_plans.all %}<div class="person-row">{% module_link 'management:continuity-detail' %}<a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum plano.</p>{% endfor %}</section></div>
 </div>
 <section class="panel mt-4">
-  <div class="panel-heading"><h2>Processos suportados</h2><a href="{% url 'management:topology' %}?root={{ service.topology_node.pk }}">Ver impacto</a></div>
-  {% for item in processes %}<div class="person-row"><a href="{% url 'management:process-detail' item.process.pk %}">{{ item.label }}</a><span>{{ item.process.get_criticality_display }}</span></div>{% empty %}<p>Nenhum processo relacionado.</p>{% endfor %}
+  <div class="panel-heading"><h2>Processos suportados</h2>{% module_link 'management:topology' %}<a href="{% url 'management:topology' %}?root={{ service.topology_node.pk }}">Ver impacto</a>{% endmodule_link %}</div>
+  {% for item in processes %}<div class="person-row">{% module_link 'management:process-detail' %}<a href="{% url 'management:process-detail' item.process.pk %}">{{ item.label }}</a>{% endmodule_link %}<span>{{ item.process.get_criticality_display }}</span></div>{% empty %}<p>Nenhum processo relacionado.</p>{% endfor %}
 </section>
 {% include "management/_planning_relations.html" with planning_object=service %}
 {% endblock %}

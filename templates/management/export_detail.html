@@ -8,7 +8,7 @@
     <p><span class="badge text-bg-{{ export.status|status_class }}">{{ export.get_status_display }}</span></p>
     {% if export.status == 'READY' %}
       <h2>Arquivo pronto</h2><p>{{ export.filename }} · disponível até {{ export.expires_at|date:"d/m/Y H:i" }}</p>
-      <a class="btn-icon btn btn-primary" href="{% url 'management:export-download' export.pk %}" title="Baixar arquivo" aria-label="Baixar arquivo">{% include "_action_icon.html" with name="download" label="Baixar arquivo" %}</a>
+      {% module_link 'management:export-download' hide %}<a class="btn-icon btn btn-primary" href="{% url 'management:export-download' export.pk %}" title="Baixar arquivo" aria-label="Baixar arquivo">{% include "_action_icon.html" with name="download" label="Baixar arquivo" %}</a>{% endmodule_link %}
     {% elif export.status == 'FAILED' %}<div class="alert alert-danger">{{ export.error }}</div>
     {% else %}<div class="d-flex align-items-center gap-3"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Processando</span></div><span>O worker está gerando o arquivo sem bloquear sua navegação.</span></div>{% endif %}
   </section>

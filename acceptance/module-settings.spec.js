@@ -1,0 +1,61 @@
+const { expect, test } = require("@playwright/test");
+const { login } = require("./helpers");
+
+for (const width of [1440, 390]) {
+  test(`administrador seleciona módulos e submenus em ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await login(page, process.env.MODULE_SETTINGS_ADMIN || "admin.local");
+    await page.goto("/gestao/configuracoes/modulos/");
+    await expect(page.getByRole("heading", { name: "Módulos e menus", exact: true })).toBeVisible();
+    const original = await page.locator("[data-module-key]").evaluateAll((inputs) =>
+      inputs.filter((input) => input.checked).map((input) => input.value),
+    );
+    const checkbox = (key) => page.locator(`[data-module-key="${key}"]`);
+    const save = async () => {
+      await page.getByRole("button", { name: "Salvar", exact: true }).click();
+      await expect(page.getByText("Módulos e menus atualizados.")).toBeVisible();
+    };
+    try {
+      await page.getByRole("button", { name: "Habilitar todos" }).click();
+      await checkbox("planning-objectives").uncheck();
+      await checkbox("planning").uncheck();
+      await expect(checkbox("planning-cycles")).toBeChecked();
+      await expect(checkbox("planning-cycles")).toBeDisabled();
+      await expect(checkbox("planning-objectives")).not.toBeChecked();
+      await expect(checkbox("planning-objectives")).toBeDisabled();
+      await save();
+      await expect(checkbox("planning-cycles")).toBeChecked();
+      await expect(checkbox("planning-cycles")).toBeDisabled();
+      await expect(checkbox("planning-objectives")).not.toBeChecked();
+
+      const dimensions = await page.evaluate(() => ({
+        available: document.documentElement.clientWidth,
+        actual: document.documentElement.scrollWidth,
+      }));
+      expect(dimensions.actual).toBeLessThanOrEqual(dimensions.available + 1);
+      await page.screenshot({ path: testInfo.outputPath(`module-settings-${width}.png`), fullPage: true });
+
+      await checkbox("planning").check();
+      await expect(checkbox("planning-cycles")).toBeEnabled();
+      await expect(checkbox("planning-objectives")).not.toBeChecked();
+      await checkbox("services").uncheck();
+      await checkbox("compliance-programs").uncheck();
+      await checkbox("compliance-campaigns").uncheck();
+      await save();
+      expect((await page.request.get("/api/v1/servicos/")).status()).toBe(403);
+      expect((await page.goto("/gestao/servicos/")).status()).toBe(403);
+      expect((await page.goto("/gestao/conformidade/avaliacoes/")).status()).toBe(200);
+      await expect(page.locator('.sidebar a[href="/gestao/servicos/"]')).toHaveCount(0);
+      await expect(page.locator('.sidebar a[href="/gestao/conformidade/avaliacoes/"]')).toHaveCount(1);
+      await expect(page.locator('.module-navigation a[href="/gestao/conformidade/campanhas/"]')).toHaveCount(0);
+      await expect(page.locator(width < 600 ? ".module-navigation-mobile" : ".module-navigation-desktop")).toBeVisible();
+    } finally {
+      await page.goto("/gestao/configuracoes/modulos/");
+      await page.locator("[data-module-key]").evaluateAll((inputs, selected) => {
+        for (const input of inputs) input.checked = selected.includes(input.value);
+        inputs[0].dispatchEvent(new Event("change", { bubbles: true }));
+      }, original);
+      await save();
+    }
+  });
+}

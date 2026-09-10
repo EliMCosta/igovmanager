@@ -18,7 +18,7 @@
   </fieldset>
   <div class="form-actions-sticky">
     <button class="btn btn-primary" type="submit">{{ button_label|default:"Salvar e visualizar prévia" }}</button>
-    <a class="btn btn-outline-secondary" href="{% url 'management:grc-report-list' %}">Cancelar</a>
+    {% module_link 'management:grc-report-list' hide %}<a class="btn btn-outline-secondary" href="{% url 'management:grc-report-list' %}">Cancelar</a>{% endmodule_link %}
     <span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span>
   </div>
 </form>
