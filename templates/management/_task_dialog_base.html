@@ -1,0 +1,5 @@
+{% load static govtic %}{% static 'img/icons.svg' as icon_sprite %}
+<div data-project-task-content{% if form.errors %} data-form-invalid{% endif %}>
+  {% if messages %}<div data-task-messages>{% for message in messages %}<div class="alert alert-{% if message.level == 40 %}danger{% else %}{{ message.level_tag }}{% endif %}" role="alert">{{ message }}</div>{% endfor %}</div>{% endif %}
+  {% block content %}{% endblock %}
+</div>

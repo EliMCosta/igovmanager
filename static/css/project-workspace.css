@@ -27,6 +27,8 @@
 .project-column-cards { display: flex; flex: 1; flex-direction: column; gap: .7rem; min-height: 0; overflow-y: auto; padding: .2rem; scrollbar-width: thin; }
 .project-card { flex-shrink: 0; background: #fff; border: 1px solid #dde4ec; border-radius: .6rem; box-shadow: 0 2px 4px #24384d08; padding: .9rem; transition: box-shadow .15s, border-color .15s; overflow-wrap: anywhere; }
 .project-card:hover { border-color: #b3c2d4; box-shadow: 0 4px 12px #24384d12; }
+.project-card[draggable="true"] { cursor: grab; }
+.project-card[draggable="true"]:active { cursor: grabbing; }
 .project-card.is-overdue { border-left: 3px solid #d24860; }
 .project-card:focus-within { outline: 2px solid var(--project-color); outline-offset: 2px; }
 .project-card-top { display: flex; align-items: center; gap: .5rem; margin-bottom: .7rem; }
@@ -44,6 +46,11 @@
 .project-card h4 a { color: #273b54; text-decoration: none; }
 .project-card h4 a:hover { color: #1b6659; text-decoration: underline; }
 .project-card-warning { display: flex; align-items: center; gap: .35rem; width: fit-content; padding: .25rem .45rem; background: #fff5dd; color: #835809; border-radius: .3rem; font-size: .66rem; margin: 0 0 .75rem; }
+.project-card-warning[data-dependency-trigger] { border: 0; text-align: left; cursor: help; }
+.project-dependency-popover { position: fixed; inset: auto; margin: 0; width: 21rem; max-width: calc(100vw - 1rem); max-height: min(24rem, calc(100vh - 1rem)); overflow: auto; padding: .9rem; border: 1px solid #dce3eb; border-radius: .6rem; background: #fff; color: #273b54; box-shadow: 0 8px 28px #24384d26; font-size: .78rem; overflow-wrap: anywhere; }
+.project-dependency-popover ul { margin: .65rem 0 0; padding-left: 1.1rem; }
+.project-dependency-popover li + li { margin-top: .65rem; }
+.project-dependency-popover li span { display: block; margin-top: .2rem; color: #607088; font-size: .72rem; }
 .project-card-meta { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .2rem 0 .75rem; }
 .project-assignee { display: flex; align-items: center; gap: .4rem; min-width: 0; color: #607088; font-size: .69rem; }
 .project-assignee > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -64,6 +71,8 @@
 .project-board.is-compact .project-card-parent, .project-board.is-compact .project-assignee > span:last-child { display: none; }
 .project-board.is-compact .project-card-top, .project-board.is-compact .project-card h4 { margin-bottom: .4rem; }
 .project-card.is-dragging { opacity: .45; }
+.project-board-announcement { flex-shrink: 0; margin: 0 0 .5rem; color: #3e5067; font-size: .85rem; }
+.project-board-announcement:empty { display: none; }
 .project-column.is-drag-over { box-shadow: inset 0 0 0 2px var(--project-color); }
 .project-card.is-drop-before { box-shadow: 0 -4px 0 var(--project-color); }
 .project-card.is-drop-after { box-shadow: 0 4px 0 var(--project-color); }
@@ -79,7 +88,7 @@
 .project-gantt-layout { display: grid; grid-template-columns: minmax(15rem, 32%) minmax(0, 1fr); }
 .project-gantt-list { border-right: 1px solid #dce3ed; max-height: 480px; overflow: auto; scrollbar-width: thin; padding-bottom: 14px; }
 .project-gantt-list-heading { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 1rem; background: #f7f9fc; font-size: .7rem; font-weight: 650; color: #607088; border-bottom: 1px solid #e2e8ef; position: sticky; top: 0; z-index: 2; }
-.project-gantt-row { box-sizing: border-box; height: 27px; display: flex; align-items: center; justify-content: space-between; padding: 0 .65rem 0 calc(.85rem + min(var(--task-depth), 5) * .8rem); gap: .4rem; border-bottom: 1px solid #edf1f6; }
+.project-gantt-row { box-sizing: border-box; height: 31px; display: flex; align-items: center; justify-content: space-between; padding: 0 .65rem 0 calc(.85rem + min(var(--task-depth), 5) * .8rem); gap: .4rem; border-bottom: 1px solid #edf1f6; }
 .project-gantt-row.is-group { background: #f5f7fb; }
 .project-gantt-row-copy { min-width: 0; line-height: 1.1; }
 .project-gantt-row-title { display: flex; gap: .45rem; align-items: center; }
@@ -95,7 +104,7 @@
 #project-gantt .gantt-container { border-radius: 0; }
 #project-gantt .gantt .bar-wrapper { --g-bar-color: color-mix(in srgb, var(--project-color) 25%, white); --g-progress-color: var(--project-color); }
 #project-gantt .gantt .bar-wrapper .bar { stroke: var(--project-color); stroke-width: 1.2; outline: none; }
-#project-gantt .gantt .bar-label { font-family: inherit; font-size: 12px; font-weight: 550; }
+#project-gantt .gantt .bar-label { font-family: inherit; font-size: 12px; font-weight: 550; font-style: italic; }
 #project-gantt .gantt .project-status-done .bar-label:not(.big) { fill: #fff; }
 #project-gantt .gantt .project-group .bar { stroke-width: 2; stroke-dasharray: 4 2; }
 #project-gantt .gantt .project-milestone .bar { fill: var(--project-color); }
@@ -230,9 +239,43 @@
 [data-project-viewport] .project-gantt-legend { padding: .4rem .8rem; }
 [data-project-viewport] .project-gantt-selection { padding: .5rem .8rem; min-height: 0; max-height: 25%; overflow-y: auto; }
 [data-project-viewport] .project-view-toolbar { padding-block: .5rem; }
-[data-project-viewport]:fullscreen { width: 100%; height: 100dvh; margin: 0 !important; padding: .75rem; border: 0; border-radius: 0; background: var(--gov-bg, #f4f7f6); overflow: auto; }
-[data-project-viewport]:fullscreen .project-board,
-[data-project-viewport]:fullscreen .project-gantt-layout { min-height: 8rem; }
+html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
+[data-project-viewport][data-project-view-mode="workspace"],
+[data-project-viewport][data-project-view-mode="fullscreen"] {
+  position: fixed; z-index: 1030; box-sizing: border-box;
+  left: var(--project-workspace-left); top: var(--project-workspace-top);
+  width: var(--project-workspace-width); height: var(--project-workspace-height);
+  margin: 0 !important; padding: .75rem; border-radius: .6rem;
+  background: var(--gov-bg, #f4f7f6); overflow: auto;
+  box-shadow: 0 12px 45px #14283d40;
+}
+[data-project-viewport][data-project-view-mode="fullscreen"] {
+  inset: 0; width: 100%; height: 100dvh; border: 0; border-radius: 0;
+}
+[data-project-viewport] .project-view-toolbar { flex-wrap: wrap; }
+[data-project-viewport] .project-timeline-controls { flex-wrap: wrap; }
+.project-timeline .project-view-toolbar > .project-gantt-heading { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; min-width: 0; }
+.project-timeline .project-gantt-heading h2 { margin: 0; }
+.project-timeline .project-view-toolbar { align-items: center; }
+.gantt-navigation-controls, .gantt-navigation-buttons, .gantt-scale-control,
+.gantt-edit-tools, .gantt-edit-submit { display: flex; align-items: center; gap: .4rem; }
+.gantt-navigation-controls, .gantt-editor-toolbar [data-gantt-edit-actions] { align-items: center; }
+.gantt-edit-submit .btn { white-space: nowrap; }
+[data-gantt-editor-message]:empty { display: none; }
+.project-task-dialog {
+  width: min(68rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid #cbd5e1;
+  border-radius: .8rem; background: var(--gov-bg, #f4f7f6); overflow: auto;
+}
+.project-task-dialog::backdrop { background: #152b4666; }
+.project-task-dialog-header { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1rem; background: var(--gov-bg, #f4f7f6); border-bottom: 1px solid #cbd5e1; }
+.project-task-dialog-body, .project-task-dialog-status:not(:empty) { padding: 1rem; }
+.project-task-dialog .form-actions-sticky { position: static; }
+.project-task-dialog .content-heading h1 { font-size: 1.4rem; }
+.project-task-dialog-body { overflow-wrap: anywhere; }
+.project-task-dialog .btn { flex-shrink: 0; overflow-wrap: normal; }
+.project-task-dialog form.d-flex { flex-wrap: wrap; }
+.project-task-dialog form.d-flex > :is(.form-control, .form-select) { flex: 1 1 12rem; min-width: 0; width: auto; }
 @media (max-width: 767.98px) {
   .management-content:has([data-project-viewport]) .project-summary small { flex-basis: auto; }
 }

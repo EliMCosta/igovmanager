@@ -1,0 +1,131 @@
+(() => {
+  "use strict";
+  const viewport = document.querySelector("[data-project-viewport]");
+  if (!viewport) return;
+  const taskPath = /\/tarefas\/[0-9a-f-]{36}\/(?:editar\/)?$/i;
+  let dialog, body, status, closeButton, currentURL, origin, dirty = false, changed = false, busy = false;
+  const pending = () => viewport.dataset.ganttPending === "true";
+  const say = message => { status.textContent = message; };
+  const mayLeave = () => !dirty || window.confirm("Descartar as alterações não salvas deste formulário?");
+  function close() {
+    if (busy || !mayLeave()) return;
+    dialog.close(); dialog.remove(); dialog = null; dirty = false;
+    origin?.focus({ preventScroll: true });
+    if (changed) {
+      viewport.dispatchEvent(new CustomEvent("project-view-save-request"));
+      window.location.reload();
+    }
+  }
+  function prepare(content) {
+    content.querySelectorAll("script").forEach(script => script.remove());
+    content.querySelectorAll("a[href]").forEach(link => {
+      if (link.getAttribute("href").startsWith("#")) return;
+      const url = new URL(link.getAttribute("href"), currentURL);
+      link.href = url.href;
+      if (!taskPath.test(url.pathname) && !url.pathname.endsWith("/download/")) {
+        link.target = "_blank"; link.rel = "noopener";
+      }
+    });
+    if (pending()) {
+      const warning = document.createElement("div");
+      warning.className = "alert alert-info";
+      warning.textContent = "Há alterações pendentes no Gantt. Aplique ou descarte o rascunho antes de gravar alterações nos detalhes. ";
+      const back = document.createElement("button");
+      back.type = "button"; back.className = "btn btn-sm btn-outline-primary";
+      back.textContent = "Voltar ao cronograma"; back.addEventListener("click", close);
+      warning.append(back); content.prepend(warning);
+      content.querySelectorAll("form button, form input:not([type=hidden]), form select, form textarea").forEach(control => { control.disabled = true; });
+      content.querySelectorAll("a[href]").forEach(link => {
+        if (new URL(link.href).pathname.endsWith("/editar/")) link.setAttribute("aria-disabled", "true");
+      });
+    }
+    content.querySelectorAll("form").forEach(form => {
+      form.action = new URL(form.getAttribute("action") || currentURL, currentURL).href;
+    });
+    body.replaceChildren(content);
+    dialog.scrollTop = 0;
+  }
+  async function load(url, form = null, submitter = null) {
+    if (busy) return;
+    if (form && pending()) { say("Aplique ou descarte o rascunho do Gantt antes de editar os detalhes."); return; }
+    busy = true; closeButton.disabled = true;
+    body.inert = true; body.setAttribute("aria-busy", "true"); say("Carregando…");
+    try {
+      const options = { credentials: "same-origin", headers: { "X-Project-Dialog": "1" } };
+      if (form) { options.method = "POST"; options.body = new FormData(form, submitter); }
+      const response = await fetch(url, options);
+      if (!response.ok) throw new Error(response.status === 403 ? "Você não tem permissão para esta ação." : "Não foi possível carregar ou salvar a atividade. Tente novamente.");
+      const document = new DOMParser().parseFromString(await response.text(), "text/html");
+      const content = document.querySelector("[data-project-task-content]");
+      if (!content) throw new Error("Resposta inesperada. Verifique sua sessão antes de tentar novamente.");
+      const errors = [...content.querySelectorAll(".alert-danger")];
+      if (form && errors.length && !content.hasAttribute("data-form-invalid")) {
+        say(errors.map(error => error.textContent.trim()).join(" · "));
+        return;
+      }
+      currentURL = response.url || url;
+      if (form && !content.hasAttribute("data-form-invalid")) changed = true;
+      dirty = Boolean(form && content.hasAttribute("data-form-invalid"));
+      prepare(content);
+      say(content.hasAttribute("data-form-invalid") ? "Corrija os campos indicados para salvar." : "");
+    } catch (error) {
+      say(error instanceof TypeError ? "Falha de conexão. Confira se a operação foi gravada antes de tentar novamente." : error.message);
+    } finally {
+      busy = false; closeButton.disabled = false;
+      body.inert = false; body.removeAttribute("aria-busy");
+      (body.querySelector("[data-error-summary], .is-invalid, [aria-invalid=true]") || closeButton).focus({ preventScroll: true });
+    }
+  }
+  function open(link) {
+    origin = link; currentURL = link.href; dirty = false; changed = false;
+    dialog = document.createElement("dialog");
+    dialog.className = "project-task-dialog";
+    dialog.setAttribute("aria-labelledby", "project-task-dialog-title");
+    dialog.innerHTML = '<div class="project-task-dialog-header"><strong id="project-task-dialog-title">Detalhes da atividade</strong><button type="button" class="btn btn-outline-secondary" data-task-dialog-close>Voltar ao quadro</button></div><div class="project-task-dialog-status" role="status" aria-live="polite"></div><div class="project-task-dialog-body"></div>';
+    body = dialog.querySelector(".project-task-dialog-body");
+    status = dialog.querySelector("[role=status]");
+    closeButton = dialog.querySelector("[data-task-dialog-close]");
+    closeButton.textContent = viewport.querySelector("#project-gantt") ? "Voltar ao cronograma" : "Voltar ao quadro";
+    closeButton.addEventListener("click", close);
+    dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
+    // Keep editor shortcuts and board form submission handlers outside the detail dialog.
+    dialog.addEventListener("keydown", event => event.stopPropagation());
+    dialog.addEventListener("input", () => { dirty = true; });
+    dialog.addEventListener("change", () => { dirty = true; });
+    dialog.addEventListener("click", event => {
+      const target = event.target.closest("a[href]");
+      if (!target || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (target.getAttribute("href").startsWith("#")) {
+        event.preventDefault(); event.stopPropagation();
+        const field = body.querySelector(`#${CSS.escape(target.getAttribute("href").slice(1))}`);
+        field?.scrollIntoView({ block: "center" }); field?.focus({ preventScroll: true });
+        return;
+      }
+      const url = new URL(target.href);
+      if (url.origin !== location.origin || !taskPath.test(url.pathname)) return;
+      event.preventDefault(); event.stopPropagation();
+      if (pending() && url.pathname.endsWith("/editar/")) { say("Aplique ou descarte o rascunho do Gantt antes de editar os detalhes."); return; }
+      if (mayLeave()) load(url.href);
+    });
+    dialog.addEventListener("submit", event => {
+      event.preventDefault(); event.stopPropagation();
+      const form = event.target;
+      const url = new URL(form.action);
+      if (url.origin !== location.origin || !/\/tarefas\/[0-9a-f-]{36}\//i.test(url.pathname)) { say("Esta ação não está disponível nos detalhes da atividade."); return; }
+      const confirmation = event.submitter?.dataset.confirm;
+      if (confirmation && !window.confirm(confirmation)) return;
+      load(url.href, form, event.submitter);
+    });
+    viewport.append(dialog); dialog.showModal(); load(currentURL);
+  }
+  viewport.addEventListener("click", event => {
+    const link = event.target.closest("a[href]");
+    if (!link || link.closest("dialog") || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const url = new URL(link.href);
+    if (url.origin !== location.origin || !taskPath.test(url.pathname)) return;
+    event.preventDefault(); open(link);
+  });
+  window.addEventListener("beforeunload", event => {
+    if (dirty || busy) { event.preventDefault(); event.returnValue = ""; }
+  });
+})();

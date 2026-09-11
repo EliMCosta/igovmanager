@@ -9,7 +9,7 @@
   </div>
 </div>
 
-<section class="panel mb-4">
+<section class="panel mb-3">
   <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
     <p class="mb-0"><strong>{{ total }}</strong> registro{{ total|pluralize }} encontrado{{ total|pluralize }}</p>
     {% if applied_filters %}{% module_link 'compliance:tracking-list' %}<a href="{% url 'compliance:tracking-list' %}">Limpar filtro</a>{% endmodule_link %}{% endif %}

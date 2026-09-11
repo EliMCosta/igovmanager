@@ -10,7 +10,7 @@
   </div>
   {% if batch.error %}<div class="alert alert-danger">{{ batch.error }}</div>{% endif %}
   {% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %}<div class="alert alert-info d-flex align-items-center gap-3" role="status"><div class="spinner-border spinner-border-sm" aria-hidden="true"></div>A validação está sendo executada. O resultado da validação será carregado automaticamente.</div>{% endif %}
-  <div class="row g-3 mb-4">
+  <div class="row g-3 mb-3">
     <div class="col-6 col-lg"><article class="metric-card compact"><span>Válidas</span><strong>{{ batch.summary.VALID|default:0 }}</strong></article></div>
     <div class="col-6 col-lg"><article class="metric-card compact"><span>Ressalvas</span><strong>{{ batch.summary.WARNING|default:0 }}</strong></article></div>
     <div class="col-6 col-lg"><article class="metric-card compact"><span>Inválidas</span><strong>{{ batch.summary.INVALID|default:0 }}</strong></article></div>

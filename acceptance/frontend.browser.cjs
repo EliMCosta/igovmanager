@@ -36,6 +36,40 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         if (fs.existsSync(path)) return route.fulfill({ path });
         return route.fulfill({ status: 404, body: '' });
       });
+      for (const width of [390, 1024, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('http://frontend.test/project-summary-ACTIVE-manager.html');
+        await page.evaluate(() => document.fonts.ready);
+        const cards = page.locator('.project-overview-grid > *');
+        await expect(cards).toHaveCount(4);
+        const rows = await cards.evaluateAll(items => new Set(items.map(item => Math.round(item.getBoundingClientRect().y))).size);
+        expect(rows, `${name}: project summary at ${width}`).toBe(width >= 1440 ? 1 : width === 1024 ? 2 : 4);
+        await page.getByText('Pausar projeto', { exact: true }).focus();
+        await page.keyboard.press('Enter');
+        const reason = page.getByLabel('Motivo da pausa (obrigatório)');
+        await expect(reason).toBeVisible();
+        await expect(reason).toHaveAttribute('required', '');
+        const panel = await page.locator('.project-transitions').boundingBox();
+        const field = await reason.boundingBox();
+        expect(field.x + field.width).toBeLessThanOrEqual(panel.x + panel.width);
+        expect(field.y + field.height).toBeLessThanOrEqual(panel.y + panel.height);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+        if (width === 390) {
+          const heights = await page.locator('.project-transitions .btn:visible').evaluateAll(items => items.map(item => item.getBoundingClientRect().height));
+          heights.forEach(height => expect(height).toBeGreaterThanOrEqual(44));
+        }
+      }
+      for (const status of ['ACTIVE', 'PAUSED', 'PLANNED', 'COMPLETED', 'CANCELLED']) {
+        for (const access of ['manager', 'readonly', 'restricted']) {
+          await page.goto(`http://frontend.test/project-summary-${status}-${access}.html`);
+          await expect(page.locator('.project-overview-grid > *')).toHaveCount(4);
+          const actionable = access === 'manager' && !['COMPLETED', 'CANCELLED'].includes(status);
+          await expect(page.locator('.project-transitions')).toHaveCount(actionable ? 1 : 0);
+          if (actionable && status !== 'ACTIVE') {
+            await expect(page.getByRole('button', { name: status === 'PAUSED' ? 'Retomar projeto' : 'Iniciar projeto', exact: true })).toBeVisible();
+          }
+        }
+      }
       for (const width of [390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         let baseline;

@@ -42,6 +42,7 @@ from .models import (
 )
 from .permissions import (
     can_claim_task,
+    can_execute_task,
     can_manage_project,
     can_manage_task,
     can_reassign_task,
@@ -625,9 +626,9 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
     return task
 
 
-def _require_assignee(actor, task: Task) -> None:
-    if task.assignee_id != actor.pk:
-        raise PermissionDenied("Somente o responsável atual pode executar esta ação.")
+def _require_task_executor(actor, task: Task) -> None:
+    if not can_execute_task(actor, task):
+        raise PermissionDenied("Somente o responsável atual ou o gestor do projeto pode executar esta ação.")
 
 
 def _require_task_planning(task: Task) -> None:
@@ -687,7 +688,7 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
             require_treatment(GovernanceRisk.objects.select_for_update().get(pk=link.risk_id))
 
     if action == "start":
-        _require_assignee(actor, task)
+        _require_task_executor(actor, task)
         if task.project_id and task.project.status != ProjectStatus.ACTIVE:
             raise ValidationError("Ative o projeto antes de iniciar a tarefa.")
         if task.status not in {TaskStatus.TODO, TaskStatus.WAITING, TaskStatus.BLOCKED}:
@@ -696,7 +697,7 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
         task.status = TaskStatus.IN_PROGRESS
         task.status_note = ""
     elif action == "wait":
-        _require_assignee(actor, task)
+        _require_task_executor(actor, task)
         if task.status != TaskStatus.IN_PROGRESS:
             raise ValidationError("Somente tarefa em andamento pode ficar aguardando.")
         if not justification:
@@ -704,7 +705,7 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
         task.status = TaskStatus.WAITING
         task.status_note = justification
     elif action == "block":
-        _require_assignee(actor, task)
+        _require_task_executor(actor, task)
         if task.status not in {TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.WAITING}:
             raise ValidationError("Esta tarefa não pode ser bloqueada.")
         if not justification:
@@ -712,7 +713,7 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
         task.status = TaskStatus.BLOCKED
         task.status_note = justification
     elif action == "done":
-        _require_assignee(actor, task)
+        _require_task_executor(actor, task)
         if task.source_managed:
             raise ValidationError("Conclua esta atividade no módulo de origem.")
         if task.project_id and task.status == TaskStatus.TODO and task.project.status != ProjectStatus.ACTIVE:

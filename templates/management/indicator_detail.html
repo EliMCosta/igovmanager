@@ -18,13 +18,13 @@
   </div>
 </div>
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-3">
   <div class="col-md-4"><article class="metric-card compact"><span>Meta</span><strong>{{ indicator.target_value }}</strong><small>{{ indicator.unit_of_measure.label }}</small></article></div>
   <div class="col-md-4"><article class="metric-card compact"><span>{% if indicator.direction == 'EXACT' %}Critério{% else %}Faixa de atenção{% endif %}</span><strong>{% if indicator.direction == 'EXACT' %}Igual à meta{% else %}{{ indicator.warning_value|default:"—" }}{% endif %}</strong><small>{{ indicator.get_direction_display }}</small></article></div>
   <div class="col-md-4"><article class="metric-card compact"><span>Peso no IMR</span><strong>{{ indicator.weight }}%</strong></article></div>
 </div>
 
-<section class="panel mb-4">
+<section class="panel mb-3">
   <p class="lead detail-prose">{{ indicator.description }}</p>
   <dl class="detail-grid">
     <div><dt>Responsável</dt><dd>{{ indicator.owner.get_full_name|default:indicator.owner.username }}</dd></div>
@@ -72,7 +72,7 @@
   </div>
 </section>
 
-<section class="panel mt-4">
+<section class="panel mt-3">
   <div class="panel-heading"><h2>Compromissos de PETI/PDTI</h2></div>
   {% for item in commitments %}
     <div class="version-row"><div class="d-flex justify-content-between gap-3"><div><strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="d-block">Meta contextual {{ item.target_value }} {{ item.definition_snapshot.unit_of_measure.label }} · prazo {{ item.target_date|date:"d/m/Y" }} · OETIC {{ item.objective.code }}</span></div><div>{% if item.definition_stale %}<span class="badge text-bg-warning">Definição desatualizada</span>{% else %}<span class="badge text-bg-success">Definição sincronizada</span>{% endif %}{% module_link 'management:planning-cycle-detail' hide %}<a class="btn btn-sm btn-outline-primary ms-2" href="{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}">Abrir plano</a>{% endmodule_link %}</div></div></div>

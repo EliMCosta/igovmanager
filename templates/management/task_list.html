@@ -9,13 +9,13 @@
   </div>
 </div>
 
-<div class="row g-3 mb-4" aria-label="Indicadores de tarefas">
+<div class="row g-3 mb-3" aria-label="Indicadores de tarefas">
   <div class="col-md-4"><article class="metric-card compact"><span>Abertas acessíveis</span><strong>{{ counters.open }}</strong></article></div>
   <div class="col-md-4"><article class="metric-card compact"><span>Vencidas</span><strong>{{ counters.overdue }}</strong></article></div>
   <div class="col-md-4"><article class="metric-card compact"><span>Bloqueadas</span><strong>{{ counters.blocked }}</strong></article></div>
 </div>
 
-<nav class="nav nav-tabs mb-4" aria-label="Caixas de tarefas">
+<nav class="nav nav-tabs mb-3" aria-label="Caixas de tarefas">
   <a class="nav-link{% if selected_tab == 'mine' %} active{% endif %}"{% if selected_tab == 'mine' %} aria-current="page"{% endif %} href="?tab=mine">Minhas</a>
   <a class="nav-link{% if selected_tab == 'pools' %} active{% endif %}"{% if selected_tab == 'pools' %} aria-current="page"{% endif %} href="?tab=pools">Pools disponíveis</a>
   <a class="nav-link{% if selected_tab == 'following' %} active{% endif %}"{% if selected_tab == 'following' %} aria-current="page"{% endif %} href="?tab=following">Acompanhando</a>

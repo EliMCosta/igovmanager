@@ -22,7 +22,8 @@
       const from = endpoint(chart, dep.predecessor, type[0]), to = endpoint(chart, dep.successor, type[1]);
       if (!from || !to) continue;
       const left = from.x + (type[0] === "F" ? 12 : -12), right = to.x + (type[1] === "F" ? 12 : -12);
-      const middle = from.y + (to.y >= from.y ? 13.5 : -13.5);
+      const halfRow = (chart.options.bar_height + chart.options.padding) / 2;
+      const middle = from.y + (to.y >= from.y ? halfRow : -halfRow);
       const d = `M ${from.x} ${from.y} H ${left} V ${middle} H ${right} V ${to.y} H ${to.x}`;
       const label = `${title(dep.predecessor)} → ${title(dep.successor)} · ${type} · ${dep.lag || 0} dias úteis`;
       const line = svg("path", { d, class: "gantt-typed-line", fill: "none", "aria-label": label });

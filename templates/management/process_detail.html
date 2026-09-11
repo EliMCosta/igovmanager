@@ -9,7 +9,7 @@
     {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' 'PROCESS' process.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endmodule_link %}{% endif %}
   </div>
 </div>
-<section class="panel mb-4">
+<section class="panel mb-3">
   <p class="lead detail-prose">{{ process.description }}</p>
   <dl class="detail-grid">
     <div><dt>Responsável</dt><dd>{{ process.owner.get_full_name|default:process.owner.username }}</dd></div>
@@ -23,19 +23,19 @@
     <div class="detail-field-wide"><dt>Finalidade</dt><dd>{{ process.purpose }}</dd></div>
   </dl>
 </section>
-<div class="row g-4 mb-4">
+<div class="row g-3 mb-3">
   <div class="col-xl-6"><section class="panel h-100"><h2>Entradas</h2><p class="preline detail-prose">{{ process.inputs }}</p></section></div>
   <div class="col-xl-6"><section class="panel h-100"><h2>Saídas</h2><p class="preline detail-prose">{{ process.outputs }}</p></section></div>
 </div>
-<div class="row g-4 mb-4">
+<div class="row g-3 mb-3">
   <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Serviços sustentadores</h2>{% module_link 'management:topology' %}<a href="{% url 'management:topology' %}?root={{ process.topology_node.pk }}">Ver topologia</a>{% endmodule_link %}</div>{% for item in services %}<div class="person-row">{% module_link 'management:service-detail' %}<a href="{% url 'management:service-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_service_type_display }}</span></div>{% empty %}<p>Nenhum serviço vinculado.</p>{% endfor %}</section></div>
   <div class="col-xl-6"><section class="panel h-100"><h2>Subprocessos</h2>{% for item in process.subprocesses.all %}<div class="person-row">{% module_link 'management:process-detail' %}<a href="{% url 'management:process-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_lifecycle_display }}</span></div>{% empty %}<p>Nenhum subprocesso.</p>{% endfor %}</section></div>
 </div>
-<div class="row g-4 mb-4">
+<div class="row g-3 mb-3">
   <div class="col-xl-6"><section class="panel h-100"><h2>Objetivos</h2>{% for item in process.objectives_for_display %}<div class="person-row">{% module_link 'management:objective-detail' %}<a href="{% url 'management:objective-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum objetivo vinculado.</p>{% endfor %}</section></div>
   <div class="col-xl-6"><section class="panel h-100"><h2>Riscos</h2>{% for item in process.risks.all %}<div class="person-row">{% module_link 'management:risk-detail' %}<a href="{% url 'management:risk-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span></div>{% empty %}<p>Nenhum risco vinculado.</p>{% endfor %}</section></div>
 </div>
-<div class="row g-4">
+<div class="row g-3">
   <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Indicadores</h2>{% module_link 'management:indicator-list' %}<a href="{% url 'management:indicator-list' %}">Ver todos</a>{% endmodule_link %}</div>{% for item in process.indicators.all %}<div class="person-row">{% module_link 'management:indicator-detail' %}<a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>Meta {{ item.target_value }} {{ item.unit_of_measure.label }}</span></div>{% empty %}<p>Nenhum indicador.</p>{% endfor %}</section></div>
   <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Continuidade</h2>{% module_link 'management:continuity-list' %}<a href="{% url 'management:continuity-list' %}">Ver planos</a>{% endmodule_link %}</div>{% for item in process.continuity_plans.all %}<div class="person-row">{% module_link 'management:continuity-detail' %}<a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum plano.</p>{% endfor %}</section></div>
 </div>

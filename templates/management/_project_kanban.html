@@ -1,8 +1,9 @@
-<section class="project-board-view" data-project-viewport>
+<section class="project-board-view" data-project-viewport="{{ project.pk }}:kanban">
 <div class="project-view-toolbar">
-  <div><h2>Quadro de atividades</h2><p id="board-help">Arraste pela alça ⠿ ou abra “Ações da atividade” para usar o teclado ou toque.</p></div>
+  <div><h2>Quadro de atividades</h2><p id="board-help">Arraste o cartão para mover ou abra “Ações da atividade” para usar o teclado ou toque.</p></div>
   <div class="project-timeline-controls"><label class="project-density"><input type="checkbox" data-board-compact> Cartões compactos</label><button type="button" class="btn-icon btn btn-sm btn-outline-secondary" data-project-expand aria-pressed="false" hidden title="Expandir quadro" aria-label="Expandir quadro">{% include "_action_icon.html" with name="expand" label="Expandir quadro" %}</button><span class="visually-hidden" data-project-expand-message role="status"></span></div>
 </div>
+<p class="project-board-announcement" role="status" aria-live="polite" data-board-announcement></p>
 <div class="project-board" data-project-board tabindex="0" role="region" aria-label="Quadro Kanban" aria-describedby="board-help">
 {% for status,label,cards in columns %}
   <section class="project-column project-status-{{ status|lower }}" data-status="{{ status }}" aria-label="{{ label }}">
@@ -10,18 +11,24 @@
     <div class="project-column-cards" tabindex="0" role="region" aria-label="Atividades: {{ label }}">
     {% for row in cards %}
       <article class="project-card{% if row.overdue %} is-overdue{% endif %}" data-task="{{ row.id }}">
-        <div class="project-card-top"><span class="project-priority project-priority-{{ row.priority|lower }}">{% if row.priority == 'URGENT' %}↑↑{% elif row.priority == 'HIGH' %}↑{% elif row.priority == 'LOW' %}↓{% else %}−{% endif %} {{ row.priority_label }}</span>{% if row.type == 'MILESTONE' %}<span class="project-card-type">◆ Marco</span>{% endif %}{% if row.can_order %}{% module_link 'management:project-card-move' hide %}<span draggable="true" data-card-handle class="project-card-handle" title="Arrastar cartão" aria-label="Arrastar cartão">⠿</span>{% endmodule_link %}{% endif %}</div>
+        <div class="project-card-top"><span class="project-priority project-priority-{{ row.priority|lower }}">{% if row.priority == 'URGENT' %}↑↑{% elif row.priority == 'HIGH' %}↑{% elif row.priority == 'LOW' %}↓{% else %}−{% endif %} {{ row.priority_label }}</span>{% if row.type == 'MILESTONE' %}<span class="project-card-type">◆ Marco</span>{% endif %}{% if row.can_order or row.board_actions %}{% module_link 'management:project-card-move' hide %}<span draggable="true" data-card-handle class="project-card-handle" title="Arrastar cartão" aria-label="Arrastar cartão">⠿</span>{% endmodule_link %}{% endif %}</div>
         {% if row.parent_title %}<p class="project-card-parent" title="{{ row.parent_title }}">{{ row.parent_title }}</p>{% endif %}
         <h4>{% module_link row.url %}<a href="{{ row.url }}">{{ row.title }}</a>{% endmodule_link %}</h4>
-        {% if row.blocked_by_dependency %}<p class="project-card-warning"><span aria-hidden="true">⊘</span> Dependência pendente: {% if row.blocked_start %}início{% endif %}{% if row.blocked_start and row.blocked_finish %} e {% endif %}{% if row.blocked_finish %}conclusão{% endif %}</p>{% endif %}
+        {% if row.blocked_by_dependency %}
+        <button type="button" class="project-card-warning" data-dependency-trigger popovertarget="dependencies-{{ row.id }}" aria-describedby="dependencies-{{ row.id }}"><span aria-hidden="true">⊘</span> Dependência pendente: {% if row.blocked_start %}início{% endif %}{% if row.blocked_start and row.blocked_finish %} e {% endif %}{% if row.blocked_finish %}conclusão{% endif %}</button>
+        <div id="dependencies-{{ row.id }}" class="project-dependency-popover" popover>
+          <strong>Pendências relacionadas</strong>
+          <ul>{% for dependency in row.pending_dependencies %}<li><strong>{{ dependency.title }}</strong>{% if dependency.status %}<span>{{ dependency.status }} · Impede {{ dependency.target }}</span><span>Exige {{ dependency.origin }} da atividade{% if dependency.lag %} + {{ dependency.lag }} {% if dependency.lag == 1 %}dia útil{% else %}dias úteis{% endif %}{% endif %}.</span>{% else %}<span>Você não tem acesso aos detalhes desta atividade.</span>{% endif %}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
         <div class="project-card-meta"><span class="project-assignee" title="{{ row.assignee_name }}"><span class="project-avatar" aria-hidden="true">{{ row.assignee_initials }}</span><span>{{ row.assignee_name }}</span></span><span class="project-due{% if row.overdue %} is-overdue{% endif %}">{% if row.end %}<time datetime="{{ row.end }}">{{ row.end_date|date:'d M' }}</time>{% else %}Sem prazo{% endif %}{% if row.overdue %}<small>Atrasada</small>{% endif %}</span></div>
         {% if row.source_managed %}<p class="project-source-note">Controlada pelo módulo de origem.{% if row.source_url %} {% module_link row.source_url %}<a href="{{ row.source_url }}">Abrir origem</a>{% endmodule_link %}{% endif %}</p>{% endif %}
-        {% if row.can_order %}
+        {% if row.can_order or row.board_actions %}
         {% if not row.board_actions %}<p>Você pode apenas ordenar este cartão.</p>{% endif %}
         {% module_link 'management:project-card-move' hide %}<details class="project-card-actions"><summary>Ações da atividade</summary>
           <form method="post" action="{% url 'management:project-card-move' project.pk row.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="project-card-form">
             {% csrf_token %}<input type="hidden" name="version" value="{{ row.version }}"><input type="hidden" name="before" value="">
-            <label class="form-label" for="action-{{ row.id }}">Ação</label><select class="form-select form-select-sm mb-2" id="action-{{ row.id }}" name="action"><option value="">Mover para o fim da coluna</option>{% if 'start' in row.board_actions %}<option value="start">Iniciar / retomar</option>{% endif %}{% if 'wait' in row.board_actions %}<option value="wait">Aguardar</option>{% endif %}{% if 'block' in row.board_actions %}<option value="block">Bloquear</option>{% endif %}{% if 'done' in row.board_actions %}<option value="done">Concluir</option>{% endif %}{% if 'cancel' in row.board_actions %}<option value="cancel">Cancelar atividade</option>{% endif %}{% if 'reopen' in row.board_actions %}<option value="reopen">Reabrir</option>{% endif %}</select>
+            <label class="form-label" for="action-{{ row.id }}">Ação</label><select class="form-select form-select-sm mb-2" id="action-{{ row.id }}" name="action">{% if row.can_order %}<option value="">Mover para o fim da coluna</option>{% else %}<option value="" disabled selected>Selecione uma ação</option>{% endif %}{% if 'start' in row.board_actions %}<option value="start">Iniciar / retomar</option>{% endif %}{% if 'wait' in row.board_actions %}<option value="wait">Aguardar</option>{% endif %}{% if 'block' in row.board_actions %}<option value="block">Bloquear</option>{% endif %}{% if 'done' in row.board_actions %}<option value="done">Concluir</option>{% endif %}{% if 'cancel' in row.board_actions %}<option value="cancel">Cancelar atividade</option>{% endif %}{% if 'reopen' in row.board_actions %}<option value="reopen">Reabrir</option>{% endif %}</select>
             <p class="small text-muted mb-2" data-action-help>Move o cartão para o final da coluna atual, sem alterar a situação.</p>
             <div data-action-reason>
             <label class="form-label" for="reason-{{ row.id }}">Justificativa</label><input class="form-control form-control-sm mb-2" id="reason-{{ row.id }}" name="justification" placeholder="Informe o motivo, se exigido pela ação">
@@ -36,6 +43,5 @@
   </section>
 {% endfor %}
 </div>
-<p class="visually-hidden" role="status" aria-live="polite" data-board-announcement></p>
 <dialog class="project-move-dialog" data-move-dialog aria-labelledby="move-dialog-title"><form method="dialog"><h2 id="move-dialog-title" class="h5">Justificar movimentação</h2><p data-move-description></p><label class="form-label" for="move-dialog-reason">Motivo da movimentação</label><textarea class="form-control mb-3" id="move-dialog-reason" name="reason" required autofocus></textarea><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" value="confirm">Confirmar movimentação</button><button class="btn btn-outline-secondary" value="cancel" formnovalidate>Cancelar</button></div></form></dialog>
 </section>

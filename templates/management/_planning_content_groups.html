@@ -1,5 +1,5 @@
 {% for group in groups %}
-<section class="panel mb-4" id="group-{{ group.kind }}">
+<section class="panel mb-3" id="group-{{ group.kind }}">
   <div class="panel-heading"><h2>{{ group.title }}</h2>{% if group.editable and group.creatable %}{% module_link 'management:planning-content-create' hide %}<a class="btn btn-sm btn-outline-primary" href="{% url 'management:planning-content-create' group.kind group.parent.pk %}{{ group.query }}">Adicionar {{ group.title|lower }}</a>{% endmodule_link %}{% endif %}</div>
   {% for row in group.rows %}
   <details class="version-row" id="item-{{ row.item.pk }}"><summary><strong>{% if row.item.code %}{{ row.item.code }} — {% endif %}{{ row.title }}</strong> · {{ row.item.get_visibility_display }}</summary>

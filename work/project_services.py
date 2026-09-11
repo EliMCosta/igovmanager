@@ -314,14 +314,11 @@ def dependency_ready(dependency, today=None):
         if predecessor.status != TaskStatus.DONE or predecessor.closed_at is None:
             return False
         actual = timezone.localtime(predecessor.closed_at).date()
-        planned = predecessor.due_date
     else:
         actual = execution_start(predecessor)
-        planned = predecessor.start_date
         if actual is None:
             return False
-    event = max(actual, planned) if planned else actual
-    bound = dependency_bound(dependency, event, event, WorkCalendar(dependency.successor.project))
+    bound = dependency_bound(dependency, actual, actual, WorkCalendar(dependency.successor.project))
     return (today or timezone.localdate()) >= bound
 
 
@@ -577,7 +574,7 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
                         f"{tasks[key].title}: histórico insuficiente para determinar o término efetivo."
                     )
                 if tasks[key].status == TaskStatus.DONE and tasks[key].closed_at:
-                    finish = max(finish, timezone.localtime(tasks[key].closed_at).date())
+                    finish = timezone.localtime(tasks[key].closed_at).date()
                 origin_start = dates[key][0]
                 actual_start = execution_start(tasks[key])
                 if (
@@ -588,8 +585,8 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
                     conflicts.append(
                         f"{tasks[key].title}: histórico insuficiente para determinar o início efetivo."
                     )
-                if actual_start and origin_start:
-                    origin_start = max(origin_start, actual_start)
+                if actual_start:
+                    origin_start = actual_start
                 earliest = dependency_bound(dep, origin_start, finish, calendar)
                 if earliest is None:
                     conflicts.append("Histórico ou datas insuficientes para calcular a dependência.")

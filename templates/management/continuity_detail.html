@@ -30,13 +30,13 @@
 {% endif %}
 {% if plan.retire_reason %}<div class="alert alert-secondary"><strong>Retirado:</strong> {{ plan.retire_reason }}{% if plan.retired_by %} · {{ plan.retired_by.get_full_name|default:plan.retired_by.username }} em {{ plan.retired_at|date:"d/m/Y H:i" }}{% endif %}</div>{% endif %}
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-3">
   <div class="col-md-4"><article class="metric-card compact"><span>RTO</span><strong>{{ plan.target.rto_hours|default:"—" }} h</strong></article></div>
   <div class="col-md-4"><article class="metric-card compact"><span>RPO</span><strong>{{ plan.target.rpo_hours|default:"—" }} h</strong></article></div>
   <div class="col-md-4"><article class="metric-card compact {% if plan.review_overdue %}metric-attention{% endif %}"><span>Próxima revisão</span><strong class="metric-date">{{ plan.next_review|date:"d/m/Y" }}</strong></article></div>
 </div>
 
-<section class="panel mb-4">
+<section class="panel mb-3">
   <dl class="detail-grid">
     <div><dt>Responsável</dt><dd>{{ plan.owner.get_full_name|default:plan.owner.username }}</dd></div>
     <div><dt>Revisor</dt><dd>{% if plan.reviewer %}{{ plan.reviewer.get_full_name|default:plan.reviewer.username }}{% else %}—{% endif %}</dd></div>

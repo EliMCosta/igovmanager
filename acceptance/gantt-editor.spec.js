@@ -8,8 +8,8 @@ async function setup(page, overrides = {}) {
     { id: "fixed", title: "Em execução", type: "ACTIVITY", parent: null, status: "IN_PROGRESS" },
     { id: "milestone", title: "Publicação", type: "MILESTONE", parent: null, end: "2026-09-09" },
   ].map(item => ({ start: "2026-09-09", end: "2026-09-11", status: "TODO", assignee: 1, assignee_name: "Equipe",
-    capabilities: { edit: true, dates: true, reason: "Datas indisponíveis" }, progress: 0, status_label: "A fazer", priority_label: "Normal", priority: "NORMAL", url: "#", dependencies: [], ...item }));
-  const data = { project: "test", version: "base-version", actor: 1, can_edit: true, start: "2026-09-01", end: "2026-12-31", tasks, dependencies: [],
+    capabilities: { manage: true, execute: true, cancel: true, assign: true, edit: true, dates: true, reason: "Datas indisponíveis" }, progress: 0, status_label: "A fazer", priority_label: "Normal", priority: "NORMAL", url: "#", dependencies: [], ...item }));
+  const data = { project: "test", version: "base-version", actor: 1, can_edit: true, can_create: true, new_task_capabilities: { manage: true, execute: true, cancel: true, assign: true }, start: "2026-09-01", end: "2026-12-31", tasks, dependencies: [],
     users: [{ id: 1, label: "Equipe" }], roles: [], capabilities: [], ...overrides };
   await page.goto("about:blank");
   await page.setContent(`<section class="project-timeline" data-project-viewport>
@@ -43,6 +43,35 @@ async function select(page, id) {
   await page.locator(`[data-gantt-row="${id}"] .project-gantt-locate`).click();
 }
 
+test("gestor executa atividade de outro responsável no rascunho", async ({ page }) => {
+  await setup(page, { actor: 2 });
+  await select(page, "first");
+  await page.keyboard.press("Enter");
+  await page.getByRole("combobox", { name: "Alterar situação", exact: true }).selectOption("start");
+  await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
+  await select(page, "first");
+  await page.keyboard.press("Enter");
+  await page.getByRole("combobox", { name: "Alterar situação", exact: true }).selectOption("wait");
+  await page.getByLabel("Justificativa (quando exigida)").fill("Aguardando validação");
+  await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("2 alterações pendentes");
+});
+
+test("edição respeita permissões de execução, atribuição e cancelamento", async ({ page }) => {
+  await setup(page, {
+    can_create: false,
+    tasks: [{ id: "first", title: "Atividade restrita", type: "ACTIVITY", parent: null,
+      start: "2026-09-09", end: "2026-09-11", status: "TODO", assignee: 1,
+      capabilities: { manage: true, execute: false, cancel: false, assign: false }, dependencies: [] }],
+  });
+  await expect(page.locator("[data-gantt-new]")).toBeDisabled();
+  await select(page, "first");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("combobox", { name: "Responsável", exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Título", { exact: true })).toBeEnabled();
+  await expect(page.getByRole("combobox", { name: "Alterar situação", exact: true }).locator("option")).toHaveCount(1);
+});
+
 test("expandir Gantt aproveita a tela e preserva a edição ao restaurar", async ({ page }) => {
   await setup(page);
   await page.locator(".project-timeline").evaluate(element => {
@@ -61,8 +90,12 @@ test("expandir Gantt aproveita a tela e preserva a edição ao restaurar", async
   const container = page.locator("#project-gantt .gantt-container");
   const original = await container.boundingBox();
   await page.getByRole("button", { name: "Expandir Gantt", exact: true }).click();
+  await expect(page.locator(".project-timeline")).toHaveAttribute("data-project-view-mode", "workspace");
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await page.getByRole("button", { name: "Tela cheia", exact: true }).click();
+  await expect(page.locator(".project-timeline")).toHaveAttribute("data-project-view-mode", "fullscreen");
   await expect(page.locator(".project-timeline")).toHaveJSProperty("clientHeight", await page.evaluate(() => innerHeight));
-  const restore = page.getByRole("button", { name: "Restaurar visualização", exact: true });
+  const restore = page.getByRole("button", { name: "Contrair", exact: true });
   await expect(restore).toHaveAttribute("aria-pressed", "true");
   await expect(restore.locator("svg").nth(1)).toBeVisible();
   await expect(restore.locator("svg").first()).toBeHidden();
@@ -78,7 +111,11 @@ test("expandir Gantt aproveita a tela e preserva a edição ao restaurar", async
   expect(Math.abs((await page.locator("[data-gantt-list]").boundingBox()).height - original.height)).toBeLessThan(2);
   await page.getByRole("button", { name: "Expandir Gantt", exact: true }).click();
   await expect(restore).toHaveAttribute("aria-pressed", "true");
-  await page.evaluate(() => document.exitFullscreen());
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".project-timeline")).toHaveAttribute("data-project-view-mode", "workspace");
+  await page.getByRole("button", { name: "Tela cheia", exact: true }).click();
+  await page.getByRole("button", { name: "Voltar ao workspace", exact: true }).click();
+  await restore.click();
   await expect(page.locator("[data-gantt-expand]")).toHaveAttribute("aria-pressed", "false");
 });
 
@@ -90,7 +127,7 @@ for (const scale of ["Day", "Week", "Month"]) {
     await select(page, "first");
     const row = await page.locator('[data-gantt-row="first"]').boundingBox();
     const bar = await page.locator('.bar-wrapper[data-id="first"] .bar').boundingBox();
-    expect(row.height).toBe(27); await expect(page.locator('.bar-wrapper[data-id="first"] .bar')).toHaveAttribute("height", "20");
+    expect(row.height).toBe(31); await expect(page.locator('.bar-wrapper[data-id="first"] .bar')).toHaveAttribute("height", "14");
     expect(Math.abs(row.y + row.height / 2 - bar.y - bar.height / 2)).toBeLessThan(2);
     await page.keyboard.press("Alt+ArrowRight");
     await expect(page.locator("[data-gantt-selection]")).toContainText("2026-09-10 → 2026-09-15");

@@ -16,7 +16,7 @@
   <span>Atualizado em {{ generated_at|date:"d/m/Y \à\s H:i" }}</span>
 </div>
 
-<nav class="nav nav-tabs mb-4" aria-label="Abas da Visão geral">
+<nav class="nav nav-tabs mb-3" aria-label="Abas da Visão geral">
   <a class="nav-link{% if tab == 'summary' %} active{% endif %}"{% if tab == 'summary' %} aria-current="page"{% endif %} href="?tab=summary">Resumo executivo</a>
   <a class="nav-link{% if tab == 'planning' %} active{% endif %}"{% if tab == 'planning' %} aria-current="page"{% endif %} href="?tab=planning">Planejamento</a>
   <a class="nav-link{% if tab == 'risks-contracts' %} active{% endif %}"{% if tab == 'risks-contracts' %} aria-current="page"{% endif %} href="?tab=risks-contracts">Riscos e contratos</a>

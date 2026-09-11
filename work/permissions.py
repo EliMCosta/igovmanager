@@ -69,7 +69,10 @@ def can_view_project_detail(user, project: Project) -> bool:
             "read",
             unit_id=_scope_value(project.unit_id),
         )
-        and (can_manage_project(user, project) or project.memberships.filter(user=user).exists())
+        and (
+            user.pk in {project.created_by_id, project.manager_id}
+            or project.memberships.filter(user=user).exists()
+        )
     )
 
 
@@ -212,6 +215,24 @@ def can_manage_task(user, task: Task, *, action: str = "update") -> bool:
         unit_id=_scope_value(task.unit_id),
     )
     return manager and source_can_view(user=user, task=task)
+
+
+def can_execute_task(user, task: Task) -> bool:
+    if not user.is_authenticated or not user.is_active:
+        return False
+    return bool(
+        has_action_capability(
+            user,
+            CapabilityCode.TASKS_MANAGE,
+            "execute",
+            unit_id=_scope_value(task.unit_id),
+        )
+        and source_can_view(user=user, task=task)
+        and (
+            task.assignee_id == user.pk
+            or (task.project_id and can_manage_project(user, task.project))
+        )
+    )
 
 
 def can_reassign_task(user, task: Task) -> bool:

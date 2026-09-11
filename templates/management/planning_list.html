@@ -9,7 +9,7 @@
 {% if plan_mode %}
 <div class="panel table-responsive"><table class="table align-middle"><thead><tr><th>Plano</th><th>Ciclo</th><th>Tipo</th><th>Revisão aprovada</th><th>Próxima revisão</th></tr></thead><tbody>{% for plan in plans %}<tr><td>{% module_link 'management:planning-cycle-detail' %}<a href="{% url 'management:planning-cycle-detail' plan.cycle_id %}?revision={{ plan.current_revision_id }}">{{ plan.code }} — {{ plan.title }}</a>{% endmodule_link %}</td><td>{{ plan.cycle.code }}</td><td>{{ plan.get_kind_display }}</td><td>{{ plan.current_revision.revision }}</td><td>{{ plan.current_revision.next_review|date:"d/m/Y" }}</td></tr>{% empty %}<tr><td colspan="5">Nenhum plano aprovado corresponde ao filtro.</td></tr>{% endfor %}</tbody></table></div>
 {% else %}
-<div class="row g-4">
+<div class="row g-3">
   {% for cycle in cycles %}
   <div class="col-lg-6">{% module_link 'management:planning-cycle-detail' %}<a class="service-card h-100" href="{% url 'management:planning-cycle-detail' cycle.pk %}">
     <span class="service-type">{{ cycle.get_mode_display }} · {{ cycle.get_scope_display }}</span>

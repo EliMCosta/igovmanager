@@ -34,11 +34,11 @@
     </dl>
   </section>
 </div>
-<div class="row g-4 mt-1">
+<div class="row g-3 mt-1">
   <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Indicadores</h2>{% module_link 'management:indicator-list' %}<a href="{% url 'management:indicator-list' %}">Ver todos</a>{% endmodule_link %}</div>{% for item in service.indicators.all %}<div class="person-row">{% module_link 'management:indicator-detail' %}<a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>Meta {{ item.target_value }} {{ item.unit_of_measure.label }}</span></div>{% empty %}<p>Nenhum indicador.</p>{% endfor %}</section></div>
   <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Continuidade</h2>{% module_link 'management:continuity-list' %}<a href="{% url 'management:continuity-list' %}">Ver planos</a>{% endmodule_link %}</div>{% for item in service.continuity_plans.all %}<div class="person-row">{% module_link 'management:continuity-detail' %}<a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum plano.</p>{% endfor %}</section></div>
 </div>
-<section class="panel mt-4">
+<section class="panel mt-3">
   <div class="panel-heading"><h2>Processos suportados</h2>{% module_link 'management:topology' %}<a href="{% url 'management:topology' %}?root={{ service.topology_node.pk }}">Ver impacto</a>{% endmodule_link %}</div>
   {% for item in processes %}<div class="person-row">{% module_link 'management:process-detail' %}<a href="{% url 'management:process-detail' item.process.pk %}">{{ item.label }}</a>{% endmodule_link %}<span>{{ item.process.get_criticality_display }}</span></div>{% empty %}<p>Nenhum processo relacionado.</p>{% endfor %}
 </section>

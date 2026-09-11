@@ -8,7 +8,7 @@
 </div>
 
 {% if display_revision %}
-  <section class="panel mb-4">
+  <section class="panel mb-3">
     <div class="panel-heading"><h2>{% if selected_revision %}Revisão selecionada · {{ selected_revision.revision }}{% else %}Revisão aprovada atual{% endif %}</h2><span class="badge text-bg-{{ display_revision.state|status_class }}">{% if display_revision.effective_status == 'EXPIRED' %}Expirado{% else %}{{ display_revision.get_state_display }}{% endif %}</span></div>
     <p class="lead detail-prose">{{ display_revision.summary }}</p>
     <dl class="detail-grid"><div><dt>Emissor / referência</dt><dd>{{ display_revision.issuer }} · {{ display_revision.reference }}</dd></div><div><dt>Jurisdição</dt><dd>{{ display_revision.jurisdiction|default:"Não informada" }}</dd></div><div><dt>Publicação</dt><dd>{{ display_revision.published_on|date:"d/m/Y"|default:"Não informada" }}</dd></div><div><dt>Vigência</dt><dd>{{ display_revision.effective_from|date:"d/m/Y"|default:"—" }} a {{ display_revision.effective_to|date:"d/m/Y"|default:"indeterminada" }}</dd></div><div><dt>Próxima revisão</dt><dd>{{ display_revision.next_review|date:"d/m/Y"|default:"Não definida" }}</dd></div></dl>

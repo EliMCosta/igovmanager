@@ -38,6 +38,50 @@ def working(project):
     return day.isoformat()
 
 
+@pytest.mark.parametrize("permission", ["create", "reassign"])
+def test_preview_rejects_missing_operation_permission(project_setup, permission):
+    actor, project = project_setup
+    task = task_for(actor, project, "Permissão específica")
+    actor.role_assignments.get().role.capabilities.remove(f"management.tasks.{permission}")
+    operation = (
+        {"type": "create", "ref": "new:denied", "title": "Sem permissão", "structure_type": "ACTIVITY",
+         "start": working(project), "end": working(project), "assignee": actor.pk}
+        if permission == "create"
+        else {"type": "assign", "ref": str(task.pk), "assignee": actor.pk}
+    )
+    data = editor_data(actor=actor, project=project)
+    if permission == "create":
+        assert not data["can_create"]
+    else:
+        assert not data["tasks"][0]["capabilities"]["assign"]
+    with pytest.raises(PermissionDenied):
+        review(actor, project, [operation])
+
+
+def test_gantt_execution_does_not_require_task_update_permission(project_setup, user_factory):
+    from work.models import ProjectMember
+
+    actor, project = project_setup
+    member = user_factory(role=actor.role_assignments.get().role)
+    ProjectMember.objects.create(project=project, user=member, added_by=actor)
+    task = task_for(actor, project, "Execução do gestor")
+    task.assignee = member
+    task.save()
+    actor.role_assignments.get().role.capabilities.remove("management.tasks.update")
+    data = editor_data(actor=actor, project=project)
+    permissions = data["tasks"][0]["capabilities"]
+    assert permissions["execute"]
+    assert permissions["dependencies"]
+    assert not permissions["manage"]
+    assert "start" in permissions["actions"]
+    result = review(actor, project, [{"type": "transition", "ref": str(task.pk), "action": "start"}])
+    assert not result["conflicts"]
+    apply_gantt(actor=actor, project=project, token=result["token"])
+    task.refresh_from_db()
+    assert task.status == "IN_PROGRESS"
+    assert task.assignee_id == member.pk
+
+
 def test_mixed_batch_preview_is_read_only_and_apply_is_atomic(project_setup):
     actor, project = project_setup
     day = working(project)

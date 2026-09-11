@@ -330,7 +330,7 @@ def test_source_task_reuses_identity_reopens_and_resets_next_responsibility(
         assignee_id=first.pk,
         kind=TaskKind.EXECUTE,
         domain="estrategia",
-        snapshot={"participant_ids": [first.pk]},
+        snapshot={"domain_key": "estrategia", "participant_ids": [first.pk]},
     )
     task, outcome = upsert_source_task(spec)
     assert outcome == "created"
@@ -342,7 +342,7 @@ def test_source_task_reuses_identity_reopens_and_resets_next_responsibility(
             "assignee_id": second.pk,
             "kind": TaskKind.REVIEW,
             "description": "Executar a revisão.",
-            "snapshot": {"participant_ids": [second.pk]},
+            "snapshot": {"domain_key": "estrategia", "participant_ids": [second.pk]},
         }
     )
     updated, outcome = upsert_source_task(review_spec)

@@ -244,7 +244,7 @@ main:focus-visible {
   --bs-btn-hover-border-color: var(--gov-primary);
   --bs-btn-active-bg: var(--gov-primary-dark);
   --bs-btn-active-border-color: var(--gov-primary-dark);
-  background: #fff;
+  --bs-btn-bg: #fff;
 }
 
 .btn-outline-secondary {
@@ -253,7 +253,7 @@ main:focus-visible {
   --bs-btn-hover-color: var(--gov-primary-dark);
   --bs-btn-hover-bg: var(--gov-primary-soft);
   --bs-btn-hover-border-color: #92b2ac;
-  background: #fff;
+  --bs-btn-bg: #fff;
 }
 
 .btn-light {
@@ -3516,32 +3516,6 @@ form label:not([class]),
   font-size: .875rem;
 }
 
-.project-transitions .btn-outline-warning {
-  --bs-btn-color: #78500a;
-  --bs-btn-bg: #fff5db;
-  --bs-btn-border-color: #99701f;
-  --bs-btn-hover-color: #fff;
-  --bs-btn-hover-bg: #78500a;
-  --bs-btn-hover-border-color: #78500a;
-  --bs-btn-active-color: #fff;
-  --bs-btn-active-bg: #634108;
-  --bs-btn-active-border-color: #634108;
-  --bs-btn-focus-shadow-rgb: 120, 80, 10;
-}
-
-.project-transitions .btn-outline-danger {
-  --bs-btn-color: #a12636;
-  --bs-btn-bg: #fff1f2;
-  --bs-btn-border-color: #b33a4a;
-  --bs-btn-hover-color: #fff;
-  --bs-btn-hover-bg: #a12636;
-  --bs-btn-hover-border-color: #a12636;
-  --bs-btn-active-color: #fff;
-  --bs-btn-active-bg: #861e2c;
-  --bs-btn-active-border-color: #861e2c;
-  --bs-btn-focus-shadow-rgb: 161, 38, 54;
-}
-
 .workflow-action {
   max-width: 100%;
 }
@@ -3893,6 +3867,293 @@ a.panel:focus-visible {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
+}
+
+/* Management controls use restrained colors and consistent interaction states. */
+.management-body .btn {
+  --bs-btn-font-weight: 600;
+  box-shadow: none;
+  transform: none;
+}
+
+.management-body :is(.btn-primary, .btn-success) {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: #285b54;
+  --bs-btn-border-color: #285b54;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: #204b45;
+  --bs-btn-hover-border-color: #204b45;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #193e39;
+  --bs-btn-active-border-color: #193e39;
+  --bs-btn-disabled-color: #fff;
+  --bs-btn-disabled-bg: #285b54;
+  --bs-btn-disabled-border-color: #285b54;
+  --bs-btn-focus-shadow-rgb: 40, 91, 84;
+}
+
+.management-body :is(.btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-warning, .btn-outline-info) {
+  --bs-btn-color: #40534f;
+  --bs-btn-bg: #fff;
+  --bs-btn-border-color: #c3ceca;
+  --bs-btn-hover-color: #243e38;
+  --bs-btn-hover-bg: #edf2f0;
+  --bs-btn-hover-border-color: #93a69f;
+  --bs-btn-active-color: #243e38;
+  --bs-btn-active-bg: #dfe8e4;
+  --bs-btn-active-border-color: #83998f;
+  --bs-btn-disabled-color: #61716d;
+  --bs-btn-disabled-bg: #fff;
+  --bs-btn-disabled-border-color: #c3ceca;
+  --bs-btn-focus-shadow-rgb: 64, 83, 79;
+}
+
+.management-body .btn-outline-danger {
+  --bs-btn-color: #963f43;
+  --bs-btn-bg: #fff;
+  --bs-btn-border-color: #d8bfc0;
+  --bs-btn-hover-color: #803238;
+  --bs-btn-hover-bg: #faf0f0;
+  --bs-btn-hover-border-color: #b98689;
+  --bs-btn-active-color: #803238;
+  --bs-btn-active-bg: #f2dfe0;
+  --bs-btn-active-border-color: #b98689;
+  --bs-btn-disabled-color: #963f43;
+  --bs-btn-disabled-border-color: #d8bfc0;
+  --bs-btn-focus-shadow-rgb: 150, 63, 67;
+}
+
+.management-body .btn-danger {
+  --bs-btn-bg: #963f43;
+  --bs-btn-border-color: #963f43;
+  --bs-btn-hover-bg: #803238;
+  --bs-btn-hover-border-color: #803238;
+  --bs-btn-active-bg: #6c292e;
+  --bs-btn-active-border-color: #6c292e;
+  --bs-btn-disabled-bg: #963f43;
+  --bs-btn-disabled-border-color: #963f43;
+  --bs-btn-focus-shadow-rgb: 150, 63, 67;
+}
+
+.management-body .btn:focus-visible {
+  outline: 2px solid #285b54 !important;
+  outline-offset: 3px;
+}
+
+.task-action-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .5rem;
+}
+
+.task-action-list > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.task-action[open] {
+  flex-basis: 100%;
+}
+
+.task-action > summary::after {
+  content: "";
+  width: .4rem;
+  height: .4rem;
+  margin: -.2rem .1rem 0 .25rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.task-action[open] > summary::after {
+  margin-top: .2rem;
+  transform: rotate(225deg);
+}
+
+.task-action .workflow-popover {
+  width: 100%;
+  background: #f7f9f8;
+  border-radius: .4rem;
+  box-shadow: none;
+}
+
+.task-action .form-label {
+  max-width: 36rem;
+  margin-bottom: .75rem;
+}
+
+/* Compact management layout; public pages retain their own spacing. */
+.management-body .topbar {
+  min-height: 3.5rem;
+  gap: .75rem;
+}
+
+.management-content {
+  padding: 1rem;
+}
+
+.management-content :is(.panel, .detail-panel) {
+  --panel-padding: .75rem;
+}
+
+.management-content .row.g-3 {
+  --bs-gutter-x: .75rem;
+  --bs-gutter-y: .75rem;
+}
+
+.management-content .settings-overview {
+  gap: 1rem;
+}
+
+.management-content .settings-grid {
+  gap: .75rem;
+}
+
+.management-content .settings-section-heading {
+  margin-bottom: .75rem;
+}
+
+.management-content :is(.settings-card, .service-card) {
+  padding: .75rem;
+}
+
+.management-content .service-card {
+  min-height: 10rem;
+}
+
+.management-content :is(.content-heading, .module-navigation) {
+  margin-bottom: .75rem;
+}
+
+.management-content .panel-heading {
+  margin-bottom: .65rem;
+  gap: .5rem .75rem;
+}
+
+.management-content .module-navigation-row a {
+  padding-block: .5rem;
+}
+
+.management-content .nav-tabs .nav-link {
+  min-height: 2.25rem;
+  padding: .5rem .75rem;
+}
+
+.management-content .metric-card {
+  min-height: 6.5rem;
+  padding: .75rem;
+}
+
+.management-content .metric-card.compact {
+  min-height: 4.5rem;
+  gap: .35rem;
+}
+
+.management-content .metric-card.compact > :is(strong, .metric-value-link) {
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+
+.management-content .table > :not(caption) > * > * {
+  padding-block: .5rem;
+}
+
+.management-content .form-fields-grid {
+  gap: .65rem .75rem;
+}
+
+.management-content .form-label {
+  margin-bottom: .35rem;
+}
+
+.management-content .project-overview {
+  container: project-overview / inline-size;
+  margin-bottom: 1rem;
+}
+
+.management-content .project-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  align-items: stretch;
+}
+
+.management-content .project-overview-grid > * {
+  min-width: 0;
+}
+
+.management-content .project-overview .metric-card {
+  justify-content: center;
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.management-content .project-overview .metric-date {
+  font-size: 1rem !important;
+  letter-spacing: -.015em;
+  overflow-wrap: normal;
+}
+
+.management-content .project-overview .metric-date > span {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.management-content .project-transitions .panel-heading {
+  flex-wrap: wrap;
+}
+
+.management-content .project-transition-status {
+  padding: .2rem .4rem;
+  font-size: .8125rem;
+}
+
+.management-content .project-transition-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .4rem;
+}
+
+.management-content .project-transition-actions .btn {
+  padding: .375rem .5rem;
+  font-size: .8125rem;
+}
+
+.management-content .project-transition-actions > :is(form, details) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.management-content .project-transition-actions > details[open] {
+  flex-basis: 100%;
+}
+
+.management-content .project-transition-actions .workflow-popover {
+  width: 100%;
+  padding: .65rem;
+  box-shadow: none;
+}
+
+@container project-overview (min-width: 40rem) {
+  .management-content .project-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container project-overview (min-width: 64rem) {
+  .management-content .project-overview-grid {
+    grid-template-columns: minmax(0, .65fr) minmax(0, .8fr) minmax(0, 1.25fr) minmax(0, 2.3fr);
+  }
+}
+
+@media (pointer: coarse), (max-width: 767.98px) {
+  .management-content :is(.btn, .btn-icon, .form-control, .form-select),
+  .management-content .nav-tabs .nav-link,
+  .management-content .module-navigation-row a {
+    min-height: 2.75rem;
+  }
 }
 
 @media (min-width: 1800px) {

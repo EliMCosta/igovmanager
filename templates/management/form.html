@@ -1,4 +1,4 @@
-{% extends "management/base.html" %}
+{% extends task_dialog_base|default:"management/base.html" %}
 {% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }}{% endblock %}

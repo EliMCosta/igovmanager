@@ -34,14 +34,14 @@
   <div class="alert alert-warning"><strong>Última devolução:</strong> {{ change.return_reason }}{% if change.returned_by %} · {{ change.returned_by.get_full_name|default:change.returned_by.username }}{% endif %}</div>
 {% endif %}
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-3">
   <div class="col-md-3"><article class="metric-card compact"><span>Risco</span><strong>{{ change.risk_score|default:"—" }}</strong><small>{{ change.risk_level }}</small></article></div>
   <div class="col-md-3"><article class="metric-card compact"><span>Processos impactados</span><strong>{{ change.impact_snapshot.processes|length }}</strong></article></div>
   <div class="col-md-3"><article class="metric-card compact"><span>Serviços impactados</span><strong>{{ change.impact_snapshot.services|length }}</strong></article></div>
   <div class="col-md-3"><article class="metric-card compact metric-attention"><span>Conflitos de janela</span><strong>{{ change.impact_snapshot.concurrent_changes|length }}</strong></article></div>
 </div>
 
-<section class="panel mb-4">
+<section class="panel mb-3">
   <p class="lead detail-prose">{{ change.description }}</p>
   <dl class="detail-grid">
     <div><dt>Janela planejada</dt><dd>{{ change.planned_start|date:"d/m/Y H:i" }} a {{ change.planned_end|date:"d/m/Y H:i" }}</dd></div>
@@ -53,16 +53,16 @@
 </section>
 
 {% if change.impact_snapshot %}
-  <div class="row g-4 mb-4">
+  <div class="row g-3 mb-3">
     <div class="col-xl-4"><section class="panel h-100"><h2>Processos impactados</h2>{% for item in change.impact_snapshot.processes %}<div class="person-row"><strong>{{ item.label }}</strong><span>Criticidade: {{ item.criticality }}</span></div>{% empty %}<p>Nenhum processo alcançado.</p>{% endfor %}</section></div>
     <div class="col-xl-4"><section class="panel h-100"><h2>Serviços impactados</h2>{% for item in change.impact_snapshot.services %}<div class="person-row"><strong>{{ item.label }}</strong><span>Criticidade: {{ item.criticality }}</span></div>{% empty %}<p>Nenhum serviço de negócio alcançado.</p>{% endfor %}</section></div>
     <div class="col-xl-4"><section class="panel h-100"><h2>Suporte e contratos</h2>{% for item in change.impact_snapshot.contracts %}<div class="person-row"><strong>{{ item.label }}</strong><span>{{ item.supplier }} · {{ item.support_contact|default:"sem contato" }}</span></div>{% empty %}<p>Nenhum contrato alcançado.</p>{% endfor %}{% for item in change.impact_snapshot.suppliers %}<div class="person-row"><strong>{{ item.label }}</strong><span>{{ item.support_contact|default:"sem contato" }}</span></div>{% endfor %}</section></div>
   </div>
-  <section class="panel mb-4"><h2>Mudanças concorrentes</h2>{% for item in change.impact_snapshot.concurrent_changes %}<div class="person-row"><strong>{{ item.reference }} · {{ item.title }}</strong><span>{{ item.planned_start }} a {{ item.planned_end }}</span></div>{% empty %}<p>Nenhum conflito de janela detectado no momento da avaliação.</p>{% endfor %}</section>
+  <section class="panel mb-3"><h2>Mudanças concorrentes</h2>{% for item in change.impact_snapshot.concurrent_changes %}<div class="person-row"><strong>{{ item.reference }} · {{ item.title }}</strong><span>{{ item.planned_start }} a {{ item.planned_end }}</span></div>{% empty %}<p>Nenhum conflito de janela detectado no momento da avaliação.</p>{% endfor %}</section>
 {% endif %}
 
 {% if workflow.can_decide %}
-  <section class="panel mb-4">
+  <section class="panel mb-3">
     <h2>Decisão</h2>
     <form method="post">
       {% csrf_token %}
@@ -85,7 +85,7 @@
 {% endif %}
 
 {% if workflow.can_reassign %}
-  <section class="panel mb-4">
+  <section class="panel mb-3">
     <h2>Reatribuir decisão</h2>
     {% module_link 'management:change-reassign' hide %}<form method="post" action="{% url 'management:change-reassign' change.pk %}" class="row g-3 align-items-end">
       {% csrf_token %}
@@ -96,7 +96,7 @@
   </section>
 {% endif %}
 
-{% if change.decision_at %}<section class="panel mb-4"><h2>Decisão registrada</h2><p class="preline detail-prose">{{ change.decision_notes }}</p><small>{{ change.decision_by.get_full_name|default:change.decision_by.username }} · {{ change.decision_at|date:"d/m/Y H:i" }}</small></section>{% endif %}
+{% if change.decision_at %}<section class="panel mb-3"><h2>Decisão registrada</h2><p class="preline detail-prose">{{ change.decision_notes }}</p><small>{{ change.decision_by.get_full_name|default:change.decision_by.username }} · {{ change.decision_at|date:"d/m/Y H:i" }}</small></section>{% endif %}
 
 {% if change.status == 'APPROVED' and 'governance.changes.execute' in capabilities %}
   <section class="panel">

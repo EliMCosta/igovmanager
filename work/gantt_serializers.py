@@ -63,6 +63,8 @@ class GanttSimulationSerializer(serializers.Serializer):
 class GanttEditorSerializer(WorkspaceSerializer):
     version = serializers.CharField()
     can_edit = serializers.BooleanField()
+    can_create = serializers.BooleanField()
+    new_task_capabilities = serializers.DictField()
     dependency_graph = serializers.ListField(child=serializers.DictField())
     reason = serializers.CharField(allow_blank=True)
     actor = serializers.IntegerField()

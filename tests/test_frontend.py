@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
@@ -216,6 +217,12 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         "csrf_token": "review-token",
         "show_settings_navigation": True,
         "can_administer_access": True,
+        "can_manage_users": True,
+        "can_manage_access_roles": True,
+        "can_manage_sod": True,
+        "can_view_units": True,
+        "can_view_integrations": True,
+        "can_view_reference_data": True,
         "global_capabilities": [
             "settings.units.manage",
             "settings.integrations.view",
@@ -356,6 +363,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                     approach="HYBRID",
                 ),
                 "tab": "trabalho",
+                "can_create_task": True,
                 "priorities": [("HIGH", "Alta")],
             },
         ),
@@ -433,9 +441,32 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         get_approach_display="Híbrido",
         get_status_display="Planejado",
         status="PLANNED",
+        progress_percent=17,
+        health="OVERDUE",
+        planned_start=date(2026, 3, 1),
+        planned_end=date(2027, 3, 14),
         unit=SimpleNamespace(code="TIC"),
         _meta=SimpleNamespace(model_name="fixture"),
     )
+    for status, label in [
+        ("ACTIVE", "Ativo"),
+        ("PAUSED", "Pausado"),
+        ("PLANNED", "Planejado"),
+        ("COMPLETED", "Concluído"),
+        ("CANCELLED", "Cancelado"),
+    ]:
+        for access in ["manager", "readonly", "restricted"]:
+            variant = SimpleNamespace(**(vars(project) | {"status": status, "get_status_display": label}))
+            (tmp_path / f"project-summary-{status}-{access}.html").write_text(
+                render_to_string(
+                    "management/project_detail.html",
+                    context | {
+                        "project": variant,
+                        "detailed": access != "restricted",
+                        "can_execute_project": access == "manager",
+                    },
+                )
+            )
     for tab in [
         "overview",
         "trabalho",

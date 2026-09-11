@@ -18,6 +18,7 @@ from work.project_services import (
     execution_start,
     guard_execution_reset,
     guard_transition,
+    move_card,
     save_dependency,
 )
 from work.services import transition_task
@@ -251,6 +252,59 @@ def test_actual_start_later_than_plan_is_used_for_start_constraints(project_setu
     assert not conflicts
     assert changes[0]["start"] == WorkCalendar(project).add(today, 1).isoformat()
     assert not dependency_ready(dep, today)
+
+
+@pytest.mark.parametrize("kind", ["SS", "SF", "FS", "FF"])
+@pytest.mark.parametrize("lag", [-1, 0, 2])
+def test_early_execution_releases_dependency_from_actual_event(project_setup, kind, lag):
+    actor, project = project_setup
+    today = timezone.localdate()
+    planned = today + timedelta(days=20)
+    first = task_for(actor, project, "Origem antecipada", start_date=planned, due_date=planned)
+    second = task_for(actor, project, "Destino", start_date=planned, due_date=planned)
+    first = transition_task(actor=actor, task=first, action="done")
+    dep = TaskDependency(predecessor=first, successor=second, dependency_type=kind, lag=lag, created_by=actor)
+    calendar = WorkCalendar(project)
+    ready_on = calendar.add(today, lag + (kind == "FS"))
+    while not calendar.working(ready_on):
+        ready_on += timedelta(days=1)
+    assert not dependency_ready(dep, ready_on - timedelta(days=1))
+    assert dependency_ready(dep, ready_on)
+
+
+def test_kanban_can_start_after_predecessor_started_ahead_of_plan(project_setup):
+    from work.models import CalendarException
+    from work.project_queries import workspace_data
+
+    actor, project = project_setup
+    today = timezone.localdate()
+    CalendarException.objects.create(project=project, date=today, working=True, label="Dia de execução")
+    planned = today + timedelta(days=15)
+    first = task_for(actor, project, "Organizar capacitação", start_date=planned, due_date=planned)
+    second = task_for(actor, project, "Preparar laboratório", start_date=planned, due_date=planned)
+    save_dependency(actor=actor, predecessor=first, successor=second, dependency_type="SS")
+    first = transition_task(actor=actor, task=first, action="done")
+    row = next(row for row in workspace_data(project, actor)["tasks"] if row["id"] == str(second.pk))
+    assert not row["blocked_start"]
+    second = move_card(actor=actor, task=second, version=second.updated_at.isoformat(), action="start")
+    assert second.status == "IN_PROGRESS"
+
+
+@pytest.mark.parametrize("kind", ["SS", "SF", "FS", "FF"])
+def test_schedule_uses_actual_events_when_predecessor_executed_early(project_setup, kind):
+    actor, project = project_setup
+    today = timezone.localdate()
+    planned = today + timedelta(days=20)
+    first = task_for(actor, project, "Origem antecipada", start_date=planned, due_date=planned)
+    first = transition_task(actor=actor, task=first, action="done")
+    day = WorkCalendar(project).add(today, 1)
+    second = task_for(actor, project, "Destino", start_date=day, due_date=day)
+    dep = TaskDependency(predecessor=first, successor=second, dependency_type=kind, created_by=actor)
+    changes, conflicts = calculate_schedule(
+        projects=[project], tasks={str(t.pk): t for t in [first, second]}, dependencies=[dep], changes={}
+    )
+    assert not conflicts
+    assert not changes
 
 
 def test_typed_batch_rollback_preserves_relations_and_audit(project_setup, monkeypatch):

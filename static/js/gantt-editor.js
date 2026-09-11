@@ -3,6 +3,7 @@
   const source = document.getElementById("project-gantt-editor-data");
   if (!source) return;
   const base = JSON.parse(source.textContent);
+  const detailURLs = new Map(JSON.parse(document.getElementById("project-gantt-data").textContent).map(task => [task.id, task.url]));
   const root = document.querySelector(".project-timeline");
   const toolbar = root.querySelector("[data-gantt-editor-toolbar]");
   const message = root.querySelector("[data-gantt-editor-message]");
@@ -41,8 +42,8 @@
   const svg = (tag, attrs) => { const element = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value); return element; };
   const current = id => tasks.find(task => task.id === id);
   const isGroup = task => task.type === "PACKAGE" || tasks.some(child => child.parent === task.id);
-  const canDates = task => !isGroup(task) && !task.source_managed && task.status === "TODO" && task.capabilities.edit;
-  const canEdit = task => !task.source_managed && !["DONE", "CANCELLED"].includes(task.status) && task.capabilities.edit;
+  const canDates = task => !isGroup(task) && !task.source_managed && task.status === "TODO" && task.capabilities.manage;
+  const canEdit = task => !task.source_managed && !["DONE", "CANCELLED"].includes(task.status) && task.capabilities.manage;
   const visibleTasks = () => tasks.filter(task => {
     if (!visibleIds.has(task.id) || !task.start || !task.end) return false;
     let parent = current(task.parent);
@@ -59,13 +60,13 @@
       if (op.type === "create") {
         task = { id: op.ref, title: op.title, start: op.start, end: op.end, type: op.structure_type,
           parent: op.parent || null, status: "TODO", assignee: op.assignee, progress: 0, priority: "NORMAL",
-          capabilities: { edit: true, dates: true }, required_role: op.required_role, required_capability: op.required_capability,
+          capabilities: clone(base.new_task_capabilities), required_role: op.required_role, required_capability: op.required_capability,
           acceptance_criteria: op.acceptance_criteria || "", source_managed: false };
         tasks.push(task); visibleIds.add(task.id);
       } else if (op.type === "update") task.title = op.title;
       else if (op.type === "dates") { task.start = op.start; task.end = op.end; visibleIds.add(task.id); }
       else if (op.type === "assign") { task.assignee = op.assignee; if (op.assignee === null) task.status = "TODO"; }
-      else if (op.type === "transition") { task.status = targets[op.action]; if (op.action === "reopen") task.capabilities.edit = true; }
+      else if (op.type === "transition") task.status = targets[op.action];
       else if (op.type === "dependency") {
         dependencies = dependencies.filter(dep => dep.id !== op.ref);
         dependencies.push({ id: op.ref, predecessor: op.predecessor, successor: op.successor, lag: op.lag, dependency_type: op.dependency_type || base.dependencies.find(dep => dep.id === op.ref)?.dependency_type || "FS" });
@@ -102,11 +103,13 @@
   }
 
   function controls() {
+    root.dataset.ganttPending = String(history.length > 0);
     $("[data-gantt-undo]").disabled = busy || !history.length;
     $("[data-gantt-redo]").disabled = busy || !future.length;
     $("[data-gantt-review]").disabled = busy || !history.length;
-    $("[data-gantt-new]").disabled = busy;
+    $("[data-gantt-new]").disabled = busy || !base.can_create;
     $("[data-gantt-discard]").disabled = busy;
+    $("[data-gantt-discard]").textContent = history.length ? "Descartar e sair" : "Sair da edição";
     root.setAttribute("aria-busy", String(busy));
   }
 
@@ -134,6 +137,7 @@
       const selection = $("[data-gantt-selection]");
       selection.replaceChildren(node("span", `${selectedIds.size} selecionada(s) · Ctrl + clique para selecionar`), node("strong", task.title), node("span", `${task.status_label} · ${task.assignee_name} · ${task.start || "Sem início"} → ${task.end || "Sem término"}`),
         button("Editar atividade", () => taskPanel(id)), button("Dependências", () => dependencyPanel(id)));
+      if (detailURLs.get(id)) selection.append(node("a", "Ver detalhes", { href: detailURLs.get(id) }));
       if (!canDates(task)) selection.append(node("span", isGroup(task) ? "Datas calculadas pelos filhos." : task.capabilities.reason || "Esta atividade não permite reagendamento."));
     }
     if (!task) $("[data-gantt-selection]").replaceChildren(node("span", "0 selecionadas · Ctrl + clique para selecionar"));
@@ -190,8 +194,8 @@
       dependencies: dependencies.filter(dep => dep.successor === task.id && shown.has(dep.predecessor)).map(dep => dep.predecessor),
       custom_class: `project-status-${task.status.toLowerCase()}`,
     })), {
-      view_mode: scale.value, language: "pt", readonly: true, bar_height: 20, padding: 7,
-      upper_header_height: 36, lower_header_height: 30, container_height: Math.min(480, 76 + rows.length * 27 + 18),
+      view_mode: scale.value, language: "pt", readonly: true, bar_height: 14, padding: 17,
+      upper_header_height: 36, lower_header_height: 30, container_height: Math.min(480, 76 + rows.length * 31 + 18),
       infinite_padding: false, scroll_to: rows.map(task => task.start).sort()[0], auto_move_label: false,
       move_dependencies: false, snap_at: "1d", popup: false, today_button: false,
       is_weekend: day => !working(key(day)), holidays: { "#f1f4f9": "weekend", "#fff0f3": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: escape(day.label || "Exceção de calendário") })) },
@@ -201,25 +205,26 @@
       wrapper.setAttribute("role", "button"); wrapper.setAttribute("tabindex", "0");
       wrapper.setAttribute("aria-label", `${task.title}, ${task.start} a ${task.end}. Enter para editar.`);
       const x = Number(bar.getAttribute("x")), y = Number(bar.getAttribute("y")), width = Number(bar.getAttribute("width"));
+      const height = Number(bar.getAttribute("height"));
       if (task.type === "MILESTONE") {
         bar.setAttribute("width", "14"); bar.setAttribute("height", "14");
-        bar.setAttribute("y", y + 3);
-        bar.setAttribute("transform", `rotate(45 ${x + 7} ${y + 10})`);
+        bar.setAttribute("y", y + (height - 14) / 2);
+        bar.setAttribute("transform", `rotate(45 ${x + 7} ${y + height / 2})`);
         wrapper.querySelector(".bar-progress").style.display = "none";
         const label = wrapper.querySelector(".bar-label"); label.classList.add("big"); label.setAttribute("x", x + 36);
       }
       if (canDates(task)) {
         wrapper.classList.add("gantt-editable");
-        wrapper.append(svg("rect", { x: x - 1, y: y - 1.5, width: Math.max(14, task.type === "MILESTONE" ? 14 : width) + 2, height: 23, fill: "transparent", "data-gesture": "move", class: "gantt-move-target" }));
+        wrapper.append(svg("rect", { x: x - 1, y: y - 1.5, width: Math.max(14, task.type === "MILESTONE" ? 14 : width) + 2, height: height + 3, fill: "transparent", "data-gesture": "move", class: "gantt-move-target" }));
         if (task.type !== "MILESTONE") for (const [side, at] of [["left", x], ["right", x + width]]) {
-          wrapper.append(svg("rect", { x: at - 4, y: y - 1.5, width: 8, height: 23, rx: 2, "data-gesture": side, class: "gantt-resize-target" }));
+          wrapper.append(svg("rect", { x: at - 4, y: y - 1.5, width: 8, height: height + 3, rx: 2, "data-gesture": side, class: "gantt-resize-target" }));
         }
       }
       const barLabel = wrapper.querySelector(".bar-label.big");
       if (barLabel && task.type !== "MILESTONE") barLabel.setAttribute("x", Math.max(Number(barLabel.getAttribute("x")), x + width + 22));
       if (!isGroup(task)) for (const port of ["S", "F"]) wrapper.append(svg("circle", {
         cx: port === "S" ? x - 11 : x + (task.type === "MILESTONE" ? 14 : width) + 11,
-        cy: y + 10, r: 6, "data-gesture": "link", "data-port": port, class: "gantt-link-target",
+        cy: y + height / 2, r: 6, "data-gesture": "link", "data-port": port, class: "gantt-link-target",
         "aria-label": `${port === "S" ? "Início" : "Término"} de ${task.title}`, role: "button",
       }));
     }
@@ -250,18 +255,22 @@
   function draftActions(task) {
     if (isGroup(task)) return [];
     const allowed = [];
-    if (String(task.assignee) === String(base.actor)) {
+    if (task.capabilities.execute) {
       if (["TODO", "WAITING", "BLOCKED"].includes(task.status)) allowed.push("start");
       if (task.status === "IN_PROGRESS") allowed.push("wait");
       if (["TODO", "IN_PROGRESS", "WAITING"].includes(task.status)) allowed.push("block");
       if (!["DONE", "CANCELLED"].includes(task.status) && !task.source_managed) allowed.push("done");
     }
-    if (!task.source_managed) allowed.push(["DONE", "CANCELLED"].includes(task.status) ? "reopen" : "cancel");
+    if (!task.source_managed) {
+      if (["DONE", "CANCELLED"].includes(task.status)) { if (task.capabilities.manage) allowed.push("reopen"); }
+      else if (task.capabilities.cancel) allowed.push("cancel");
+    }
     return allowed;
   }
   function taskPanel(id = null, initialDay = null) {
     if (busy) return;
     const task = id ? current(id) : null;
+    if (!task && !base.can_create) { say("Você não tem permissão para criar atividades neste projeto."); return; }
     if (task) { selected = id; if (!selectedIds.has(id)) selectedIds = new Set([id]); }
     const content = panel(task ? "Editar atividade" : "Nova atividade");
     const form = node("form", null); content.append(form);
@@ -288,7 +297,8 @@
       type.addEventListener("change", () => { end.disabled = type.value === "MILESTONE"; if (end.disabled) end.value = start.value; });
       start.addEventListener("change", () => { if (type.value === "MILESTONE") end.value = start.value; });
     } else {
-      title.disabled = assignee.disabled = !canEdit(task);
+      title.disabled = !canEdit(task);
+      assignee.disabled = task.source_managed || ["DONE", "CANCELLED"].includes(task.status) || !task.capabilities.assign;
       start.disabled = end.disabled = !canDates(task);
       if (task.type === "MILESTONE") { end.disabled = true; start.addEventListener("change", () => { end.value = start.value; }); }
       action = field(form, "Alterar situação", "action", "", [{ id: "", label: "Manter situação" }, ...draftActions(task).map(value => ({ id: value, label: actions[value] }))]);
@@ -373,8 +383,20 @@
     return payload;
   }
   function viewState() {
+    if (!active) {
+      const container = $(".gantt-container");
+      const rows = [...root.querySelectorAll("[data-gantt-row].is-selected")];
+      const ids = rows.map(row => row.dataset.ganttRow);
+      return { scale: $("[data-gantt-scale]").value,
+        collapsed: [...root.querySelectorAll("[data-hierarchy-toggle][aria-expanded=false]")].map(button => button.dataset.hierarchyToggle),
+        left: container?.scrollLeft || 0, top: container?.scrollTop || 0,
+        selected: root.querySelector("[data-gantt-row].is-active")?.dataset.ganttRow || ids.at(-1) || null, selectedIds: ids };
+    }
     return { scale: scale?.value || $("[data-gantt-scale]").value, collapsed: [...collapsed], left: chart?.$container.scrollLeft || 0, top: chart?.$container.scrollTop || 0, selected, selectedIds: [...selectedIds] };
   }
+  document.addEventListener("project-view-save", () => {
+    try { sessionStorage.setItem(storageKey, JSON.stringify(viewState())); } catch { /* Session storage may be disabled. */ }
+  });
   function reloadSaved() {
     try { sessionStorage.setItem(storageKey, JSON.stringify(viewState())); } catch { /* The saved data remains valid when browser storage is unavailable. */ }
     history = []; future = []; window.location.reload();
@@ -558,8 +580,8 @@
       say(`${task.title}: ${start} → ${end}`);
       const wrapper = [...host.querySelectorAll(".bar-wrapper")].find(element => element.dataset.id === task.id);
       let ghost = host.querySelector(".gantt-drag-preview");
-      if (!ghost) { ghost = svg("rect", { class: "gantt-drag-preview", height: 20, rx: 2 }); chart.$svg.append(ghost); }
-      ghost.setAttribute("x", xForDay(start)); ghost.setAttribute("y", Number(wrapper.querySelector(".bar").getAttribute("y")) + (task.type === "MILESTONE" ? -3 : 0));
+      if (!ghost) { ghost = svg("rect", { class: "gantt-drag-preview", height: chart.options.bar_height, rx: 2 }); chart.$svg.append(ghost); }
+      ghost.setAttribute("x", xForDay(start)); ghost.setAttribute("y", Number(wrapper.querySelector(".bar").getAttribute("y")) - (task.type === "MILESTONE" ? (chart.options.bar_height - 14) / 2 : 0));
       ghost.setAttribute("width", Math.max(3, xForDay(add(end, 1)) - xForDay(start)));
     });
     window.addEventListener("pointerup", event => {
@@ -644,7 +666,7 @@
     collapsed = new Set([...root.querySelectorAll("[data-hierarchy-toggle][aria-expanded='false']")].map(element => element.dataset.hierarchyToggle));
     root.classList.add("gantt-is-editing"); root.setAttribute("tabindex", "-1");
     $("[data-gantt-edit]").hidden = true; $("[data-gantt-edit-actions]").hidden = false;
-    const replaceControl = selector => { const previous = $(selector), replacement = previous.cloneNode(true); previous.replaceWith(replacement); replacement.disabled = false; return replacement; };
+    const replaceControl = selector => { const previous = $(selector), replacement = previous.cloneNode(true); if (previous instanceof HTMLSelectElement) replacement.value = previous.value; previous.replaceWith(replacement); replacement.disabled = false; return replacement; };
     scale = replaceControl("[data-gantt-scale]"); startButton = replaceControl("[data-gantt-start]"); todayButton = replaceControl("[data-gantt-today]");
     const oldContainer = $(".gantt-container");
     const oldScroll = oldContainer ? { left: oldContainer.scrollLeft, top: oldContainer.scrollTop } : null;
@@ -663,7 +685,7 @@
     startButton.addEventListener("click", () => chart?.set_scroll_position(visibleTasks().map(task => task.start).sort()[0]));
     todayButton.addEventListener("click", () => chart?.scroll_current());
     list.addEventListener("scroll", () => { if (chart && chart.$container.scrollTop !== list.scrollTop) chart.$container.scrollTop = list.scrollTop; }, { passive: true });
-    bindPointer(); controls(); host.focus(); say("Edição ativada. Ctrl + clique para selecionar. As alterações serão salvas juntas após revisão.");
+    bindPointer(); controls(); host.focus(); say("Edição ativa · Ctrl + clique: seleção múltipla.");
   }
   $("[data-gantt-edit]").addEventListener("click", startEditing);
   $("[data-gantt-new]").addEventListener("click", () => taskPanel());
@@ -672,8 +694,9 @@
   $("[data-gantt-review]").addEventListener("click", review);
   $("[data-gantt-discard]").addEventListener("click", () => {
     if (busy) return;
+    if (!history.length) { reloadSaved(); return; }
     const content = panel("Descartar alterações pendentes?");
-    content.append(node("p", "As alterações deste rascunho serão perdidas."), button("Descartar rascunho", () => { history = []; future = []; previewChanges = []; reviewToken = null; closePanel(); derive(); draw(); controls(); say("Rascunho descartado."); }), button("Continuar editando", closePanel));
+    content.append(node("p", "As alterações deste rascunho serão perdidas e o Gantt voltará ao modo de visualização."), button("Descartar e sair", reloadSaved), button("Continuar editando", closePanel));
   });
   $("[data-gantt-help]").addEventListener("click", () => {
     const content = panel("Atalhos do Gantt");

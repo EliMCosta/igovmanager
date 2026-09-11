@@ -1,39 +1,163 @@
 (() => {
   "use strict";
-  document.querySelectorAll("[data-project-viewport]").forEach(viewport => {
-    const updateHeight = () => {
-      if (document.fullscreenElement === viewport) return;
-      const top = viewport.getBoundingClientRect().top + window.scrollY;
-      viewport.style.setProperty("--project-viewport-top", `${Math.ceil(top)}px`);
+  document.querySelectorAll("[data-dependency-trigger]").forEach(trigger => {
+    const popup = document.getElementById(trigger.getAttribute("popovertarget"));
+    let closeTimer;
+    const position = () => {
+      const rect = trigger.getBoundingClientRect();
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - popup.offsetWidth - 8));
+      const below = rect.bottom + 6;
+      const top = below + popup.offsetHeight <= window.innerHeight - 8 ? below : Math.max(8, rect.top - popup.offsetHeight - 6);
+      popup.style.left = `${left}px`;
+      popup.style.top = `${top}px`;
     };
-    updateHeight();
-    const observer = new ResizeObserver(() => requestAnimationFrame(updateHeight));
-    observer.observe(viewport.parentElement);
-    window.addEventListener("resize", updateHeight);
-    const expand = viewport.querySelector("[data-project-expand]");
-    if (!expand || !document.fullscreenEnabled) return;
-    const originalLabel = expand.getAttribute("aria-label");
-    expand.hidden = false;
-    expand.addEventListener("click", async () => {
-      const message = viewport.querySelector("[data-project-expand-message]");
-      message.textContent = "";
-      try {
-        if (document.fullscreenElement === viewport) await document.exitFullscreen();
-        else await viewport.requestFullscreen();
-      } catch {
-        message.textContent = "Não foi possível alterar a tela cheia. Tente novamente.";
-      }
+    const show = () => {
+      clearTimeout(closeTimer);
+      popup.showPopover();
+      position();
+    };
+    const leave = () => {
+      closeTimer = setTimeout(() => {
+        if (!trigger.matches(":hover, :focus") && !popup.matches(":hover, :focus-within")) popup.hidePopover();
+      }, 150);
+    };
+    trigger.addEventListener("mouseenter", show);
+    trigger.addEventListener("focus", show);
+    trigger.addEventListener("mouseleave", leave);
+    trigger.addEventListener("blur", leave);
+    // Hover/focus may already have opened the list before a click or tap.
+    trigger.addEventListener("click", event => { event.preventDefault(); show(); });
+    popup.addEventListener("mouseenter", () => clearTimeout(closeTimer));
+    popup.addEventListener("mouseleave", leave);
+    popup.addEventListener("toggle", () => {
+      if (popup.matches(":popover-open")) position();
     });
-    document.addEventListener("fullscreenchange", () => {
-      const expanded = document.fullscreenElement === viewport;
-      const label = expanded ? "Restaurar visualização" : originalLabel;
+    const reposition = () => { if (popup.matches(":popover-open")) position(); };
+    window.addEventListener("resize", reposition);
+    document.addEventListener("scroll", reposition, true);
+  });
+  document.querySelectorAll("[data-project-viewport]").forEach(viewport => {
+    const expand = viewport.querySelector("[data-project-expand]");
+    if (!expand) return;
+    const message = viewport.querySelector("[data-project-expand-message]");
+    const originalLabel = expand.getAttribute("aria-label");
+    const storageKey = `project-view:${viewport.dataset.projectViewport || location.pathname}`;
+    const workspace = viewport.closest(".management-main") || viewport.closest(".management-content") || document.body;
+    const placeholder = document.createElement("div");
+    placeholder.hidden = true;
+    placeholder.setAttribute("aria-hidden", "true");
+    viewport.before(placeholder);
+    const full = document.createElement("button");
+    full.type = "button";
+    full.className = "btn btn-sm btn-outline-secondary";
+    full.dataset.projectFullscreen = "";
+    expand.before(full);
+    expand.hidden = false;
+    // The justification dialog must remain interactive when background siblings are inert.
+    const moveDialog = document.querySelector("[data-move-dialog]");
+    if (viewport.querySelector("[data-project-board]") && moveDialog) viewport.append(moveDialog);
+    let mode = "normal", background = [], saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(storageKey) || "null"); } catch { /* A new view still works without session storage. */ }
+    const scrollElements = () => [viewport, ...viewport.querySelectorAll(".project-board, .project-column-cards, .gantt-container, [data-gantt-list]")];
+    const capture = () => ({
+      mode, scroll: scrollElements().map(element => [element.scrollLeft, element.scrollTop]),
+      compact: viewport.querySelector("[data-board-compact]")?.checked,
+      page: [window.scrollX, window.scrollY],
+      focus: viewport.querySelector("a:focus")?.getAttribute("href"),
+      gantt: viewport.querySelector("#project-gantt") && !document.getElementById("project-gantt-editor-data") ? {
+        scale: viewport.querySelector("[data-gantt-scale]")?.value,
+        collapsed: [...viewport.querySelectorAll("[data-hierarchy-toggle][aria-expanded=false]")].map(button => button.dataset.hierarchyToggle),
+        selected: viewport.querySelector("[data-gantt-row].is-selected")?.dataset.ganttRow,
+      } : null,
+    });
+    const persist = () => {
+      document.dispatchEvent(new CustomEvent("project-view-save"));
+      try { sessionStorage.setItem(storageKey, JSON.stringify(capture())); }
+      catch { if (message) message.textContent = "O navegador não permite guardar a visualização nesta sessão. Ela não será restaurada após recarregar."; }
+    };
+    const updateBounds = () => {
+      const top = placeholder.hidden ? viewport.getBoundingClientRect().top + window.scrollY : placeholder.getBoundingClientRect().top + window.scrollY;
+      viewport.style.setProperty("--project-viewport-top", `${Math.ceil(top)}px`);
+      const rect = workspace.getBoundingClientRect();
+      const bar = document.querySelector(".management-main > .topbar");
+      const left = Math.max(0, rect.left);
+      const right = Math.min(window.innerWidth, rect.right);
+      const upper = Math.max(0, Math.min(window.innerHeight, bar?.getBoundingClientRect().bottom || 0));
+      viewport.style.setProperty("--project-workspace-left", `${left}px`);
+      viewport.style.setProperty("--project-workspace-top", `${upper}px`);
+      viewport.style.setProperty("--project-workspace-width", `${Math.max(0, right - left)}px`);
+      viewport.style.setProperty("--project-workspace-height", `${window.innerHeight - upper}px`);
+    };
+    const setMode = next => {
+      const scroll = scrollElements().map(element => [element, element.scrollLeft, element.scrollTop]);
+      if (mode === "normal" && next !== "normal") {
+        placeholder.style.height = `${viewport.getBoundingClientRect().height}px`;
+        placeholder.hidden = false;
+      }
+      background.forEach(([element, inert]) => { element.inert = inert; });
+      background = [];
+      if (next !== "normal") {
+        let branch = viewport;
+        const boundary = next === "fullscreen" ? document.body : (viewport.closest(".management-content") || workspace);
+        while (branch !== boundary && branch.parentElement) {
+          for (const sibling of branch.parentElement.children) {
+            if (sibling !== branch) { background.push([sibling, sibling.inert]); sibling.inert = true; }
+          }
+          branch = branch.parentElement;
+        }
+      }
+      mode = next;
+      viewport.dataset.projectViewMode = mode;
+      placeholder.hidden = mode === "normal";
+      document.documentElement.classList.toggle("project-view-expanded", mode !== "normal");
+      const label = mode === "normal" ? originalLabel : "Contrair";
       expand.querySelector("[data-action-label]").textContent = label;
       expand.setAttribute("aria-label", label);
       expand.title = label;
-      expand.setAttribute("aria-pressed", String(expanded));
-      updateHeight();
-      if (!expanded) expand.focus({ preventScroll: true });
-    });
+      expand.setAttribute("aria-pressed", String(mode !== "normal"));
+      full.hidden = mode === "normal";
+      full.textContent = mode === "fullscreen" ? "Voltar ao workspace" : "Tela cheia";
+      full.title = full.textContent;
+      updateBounds();
+      scroll.forEach(([element, left, top]) => { element.scrollLeft = left; element.scrollTop = top; });
+      persist();
+    };
+    expand.addEventListener("click", () => { setMode(mode === "normal" ? "workspace" : "normal"); expand.focus({ preventScroll: true }); });
+    full.addEventListener("click", () => { setMode(mode === "fullscreen" ? "workspace" : "fullscreen"); full.focus({ preventScroll: true }); });
+    const observer = new ResizeObserver(() => requestAnimationFrame(updateBounds));
+    observer.observe(workspace);
+    observer.observe(viewport.parentElement);
+    const topbar = document.querySelector(".management-main > .topbar");
+    if (topbar) observer.observe(topbar);
+    window.addEventListener("resize", updateBounds);
+    window.addEventListener("scroll", updateBounds, { passive: true });
+    window.addEventListener("pagehide", persist);
+    viewport.addEventListener("project-view-save-request", persist);
+    setMode(["workspace", "fullscreen"].includes(saved?.mode) ? saved.mode : "normal");
+    window.addEventListener("load", restore, { once: true });
+    function restore() {
+      if (!saved) return;
+      if (saved.gantt) {
+        const scale = viewport.querySelector("[data-gantt-scale]");
+        if (scale && saved.gantt.scale) { scale.value = saved.gantt.scale; scale.dispatchEvent(new Event("change")); }
+        viewport.querySelectorAll("[data-hierarchy-toggle]").forEach(button => {
+          if (saved.gantt.collapsed.includes(button.dataset.hierarchyToggle)) button.click();
+        });
+        [...viewport.querySelectorAll("[data-gantt-locate]")].find(button => button.dataset.ganttLocate === saved.gantt.selected)?.click();
+      }
+      const compact = viewport.querySelector("[data-board-compact]");
+      if (compact && typeof saved.compact === "boolean") { compact.checked = saved.compact; compact.dispatchEvent(new Event("change")); }
+      requestAnimationFrame(() => {
+        scrollElements().forEach((element, index) => {
+          const position = saved.scroll?.[index];
+          if (position) { element.scrollLeft = position[0]; element.scrollTop = position[1]; }
+        });
+        if (saved.page) window.scrollTo(...saved.page);
+        if (saved.focus) [...viewport.querySelectorAll("a")].find(link => link.getAttribute("href") === saved.focus)?.focus({ preventScroll: true });
+        saved = null;
+      });
+    }
+    if (document.readyState === "complete") restore();
   });
   const hierarchyRows = [...document.querySelectorAll("[data-hierarchy-row]")];
   const collapsed = new Set();
@@ -109,8 +233,8 @@
       };
       const chart = new window.Gantt(host, tasks, {
         view_mode: "Week", language: "pt", readonly: true,
-        bar_height: 20, padding: 7, upper_header_height: 36, lower_header_height: 30,
-        container_height: Math.min(480, 76 + tasks.length * 27 + 18),
+        bar_height: 14, padding: 17, upper_header_height: 36, lower_header_height: 30,
+        container_height: Math.min(480, 76 + tasks.length * 31 + 18),
         infinite_padding: false, scroll_to: tasks.reduce((start, task) => task.start < start ? task.start : start, tasks[0].start),
         today_button: false, auto_move_label: false,
         is_weekend: day => workingExceptions.has(dateKey(day)) ? !workingExceptions.get(dateKey(day)) : [0, 6].includes(day.getDay()),
@@ -159,7 +283,7 @@
           selectedId = ancestors.get(selectedId).find(id => visibleIds.has(id)) || null;
         }
         const left = chart.$container.scrollLeft;
-        chart.options.container_height = Math.min(480, 76 + visibleTasks.length * 27 + 18);
+        chart.options.container_height = Math.min(480, 76 + visibleTasks.length * 31 + 18);
         chart.refresh(visibleTasks);
         chart.$container.scrollLeft = left;
         list.scrollTop = chart.$container.scrollTop;
@@ -224,10 +348,13 @@
     form.elements.justification.placeholder = reasonLabel ? "Explique o motivo" : "";
     form.elements.justification.disabled = !reasonLabel;
     const button = form.querySelector("[data-action-submit]");
-    button.textContent = action ? form.elements.action.selectedOptions[0].textContent : "Mover para o fim";
+    button.disabled = form.elements.action.selectedOptions[0].disabled;
+    button.textContent = button.disabled ? "Selecione uma ação" : action ? form.elements.action.selectedOptions[0].textContent : "Mover para o fim";
     button.classList.toggle("btn-outline-danger", action === "cancel");
     button.classList.toggle("btn-outline-primary", action !== "cancel");
-    form.querySelector("[data-action-help]").textContent = action === "cancel"
+    form.querySelector("[data-action-help]").textContent = button.disabled
+      ? "Escolha uma ação para alterar a situação da atividade."
+      : action === "cancel"
       ? "A atividade será marcada como cancelada. O cartão continuará no histórico do projeto."
       : action ? "Altera a situação da atividade e move o cartão para a coluna correspondente."
         : "Move o cartão para o final da coluna atual, sem alterar a situação.";
@@ -263,18 +390,53 @@
       announcement.textContent = "Movimentação cancelada.";
     }
   });
-  board.addEventListener("submit", event => {
+  let submitting = false;
+  board.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (submitting) return;
     const form = event.target;
     if (["wait", "block", "cancel", "reopen"].includes(form.elements.action.value) && !form.elements.justification.value.trim()) {
-      event.preventDefault();
       requestReason(form);
     } else {
+      submitting = true;
+      board.setAttribute("aria-busy", "true");
       announcement.textContent = "Aplicando movimentação…";
+      try {
+        const response = await fetch(form.getAttribute("action"), {
+          method: "POST",
+          body: new FormData(form),
+          headers: { Accept: "application/json" },
+        });
+        if (!response.headers.get("Content-Type")?.includes("application/json")) {
+          throw new Error("Não foi possível confirmar a movimentação. Atualize o quadro e verifique sua sessão antes de tentar novamente.");
+        }
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Não foi possível aplicar a movimentação.");
+        if (typeof result.url !== "string" || !result.url) throw new Error("Resposta inválida. Atualize o quadro para conferir a movimentação.");
+        window.location.assign(result.url);
+      } catch (error) {
+        announcement.textContent = error instanceof TypeError
+          ? "Falha de conexão. Não foi possível confirmar a movimentação. Atualize o quadro antes de tentar novamente."
+          : error.message;
+      } finally {
+        submitting = false;
+        board.removeAttribute("aria-busy");
+      }
     }
   });
+  board.querySelectorAll("[data-task]").forEach(card => {
+    if (!card.querySelector("[data-card-handle]")) return;
+    card.draggable = true;
+    card.querySelectorAll("h4 a").forEach(link => { link.draggable = false; });
+    // Leave form controls and text selection inside the actions panel native.
+    card.addEventListener("pointerdown", event => {
+      card.draggable = !event.target.closest("details, button, input, select, textarea, a:not(h4 a), [contenteditable]");
+    });
+  });
   board.addEventListener("dragstart", event => {
-    if (!event.target.closest("[data-card-handle]")) { event.preventDefault(); return; }
-    dragged = event.target.closest("[data-task]");
+    const card = event.target.closest("[data-task]");
+    if (submitting || !card?.draggable || !card.querySelector("[data-card-handle]")) { event.preventDefault(); return; }
+    dragged = card;
     event.dataTransfer.setData("text/plain", dragged.dataset.task);
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setDragImage(dragged, 30, 20);
@@ -319,8 +481,10 @@
     const target = column.dataset.status;
     const actions = { TODO: "reopen", IN_PROGRESS: "start", WAITING: "wait", BLOCKED: "block", DONE: "done", CANCELLED: "cancel" };
     const action = previous === target ? "" : actions[target];
-    if (![...form.elements.action.options].some(option => option.value === action)) {
-      announcement.textContent = "Movimentação indisponível para seu perfil ou para o estado atual da atividade. Consulte as opções em Ações da atividade.";
+    if (![...form.elements.action.options].some(option => option.value === action && !option.disabled)) {
+      announcement.textContent = previous === "TODO" && target === "WAITING"
+        ? "A atividade precisa estar em andamento antes de ficar aguardando. Para registrar um impedimento antes do início, use Bloqueada e informe o motivo."
+        : "Movimentação indisponível para seu perfil ou para o estado atual da atividade. Consulte as opções em Ações da atividade.";
       return;
     }
     form.elements.action.value = action;

@@ -36,8 +36,9 @@ test("projeto híbrido: Gantt, dependências, Kanban e check-in com evidência",
   await blocked.locator("summary").click();
   await blocked.locator("select[name=action]").selectOption("start");
   await blocked.getByRole("button", { name: "Iniciar / retomar", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Movimentação não aplicada" })).toBeVisible();
-  await page.getByRole("link", { name: "Voltar ao quadro" }).click();
+  await expect(page.locator("[data-board-announcement]")).toContainText("Dependência pendente");
+  await expect(page).toHaveURL(/\/visoes\/kanban\/$/);
+  await expect(blocked).toBeVisible();
   const independent = page.locator(`[data-task="${fixture.c}"]`);
   await page.getByLabel("Cartões compactos").check();
   await expect(page.locator("[data-project-board]")).toHaveClass(/is-compact/);
@@ -208,8 +209,10 @@ test("Kanban cabe na janela, rola por coluna e restaura a expansão", async ({ p
   expect(await page.locator(".project-column-cards").last().evaluate(element => element.scrollTop)).toBe(0);
   const scroll = await cards.evaluate(element => element.scrollTop);
   await page.getByRole("button", { name: "Expandir quadro" }).click();
-  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
-  await page.getByRole("button", { name: "Restaurar visualização" }).click();
+  await expect(viewport).toHaveAttribute("data-project-view-mode", "workspace");
+  await page.getByRole("button", { name: "Tela cheia", exact: true }).click();
+  await expect(viewport).toHaveAttribute("data-project-view-mode", "fullscreen");
+  await page.getByRole("button", { name: "Contrair" }).click();
   await expect(page.getByRole("button", { name: "Expandir quadro" })).toBeFocused();
   expect(await cards.evaluate(element => element.scrollTop)).toBe(scroll);
   await page.setViewportSize({ width: 390, height: 844 });

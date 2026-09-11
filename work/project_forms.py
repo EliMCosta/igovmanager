@@ -14,6 +14,7 @@ from .models import (
     TaskDependency,
 )
 from .permissions import project_queryset_for_user, task_queryset_for_user
+from .project_queries import checkin_results
 from .project_services import RESOURCE_FIELDS, RESOURCE_MODELS, can_reference
 
 
@@ -43,6 +44,8 @@ class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
             ),
             "cost": project.costs.all(),
         }
+        if "key_result" in self.fields and self._meta.model == RESOURCE_MODELS["check-ins"]:
+            scopes["key_result"] = checkin_results(project, actor)
         from .models import OKRCheckIn
 
         scopes["corrects"] = OKRCheckIn.objects.filter(key_result__objective__cycle__project=project)

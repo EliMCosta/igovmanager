@@ -5,13 +5,15 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Sum
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from core.models import CapabilityCode
 from core.module_access import availability_for_request
+from core.permissions import has_action_capability
 from core.unit_scope import active_unit_scope
 
 from .gantt_services import editor_data
@@ -27,7 +29,7 @@ from .models import (
 )
 from .permissions import can_manage_project, can_view_task, project_queryset_for_user, task_queryset_for_user
 from .project_forms import BaselineForm, DependencyForm, ScheduleForm, record_form
-from .project_queries import cost_totals, workspace_data
+from .project_queries import checkin_results, cost_totals, workspace_data
 from .project_services import (
     RESOURCE_MODELS,
     ProjectConflict,
@@ -185,6 +187,11 @@ def workspace(request, pk, tab):
         "project": project,
         "tab": tab,
         "can_manage": can_manage_project(request.user, project),
+        "can_assign_members": can_manage_project(request.user, project, action="assign"),
+        "can_create_task": project.status not in {"COMPLETED", "CANCELLED"}
+        and has_action_capability(
+            request.user, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(project.unit_id or "")
+        ),
         "rows": rows,
         "scope_rows": [row for row in rows if row["type"] == "PACKAGE"],
         "execution_rows": [
@@ -356,7 +363,11 @@ def resource_list(request, pk, kind):
             "records": rows,
             "delivery": delivery,
             "can_manage": can_manage_project(request.user, project),
-            "can_add": (can_manage_project(request.user, project) or kind == "check-ins")
+            "can_add": (
+                checkin_results(project, request.user).exists()
+                if kind == "check-ins"
+                else can_manage_project(request.user, project)
+            )
             and not (kind == "abertura" and records),
             "tab": "okrs"
             if kind in {"ciclos", "objetivos", "resultados-chave", "check-ins", "contribuicoes"}
@@ -536,6 +547,7 @@ def baseline_create(request, pk):
 def card_move(request, pk, task_pk):
     project = project_for_request(request, pk)
     task = get_object_or_404(Task, project=project, pk=task_pk)
+    json_response = request.headers.get("Accept") == "application/json"
     try:
         move_card(
             actor=request.user,
@@ -546,17 +558,21 @@ def card_move(request, pk, task_pk):
             before=request.POST.get("before") or None,
         )
     except PermissionDenied as exc:
+        if json_response:
+            return JsonResponse({"error": str(exc)}, status=403)
         messages.error(request, str(exc))
     except ValidationError as exc:
+        if json_response:
+            return JsonResponse(
+                {"error": "; ".join(exc.messages)},
+                status=409 if isinstance(exc, ProjectConflict) else 400,
+            )
         messages.error(request, "; ".join(exc.messages))
-        return render(
-            request,
-            "management/project_action_error.html",
-            {"project": project, "error": "; ".join(exc.messages)},
-            status=409 if isinstance(exc, ProjectConflict) else 400,
-        )
     query = request.GET.urlencode()
-    return redirect(workspace_url(project, "kanban") + (f"?{query}" if query else ""))
+    url = workspace_url(project, "kanban") + (f"?{query}" if query else "")
+    if json_response:
+        return JsonResponse({"url": url})
+    return redirect(url)
 
 
 @login_required

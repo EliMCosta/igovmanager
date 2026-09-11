@@ -1,5 +1,5 @@
 {% load govtic %}
-<section aria-labelledby="executive-pulse-title" class="mb-4">
+<section aria-labelledby="executive-pulse-title" class="mb-3">
   <h2 class="visually-hidden" id="executive-pulse-title">Pulso executivo</h2>
   <div class="row g-3 dashboard-metrics">
     {% for kpi in kpis %}
@@ -19,7 +19,7 @@
   </div>
 </section>
 
-<section class="mb-4" aria-labelledby="domain-overview-title">
+<section class="mb-3" aria-labelledby="domain-overview-title">
   <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">Cobertura integrada</span><h2 id="domain-overview-title">Panorama por domínio</h2></div></div>
   <div class="row g-3">
     {% for domain in domain_overview %}
@@ -44,7 +44,7 @@
   </div>
 </section>
 
-<div class="row g-4">
+<div class="row g-3">
   <div class="col-12">
     <section class="panel dashboard-priority-panel h-100" aria-labelledby="scope-priorities-title">
       <div class="panel-heading"><div><span class="eyebrow text-primary">Agenda crítica</span><h2 id="scope-priorities-title" tabindex="-1">Prioridades do escopo</h2></div><span class="dashboard-count">{{ priorities|length }} de até 12</span></div>

@@ -35,7 +35,7 @@
 </form>
 
 {% if root %}
-<div class="row g-4">
+<div class="row g-3">
   <div class="col-xl-8">
     <section class="panel">
       <div class="panel-heading"><div><h2>Subgrafo de {{ root.label }}</h2><p class="small text-muted mb-0">Profundidade {{ depth }}</p></div><span class="graph-loading" data-graph-loading role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Carregando</span></div>
@@ -48,13 +48,13 @@
       </details>
     </section>
 
-    <section class="panel mt-4">
+    <section class="panel mt-3">
       <div class="panel-heading"><div><h2 class="h5">Relações diretas</h2><p class="small text-muted mb-0">Edite ou remova ligações conectadas ao nó raiz.</p></div></div>
       <div class="operational-list">{% for edge in related_edges %}<article class="border rounded p-3 mb-2 d-flex justify-content-between gap-3 align-items-start"><div><strong>{{ edge.source.label }}</strong> {{ edge.get_relation_display|lower }} <strong>{{ edge.target.label }}</strong>{% if edge.notes %}<small class="d-block text-muted">{{ edge.notes }}</small>{% endif %}</div>{% if can_edit_edges %}<div class="d-flex gap-2 flex-wrap">{% module_link 'management:edge-edit' hide %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:edge-edit' edge.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endmodule_link %}{% module_link 'management:edge-delete' hide %}<a class="btn btn-sm btn-outline-danger" href="{% url 'management:edge-delete' edge.pk %}">Remover</a>{% endmodule_link %}</div>{% endif %}</article>{% empty %}<p class="text-muted mb-0">Nenhuma relação direta.</p>{% endfor %}</div>
     </section>
   </div>
   <div class="col-xl-4">
-    <section class="panel mb-4"><h2>Processos afetados</h2><p class="small text-muted">Processos consumidores, incluindo seus macroprocessos.</p><ul class="impact-list">{% for item in impacted_processes %}<li>{{ item.label }}</li>{% empty %}<li>Nenhum processo afetado.</li>{% endfor %}</ul></section>
+    <section class="panel mb-3"><h2>Processos afetados</h2><p class="small text-muted">Processos consumidores, incluindo seus macroprocessos.</p><ul class="impact-list">{% for item in impacted_processes %}<li>{{ item.label }}</li>{% empty %}<li>Nenhum processo afetado.</li>{% endfor %}</ul></section>
     <section class="panel"><h2>Serviços afetados</h2><p class="small text-muted">Serviços de negócio que consomem este nó direta ou indiretamente.</p><ul class="impact-list">{% for item in impacted_services %}<li>{{ item.label }}</li>{% empty %}<li>Nenhum serviço afetado.</li>{% endfor %}</ul></section>
   </div>
 </div>

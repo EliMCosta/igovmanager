@@ -1,10 +1,17 @@
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
-from .models import OKRObjective, TaskDependency, TaskStatus, TaskStructure
-from .permissions import can_manage_task, can_view_task, task_queryset_for_user
+from .models import KeyResult, OKRObjective, TaskDependency, TaskStatus, TaskStructure
+from .permissions import can_manage_project, can_manage_task, can_view_task, task_queryset_for_user
 from .project_services import require_detail
+
+
+def checkin_results(project, actor):
+    results = KeyResult.objects.filter(objective__cycle__project=project, objective__cycle__state="ACTIVE")
+    if not can_manage_project(actor, project):
+        results = results.filter(Q(owner=actor) | Q(objective__owner=actor))
+    return results
 
 
 def outcomes(project, actor, rows=None):
@@ -62,9 +69,23 @@ def workspace_data(project, actor, *, unit_scope=None):
     from .project_services import dependency_ready
 
     blocked_start, blocked_finish = set(), set()
+    pending_dependencies = {}
     for dep in incoming:
         if not dependency_ready(dep):
             (blocked_start if dep.dependency_type[1] == "S" else blocked_finish).add(dep.successor_id)
+            if dep.successor_id in visible_ids:
+                visible = can_view_task(actor, dep.predecessor)
+                pending_dependencies.setdefault(dep.successor_id, []).append(
+                    {
+                        "title": dep.predecessor.title,
+                        "status": dep.predecessor.get_status_display(),
+                        "origin": "conclusão" if dep.dependency_type[0] == "F" else "início",
+                        "target": "início" if dep.dependency_type[1] == "S" else "conclusão",
+                        "lag": dep.lag + (dep.dependency_type == "FS"),
+                    }
+                    if visible
+                    else {"title": "Atividade restrita"}
+                )
     blocked = blocked_start | blocked_finish
     children = {}
     for task in tasks:
@@ -106,12 +127,13 @@ def workspace_data(project, actor, *, unit_scope=None):
                 "end": task.due_date.isoformat() if task.due_date else None,
                 "version": task.updated_at.isoformat(),
                 "board_actions": capabilities(actor, task, grouped_ids)["actions"],
-                "can_order": task.assignee_id == actor.pk or can_manage_task(actor, task),
+                "can_order": can_manage_task(actor, task),
                 "source_managed": task.source_managed,
                 "source_url": task.source_url,
                 "blocked_by_dependency": task.pk in blocked,
                 "blocked_start": task.pk in blocked_start,
                 "blocked_finish": task.pk in blocked_finish,
+                "pending_dependencies": pending_dependencies.get(task.pk, []),
                 "acceptance_criteria": task.acceptance_criteria,
             }
         )

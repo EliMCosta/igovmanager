@@ -9,10 +9,17 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
-from core.models import AccessRole, Capability
+from core.models import AccessRole, Capability, CapabilityCode
+from core.permissions import has_action_capability
 
 from .models import Project, Task, TaskDependency, TaskStatus, TaskStructure
-from .permissions import can_manage_project, can_manage_task, can_view_task
+from .permissions import (
+    can_execute_task,
+    can_manage_project,
+    can_manage_task,
+    can_reassign_task,
+    can_view_task,
+)
 from .project_queries import workspace_data
 from .project_services import (
     ProjectConflict,
@@ -83,7 +90,7 @@ def capabilities(actor, task, grouped):
     )
     actions = []
     if not group:
-        if task.assignee_id == actor.pk:
+        if can_execute_task(actor, task):
             if task.status in {TaskStatus.TODO, TaskStatus.WAITING, TaskStatus.BLOCKED}:
                 actions.append("start")
             if task.status == TaskStatus.IN_PROGRESS:
@@ -92,14 +99,21 @@ def capabilities(actor, task, grouped):
                 actions.append("block")
             if not task.is_terminal and not task.source_managed:
                 actions.append("done")
-        if can_manage_task(actor, task) and not task.source_managed:
-            actions.append("reopen" if task.is_terminal else "cancel")
+        if not task.source_managed:
+            if task.is_terminal and can_manage_task(actor, task):
+                actions.append("reopen")
+            elif not task.is_terminal and can_manage_task(actor, task, action="delete"):
+                actions.append("cancel")
     return {
+        "manage": can_manage_task(actor, task),
+        "execute": can_execute_task(actor, task),
+        "cancel": can_manage_task(actor, task, action="delete"),
+        "assign": can_reassign_task(actor, task),
         "edit": edit,
         "dates": dates,
         "reason": reason,
         "actions": actions,
-        "dependencies": can_manage_task(actor, task),
+        "dependencies": bool(task.project_id and can_manage_project(actor, task.project)),
     }
 
 
@@ -122,6 +136,12 @@ def editor_data(*, actor, project):
         {
             "version": _version(projects),
             "can_edit": allowed,
+            "can_create": allowed and has_action_capability(
+                actor, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(project.unit_id or "")
+            ),
+            "new_task_capabilities": capabilities(
+                actor, Task(project=project, unit=project.unit, assignee=actor), set()
+            ),
             "dependency_graph": [
                 {"predecessor": str(dep.predecessor_id), "successor": str(dep.successor_id)}
                 for dep in dependencies.values()
@@ -222,6 +242,10 @@ def _preview(*, actor, project, version, operations):
             kind, ref = op["type"], op["ref"]
             grouped = {task.parent_id for task in tasks.values() if task.parent_id}
             if kind == "create":
+                if not has_action_capability(
+                    actor, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(project.unit_id or "")
+                ):
+                    raise PermissionDenied("Você não pode criar atividades neste projeto.")
                 if not ref.startswith("new:") or ref in tasks:
                     raise ValidationError("Referência de nova atividade inválida ou duplicada.")
                 parent = _related(Task, op.get("parent"))
@@ -297,7 +321,7 @@ def _preview(*, actor, project, version, operations):
                     dependencies[ref] = dep
             else:
                 task = tasks.get(ref)
-                if not task or task.project_id != project.pk or not can_manage_task(actor, task):
+                if not task or task.project_id != project.pk:
                     raise PermissionDenied("Atividade fora do projeto ou sem permissão.")
                 if kind == "transition":
                     prepare_task_transition(
@@ -317,7 +341,11 @@ def _preview(*, actor, project, version, operations):
                     task.title = op["title"]
                     validate_draft_task(task, dependencies.values())
                 elif kind == "assign":
-                    if not capabilities(actor, task, grouped)["edit"]:
+                    if not can_reassign_task(actor, task) and not (
+                        op["assignee"] is None and task.assignee_id == actor.pk
+                    ):
+                        raise PermissionDenied("Você não pode atribuir esta tarefa.")
+                    if task.is_terminal or task.source_managed:
                         raise ValidationError("Esta atividade não permite alterar responsável.")
                     task.assignee = _related(get_user_model(), op["assignee"])
                     if task.assignee is None:

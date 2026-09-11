@@ -1,3 +1,0 @@
-{% extends "management/base.html" %}
-{% block title %}Movimentação não aplicada{% endblock %}
-{% block content %}<h1>Movimentação não aplicada</h1><p role="alert">{{ error }}</p>{% module_link 'management:project-workspace' hide %}<a class="btn-icon btn btn-primary" href="{% url 'management:project-workspace' project.pk 'kanban' %}" title="Voltar ao quadro" aria-label="Voltar ao quadro">{% include "_action_icon.html" with name="back" label="Voltar ao quadro" %}</a>{% endmodule_link %}{% endblock %}

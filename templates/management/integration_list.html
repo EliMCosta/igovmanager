@@ -3,7 +3,7 @@
 {% block title %}Integrações{% endblock %}
 {% block content %}
 <div class="content-heading"><div><span class="eyebrow text-primary">Configurações</span><h1>Integrações GLPI</h1><p>Conexões versionadas, acompanhamento da sincronização e conflitos sem sobrescrita silenciosa.</p></div>{% if 'settings.integrations.create' in global_capabilities %}<a class="btn btn-primary" href="{% url 'management:integration-create' %}">Nova conexão</a>{% endif %}</div>
-<div class="row g-4">
+<div class="row g-3">
   {% for item in connections %}<div class="col-lg-6"><article class="panel h-100" id="connection-{{ item.pk }}"{% if item.latest_job.status == 'PENDING' or item.latest_job.status == 'RUNNING' or item.latest_job.status == 'RETRY' %} hx-get="{% url 'management:integration-list' %}" hx-trigger="every 3s" hx-select="#connection-{{ item.pk }}" hx-swap="outerHTML"{% endif %}>
     <div class="panel-heading"><div><h2>{{ item.name }}</h2><span class="badge text-bg-{% if item.enabled %}success{% else %}secondary{% endif %}">{{ item.get_version_display }}</span></div>{% if 'settings.integrations.update' in global_capabilities %}<a href="{% url 'management:integration-edit' item.pk %}">Configurar</a>{% endif %}</div>
     <dl><dt>URL</dt><dd>{{ item.base_url }}</dd><dt>Direção</dt><dd>{{ item.get_direction_display }}</dd><dt>Última sincronização</dt><dd>{{ item.last_sync_at|date:"d/m/Y H:i"|default:"Nunca" }}</dd></dl>
@@ -15,7 +15,7 @@
   </article></div>{% empty %}<div class="col-12"><div class="empty-state">Nenhuma conexão GLPI configurada.</div></div>{% endfor %}
 </div>
 
-<section class="panel mt-4">
+<section class="panel mt-3">
   <div class="panel-heading"><div><h2>Conflitos pendentes</h2><p class="mb-0 text-muted">Abra o detalhe para comparar os campos antes de escolher uma versão.</p></div><span class="badge text-bg-warning">{{ conflict_page.paginator.count }}</span></div>
   <form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
   <div class="filter-search"><label class="visually-hidden" for="conflict-query">Pesquisar conflito</label><input class="form-control" id="conflict-query" name="q" value="{{ query }}" placeholder="Identificador, tipo ou conexão"></div>

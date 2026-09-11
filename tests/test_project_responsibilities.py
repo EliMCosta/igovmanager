@@ -252,3 +252,70 @@ def test_project_management_requires_responsibility_even_with_permission(
     assert not can_manage_project(superuser, project)
     superuser.is_active = False
     assert not can_manage_project(superuser, project)
+
+
+def test_project_manager_edits_and_executes_member_task(client, project_values, user_factory):
+    from django.urls import reverse
+
+    from tests.planning_helpers import plan_execution
+    from work.permissions import can_execute_task
+    from work.project_services import move_card
+    from work.services import add_project_member, create_task, transition_project
+
+    manager = project_values["actor"]
+    member = user_factory()
+    project = create_project(**project_values)
+    plan_execution(project=project)
+    project = transition_project(actor=manager, project=project, target_status="ACTIVE")
+    add_project_member(actor=manager, project=project, user=member, unit=project.unit)
+    task = create_task(actor=manager, project=project, assignee=member, title="Entrega do integrante")
+    assert can_execute_task(manager, task)
+    client.force_login(manager)
+    detail = client.get(reverse("management:task-detail", args=[task.pk]))
+    assert detail.context["can_edit_task"]
+    assert detail.context["can_execute"]
+    response = client.patch(
+        f"/api/v1/tarefas/{task.pk}/",
+        {"title": "Entrega revisada pelo gestor"},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    task.refresh_from_db()
+    assert task.title == "Entrega revisada pelo gestor"
+    move_card(actor=manager, task=task, version=task.updated_at.isoformat(), action="start")
+    for action, status in [("wait", "WAITING"), ("block", "BLOCKED"), ("start", "IN_PROGRESS"), ("done", "DONE")]:
+        response = client.post(
+            f"/api/v1/tarefas/{task.pk}/{action}/", {"justification": "Atualização pelo gestor"}
+        )
+        assert response.status_code == 200, response.content
+        task.refresh_from_db()
+        assert task.status == status
+        assert task.assignee_id == member.pk
+        assert task.updated_by_id == manager.pk
+
+
+def test_task_execution_does_not_extend_to_other_members_or_read_only_managers(
+    project_values, user_factory
+):
+    from django.core.exceptions import PermissionDenied
+
+    from core.models import Capability
+    from work.permissions import can_execute_task
+    from work.services import add_project_member, create_task, transition_task
+
+    manager = project_values["actor"]
+    member = user_factory()
+    outsider = user_factory()
+    grant_work_management(outsider)
+    project = create_project(**project_values)
+    add_project_member(actor=manager, project=project, user=outsider, unit=project.unit)
+    add_project_member(actor=manager, project=project, user=member, unit=project.unit)
+    task = create_task(actor=manager, project=project, assignee=member, title="Entrega restrita")
+    assert not can_execute_task(outsider, task)
+    with pytest.raises(PermissionDenied):
+        transition_task(actor=outsider, task=task, action="block", justification="Indevido")
+    role = manager.role_assignments.get(role_id="TEST_WORK_MANAGER").role
+    role.capabilities.remove(Capability.objects.get(pk="management.tasks.execute"))
+    assert not can_execute_task(manager, task)
+    with pytest.raises(PermissionDenied):
+        transition_task(actor=manager, task=task, action="block", justification="Sem permissão")

@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
+from django.views.decorators.vary import vary_on_headers
 
 from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit
@@ -47,6 +48,7 @@ from .models import (
 )
 from .permissions import (
     can_claim_task,
+    can_execute_task,
     can_manage_project,
     can_manage_task,
     can_reassign_task,
@@ -225,6 +227,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "can_execute_project": can_manage_project(request.user, project, action="execute"),
         "can_assign_members": can_manage_project(request.user, project, action="assign"),
         "can_create_task": detailed
+        and project.status not in {"COMPLETED", "CANCELLED"}
         and has_action_capability(
             request.user,
             CapabilityCode.TASKS_MANAGE,
@@ -473,6 +476,7 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
 
 
 @login_required
+@vary_on_headers("X-Project-Dialog")
 def task_detail(request: HttpRequest, pk) -> HttpResponse:
     task = _task_for_user(request.user, pk)
     task = (
@@ -495,13 +499,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "can_assign": can_reassign_task(request.user, task),
         "can_cancel": can_manage_task(request.user, task, action="delete"),
         "can_claim": can_claim_task(request.user, task),
-        "can_execute": task.assignee_id == request.user.pk
-        and has_action_capability(
-            request.user,
-            CapabilityCode.TASKS_MANAGE,
-            "execute",
-            unit_id=str(task.unit_id or ""),
-        ),
+        "can_execute": can_execute_task(request.user, task),
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}),
         "reason_form": ReasonForm(),
@@ -590,10 +588,13 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
                 )
                 and (attachment.uploaded_by_id == request.user.pk or context["can_cancel"])
             )
+    if request.headers.get("X-Project-Dialog") == "1":
+        context["task_dialog_base"] = "management/_task_dialog_base.html"
     return render(request, "management/task_detail.html", context)
 
 
 @login_required
+@vary_on_headers("X-Project-Dialog")
 def task_edit(request: HttpRequest, pk) -> HttpResponse:
     task = _task_for_user(request.user, pk)
     self_owned = bool(
@@ -629,6 +630,11 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
+            "task_dialog_base": (
+                "management/_task_dialog_base.html"
+                if request.headers.get("X-Project-Dialog") == "1"
+                else "management/base.html"
+            ),
             "title": "Editar tarefa",
             "eyebrow": "Gestão",
             "cancel_url": reverse("management:task-detail", args=[task.pk]),
@@ -679,6 +685,8 @@ def task_assign(request: HttpRequest, pk) -> HttpResponse:
             messages.error(request, _validation_text(exc))
         else:
             messages.success(request, "Responsável atualizado.")
+    else:
+        messages.error(request, "Selecione um responsável válido.")
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -736,6 +744,8 @@ def task_checklist_add(request: HttpRequest, pk) -> HttpResponse:
             add_checklist_item(actor=request.user, task=task, title=form.cleaned_data["title"])
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
+    else:
+        messages.error(request, "Informe um título válido para o item.")
     return redirect("management:task-detail", pk=task.pk)
 
 
