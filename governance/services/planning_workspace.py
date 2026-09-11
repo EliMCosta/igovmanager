@@ -130,6 +130,9 @@ def relation_links(item, user, cycle):
     names = {f.name for f in item._meta.many_to_many}
     for field, route in (
         ("services", "service-detail"),
+        ("products", "product-detail"),
+        ("applications", "application-detail"),
+        ("configuration_items", "configuration-item-detail"),
         ("processes", "process-detail"),
         ("contracts", "contract-detail"),
         ("governance_risks", "risk-detail"),
@@ -685,6 +688,9 @@ def monitoring_workspace(period, user, *, mine=False):
 def planning_form_sections(form):
     optional_names = {
         "services",
+        "products",
+        "applications",
+        "configuration_items",
         "processes",
         "contracts",
         "governance_risks",

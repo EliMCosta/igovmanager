@@ -190,6 +190,8 @@ def task_pool_policy(task: Task) -> TaskPoolPolicy | None:
 
 
 def can_claim_task(user, task: Task) -> bool:
+    if task.structure_type != "ACTIVITY":
+        return False
     if not has_action_capability(
         user,
         CapabilityCode.TASKS_MANAGE,
@@ -316,7 +318,7 @@ def task_queryset_for_user(
     )
     pools = Q(assignee__isnull=True) & ~Q(status__in=TERMINAL_TASK_STATUSES)
     if claimable_only:
-        candidates = queryset.filter(pools).distinct()
+        candidates = queryset.filter(pools, structure_type="ACTIVITY").distinct()
         direct = Q(pk__in=[])
     elif managed_only:
         candidates = queryset.filter(managed).distinct()

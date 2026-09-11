@@ -67,6 +67,11 @@ def _active_users_for_program(program):
 
 
 class ComplianceStyledForm(forms.ModelForm):
+    def _save_m2m(self):
+        from governance.services.portfolio import preserve_hidden_portfolio_links
+        preserve_hidden_portfolio_links(self.instance, self.cleaned_data, {name: field.queryset for name, field in self.fields.items() if name in {"products", "applications", "configuration_items"}})
+        super()._save_m2m()
+
     field_labels = {
         "active": "Ativo",
         "actual_maturity": "Maturidade atual (0–5)",
@@ -294,6 +299,9 @@ class ProgramControlForm(ComplianceStyledForm):
             "local_title",
             "implementation_guidance",
             "services",
+            "products",
+            "applications",
+            "configuration_items",
             "processes",
             "contracts",
             "next_due",
@@ -305,6 +313,8 @@ class ProgramControlForm(ComplianceStyledForm):
         unit_id = self.instance.baseline.program.unit_id
         self.fields["owner"].queryset = _active_users_for_program(self.instance.baseline.program)
         if unit_id:
+            for field in ("products", "applications", "configuration_items"):
+                self.fields[field].queryset = self.fields[field].queryset.filter(unit_id=unit_id)
             self.fields["services"].queryset = self.fields["services"].queryset.filter(unit_id=unit_id)
             self.fields["processes"].queryset = self.fields["processes"].queryset.filter(unit_id=unit_id)
             self.fields["contracts"].queryset = self.fields["contracts"].queryset.filter(unit_id=unit_id)

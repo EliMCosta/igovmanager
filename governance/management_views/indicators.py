@@ -238,8 +238,7 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
 def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
     if not any(
-        has_action_capability(request.user, capability, action)
-        for capability in INDICATOR_WRITE_ROLES
+        has_action_capability(request.user, capability, action) for capability in INDICATOR_WRITE_ROLES
     ):
         raise PermissionDenied
     indicator = get_object_or_404(PerformanceIndicator, pk=pk) if pk else None
@@ -269,6 +268,9 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
             protected = {
                 "unit",
                 "service",
+                "product",
+                "application",
+                "configuration_item",
                 "process",
                 "contract",
                 "objective",
@@ -318,6 +320,9 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
                 "owner",
                 "unit_of_measure",
                 "service",
+                "product",
+                "application",
+                "configuration_item",
                 "process",
                 "contract",
                 "objective",
@@ -388,8 +393,7 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
 def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpResponse:
     action = "update" if measurement_pk else "create"
     if not any(
-        has_action_capability(request.user, capability, action)
-        for capability in INDICATOR_WRITE_ROLES
+        has_action_capability(request.user, capability, action) for capability in INDICATOR_WRITE_ROLES
     ):
         raise PermissionDenied
     indicator = get_object_or_404(PerformanceIndicator, pk=pk)

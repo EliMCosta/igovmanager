@@ -1,0 +1,155 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+
+from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import CapabilityCode
+from core.permissions import has_action_capability, scope_queryset
+from governance.forms import ApplicationForm, ConfigurationItemForm, ProductForm
+from governance.management_views.common import _check_action_unit, _limit_form_units, _page
+from governance.models import (
+    Application,
+    ConfigurationItem,
+    Lifecycle,
+    Product,
+    TopologyEdge,
+    TopologyReachability,
+)
+from governance.services.topology import scoped_topology_nodes
+
+CATALOGS = {
+    "product": (Product, ProductForm, CapabilityCode.PRODUCTS_MANAGE, "Produtos", "Novo produto"),
+    "application": (
+        Application,
+        ApplicationForm,
+        CapabilityCode.APPLICATIONS_MANAGE,
+        "Aplicações",
+        "Nova aplicação",
+    ),
+    "configuration-item": (
+        ConfigurationItem,
+        ConfigurationItemForm,
+        CapabilityCode.CONFIGURATION_ITEMS_MANAGE,
+        "Itens de configuração",
+        "Novo item de configuração",
+    ),
+}
+
+
+@login_required
+def portfolio_list(request, *, kind):
+    model, _, capability, title, create_label = CATALOGS[kind]
+    records = scope_queryset(model.objects.select_related("unit", "owner"), request.user)
+    query = request.GET.get("q", "").strip()
+    lifecycle = request.GET.get("lifecycle", "")
+    if query:
+        records = records.filter(Q(name__icontains=query) | Q(description__icontains=query))
+    if lifecycle in Lifecycle.values:
+        records = records.filter(lifecycle=lifecycle)
+    else:
+        lifecycle = ""
+    page = _page(request, records)
+    filters = list_filter_context(
+        clear_url=reverse(f"management:{kind}-list"),
+        total=page.paginator.count,
+        filter_id=f"{kind}-filters",
+        controls=[
+            search_filter("q", "Pesquisar", query, placeholder="Nome ou descrição"),
+            choice_filter("lifecycle", "Ciclo de vida", lifecycle, Lifecycle.choices, empty_label="Todos"),
+        ],
+        active_labels=[query or None, dict(Lifecycle.choices).get(lifecycle)],
+    )
+    return render(
+        request,
+        "management/portfolio_list.html",
+        {
+            "title": title,
+            "page": page,
+            "external_nodes": scoped_topology_nodes(request.user)
+            .filter(kind="CI")
+            .exclude(external_source="")
+            .filter(label__icontains=query)
+            .order_by("label")[:25]
+            if kind == "configuration-item"
+            else [],
+            "create_label": create_label,
+            "create_url": reverse(f"management:{kind}-create"),
+            "detail_route": f"management:{kind}-detail",
+            "can_create": has_action_capability(request.user, capability, "create"),
+            **filters,
+        },
+    )
+
+
+@login_required
+def portfolio_detail(request, pk, *, kind):
+    model, _, capability, title, _ = CATALOGS[kind]
+    record = get_object_or_404(
+        scope_queryset(model.objects.select_related("unit", "owner"), request.user), pk=pk
+    )
+    visible = scoped_topology_nodes(request.user)
+    node = record.topology_node
+    edges = TopologyEdge.objects.filter(
+        Q(source=node) | Q(target=node), source__in=visible, target__in=visible
+    ).select_related("source", "target")
+    context = {
+        "record": record,
+        "title": title,
+        "is_product": kind == "product",
+        "edges": edges,
+        "edit_url": reverse(f"management:{kind}-edit", args=[pk]),
+        "can_edit": has_action_capability(request.user, capability, "update", unit_id=str(record.unit_id)),
+        "indicators": scope_queryset(record.indicators.all(), request.user),
+        "plans": scope_queryset(record.continuity_plans.all(), request.user),
+    }
+    if kind == "product":
+        from work.permissions import can_view_project_detail, project_queryset_for_user
+
+        context["projects"] = [
+            project
+            for project in project_queryset_for_user(request.user, detail=True).filter(products=record)
+            if can_view_project_detail(request.user, project)
+        ]
+        context["services"] = visible.filter(
+            service__isnull=False,
+            pk__in=TopologyReachability.objects.filter(descendant=node).values("ancestor_id"),
+        )
+        context["components"] = visible.filter(
+            kind__in=["APPLICATION", "CI"],
+            pk__in=TopologyReachability.objects.filter(ancestor=node).values("descendant_id"),
+        )
+    return render(request, "management/portfolio_detail.html", context)
+
+
+@login_required
+@transaction.atomic
+def portfolio_form(request, pk=None, *, kind):
+    model, form_class, capability, _, create_label = CATALOGS[kind]
+    record = get_object_or_404(model, pk=pk) if pk else None
+    action = "update" if record else "create"
+    if record:
+        _check_action_unit(request.user, record.unit_id, action, capability)
+    elif not has_action_capability(request.user, capability, action):
+        from django.core.exceptions import PermissionDenied
+
+        raise PermissionDenied
+    form = form_class(request.POST or None, instance=record)
+    _limit_form_units(form, request.user, capability, action=action)
+    if request.method == "POST" and form.is_valid():
+        record = form.save()
+        messages.success(request, "Cadastro salvo.")
+        return redirect(f"management:{kind}-detail", pk=record.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": f"Editar {record.name}" if record else create_label,
+            "cancel_url": reverse(f"management:{kind}-detail", args=[pk])
+            if pk
+            else reverse(f"management:{kind}-list"),
+        },
+    )

@@ -1,0 +1,189 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from core.module_access import availability_for_request, require_modules
+
+from .models import BacklogItem, Sprint
+from .permissions import can_manage_project, can_manage_task, can_view_task, task_queryset_for_user
+from .project_services import ProjectConflict
+from .project_views import project_for_request
+from .scrum_api import ScrumActionSerializer
+from .scrum_forms import BacklogForm, SprintForm
+from .scrum_services import require_delivery_access, save_scrum, scrum_action
+
+
+def context_for(request, project, tab):
+    return {
+        "tasks_enabled": availability_for_request(request).enabled("tasks"),
+        "project": project,
+        "tab": tab,
+        "can_manage": can_manage_project(request.user, project),
+        "scrum_editable": project.scrum_enabled
+        and project.status not in {"COMPLETED", "CANCELLED"}
+        and can_manage_project(request.user, project),
+    }
+
+
+def workspace(request, project, tab):
+    if not project.scrum_visible:
+        raise Http404
+    context = context_for(request, project, tab)
+    items = [
+        item for item in project.backlog_items.select_related("delivery").prefetch_related("sprint_entries__sprint")
+        if can_view_task(request.user, item.delivery)
+    ]
+    for item in items:
+        item.allocation = next((e for e in item.sprint_entries.all() if e.allocated), None)
+    context.update(items=items, sprints=project.sprints.all())
+    context["board_view"] = tab == "backlog" and request.GET.get("view") == "kanban"
+    if context["board_view"]:
+        visible = items
+        columns = [{"id": "", "label": "Backlog disponível", "cards": [
+            item for item in visible if item.state == "PENDING" and not item.allocation
+        ]}]
+        sprints = sorted(project.sprints.filter(state__in=["ACTIVE", "PLANNED"]),
+                         key=lambda sprint: (sprint.state != "ACTIVE", sprint.start_date, str(sprint.pk)))
+        for sprint in sprints:
+            cards = sorted([item for item in visible if item.allocation and item.allocation.sprint_id == sprint.pk],
+                           key=lambda item: (item.allocation.position, item.allocation.created_at, str(item.pk)))
+            columns.append({"id": str(sprint.pk), "label": sprint.title, "sprint": sprint, "cards": cards})
+        context["columns"] = columns
+    return render(request, "management/project_scrum.html", context)
+
+
+@login_required
+def edit(request, pk, kind, record_pk=None):
+    if kind not in {"backlog", "sprints"}:
+        raise Http404
+    project = project_for_request(request, pk)
+    context = context_for(request, project, kind)
+    if not context["scrum_editable"]:
+        raise PermissionDenied
+    model, form_class = (BacklogItem, BacklogForm) if kind == "backlog" else (Sprint, SprintForm)
+    obj = get_object_or_404(model, project=project, pk=record_pk) if record_pk else model(project=project)
+    if record_pk and kind == "backlog":
+        require_delivery_access(request.user, obj)
+    form = (
+        BacklogForm(
+            request.POST or None,
+            instance=obj,
+            actor=request.user,
+            existing=not record_pk and request.GET.get("existing") == "1",
+        )
+        if kind == "backlog"
+        else form_class(request.POST or None, instance=obj)
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            save_scrum(actor=request.user, project=project, kind=kind, values=form.cleaned_data, pk=record_pk)
+        except ValidationError as exc:
+            form.add_error(None, " ".join(exc.messages))
+        else:
+            messages.success(request, "Registro Scrum salvo.")
+            return redirect("management:project-workspace", pk=pk, tab=kind)
+    context.update(form=form)
+    return render(request, "management/project_scrum_form.html", context)
+
+
+@login_required
+def detail(request, pk, kind, record_pk):
+    project = project_for_request(request, pk)
+    context = context_for(request, project, kind)
+    if kind == "sprints":
+        obj = get_object_or_404(Sprint, project=project, pk=record_pk)
+        entries = [
+            entry for entry in obj.items.select_related("item__delivery")
+            if can_view_task(request.user, entry.item.delivery)
+        ]
+        for entry in entries:
+            entry.visible_tasks = (
+                [t for t in entry.item.tasks.all() if can_view_task(request.user, t)]
+                if entry.allocated
+                else []
+            )
+        context.update(
+            sprint=obj,
+            entries=entries,
+            available_items=[
+                item for item in project.backlog_items.filter(state="PENDING").exclude(
+                    sprint_entries__allocated=True
+                ).select_related("delivery")
+                if can_view_task(request.user, item.delivery)
+            ],
+            done_count=sum(e.item.state == "DONE" for e in entries if e.allocated),
+            pending_count=sum(e.item.state != "DONE" for e in entries if e.allocated),
+        )
+    elif kind == "backlog":
+        obj = get_object_or_404(BacklogItem, project=project, pk=record_pk)
+        require_delivery_access(request.user, obj)
+        tasks = list(obj.tasks.select_related("parent"))
+        available_tasks = []
+        for task in (
+            task_queryset_for_user(request.user)
+            .filter(project=project, structure_type="ACTIVITY", source_managed=False)
+            .exclude(pk__in=[t.pk for t in tasks])
+            .select_related("parent")
+        ):
+            if can_view_task(request.user, task) and can_manage_task(request.user, task):
+                task.current_parent_title = (
+                    task.parent.title
+                    if task.parent and can_view_task(request.user, task.parent)
+                    else "Agrupador restrito"
+                    if task.parent
+                    else "Raiz do projeto"
+                )
+                available_tasks.append(task)
+        context.update(
+            item=obj,
+            visible_tasks=[t for t in tasks if can_view_task(request.user, t)],
+            available_tasks=available_tasks,
+        )
+    else:
+        raise Http404
+    return render(request, "management/project_scrum_detail.html", context)
+
+
+@login_required
+@require_POST
+def action(request, pk):
+    project = project_for_request(request, pk)
+    payload = ScrumActionSerializer(data=request.POST)
+    status = 400
+    if payload.is_valid():
+        if payload.validated_data["operation"] in {"link_task", "unlink_task"}:
+            require_modules(request, "tasks")
+        try:
+            scrum_action(actor=request.user, project=project, **payload.validated_data)
+        except PermissionDenied:
+            if request.headers.get("X-Board-Request") == "1":
+                return JsonResponse({"message": "Você não tem permissão para esta movimentação."}, status=403)
+            raise
+        except ValidationError as exc:
+            error = " ".join(exc.messages)
+            status = 409 if isinstance(exc, ProjectConflict) else 400
+        else:
+            if request.headers.get("X-Board-Request") == "1":
+                return JsonResponse({"message": "Entrega movimentada."})
+            messages.success(request, "Ação Scrum registrada.")
+            if payload.validated_data["operation"] == "move":
+                return redirect(reverse("management:project-workspace", args=[pk, "backlog"]) + "?view=kanban")
+            if payload.validated_data.get("sprint"):
+                return redirect(
+                    "management:project-scrum-detail",
+                    pk=pk,
+                    kind="sprints",
+                    record_pk=payload.validated_data["sprint"],
+                )
+            return redirect("management:project-workspace", pk=pk, tab="backlog")
+    else:
+        error = " ".join(str(e) for errors in payload.errors.values() for e in errors)
+    if request.headers.get("X-Board-Request") == "1":
+        return JsonResponse({"message": error}, status=status)
+    context = context_for(request, project, "backlog")
+    context.update(error=error, return_url=reverse("management:project-workspace", args=[pk, "backlog"]))
+    return render(request, "management/project_scrum_form.html", context, status=status)

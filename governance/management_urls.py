@@ -13,6 +13,7 @@ from governance.management_views import (
     operations,
     overview,
     planning,
+    portfolio,
     publications,
     risks,
     settings,
@@ -20,12 +21,24 @@ from governance.management_views import (
     supplier_evaluations,
     topology,
 )
-from work import project_views
+from work import board_views, project_views, scrum_views
 from work import views as work_views
 
 app_name = "management"
 
 urlpatterns = [
+    path("projetos/<uuid:pk>/scrum/<str:kind>/novo/", scrum_views.edit, name="project-scrum-create"),
+    path(
+        "projetos/<uuid:pk>/scrum/<str:kind>/<uuid:record_pk>/editar/",
+        scrum_views.edit,
+        name="project-scrum-edit",
+    ),
+    path(
+        "projetos/<uuid:pk>/scrum/<str:kind>/<uuid:record_pk>/",
+        scrum_views.detail,
+        name="project-scrum-detail",
+    ),
+    path("projetos/<uuid:pk>/scrum/acao/", scrum_views.action, name="project-scrum-action"),
     path("projetos/<uuid:pk>/visoes/<str:tab>/", project_views.workspace, name="project-workspace"),
     path("projetos/<uuid:pk>/registros/<str:kind>/", project_views.resource_list, name="project-records"),
     path(
@@ -149,6 +162,7 @@ urlpatterns = [
     path("ajuda/", overview.help_center, name="help"),
     path("escopo/unidade/", overview.management_unit_scope_select, name="unit-scope-select"),
     path("tarefas/", work_views.task_list, name="task-list"),
+    path("tarefas/<uuid:pk>/kanban/mover/", board_views.task_move, name="task-board-move"),
     path("tarefas/nova/", work_views.task_create, name="task-create"),
     path("tarefas/<uuid:pk>/", work_views.task_detail, name="task-detail"),
     path("tarefas/<uuid:pk>/editar/", work_views.task_edit, name="task-edit"),
@@ -929,5 +943,56 @@ urlpatterns = [
         "configuracoes/integracoes/mapeamentos/<uuid:pk>/conciliar/<str:choice>/",
         integrations.integration_reconcile,
         name="integration-reconcile",
+    ),
+]
+
+urlpatterns += [
+    path("produtos/", portfolio.portfolio_list, {"kind": "product"}, name="product-list"),
+    path("produtos/novo/", portfolio.portfolio_form, {"kind": "product"}, name="product-create"),
+    path("produtos/<uuid:pk>/", portfolio.portfolio_detail, {"kind": "product"}, name="product-detail"),
+    path("produtos/<uuid:pk>/editar/", portfolio.portfolio_form, {"kind": "product"}, name="product-edit"),
+]
+
+urlpatterns += [
+    path("aplicacoes/", portfolio.portfolio_list, {"kind": "application"}, name="application-list"),
+    path("aplicacoes/novo/", portfolio.portfolio_form, {"kind": "application"}, name="application-create"),
+    path(
+        "aplicacoes/<uuid:pk>/",
+        portfolio.portfolio_detail,
+        {"kind": "application"},
+        name="application-detail",
+    ),
+    path(
+        "aplicacoes/<uuid:pk>/editar/",
+        portfolio.portfolio_form,
+        {"kind": "application"},
+        name="application-edit",
+    ),
+]
+
+urlpatterns += [
+    path(
+        "itens-configuracao/",
+        portfolio.portfolio_list,
+        {"kind": "configuration-item"},
+        name="configuration-item-list",
+    ),
+    path(
+        "itens-configuracao/novo/",
+        portfolio.portfolio_form,
+        {"kind": "configuration-item"},
+        name="configuration-item-create",
+    ),
+    path(
+        "itens-configuracao/<uuid:pk>/",
+        portfolio.portfolio_detail,
+        {"kind": "configuration-item"},
+        name="configuration-item-detail",
+    ),
+    path(
+        "itens-configuracao/<uuid:pk>/editar/",
+        portfolio.portfolio_form,
+        {"kind": "configuration-item"},
+        name="configuration-item-edit",
     ),
 ]

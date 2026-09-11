@@ -11,6 +11,7 @@ from django.utils import timezone
 from core.models import Role, RoleAssignment
 from governance.models import (
     ChangeAssessment,
+    ConfigurationItem,
     ContinuityExercise,
     ContinuityPlan,
     Criticality,
@@ -153,9 +154,8 @@ def test_process_service_edges_drive_topology_matrix_and_hierarchical_impact(
         description="Serviço final.",
         unit=unit,
     )
-    component = Service.objects.create(
+    component = ConfigurationItem.objects.create(
         name="Balanceador",
-        service_type=ServiceType.COMPONENT,
         description="Componente técnico.",
         unit=unit,
     )
@@ -422,19 +422,20 @@ def test_process_criticality_and_hierarchy_drive_change_impact_and_conflicts(uni
         name="Tratamento operacional",
         parent=parent,
     )
-    first_component = Service.objects.create(
+    first_component = ConfigurationItem.objects.create(
         name="Componente A",
-        service_type=ServiceType.COMPONENT,
         description="Primeiro alvo.",
         unit=unit,
     )
-    second_component = Service.objects.create(
+    second_component = ConfigurationItem.objects.create(
         name="Componente B",
-        service_type=ServiceType.COMPONENT,
         description="Segundo alvo.",
         unit=unit,
     )
-    set_process_services(child, [first_component, second_component])
+    for component in (first_component, second_component):
+        TopologyEdge.objects.create(
+            source=child.topology_node, target=component.topology_node, relation=RelationKind.DEPENDS_ON
+        )
     start = timezone.now() + timedelta(days=1)
 
     first = ChangeAssessment.objects.create(

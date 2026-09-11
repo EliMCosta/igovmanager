@@ -372,9 +372,7 @@ class RolePermission(permissions.BasePermission):
         if request.method in permissions.SAFE_METHODS:
             read_roles = getattr(view, "read_roles", ()) or getattr(view, "write_roles", ())
             if read_roles:
-                return any(
-                    has_action_capability(request.user, role, action) for role in read_roles
-                )
+                return any(has_action_capability(request.user, role, action) for role in read_roles)
             return False
         if view.action in getattr(view, "admin_actions", ()):
             return any(
@@ -385,10 +383,7 @@ class RolePermission(permissions.BasePermission):
                 )
                 for role in _required_write_roles(view)
             )
-        return any(
-            has_action_capability(request.user, role, action)
-            for role in _required_write_roles(view)
-        )
+        return any(has_action_capability(request.user, role, action) for role in _required_write_roles(view))
 
 
 def _request_reviewer_id(request):
@@ -537,9 +532,7 @@ class ScopedModelViewSet(viewsets.ModelViewSet):
         if self.request.method in permissions.SAFE_METHODS:
             base_roles = getattr(self, "read_roles", ()) or _required_write_roles(self)
             roles = tuple(
-                candidate
-                for role in base_roles
-                for candidate in action_capability_candidates(role, "read")
+                candidate for role in base_roles for candidate in action_capability_candidates(role, "read")
             )
         else:
             roles = _required_action_capabilities(self, self.request)
@@ -576,6 +569,33 @@ class ServiceViewSet(ScopedModelViewSet):
     queryset = Service.objects.select_related("unit", "owner")
     serializer_class = ServiceSerializer
     write_roles = (CapabilityCode.SERVICES_MANAGE,)
+
+
+class ProductViewSet(ScopedModelViewSet):
+    from governance.models import Product
+    from governance.serializers import ProductSerializer
+
+    queryset = Product.objects.select_related("unit", "owner")
+    serializer_class = ProductSerializer
+    write_roles = (CapabilityCode.PRODUCTS_MANAGE,)
+
+
+class ApplicationViewSet(ScopedModelViewSet):
+    from governance.models import Application
+    from governance.serializers import ApplicationSerializer
+
+    queryset = Application.objects.select_related("unit", "owner")
+    serializer_class = ApplicationSerializer
+    write_roles = (CapabilityCode.APPLICATIONS_MANAGE,)
+
+
+class ConfigurationItemViewSet(ScopedModelViewSet):
+    from governance.models import ConfigurationItem
+    from governance.serializers import ConfigurationItemSerializer
+
+    queryset = ConfigurationItem.objects.select_related("unit", "owner")
+    serializer_class = ConfigurationItemSerializer
+    write_roles = (CapabilityCode.CONFIGURATION_ITEMS_MANAGE,)
 
 
 class ITProcessViewSet(ScopedModelViewSet):
@@ -848,8 +868,7 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
 
 def _scoped_governance_queryset(queryset, user):
     if not any(
-        has_action_capability(user, capability, "read")
-        for capability in GOVERNANCE_READ_CAPABILITIES
+        has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
     ):
         return queryset.none()
     if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES):
@@ -2622,6 +2641,9 @@ class PerformanceIndicatorViewSet(ScopedModelViewSet):
         protected = {
             "unit",
             "service",
+            "product",
+            "application",
+            "configuration_item",
             "process",
             "contract",
             "objective",
@@ -3109,7 +3131,9 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
                 "reassign",
                 unit_id=str(serializer.instance.unit_id),
             ):
-                raise PermissionDenied("Somente o avaliador ou quem pode reatribuir pode alterar a avaliação.")
+                raise PermissionDenied(
+                    "Somente o avaliador ou quem pode reatribuir pode alterar a avaliação."
+                )
             if set(serializer.validated_data) - {"evaluator"}:
                 raise PermissionDenied("A reatribuição pode alterar somente o avaliador.")
         self._check_supplier(serializer)
@@ -3383,10 +3407,7 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
         return {
             "role": "A atribuição viola a Matriz de Segregação de Funções.",
             "users": [user.username],
-            "pairs": [
-                {"role_a": item.role_a_id, "role_b": item.role_b_id}
-                for item in pairs
-            ],
+            "pairs": [{"role_a": item.role_a_id, "role_b": item.role_b_id} for item in pairs],
         }
 
     @transaction.atomic
@@ -3557,8 +3578,9 @@ class AccessRoleViewSet(viewsets.ModelViewSet):
                         "users": users_with_activation_conflict(role.pk),
                         "pairs": [
                             {"role_a": rule.role_a_id, "role_b": rule.role_b_id}
-                            for rule in SegregationRule.objects.filter(active=True)
-                            .filter(Q(role_a_id=role.pk) | Q(role_b_id=role.pk))
+                            for rule in SegregationRule.objects.filter(active=True).filter(
+                                Q(role_a_id=role.pk) | Q(role_b_id=role.pk)
+                            )
                         ],
                         "validation": detail,
                     }

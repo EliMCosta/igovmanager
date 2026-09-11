@@ -91,6 +91,10 @@ def _user_acts_in_scope(user, unit_id) -> bool:
 
 
 class Project(TimeStampedUUIDModel):
+    products = models.ManyToManyField(
+        "governance.Product", blank=True, related_name="projects", verbose_name="Produtos"
+    )
+    scrum_enabled = models.BooleanField("Habilitar recursos Scrum", default=False)
     approach = models.CharField(
         "Abordagem", max_length=16, choices=ProjectApproach.choices, default=ProjectApproach.TRADITIONAL
     )
@@ -193,15 +197,20 @@ class Project(TimeStampedUUIDModel):
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
 
+    @property
+    def scrum_visible(self):
+        return self.scrum_enabled or self.backlog_items.exists() or self.sprints.exists()
+
     def clean(self) -> None:
+        from .scrum_services import validate_project_scrum
+
+        validate_project_scrum(self)
         if self.approach == ProjectApproach.SCRUM:
             if self.manager_role not in {
                 ProjectManagerRole.SCRUM_MASTER,
                 ProjectManagerRole.TECHNICAL_LEAD,
             }:
-                raise ValidationError(
-                    {"manager_role": "Selecione Scrum Master ou Líder técnico para Ágil."}
-                )
+                raise ValidationError({"manager_role": "Selecione Scrum Master ou Líder técnico para Ágil."})
         elif self.manager_role != ProjectManagerRole.PROJECT_MANAGER:
             raise ValidationError({"manager_role": "As abordagens tradicionais exigem um gestor de projeto."})
         if not self._state.adding:
@@ -500,6 +509,9 @@ class Task(TimeStampedUUIDModel):
         from .project_services import validate_structure
 
         validate_structure(self, dependencies=dependencies)
+        from .scrum_services import validate_backlog_structure
+
+        validate_backlog_structure(self)
         if self.required_role_id and self.required_capability_id:
             raise ValidationError("Selecione um papel ou uma permissão, nunca ambos.")
         if self.required_role_id and not self.required_role.active:
@@ -826,3 +838,4 @@ from .project_models import (  # noqa: E402, F401
     ScheduleBaseline,
     TaskDependency,
 )
+from .scrum_models import BacklogItem, Sprint, SprintItem  # noqa: E402, F401

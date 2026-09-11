@@ -43,4 +43,5 @@
   {% for item in processes %}<div class="person-row">{% module_link 'management:process-detail' %}<a href="{% url 'management:process-detail' item.process.pk %}">{{ item.label }}</a>{% endmodule_link %}<span>{{ item.process.get_criticality_display }}</span></div>{% empty %}<p>Nenhum processo relacionado.</p>{% endfor %}
 </section>
 {% include "management/_planning_relations.html" with planning_object=service %}
+{% if supporting_products %}<section class="panel mt-3"><h2>Produtos que sustentam o serviço</h2>{% for product in supporting_products %}<p>{% module_link 'management:product-detail' %}<a href="{% url 'management:product-detail' product.pk %}">{{ product.name }}</a>{% endmodule_link %}</p>{% endfor %}</section>{% endif %}
 {% endblock %}

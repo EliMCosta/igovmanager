@@ -35,6 +35,7 @@ from compliance.models import (
     TestExecution,
 )
 from governance.models import GuidingDocumentKind, GuidingDocumentRevision
+from governance.portfolio_serializers import PortfolioReferencesMixin
 
 
 class CatalogReleaseSerializer(serializers.ModelSerializer):
@@ -244,7 +245,9 @@ class ControlResponsibilitySerializer(serializers.ModelSerializer):
         return obj.user.get_full_name() or obj.user.username
 
 
-class ProgramControlSerializer(serializers.ModelSerializer):
+
+
+class ProgramControlSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
     control_code = serializers.CharField(source="control.code", read_only=True)
     control_title = serializers.CharField(source="control.title", read_only=True)
     rasci = ControlResponsibilitySerializer(source="responsibilities", many=True, read_only=True)
@@ -269,6 +272,9 @@ class ProgramControlSerializer(serializers.ModelSerializer):
             "local_title",
             "implementation_guidance",
             "services",
+            "products",
+            "applications",
+            "configuration_items",
             "processes",
             "contracts",
         ]

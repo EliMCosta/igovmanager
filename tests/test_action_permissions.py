@@ -11,7 +11,14 @@ from compliance.permissions import can_download_evidence
 from core.access_control import ensure_access_catalog
 from core.models import AccessRole, CapabilityCode, RoleAssignment
 from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
-from governance.models import IndicatorMeasurement, RelationKind, Service, ServiceType, TopologyEdge
+from governance.models import (
+    Application,
+    IndicatorMeasurement,
+    RelationKind,
+    Service,
+    ServiceType,
+    TopologyEdge,
+)
 
 
 @pytest.fixture
@@ -363,7 +370,7 @@ def test_change_api_execute_permission_is_independent_of_update(
     grant(executor, ["governance.changes.read", "governance.changes.execute"], unit)
     updater = user_factory(role=None)
     grant(updater, ["governance.changes.read", "governance.changes.update"], unit)
-    target = Service.objects.create(name="Application", service_type=ServiceType.APPLICATION, unit=unit)
+    target = Application.objects.create(name="Application", unit=unit)
     start = timezone.now() + timedelta(days=1)
     change = ChangeAssessment.objects.create(
         external_reference="CHG-GRANULAR",

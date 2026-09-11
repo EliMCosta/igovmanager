@@ -109,6 +109,19 @@ ITEMS = {
     "services": NavigationItem(
         "services", "Serviços", "management:service-list", "portfolio", icon="services"
     ),
+    "products": NavigationItem(
+        "products", "Produtos", "management:product-list", "portfolio", icon="services"
+    ),
+    "applications": NavigationItem(
+        "applications", "Aplicações", "management:application-list", "portfolio", icon="services"
+    ),
+    "configuration-items": NavigationItem(
+        "configuration-items",
+        "Itens de configuração",
+        "management:configuration-item-list",
+        "portfolio",
+        icon="services",
+    ),
     "processes": NavigationItem(
         "processes", "Processos", "management:process-list", "portfolio", icon="processes"
     ),
@@ -281,6 +294,9 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:grc-report-list",
         "management:risk-policy-list",
         "management:service-list",
+        "management:product-list",
+        "management:application-list",
+        "management:configuration-item-list",
         "management:supplier-evaluation-list",
         "management:supplier-list",
         "management:task-list",
@@ -336,6 +352,7 @@ _routes(
     "tasks",
     (
         "task-transition",
+        "task-board-move",
         "task-claim",
         "task-assign",
         "task-return",
@@ -360,6 +377,10 @@ _routes(
     "projects",
     (
         "project-workspace",
+        "project-scrum-create",
+        "project-scrum-edit",
+        "project-scrum-detail",
+        "project-scrum-action",
         "project-records",
         "project-resource-create",
         "project-resource-edit",
@@ -846,6 +867,9 @@ _route("management", "edge-delete", "topology", "Remover relação", label_sourc
 
 for _item, _route_prefix, _singular, _source in (
     ("services", "service", "Serviço", "service.name"),
+    ("products", "product", "Produto", "record.name"),
+    ("applications", "application", "Aplicação", "record.name"),
+    ("configuration-items", "configuration-item", "Item de configuração", "record.name"),
     ("processes", "process", "Processo", "process.name"),
     ("suppliers", "supplier", "Fornecedor", "supplier.legal_name"),
     ("contracts", "contract", "Contrato", "contract.display_number"),

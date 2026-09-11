@@ -18,7 +18,9 @@ from core.models import (
 from core.permissions import missing_read_capabilities, scope_queryset
 from core.sod import conflicting_pairs
 from governance.models import (
+    Application,
     ChangeAssessment,
+    ConfigurationItem,
     ContinuityExercise,
     ContinuityPlan,
     Contract,
@@ -76,6 +78,7 @@ from governance.models import (
     PlanningStrategicTheme,
     PlanningSWOTItem,
     PlanningTeamMember,
+    Product,
     Publication,
     PublishedSnapshot,
     ReferenceValue,
@@ -89,12 +92,13 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
+from governance.portfolio_serializers import PortfolioReferencesMixin
 from governance.services.objectives import resolve_objective_definition
 from governance.services.planning import can_view_cycle
 from governance.services.topology import process_services, set_process_services
 
 
-class ValidatedModelSerializer(serializers.ModelSerializer):
+class ValidatedModelSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
     def validate(self, attrs):
         instance = self.instance or self.Meta.model()
         for key, value in attrs.items():
@@ -110,7 +114,7 @@ class ValidatedModelSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class ImmutableParentSerializerMixin:
+class ImmutableParentSerializerMixin(PortfolioReferencesMixin):
     immutable_parent_fields: tuple[str, ...] = ()
 
     def validate(self, attrs):
@@ -487,6 +491,9 @@ class ICTStrategicObjectiveVersionSerializer(ImmutableParentSerializerMixin, ser
             "target_date",
             "owner",
             "services",
+            "products",
+            "applications",
+            "configuration_items",
             "processes",
             "visibility",
             "sort_order",
@@ -597,6 +604,23 @@ class ServiceSerializer(ValidatedModelSerializer):
         model = Service
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at", "slug"]
+
+
+class ProductSerializer(ValidatedModelSerializer):
+    class Meta:
+        model = Product
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class ApplicationSerializer(ServiceSerializer):
+    class Meta(ServiceSerializer.Meta):
+        model = Application
+
+
+class ConfigurationItemSerializer(ServiceSerializer):
+    class Meta(ServiceSerializer.Meta):
+        model = ConfigurationItem
 
 
 @extend_schema_field(serializers.ListField(child=serializers.UUIDField()))
@@ -902,10 +926,7 @@ class RoleAssignmentSerializer(ValidatedModelSerializer):
                             "papéis incompatíveis não podem ser atribuídos à mesma pessoa."
                         ),
                         "users": [user.username],
-                        "pairs": [
-                            {"role_a": item.role_a_id, "role_b": item.role_b_id}
-                            for item in conflicts
-                        ],
+                        "pairs": [{"role_a": item.role_a_id, "role_b": item.role_b_id} for item in conflicts],
                     }
                 )
         return super().validate(attrs)
@@ -1024,7 +1045,11 @@ class AccessRoleSerializer(ValidatedModelSerializer):
         missing = missing_read_capabilities(capability.code for capability in capabilities)
         if missing:
             raise serializers.ValidationError(
-                {"capabilities": "As permissões de escrita exigem leitura explícita: " + ", ".join(sorted(missing)) + "."}
+                {
+                    "capabilities": "As permissões de escrita exigem leitura explícita: "
+                    + ", ".join(sorted(missing))
+                    + "."
+                }
             )
         if attrs.get("capabilities") is not None or self.instance is None:
             if (self.instance and self.instance.code == "ADMIN") or attrs.get("code") == "ADMIN":
@@ -1034,7 +1059,9 @@ class AccessRoleSerializer(ValidatedModelSerializer):
                     for capability in capabilities
                 ):
                     raise serializers.ValidationError(
-                        {"capabilities": "O papel Administrador pode conter somente permissões de configuração."}
+                        {
+                            "capabilities": "O papel Administrador pode conter somente permissões de configuração."
+                        }
                     )
         # AccessRole.save() performs the final model validation while holding
         # the access configuration lock. Keeping that check out of serializer
@@ -1078,6 +1105,17 @@ class ICTStrategicObjectiveSerializer(serializers.ModelSerializer):
             "target_date": definition.target_date,
             "owner": str(definition.owner_id),
             "services": [str(pk) for pk in services.values_list("pk", flat=True)],
+            **{
+                field: [
+                    str(pk)
+                    for pk in scope_queryset(getattr(definition, field).all(), request.user).values_list(
+                        "pk", flat=True
+                    )
+                ]
+                if request
+                else []
+                for field in ("products", "applications", "configuration_items")
+            },
             "processes": [str(pk) for pk in processes.values_list("pk", flat=True)],
             "visibility": definition.visibility,
         }
@@ -1506,6 +1544,9 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "review_overdue",
             "status",
             "services",
+            "products",
+            "applications",
+            "configuration_items",
             "processes",
             "contracts",
             "program_controls",

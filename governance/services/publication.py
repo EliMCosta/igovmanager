@@ -16,6 +16,8 @@ from core.models import CapabilityCode, NotificationSeverity
 from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
 from core.unit_scope import active_unit_scope
 from governance.models import (
+    Application,
+    ConfigurationItem,
     Contract,
     GuidingDocument,
     GuidingDocumentRevision,
@@ -29,6 +31,7 @@ from governance.models import (
     MeasurementState,
     PerformanceIndicator,
     PlanningVisibility,
+    Product,
     Publication,
     PublicationResource,
     PublicationState,
@@ -84,10 +87,13 @@ def publication_unit_ids(publications: Iterable[Publication]) -> dict[UUID, str]
     resolved: dict[str, dict[UUID, str]] = {}
     for resource_type, ids in resource_ids.items():
         model = _PUBLICATION_UNIT_MODELS[resource_type]
-        resolved[resource_type] = {
-            resource_id: str(unit_id or "")
-            for resource_id, unit_id in model.objects.filter(pk__in=ids).values_list("pk", "unit_id")
-        }
+        rows = model.objects.filter(pk__in=ids).order_by().values_list("pk", "unit_id")
+        if resource_type == PublicationResource.SERVICE:
+            rows = rows.union(
+                Application.objects.filter(pk__in=ids).order_by().values_list("pk", "unit_id"),
+                ConfigurationItem.objects.filter(pk__in=ids).order_by().values_list("pk", "unit_id"),
+            )
+        resolved[resource_type] = {resource_id: str(unit_id or "") for resource_id, unit_id in rows}
 
     return {
         publication.pk: resolved.get(publication.resource_type, {}).get(publication.resource_id, "")
@@ -180,8 +186,7 @@ def publication_unit_id(publication: Publication) -> str:
 
 def scoped_publications(user):
     if not any(
-        has_action_capability(user, capability, "read")
-        for capability in PUBLICATION_READ_CAPABILITIES
+        has_action_capability(user, capability, "read") for capability in PUBLICATION_READ_CAPABILITIES
     ):
         return Publication.objects.none()
     if any(globally_scoped(user, capability=capability) for capability in PUBLICATION_READ_CAPABILITIES):
@@ -208,6 +213,13 @@ def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
         if scope is not None:
             source = source.filter(scope.query())
         resources |= Q(resource_type=resource_type, resource_id__in=source.values("pk"))
+    for model in (Application, ConfigurationItem):
+        historical = model.objects.all()
+        if unit_ids is not None:
+            historical = historical.filter(unit_id__in=unit_ids)
+        if scope is not None:
+            historical = historical.filter(scope.query())
+        resources |= Q(resource_type=PublicationResource.SERVICE, resource_id__in=historical.values("pk"))
     if unit_ids is None:
         plans = ICTPlan.objects.all()
     else:
@@ -374,6 +386,8 @@ def resource_payload(
         )
         if latest is None:
             raise ValidationError("O indicador precisa de ao menos uma medição aprovada para ser publicado.")
+        if resource.product_id or resource.application_id or resource.configuration_item_id:
+            raise ValidationError("Indicadores de produtos e componentes técnicos são internos.")
         if resource.service_id:
             scope = f"Serviço: {resource.service.name}"
         elif resource.process_id:
@@ -494,16 +508,17 @@ def resource_payload(
 
 
 def can_prepare_resource(user, resource, *, action: str = "update") -> bool:
+    if isinstance(resource, (Product, Application, ConfigurationItem)) or (
+        isinstance(resource, PerformanceIndicator)
+        and (resource.product_id or resource.application_id or resource.configuration_item_id)
+    ):
+        return False
     if isinstance(resource, ICTPlan):
         planning_scope = _planning_scope(resource=resource)
         if not planning_scope:
-            return has_action_capability(
-                user, CapabilityCode.PUBLICATIONS_PREPARE, action, unit_id=""
-            )
+            return has_action_capability(user, CapabilityCode.PUBLICATIONS_PREPARE, action, unit_id="")
         return all(
-            has_action_capability(
-                user, CapabilityCode.PUBLICATIONS_PREPARE, action, unit_id=unit_id
-            )
+            has_action_capability(user, CapabilityCode.PUBLICATIONS_PREPARE, action, unit_id=unit_id)
             for unit_id in planning_scope
         )
     return has_action_capability(
@@ -584,6 +599,7 @@ def submit_for_review(publication: Publication, editor, reviewer) -> Publication
         raise PermissionDenied("Somente o editor atual pode enviar este rascunho para revisão.")
     if publication.state not in {PublicationState.DRAFT, PublicationState.RETURNED}:
         raise ValidationError("Apenas publicações editáveis podem ser enviadas para revisão.")
+    _validate_portfolio_publication(publication)
     _validate_publication_reviewer(reviewer, publication, excluded_id=editor.pk)
     publication.state = PublicationState.REVIEW
     publication.reviewer = reviewer
@@ -639,6 +655,27 @@ def return_for_revision(publication: Publication, publisher, *, reason: str) -> 
     )
     record_transition(publication, publisher, "RETURN", metadata={"reason": reason})
     return publication
+
+
+def _validate_portfolio_publication(publication):
+    if publication.resource_type == PublicationResource.SERVICE:
+        technical = (
+            Application.objects.filter(pk=publication.resource_id)
+            .order_by()
+            .values("pk")
+            .union(ConfigurationItem.objects.filter(pk=publication.resource_id).order_by().values("pk"))
+        )
+        if technical.exists():
+            raise ValidationError(
+                "Aplicações e itens de configuração são internos; o histórico publicado permanece disponível."
+            )
+    if (
+        publication.resource_type == PublicationResource.INDICATOR
+        and PerformanceIndicator.objects.filter(pk=publication.resource_id)
+        .filter(Q(product__isnull=False) | Q(application__isnull=False) | Q(configuration_item__isnull=False))
+        .exists()
+    ):
+        raise ValidationError("Indicadores de produtos e componentes técnicos são internos.")
 
 
 def _validate_guiding_document_publication(publication: Publication) -> None:
@@ -708,6 +745,7 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
     ):
         raise PermissionDenied("Você não possui permissão para aprovar e publicar neste escopo.")
     _require_publication_reviewer(publication, publisher)
+    _validate_portfolio_publication(publication)
     _validate_guiding_document_publication(publication)
     _validate_plan_publication(publication)
     revision = (publication.snapshots.aggregate(value=Max("revision"))["value"] or 0) + 1

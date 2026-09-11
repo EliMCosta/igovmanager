@@ -23,7 +23,9 @@ from core.models import (
 )
 from core.permissions import missing_read_capabilities
 from governance.models import (
+    Application,
     ChangeAssessment,
+    ConfigurationItem,
     ContinuityExercise,
     ContinuityPlan,
     Contract,
@@ -67,6 +69,7 @@ from governance.models import (
     PlanningObjectiveUpdate,
     PlanningRiskUpdate,
     PlanningTeamMember,
+    Product,
     Publication,
     ReferenceValue,
     RiskPolicy,
@@ -251,6 +254,12 @@ FIELD_LABELS = {
     "service_hours": "Horário de atendimento",
     "service_type": "Tipo de serviço",
     "services": "Serviços",
+    "products": "Produtos",
+    "applications": "Aplicações",
+    "configuration_items": "Itens de configuração",
+    "product": "Produto",
+    "application": "Aplicação",
+    "configuration_item": "Item de configuração",
     "signed_at": "Data de assinatura",
     "slug": "Identificador da URL",
     "sort_order": "Ordem de exibição",
@@ -267,7 +276,7 @@ FIELD_LABELS = {
     "target": "Destino",
     "target_date": "Data-alvo",
     "target_description": "Resultado esperado",
-    "target_nodes": "Processos, serviços, CIs ou contratos afetados",
+    "target_nodes": "Processos, serviços, produtos, aplicações, CIs ou contratos afetados",
     "target_value": "Valor da meta",
     "timeliness_score": "Cumprimento de prazos (1–5)",
     "title": "Título",
@@ -505,6 +514,13 @@ FIELD_DESCRIPTIONS = {
     "service_hours": "Informe os dias e horários em que o serviço está disponível.",
     "service_type": "Selecione a classificação do serviço no catálogo.",
     "services": "Selecione os serviços relacionados a este registro.",
+    "products": "Selecione os produtos digitais relacionados a este registro.",
+    "applications": "Selecione as aplicações relacionadas a este registro.",
+    "configuration_items": "Selecione os itens de configuração relacionados a este registro.",
+    "product": "Selecione o produto digital ao qual este registro se refere.",
+    "application": "Selecione a aplicação à qual este registro se refere.",
+    "configuration_item": "Selecione o item de configuração ao qual este registro se refere.",
+    "expected_results": "Descreva os resultados que a evolução do produto deve alcançar.",
     "signed_at": "Informe a data em que o instrumento contratual foi assinado.",
     "slug": "Informe o trecho curto e único que fará parte do endereço da página.",
     "sort_order": "Informe a ordem de exibição; números menores aparecem primeiro.",
@@ -592,6 +608,11 @@ FIELD_DESCRIPTIONS = {
 
 
 class StyledModelForm(forms.ModelForm):
+    def _save_m2m(self):
+        from governance.services.portfolio import preserve_hidden_portfolio_links
+        preserve_hidden_portfolio_links(self.instance, self.cleaned_data, {name: field.queryset for name, field in self.fields.items() if name in {"products", "applications", "configuration_items"}})
+        super()._save_m2m()
+
     field_labels: dict[str, str] = {}
     field_descriptions: dict[str, str] = {}
 
@@ -679,6 +700,36 @@ class ServiceForm(StyledModelForm):
             "description": forms.Textarea(attrs={"rows": 4}),
             "request_instructions": forms.Textarea(attrs={"rows": 3}),
         }
+
+
+class ProductForm(ServiceForm):
+    field_descriptions = {
+        "purpose": "Descreva a necessidade atendida pelo produto e o valor esperado para seu público.",
+    }
+
+    class Meta:
+        model = Product
+        fields = [
+            "name",
+            "description",
+            "purpose",
+            "audience",
+            "unit",
+            "owner",
+            "criticality",
+            "lifecycle",
+            "expected_results",
+        ]
+
+
+class ApplicationForm(ServiceForm):
+    class Meta(ServiceForm.Meta):
+        model = Application
+
+
+class ConfigurationItemForm(ServiceForm):
+    class Meta(ServiceForm.Meta):
+        model = ConfigurationItem
 
 
 class ITProcessForm(StyledModelForm):
@@ -820,6 +871,7 @@ class GroupedCapabilityIterator(ModelChoiceIterator):
         queryset = self.queryset
         if not queryset._prefetch_related_lookups:
             queryset = queryset.iterator()
+
         def group_key(capability):
             return capability.category, capability.resource
 
@@ -869,9 +921,14 @@ class AccessRoleForm(StyledModelForm):
     def clean(self):
         cleaned_data = super().clean()
         capabilities = cleaned_data.get("capabilities")
-        if self.instance.code == Role.ADMIN and capabilities is not None and any(
-            capability.code not in CONFIGURATION_CAPABILITIES and not capability.code.startswith("settings.")
-            for capability in capabilities
+        if (
+            self.instance.code == Role.ADMIN
+            and capabilities is not None
+            and any(
+                capability.code not in CONFIGURATION_CAPABILITIES
+                and not capability.code.startswith("settings.")
+                for capability in capabilities
+            )
         ):
             self.add_error(
                 "capabilities",
@@ -1054,6 +1111,9 @@ class ICTStrategicObjectiveVersionForm(StyledModelForm):
             "target_date",
             "owner",
             "services",
+            "products",
+            "applications",
+            "configuration_items",
             "processes",
             "visibility",
             "sort_order",
@@ -1542,6 +1602,9 @@ class GovernanceRiskForm(StyledModelForm):
             "next_review",
             "status",
             "services",
+            "products",
+            "applications",
+            "configuration_items",
             "processes",
             "contracts",
         ]
@@ -1597,6 +1660,9 @@ class PerformanceIndicatorForm(StyledModelForm):
             "unit",
             "owner",
             "service",
+            "product",
+            "application",
+            "configuration_item",
             "process",
             "contract",
             "objective",
@@ -1675,7 +1741,14 @@ class ChangeAssessmentForm(StyledModelForm):
 class ContinuityPlanForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
-        targets = [item for item in [cleaned.get("service"), cleaned.get("process")] if item]
+        targets = [
+            item
+            for item in [
+                cleaned.get(field)
+                for field in ("service", "product", "application", "configuration_item", "process")
+            ]
+            if item
+        ]
         if len(targets) == 1:
             self.instance.unit = targets[0].unit
         return cleaned
@@ -1998,6 +2071,9 @@ class PlanningNeedForm(StyledModelForm):
             "alignment_rationale",
             "visibility",
             "services",
+            "products",
+            "applications",
+            "configuration_items",
             "processes",
             "contracts",
         ]

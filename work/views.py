@@ -326,7 +326,8 @@ def project_member_remove(request: HttpRequest, pk, member_pk) -> HttpResponse:
 
 @login_required
 def task_list(request: HttpRequest) -> HttpResponse:
-    tasks = Task.objects.all()
+    board_view = request.GET.get("view") == "kanban"
+    tasks = Task.objects.filter(structure_type="ACTIVITY")
     tab = request.GET.get("tab", "mine").strip()
     legacy_group = request.GET.get("group", "").strip()
     if "tab" not in request.GET and legacy_group == "follow":
@@ -359,7 +360,8 @@ def task_list(request: HttpRequest) -> HttpResponse:
         tasks = tasks.filter(status=status)
     else:
         status = ""
-        tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
+        if not board_view:
+            tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
     if priority in WorkPriority.values:
         tasks = tasks.filter(priority=priority)
     else:
@@ -394,7 +396,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         request.user, tasks, claimable_only=tab == "pools", managed_only=tab == "managed"
     )
     accessible = task_queryset_for_user(
-        request.user, apply_active_unit_scope(Task.objects.all(), request.user)
+        request.user, apply_active_unit_scope(Task.objects.filter(structure_type="ACTIVITY"), request.user)
     )
     open_tasks = accessible.exclude(status__in=TERMINAL_TASK_STATUSES)
     context = {
@@ -421,6 +423,11 @@ def task_list(request: HttpRequest) -> HttpResponse:
             "blocked": open_tasks.filter(status=TaskStatus.BLOCKED).count(),
         },
     }
+    context["board_view"] = board_view
+    if board_view:
+        from .board_views import task_columns
+
+        context["columns"] = task_columns(request, tasks)
     return render(request, "management/task_list.html", context)
 
 
@@ -441,7 +448,19 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
             raise PermissionDenied
     elif not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"):
         raise PermissionDenied
+    parent = None
+    if project and request.GET.get("parent"):
+        parent = get_object_or_404(
+            task_queryset_for_user(request.user), pk=request.GET["parent"], project=project,
+            structure_type="PACKAGE",
+        )
     form = TaskForm(request.POST or None, actor=request.user, project=project)
+    if not project or parent:
+        form.fields["structure_type"].choices = [("ACTIVITY", "Tarefa")]
+        form.fields["structure_type"].initial = "ACTIVITY"
+    if parent:
+        form.fields["parent"].initial = parent
+        form.fields["parent"].disabled = True
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data.copy()
         if project:
@@ -544,7 +563,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             unit_id=str(task.unit_id or ""),
         ),
         "can_edit_task": not task.source_managed
-        and not task.is_terminal
+        and (not task.is_terminal or task.structure_type == "PACKAGE")
         and (
             has_action_capability(
                 request.user,

@@ -180,7 +180,7 @@ def test_institutional_indicator_scope_rules(oei, user_factory, unit):
         unit=unit,
         **base,
     )
-    with pytest.raises(ValidationError, match="exatamente um processo"):
+    with pytest.raises(ValidationError, match="exatamente um serviço, produto, aplicação, CI, processo, contrato, objetivo ou OEI"):
         dual.full_clean()
 
 

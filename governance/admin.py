@@ -3,7 +3,9 @@ from django.contrib import admin
 from core.admin import CapabilityAdminMixin
 from core.models import CapabilityCode
 from governance.models import (
+    Application,
     ChangeAssessment,
+    ConfigurationItem,
     ContinuityExercise,
     ContinuityPlan,
     Contract,
@@ -21,6 +23,7 @@ from governance.models import (
     InstitutionalPage,
     ITProcess,
     PerformanceIndicator,
+    Product,
     Publication,
     PublishedSnapshot,
     ReferenceValue,
@@ -133,6 +136,25 @@ class ServiceAdmin(CapabilityAdminMixin, admin.ModelAdmin):
     list_display = ["name", "service_type", "unit", "criticality", "lifecycle"]
     list_filter = ["service_type", "criticality", "lifecycle", "unit"]
     search_fields = ["name", "description"]
+
+
+@admin.register(Product)
+class ProductAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.PRODUCTS_MANAGE
+    admin_unit_fields = ("unit_id",)
+    list_display = ["name", "unit", "owner", "criticality", "lifecycle"]
+    list_filter = ["criticality", "lifecycle", "unit"]
+    search_fields = ["name", "description"]
+
+
+@admin.register(Application)
+class ApplicationAdmin(ProductAdmin):
+    configuration_capability = CapabilityCode.APPLICATIONS_MANAGE
+
+
+@admin.register(ConfigurationItem)
+class ConfigurationItemAdmin(ProductAdmin):
+    configuration_capability = CapabilityCode.CONFIGURATION_ITEMS_MANAGE
 
 
 @admin.register(ITProcess)

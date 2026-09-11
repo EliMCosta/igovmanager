@@ -239,7 +239,14 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             raise PermissionDenied
         item = serializer.instance
         for field, value in serializer.validated_data.items():
-            if field not in {"services", "processes", "contracts"}:
+            if field not in {
+                "services",
+                "products",
+                "applications",
+                "configuration_items",
+                "processes",
+                "contracts",
+            }:
                 setattr(item, field, value)
         if not can_manage_program(self.request.user, item):
             raise PermissionDenied
@@ -458,7 +465,14 @@ class ProgramControlViewSet(
         if item.baseline.state != BaselineState.DRAFT:
             raise ValidationError("A linha de base ativa é imutável.")
         for field, value in serializer.validated_data.items():
-            if field not in {"services", "processes", "contracts"}:
+            if field not in {
+                "services",
+                "products",
+                "applications",
+                "configuration_items",
+                "processes",
+                "contracts",
+            }:
                 setattr(item, field, value)
         try:
             item.full_clean(exclude=["services", "processes", "contracts"])
@@ -978,10 +992,7 @@ class ExternalAuditDiligenceArtifactViewSet(
     def download(self, request, pk=None):
         artifact = self.get_object()
         program = artifact.diligence.engagement.program
-        if (
-            not artifact.file
-            or not can_export_program(request.user, program)
-        ):
+        if not artifact.file or not can_export_program(request.user, program):
             raise PermissionDenied
         AuditEvent.append(
             action="DOWNLOAD",

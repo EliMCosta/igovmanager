@@ -60,6 +60,8 @@ from governance.management_views.common import (
     capabilities_required,
 )
 from governance.models import (
+    Application,
+    ConfigurationItem,
     Contract,
     GovernanceRisk,
     GuidingDocument,
@@ -116,6 +118,7 @@ from governance.models import (
     PlanningSWOTItem,
     PlanningTeamMember,
     PlanningVisibility,
+    Product,
     Service,
 )
 from governance.services.objectives import objective_catalog
@@ -171,10 +174,7 @@ def _planning_has_scope(
     if cycle.scope == "INSTITUTIONAL":
         return has_action_capability(user, capability, action, unit_id="")
     unit_ids = cycle.covered_units.values_list("pk", flat=True)
-    return all(
-        has_action_capability(user, capability, action, unit_id=str(unit_id))
-        for unit_id in unit_ids
-    )
+    return all(has_action_capability(user, capability, action, unit_id=str(unit_id)) for unit_id in unit_ids)
 
 
 def _planning_cycle_tab_url(cycle_pk, tab: str, revision=None, foundation=None) -> str:
@@ -607,7 +607,14 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
                 Q(unit__isnull=True) | Q(unit__in=parent.plan.cycle.covered_units.all())
             )
         form.fields["indicator"].queryset = indicators.select_related("unit", "unit_of_measure")
-    for field, model in (("services", Service), ("processes", ITProcess), ("contracts", Contract)):
+    for field, model in (
+        ("services", Service),
+        ("products", Product),
+        ("applications", Application),
+        ("configuration_items", ConfigurationItem),
+        ("processes", ITProcess),
+        ("contracts", Contract),
+    ):
         if field in form.fields:
             form.fields[field].queryset = _scoped(model.objects.all(), request)
 
@@ -946,6 +953,12 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
     form = PlanningNeedForm(request.POST or None, instance=need)
     form.fields["unit"].queryset = allowed_units
     form.fields["services"].queryset = Service.objects.filter(unit__in=allowed_units)
+    for field, model in (
+        ("products", Product),
+        ("applications", Application),
+        ("configuration_items", ConfigurationItem),
+    ):
+        form.fields[field].queryset = _scoped(model.objects.filter(unit__in=allowed_units), request)
     form.fields["processes"].queryset = ITProcess.objects.filter(unit__in=allowed_units)
     form.fields["contracts"].queryset = Contract.objects.filter(unit__in=allowed_units)
     if request.method == "POST" and form.is_valid():

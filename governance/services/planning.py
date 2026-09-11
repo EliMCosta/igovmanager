@@ -230,8 +230,7 @@ def _has_cycle_capability(
         return _has_planning_capability(user, capability, unit_id="", action=action)
     unit_ids = cycle_unit_ids(cycle)
     return bool(unit_ids) and all(
-        _has_planning_capability(user, capability, unit_id=unit_id, action=action)
-        for unit_id in unit_ids
+        _has_planning_capability(user, capability, unit_id=unit_id, action=action) for unit_id in unit_ids
     )
 
 
@@ -270,20 +269,19 @@ def can_view_cycle(user, cycle: PlanningCycle, *, restricted: bool = False) -> b
     if restricted:
         return bool(
             any(
-                has_action_capability(user, capability, "read")
-                for capability in GOVERNANCE_READ_CAPABILITIES
+                has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
             )
             and (
                 _is_cycle_team_member(user, cycle)
-            or cycle.preparation_body.members.filter(pk=user.pk).exists()
-            or cycle.inventory_body.members.filter(pk=user.pk).exists()
-            or cycle.final_body.members.filter(pk=user.pk).exists()
-            or user.pk
-            in {
-                cycle.preparation_body.chair_id,
-                cycle.inventory_body.chair_id,
-                cycle.final_body.chair_id,
-            }
+                or cycle.preparation_body.members.filter(pk=user.pk).exists()
+                or cycle.inventory_body.members.filter(pk=user.pk).exists()
+                or cycle.final_body.members.filter(pk=user.pk).exists()
+                or user.pk
+                in {
+                    cycle.preparation_body.chair_id,
+                    cycle.inventory_body.chair_id,
+                    cycle.final_body.chair_id,
+                }
             )
         )
     if _is_cycle_team_member(user, cycle) and any(
@@ -302,8 +300,7 @@ def scoped_planning_cycles(user):
     if not user.is_authenticated:
         return planning_cycles_for_units(user, set(), None)
     if not any(
-        has_action_capability(user, capability, "read")
-        for capability in GOVERNANCE_READ_CAPABILITIES
+        has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
     ):
         return PlanningCycle.objects.none()
     unit_ids = (
@@ -321,8 +318,7 @@ def planning_cycles_for_units(user, unit_ids, scope):
     if not user.is_authenticated:
         return queryset.none()
     if not any(
-        has_action_capability(user, capability, "read")
-        for capability in GOVERNANCE_READ_CAPABILITIES
+        has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
     ):
         return queryset.none()
     if unit_ids is None:
@@ -429,19 +425,19 @@ def visible_indicator_measurements_for_units(queryset, user, visible_unit_ids: s
         )
 
     restricted_cycle = (
-            Q(
-                **{
-                    f"{source_cycle}__team_memberships__user": user,
-                    f"{source_cycle}__team_memberships__active": True,
-                }
-            )
-            | Q(**{f"{source_cycle}__preparation_body__members": user})
-            | Q(**{f"{source_cycle}__inventory_body__members": user})
-            | Q(**{f"{source_cycle}__final_body__members": user})
-            | Q(**{f"{source_cycle}__preparation_body__chair": user})
-            | Q(**{f"{source_cycle}__inventory_body__chair": user})
-            | Q(**{f"{source_cycle}__final_body__chair": user})
+        Q(
+            **{
+                f"{source_cycle}__team_memberships__user": user,
+                f"{source_cycle}__team_memberships__active": True,
+            }
         )
+        | Q(**{f"{source_cycle}__preparation_body__members": user})
+        | Q(**{f"{source_cycle}__inventory_body__members": user})
+        | Q(**{f"{source_cycle}__final_body__members": user})
+        | Q(**{f"{source_cycle}__preparation_body__chair": user})
+        | Q(**{f"{source_cycle}__inventory_body__chair": user})
+        | Q(**{f"{source_cycle}__final_body__chair": user})
+    )
 
     return queryset.filter(
         Q(source_monitoring_period__isnull=True)
@@ -565,16 +561,11 @@ def ensure_monitor_contributor(
         action=action,
     )
     can_contribute = bool(
-        user.pk == owner_id
-        and _has_cycle_contributor_capability(user, cycle, action=action)
+        user.pk == owner_id and _has_cycle_contributor_capability(user, cycle, action=action)
     )
     if not can_monitor and not can_contribute:
         raise PermissionDenied("Você não pode atualizar o acompanhamento neste escopo.")
-    if (
-        user.pk != owner_id
-        and user.pk != cycle.owner_id
-        and not _is_cycle_team_member(user, cycle)
-    ):
+    if user.pk != owner_id and user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
         raise PermissionDenied("Somente o responsável ou a equipe formal pode atualizar o item.")
 
 
@@ -687,10 +678,7 @@ def _validate_decision_recorder(recorder, actor, cycle: PlanningCycle, body) -> 
         raise ValidationError("O registrador da deliberação deve ser diferente do submetente.")
     if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_APPROVE):
         raise ValidationError("O registrador não possui a permissão de aprovação neste escopo.")
-    if (
-        recorder.pk != body.chair_id
-        and not body.members.filter(pk=recorder.pk).exists()
-    ):
+    if recorder.pk != body.chair_id and not body.members.filter(pk=recorder.pk).exists():
         raise ValidationError("O registrador deve integrar a instância de governança selecionada.")
 
 
@@ -1085,6 +1073,14 @@ def diagnosis_payload(
                 "rank": item.manual_rank,
                 "visibility": item.visibility,
                 "services": list(item.services.order_by("name").values_list("name", flat=True)),
+                **(
+                    {
+                        field: list(getattr(item, field).order_by("name").values_list("name", flat=True))
+                        for field in ("products", "applications", "configuration_items")
+                    }
+                    if not public
+                    else {}
+                ),
                 "processes": list(item.processes.order_by("code").values_list("code", flat=True)),
                 "contracts": list(item.contracts.order_by("number", "year").values_list("number", flat=True)),
             }
@@ -1353,6 +1349,14 @@ def plan_payload(
                 "theme": item.theme.code if item.theme_id else "",
                 "owner": _user_name(item.owner),
                 "services": list(item.services.order_by("name").values_list("name", flat=True)),
+                **(
+                    {
+                        field: list(getattr(item, field).order_by("name").values_list("name", flat=True))
+                        for field in ("products", "applications", "configuration_items")
+                    }
+                    if not public
+                    else {}
+                ),
                 "processes": list(item.processes.order_by("code").values_list("code", flat=True)),
                 "visibility": item.visibility,
                 "institutional_alignments": objective_alignments[item.pk],
@@ -1440,6 +1444,14 @@ def plan_payload(
                 "estimated_cost": item.estimated_cost,
                 "needs": list(item.needs.order_by("code").values_list("code", flat=True)),
                 "services": list(item.services.order_by("name").values_list("name", flat=True)),
+                **(
+                    {
+                        field: list(getattr(item, field).order_by("name").values_list("name", flat=True))
+                        for field in ("products", "applications", "configuration_items")
+                    }
+                    if not public
+                    else {}
+                ),
                 "processes": list(item.processes.order_by("code").values_list("code", flat=True)),
                 "contracts": list(item.contracts.order_by("number").values_list("number", flat=True)),
                 "risk_ids": sorted(str(pk) for pk in item.governance_risks.values_list("pk", flat=True)),
@@ -3661,6 +3673,9 @@ def _clone_foundation(
                 state=PlanningNeedState.DRAFT,
             )
             cloned_need.services.set(need.services.all())
+            cloned_need.products.set(need.products.all())
+            cloned_need.applications.set(need.applications.all())
+            cloned_need.configuration_items.set(need.configuration_items.all())
             cloned_need.processes.set(need.processes.all())
             cloned_need.contracts.set(need.contracts.all())
             for alignment in need.institutional_alignments.all():
@@ -3717,6 +3732,9 @@ def _clone_plan_contents(
             theme_id=theme_map[item.theme_id].pk if item.theme_id else None,
         )
         cloned.services.set(item.services.all())
+        cloned.products.set(item.products.all())
+        cloned.applications.set(item.applications.all())
+        cloned.configuration_items.set(item.configuration_items.all())
         cloned.processes.set(item.processes.all())
         for alignment in item.institutional_alignments.select_related("institutional_objective_version"):
             replacement = target_institutional_versions.get(
@@ -3772,6 +3790,9 @@ def _clone_plan_contents(
             if (str(need.unit_id), need.code) in need_by_key
         )
         action.services.set(item.services.all())
+        action.products.set(item.products.all())
+        action.applications.set(item.applications.all())
+        action.configuration_items.set(item.configuration_items.all())
         action.processes.set(item.processes.all())
         action.contracts.set(item.contracts.all())
         action.governance_risks.set(item.governance_risks.all())

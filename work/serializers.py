@@ -4,6 +4,8 @@ from django.contrib.auth import get_user_model
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from governance.portfolio_serializers import PortfolioReferencesMixin
+
 from .models import (
     Project,
     ProjectMember,
@@ -133,7 +135,9 @@ class TaskRequirementSerializer(serializers.Serializer):
     label = serializers.CharField()
 
 
-class ProjectSerializer(serializers.ModelSerializer):
+
+
+class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
     outcomes = serializers.SerializerMethodField()
 
     def get_outcomes(self, obj) -> dict | None:
@@ -162,6 +166,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             "manager",
             "manager_role",
             "product_manager",
+            "products",
             "priority",
             "priority_label",
             "planned_start",
@@ -171,6 +176,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             "status_note",
             "institutional_objective",
             "approach",
+            "scrum_enabled",
             "outcomes",
             "progress",
             "health",

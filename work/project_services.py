@@ -89,7 +89,8 @@ def validate_structure(task, *, dependencies=None):
             if current.pk in visited:
                 raise ValidationError("A hierarquia não pode conter ciclos.")
             visited.add(current.pk)
-            if current.is_terminal and (
+            backlog_package = current.structure_type == TaskStructure.PACKAGE and hasattr(current, "backlog_entry")
+            if current.is_terminal and not backlog_package and (
                 task._state.adding
                 or Task.objects.filter(pk=task.pk).exclude(parent_id=task.parent_id).exists()
             ):

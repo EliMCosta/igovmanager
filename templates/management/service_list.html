@@ -2,7 +2,7 @@
 {% block title %}Serviços{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">Portfólio</span><h1>Serviços</h1><p>Catálogo de serviços de negócio, técnicos, aplicações e componentes.</p></div>
+  <div><span class="eyebrow text-primary">Portfólio</span><h1>Serviços</h1><p>Catálogo de serviços de negócio e técnicos.</p></div>
   {% if 'portfolio.services.create' in capabilities %}{% module_link 'management:service-create' hide %}<a class="btn btn-primary" href="{% url 'management:service-create' %}">Novo serviço</a>{% endmodule_link %}{% endif %}
 </div>
 {% include "management/_list_filters.html" %}

@@ -26,12 +26,15 @@ from governance.forms import (
     WorkflowReassignForm,
 )
 from governance.models import (
+    Application,
+    ConfigurationItem,
     Contract,
     GovernanceBody,
     GuidingDocumentKind,
     ICTStrategicObjective,
     InstitutionalObjective,
     ITProcess,
+    Product,
     Service,
 )
 from governance.services.objectives import objective_catalog
@@ -104,10 +107,7 @@ def _workflow_actions(
     )
     can_reassign = bool(
         state == review_state
-        and any(
-            has_action_capability(user, role, "reassign", unit_id=scope)
-            for role in roles
-        )
+        and any(has_action_capability(user, role, "reassign", unit_id=scope) for role in roles)
     )
     choices = reviewer_queryset(
         roles=roles,
@@ -207,6 +207,14 @@ def _scoped_governance_records(queryset, user, *, roles=None):
 
 
 def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
+    for name, model in (
+        ("product", Product),
+        ("application", Application),
+        ("configuration_item", ConfigurationItem),
+    ):
+        for field in (name, name + "s"):
+            if field in form.fields:
+                form.fields[field].queryset = scope_queryset(model.objects.all(), request.user)
     if "services" in form.fields:
         form.fields["services"].queryset = scope_queryset(Service.objects.all(), request.user)
     if "service" in form.fields:

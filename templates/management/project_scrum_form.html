@@ -1,0 +1,11 @@
+{% extends "management/base.html" %}
+{% block title %}{{ project.code }} · Scrum{% endblock %}
+{% block content %}
+{% include "management/_project_heading.html" %}
+{% include "management/_project_tabs.html" %}
+<section class="panel">
+{% if error %}<h2>Não foi possível realizar a ação</h2><p role="alert">{{ error }}</p><a href="{{ return_url }}">Voltar ao Backlog</a>
+{% else %}<h2>{% if tab == 'backlog' %}Item do Backlog{% else %}Sprint{% endif %}</h2>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Salvar</button> <a href="{% url 'management:project-workspace' project.pk tab %}">Voltar</a></form>{% endif %}
+</section>
+{% endblock %}

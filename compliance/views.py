@@ -1220,6 +1220,10 @@ def program_control_edit(request: HttpRequest, pk) -> HttpResponse:
     if item.baseline.state != BaselineState.DRAFT:
         raise PermissionDenied("Controles de linha de base ativa são imutáveis.")
     form = ProgramControlForm(request.POST or None, instance=item)
+    from core.permissions import scope_queryset
+
+    for field in ("products", "applications", "configuration_items"):
+        form.fields[field].queryset = scope_queryset(form.fields[field].queryset, request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Configuração local do controle salva.")

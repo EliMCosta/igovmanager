@@ -52,6 +52,9 @@ DEFAULT_SCOPE_CAPABILITIES = {
     "governance.governancebody": (CapabilityCode.GOVERNANCE_MANAGE,),
     "governance.governancedecision": (CapabilityCode.GOVERNANCE_MANAGE,),
     "governance.governancerisk": (CapabilityCode.GOVERNANCE_MANAGE,),
+    "governance.product": (CapabilityCode.PRODUCTS_MANAGE,),
+    "governance.application": (CapabilityCode.APPLICATIONS_MANAGE,),
+    "governance.configurationitem": (CapabilityCode.CONFIGURATION_ITEMS_MANAGE,),
     "governance.service": (CapabilityCode.SERVICES_MANAGE,),
     "governance.itprocess": (CapabilityCode.PROCESSES_MANAGE,),
     "governance.performanceindicator": (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW),
@@ -59,8 +62,14 @@ DEFAULT_SCOPE_CAPABILITIES = {
     "governance.continuityplan": (CapabilityCode.CONTINUITY_MANAGE, CapabilityCode.CONTINUITY_REVIEW),
     "governance.changeassessment": (CapabilityCode.CHANGES_MANAGE, CapabilityCode.CHANGES_REVIEW),
     "governance.supplier": (CapabilityCode.SUPPLIERS_MANAGE,),
-    "governance.supplierevaluation": (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW),
-    "governance.institutionalobjective": (CapabilityCode.GUIDING_DOCUMENTS_MANAGE, CapabilityCode.GUIDING_DOCUMENTS_REVIEW),
+    "governance.supplierevaluation": (
+        CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
+        CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,
+    ),
+    "governance.institutionalobjective": (
+        CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+        CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
+    ),
     "compliance.programcontrol": (CapabilityCode.COMPLIANCE_VIEW, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
     "work.project": (CapabilityCode.PROJECTS_MANAGE,),
     "work.task": (CapabilityCode.TASKS_MANAGE,),
@@ -96,9 +105,7 @@ def _effective_capabilities(user: AbstractBaseUser, capabilities: Iterable[str])
     """
     requested = [str(capability) for capability in capabilities]
     explicit_resources = {
-        value.rsplit(".", 1)[0]
-        for value in requested
-        if value not in CapabilityCode.values
+        value.rsplit(".", 1)[0] for value in requested if value not in CapabilityCode.values
     }
     values: list[str] = []
     for value in requested:
@@ -232,9 +239,7 @@ def missing_read_capabilities(capabilities: Iterable[str]) -> set[str]:
 # Only retired action names can retain legacy grants. Codes such as .review
 # also exist in the granular catalog and must authorize only their own action.
 CAPABILITY_CODE_FALLBACKS = frozenset(
-    code
-    for code in CapabilityCode.values
-    if code.rsplit(".", 1)[-1] not in (*CRUD_ACTIONS, *EXTRA_ACTIONS)
+    code for code in CapabilityCode.values if code.rsplit(".", 1)[-1] not in (*CRUD_ACTIONS, *EXTRA_ACTIONS)
 )
 
 
@@ -259,10 +264,7 @@ def capabilities_for_user(user: AbstractBaseUser, *, global_only: bool = False) 
 def is_access_administrator(user: AbstractBaseUser) -> bool:
     return bool(
         user.is_authenticated
-        and (
-            user.is_superuser
-            or _assignments_in_scope(user, unit_id="").filter(role_id=Role.ADMIN).exists()
-        )
+        and (user.is_superuser or _assignments_in_scope(user, unit_id="").filter(role_id=Role.ADMIN).exists())
     )
 
 

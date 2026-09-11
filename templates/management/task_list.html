@@ -1,4 +1,5 @@
 {% extends "management/base.html" %}
+{% load static %}
 {% block title %}Tarefas{% endblock %}
 {% block content %}
 <div class="content-heading">
@@ -9,21 +10,26 @@
   </div>
 </div>
 
-<div class="row g-3 mb-3" aria-label="Indicadores de tarefas">
+<div class="row g-3 mb-3" aria-label="Indicadores de tarefas" data-work-metrics>
   <div class="col-md-4"><article class="metric-card compact"><span>Abertas acessíveis</span><strong>{{ counters.open }}</strong></article></div>
   <div class="col-md-4"><article class="metric-card compact"><span>Vencidas</span><strong>{{ counters.overdue }}</strong></article></div>
   <div class="col-md-4"><article class="metric-card compact"><span>Bloqueadas</span><strong>{{ counters.blocked }}</strong></article></div>
 </div>
 
+<nav class="nav nav-pills mb-3" aria-label="Visualização de tarefas">
+<a class="nav-link{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% querystring view='list' %}">Lista</a>
+<a class="nav-link{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% querystring view='kanban' %}">Kanban</a>
+</nav>
 <nav class="nav nav-tabs mb-3" aria-label="Caixas de tarefas">
-  <a class="nav-link{% if selected_tab == 'mine' %} active{% endif %}"{% if selected_tab == 'mine' %} aria-current="page"{% endif %} href="?tab=mine">Minhas</a>
-  <a class="nav-link{% if selected_tab == 'pools' %} active{% endif %}"{% if selected_tab == 'pools' %} aria-current="page"{% endif %} href="?tab=pools">Filas disponíveis</a>
-  <a class="nav-link{% if selected_tab == 'following' %} active{% endif %}"{% if selected_tab == 'following' %} aria-current="page"{% endif %} href="?tab=following">Acompanhando</a>
-  <a class="nav-link{% if selected_tab == 'managed' %} active{% endif %}"{% if selected_tab == 'managed' %} aria-current="page"{% endif %} href="?tab=managed">Sob gestão</a>
-  <a class="nav-link{% if selected_tab == 'operation' %} active{% endif %}"{% if selected_tab == 'operation' %} aria-current="page"{% endif %} href="?tab=operation">Operação</a>
+  <a class="nav-link{% if selected_tab == 'mine' %} active{% endif %}"{% if selected_tab == 'mine' %} aria-current="page"{% endif %} href="{% querystring tab='mine' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">Minhas</a>
+  <a class="nav-link{% if selected_tab == 'pools' %} active{% endif %}"{% if selected_tab == 'pools' %} aria-current="page"{% endif %} href="{% querystring tab='pools' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">Filas disponíveis</a>
+  <a class="nav-link{% if selected_tab == 'following' %} active{% endif %}"{% if selected_tab == 'following' %} aria-current="page"{% endif %} href="{% querystring tab='following' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">Acompanhando</a>
+  <a class="nav-link{% if selected_tab == 'managed' %} active{% endif %}"{% if selected_tab == 'managed' %} aria-current="page"{% endif %} href="{% querystring tab='managed' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">Sob gestão</a>
+  <a class="nav-link{% if selected_tab == 'operation' %} active{% endif %}"{% if selected_tab == 'operation' %} aria-current="page"{% endif %} href="{% querystring tab='operation' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">Operação</a>
 </nav>
 
 <form method="get" class="filter-toolbar mb-3" aria-label="Filtrar tarefas">
+  <input type="hidden" name="view" value="{% if board_view %}kanban{% else %}list{% endif %}">
   <input type="hidden" name="tab" value="{{ selected_tab }}">
   <div class="filter-search"><label class="visually-hidden" for="task-q">Pesquisar</label><input class="form-control" id="task-q" name="q" value="{{ query }}" placeholder="Título ou descrição"></div>
   <details class="filter-options">
@@ -40,9 +46,12 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}{% module_link 'management:task-list' %}<a href="{% url 'management:task-list' %}?tab={{ selected_tab }}">Limpar filtros</a>{% endmodule_link %}{% endif %}
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}{% module_link 'management:task-list' %}<a href="{% url 'management:task-list' %}?tab={{ selected_tab }}&view={% if board_view %}kanban{% else %}list{% endif %}">Limpar filtros</a>{% endmodule_link %}{% endif %}
 </form>
 
+{% if board_view %}
+{% include "management/_task_board.html" %}
+{% else %}
 <section class="panel">
   <div class="table-responsive operational-table">
     <table class="table table-hover align-middle mb-0">
@@ -63,4 +72,7 @@
   </div>
 </section>
 {% include "management/_pagination.html" %}
+{% endif %}
 {% endblock %}
+
+{% block scripts %}{% if board_view %}<link rel="stylesheet" href="{% static 'css/project-workspace.css' %}"><script src="{% static 'js/work-boards.js' %}" defer></script>{% endif %}{% endblock %}

@@ -49,8 +49,6 @@ def validate_cnpj(value: str) -> None:
 class ServiceType(models.TextChoices):
     BUSINESS = "BUSINESS", "Serviço de negócio"
     TECHNICAL = "TECHNICAL", "Serviço técnico"
-    APPLICATION = "APPLICATION", "Aplicação"
-    COMPONENT = "COMPONENT", "Componente de infraestrutura"
 
 
 class Criticality(models.TextChoices):
@@ -156,6 +154,8 @@ class Service(TimeStampedUUIDModel):
     support_contact = models.CharField(max_length=300, blank=True)
 
     def clean(self) -> None:
+        if self.service_type not in ServiceType.values:
+            raise ValidationError({"service_type": "Selecione um serviço de negócio ou técnico."})
         if self.category_id and self.category.kind != ReferenceValueKind.SERVICE_CATEGORY:
             raise ValidationError({"category": "Selecione uma categoria de serviço."})
         if (
@@ -167,8 +167,15 @@ class Service(TimeStampedUUIDModel):
     class Meta:
         ordering = ["name"]
         indexes = [models.Index(fields=["unit", "lifecycle"], name="service_unit_life_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(service_type__in=["BUSINESS", "TECHNICAL"]),
+                name="service_business_or_technical",
+            )
+        ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        self.clean()
         if not self.slug:
             base = slugify(self.name)[:180] or "servico"
             candidate = base
@@ -180,6 +187,129 @@ class Service(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
+        return self.name
+
+
+class TechnicalRecord(TimeStampedUUIDModel):
+    name = models.CharField(max_length=180)
+    slug = models.SlugField(max_length=200, unique=True, blank=True)
+    description = models.TextField()
+    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="%(class)ss")
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="owned_%(class)ss",
+    )
+    category = models.ForeignKey(
+        ReferenceValue,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="categorized_%(class)ss",
+        limit_choices_to={"kind": ReferenceValueKind.SERVICE_CATEGORY},
+    )
+    business_capability = models.ForeignKey(
+        ReferenceValue,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="capability_%(class)ss",
+        limit_choices_to={"kind": ReferenceValueKind.BUSINESS_CAPABILITY},
+    )
+    criticality = models.CharField(max_length=12, choices=Criticality.choices, default=Criticality.MEDIUM)
+    lifecycle = models.CharField(max_length=12, choices=Lifecycle.choices, default=Lifecycle.ACTIVE)
+    audience = models.CharField(max_length=300, blank=True)
+    request_instructions = models.TextField(blank=True)
+    request_url = models.URLField(blank=True)
+    service_hours = models.CharField(max_length=180, blank=True)
+    availability_target = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+        help_text="Percentual divulgável de disponibilidade.",
+    )
+    rto_hours = models.PositiveIntegerField(null=True, blank=True)
+    rpo_hours = models.PositiveIntegerField(null=True, blank=True)
+    support_contact = models.CharField(max_length=300, blank=True)
+
+    def clean(self) -> None:
+        if self.category_id and self.category.kind != ReferenceValueKind.SERVICE_CATEGORY:
+            raise ValidationError({"category": "Selecione uma categoria de serviço."})
+        if (
+            self.business_capability_id
+            and self.business_capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY
+        ):
+            raise ValidationError({"business_capability": "Selecione uma capacidade de negócio."})
+
+    class Meta:
+        ordering = ["name"]
+        abstract = True
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self.slug:
+            base = slugify(self.name)[:180] or "componente"
+            candidate = base
+            suffix = 1
+            while type(self).objects.exclude(pk=self.pk).filter(slug=candidate).exists():
+                suffix += 1
+                candidate = f"{base[: 190 - len(str(suffix))]}-{suffix}"
+            self.slug = candidate
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Application(TechnicalRecord):
+    class Meta(TechnicalRecord.Meta):
+        abstract = False
+        verbose_name = "aplicação"
+        verbose_name_plural = "aplicações"
+
+
+class ConfigurationItem(TechnicalRecord):
+    class Meta(TechnicalRecord.Meta):
+        abstract = False
+        verbose_name = "item de configuração"
+        verbose_name_plural = "itens de configuração"
+
+
+class Product(TimeStampedUUIDModel):
+    name = models.CharField("Nome", max_length=180)
+    description = models.TextField("Descrição")
+    purpose = models.TextField("Propósito")
+    audience = models.CharField("Público", max_length=300, blank=True)
+    unit = models.ForeignKey(
+        OrganizationUnit, on_delete=models.PROTECT, related_name="products", verbose_name="Unidade"
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_products",
+        verbose_name="Responsável",
+    )
+    criticality = models.CharField(
+        "Criticidade", max_length=12, choices=Criticality.choices, default=Criticality.MEDIUM
+    )
+    lifecycle = models.CharField(
+        "Ciclo de vida", max_length=12, choices=Lifecycle.choices, default=Lifecycle.PLANNED
+    )
+    expected_results = models.TextField("Resultados esperados")
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "produto"
+        verbose_name_plural = "produtos"
+
+    def clean(self):
+        if self.owner_id and not self.owner.is_active:
+            raise ValidationError({"owner": "Selecione um responsável ativo."})
+
+    def __str__(self):
         return self.name
 
 
@@ -1657,6 +1787,15 @@ class PlanningNeedState(models.TextChoices):
 
 
 class PlanningNeed(TimeStampedUUIDModel):
+    products = models.ManyToManyField(
+        Product, blank=True, related_name="planningneeds", verbose_name="Produtos"
+    )
+    applications = models.ManyToManyField(
+        Application, blank=True, related_name="planningneeds", verbose_name="Aplicações"
+    )
+    configuration_items = models.ManyToManyField(
+        ConfigurationItem, blank=True, related_name="planningneeds", verbose_name="Itens de configuração"
+    )
     campaign = models.ForeignKey(PlanningNeedCampaign, on_delete=models.CASCADE, related_name="needs")
     code = models.CharField(max_length=60)
     unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="planning_needs")
@@ -2371,6 +2510,18 @@ class PlanningStrategicTheme(ICTPlanRevisionContent):
 
 
 class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
+    products = models.ManyToManyField(
+        Product, blank=True, related_name="ictstrategicobjectiveversions", verbose_name="Produtos"
+    )
+    applications = models.ManyToManyField(
+        Application, blank=True, related_name="ictstrategicobjectiveversions", verbose_name="Aplicações"
+    )
+    configuration_items = models.ManyToManyField(
+        ConfigurationItem,
+        blank=True,
+        related_name="ictstrategicobjectiveversions",
+        verbose_name="Itens de configuração",
+    )
     objective = models.ForeignKey(
         ICTStrategicObjective,
         on_delete=models.PROTECT,
@@ -2754,6 +2905,15 @@ class PlanningActionStatus(models.TextChoices):
 
 
 class PlanningAction(ICTPlanRevisionContent):
+    products = models.ManyToManyField(
+        Product, blank=True, related_name="planningactions", verbose_name="Produtos"
+    )
+    applications = models.ManyToManyField(
+        Application, blank=True, related_name="planningactions", verbose_name="Aplicações"
+    )
+    configuration_items = models.ManyToManyField(
+        ConfigurationItem, blank=True, related_name="planningactions", verbose_name="Itens de configuração"
+    )
     annex = models.ForeignKey(
         "governance.PlanningAnnex",
         on_delete=models.PROTECT,
@@ -4470,6 +4630,15 @@ def risk_level(score: int, policy: RiskPolicy | None = None) -> str:
 
 
 class GovernanceRisk(TimeStampedUUIDModel):
+    products = models.ManyToManyField(
+        Product, blank=True, related_name="governancerisks", verbose_name="Produtos"
+    )
+    applications = models.ManyToManyField(
+        Application, blank=True, related_name="governancerisks", verbose_name="Aplicações"
+    )
+    configuration_items = models.ManyToManyField(
+        ConfigurationItem, blank=True, related_name="governancerisks", verbose_name="Itens de configuração"
+    )
     program = models.ForeignKey(
         "governance.RiskManagementProgram",
         on_delete=models.PROTECT,
@@ -4604,7 +4773,9 @@ class GovernanceRiskControl(TimeStampedUUIDModel):
             if program_unit_id != self.risk.unit_id and not self.risk.program_id:
                 raise ValidationError({"program_control": "O controle deve pertencer à unidade do risco."})
             if self.program_control.baseline.state != "ACTIVE":
-                raise ValidationError({"program_control": "O controle deve pertencer a uma linha de base ativa."})
+                raise ValidationError(
+                    {"program_control": "O controle deve pertencer a uma linha de base ativa."}
+                )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -4713,6 +4884,30 @@ class IndicatorNature(models.TextChoices):
 
 
 class PerformanceIndicator(TimeStampedUUIDModel):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="indicators",
+        verbose_name="Produto",
+    )
+    application = models.ForeignKey(
+        Application,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="indicators",
+        verbose_name="Aplicação",
+    )
+    configuration_item = models.ForeignKey(
+        ConfigurationItem,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="indicators",
+        verbose_name="Item de configuração",
+    )
     DEFINITION_FIELDS = (
         "code",
         "name",
@@ -4720,6 +4915,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         "unit_id",
         "owner_id",
         "service_id",
+        "product_id",
+        "application_id",
+        "configuration_item_id",
         "process_id",
         "contract_id",
         "objective_id",
@@ -4809,6 +5007,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                 condition=(
                     models.Q(
                         service__isnull=False,
+                        product__isnull=True,
+                        application__isnull=True,
+                        configuration_item__isnull=True,
                         process__isnull=True,
                         contract__isnull=True,
                         objective__isnull=True,
@@ -4816,6 +5017,39 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                     )
                     | models.Q(
                         service__isnull=True,
+                        product__isnull=False,
+                        application__isnull=True,
+                        configuration_item__isnull=True,
+                        process__isnull=True,
+                        contract__isnull=True,
+                        objective__isnull=True,
+                        institutional_objective__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        product__isnull=True,
+                        application__isnull=False,
+                        configuration_item__isnull=True,
+                        process__isnull=True,
+                        contract__isnull=True,
+                        objective__isnull=True,
+                        institutional_objective__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        product__isnull=True,
+                        application__isnull=True,
+                        configuration_item__isnull=False,
+                        process__isnull=True,
+                        contract__isnull=True,
+                        objective__isnull=True,
+                        institutional_objective__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        product__isnull=True,
+                        application__isnull=True,
+                        configuration_item__isnull=True,
                         process__isnull=False,
                         contract__isnull=True,
                         objective__isnull=True,
@@ -4823,6 +5057,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                     )
                     | models.Q(
                         service__isnull=True,
+                        product__isnull=True,
+                        application__isnull=True,
+                        configuration_item__isnull=True,
                         process__isnull=True,
                         contract__isnull=False,
                         objective__isnull=True,
@@ -4830,6 +5067,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                     )
                     | models.Q(
                         service__isnull=True,
+                        product__isnull=True,
+                        application__isnull=True,
+                        configuration_item__isnull=True,
                         process__isnull=True,
                         contract__isnull=True,
                         objective__isnull=False,
@@ -4837,6 +5077,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                     )
                     | models.Q(
                         service__isnull=True,
+                        product__isnull=True,
+                        application__isnull=True,
+                        configuration_item__isnull=True,
                         process__isnull=True,
                         contract__isnull=True,
                         objective__isnull=True,
@@ -4859,6 +5102,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                 bool(value)
                 for value in [
                     self.service_id,
+                    self.product_id,
+                    self.application_id,
+                    self.configuration_item_id,
                     self.process_id,
                     self.contract_id,
                     self.objective_id,
@@ -4868,12 +5114,15 @@ class PerformanceIndicator(TimeStampedUUIDModel):
             != 1
         ):
             raise ValidationError(
-                "Vincule o indicador a exatamente um processo, serviço, contrato, objetivo ou OEI."
+                "Vincule o indicador a exatamente um serviço, produto, aplicação, CI, processo, contrato, objetivo ou OEI."
             )
         linked_units = {
             value
             for value in [
                 self.service.unit_id if self.service_id else None,
+                self.product.unit_id if self.product_id else None,
+                self.application.unit_id if self.application_id else None,
+                self.configuration_item.unit_id if self.configuration_item_id else None,
                 self.process.unit_id if self.process_id else None,
                 self.contract.unit_id if self.contract_id else None,
                 self.objective.unit_id if self.objective_id else None,
@@ -4882,7 +5131,16 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         }
         if linked_units and linked_units != {self.unit_id}:
             raise ValidationError("Indicador e objetos vinculados devem pertencer à mesma unidade.")
-        if self.unit_id is None and any([self.service_id, self.process_id, self.contract_id]):
+        if self.unit_id is None and any(
+            [
+                self.service_id,
+                self.product_id,
+                self.application_id,
+                self.configuration_item_id,
+                self.process_id,
+                self.contract_id,
+            ]
+        ):
             raise ValidationError("Indicadores institucionais devem estar vinculados a um objetivo global.")
         if self.institutional_objective_id:
             if self.unit_id:
@@ -4900,6 +5158,16 @@ class PerformanceIndicator(TimeStampedUUIDModel):
     def definition_snapshot(self) -> dict[str, Any]:
         if self.service_id:
             scope = {"type": "SERVICE", "id": str(self.service_id), "label": self.service.name}
+        elif self.product_id:
+            scope = {"type": "PRODUCT", "id": str(self.product_id), "label": str(self.product)}
+        elif self.application_id:
+            scope = {"type": "APPLICATION", "id": str(self.application_id), "label": str(self.application)}
+        elif self.configuration_item_id:
+            scope = {
+                "type": "CI",
+                "id": str(self.configuration_item_id),
+                "label": str(self.configuration_item),
+            }
         elif self.process_id:
             scope = {"type": "PROCESS", "id": str(self.process_id), "label": str(self.process)}
         elif self.contract_id:
@@ -4978,6 +5246,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
             .values(
                 "unit_id",
                 "service_id",
+                "product_id",
+                "application_id",
+                "configuration_item_id",
                 "process_id",
                 "contract_id",
                 "objective_id",
@@ -4996,6 +5267,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         if previous and self.measurements.filter(state=MeasurementState.APPROVED).exists():
             current = {
                 "unit_id": self.unit_id,
+                "product_id": self.product_id,
+                "application_id": self.application_id,
+                "configuration_item_id": self.configuration_item_id,
                 "service_id": self.service_id,
                 "process_id": self.process_id,
                 "contract_id": self.contract_id,
@@ -5449,6 +5723,30 @@ class ContinuityPlanStatus(models.TextChoices):
 
 
 class ContinuityPlan(TimeStampedUUIDModel):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="continuity_plans",
+        verbose_name="Produto",
+    )
+    application = models.ForeignKey(
+        Application,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="continuity_plans",
+        verbose_name="Aplicação",
+    )
+    configuration_item = models.ForeignKey(
+        ConfigurationItem,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="continuity_plans",
+        verbose_name="Item de configuração",
+    )
     code = models.CharField(max_length=40)
     title = models.CharField(max_length=220)
     service = models.ForeignKey(
@@ -5533,8 +5831,41 @@ class ContinuityPlan(TimeStampedUUIDModel):
             models.UniqueConstraint(fields=["unit", "code"], name="uniq_continuity_unit_code"),
             models.CheckConstraint(
                 condition=(
-                    models.Q(service__isnull=False, process__isnull=True)
-                    | models.Q(service__isnull=True, process__isnull=False)
+                    models.Q(
+                        service__isnull=False,
+                        product__isnull=True,
+                        application__isnull=True,
+                        configuration_item__isnull=True,
+                        process__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        product__isnull=False,
+                        application__isnull=True,
+                        configuration_item__isnull=True,
+                        process__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        product__isnull=True,
+                        application__isnull=False,
+                        configuration_item__isnull=True,
+                        process__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        product__isnull=True,
+                        application__isnull=True,
+                        configuration_item__isnull=False,
+                        process__isnull=True,
+                    )
+                    | models.Q(
+                        service__isnull=True,
+                        product__isnull=True,
+                        application__isnull=True,
+                        configuration_item__isnull=True,
+                        process__isnull=False,
+                    )
                 ),
                 name="continuity_exactly_one_target",
             ),
@@ -5545,8 +5876,26 @@ class ContinuityPlan(TimeStampedUUIDModel):
         _validate_reference(
             self.strategy if self.strategy_id else None, ReferenceValueKind.CONTINUITY_STRATEGY, "strategy"
         )
-        if sum(bool(value) for value in [self.service_id, self.process_id]) != 1:
-            raise ValidationError("Vincule o plano a exatamente um processo ou serviço.")
+        if (
+            sum(
+                bool(value)
+                for value in [
+                    self.service_id,
+                    self.product_id,
+                    self.application_id,
+                    self.configuration_item_id,
+                    self.process_id,
+                ]
+            )
+            != 1
+        ):
+            raise ValidationError(
+                "Vincule o plano a exatamente um serviço, produto, aplicação, CI ou processo."
+            )
+        for field in ("product", "application", "configuration_item"):
+            target = getattr(self, field)
+            if target and target.unit_id != self.unit_id:
+                raise ValidationError({field: "O alvo e o plano devem pertencer à mesma unidade."})
         if self.service_id and self.service.unit_id != self.unit_id:
             raise ValidationError({"service": "O serviço e o plano devem pertencer à mesma unidade."})
         if self.process_id and self.process.unit_id != self.unit_id:
@@ -5563,6 +5912,9 @@ class ContinuityPlan(TimeStampedUUIDModel):
             .values(
                 "status",
                 "service_id",
+                "product_id",
+                "application_id",
+                "configuration_item_id",
                 "process_id",
                 "strategy_id",
                 "activation_criteria",
@@ -5579,6 +5931,9 @@ class ContinuityPlan(TimeStampedUUIDModel):
         if previous and previous["status"] == ContinuityPlanStatus.APPROVED:
             protected = {key: value for key, value in previous.items() if key != "status"}
             current = {
+                "product_id": self.product_id,
+                "application_id": self.application_id,
+                "configuration_item_id": self.configuration_item_id,
                 "service_id": self.service_id,
                 "process_id": self.process_id,
                 "strategy_id": self.strategy_id,
@@ -5600,8 +5955,8 @@ class ContinuityPlan(TimeStampedUUIDModel):
         return self.status != ContinuityPlanStatus.RETIRED and self.next_review < timezone.localdate()
 
     @property
-    def target(self) -> Service | ITProcess:
-        return self.process if self.process_id else self.service
+    def target(self) -> Service | Product | Application | ConfigurationItem | ITProcess:
+        return self.process or self.service or self.product or self.application or self.configuration_item
 
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
@@ -5677,13 +6032,13 @@ class ContinuityExercise(TimeStampedUUIDModel):
 
     @property
     def met_rto(self) -> bool | None:
-        if self.achieved_rto_hours is None or self.plan.target.rto_hours is None:
+        if self.plan.product_id or self.achieved_rto_hours is None or self.plan.target.rto_hours is None:
             return None
         return self.achieved_rto_hours <= self.plan.target.rto_hours
 
     @property
     def met_rpo(self) -> bool | None:
-        if self.achieved_rpo_hours is None or self.plan.target.rpo_hours is None:
+        if self.plan.product_id or self.achieved_rpo_hours is None or self.plan.target.rpo_hours is None:
             return None
         return self.achieved_rpo_hours <= self.plan.target.rpo_hours
 
@@ -5857,6 +6212,7 @@ class NodeKind(models.TextChoices):
     IT_PROCESS = "IT_PROCESS", "Processo de TI"
     BUSINESS_SERVICE = "BUSINESS_SERVICE", "Serviço de negócio"
     TECHNICAL_SERVICE = "TECHNICAL_SERVICE", "Serviço técnico"
+    PRODUCT = "PRODUCT", "Produto"
     APPLICATION = "APPLICATION", "Aplicação"
     CI = "CI", "Item de configuração"
     CONTRACT = "CONTRACT", "Contrato"
@@ -5874,12 +6230,34 @@ class RelationKind(models.TextChoices):
 SERVICE_NODE_KIND = {
     ServiceType.BUSINESS: NodeKind.BUSINESS_SERVICE,
     ServiceType.TECHNICAL: NodeKind.TECHNICAL_SERVICE,
-    ServiceType.APPLICATION: NodeKind.APPLICATION,
-    ServiceType.COMPONENT: NodeKind.CI,
 }
 
 
 class TopologyNode(TimeStampedUUIDModel):
+    product = models.OneToOneField(
+        Product,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="topology_node",
+        verbose_name="Produto",
+    )
+    application = models.OneToOneField(
+        Application,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="topology_node",
+        verbose_name="Aplicação",
+    )
+    configuration_item = models.OneToOneField(
+        ConfigurationItem,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="topology_node",
+        verbose_name="Item de configuração",
+    )
     kind = models.CharField(max_length=24, choices=NodeKind.choices, db_index=True)
     label = models.CharField(max_length=255)
     unit = models.ForeignKey(
@@ -5936,6 +6314,9 @@ class TopologyNode(TimeStampedUUIDModel):
     def clean(self) -> None:
         linked = [
             bool(self.service_id),
+            bool(self.product_id),
+            bool(self.application_id),
+            bool(self.configuration_item_id),
             bool(self.process_id),
             bool(self.contract_id),
             bool(self.supplier_id),
@@ -5947,12 +6328,22 @@ class TopologyNode(TimeStampedUUIDModel):
         expected = None
         if self.service_id:
             expected = SERVICE_NODE_KIND[self.service.service_type]
+        elif self.product_id:
+            expected = NodeKind.PRODUCT
+        elif self.application_id:
+            expected = NodeKind.APPLICATION
+        elif self.configuration_item_id:
+            expected = NodeKind.CI
         elif self.process_id:
             expected = NodeKind.IT_PROCESS
         elif self.contract_id:
             expected = NodeKind.CONTRACT
         elif self.supplier_id:
             expected = NodeKind.SUPPLIER
+        for field in ("service", "product", "application", "configuration_item"):
+            local = getattr(self, field)
+            if local and self.unit_id != local.unit_id:
+                raise ValidationError({"unit": "A unidade do nó deve corresponder ao cadastro vinculado."})
         if expected and self.kind != expected:
             raise ValidationError({"kind": "O tipo do nó não corresponde ao objeto vinculado."})
 

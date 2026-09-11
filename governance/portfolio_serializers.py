@@ -1,0 +1,65 @@
+"""Permission-scoped portfolio references shared by their consumers."""
+
+from core.permissions import scope_queryset
+
+PORTFOLIO_FIELDS = (
+    "products",
+    "applications",
+    "configuration_items",
+    "product",
+    "application",
+    "configuration_item",
+)
+
+
+class PortfolioReferencesMixin:
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        for name in PORTFOLIO_FIELDS:
+            field = fields.get(name)
+            relation = getattr(field, "child_relation", field)
+            if relation is not None and getattr(relation, "queryset", None) is not None:
+                relation.queryset = (
+                    scope_queryset(relation.queryset, request.user)
+                    if request and request.user.is_authenticated
+                    else relation.queryset.none()
+                )
+        return fields
+
+    def update(self, instance, validated_data):
+        from governance.services.portfolio import preserve_hidden_portfolio_links
+
+        querysets = {
+            name: field.child_relation.queryset
+            for name, field in self.fields.items()
+            if name in {"products", "applications", "configuration_items"}
+        }
+        preserve_hidden_portfolio_links(instance, validated_data, querysets)
+        return super().update(instance, validated_data)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        for name in PORTFOLIO_FIELDS:
+            if name not in data:
+                continue
+            field = instance._meta.get_field(name)
+            related = getattr(instance, name)
+            if field.many_to_many:
+                data[name] = (
+                    [
+                        str(pk)
+                        for pk in scope_queryset(related.all(), request.user).values_list("pk", flat=True)
+                    ]
+                    if request
+                    else []
+                )
+            elif related is not None and (
+                request is None
+                or not scope_queryset(
+                    field.related_model.objects.filter(pk=related.pk), request.user
+                ).exists()
+            ):
+                data[name] = None
+        return data

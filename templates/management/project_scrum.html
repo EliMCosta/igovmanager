@@ -1,0 +1,35 @@
+{% extends "management/base.html" %}
+{% load static %}
+{% block title %}{{ project.code }} · {% if tab == 'backlog' %}Backlog de Produto{% else %}Sprints{% endif %}{% endblock %}
+{% block content %}
+{% include "management/_project_heading.html" %}
+{% include "management/_project_tabs.html" %}
+{% if not project.scrum_enabled %}<p class="alert alert-info">Recursos Scrum desativados. Registros disponíveis somente para consulta.</p>{% endif %}
+<div class="panel-heading"><h2>{% if tab == 'backlog' %}Backlog de Produto{% else %}Sprints{% endif %}</h2>
+{% if scrum_editable %}<a class="btn btn-primary" href="{% url 'management:project-scrum-create' project.pk tab %}">{% if tab == 'backlog' %}Criar entrega{% else %}Nova Sprint{% endif %}</a>{% if tab == 'backlog' %} <a class="btn btn-outline-primary" href="{% url 'management:project-scrum-create' project.pk tab %}?existing=1">Adicionar entrega existente</a>{% endif %}{% endif %}</div>
+{% if tab == 'backlog' %}
+<nav class="nav nav-pills mb-3" aria-label="Visualização do backlog"><a class="nav-link{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% querystring view='list' %}">Lista</a><a class="nav-link{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% querystring view='kanban' %}">Quadro</a></nav>
+{% if board_view %}
+{% include "management/_scrum_board.html" %}
+{% else %}
+{% if scrum_editable %}<p>Priorize as demandas usando Subir e Descer. Concluir um item exige uma decisão explícita; tarefas canceladas não representam trabalho concluído.</p>{% endif %}
+{% for item in items %}<article class="panel mb-3" aria-label="{{ item.title }}">
+<h3 class="h5"><a href="{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}">{{ item.title }}</a></h3>
+<p>Aceite: {{ item.get_state_display }} · Execução: {{ item.delivery.get_status_display }}{% if item.allocation %} · <a href="{% url 'management:project-scrum-detail' project.pk 'sprints' item.allocation.sprint_id %}">{{ item.allocation.sprint.title }}</a>{% elif item.state == 'PENDING' %} · Disponível para Sprint{% endif %}</p>
+<p class="text-preline">{{ item.description }}</p>
+{% if item.acceptance_criteria %}<p class="text-preline"><strong>Critérios de aceite:</strong> {{ item.acceptance_criteria }}</p>{% endif %}
+
+{% if scrum_editable %}
+<div class="d-flex gap-2 flex-wrap">
+{% if item.state == 'PENDING' %}<a class="btn btn-outline-primary" href="{% url 'management:project-scrum-edit' project.pk 'backlog' item.pk %}">Editar</a>{% endif %}
+<form method="post" action="{% url 'management:project-scrum-action' project.pk %}" class="d-flex gap-2 flex-wrap">{% csrf_token %}<input type="hidden" name="item" value="{{ item.pk }}">
+{% if item.state == 'PENDING' %}<button class="btn btn-outline-success" name="operation" value="complete">Concluir item</button>{% if not item.allocation %}<button class="btn btn-outline-secondary" name="operation" value="archive">Arquivar</button>{% endif %}{% else %}<button class="btn btn-outline-primary" name="operation" value="reopen">Reabrir item</button>{% endif %}</form>
+<form method="post" action="{% url 'management:project-scrum-action' project.pk %}" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="item" value="{{ item.pk }}"><input type="hidden" name="operation" value="order_backlog"><button class="btn btn-outline-secondary" name="direction" value="up" aria-label="Subir {{ item.title }}" {% if forloop.first %}disabled{% endif %}>Subir</button><button class="btn btn-outline-secondary" name="direction" value="down" aria-label="Descer {{ item.title }}" {% if forloop.last %}disabled{% endif %}>Descer</button></form>
+</div>{% endif %}</article>{% empty %}<p class="panel">Nenhum item no Backlog. Registre demandas sem precisar definir tarefas, responsáveis ou prazos.</p>{% endfor %}
+{% endif %}
+{% else %}
+{% for sprint in sprints %}<article class="panel mb-3"><h3 class="h5"><a href="{% url 'management:project-scrum-detail' project.pk 'sprints' sprint.pk %}">{{ sprint.title }}</a></h3><p>{{ sprint.get_state_display }} · {{ sprint.start_date|date:'d/m/Y' }} a {{ sprint.end_date|date:'d/m/Y' }}</p><p class="text-preline">{{ sprint.goal }}</p>{% if scrum_editable and sprint.state == 'PLANNED' %}<a href="{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}">Editar Sprint</a>{% endif %}</article>{% empty %}<p class="panel">Nenhuma Sprint planejada.</p>{% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}{% if board_view %}<link rel="stylesheet" href="{% static 'css/project-workspace.css' %}"><script src="{% static 'js/work-boards.js' %}" defer></script>{% endif %}{% endblock %}

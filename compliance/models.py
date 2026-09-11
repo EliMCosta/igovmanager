@@ -511,6 +511,18 @@ class ExecutionMode(models.TextChoices):
 
 
 class ProgramControl(TimeStampedUUIDModel):
+    products = models.ManyToManyField(
+        "governance.Product", blank=True, related_name="compliance_controls", verbose_name="Produtos"
+    )
+    applications = models.ManyToManyField(
+        "governance.Application", blank=True, related_name="compliance_controls", verbose_name="Aplicações"
+    )
+    configuration_items = models.ManyToManyField(
+        "governance.ConfigurationItem",
+        blank=True,
+        related_name="compliance_controls",
+        verbose_name="Itens de configuração",
+    )
     baseline = models.ForeignKey(BaselineRevision, on_delete=models.CASCADE, related_name="controls")
     control = models.ForeignKey(SCFControl, on_delete=models.PROTECT, related_name="program_controls")
     classification = models.CharField(max_length=3, choices=RequirementClass.choices)

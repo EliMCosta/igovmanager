@@ -231,6 +231,9 @@ def _validate_link_scope(item: ProgramControl) -> None:
         return
     for relation, label in (
         (item.services, "serviço"),
+        (item.products, "produto"),
+        (item.applications, "aplicação"),
+        (item.configuration_items, "item de configuração"),
         (item.processes, "processo"),
         (item.contracts, "contrato"),
     ):
@@ -256,6 +259,11 @@ def _snapshot_hash(items: list[ProgramControl]) -> str:
             "cadence": item.cadence,
             "guidance": item.implementation_guidance,
             "services": sorted(str(value.pk) for value in item.services.all()),
+            **{
+                field: sorted(str(value.pk) for value in getattr(item, field).all())
+                for field in ("products", "applications", "configuration_items")
+                if getattr(item, field).exists()
+            },
             "processes": sorted(str(value.pk) for value in item.processes.all()),
             "contracts": sorted(str(value.pk) for value in item.contracts.all()),
         }
@@ -332,6 +340,9 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
         for item in items:
             linked_resources = (
                 *item.services.all(),
+                *item.products.all(),
+                *item.applications.all(),
+                *item.configuration_items.all(),
                 *item.processes.all(),
                 *item.contracts.all(),
             )
@@ -672,6 +683,8 @@ def create_next_baseline(
                 )
             item.save()
             item.services.set(old.services.all())
+            for field in ("products", "applications", "configuration_items"):
+                getattr(item, field).set(getattr(old, field).all())
             item.processes.set(old.processes.all())
             item.contracts.set(old.contracts.all())
             item.responsibilities.all().delete()

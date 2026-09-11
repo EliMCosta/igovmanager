@@ -22,8 +22,10 @@ from core.models import (
 from governance.forms import ServiceForm
 from governance.models import (
     AcceptanceRecommendation,
+    Application,
     ChangeAssessment,
     ChangeStatus,
+    ConfigurationItem,
     ContinuityExercise,
     ContinuityPlan,
     Contract,
@@ -308,9 +310,7 @@ def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(clien
         description="Registra e submete medições.",
     )
     author_role.capabilities.add(
-        *Capability.objects.filter(
-            code__in={"governance.indicators.read", "governance.indicators.update"}
-        )
+        *Capability.objects.filter(code__in={"governance.indicators.read", "governance.indicators.update"})
     )
     reviewer_role = AccessRole.objects.create(
         code="INDICATOR_REVIEWER_ONLY",
@@ -574,9 +574,7 @@ def test_contract_review_authoring_requires_inspection_capability(client, unit, 
         description="Revisa fiscalizações mensais.",
     )
     reviewer_role.capabilities.add(
-        *Capability.objects.filter(
-            code__in={"contracts.inspection.read", "contracts.inspection.review"}
-        )
+        *Capability.objects.filter(code__in={"contracts.inspection.read", "contracts.inspection.review"})
     )
     inspector = user_factory(role=None)
     reviewer = user_factory(role=None)
@@ -718,9 +716,7 @@ def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow
 
 
 @pytest.mark.django_db
-def test_consolidated_contract_review_list_denies_configuration_only_admin(
-    client, user_factory
-):
+def test_consolidated_contract_review_list_denies_configuration_only_admin(client, user_factory):
     administrator = user_factory(role=Role.ADMIN)
     client.force_login(administrator)
 
@@ -730,7 +726,9 @@ def test_consolidated_contract_review_list_denies_configuration_only_admin(
 
 
 @pytest.mark.django_db
-def test_supplier_reviewer_needs_execute_permission_to_complete_action_through_api(client, unit, user_factory):
+def test_supplier_reviewer_needs_execute_permission_to_complete_action_through_api(
+    client, unit, user_factory
+):
     author_role = AccessRole.objects.create(
         code="SUPPLIER_EVALUATION_AUTHOR",
         name="Avaliador de fornecedores",
@@ -812,9 +810,8 @@ def test_change_assessment_snapshots_blast_radius_and_requires_independent_decis
         unit=unit,
         criticality=Criticality.CRITICAL,
     )
-    component = Service.objects.create(
+    component = ConfigurationItem.objects.create(
         name="Balanceador",
-        service_type=ServiceType.COMPONENT,
         description="Componente",
         unit=unit,
     )
@@ -1321,9 +1318,8 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
 def test_change_api_uses_submit_and_terminal_decision_actions(client, unit, user_factory):
     author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    target = Service.objects.create(
+    target = Application.objects.create(
         name="Aplicação afetada pela mudança",
-        service_type=ServiceType.APPLICATION,
         description="Aplicação",
         unit=unit,
     )

@@ -231,6 +231,8 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {
+        "SprintStateEnum": "work.scrum_models.SprintState.choices",
+        "BacklogStateEnum": "work.scrum_models.BacklogState.choices",
         "PublicationStateEnum": "governance.models.PublicationState.choices",
         "ApprovalStateEnum": "governance.models.MeasurementState.choices",
         "SyncStateEnum": "integrations.models.SyncState.choices",

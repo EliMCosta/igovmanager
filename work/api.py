@@ -67,9 +67,10 @@ def _run(function, /, *args, **kwargs):
 
 
 from .project_api import ProjectWorkspaceMixin  # noqa: E402
+from .scrum_api import ProjectScrumMixin  # noqa: E402
 
 
-class ProjectViewSet(ProjectWorkspaceMixin, viewsets.ModelViewSet):
+class ProjectViewSet(ProjectScrumMixin, ProjectWorkspaceMixin, viewsets.ModelViewSet):
     serializer_class = ProjectSerializer
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
@@ -167,7 +168,10 @@ class TaskViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Task.objects.none()
-        return task_queryset_for_user(self.request.user).prefetch_related(
+        queryset = task_queryset_for_user(self.request.user)
+        if self.action == "list":
+            queryset = queryset.filter(structure_type="ACTIVITY")
+        return queryset.prefetch_related(
             "checklist__completed_by",
             "followers__user",
             "comments__author",

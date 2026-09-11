@@ -2,9 +2,11 @@ from rest_framework.routers import DefaultRouter
 
 from governance.api import (
     AccessRoleViewSet,
+    ApplicationViewSet,
     AssignmentViewSet,
     CapabilityViewSet,
     ChangeAssessmentViewSet,
+    ConfigurationItemViewSet,
     ContinuityExerciseViewSet,
     ContinuityPlanViewSet,
     ContractObligationViewSet,
@@ -55,6 +57,7 @@ from governance.api import (
     PlanningStrategicThemeViewSet,
     PlanningSWOTItemViewSet,
     PlanningTeamMemberViewSet,
+    ProductViewSet,
     PublicationViewSet,
     ReferenceValueViewSet,
     ResponsibleViewSet,
@@ -96,6 +99,9 @@ router.register("governanca/planejamento/analises-pdca", PlanningReviewViewSet)
 router.register("governanca/planejamento/melhorias", PlanningImprovementViewSet)
 router.register("governanca/planejamento/pdca", PlanningPDCAViewSet, basename="planning-pdca")
 router.register("servicos", ServiceViewSet)
+router.register("produtos", ProductViewSet)
+router.register("aplicacoes", ApplicationViewSet)
+router.register("itens-configuracao", ConfigurationItemViewSet)
 router.register("processos", ITProcessViewSet)
 router.register("fornecedores", SupplierViewSet)
 router.register("contratos", ContractViewSet)

@@ -37,6 +37,7 @@ from governance.models import (
     ITProcess,
     Lifecycle,
     PerformanceIndicator,
+    Product,
     Service,
     Supplier,
     SupplierStatus,
@@ -154,7 +155,7 @@ def service_detail(request: HttpRequest, pk) -> HttpResponse:
     return render(
         request,
         "management/service_detail.html",
-        {"service": service, "processes": processes},
+        {"service": service, "processes": processes, "supporting_products": scope_queryset(Product.objects.filter(topology_node__incoming_edges__source=service.topology_node, topology_node__incoming_edges__relation="DEPENDS_ON"), request.user)},
     )
 
 

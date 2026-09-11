@@ -69,7 +69,7 @@ def _open_tasks():
 def _open_pool_tasks():
     return (
         _open_tasks()
-        .filter(assignee__isnull=True)
+        .filter(assignee__isnull=True, structure_type="ACTIVITY")
         .filter(Q(required_role__isnull=False) | Q(required_capability__isnull=False))
     )
 

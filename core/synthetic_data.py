@@ -93,7 +93,9 @@ from core.models import (
 from core.permissions import action_capability_candidates
 from governance.models import (
     AcceptanceRecommendation,
+    Application,
     ChangeAssessment,
+    ConfigurationItem,
     ContinuityExercise,
     ContinuityPlan,
     Contract,
@@ -179,6 +181,7 @@ from governance.models import (
     PlanningTeamRole,
     PlanningTemplate,
     PlanningVisibility,
+    Product,
     Publication,
     PublicationState,
     PublishedSnapshot,
@@ -255,9 +258,10 @@ from integrations.models import (
     WebhookEvent,
     WebhookState,
 )
-from work.models import PlanningActionProjectLink, Project, Task, TaskOrigin
+from work.models import BacklogItem, PlanningActionProjectLink, Project, Sprint, Task, TaskOrigin
 from work.project_models import TaskDependency
 from work.project_services import create_baseline, save_dependency, save_resource
+from work.scrum_services import save_scrum, scrum_action
 from work.services import (
     add_attachment,
     add_checklist_item,
@@ -271,7 +275,7 @@ from work.services import (
     transition_task,
 )
 
-DATASET_VERSION = "2026.2-realistic-v10"
+DATASET_VERSION = "2026.2-realistic-v11"
 DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
 SEED_OPERATOR_USERNAME = "acceptance.seed"
@@ -374,10 +378,11 @@ class SyntheticContext:
     users: dict[str, object]
     release: SCFCatalogRelease
     references: dict[tuple[str, str], ReferenceValue]
-    services: dict[str, Service]
+    services: dict[str, Service | Application | ConfigurationItem]
     processes: dict[str, ITProcess]
     suppliers: dict[str, Supplier]
     contracts: dict[str, Contract]
+    product: Product | None = None
     risk: GovernanceRisk | None = None
     guiding_document: GuidingDocument | None = None
     institutional_plan_revision: GuidingDocumentRevision | None = None
@@ -607,7 +612,7 @@ def _seed_portfolio(context: SyntheticContext) -> None:
         (
             "protocolo",
             "Aplicação de Protocolo Digital",
-            ServiceType.APPLICATION,
+            "APPLICATION",
             Criticality.HIGH,
             Lifecycle.ACTIVE,
             4,
@@ -616,7 +621,7 @@ def _seed_portfolio(context: SyntheticContext) -> None:
         (
             "cluster",
             "Cluster de Aplicação",
-            ServiceType.COMPONENT,
+            "COMPONENT",
             Criticality.HIGH,
             Lifecycle.RETIRING,
             4,
@@ -624,11 +629,12 @@ def _seed_portfolio(context: SyntheticContext) -> None:
         ),
     )
     for key, name, service_type, criticality, lifecycle, rto, rpo in service_definitions:
+        model = {"APPLICATION": Application, "COMPONENT": ConfigurationItem}.get(service_type, Service)
         context.services[key] = _checked(
-            Service,
+            model,
             name=name,
             slug=f"ace-{key}",
-            service_type=service_type,
+            **({"service_type": service_type} if model is Service else {}),
             description=f"Cenário sintético realista para {name.lower()}.",
             unit=tic,
             owner=diego,
@@ -645,6 +651,33 @@ def _seed_portfolio(context: SyntheticContext) -> None:
             rpo_hours=rpo,
             support_contact="central.tic@govtic.local",
         )
+    context.product = _checked(
+        Product,
+        name="Portal de Serviços Digitais",
+        description="Produto institucional para serviços digitais.",
+        purpose="Simplificar solicitações e acompanhamento pelos cidadãos.",
+        expected_results="Reduzir o tempo de atendimento e ampliar a utilização dos serviços digitais.",
+        audience="Cidadãos e servidores",
+        unit=tic,
+        owner=context.users["katia.tic"],
+        lifecycle=Lifecycle.ACTIVE,
+    )
+    product_role, _ = AccessRole.objects.get_or_create(
+        code="ACE-PROD", defaults={"name": "Gestão de produtos de demonstração"}
+    )
+    product_role.capabilities.set(Capability.objects.filter(code__startswith="portfolio.products."))
+    for user in (diego, context.users["katia.tic"], context.users[SEED_OPERATOR_USERNAME]):
+        RoleAssignment.objects.get_or_create(user=user, role=product_role, unit=tic)
+    TopologyEdge.objects.create(
+        source=context.services["cidadao"].topology_node,
+        target=context.product.topology_node,
+        relation=RelationKind.DEPENDS_ON,
+    )
+    TopologyEdge.objects.create(
+        source=context.product.topology_node,
+        target=context.services["protocolo"].topology_node,
+        relation=RelationKind.COMPOSED_OF,
+    )
     parent = _checked(
         ITProcess,
         code="ACE-OPS",
@@ -1286,7 +1319,10 @@ def _seed_planning(context: SyntheticContext) -> None:
         },
     )
     contributor_role.capabilities.set(
-        [Capability.objects.get(pk="governance.planning.read"), Capability.objects.get(pk="governance.planning.create")]
+        [
+            Capability.objects.get(pk="governance.planning.read"),
+            Capability.objects.get(pk="governance.planning.create"),
+        ]
     )
     RoleAssignment.objects.update_or_create(
         user=katia,
@@ -2168,9 +2204,8 @@ def _seed_work(context: SyntheticContext) -> None:
         },
     )
     work_role.capabilities.set(
-        Capability.objects.filter(
-            code__startswith="portfolio.projects."
-        ) | Capability.objects.filter(code__startswith="management.tasks.")
+        Capability.objects.filter(code__startswith="portfolio.projects.")
+        | Capability.objects.filter(code__startswith="management.tasks.")
     )
     for user in (bruno, diego, katia):
         RoleAssignment.objects.update_or_create(
@@ -2473,6 +2508,229 @@ def _seed_work(context: SyntheticContext) -> None:
         risk_response="Reservar agenda com antecedência e dividir participantes em turmas com cobertura operacional.",
     )
 
+    _seed_scrum_software(context)
+
+
+def _seed_scrum_software(context: SyntheticContext) -> None:
+    admin = context.users[SEED_OPERATOR_USERNAME]
+    bruno = context.users["bruno.governanca"]
+    diego = context.users["diego.arquiteto"]
+    katia = context.users["katia.tic"]
+    project = create_project(
+        actor=admin,
+        code="ACE-PRJ-03",
+        title="Evolução do Portal de Serviços",
+        description="Desenvolver o software do portal em incrementos: autenticação, solicitações, notificações e acompanhamento dos serviços digitais.",
+        manager=bruno,
+        manager_role="SCRUM_MASTER",
+        product_manager=katia,
+        products=[context.product],
+        approach="SCRUM",
+        scrum_enabled=True,
+        unit=context.units["TIC"],
+        priority="HIGH",
+        planned_start=context.today - timedelta(days=28),
+        planned_end=context.today + timedelta(days=90),
+        institutional_objective=context.institutional_objective_version.objective,
+    )
+    PlanningActionProjectLink.objects.create(
+        action=PlanningAction.objects.get(code="ACE-ACAO-01"),
+        project=project,
+        created_by=admin,
+    )
+    add_project_member(actor=admin, project=project, user=diego, unit=context.units["TIC"])
+    project = transition_project(actor=admin, project=project, target_status="ACTIVE")
+    sprints = []
+    for title, goal, start, end in (
+        (
+            "Sprint 1 — Fundação do portal",
+            "Disponibilizar autenticação e uma base de software testada.",
+            -28,
+            -15,
+        ),
+        (
+            "Sprint 2 — Solicitações digitais",
+            "Permitir registrar solicitações e acompanhar o atendimento.",
+            -7,
+            6,
+        ),
+        ("Sprint 3 — Gestão do atendimento", "Oferecer indicadores para a equipe gestora.", 7, 20),
+        ("Sprint 4 — Integração com protocolo", "Integrar solicitações ao protocolo institucional.", 21, 34),
+    ):
+        sprints.append(
+            save_scrum(
+                actor=admin,
+                project=project,
+                kind="sprints",
+                values={
+                    "title": title,
+                    "goal": goal,
+                    "start_date": context.today + timedelta(days=start),
+                    "end_date": context.today + timedelta(days=end),
+                },
+            )
+        )
+    # Each delivery has implementation and validation work, using the same lifecycle as the UI.
+    stories = (
+        (
+            "Autenticação do cidadão",
+            "Cidadão entra e sai com segurança; sessões expiradas exigem nova autenticação.",
+            "Implementar autenticação e sessão",
+            "Testar login, logout e expiração",
+            0,
+            ("done", "done"),
+        ),
+        (
+            "Solicitação de serviços digitais",
+            "Cidadão envia uma solicitação válida e recebe um número de acompanhamento.",
+            "Implementar formulário e API de solicitações",
+            "Homologar fluxo de solicitação",
+            1,
+            ("start", "wait"),
+        ),
+        (
+            "Notificações de andamento",
+            "Mudanças de situação notificam o cidadão sem duplicar mensagens.",
+            "Integrar envio de notificações",
+            "Testar retentativas e deduplicação",
+            1,
+            ("block", ""),
+        ),
+        (
+            "Controle de acesso da equipe",
+            "Atendentes acessam apenas solicitações autorizadas pelo seu perfil.",
+            "Implementar permissões por perfil",
+            "Validar isolamento entre perfis",
+            1,
+            ("done", "done"),
+        ),
+        (
+            "Painel de atendimento",
+            "Gestor consulta volume de solicitações e tempo de atendimento por serviço.",
+            "Implementar indicadores de atendimento",
+            "Validar filtros e totais do painel",
+            2,
+            ("", ""),
+        ),
+        (
+            "Integração com protocolo",
+            "Solicitação gera um protocolo institucional e permite consultar sua situação.",
+            "Implementar cliente da API de protocolo",
+            "Testar contrato da integração",
+            3,
+            ("", ""),
+        ),
+        (
+            "Portal acessível em dispositivos móveis",
+            "Fluxos principais funcionam por teclado e em telas de 390 pixels.",
+            "Adaptar formulários para dispositivos móveis",
+            "Criar aplicativo nativo separado",
+            None,
+            ("", "cancel"),
+        ),
+        (
+            "Busca no catálogo de serviços",
+            "Cidadão encontra serviços por nome e categoria, com orientação quando não há resultados.",
+            "Implementar busca e filtros de serviços",
+            "Validar relevância e estado sem resultados",
+            None,
+            ("", ""),
+        ),
+    )
+    deliveries = []
+    future_tasks = []
+    for title, criteria, implementation, validation, sprint_index, actions in stories:
+        item = save_scrum(
+            actor=admin,
+            project=project,
+            kind="backlog",
+            values={
+                "title": title,
+                "description": f"Incremento de software do Portal de Serviços: {title.lower()}.",
+                "acceptance_criteria": criteria,
+            },
+        )
+        deliveries.append(item)
+        start = (
+            sprints[sprint_index].start_date
+            if sprint_index is not None
+            else context.today + timedelta(days=35)
+        )
+        end = (
+            sprints[sprint_index].end_date if sprint_index is not None else context.today + timedelta(days=48)
+        )
+        for index, (task_title, action) in enumerate(zip((implementation, validation), actions, strict=True)):
+            assignee = diego if index == 0 else katia
+            task = create_task(
+                actor=admin,
+                project=project,
+                parent=item.delivery,
+                position=index,
+                title=task_title,
+                description=criteria,
+                acceptance_criteria=criteria,
+                assignee=assignee,
+                start_date=start,
+                due_date=end,
+                priority="HIGH" if sprint_index == 1 else "NORMAL",
+            )
+            checklist = add_checklist_item(
+                actor=assignee, task=task, title="Registrar validação dos critérios de aceite"
+            )
+            if action == "done":
+                toggle_checklist_item(actor=assignee, item=checklist)
+            if action in {"done", "wait"}:
+                task = transition_task(actor=assignee, task=task, action="start")
+            if action:
+                note = {
+                    "done": "Implementação revisada e critérios de aceite validados em homologação.",
+                    "start": "Desenvolvimento em andamento com revisão de código pela equipe.",
+                    "wait": "Aguardando validação do formulário pela área de atendimento.",
+                    "block": "Aguardando credenciais do serviço de envio de mensagens em homologação.",
+                    "cancel": "Aplicativo nativo substituído pelo portal responsivo, sem instalação adicional.",
+                }[action]
+                task = transition_task(actor=assignee, task=task, action=action, justification=note)
+                add_comment(actor=assignee, task=task, body=note)
+            if sprint_index in {2, 3}:
+                future_tasks.append(task)
+        if sprint_index is not None:
+            scrum_action(
+                actor=admin,
+                project=project,
+                operation="allocate",
+                item=item.pk,
+                sprint=sprints[sprint_index].pk,
+            )
+        if actions == ("done", "done"):
+            scrum_action(actor=admin, project=project, operation="complete", item=item.pk)
+    scrum_action(actor=admin, project=project, operation="start", sprint=sprints[0].pk)
+    scrum_action(actor=admin, project=project, operation="close", sprint=sprints[0].pk)
+    scrum_action(actor=admin, project=project, operation="start", sprint=sprints[1].pk)
+    milestone = create_task(
+        actor=admin,
+        project=project,
+        assignee=bruno,
+        structure_type="MILESTONE",
+        title="Aceite da versão integrada do portal",
+        start_date=context.today + timedelta(days=40),
+        due_date=context.today + timedelta(days=40),
+        description="Revisão do incremento com a responsável pelo produto.",
+        acceptance_criteria="Solicitações, permissões, painel e protocolo demonstrados e aceitos em homologação.",
+    )
+    save_dependency(actor=admin, predecessor=future_tasks[0], successor=future_tasks[1], dependency_type="SS")
+    save_dependency(actor=admin, predecessor=future_tasks[2], successor=future_tasks[3], dependency_type="SS")
+    save_dependency(actor=admin, predecessor=future_tasks[3], successor=milestone)
+    _seed_project_records(
+        context,
+        project,
+        delivery=deliveries[1].delivery,
+        estimated="60000.00",
+        actual="18000.00",
+        scope="Desenvolver e homologar incrementos do portal, priorizados no backlog e entregues em sprints de duas semanas.",
+        risk_title="Indisponibilidade da API de protocolo em homologação",
+        risk_response="Validar o contrato da API na Sprint 3 e reservar apoio da equipe de integração antes da Sprint 4.",
+    )
+
 
 def _seed_project_records(context, project, *, delivery, estimated, actual, scope, risk_title, risk_response):
     admin = context.users[SEED_OPERATOR_USERNAME]
@@ -2537,7 +2795,7 @@ def _seed_project_records(context, project, *, delivery, estimated, actual, scop
         kind="mudancas",
         values={
             "title": "Reserva adicional de suporte especializado",
-            "justification": "Solicitar reforço para acompanhar os exercícios de recuperação.",
+            "justification": "Solicitar reforço técnico para apoiar a validação das entregas.",
             "scope_impact": "Apoio especializado durante a validação, preservando as entregas previstas.",
             "schedule_impact": "Sem alteração das datas; decisão necessária antes da execução dos exercícios.",
             "cost_impact": "Acréscimo proposto de R$ 2.000,00, sujeito à aprovação do gestor.",
@@ -2898,6 +3156,25 @@ def _seed_glpi(context: SyntheticContext) -> None:
 
 
 def _verify_execution_data() -> None:
+    software = Project.objects.filter(code="ACE-PRJ-03", approach="SCRUM", scrum_enabled=True).first()
+    if software is None or software.manager_role != "SCRUM_MASTER" or not software.product_manager_id:
+        raise CommandError("Projeto de software Scrum ausente ou incompleto no dataset.")
+    if not (
+        software.backlog_items.count() >= 8
+        and software.sprints.filter(state="CLOSED", items__result__outcome="DONE").exists()
+        and software.sprints.filter(state="ACTIVE", items__allocated=True).exists()
+        and software.sprints.filter(state="PLANNED").count() >= 2
+        and software.backlog_items.filter(state="PENDING").exclude(sprint_entries__allocated=True).exists()
+    ):
+        raise CommandError("Backlog e sprints do projeto de software Scrum estão incompletos.")
+    for item in software.backlog_items.all():
+        item.full_clean()
+        if item.state == "DONE" and item.tasks.exclude(status__in=["DONE", "CANCELLED"]).exists():
+            raise CommandError("Entrega Scrum aceita contém tarefas abertas.")
+    for sprint in software.sprints.all():
+        sprint.full_clean()
+        for entry in sprint.items.all():
+            entry.full_clean()
     projects = Project.objects.filter(code__startswith="ACE-PRJ-")
     for project in projects:
         project.full_clean()
@@ -2966,9 +3243,14 @@ def _dataset_counts() -> dict[str, int]:
         "project_dependencies": TaskDependency.objects.filter(
             predecessor__project__code__startswith="ACE-PRJ-"
         ).count(),
+        "scrum_backlog_items": BacklogItem.objects.filter(project__code="ACE-PRJ-03").count(),
+        "scrum_sprints": Sprint.objects.filter(project__code="ACE-PRJ-03").count(),
         "monitoring_reports": PlanningMonitoringPeriod.objects.filter(state="APPROVED").count(),
         "planning_improvements": PlanningImprovement.objects.count(),
         "services": Service.objects.count(),
+        "products": Product.objects.count(),
+        "applications": Application.objects.count(),
+        "configuration_items": ConfigurationItem.objects.count(),
         "processes": ITProcess.objects.count(),
         "suppliers": Supplier.objects.count(),
         "contracts": Contract.objects.count(),
@@ -3006,14 +3288,19 @@ def verify_synthetic_data() -> dict[str, int]:
         raise CommandError("Os totais persistidos do catálogo SCF estão inconsistentes.")
     counts = _dataset_counts()
     minimums = {
-        "projects": 2,
-        "manual_tasks": 19,
-        "project_packages": 5,
-        "project_milestones": 3,
-        "project_dependencies": 9,
+        "projects": 3,
+        "manual_tasks": 44,
+        "project_packages": 13,
+        "project_milestones": 4,
+        "project_dependencies": 12,
+        "scrum_backlog_items": 8,
+        "scrum_sprints": 4,
         "monitoring_reports": 1,
         "planning_improvements": 1,
-        "services": 4,
+        "services": 2,
+        "products": 1,
+        "applications": 1,
+        "configuration_items": 1,
         "processes": 2,
         "suppliers": 4,
         "contracts": 5,

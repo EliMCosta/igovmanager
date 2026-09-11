@@ -22,12 +22,16 @@ from governance.models import (
 SERVICE_LIKE = {
     NodeKind.BUSINESS_SERVICE,
     NodeKind.TECHNICAL_SERVICE,
+    NodeKind.PRODUCT,
     NodeKind.APPLICATION,
     NodeKind.CI,
 }
 
 ALLOWED_RELATIONS = {
-    RelationKind.DEPENDS_ON: (SERVICE_LIKE, {NodeKind.TECHNICAL_SERVICE, NodeKind.APPLICATION, NodeKind.CI}),
+    RelationKind.DEPENDS_ON: (
+        SERVICE_LIKE,
+        {NodeKind.TECHNICAL_SERVICE, NodeKind.PRODUCT, NodeKind.APPLICATION, NodeKind.CI},
+    ),
     RelationKind.COMPOSED_OF: (SERVICE_LIKE, SERVICE_LIKE),
     RelationKind.SUPPORTED_BY: (SERVICE_LIKE, {NodeKind.CONTRACT}),
     RelationKind.HOSTED_ON: ({NodeKind.APPLICATION, NodeKind.CI}, {NodeKind.CI}),
@@ -60,6 +64,19 @@ def validate_edge(edge: TopologyEdge) -> None:
         return
     if edge.source_id == edge.target_id:
         raise ValidationError("Um nó não pode depender de si mesmo.")
+    if (
+        edge.source.kind == NodeKind.PRODUCT
+        and edge.relation == RelationKind.COMPOSED_OF
+        and edge.target.kind not in {NodeKind.APPLICATION, NodeKind.CI}
+    ):
+        raise ValidationError({"relation": "Produtos são compostos por aplicações e itens de configuração."})
+    if edge.target.kind == NodeKind.PRODUCT and (
+        edge.relation != RelationKind.DEPENDS_ON
+        or edge.source.kind not in {NodeKind.BUSINESS_SERVICE, NodeKind.TECHNICAL_SERVICE}
+    ):
+        raise ValidationError(
+            {"relation": "Um produto pode ser dependência de um serviço de negócio ou técnico."}
+        )
     allowed_sources, allowed_targets = ALLOWED_RELATIONS[edge.relation]
     process_service_dependency = (
         edge.relation == RelationKind.DEPENDS_ON

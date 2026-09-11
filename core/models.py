@@ -107,6 +107,9 @@ class CapabilityCategory(models.TextChoices):
 
 
 class CapabilityCode(models.TextChoices):
+    PRODUCTS_MANAGE = "portfolio.products.manage", "Gerenciar produtos"
+    APPLICATIONS_MANAGE = "portfolio.applications.manage", "Gerenciar aplicações"
+    CONFIGURATION_ITEMS_MANAGE = "portfolio.configuration_items.manage", "Gerenciar itens de configuração"
     SERVICES_MANAGE = "portfolio.services.manage", "Gerenciar serviços"
     PROCESSES_MANAGE = "portfolio.processes.manage", "Gerenciar processos"
     PROJECTS_MANAGE = "portfolio.projects.manage", "Gerenciar projetos"
@@ -172,12 +175,21 @@ class CapabilityCode(models.TextChoices):
     SETTINGS_INTEGRATIONS_MANAGE = "settings.integrations.manage", "Gerenciar integrações"
     SETTINGS_ACCESS_CATALOG_VIEW = "settings.access-catalog.view", "Consultar catálogo de permissões"
     SETTINGS_ACCESS_ROLES_MANAGE = "settings.access-roles.manage", "Administrar papéis e permissões"
-    SETTINGS_ACCESS_ASSIGNMENTS_MANAGE = "settings.access-assignments.manage", "Administrar atribuições de papéis"
+    SETTINGS_ACCESS_ASSIGNMENTS_MANAGE = (
+        "settings.access-assignments.manage",
+        "Administrar atribuições de papéis",
+    )
     SETTINGS_SOD_MANAGE = "settings.sod.manage", "Administrar matriz de segregação"
     SETTINGS_USERS_MANAGE = "settings.users.manage", "Administrar usuários"
 
 
 CAPABILITY_METADATA = {
+    CapabilityCode.PRODUCTS_MANAGE: (CapabilityCategory.PORTFOLIO, "Gerenciar produtos."),
+    CapabilityCode.APPLICATIONS_MANAGE: (CapabilityCategory.PORTFOLIO, "Gerenciar aplicações."),
+    CapabilityCode.CONFIGURATION_ITEMS_MANAGE: (
+        CapabilityCategory.PORTFOLIO,
+        "Gerenciar itens de configuração.",
+    ),
     CapabilityCode.SERVICES_MANAGE: (CapabilityCategory.PORTFOLIO, "Criar e alterar serviços."),
     CapabilityCode.PROCESSES_MANAGE: (CapabilityCategory.PORTFOLIO, "Criar e alterar processos."),
     CapabilityCode.PROJECTS_MANAGE: (
@@ -440,12 +452,8 @@ class AccessRole(ImmutableIdentityModel):
 class SegregationRule(TimeStampedUUIDModel):
     """An editable, organization-wide incompatibility between two roles."""
 
-    role_a = models.ForeignKey(
-        AccessRole, on_delete=models.PROTECT, related_name="segregation_rules_a"
-    )
-    role_b = models.ForeignKey(
-        AccessRole, on_delete=models.PROTECT, related_name="segregation_rules_b"
-    )
+    role_a = models.ForeignKey(AccessRole, on_delete=models.PROTECT, related_name="segregation_rules_a")
+    role_b = models.ForeignKey(AccessRole, on_delete=models.PROTECT, related_name="segregation_rules_b")
     reason = models.TextField()
     active = models.BooleanField(default=True)
 
@@ -610,9 +618,7 @@ class RoleAssignment(TimeStampedUUIDModel):
             raise ValidationError({"unit": "O papel Administrador é somente global."})
         from .sod import assignment_conflicts
 
-        existing_role_ids = set(
-            other_assignments.filter(role__active=True).values_list("role_id", flat=True)
-        )
+        existing_role_ids = set(other_assignments.filter(role__active=True).values_list("role_id", flat=True))
         if self.role_id and AccessRole.objects.filter(pk=self.role_id, active=True).exists():
             conflicts = assignment_conflicts(self.user_id, include_role=self.role_id)
             # assignment_conflicts sees the persisted assignment; include the
@@ -629,9 +635,7 @@ class RoleAssignment(TimeStampedUUIDModel):
                     f"A atribuição viola a Matriz de Segregação de Funções: {labels}; "
                     "papéis incompatíveis não podem ser atribuídos à mesma pessoa."
                 )
-                raise ValidationError(
-                    {"role": message}
-                )
+                raise ValidationError({"role": message})
 
 
 class UserIdentitySource(models.TextChoices):

@@ -78,9 +78,13 @@ def workspace_url(project, tab="trabalho"):
 
 @login_required
 def workspace(request, pk, tab):
-    if tab not in {"trabalho", "kanban", "gantt", "okrs", "equipe", "historico", "gestao"}:
+    if tab not in {"trabalho", "kanban", "gantt", "okrs", "equipe", "historico", "gestao", "backlog", "sprints"}:
         raise Http404
     project = project_for_request(request, pk)
+    if tab in {"backlog", "sprints"}:
+        from .scrum_views import workspace as scrum_workspace
+
+        return scrum_workspace(request, project, tab)
     task_links_enabled = availability_for_request(request).enabled("tasks")
     if tab == "okrs" and project.approach == "TRADITIONAL":
         raise Http404

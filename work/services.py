@@ -183,6 +183,19 @@ def _require_task_editor(actor, task: Task, *, action: str = "update") -> None:
         raise PermissionDenied("Você não pode alterar esta tarefa.")
 
 
+def _set_project_products(actor, project, products):
+    from core.permissions import scope_queryset
+    from governance.models import Product
+
+    products = list(products)
+    visible = scope_queryset(Product.objects.all(), actor)
+    if any(not visible.filter(pk=product.pk).exists() for product in products):
+        raise PermissionDenied("Um produto vinculado está fora do seu escopo.")
+    # Preserve links outside the editor's scope instead of silently deleting them.
+    project.products.remove(*project.products.filter(pk__in=visible.values("pk")))
+    project.products.add(*products)
+
+
 @transaction.atomic
 def create_project(
     *,
@@ -197,8 +210,10 @@ def create_project(
     priority="NORMAL",
     institutional_objective=None,
     approach="TRADITIONAL",
+    scrum_enabled=False,
     manager_role="PROJECT_MANAGER",
     product_manager=None,
+    products=(),
 ) -> Project:
     from .project_services import lock_graph
 
@@ -223,11 +238,13 @@ def create_project(
         priority=priority,
         institutional_objective=institutional_objective,
         approach=approach,
+        scrum_enabled=scrum_enabled,
         created_by=actor,
         updated_by=actor,
     )
     project.full_clean()
     project.save()
+    _set_project_products(actor, project, products)
     ProjectMember.objects.get_or_create(
         project=project,
         user=manager,
@@ -256,6 +273,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         "planned_end",
         "institutional_objective",
         "approach",
+        "scrum_enabled",
     }
     before_manager = project.manager_id
     for field, value in changes.items():
@@ -264,6 +282,8 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     project.updated_by = actor
     project.full_clean()
     project.save()
+    if "products" in changes:
+        _set_project_products(actor, project, changes["products"])
     if before_manager != project.manager_id:
         ProjectMember.objects.get_or_create(
             project=project,
@@ -436,7 +456,7 @@ def create_task(
     task.full_clean()
     task.save()
     _task_activity(task, actor, "CREATED", "Tarefa criada.")
-    if assignee and assignee.pk != actor.pk:
+    if task.structure_type == "ACTIVITY" and assignee and assignee.pk != actor.pk:
         _notify(
             assignee,
             key=f"work:task:{task.pk}:assigned:{task.updated_at.isoformat()}",
@@ -453,7 +473,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
 
     lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
-    if task.is_terminal:
+    if task.is_terminal and task.structure_type != "PACKAGE":
         raise ValidationError("Tarefas encerradas são imutáveis.")
     if task.source_managed:
         raise ValidationError("Campos desta tarefa são controlados pelo módulo de origem.")
@@ -1136,9 +1156,7 @@ def _task_managers(task: Task) -> Iterable:
         return
     assignments = RoleAssignment.objects.filter(
         role__active=True,
-        role__capabilities__code__in=action_capability_candidates(
-            CapabilityCode.TASKS_MANAGE, "update"
-        ),
+        role__capabilities__code__in=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "update"),
         user__is_active=True,
     ).select_related("user")
     if task.unit_id:
@@ -1156,7 +1174,8 @@ def emit_deadline_alerts(*, today=None) -> dict[str, int]:
     today = today or timezone.localdate()
     sent = 0
     tasks = (
-        Task.objects.exclude(status__in=TERMINAL_TASK_STATUSES)
+        Task.objects.filter(structure_type="ACTIVITY")
+        .exclude(status__in=TERMINAL_TASK_STATUSES)
         .filter(due_date__in=[today + timedelta(days=3), today, today - timedelta(days=1)])
         .select_related("assignee", "project__manager")
     )

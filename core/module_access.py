@@ -83,6 +83,7 @@ HTML_EXTRA_REQUIREMENTS = {
     ("management", "planning-indicator-commitment-sync"): ("indicators",),
     ("management", "planning-copy-controls"): ("compliance-programs",),
     ("management", "project-card-move"): ("tasks",),
+    ("management", "task-board-move"): ("tasks",),
     ("management", "project-schedule"): ("tasks",),
     ("management", "import-confirm"): ("contracts-register",),
     ("management", "scf-import-confirm"): ("compliance-programs",),

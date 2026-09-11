@@ -40,9 +40,11 @@ class ProjectForm(StyledModelForm):
             "description",
             "unit",
             "approach",
+            "scrum_enabled",
             "manager_role",
             "manager",
             "product_manager",
+            "products",
             "priority",
             "institutional_objective",
             "planned_start",
@@ -67,7 +69,7 @@ class ProjectForm(StyledModelForm):
         help_texts = {
             "manager_role": "Tradicional e Tradicional + OKR: gestor de projeto. Ágil: Scrum Master ou líder técnico, conforme a responsabilidade. Scrum Master atua na efetividade do Scrum; líder técnico orienta o trabalho técnico.",
             "product_manager": "Opcional.",
-            "approach": "Ágil é uma abordagem ampla. Scrum é um framework específico; Sprints e Product Backlog não são modelados pelo GovTIC.",
+            "approach": "Ágil permite habilitar opcionalmente Backlog de Produto e Sprints. Desativar preserva os registros para consulta.",
         }
 
     def __init__(self, *args, actor=None, **kwargs):
@@ -87,6 +89,11 @@ class ProjectForm(StyledModelForm):
             get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
         )
         self.fields["product_manager"].queryset = self.fields["manager"].queryset
+        self.fields["products"].queryset = (
+            scope_queryset(self.fields["products"].queryset, actor)
+            if actor
+            else self.fields["products"].queryset.none()
+        )
         approved_oeis = InstitutionalObjective.objects.filter(
             document__current_revision__isnull=False,
             versions__document_revision_id=F("document__current_revision_id"),

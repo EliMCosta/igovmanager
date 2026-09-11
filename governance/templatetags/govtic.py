@@ -21,7 +21,6 @@ ACTION_ICON_PATHS = {
     "unfollow": "m3 3 18 18M6 6v3c0 6-3 6-3 9h12M9 3a6 6 0 0 1 9 6v3M10 21h4",
     "fullscreen": "M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M3 3l6 6m12-6-6 6M3 21l6-6m12 6-6-6",
     "exit_fullscreen": "M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5",
-
     "edit": "M16 3l5 5M3 21l5-1L21 7a2 2 0 0 0-4-4L4 16z",
     "search": "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
     "filter": "M3 4h18l-7 8v7l-4 2v-9z",
@@ -297,6 +296,9 @@ def planning_relations(item, user):
     label = item._meta.model_name
     relations = {
         "service": "services",
+        "product": "products",
+        "application": "applications",
+        "configurationitem": "configuration_items",
         "itprocess": "processes",
         "contract": "contracts",
         "governancerisk": "governance_risks",
@@ -333,7 +335,7 @@ def planning_relations(item, user):
                     + str(action.pk),
                 }
             )
-    if label in {"service", "itprocess", "contract"}:
+    if label in {"service", "product", "application", "configurationitem", "itprocess", "contract"}:
         needs = PlanningNeed.objects.filter(
             campaign__foundation__cycle__in=cycles, **{relations[label]: item}
         ).select_related("campaign__foundation__cycle")
@@ -372,3 +374,49 @@ def planning_relations(item, user):
                     }
                 )
     return result
+
+
+@register.simple_tag(takes_context=True)
+def portfolio_reference(context, record):
+    from django.urls import reverse
+
+    from core.permissions import scope_queryset
+
+    if record is None:
+        return None
+    request = context.get("request")
+    if (
+        request is None
+        or not scope_queryset(type(record).objects.filter(pk=record.pk), request.user).exists()
+    ):
+        return None
+    kind = {
+        "product": "product",
+        "application": "application",
+        "configurationitem": "configuration-item",
+        "service": "service",
+    }.get(record._meta.model_name)
+    if kind is None:
+        return None
+    return {"label": str(record), "url": reverse(f"management:{kind}-detail", args=[record.pk])}
+
+
+@register.simple_tag(takes_context=True)
+def audit_portfolio_reference(context, event):
+    from governance.services.portfolio import resolve_portfolio_record
+
+    return portfolio_reference(context, resolve_portfolio_record(event.object_type, event.object_id))
+
+
+@register.simple_tag(takes_context=True)
+def portfolio_relations(context, record):
+    from core.permissions import scope_queryset
+    request = context.get("request")
+    if record is None or request is None:
+        return []
+    groups = []
+    for name, label in (("products", "Produtos"), ("applications", "Aplicações"), ("configuration_items", "Itens de configuração")):
+        if hasattr(record, name):
+            records = scope_queryset(getattr(record, name).all(), request.user)
+            groups.append({"label": label, "records": [portfolio_reference(context, item) for item in records]})
+    return groups

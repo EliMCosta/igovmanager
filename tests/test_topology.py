@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from core.models import Role
 from governance.models import (
+    ConfigurationItem,
     RelationKind,
     Service,
     ServiceType,
@@ -29,9 +30,8 @@ def test_transitive_closure_and_blast_radius(unit):
         description="Serviço técnico",
         unit=unit,
     )
-    component = Service.objects.create(
+    component = ConfigurationItem.objects.create(
         name="Servidor LDAP",
-        service_type=ServiceType.COMPONENT,
         description="CI",
         unit=unit,
     )
@@ -85,9 +85,8 @@ def test_topology_inventory_separates_active_nodes_and_visible_relations(
         description="Origem",
         unit=unit,
     )
-    target = Service.objects.create(
+    target = ConfigurationItem.objects.create(
         name="Serviço de destino",
-        service_type=ServiceType.COMPONENT,
         description="Destino",
         unit=unit,
     )

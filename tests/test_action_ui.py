@@ -27,13 +27,14 @@ def action_pages():
         checklist=SimpleNamespace(all=[], count=0), comments=SimpleNamespace(all=[]),
         activities=SimpleNamespace(all=[]),
     )
-    task_context = common | {'task': task, 'can_execute': True, 'can_assign': True, 'can_cancel': True}
+    task_base_context = common | {'task': task, 'task_structure_label': 'Tarefa'}
+    task_context = task_base_context | {'can_execute': True, 'can_assign': True, 'can_cancel': True}
     notification = SimpleNamespace(pk=key, title='Contrato de infraestrutura próximo ao vencimento', severity='INFO', read_at=None)
     evidence = SimpleNamespace(pk=key, title='Relatório externo de auditoria', url='https://example.org/evidencia', file=None)
     rule = SimpleNamespace(pk=key, role_a=SimpleNamespace(name='Solicitante'), role_b=SimpleNamespace(name='Aprovador'), active=True)
     pages = {
         'task': render_to_string('management/task_detail.html', task_context),
-        'readonly': render_to_string('management/task_detail.html', common | {'task': task}),
+        'readonly': render_to_string('management/task_detail.html', task_base_context),
         'notifications': render_to_string('management/notification_list.html', common | {'page': Paginator([notification], 10).page(1)}),
         'evidence': render_to_string('compliance/evidence_list.html', common | {'evidence': [evidence]}),
         'rules': render_to_string('management/segregation_rule_list.html', common | {'rules': [rule]}),

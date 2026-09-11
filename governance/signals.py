@@ -9,8 +9,10 @@ from django.dispatch import receiver
 from core.models import RoleAssignment
 from governance.models import (
     SERVICE_NODE_KIND,
+    Application,
     ChangeAssessment,
     ChangeStatus,
+    ConfigurationItem,
     Contract,
     ContractInstrument,
     ContractPerformanceReview,
@@ -28,6 +30,7 @@ from governance.models import (
     PlanningGoal,
     PlanningNeed,
     PlanningNeedState,
+    Product,
     Service,
     Supplier,
     TopologyEdge,
@@ -43,6 +46,28 @@ def sync_service_node(sender, instance: Service, **kwargs) -> None:
         service=instance,
         defaults={
             "kind": SERVICE_NODE_KIND[instance.service_type],
+            "label": instance.name,
+            "unit": instance.unit,
+            "active": instance.lifecycle != "RETIRED",
+        },
+    )
+
+
+@receiver(post_save, sender=Product)
+@receiver(post_save, sender=Application)
+@receiver(post_save, sender=ConfigurationItem)
+def sync_portfolio_node(sender, instance, raw=False, **kwargs):
+    if raw:
+        return
+    field, kind = {
+        Product: ("product", NodeKind.PRODUCT),
+        Application: ("application", NodeKind.APPLICATION),
+        ConfigurationItem: ("configuration_item", NodeKind.CI),
+    }[sender]
+    TopologyNode.objects.update_or_create(
+        **{field: instance},
+        defaults={
+            "kind": kind,
             "label": instance.name,
             "unit": instance.unit,
             "active": instance.lifecycle != "RETIRED",
@@ -165,9 +190,7 @@ def validate_governance_body_members(
         scope |= Q(unit_id=instance.unit_id)
     scoped_user_ids = RoleAssignment.objects.filter(scope, role__active=True).values("user_id")
     invalid = (
-        get_user_model()
-        .objects.filter(pk__in=pk_set)
-        .exclude(Q(is_active=True) & Q(pk__in=scoped_user_ids))
+        get_user_model().objects.filter(pk__in=pk_set).exclude(Q(is_active=True) & Q(pk__in=scoped_user_ids))
     )
     if invalid.exists():
         raise ValidationError("Todos os membros devem estar ativos e atuar no escopo da instância.")
@@ -204,10 +227,16 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
 
 for planning_sender in (
     ICTStrategicObjectiveVersion.services.through,
+    ICTStrategicObjectiveVersion.products.through,
+    ICTStrategicObjectiveVersion.applications.through,
+    ICTStrategicObjectiveVersion.configuration_items.through,
     ICTStrategicObjectiveVersion.processes.through,
     PlanningGoal.indicator_commitments.through,
     PlanningAction.needs.through,
     PlanningAction.services.through,
+    PlanningAction.products.through,
+    PlanningAction.applications.through,
+    PlanningAction.configuration_items.through,
     PlanningAction.processes.through,
     PlanningAction.contracts.through,
     PlanningAction.governance_risks.through,
@@ -232,6 +261,9 @@ def _protect_need_mapping(instance, action: str, reverse: bool, **kwargs) -> Non
 
 for need_sender in (
     PlanningNeed.services.through,
+    PlanningNeed.products.through,
+    PlanningNeed.applications.through,
+    PlanningNeed.configuration_items.through,
     PlanningNeed.processes.through,
     PlanningNeed.contracts.through,
 ):

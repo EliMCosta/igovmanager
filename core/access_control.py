@@ -75,7 +75,9 @@ def granular_capability_definitions() -> dict[str, tuple[str, str, str]]:
                 granular_code,
                 (
                     category,
-                    metadata[1] if metadata else f"{CapabilityCode(code).label if code in CapabilityCode.values else resource} — {action}",
+                    metadata[1]
+                    if metadata
+                    else f"{CapabilityCode(code).label if code in CapabilityCode.values else resource} — {action}",
                     f"Permissão explícita de {action} para {resource}.",
                 ),
             )
@@ -94,7 +96,7 @@ VIEWER_READ_CAPABILITIES = {
         "PUBLICATION",
         "COMPLIANCE",
     }
-    and code != CapabilityCode.COMPLIANCE_ASSURANCE_READ
+    and code not in {CapabilityCode.COMPLIANCE_ASSURANCE_READ, CapabilityCode.PRODUCTS_MANAGE}
 }
 
 PROTECTED_ROLE_DEFINITIONS = {
@@ -143,6 +145,8 @@ PROTECTED_ROLE_DEFINITIONS = {
         "Mantém o catálogo técnico, a topologia e análises operacionais.",
         {
             CapabilityCode.SERVICES_MANAGE,
+            CapabilityCode.APPLICATIONS_MANAGE,
+            CapabilityCode.CONFIGURATION_ITEMS_MANAGE,
             CapabilityCode.PROCESSES_MANAGE,
             CapabilityCode.TOPOLOGY_MANAGE,
             CapabilityCode.INDICATORS_MANAGE,

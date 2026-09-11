@@ -61,3 +61,26 @@ def protect_assessment_risks(sender, instance, action, reverse, pk_set, **kwargs
         raise ValidationError(
             "Riscos de avaliação submetida ou aprovada e de campanha encerrada são imutáveis."
         )
+
+
+@receiver(m2m_changed, sender=ProgramControl.products.through)
+@receiver(m2m_changed, sender=ProgramControl.applications.through)
+@receiver(m2m_changed, sender=ProgramControl.configuration_items.through)
+def protect_portfolio_baseline_relations(sender, instance, action, reverse, pk_set, **kwargs):
+    if action not in {"pre_add", "pre_remove", "pre_clear"}:
+        return
+    if not reverse:
+        _ensure_draft(instance)
+        return
+    controls = ProgramControl.objects.all()
+    if pk_set is not None:
+        controls = controls.filter(pk__in=pk_set)
+    else:
+        field = {
+            "product": "products",
+            "application": "applications",
+            "configurationitem": "configuration_items",
+        }[instance._meta.model_name]
+        controls = controls.filter(**{field: instance})
+    for control in controls:
+        _ensure_draft(control)
