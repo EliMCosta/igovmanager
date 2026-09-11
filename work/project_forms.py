@@ -65,7 +65,7 @@ class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
         if isinstance(self.instance, (ProjectRisk, ProjectCost)):
             self.fields.pop("adjustment_reason")
         if isinstance(self.instance, ProjectCost):
-            self.fields["delivery"].label = "Entrega / pacote de trabalho"
+            self.fields["delivery"].label = "Entrega ou pacote de trabalho"
             self.fields["estimated"].help_text = "Valor previsto para este item de custo."
             self.fields[
                 "actual"
@@ -120,7 +120,7 @@ class DependencyForm(StyledFormMixin, forms.Form):
 
 
 class ScheduleForm(StyledFormMixin, forms.Form):
-    task = forms.ModelChoiceField(label="Atividade", queryset=Task.objects.none())
+    task = forms.ModelChoiceField(label="Tarefa", queryset=Task.objects.none())
     start = forms.DateField(label="Novo início", widget=forms.DateInput(attrs={"type": "date"}))
     end = forms.DateField(label="Novo término", widget=forms.DateInput(attrs={"type": "date"}))
     project_start = forms.DateField(

@@ -46,6 +46,14 @@ def outcomes(project, actor, rows=None):
     }
 
 
+def task_structure_label(task, *, delivery_ids, activity_ids):
+    if task.structure_type == TaskStructure.PACKAGE:
+        return "Entrega" if task.pk in delivery_ids else "Pacote de trabalho"
+    if task.structure_type == TaskStructure.MILESTONE:
+        return "Marco"
+    return "Subtarefa" if task.parent_id in activity_ids else "Tarefa"
+
+
 def workspace_data(project, actor, *, unit_scope=None):
     require_detail(actor, project)
     queryset = task_queryset_for_user(actor)
@@ -55,6 +63,7 @@ def workspace_data(project, actor, *, unit_scope=None):
         queryset.filter(project=project).select_related("parent", "assignee").order_by("position", "pk")
     )
     visible_ids = {t.pk for t in tasks}
+    activity_ids = {t.pk for t in tasks if t.structure_type == TaskStructure.ACTIVITY}
     grouped_ids = set(project.tasks.exclude(parent=None).values_list("parent_id", flat=True))
     delivery_ids = set(
         project.tasks.filter(structure_type=TaskStructure.PACKAGE, parent__isnull=False).values_list(
@@ -84,7 +93,7 @@ def workspace_data(project, actor, *, unit_scope=None):
                         "lag": dep.lag + (dep.dependency_type == "FS"),
                     }
                     if visible
-                    else {"title": "Atividade restrita"}
+                    else {"title": "Tarefa restrita"}
                 )
     blocked = blocked_start | blocked_finish
     children = {}
@@ -95,14 +104,9 @@ def workspace_data(project, actor, *, unit_scope=None):
     def visit(task, depth=0):
         from .gantt_services import capabilities
 
-        if task.structure_type == TaskStructure.PACKAGE:
-            structure_label = "Entrega" if task.pk in delivery_ids else "Pacote de trabalho"
-        elif task.structure_type == TaskStructure.MILESTONE:
-            structure_label = "Marco"
-        elif task.parent_id in visible_ids and task.parent.structure_type == TaskStructure.ACTIVITY:
-            structure_label = "Subatividade"
-        else:
-            structure_label = "Atividade"
+        structure_label = task_structure_label(
+            task, delivery_ids=delivery_ids, activity_ids=activity_ids
+        )
         rows.append(
             {
                 "id": str(task.pk),
@@ -121,7 +125,7 @@ def workspace_data(project, actor, *, unit_scope=None):
                 "assignee": task.assignee_id,
                 "assignee_name": task.assignee.get_full_name() or task.assignee.username
                 if task.assignee
-                else "Pool",
+                else "Fila de tarefas",
                 "unit": str(task.unit_id) if task.unit_id else "",
                 "start": task.start_date.isoformat() if task.start_date else None,
                 "end": task.due_date.isoformat() if task.due_date else None,

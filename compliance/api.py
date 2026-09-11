@@ -339,7 +339,7 @@ class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
         if not can_manage_program(self.request.user, baseline.program, action=action):
             raise PermissionDenied
         if baseline.state != BaselineState.DRAFT:
-            raise ValidationError("O baseline ativo é imutável.")
+            raise ValidationError("A linha de base ativa é imutável.")
 
     def perform_create(self, serializer):
         baseline = self._baseline(serializer.validated_data)
@@ -359,7 +359,7 @@ class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
         self._ensure_draft(baseline, action="update")
         requested_baseline = serializer.validated_data.get("baseline")
         if requested_baseline and requested_baseline.pk != baseline.pk:
-            raise ValidationError({"baseline": "Um componente não pode ser movido entre baselines."})
+            raise ValidationError({"baseline": "Um componente não pode ser movido entre linhas de base."})
         with transaction.atomic():
             serializer.save()
             rebuild_baseline_controls(baseline)
@@ -417,7 +417,7 @@ class BaselineRequirementViewSet(
         ):
             raise PermissionDenied
         if instance.baseline.state != BaselineState.DRAFT:
-            raise ValidationError("O baseline ativo é imutável.")
+            raise ValidationError("A linha de base ativa é imutável.")
         baseline = instance.baseline
         with transaction.atomic():
             instance.delete()
@@ -456,7 +456,7 @@ class ProgramControlViewSet(
         if not can_manage_program(self.request.user, item.baseline.program):
             raise PermissionDenied
         if item.baseline.state != BaselineState.DRAFT:
-            raise ValidationError("O baseline ativo é imutável.")
+            raise ValidationError("A linha de base ativa é imutável.")
         for field, value in serializer.validated_data.items():
             if field not in {"services", "processes", "contracts"}:
                 setattr(item, field, value)
@@ -484,7 +484,7 @@ class ControlResponsibilityViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet
         ):
             raise PermissionDenied
         if program_control.baseline.state != BaselineState.DRAFT:
-            raise ValidationError("A matriz RASCI de um baseline ativo é imutável.")
+            raise ValidationError("A matriz RASCI de uma linha de base ativa é imutável.")
 
     def perform_create(self, serializer):
         control = serializer.validated_data["program_control"]
@@ -1491,7 +1491,7 @@ class ReportViewSet(
         if campaign and campaign.program_id != program.pk:
             raise ValidationError({"campaign": "A campanha deve pertencer ao programa."})
         if not campaign and not program.current_baseline_id:
-            raise ValidationError("O programa precisa possuir um baseline ativo para gerar relatório.")
+            raise ValidationError("O programa precisa possuir uma linha de base ativa para gerar relatório.")
         report = serializer.save(requested_by=self.request.user)
         BackgroundJob.enqueue(
             "compliance.report.generate",

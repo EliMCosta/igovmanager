@@ -26,7 +26,7 @@ Em produção, tráfego externo chega pelo proxy. Web e worker compartilham banc
 
 1. Middleware estabelece sessão, proteções HTTP e identificador de requisição. Rotas protegidas verificam autenticação.
 2. View ou API filtra objetos pelo escopo do usuário; formulários e serializers validam a entrada.
-3. Serviços aplicam capacidades, participação, segregação e transições do domínio. Modelos, sinais e constraints complementam a validação.
+3. Serviços aplicam permissões, participação, segregação e transições do domínio. Modelos, sinais e constraints complementam a validação.
 4. Operações que exigem atomicidade usam transações e, quando necessário, travam registros. São persistidos dados, eventos e trabalhos associados conforme o fluxo.
 5. A resposta devolve página/fragmento HTML, JSON ou erro. Trabalho assíncrono tem estado próprio; aceitar o pedido não significa concluir o processamento.
 
@@ -36,17 +36,17 @@ O código distribui essas verificações entre camadas; não se deve pressupor q
 
 | Entrada | Transformação e persistência | Consumo / saída |
 | --- | --- | --- |
-| Login LDAP | Bind, busca de identidade e grupos; sincronização de usuário e atribuições. | Sessão autenticada e capacidades no escopo. |
+| Login LDAP | Bind, busca de identidade e grupos; sincronização de usuário e atribuições. | Sessão autenticada e permissões no escopo. |
 | Processos, serviços e contratos | Validação do cadastro, nós canônicos e arestas; atualização do fecho transitivo. | Catálogos, grafo, matriz e consulta de impacto. |
 | PEI e necessidades | Revisões documentais, alinhamentos, pontuação e deliberações. | Planos PETI/PDTI aprovados, snapshots e PDFs. |
 | Atualizações de execução | Registros por período; fechamento em snapshot e decisão. | Painel oficial do último período aprovado. |
 | Responsabilidades dos módulos | Reconciliação por chave de origem; atualização ou encerramento de `Task`. | Lista de tarefas e acompanhamento do trabalho. |
-| Catálogo SCF e requisitos | Importação validada, release, composição e ativação de baseline. | Controles efetivos e campanhas de avaliação. |
+| Catálogo SCF e requisitos | Importação validada, release, composição e ativação de linha de base. | Controles efetivos e campanhas de avaliação. |
 | Testes e evidências | Validação de arquivo, mídia privada, avaliação e revisão. | Resultado aprovado, achados e relatórios. |
 | Conteúdo editorial | Submissão e aprovação por outro usuário; snapshot imutável. | Portal público e validadores de cache. |
 | CSV de contratos | Lote, validação em staging, confirmação e aplicação atômica. | Contratos atualizados e resultado por linha. |
 | Solicitação de exportação/relatório | Job gera arquivo e registra estado e metadados. | Download autorizado, sujeito às regras de validade do recurso. |
-| API/webhook GLPI | Autenticação/assinatura, normalização, mapeamento e comparação de baselines. | Objetos locais atualizados ou conflito aguardando conciliação. |
+| API/webhook GLPI | Autenticação/assinatura, normalização, mapeamento e comparação de linhas de base. | Objetos locais atualizados ou conflito aguardando conciliação. |
 
 ## Publicação: do dado interno ao portal
 

@@ -837,13 +837,13 @@ class GroupedCapabilityChoiceField(forms.ModelMultipleChoiceField):
 
 class AccessRoleForm(StyledModelForm):
     field_descriptions = {
-        "capabilities": "Selecione somente as capacidades de negócio necessárias às responsabilidades do papel."
+        "capabilities": "Selecione somente as permissões de acesso necessárias às responsabilidades do papel."
     }
     capabilities = GroupedCapabilityChoiceField(
         queryset=Capability.objects.order_by("category", "code", "name"),
         widget=forms.CheckboxSelectMultiple,
         required=False,
-        label="Capacidades",
+        label="Permissões",
     )
 
     class Meta:

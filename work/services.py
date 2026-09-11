@@ -533,7 +533,7 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
     if not can_reassign_task(actor, task):
         raise PermissionDenied("Você não pode atribuir esta tarefa.")
     if assignee is None:
-        raise ValidationError("Use a ação de devolução ao pool e informe a justificativa.")
+        raise ValidationError("Use a ação de devolução à fila e informe a justificativa.")
     previous = task.assignee
     task.assignee = assignee
     task.claimed_at = None
@@ -545,7 +545,7 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
         task,
         actor,
         "ASSIGNED" if assignee else "UNASSIGNED",
-        f"Responsável alterado para {assignee or 'pool'}.",
+        f"Responsável alterado para {assignee or 'fila de tarefas'}.",
         metadata={
             "from": getattr(previous, "pk", None),
             "to": getattr(assignee, "pk", None),
@@ -575,7 +575,7 @@ def claim_task(*, actor, task: Task) -> Task:
     if task.assignee_id:
         raise TaskClaimConflict("Esta tarefa já foi assumida por outra pessoa.")
     if not can_claim_task(actor, task):
-        raise PermissionDenied("Esta tarefa não está disponível para captura.")
+        raise PermissionDenied("Você não pode assumir esta tarefa.")
     if not user_meets_task_requirement(actor, task):
         raise PermissionDenied("Você não possui a função requerida.")
     task.assignee = actor
@@ -584,7 +584,7 @@ def claim_task(*, actor, task: Task) -> Task:
     task.full_clean()
     task.save()
     apply_source_assignment(task=task, assignee=actor, actor=actor)
-    _task_activity(task, actor, "CLAIMED", "Tarefa assumida do pool.")
+    _task_activity(task, actor, "CLAIMED", "Tarefa assumida da fila.")
     return task
 
 
@@ -598,9 +598,9 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         raise ValidationError("Informe a justificativa da devolução.")
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     if task.is_terminal:
-        raise ValidationError("Tarefa encerrada não pode voltar ao pool.")
+        raise ValidationError("Tarefa encerrada não pode voltar à fila.")
     if not (task.required_role_id or task.required_capability_id):
-        raise ValidationError("Esta tarefa não possui função de pool registrada.")
+        raise ValidationError("Esta tarefa não possui função de fila de tarefas registrada.")
     if task.assignee_id != actor.pk and not can_reassign_task(actor, task):
         raise PermissionDenied("Você não pode devolver esta tarefa.")
     from .project_services import guard_execution_reset
@@ -620,7 +620,7 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         task,
         actor,
         "RETURNED_TO_POOL",
-        "Tarefa devolvida ao pool.",
+        "Tarefa devolvida à fila.",
         metadata={"from": getattr(previous, "pk", None), "justification": justification},
     )
     return task
@@ -715,7 +715,7 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
     elif action == "done":
         _require_task_executor(actor, task)
         if task.source_managed:
-            raise ValidationError("Conclua esta atividade no módulo de origem.")
+            raise ValidationError("Conclua esta tarefa no módulo de origem.")
         if task.project_id and task.status == TaskStatus.TODO and task.project.status != ProjectStatus.ACTIVE:
             raise ValidationError("Ative o projeto antes de executar a tarefa.")
         if task.status not in {
@@ -735,7 +735,7 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
         if not can_manage_task(actor, task, action="delete"):
             raise PermissionDenied("Você não pode cancelar esta tarefa.")
         if task.source_managed:
-            raise ValidationError("Cancele esta atividade no módulo de origem.")
+            raise ValidationError("Cancele esta tarefa no módulo de origem.")
         if task.is_terminal:
             raise ValidationError("A tarefa já está encerrada.")
         if not justification:
@@ -987,14 +987,14 @@ def configure_pool_policy(
         "update",
         unit_id=_scope_value(getattr(unit, "pk", unit)),
     ):
-        raise PermissionDenied("Você não pode configurar pools neste escopo.")
+        raise PermissionDenied("Você não pode configurar filas de tarefas neste escopo.")
     lookup = {"unit": unit}
     if required_role:
         lookup["required_role"] = required_role
     elif required_capability:
         lookup["required_capability"] = required_capability
     else:
-        raise ValidationError("Selecione um papel ou uma capacidade.")
+        raise ValidationError("Selecione um papel ou uma permissão.")
     policy, _ = TaskPoolPolicy.objects.select_for_update().get_or_create(
         **lookup,
         defaults={"configured_by": actor, "self_claim_enabled": self_claim_enabled},
@@ -1033,7 +1033,7 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
 
     lock_graph()
     if spec.required_role_id and spec.required_capability_id:
-        raise ValidationError("A responsabilidade exige papel ou capacidade, nunca ambos.")
+        raise ValidationError("A responsabilidade exige papel ou permissão, nunca ambos.")
     if not spec.assignee_id and not (spec.required_role_id or spec.required_capability_id):
         raise ValidationError("A responsabilidade de origem não possui destinatário.")
     task = Task.objects.select_for_update().filter(source_key=spec.source_key).first()

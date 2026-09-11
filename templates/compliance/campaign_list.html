@@ -2,14 +2,14 @@
 {% block title %}Campanhas{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><h1>Campanhas</h1><p>Avaliações do baseline completo ou de subconjuntos.</p></div>
+  <div><h1>Campanhas</h1><p>Avaliações da linha de base completo ou de subconjuntos.</p></div>
   {% include "compliance/_creation_menu.html" with label="Nova campanha" prompt="Escolha o programa que será avaliado." options=creation_options only %}
 </div>
 <div class="workflow-hint" role="note">
   <strong>Como funciona:</strong>
   cada campanha gera automaticamente uma avaliação para cada controle selecionado e notifica os executores.
   {% if not creation_options and has_manageable_programs %}
-    {% module_link 'compliance:program-list' %}<a href="{% url 'compliance:program-list' %}">Ative o baseline de um programa para continuar.</a>{% endmodule_link %}
+    {% module_link 'compliance:program-list' %}<a href="{% url 'compliance:program-list' %}">Ative a linha de base de um programa para continuar.</a>{% endmodule_link %}
   {% elif not creation_options and can_create_program %}
     {% module_link 'compliance:program-create' %}<a href="{% url 'compliance:program-create' %}">Crie o primeiro programa para continuar.</a>{% endmodule_link %}
   {% endif %}
@@ -17,7 +17,7 @@
 {% include "management/_list_filters.html" %}
 <div class="panel table-responsive">
   <table class="table">
-    <thead><tr><th>Campanha</th><th>Programa</th><th>Baseline</th><th>Prazo</th><th>Avaliações</th><th>Situação</th></tr></thead>
+    <thead><tr><th>Campanha</th><th>Programa</th><th>Linha de base</th><th>Prazo</th><th>Avaliações</th><th>Situação</th></tr></thead>
     <tbody>{% for item in campaigns %}<tr><td>{% module_link 'compliance:campaign-detail' %}<a href="{% url 'compliance:campaign-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}</td><td>{{ item.program.code }}</td><td>r{{ item.baseline.revision }}</td><td>{{ item.due_date|date:"d/m/Y" }}</td><td>{{ item.assessments.count }}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="6">Nenhuma campanha.</td></tr>{% endfor %}</tbody>
   </table>
 </div>

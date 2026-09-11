@@ -120,6 +120,12 @@
 
   <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
+  <template data-action-icon="more">{% include "_action_icon.html" with name="more" label="Mais ações" %}</template>
+  <template data-action-icon="download">{% include "_action_icon.html" with name="download" label="Exportar" %}</template>
+  <template data-action-icon="close">{% include "_action_icon.html" with name="clear" label="Fechar" %}</template>
+  <template data-action-icon="fullscreen">{% include "_action_icon.html" with name="fullscreen" label="Tela cheia" %}</template>
+  <template data-action-icon="exit_fullscreen">{% include "_action_icon.html" with name="exit_fullscreen" label="Voltar ao projeto" %}</template>
+  <script src="{% static 'js/action-ui.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>

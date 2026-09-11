@@ -65,8 +65,9 @@ class ProjectForm(StyledModelForm):
             "planned_end": forms.DateInput(attrs={"type": "date"}),
         }
         help_texts = {
-            "manager_role": "Tradicional e Tradicional + OKR: gestor de projeto. SCRUM/Ágil: Scrum master ou líder técnico.",
+            "manager_role": "Tradicional e Tradicional + OKR: gestor de projeto. Ágil: Scrum Master ou líder técnico, conforme a responsabilidade. Scrum Master atua na efetividade do Scrum; líder técnico orienta o trabalho técnico.",
             "product_manager": "Opcional.",
+            "approach": "Ágil é uma abordagem ampla. Scrum é um framework específico; Sprints e Product Backlog não são modelados pelo GovTIC.",
         }
 
     def __init__(self, *args, actor=None, **kwargs):
@@ -159,15 +160,15 @@ class TaskForm(StyledModelForm):
             "due_date": "Prazo",
             "assignee": "Responsável",
             "required_role": "Papel requerido",
-            "required_capability": "Capacidade requerida",
+            "required_capability": "Permissão requerida",
         }
         help_texts = {
             "structure_type": (
                 "Entregas decompõem o escopo; uma entrega sem outras entregas abaixo é um pacote de trabalho. "
-                "Atividades executam o trabalho e marcos indicam eventos de duração zero no cronograma."
+                "Tarefas correspondem às atividades executáveis do cronograma e marcos indicam eventos de duração zero no cronograma."
             ),
-            "parent": "Selecione a entrega, o pacote de trabalho ou a atividade a que este item pertence.",
-            "acceptance_criteria": "Condições verificáveis para aceitar a entrega ou concluir a atividade.",
+            "parent": "Selecione a entrega, o pacote de trabalho ou a tarefa a que este item pertence.",
+            "acceptance_criteria": "Condições verificáveis para aceitar a entrega ou concluir a tarefa.",
         }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 5}),
@@ -228,7 +229,7 @@ class TaskForm(StyledModelForm):
         role = cleaned.get("required_role")
         capability = cleaned.get("required_capability")
         if role and capability:
-            raise forms.ValidationError("Selecione um papel ou uma capacidade, nunca ambos.")
+            raise forms.ValidationError("Selecione um papel ou uma permissão, nunca ambos.")
         if not assignee and not (role or capability):
             raise forms.ValidationError("Informe um responsável ou uma função requerida.")
         return cleaned
@@ -296,8 +297,8 @@ class TaskPoolPolicyForm(StyledModelForm):
         labels = {
             "unit": "Unidade",
             "required_role": "Papel exato",
-            "required_capability": "Capacidade",
-            "self_claim_enabled": "Permitir captura espontânea",
+            "required_capability": "Permissão",
+            "self_claim_enabled": "Permitir assumir tarefas",
         }
 
     def __init__(self, *args, **kwargs):
@@ -311,5 +312,5 @@ class TaskPoolPolicyForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         if bool(cleaned.get("required_role")) == bool(cleaned.get("required_capability")):
-            raise forms.ValidationError("Selecione exatamente um papel ou uma capacidade.")
+            raise forms.ValidationError("Selecione exatamente um papel ou uma permissão.")
         return cleaned

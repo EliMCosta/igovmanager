@@ -62,7 +62,7 @@ def validate_reviewer(
         has_action_capability(reviewer, role, "review", unit_id=_unit_scope(unit_id))
         for role in roles
     ):
-        raise ValidationError("O revisor não possui a capacidade no escopo deste item.")
+        raise ValidationError("O revisor não possui a permissão no escopo deste item.")
 
 
 def require_assigned_reviewer(

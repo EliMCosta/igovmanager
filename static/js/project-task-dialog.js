@@ -9,6 +9,7 @@
   const mayLeave = () => !dirty || window.confirm("Descartar as alterações não salvas deste formulário?");
   function close() {
     if (busy || !mayLeave()) return;
+    window.GovActionUI?.dispose(dialog);
     dialog.close(); dialog.remove(); dialog = null; dirty = false;
     origin?.focus({ preventScroll: true });
     if (changed) {
@@ -42,7 +43,9 @@
     content.querySelectorAll("form").forEach(form => {
       form.action = new URL(form.getAttribute("action") || currentURL, currentURL).href;
     });
+    window.GovActionUI?.dispose(body);
     body.replaceChildren(content);
+    window.GovActionUI?.initialize(body);
     dialog.scrollTop = 0;
   }
   async function load(url, form = null, submitter = null) {
@@ -54,7 +57,7 @@
       const options = { credentials: "same-origin", headers: { "X-Project-Dialog": "1" } };
       if (form) { options.method = "POST"; options.body = new FormData(form, submitter); }
       const response = await fetch(url, options);
-      if (!response.ok) throw new Error(response.status === 403 ? "Você não tem permissão para esta ação." : "Não foi possível carregar ou salvar a atividade. Tente novamente.");
+      if (!response.ok) throw new Error(response.status === 403 ? "Você não tem permissão para esta ação." : "Não foi possível carregar ou salvar a tarefa. Tente novamente.");
       const document = new DOMParser().parseFromString(await response.text(), "text/html");
       const content = document.querySelector("[data-project-task-content]");
       if (!content) throw new Error("Resposta inesperada. Verifique sua sessão antes de tentar novamente.");
@@ -81,11 +84,12 @@
     dialog = document.createElement("dialog");
     dialog.className = "project-task-dialog";
     dialog.setAttribute("aria-labelledby", "project-task-dialog-title");
-    dialog.innerHTML = '<div class="project-task-dialog-header"><strong id="project-task-dialog-title">Detalhes da atividade</strong><button type="button" class="btn btn-outline-secondary" data-task-dialog-close>Voltar ao quadro</button></div><div class="project-task-dialog-status" role="status" aria-live="polite"></div><div class="project-task-dialog-body"></div>';
+    dialog.innerHTML = '<div class="project-task-dialog-header"><strong id="project-task-dialog-title">Detalhes da tarefa</strong><button type="button" class="btn btn-outline-secondary" data-task-dialog-close>Voltar ao quadro</button></div><div class="project-task-dialog-status" role="status" aria-live="polite"></div><div class="project-task-dialog-body"></div>';
     body = dialog.querySelector(".project-task-dialog-body");
     status = dialog.querySelector("[role=status]");
     closeButton = dialog.querySelector("[data-task-dialog-close]");
     closeButton.textContent = viewport.querySelector("#project-gantt") ? "Voltar ao cronograma" : "Voltar ao quadro";
+    window.GovActionUI?.setIcon(closeButton, "close", closeButton.textContent);
     closeButton.addEventListener("click", close);
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
     // Keep editor shortcuts and board form submission handlers outside the detail dialog.
@@ -111,7 +115,7 @@
       event.preventDefault(); event.stopPropagation();
       const form = event.target;
       const url = new URL(form.action);
-      if (url.origin !== location.origin || !/\/tarefas\/[0-9a-f-]{36}\//i.test(url.pathname)) { say("Esta ação não está disponível nos detalhes da atividade."); return; }
+      if (url.origin !== location.origin || !/\/tarefas\/[0-9a-f-]{36}\//i.test(url.pathname)) { say("Esta ação não está disponível nos detalhes da tarefa."); return; }
       const confirmation = event.submitter?.dataset.confirm;
       if (confirmation && !window.confirm(confirmation)) return;
       load(url.href, form, event.submitter);

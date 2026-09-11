@@ -61,18 +61,18 @@ def add_normative_requirement(
         .get(pk=revision.pk)
     )
     if baseline.state != BaselineState.DRAFT:
-        raise ValidationError("Somente baselines em rascunho aceitam requisitos.")
+        raise ValidationError("Somente linhas de base em rascunho aceitam requisitos.")
     if revision.state != GuidingDocumentRevisionState.APPROVED:
         raise ValidationError("Selecione uma revisão normativa aprovada.")
     if revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
         raise ValidationError("Planos institucionais não são requisitos de conformidade.")
     if revision.catalog_release_id != baseline.release_id:
-        raise ValidationError("O normativo deve usar a mesma versão SCF do baseline.")
+        raise ValidationError("O normativo deve usar a mesma versão SCF da linha de base.")
     if revision.document.unit_id not in {None, baseline.program.unit_id}:
         raise ValidationError("O normativo está fora do escopo do programa.")
     controls = list(revision.controls.all())
     if not controls or any(item.release_id != baseline.release_id for item in controls):
-        raise ValidationError("O normativo não possui mapeamento válido para este baseline.")
+        raise ValidationError("O normativo não possui mapeamento válido para esta linha de base.")
     snapshot = BaselineRequirementSnapshot(
         baseline=baseline,
         source_revision=revision,
@@ -102,9 +102,9 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
         .get(pk=baseline.pk)
     )
     if baseline.state != BaselineState.DRAFT:
-        raise ValidationError("Somente baselines em rascunho podem ser recalculados.")
+        raise ValidationError("Somente linhas de base em rascunho podem ser recalculados.")
     if baseline.campaigns.exists():
-        raise ValidationError("Um baseline com campanha não pode ser recalculado.")
+        raise ValidationError("Uma linha de base com campanha não pode ser recalculada.")
 
     effective: OrderedDict[str, dict] = OrderedDict()
 
@@ -371,7 +371,7 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
             (
                 "Planejamento aprovado ou início urgente autorizado",
                 planning_issue,
-                "Vincule o baseline a um compromisso e aprove o plano ou registre autorização urgente.",
+                "Vincule a linha de base a um compromisso e aprove o plano ou registre autorização urgente.",
             )
         )
     return [
@@ -393,7 +393,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         .get(pk=baseline.pk)
     )
     if not can_manage_program(actor, baseline.program, action="execute"):
-        raise ValidationError("O usuário não pode ativar baselines neste escopo.")
+        raise ValidationError("O usuário não pode ativar linhas de base neste escopo.")
     if baseline.program.status == ProgramStatus.ARCHIVED:
         raise ValidationError("Programas arquivados não podem ativar revisões.")
     normative_revision_ids = list(
@@ -420,7 +420,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     if baseline.parent_revision_id and baseline.parent_revision.state != BaselineState.ACTIVE:
         raise ValidationError("A revisão institucional adotada precisa estar ativa.")
     if baseline.controls.filter(exceptions__status=ExceptionStatus.REQUESTED).exists():
-        raise ValidationError("Decida todas as solicitações de exceção antes de ativar o baseline.")
+        raise ValidationError("Decida todas as solicitações de exceção antes de ativar a linha de base.")
     for item in items:
         if item.owner_id is None:
             raise ValidationError(f"Defina o responsável do controle {item.control.code}.")

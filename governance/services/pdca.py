@@ -289,7 +289,7 @@ def require_baseline(baseline, *, on_date=None):
                 continue
         return commitment
     raise ValidationError(
-        "O baseline exige configuração correspondente ao planejamento aprovado e vigente ou autorização urgente válida."
+        "A linha de base exige configuração correspondente ao planejamento aprovado e vigente ou autorização urgente válida."
     )
 
 
@@ -367,17 +367,17 @@ def copy_catalog_controls(*, actor, revision, baseline, control_ids, rationale):
     baseline = BaselineRevision.objects.select_for_update().select_related("program").get(pk=baseline.pk)
     ensure_cycle_manager(actor, revision.plan.cycle)
     if not can_manage_program(actor, baseline.program):
-        raise PermissionDenied("Você não pode elaborar o baseline neste escopo.")
+        raise PermissionDenied("Você não pode elaborar a linha de base neste escopo.")
     if revision.state not in {"DRAFT", "RETURNED"} or baseline.state != "DRAFT":
-        raise ValidationError("A cópia exige plano e baseline em elaboração.")
+        raise ValidationError("A cópia exige plano e linha de base em elaboração.")
     if not m.PlanningManagementCommitment.objects.filter(plan_revision=revision, baseline=baseline).exists():
-        raise ValidationError("Vincule o baseline a um compromisso desta revisão antes de copiar controles.")
+        raise ValidationError("Vincule a linha de base a um compromisso desta revisão antes de copiar controles.")
     if not rationale.strip():
         raise ValidationError("Informe a justificativa de adoção dos controles.")
     selected = {str(pk) for pk in control_ids}
     controls = list(SCFControl.objects.filter(pk__in=selected, release_id=baseline.release_id))
     if not selected or {str(item.pk) for item in controls} != selected:
-        raise ValidationError("Selecione controles da mesma versão SCF do baseline.")
+        raise ValidationError("Selecione controles da mesma versão SCF da linha de base.")
     created = 0
     for control in controls:
         _, added = BaselineDirectControl.objects.get_or_create(

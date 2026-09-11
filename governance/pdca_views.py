@@ -65,7 +65,7 @@ class BaselinePlanningForm(forms.Form):
     program = forms.ModelChoiceField(label="Programa", queryset=ComplianceProgram.objects.none())
     release = forms.ModelChoiceField(label="Versão SCF", queryset=SCFCatalogRelease.objects.all())
     parent_revision = forms.ModelChoiceField(
-        label="Baseline institucional a herdar",
+        label="Linha de base institucional a herdar",
         queryset=BaselineRevision.objects.filter(state="ACTIVE", program__unit__isnull=True),
         required=False,
     )
@@ -236,7 +236,7 @@ def baseline_create(request, pk):
             for warning in warnings:
                 messages.warning(request, warning)
             return redirect("management:planning-copy-controls", pk=revision.pk, baseline_pk=baseline.pk)
-    return form_response(request, form, "Criar baseline do ciclo planejado", revision)
+    return form_response(request, form, "Criar linha de base do ciclo planejado", revision)
 
 
 @login_required

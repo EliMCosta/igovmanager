@@ -71,7 +71,7 @@ def decide_disposition(
         if not baseline:
             current = finding.program.current_baseline
             if not current:
-                raise ValidationError("O programa não possui baseline para revisar.")
+                raise ValidationError("O programa não possui linha de base para revisar.")
             baseline, _ = create_next_baseline(
                 finding.program, current.release, actor, parent_revision=current.parent_revision
             )

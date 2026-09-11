@@ -109,7 +109,7 @@ def test_kanban_drag_controls_follow_task_availability(project_setup, client, di
     from core.models import ModuleConfiguration
 
     actor, project = project_setup
-    task = task_for(actor, project, "Atividade no quadro")
+    task = task_for(actor, project, "Tarefa no quadro")
     if disabled:
         ModuleConfiguration.objects.create(disabled_keys=["tasks"])
     client.force_login(actor)
@@ -257,7 +257,7 @@ def test_hierarchy_rollup_and_execution_exclude_groups_and_milestones(project_se
         actor, project, "Entrega", structure_type="PACKAGE", acceptance_criteria="Entrega aceita"
     )
     activity = task_for(actor, project, "Executar", parent=package)
-    child = task_for(actor, project, "Subatividade", parent=activity)
+    child = task_for(actor, project, "Subtarefa", parent=activity)
     milestone = task_for(
         actor,
         project,
@@ -381,13 +381,13 @@ def test_fixed_successor_conflict_prevents_partial_application(project_setup):
 def test_okr_independent_measurements_freeze_and_corrections(project_setup, decreasing, value):
     actor, project = project_setup
     cycle, objective, result = okr_for(actor, project, decreasing)
-    task = task_for(actor, project, "Atividade concluída")
+    task = task_for(actor, project, "Tarefa concluída")
     save_resource(
         actor=actor,
         project=project,
         kind="contribuicoes",
         values={"key_result": result, "task": task},
-        justification="Atividade de contribuição",
+        justification="Tarefa de contribuição",
     )
     transition_task(actor=actor, task=task, action="done")
     assert result.progress is None
@@ -558,7 +558,7 @@ def test_cross_project_and_restricted_dependency_access(project_setup, user_fact
     assert data["dependencies"] == []
     assert "Segredo" not in str(data)
     assert data["tasks"][0]["blocked_by_dependency"]
-    assert data["tasks"][0]["pending_dependencies"] == [{"title": "Atividade restrita"}]
+    assert data["tasks"][0]["pending_dependencies"] == [{"title": "Tarefa restrita"}]
     with pytest.raises(PermissionDenied):
         simulate_schedule(actor=viewer, project=project, changes={})
 
@@ -695,7 +695,7 @@ def test_card_move_preserves_workspace_filters(project_setup, client, as_json):
 @pytest.mark.parametrize("stale", [False, True])
 def test_rejected_card_move_keeps_board_context(project_setup, client, as_json, stale):
     actor, project = project_setup
-    task = task_for(actor, project, "Atividade pendente")
+    task = task_for(actor, project, "Tarefa pendente")
     client.force_login(actor)
     response = client.post(
         reverse("management:project-card-move", args=[project.pk, task.pk]) + "?q=pendente",
@@ -1313,11 +1313,11 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     ]
     by_id = {row["id"]: row for row in execution}
     assert set(by_id) == {str(activity.pk), str(child.pk), str(milestone.pk)}
-    assert by_id[str(activity.pk)]["structure_label"] == "Atividade"
+    assert by_id[str(activity.pk)]["structure_label"] == "Tarefa"
     assert by_id[str(activity.pk)]["ancestors"] == ""
     assert by_id[str(activity.pk)]["depth"] == 0
     assert by_id[str(activity.pk)]["parent_title"] == package.title
-    assert by_id[str(child.pk)]["structure_label"] == "Subatividade"
+    assert by_id[str(child.pk)]["structure_label"] == "Subtarefa"
     assert by_id[str(child.pk)]["ancestors"] == str(activity.pk)
     assert by_id[str(child.pk)]["depth"] == 1
     assert by_id[str(milestone.pk)]["structure_label"] == "Marco"
@@ -1378,7 +1378,7 @@ def test_optional_package_costs_can_be_created_edited_and_viewed_from_scope(proj
 
 def test_cost_package_selection_rejects_invalid_activity_and_foreign_project(project_setup, client):
     actor, project = project_setup
-    activity = task_for(actor, project, "Atividade")
+    activity = task_for(actor, project, "Tarefa")
     other = create_project(
         actor=actor,
         code="OTHER-COST",
@@ -1463,7 +1463,7 @@ def test_task_dialog_actions_return_partial_errors(project_setup, client):
 @pytest.mark.parametrize("view", ["task-detail", "task-edit"])
 def test_task_dialog_keeps_access_checks(project_setup, client, user_factory, view):
     actor, project = project_setup
-    task = task_for(actor, project, "Atividade restrita")
+    task = task_for(actor, project, "Tarefa restrita")
     client.force_login(user_factory())
     url = reverse(f"management:{view}", args=[task.pk])
     direct = client.get(url)
@@ -1486,9 +1486,9 @@ def test_browser_project_view_modes(project_setup, client, live_server, settings
     settings.SESSION_COOKIE_SECURE = False
     settings.CSRF_COOKIE_SECURE = False
     actor, project = project_setup
-    task = task_for(actor, project, "Atividade do workspace")
+    task = task_for(actor, project, "Tarefa do workspace")
     for index in range(5):
-        task_for(actor, project, f"Atividade de apoio {index + 1}", position=index + 1)
+        task_for(actor, project, f"Tarefa de apoio {index + 1}", position=index + 1)
     client.force_login(actor)
     root = Path(__file__).resolve().parents[1]
     artifacts = root / "test-results" / "project-view-integrated"
@@ -1500,5 +1500,5 @@ def test_browser_project_view_modes(project_setup, client, live_server, settings
     )
     assert result.returncode == 0, result.stdout + result.stderr
     task.refresh_from_db()
-    assert task.title == "Atividade editada no diálogo"
+    assert task.title == "Tarefa editada no diálogo"
     assert task.status == "WAITING"

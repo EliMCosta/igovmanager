@@ -27,7 +27,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
     program = report.program
     baseline = report.campaign.baseline if report.campaign_id else program.current_baseline
     if baseline is None:
-        raise ValidationError("O programa não possui baseline para o relatório.")
+        raise ValidationError("O programa não possui linha de base para o relatório.")
 
     assessment_queryset = (
         ControlAssessment.objects.filter(campaign__program=program, state=AssessmentState.APPROVED)
@@ -211,7 +211,7 @@ def _csv_content(snapshot: dict) -> bytes:
         [
             "Programa",
             "Versão SCF",
-            "Baseline",
+            "Linha de base",
             "Campanha",
             "Controle",
             "Título",
@@ -253,7 +253,7 @@ def _csv_content(snapshot: dict) -> bytes:
             "Origem",
             "Referência",
             "Campanha",
-            "Baseline",
+            "Linha de base",
             "Título",
             "Severidade",
             "Registro de riscos",
@@ -368,7 +368,7 @@ def _pdf_content(snapshot: dict) -> bytes:
     th {{ background: #e9f3f1; text-align: left; }} .hash {{ font-family: monospace; font-size: 7pt; }}
     </style></head><body>
     <h1>Relatório de Conformidade — {escape(snapshot["program"]["name"])}</h1>
-    <p>SCF {escape(snapshot["catalog_version"])} · baseline {snapshot["baseline"]["revision"]} ·
+    <p>SCF {escape(snapshot["catalog_version"])} · linha de base {snapshot["baseline"]["revision"]} ·
     hash {escape(snapshot["baseline"]["snapshot_hash"])}</p>
     <p>Conteúdo SCF atribuído ao Secure Controls Framework, sob licença CC BY-ND 4.0.</p>
     <h2>Resultados aprovados</h2><table><thead><tr><th>Controle</th><th>Título</th>

@@ -27,7 +27,7 @@ erDiagram
 | --- | --- |
 | `OrganizationUnit` | Código, nome e unidade superior; a hierarquia não implica herança automática de toda permissão. |
 | `RoleAssignment` | Usuário, papel, unidade opcional e origem da atribuição. Sem unidade, o escopo é global; unicidades distinguem atribuições globais e locais. |
-| `AccessRole` / `Capability` | Papéis ativos agrupam capacidades; catálogo de capacidades e papéis padrão são protegidos. |
+| `AccessRole` / `Capability` | Papéis ativos agrupam permissões; catálogo de permissões e papéis padrão são protegidos. |
 | `UserIdentity` | Identidade local/LDAP e identificador estável do provedor. |
 | `TotpCredential` / `TotpEnrollmentAuthorization` | Credencial individual e autorização de cadastro do segundo fator. |
 
@@ -132,7 +132,7 @@ erDiagram
 
 `PerformanceIndicator` centraliza indicadores e referências de escopo (serviço, processo, contrato, OETIC ou OEI), com combinações validadas no modelo. `IndicatorMeasurement` registra valor, período, evidência e revisão; uma medição pode ser vinculada ao acompanhamento de planejamento.
 
-`BaselineRequirementSnapshot` preserva a origem normativa, incluindo a revisão do documento, e `BaselineDirectControl` registra seleção direta. `ProgramControl` materializa o controle naquela baseline, com vínculos ao portfólio; responsabilidades, testes e exceções usam modelos próprios. Catálogo e composição de baseline ativada não são cadastros livremente editáveis.
+`BaselineRequirementSnapshot` preserva a origem normativa, incluindo a revisão do documento, e `BaselineDirectControl` registra seleção direta. `ProgramControl` materializa o controle naquela linha de base, com vínculos ao portfólio; responsabilidades, testes e exceções usam modelos próprios. Catálogo e composição de linha de base ativada não são cadastros livremente editáveis.
 
 `EvidenceArtifact` admite vínculo com avaliação, execução de teste ou ação de achado, conforme validações. Guarda metadados e referência ao arquivo privado; o binário fica fora do banco. Achados têm ações, respostas, prorrogações e vínculos N:N com riscos. Diligências possuem artefatos, respostas e prorrogações próprios. `ComplianceReport` registra a geração assíncrona do relatório.
 
@@ -154,9 +154,9 @@ erDiagram
     Project ||--o{ PlanningActionProjectLink : executa
 ```
 
-`Project` registra unidade líder opcional, gestor, período, prioridade, estado e OEI preponderante opcional. Seu código é único no escopo, e o par projeto/usuário é único na equipe. `Task` pode existir sem projeto; exige pessoa responsável ou papel/capacidade requerido. `TaskPoolPolicy` define política de pool por escopo e requisito.
+`Project` registra unidade líder opcional, gestor, período, prioridade, situação e OEI preponderante opcional. Seu código é único no escopo, e o par projeto/usuário é único na equipe. `Task` pode existir sem projeto; exige pessoa responsável ou papel ou permissão requerida. `TaskPoolPolicy` define política de fila de tarefas por escopo e requisito.
 
-Tarefas derivadas usam `source_type`, `source_object_id`, `source_key` única e `source_snapshot`. Essa referência é lógica, não uma FK polimórfica garantida pelo banco. Adaptadores e reconciliação mantêm a correspondência com a origem. `TaskFollower`, atividades e anexos complementam colaboração e histórico.
+Tarefas derivadas usam `source_type`, `source_object_id`, `source_key` única e `source_snapshot`. Essa referência é lógica, não uma FK polimórfica garantida pelo banco. Adaptadores e reconciliação mantêm a correspondência com a origem. `TaskFollower`, eventos e anexos complementam colaboração e histórico.
 
 Fonte: [modelos de trabalho](../work/models.py), [reconciliação](../work/reconciliation.py), [vínculos de planejamento](../work/planning.py).
 
@@ -174,7 +174,7 @@ erDiagram
 | --- | --- |
 | `Publication` | Recurso e identificador de origem, slug, rascunho e estado editorial. O vínculo com a origem é lógico. |
 | `PublishedSnapshot` | Revisão única por publicação, slug, título, payload JSON, checksum, aprovador e datas. Somente retirada é mutável; não há exclusão normal. |
-| `ExternalMapping` | Conexão, tipo/ID externo, identificação local, hashes/baselines e conflito. Constraints impedem mapeamentos duplicados e múltiplos donos externos do mesmo objeto local nos escopos definidos. |
+| `ExternalMapping` | Conexão, tipo/ID externo, identificação local, hashes/linhas de base e conflito. Constraints impedem mapeamentos duplicados e múltiplos donos externos do mesmo objeto local nos escopos definidos. |
 | `WebhookEvent` | Corpo recebido e estado; entrega única por conexão e `delivery_id`. |
 | `BackgroundJob` | Tipo, payload JSON, prioridade, estado, tentativas, trava e chave de idempotência. A chave evita duplicação de enfileiramento; handlers ainda precisam tolerar reexecução. |
 | `ImportBatch` / `ImportRow` | Arquivo recebido, validação, linhas normalizadas e resultado; número de linha único por lote. |

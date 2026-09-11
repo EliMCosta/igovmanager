@@ -10,9 +10,9 @@ test.beforeEach(async ({ page }) => {
           <div class="project-column-cards">${index ? "" : ["a", "b"].map(id => `
             <article class="project-card" data-task="${id}">
               <div class="project-card-top"><span>Normal</span><span draggable="true" data-card-handle>⠿</span></div>
-              <h4><a href="#${id}">Atividade ${id}</a></h4>
+              <h4><a href="#${id}">Tarefa ${id}</a></h4>
               <p class="project-card-meta">Responsável</p>
-              <details class="project-card-actions"><summary>Ações da atividade</summary>
+              <details class="project-card-actions"><summary>Ações da tarefa</summary>
                 <form class="project-card-form" method="post" action="/move/${id}">
                   <input name="version" value="1" type="hidden"><input name="before" type="hidden">
                   <select name="action"><option value="">Ordenar</option><option value="start">Iniciar</option><option value="wait">Aguardar</option></select>
@@ -96,7 +96,7 @@ test("não arrasta ao selecionar texto da justificativa", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.moves)).toEqual([{ version: "1", before: "", action: "start" }]);
 });
 
-test("explica a recusa de mover uma atividade não iniciada para aguardando", async ({ page }) => {
+test("explica a recusa de mover uma tarefa não iniciada para aguardando", async ({ page }) => {
   await page.locator('[data-task=a] option[value=wait]').evaluate(option => option.remove());
   await page.locator("[data-task=a] .project-card-meta").dragTo(page.locator("[data-status=WAITING] .project-column-cards"));
   await expect(page.getByRole("status")).toBeVisible();
@@ -135,7 +135,7 @@ test("evita envios duplicados e mantém o quadro em falha de conexão", async ({
 });
 
 test("recarrega o quadro filtrado depois de confirmar o sucesso", async ({ page }) => {
-  const destination = "https://kanban.test/kanban/?q=atividade";
+  const destination = "https://kanban.test/kanban/?q=tarefa";
   await page.route(destination, route => route.fulfill({ contentType: "text/html", body: "<h1>Quadro atualizado</h1>" }));
   await page.evaluate(url => { window.moveResponse = { status: 200, body: { url } }; }, destination);
   await page.locator("[data-task=a] .project-card-meta").dragTo(page.locator("[data-status=IN_PROGRESS] .project-column-cards"));

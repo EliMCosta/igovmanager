@@ -242,10 +242,10 @@ def risk_policy_list(request: HttpRequest) -> HttpResponse:
             search_filter("q", "Pesquisar", query, placeholder="Versão ou observações"),
             choice_filter(
                 "state",
-                "Estado",
+                "Situação",
                 state,
                 RiskPolicyState.choices,
-                empty_label="Todos os estados",
+                empty_label="Todas as situações",
             ),
         ],
         active_labels=[

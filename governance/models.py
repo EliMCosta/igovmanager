@@ -4604,7 +4604,7 @@ class GovernanceRiskControl(TimeStampedUUIDModel):
             if program_unit_id != self.risk.unit_id and not self.risk.program_id:
                 raise ValidationError({"program_control": "O controle deve pertencer à unidade do risco."})
             if self.program_control.baseline.state != "ACTIVE":
-                raise ValidationError({"program_control": "O controle deve pertencer a um baseline ativo."})
+                raise ValidationError({"program_control": "O controle deve pertencer a uma linha de base ativa."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()

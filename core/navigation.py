@@ -164,7 +164,7 @@ ITEMS = {
     "help": NavigationItem("help", "Ajuda", "management:help"),
     "compliance-programs": NavigationItem(
         "compliance-programs",
-        "Programas e baselines",
+        "Programas e linhas de base",
         "compliance:program-list",
         "management",
         "compliance",
@@ -348,9 +348,9 @@ _routes(
         "task-attachment-remove",
     ),
 )
-_route("management", "pool-policy-list", "tasks", "Políticas de pool")
-_route("management", "pool-policy-create", "tasks", "Nova política de pool")
-_route("management", "pool-policy-edit", "tasks", "Editar política de pool")
+_route("management", "pool-policy-list", "tasks", "Políticas de filas de tarefas")
+_route("management", "pool-policy-create", "tasks", "Nova política de fila de tarefas")
+_route("management", "pool-policy-edit", "tasks", "Editar política de fila de tarefas")
 _route("management", "project-list", "projects")
 _route("management", "project-create", "projects", "Novo projeto")
 _route("management", "project-detail", "projects", "Projeto", label_source="project.code")
@@ -1087,9 +1087,9 @@ _route(
     "compliance",
     "baseline-detail",
     "compliance-programs",
-    "Baseline",
+    "Linha de base",
     label_source="baseline.revision",
-    label_prefix="Baseline r",
+    label_prefix="Linha de base r",
     context_parents=(
         BreadcrumbSpec(
             "Programa",
@@ -1143,10 +1143,10 @@ _route(
             url_arg_sources=("campaign.program_id",),
         ),
         BreadcrumbSpec(
-            "Baseline",
+            "Linha de base",
             "compliance:baseline-detail",
             label_source="campaign.baseline.revision",
-            label_prefix="Baseline r",
+            label_prefix="Linha de base r",
             url_arg_sources=("campaign.baseline_id",),
         ),
     ),
@@ -1167,10 +1167,10 @@ _route(
             url_arg_sources=("assessment.campaign.program_id",),
         ),
         BreadcrumbSpec(
-            "Baseline",
+            "Linha de base",
             "compliance:baseline-detail",
             label_source="assessment.campaign.baseline.revision",
-            label_prefix="Baseline r",
+            label_prefix="Linha de base r",
             url_arg_sources=("assessment.campaign.baseline_id",),
         ),
         BreadcrumbSpec(
@@ -1196,10 +1196,10 @@ _route(
             url_arg_sources=("assessment.campaign.program_id",),
         ),
         BreadcrumbSpec(
-            "Baseline",
+            "Linha de base",
             "compliance:baseline-detail",
             label_source="assessment.campaign.baseline.revision",
-            label_prefix="Baseline r",
+            label_prefix="Linha de base r",
             url_arg_sources=("assessment.campaign.baseline_id",),
         ),
         BreadcrumbSpec(

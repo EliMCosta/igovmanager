@@ -1395,7 +1395,7 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     baseline, _ = configured_baseline(ready_program, release, control, manager)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
-    unready_program = ComplianceProgram.objects.create(code="SETUP", name="Programa sem baseline")
+    unready_program = ComplianceProgram.objects.create(code="SETUP", name="Programa sem linha de base")
     archived_program = ComplianceProgram.objects.create(code="ARCH", name="Programa arquivado")
     archived_baseline, _ = configured_baseline(archived_program, release, control, manager)
     plan_execution(baseline=archived_baseline)
@@ -2670,7 +2670,7 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
         assert rows[0] == [
             "Programa",
             "Versão SCF",
-            "Baseline",
+            "Linha de base",
             "Campanha",
             "Controle",
             "Título",

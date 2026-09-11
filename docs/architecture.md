@@ -27,8 +27,8 @@ Os objetivos e critérios estão em [Histórias de usuário](historias-de-usuari
 | `config` | Configuração Django, URLs, WSGI e ASGI. |
 | `core` | Unidades organizacionais, RBAC, autenticação LDAP/local, auditoria, notificações e fila de trabalhos. |
 | `governance` | Serviços, documentos direcionadores, planejamento PETI/PDTI, OEIs, OETICs, decisões, riscos, indicadores, mudanças, continuidade, fornecedores, contratos, topologia, publicação, importação e exportação. |
-| `compliance` | Catálogo SCF, programas, baselines, controles, campanhas, avaliações, evidências, achados, auditorias externas, diligências e relatórios. |
-| `work` | Projetos, equipes, tarefas manuais e derivadas, pools por papel/capacidade, colaboração e vínculos operacionais com ações de planejamento. |
+| `compliance` | Catálogo SCF, programas, linhas de base, controles, campanhas, avaliações, evidências, achados, auditorias externas, diligências e relatórios. |
+| `work` | Projetos, equipes, tarefas manuais e derivadas, filas de tarefas por papel/permissão, colaboração e vínculos operacionais com ações de planejamento. |
 | `integrations` | Clientes GLPI 10/11, webhooks, mapeamentos, sincronização e conciliação de conflitos. |
 | `templates` e `static` | Interfaces pública e de gestão, com Bootstrap, HTMX e Cytoscape empacotados localmente. |
 
@@ -48,7 +48,7 @@ As entidades principais usam UUID. Eventos de auditoria, linhas importadas e web
 
 | Área | Entidades e garantias principais |
 | --- | --- |
-| Acesso | `OrganizationUnit`, `AccessRole`, `Capability` e `RoleAssignment`, com capacidades agrupadas em papéis e atribuição global ou limitada a uma unidade. |
+| Acesso | `OrganizationUnit`, `AccessRole`, `Capability` e `RoleAssignment`, com permissões agrupadas em papéis e atribuição global ou limitada a uma unidade. |
 | Catálogo | `Service`, `Supplier` e `Contract`; sinais mantêm seus nós de topologia correspondentes. |
 | Contratos | Instrumentos, responsáveis, obrigações, lançamentos financeiros e fiscalizações mensais; valor e vigência atuais são derivados dos instrumentos. |
 | Documentos direcionadores | `GuidingDocument` e suas revisões preservam fonte, hash, vigência e aprovação. Planos institucionais (PEI) versionam missão, visão, valores, temas/eixos, OEIs e metas anuais de indicadores (resultados-chave), sem SCF; os demais tipos exigem controles do mesmo catálogo SCF. |
@@ -58,23 +58,23 @@ As entidades principais usam UUID. Eventos de auditoria, linhas importadas e web
 | Continuidade | Planos vinculados a serviços ou processos registram estratégia, aprovação, revisão e exercícios frente ao RTO/RPO. |
 | Fornecedores | Avaliações periódicas registram qualidade, prazos, suporte, conformidade e planos de melhoria. |
 | Cadastros auxiliares | Unidades, responsáveis, papéis e listas configuráveis alimentam os campos de seleção. |
-| Conformidade | Catálogo SCF versionado, programas e baselines; avaliações com revisão independente, evidências privadas, achados, diligências e relatórios. |
-| Trabalho | `Project`, `ProjectMember` e `Task`; tarefas pessoais ou de projeto, pools elegíveis e tarefas derivadas reconciliadas com os módulos de origem. |
+| Conformidade | Catálogo SCF versionado, programas e linhas de base; avaliações com revisão independente, evidências privadas, achados, diligências e relatórios. |
+| Trabalho | `Project`, `ProjectMember` e `Task`; tarefas pessoais ou de projeto, filas de tarefas elegíveis e tarefas derivadas reconciliadas com os módulos de origem. |
 | Topologia | `TopologyEdge` armazena as arestas e `TopologyReachability` o fecho transitivo para impacto e matriz. Ciclos e combinações inválidas são rejeitados. |
 | Publicação | `Publication` representa o fluxo editorial e `PublishedSnapshot` contém a versão pública imutável. Rascunhos nunca alimentam o portal. |
-| Integração | `ExternalMapping` conserva a identidade GLPI/local, baselines e conflitos; `WebhookEvent` garante idempotência por entrega. |
+| Integração | `ExternalMapping` conserva a identidade GLPI/local, linhas de base e conflitos; `WebhookEvent` garante idempotência por entrega. |
 | Assíncrono | `BackgroundJob` registra prioridade, estado, tentativas, trava, resultado e chave de idempotência. |
 | Auditoria | `AuditEvent` forma uma cadeia SHA-256 e é protegido contra alteração e exclusão no PostgreSQL. |
 
 ## Escopo de acesso
 
-Os papéis padrão são `ADMIN`, `GOVERNANCE_MANAGER`, `COMPLIANCE_MANAGER`, `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR`, `EDITOR`, `PUBLISHER`, `AUDITOR` e `VIEWER`. `AccessRole` também permite papéis personalizados, compostos a partir do catálogo protegido de capacidades. Papéis padrão são protegidos, e combinações incompatíveis de auditoria e gestão de conformidade são recusadas.
+Os papéis padrão são `ADMIN`, `GOVERNANCE_MANAGER`, `COMPLIANCE_MANAGER`, `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR`, `EDITOR`, `PUBLISHER`, `AUDITOR` e `VIEWER`. `AccessRole` também permite papéis personalizados, compostos a partir do catálogo protegido de permissões. Papéis padrão são protegidos, e combinações incompatíveis de auditoria e gestão de conformidade são recusadas.
 
 Uma atribuição sem unidade é global; uma atribuição com unidade vale somente para aquela unidade. Escopo de leitura e escopo de escrita são calculados separadamente: possuir leitura em uma unidade não amplia um papel de escrita mantido em outra. A conta superusuária local é uma conta de contingência e ignora o RBAC normal.
 
 O fluxo editorial aplica segregação de funções: quem envia um rascunho para revisão não pode aprovar a mesma revisão. Fornecedores, páginas institucionais, importações, integrações e auditoria exigem papéis globais nas operações que não possuem unidade própria.
 
-Documentos direcionadores usam `governance.guiding_documents.manage` e `governance.guiding_documents.review`. O planejamento acrescenta as capacidades `governance.planning.manage`, `contribute`, `approve` e `monitor`. Ciclos institucionais exigem escopo global para elaboração e decisão; nos parciais, a capacidade deve cobrir todas as unidades selecionadas. Contribuidores precisam estar autorizados na equipe do ciclo e atuam somente em sua unidade. Conteúdo `RESTRICTED` é limitado à equipe formal, aos registradores das deliberações e a administradores.
+Documentos direcionadores usam `governance.guiding_documents.manage` e `governance.guiding_documents.review`. O planejamento acrescenta as permissões `governance.planning.manage`, `contribute`, `approve` e `monitor`. Ciclos institucionais exigem escopo global para elaboração e decisão; nos parciais, a permissão deve cobrir todas as unidades selecionadas. Contribuidores precisam estar autorizados na equipe do ciclo e atuam somente em sua unidade. Conteúdo `RESTRICTED` é limitado à equipe formal, aos registradores das deliberações e a administradores.
 
 ## Processamento assíncrono
 

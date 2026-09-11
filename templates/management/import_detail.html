@@ -31,7 +31,7 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>
   {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
 </form>
 <section class="panel table-responsive operational-table"><div class="panel-heading"><h2>Linhas do lote</h2><span class="badge text-bg-secondary">{{ page.paginator.count }}</span></div><table class="table table-sm align-middle"><thead><tr><th>Linha</th><th>Contrato</th><th>Empresa</th><th>Unidade</th><th>Instrumentos</th><th>Validação</th></tr></thead><tbody>

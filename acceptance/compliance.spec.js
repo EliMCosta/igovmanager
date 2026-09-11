@@ -75,7 +75,7 @@ test.beforeEach(async ({ page }) => {
   page.on("dialog", dialog => dialog.accept());
 });
 
-test("rascunho de programa, baseline e RASCI preservam validações e histórico", async ({ page }) => {
+test("rascunho de programa, linha de base e RASCI preservam validações e histórico", async ({ page }) => {
   await session(page, "bruno.governanca");
   const suffix = unique();
   await page.goto(WEB + "programas/novo/");
@@ -88,7 +88,7 @@ test("rascunho de programa, baseline e RASCI preservam validações e histórico
   await page.goto(WEB + `programas/${programId}/revisoes/nova/`);
   await page.locator('[name="release"]').selectOption(release.id);
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Baseline r1");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Linha de base r1");
   const baselineId = page.url().split("/").at(-2);
   await expect(page.getByRole("button", { name: "Ativar revisão" })).toBeDisabled();
   const control = (await list(page, "controles"))[0];

@@ -322,7 +322,7 @@ def reconcile_baseline_risk_controls(baseline, actor) -> None:
                 link.risk.owner,
                 key=f"risk-control-removed:{baseline.pk}:{link.pk}",
                 title=f"Reavalie o risco {link.risk.code}",
-                message=f"O controle {link.program_control.control.code} deixou de integrar o baseline vigente. Revise o tratamento e os vínculos do risco.",
+                message=f"O controle {link.program_control.control.code} deixou de integrar a linha de base vigente. Revise o tratamento e os vínculos do risco.",
                 link=f"/gestao/governanca/riscos/{link.risk_id}/",
                 severity=NotificationSeverity.WARNING,
             )

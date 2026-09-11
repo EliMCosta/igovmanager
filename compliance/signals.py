@@ -22,7 +22,7 @@ def _ensure_draft(instance) -> None:
     baseline_id = instance.baseline_id
     state = BaselineRevision.objects.select_for_update().values_list("state", flat=True).get(pk=baseline_id)
     if state != BaselineState.DRAFT:
-        raise ValidationError("Os relacionamentos de um baseline ativo são imutáveis.")
+        raise ValidationError("Os relacionamentos de uma linha de base ativa são imutáveis.")
 
 
 @receiver(m2m_changed, sender=BaselineRequirementSnapshot.controls.through)

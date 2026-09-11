@@ -15,7 +15,7 @@
   {% if detailed and can_execute_project and project.status != 'COMPLETED' and project.status != 'CANCELLED' %}
   <section class="panel project-transitions">
     <div class="panel-heading"><h2>Alterar situação</h2><span class="project-transition-status">Situação atual: <strong>{{ project.get_status_display }}</strong></span></div>
-    <div class="project-transition-actions">
+    <div class="project-transition-actions" data-action-menu-scope>
       {% if project.status == 'PLANNED' or project.status == 'PAUSED' %}
       {% module_link 'management:project-transition' hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'activate' %}">
         {% csrf_token %}
@@ -23,7 +23,7 @@
       </form>{% endmodule_link %}
       {% endif %}
       {% if project.status == 'ACTIVE' %}
-      <details class="workflow-action" name="project-transition">
+      <details class="workflow-action" name="project-transition" data-secondary-action>
         <summary class="btn btn-outline-warning">Pausar projeto</summary>
         {% module_link 'management:project-transition' hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'pause' %}" class="workflow-popover">
           {% csrf_token %}
@@ -38,7 +38,7 @@
         <button class="btn btn-success" type="submit" data-confirm="Confirma a conclusão do projeto? Esta ação encerra o projeto e não pode ser desfeita.">Concluir projeto</button>
       </form>{% endmodule_link %}
       {% endif %}
-      <details class="workflow-action" name="project-transition">
+      <details class="workflow-action" name="project-transition" data-secondary-action>
         <summary class="btn btn-outline-danger">Cancelar projeto</summary>
         {% module_link 'management:project-transition' hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'cancel' %}" class="workflow-popover">
           {% csrf_token %}
@@ -71,7 +71,7 @@
 
   <section class="panel mb-3">
     <div class="panel-heading"><h2>Tarefas</h2><span class="badge text-bg-secondary">{{ visible_tasks|length }}</span></div>
-    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Tarefa</th><th>Responsável</th><th>Situação</th><th>Prazo</th></tr></thead><tbody>{% for task in visible_tasks %}<tr><td>{% module_link 'management:task-detail' %}<a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a>{% endmodule_link %}</td><td>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% else %}Pool{% endif %}</td><td>{{ task.get_status_display }}</td><td>{{ task.due_date|date:"d/m/Y"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">Nenhuma tarefa visível.</td></tr>{% endfor %}</tbody></table></div>
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Tarefa</th><th>Responsável</th><th>Situação</th><th>Prazo</th></tr></thead><tbody>{% for task in visible_tasks %}<tr><td>{% module_link 'management:task-detail' %}<a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a>{% endmodule_link %}</td><td>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% else %}Fila de tarefas{% endif %}</td><td>{{ task.get_status_display }}</td><td>{{ task.due_date|date:"d/m/Y"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">Nenhuma tarefa visível.</td></tr>{% endfor %}</tbody></table></div>
   </section>
 
   <section class="panel">

@@ -22,7 +22,7 @@
               {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
             </select>
           </label>
-          <button class="btn btn-primary">Capturar impacto e enviar</button>
+          <button class="btn btn-primary">Atribuição voluntáriar impacto e enviar</button>
         </form>{% endmodule_link %}
       </details>
     {% endif %}

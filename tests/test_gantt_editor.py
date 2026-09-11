@@ -500,3 +500,40 @@ def test_new_child_can_be_completed_then_reopened_in_same_draft(project_setup):
     assert not result["conflicts"]
     applied = apply_gantt(actor=actor, project=project, token=result["token"])
     assert Task.objects.get(pk=applied["ids"]["new:child"]).status == "TODO"
+
+
+def test_review_reuses_workspace_structure_labels(project_setup):
+    actor, project = project_setup
+    delivery = task_for(actor, project, "Escopo", structure_type="PACKAGE")
+    package = task_for(actor, project, "Pacote", structure_type="PACKAGE", parent=delivery)
+    task = task_for(actor, project, "Execução", parent=package)
+    child = task_for(actor, project, "Parte da execução", parent=task)
+    milestone = task_for(
+        actor,
+        project,
+        "Aceite",
+        structure_type="MILESTONE",
+        parent=package,
+        due_date=timezone.localdate(),
+    )
+    expected = dict(
+        zip(
+            (str(item.pk) for item in (delivery, package, task, child, milestone)),
+            ("Entrega", "Pacote de trabalho", "Tarefa", "Subtarefa", "Marco"),
+            strict=True,
+        )
+    )
+    data = editor_data(actor=actor, project=project)
+    assert {row["id"]: row["structure_label"] for row in data["tasks"]} == expected
+    result = review(
+        actor,
+        project,
+        [{"type": "update", "ref": row["id"], "title": row["title"] + " revisado"} for row in data["tasks"]],
+    )
+    assert not result["conflicts"]
+    for change in result["changes"]:
+        assert change["before"]["structure_label"] == expected[change["id"]]
+        assert change["after"]["structure_label"] == expected[change["id"]]
+    applied = apply_gantt(actor=actor, project=project, token=result["token"])
+    assert {row["id"]: row["structure_label"] for row in applied["workspace"]["tasks"]} == expected
+    assert Task.objects.get(pk=child.pk).structure_type == "ACTIVITY"

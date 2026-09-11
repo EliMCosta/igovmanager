@@ -142,7 +142,7 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
     assert "Meu trabalho" not in body
     for removed in [
         "Minhas tarefas vencidas",
-        "Pools disponíveis",
+        "Filas disponíveis",
         "Trabalho em andamento",
         "Topologia e publicação",
         "Visão da governança",

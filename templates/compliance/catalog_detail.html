@@ -11,7 +11,7 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-primary" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>
+  <button class="btn-icon btn btn-primary" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>
   {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
 </form>
 <div class="panel table-responsive"><table class="table"><thead><tr><th>Código</th><th>Domínio</th><th>Controle</th><th>Peso</th><th>Cadência</th></tr></thead><tbody>{% for item in page %}<tr><td>{% module_link 'compliance:control-detail' %}<a href="{% url 'compliance:control-detail' item.pk %}">{{ item.code }}</a>{% endmodule_link %}</td><td>{{ item.domain.code }}</td><td>{{ item.title }}{% if item.deprecated %} <span class="badge text-bg-secondary">Descontinuado</span>{% endif %}</td><td>{{ item.weight }}</td><td>{{ item.get_cadence_display }}</td></tr>{% empty %}<tr><td colspan="5">Nenhum controle encontrado.</td></tr>{% endfor %}</tbody></table></div>{% include "management/_pagination.html" %}

@@ -3,6 +3,6 @@
 {% block content %}
 <div class="content-heading"><div><span class="eyebrow text-primary">Configurações</span><h1>Unidades organizacionais</h1><p>Estrutura usada para delimitar registros e atribuições. Desative unidades em vez de excluir histórico.</p></div><a class="btn btn-primary" href="{% url 'management:unit-create' %}">Nova unidade</a></div>
 {% include "management/_list_filters.html" %}
-<section class="panel"><div class="table-responsive"><table class="table"><thead><tr><th>Código</th><th>Nome</th><th>Unidade superior</th><th>Estado</th><th></th></tr></thead><tbody>{% for item in units %}<tr><td>{{ item.code }}</td><td>{{ item.name }}</td><td>{{ item.parent|default:'—' }}</td><td>{{ item.active|yesno:'Ativa,Inativa' }}</td><td><a href="{% url 'management:unit-edit' item.pk %}">Editar</a></td></tr>{% empty %}<tr><td colspan="5">Nenhuma unidade.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><div class="table-responsive"><table class="table"><thead><tr><th>Código</th><th>Nome</th><th>Unidade superior</th><th>Situação</th><th></th></tr></thead><tbody>{% for item in units %}<tr><td>{{ item.code }}</td><td>{{ item.name }}</td><td>{{ item.parent|default:'—' }}</td><td>{{ item.active|yesno:'Ativa,Inativa' }}</td><td><a href="{% url 'management:unit-edit' item.pk %}">Editar</a></td></tr>{% empty %}<tr><td colspan="5">Nenhuma unidade.</td></tr>{% endfor %}</tbody></table></div></section>
 {% include "management/_pagination.html" %}
 {% endblock %}

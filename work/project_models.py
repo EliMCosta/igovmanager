@@ -109,7 +109,7 @@ class OKRCycle(TimeStampedUUIDModel):
 
     def clean(self):
         if self.project.approach == "TRADITIONAL":
-            raise ValidationError("Selecione a abordagem Tradicional + OKR ou SCRUM/Ágil no projeto.")
+            raise ValidationError("Selecione a abordagem Tradicional + OKR ou Ágil no projeto.")
         if (
             self.start_date
             and self.end_date
@@ -266,7 +266,7 @@ class KRContribution(TimeStampedUUIDModel):
         "work.Task",
         on_delete=models.PROTECT,
         related_name="okr_contributions",
-        verbose_name="Atividade / entrega",
+        verbose_name="Tarefa ou entrega",
     )
 
     class Meta:

@@ -24,7 +24,7 @@ Azul-claro marca atividade de usuário; laranja-claro, atividade de sistema.
 5. [Avaliação e decisão de mudanças](#5-avaliação-e-decisão-de-mudanças)
 6. [Continuidade e avaliação de fornecedores](#6-continuidade-e-avaliação-de-fornecedores)
 7. [Publicação editorial no portal](#7-publicação-editorial-no-portal)
-8. [Programa e baseline de conformidade](#8-programa-e-baseline-de-conformidade)
+8. [Programa e linha de base de conformidade](#8-programa-e-baseline-de-conformidade)
 9. [Campanha e avaliação de controles](#9-campanha-e-avaliação-de-controles)
 10. [Auditoria externa, diligências, achados, exceções e relatórios](#10-auditoria-externa-diligências-achados-exceções-e-relatórios)
 11. [Importações, exportações e fila persistente](#11-importações-exportações-e-fila-persistente)
@@ -441,13 +441,15 @@ flowchart LR
 
 - Não há fila de solicitação. A revogação do documento direcionador também retira o snapshot, com seu gestor como ator.
 
-## 8. Programa e baseline de conformidade
+<a id="8-programa-e-baseline-de-conformidade"></a>
+
+## 8. Programa e linha de base de conformidade
 
 Herança institucional obrigatória na unidade, RASCI, ativação pelo gestor e desatualização detectada na consulta.
 
 **Atores:** gestor do programa, GovTIC, consulta autorizada.
 
-### Baseline
+### Linha de base
 
 ```mermaid
 flowchart TB
@@ -457,9 +459,9 @@ flowchart TB
 
   StartB(("Catálogo SCF<br/>disponível"))
   TaskB1["Criar programa<br/>institucional ou de unidade"]:::user
-  TaskB2["Criar revisão de<br/>baseline em rascunho"]:::user
+  TaskB2["Criar revisão de<br/>linha de base em rascunho"]:::user
   GwB{"Programa de<br/>unidade?"}
-  TaskB3["Adotar baseline institucional<br/>ACTIVE da mesma versão SCF"]:::user
+  TaskB3["Adotar linha de base institucional<br/>ACTIVE da mesma versão SCF"]:::user
   TaskB4["Incluir normativos aprovados<br/>e controles DSR"]:::user
   TaskB5["Recalcular conjunto efetivo,<br/>origens, MCR e herança"]:::svc
   TaskB6["Modo, responsável, RASCI,<br/>maturidade, cadência e vínculos"]:::user
@@ -467,7 +469,7 @@ flowchart TB
   TaskB7["Informar pendências<br/>e manter DRAFT"]:::svc
   TaskB8["Ativar, substituir revisão<br/>e gravar hash"]:::user
   EndB(("Programa ACTIVE"))
-  StoreB[("GovTIC<br/>baseline e hash")]:::store
+  StoreB[("GovTIC<br/>linha de base e hash")]:::store
 
   StartB --> TaskB1 --> TaskB2 --> GwB
   GwB -->|"Sim"| TaskB3 --> TaskB4
@@ -479,7 +481,7 @@ flowchart TB
 ```
 
 - Unidade herda na criação da revisão. Pode ativar só com controles herdados.
-- Leis, regulamentos e obrigações contratuais incluídos no baseline são MCR. A ativação reconcilia os vínculos risco–controle com a nova revisão; controles removidos permanecem identificados para reavaliação do responsável.
+- Leis, regulamentos e obrigações contratuais incluídos na linha de base são MCR. A ativação reconcilia os vínculos risco–controle com a nova revisão; controles removidos permanecem identificados para reavaliação do responsável.
 
 ### Acompanhamento
 
@@ -489,7 +491,7 @@ flowchart TB
   classDef svc fill:#fff3e0,stroke:#ef6c00
 
   StartB2(("Abrir programa<br/>de unidade"))
-  GwOut{"Baseline pai<br/>mudou?"}
+  GwOut{"Linha de base de origem<br/>mudou?"}
   TaskOut["Sinalizar adoção<br/>pendente"]:::svc
   EndOut(("Nova revisão<br/>necessária"))
   TaskSnapB["Consultar escopo e<br/>snapshot imutável"]:::user
@@ -514,7 +516,7 @@ flowchart TB
   classDef svc fill:#fff3e0,stroke:#ef6c00
   classDef store fill:#ffcdd2,stroke:#b71c1c
 
-  StartA(("Baseline ACTIVE<br/>e período definido"))
+  StartA(("Linha de base ACTIVE<br/>e período definido"))
   TaskA1["Iniciar campanha, selecionar<br/>controles e revisor opcional"]:::user
   TaskA2["Filtrar exceção/owner/LOCAL,<br/>snapshot, testes e notificar"]:::svc
   TaskA3["Registrar resultado,<br/>maturidade e testes"]:::user
@@ -783,11 +785,11 @@ flowchart TB
   GwChg{"Onde mudou?"}
   TaskExt["Aplicar externa"]:::svc
   TaskLoc["Enviar local se<br/>bidirecional"]:::svc
-  TaskBoth["Registrar conflito e<br/>preservar baselines"]:::svc
+  TaskBoth["Registrar conflito e<br/>preservar linhas de base"]:::svc
   TaskRec["Escolher versão local<br/>ou externa"]:::user
-  TaskRes["Aplicar escolha e<br/>renovar baselines"]:::svc
+  TaskRes["Aplicar escolha e<br/>renovar linhas de base"]:::svc
   EndSyn(("SYNCED"))
-  StoreG[("GovTIC<br/>baseline local<br/>e externo")]:::store
+  StoreG[("GovTIC<br/>linha de base local<br/>e externa")]:::store
 
   TimerS --> TaskAuth --> TaskNorm --> GwConf
   GwConf -->|"Sim"| EndSkip
@@ -875,7 +877,7 @@ Na revisão anual, a base e o conteúdo estruturado são clonados. Mudança na p
 
 ## 14. Projetos e tarefas
 
-**Atores:** gestor de projeto, executor, usuário elegível ao pool e módulos de origem.
+**Atores:** gestor de projeto, executor, usuário elegível à fila de tarefas e módulos de origem.
 
 ```mermaid
 flowchart TB
@@ -885,7 +887,7 @@ flowchart TB
     Create --> Target{Destinação}
     Reconcile --> Target
     Target -->|Pessoa| Assigned[Responsável atribuído]
-    Target -->|Papel ou capacidade| Pool[Pool de usuários elegíveis]
+    Target -->|Papel ou permissão| Pool[Fila de tarefas para usuários elegíveis]
     Pool --> Claim[Assumir tarefa com validação de escopo]
     Claim --> Assigned
     Assigned --> Execute[Executar e registrar colaboração]
@@ -893,7 +895,7 @@ flowchart TB
     Managed -->|Não| Close[Concluir ou cancelar conforme regras]
     Managed -->|Sim| Source[Resolver no módulo de origem]
     Source --> Sync[Reconciliação atualiza a tarefa]
-    Close --> History[Preservar atividades e histórico]
+    Close --> History[Preservar eventos e histórico]
     Sync --> History
 ```
 

@@ -347,7 +347,7 @@ class TaskSerializer(serializers.ModelSerializer):
         capability = attrs.get("required_capability", getattr(self.instance, "required_capability", None))
         assignee = attrs.get("assignee", getattr(self.instance, "assignee", None))
         if role and capability:
-            raise serializers.ValidationError("Selecione papel ou capacidade, nunca ambos.")
+            raise serializers.ValidationError("Selecione papel ou permissão, nunca ambos.")
         if not assignee and not (role or capability):
             raise serializers.ValidationError("Informe responsável ou função requerida.")
         if self.instance:
@@ -357,7 +357,7 @@ class TaskSerializer(serializers.ModelSerializer):
                 )
             controlled = {"assignee", "required_role", "required_capability"} & set(attrs)
             if controlled:
-                raise serializers.ValidationError("Use as ações próprias de atribuição e devolução ao pool.")
+                raise serializers.ValidationError("Use as ações próprias de atribuição e devolução à fila.")
         return attrs
 
 
@@ -393,7 +393,7 @@ class TaskPoolPolicySerializer(serializers.ModelSerializer):
         role = attrs.get("required_role", getattr(self.instance, "required_role", None))
         capability = attrs.get("required_capability", getattr(self.instance, "required_capability", None))
         if bool(role) == bool(capability):
-            raise serializers.ValidationError("Selecione exatamente um papel ou uma capacidade.")
+            raise serializers.ValidationError("Selecione exatamente um papel ou uma permissão.")
         if self.instance:
             immutable = {"unit", "required_role", "required_capability"} & set(attrs)
             if immutable:

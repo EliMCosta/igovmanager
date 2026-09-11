@@ -43,7 +43,7 @@
           <td>{{ rule.reason }}</td>
           <td>{{ rule.active|yesno:"Ativa,Inativa" }}</td>
           <td class="text-end">
-            <a class="btn btn-sm btn-outline-secondary" href="{% url 'management:segregation-rule-edit' rule.pk %}">Editar</a>
+            <a class="btn-icon btn btn-sm btn-outline-secondary" title="Editar incompatibilidade" aria-label="Editar incompatibilidade entre {{ rule.role_a.name }} e {{ rule.role_b.name }}" href="{% url 'management:segregation-rule-edit' rule.pk %}">{% include "_action_icon.html" with name="edit" label="Editar incompatibilidade" %}</a>
             <form method="post" class="d-inline" action="{% url 'management:segregation-rule-delete' rule.pk %}">
               {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remover</button>
             </form>

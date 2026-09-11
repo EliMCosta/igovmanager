@@ -70,7 +70,9 @@ class ComplianceStyledForm(forms.ModelForm):
     field_labels = {
         "active": "Ativo",
         "actual_maturity": "Maturidade atual (0–5)",
-        "baseline": "Baseline",
+        "baseline": "Linha de base de controles",
+        "state": "Situação",
+        "status": "Situação",
         "cadence": "Cadência",
         "classification": "Classificação MCR/DSR",
         "compensating_controls": "Controles compensatórios",
@@ -235,7 +237,7 @@ class BaselineRequirementForm(forms.Form):
             in {GuidingDocumentKind.LAW, GuidingDocumentKind.REGULATION, GuidingDocumentKind.CONTRACTUAL}
             and data.get("classification") != RequirementClass.MCR
         ):
-            self.add_error("classification", "Obrigações externas incluídas no baseline devem ser MCR.")
+            self.add_error("classification", "Obrigações externas incluídas na linha de base devem ser MCR.")
         return data
 
 
@@ -265,7 +267,7 @@ class DirectControlForm(ComplianceStyledForm):
                 ],
                 "release_field_id": "",
                 "multiple": False,
-                "help": "Pesquise no catálogo SCF do baseline e escolha um controle.",
+                "help": "Pesquise no catálogo SCF da linha de base e escolha um controle.",
             }
 
 

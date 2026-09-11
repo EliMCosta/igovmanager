@@ -44,7 +44,7 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
         null=True,
         blank=True,
         related_name="planning_commitments",
-        verbose_name="Baseline de controles",
+        verbose_name="Linha de base de controles",
     )
     continuity_plan = models.ForeignKey(
         "governance.ContinuityPlan",
@@ -78,7 +78,7 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
 
     def clean(self):
         if bool(self.baseline_id) == bool(self.continuity_plan_id):
-            raise ValidationError("Selecione um baseline ou um plano de continuidade.")
+            raise ValidationError("Selecione uma linha de base ou um plano de continuidade.")
         if not self.plan_revision_id or not self.action_id:
             return
         if self.action.plan_revision_id != self.plan_revision_id:

@@ -13,7 +13,7 @@ test("projetos e tarefas integram navegação, filtros e caixas de trabalho", as
   const tabs = page.getByRole("navigation", { name: "Caixas de tarefas" });
   for (const name of [
     "Minhas",
-    "Pools disponíveis",
+    "Filas disponíveis",
     "Acompanhando",
     "Sob gestão",
     "Operação",

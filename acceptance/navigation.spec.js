@@ -152,7 +152,7 @@ test("fiscal e editor entram diretamente nas novas listas consolidadas", async (
   let response = await page.goto("/gestao/contratos/fiscalizacoes/");
   expect(response.status()).toBe(200);
   await expect(page.getByLabel("Minha atuação")).toBeChecked();
-  await expect(page.getByLabel("Estado")).toBeVisible();
+  await expect(page.getByLabel("Situação")).toBeVisible();
   await expect(page.getByLabel("Unidade", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Contrato", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Mês de referência")).toBeVisible();

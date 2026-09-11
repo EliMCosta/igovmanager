@@ -114,10 +114,12 @@
       expand.querySelector("[data-action-label]").textContent = label;
       expand.setAttribute("aria-label", label);
       expand.title = label;
+      window.GovActionUI?.updateLabel(expand, label);
       expand.setAttribute("aria-pressed", String(mode !== "normal"));
       full.hidden = mode === "normal";
-      full.textContent = mode === "fullscreen" ? "Voltar ao workspace" : "Tela cheia";
+      full.textContent = mode === "fullscreen" ? "Voltar ao projeto" : "Tela cheia";
       full.title = full.textContent;
+      window.GovActionUI?.setIcon(full, mode === "fullscreen" ? "exit_fullscreen" : "fullscreen", full.textContent);
       updateBounds();
       scroll.forEach(([element, left, top]) => { element.scrollLeft = left; element.scrollTop = top; });
       persist();
@@ -353,10 +355,10 @@
     button.classList.toggle("btn-outline-danger", action === "cancel");
     button.classList.toggle("btn-outline-primary", action !== "cancel");
     form.querySelector("[data-action-help]").textContent = button.disabled
-      ? "Escolha uma ação para alterar a situação da atividade."
+      ? "Escolha uma ação para alterar a situação da tarefa."
       : action === "cancel"
-      ? "A atividade será marcada como cancelada. O cartão continuará no histórico do projeto."
-      : action ? "Altera a situação da atividade e move o cartão para a coluna correspondente."
+      ? "A tarefa será marcada como cancelada. O cartão continuará no histórico do projeto."
+      : action ? "Altera a situação da tarefa e move o cartão para a coluna correspondente."
         : "Move o cartão para o final da coluna atual, sem alterar a situação.";
   };
   board.querySelectorAll(".project-card-form").forEach(form => {
@@ -483,8 +485,8 @@
     const action = previous === target ? "" : actions[target];
     if (![...form.elements.action.options].some(option => option.value === action && !option.disabled)) {
       announcement.textContent = previous === "TODO" && target === "WAITING"
-        ? "A atividade precisa estar em andamento antes de ficar aguardando. Para registrar um impedimento antes do início, use Bloqueada e informe o motivo."
-        : "Movimentação indisponível para seu perfil ou para o estado atual da atividade. Consulte as opções em Ações da atividade.";
+        ? "A tarefa precisa estar em andamento antes de ficar aguardando. Para registrar um impedimento antes do início, use Bloqueada e informe o motivo."
+        : "Movimentação indisponível para seu perfil ou para o estado atual da tarefa. Consulte as opções em Ações da tarefa.";
       return;
     }
     form.elements.action.value = action;

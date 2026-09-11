@@ -535,7 +535,7 @@ def ensure_cycle_update_scope(
         requested_owner, requested_scope, unit_ids
     ):
         raise ValidationError(
-            {"owner": "O responsável deve possuir capacidade de planejamento em toda a abrangência."}
+            {"owner": "O responsável deve possuir permissão de planejamento em toda a abrangência."}
         )
 
 
@@ -686,7 +686,7 @@ def _validate_decision_recorder(recorder, actor, cycle: PlanningCycle, body) -> 
     if recorder.pk == actor.pk:
         raise ValidationError("O registrador da deliberação deve ser diferente do submetente.")
     if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_APPROVE):
-        raise ValidationError("O registrador não possui a capacidade de aprovação neste escopo.")
+        raise ValidationError("O registrador não possui a permissão de aprovação neste escopo.")
     if (
         recorder.pk != body.chair_id
         and not body.members.filter(pk=recorder.pk).exists()
@@ -706,7 +706,7 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
         CapabilityCode.PLANNING_MANAGE,
         action="create",
     ):
-        raise PermissionDenied("A criação exige capacidade de planejamento em toda a abrangência.")
+        raise PermissionDenied("A criação exige permissão de planejamento em toda a abrangência.")
     if not _has_cycle_capability(
         cycle.owner,
         cycle,
@@ -714,7 +714,7 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
         action="update",
     ):
         raise ValidationError(
-            {"owner": "O responsável deve possuir capacidade de planejamento em toda a abrangência."}
+            {"owner": "O responsável deve possuir permissão de planejamento em toda a abrangência."}
         )
     PlanningTeamMember.objects.get_or_create(
         cycle=cycle,

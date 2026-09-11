@@ -466,9 +466,9 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
             "title": "Novo item do projeto" if project else "Nova tarefa",
             "eyebrow": "Gestão",
             "description": (
-                "Cadastre uma entrega, um pacote de trabalho, uma atividade ou um marco."
+                "Cadastre uma entrega, um pacote de trabalho, uma tarefa ou um marco."
                 if project
-                else "A tarefa pode ser pessoal, distribuída ou destinada a um pool funcional."
+                else "A tarefa pode ser pessoal, distribuída ou destinada a uma fila de tarefas."
             ),
             "cancel_url": cancel_url,
         },
@@ -478,6 +478,8 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
 @login_required
 @vary_on_headers("X-Project-Dialog")
 def task_detail(request: HttpRequest, pk) -> HttpResponse:
+    from .project_queries import task_structure_label
+
     task = _task_for_user(request.user, pk)
     task = (
         Task.objects.select_related(
@@ -493,8 +495,18 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         )
         .get(pk=task.pk)
     )
+    structure_label = task_structure_label(
+        task,
+        delivery_ids={task.pk} if task.children.filter(structure_type="PACKAGE").exists() else set(),
+        activity_ids=set(
+            task_queryset_for_user(request.user)
+            .filter(pk=task.parent_id, structure_type="ACTIVITY")
+            .values_list("pk", flat=True)
+        ),
+    )
     context = {
         "task": task,
+        "task_structure_label": structure_label,
         "can_manage": can_manage_task(request.user, task),
         "can_assign": can_reassign_task(request.user, task),
         "can_cancel": can_manage_task(request.user, task, action="delete"),
@@ -705,7 +717,7 @@ def task_return(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
         else:
-            messages.success(request, "Tarefa devolvida ao pool.")
+            messages.success(request, "Tarefa devolvida à fila.")
     else:
         messages.error(request, "Informe a justificativa da devolução.")
     return redirect("management:task-detail", pk=task.pk)
@@ -893,14 +905,14 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
-            messages.success(request, "Política de pool salva.")
+            messages.success(request, "Política de fila de tarefas salva.")
             return redirect("management:pool-policy-list")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Política de pool",
+            "title": "Política de fila de tarefas",
             "eyebrow": "Tarefas",
             "cancel_url": reverse("management:pool-policy-list"),
         },

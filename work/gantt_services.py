@@ -20,7 +20,7 @@ from .permissions import (
     can_reassign_task,
     can_view_task,
 )
-from .project_queries import workspace_data
+from .project_queries import task_structure_label, workspace_data
 from .project_services import (
     ProjectConflict,
     calculate_rollup,
@@ -79,13 +79,13 @@ def capabilities(actor, task, grouped):
         ""
         if dates
         else (
-            "Datas calculadas pelas atividades filhas."
+            "Datas calculadas pelos itens filhos."
             if group
-            else "Atividade controlada pelo módulo de origem."
+            else "Tarefa controlada pelo módulo de origem."
             if task.source_managed
-            else "Somente atividades não iniciadas podem ser reagendadas."
+            else "Somente tarefas não iniciadas podem ser reagendadas."
             if task.status != TaskStatus.TODO
-            else "Você não tem permissão para reagendar esta atividade."
+            else "Você não tem permissão para reagendar esta tarefa."
         )
     )
     actions = []
@@ -173,6 +173,20 @@ def editor_data(*, actor, project):
     return data
 
 
+def _task_values_by_ref(tasks):
+    delivery_ids = {task.parent_id for task in tasks.values() if task.structure_type == TaskStructure.PACKAGE}
+    activity_ids = {task.pk for task in tasks.values() if task.structure_type == TaskStructure.ACTIVITY}
+    return {
+        ref: {
+            **_task_values(task),
+            "structure_label": task_structure_label(
+                task, delivery_ids=delivery_ids, activity_ids=activity_ids
+            ),
+        }
+        for ref, task in tasks.items()
+    }
+
+
 def _task_values(task):
     return {
         "title": task.title,
@@ -187,7 +201,7 @@ def _task_values(task):
         "acceptance_criteria": task.acceptance_criteria,
         "assignee_name": (task.assignee.get_full_name() or task.assignee.username)
         if task.assignee
-        else "Pool",
+        else "Fila de tarefas",
     }
 
 
@@ -230,10 +244,10 @@ def _preview(*, actor, project, version, operations):
     if project.status in {"COMPLETED", "CANCELLED"}:
         raise ValidationError("Projeto encerrado não pode ser editado.")
     if any(not can_view_task(actor, task) for task in tasks.values()):
-        raise PermissionDenied("O cronograma contém atividades restritas.")
+        raise PermissionDenied("O cronograma contém tarefas restritas.")
     if version != _version(projects):
         raise ProjectConflict("O cronograma mudou; atualize a página antes de revisar o rascunho.")
-    before = {key: _task_values(task) for key, task in tasks.items()}
+    before = _task_values_by_ref(tasks)
     refs = {task.pk: key for key, task in tasks.items()}
     before_deps = {key: _dependency_values(dep, refs) for key, dep in dependencies.items()}
     steps = []
@@ -245,9 +259,9 @@ def _preview(*, actor, project, version, operations):
                 if not has_action_capability(
                     actor, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(project.unit_id or "")
                 ):
-                    raise PermissionDenied("Você não pode criar atividades neste projeto.")
+                    raise PermissionDenied("Você não pode criar tarefas neste projeto.")
                 if not ref.startswith("new:") or ref in tasks:
-                    raise ValidationError("Referência de nova atividade inválida ou duplicada.")
+                    raise ValidationError("Referência de nova tarefa inválida ou duplicada.")
                 parent = _related(Task, op.get("parent"))
                 if parent and (str(parent.pk) not in tasks or parent.project_id != project.pk):
                     raise PermissionDenied("Agrupador fora do projeto.")
@@ -296,7 +310,7 @@ def _preview(*, actor, project, version, operations):
                         or right.project_id != project.pk
                         or (not existing and left.project_id != project.pk)
                     ):
-                        raise PermissionDenied("Crie ligações entre atividades deste projeto.")
+                        raise PermissionDenied("Crie ligações entre tarefas deste projeto.")
                     if (
                         existing
                         and existing.predecessor.project_id != project.pk
@@ -322,7 +336,7 @@ def _preview(*, actor, project, version, operations):
             else:
                 task = tasks.get(ref)
                 if not task or task.project_id != project.pk:
-                    raise PermissionDenied("Atividade fora do projeto ou sem permissão.")
+                    raise PermissionDenied("Tarefa fora do projeto ou sem permissão.")
                 if kind == "transition":
                     prepare_task_transition(
                         actor=actor,
@@ -337,7 +351,7 @@ def _preview(*, actor, project, version, operations):
                         raise ValidationError(capabilities(actor, task, grouped)["reason"])
                 elif kind == "update":
                     if not capabilities(actor, task, grouped)["edit"]:
-                        raise ValidationError("Esta atividade não permite editar dados.")
+                        raise ValidationError("Esta tarefa não permite editar dados.")
                     task.title = op["title"]
                     validate_draft_task(task, dependencies.values())
                 elif kind == "assign":
@@ -346,11 +360,11 @@ def _preview(*, actor, project, version, operations):
                     ):
                         raise PermissionDenied("Você não pode atribuir esta tarefa.")
                     if task.is_terminal or task.source_managed:
-                        raise ValidationError("Esta atividade não permite alterar responsável.")
+                        raise ValidationError("Esta tarefa não permite alterar responsável.")
                     task.assignee = _related(get_user_model(), op["assignee"])
                     if task.assignee is None:
                         if not op.get("justification", "").strip():
-                            raise ValidationError("Informe a justificativa da devolução ao pool.")
+                            raise ValidationError("Informe a justificativa da devolução à fila.")
                         from .project_services import guard_execution_reset
 
                         guard_execution_reset(task, dependencies.values())
@@ -388,8 +402,9 @@ def _preview(*, actor, project, version, operations):
         except ValidationError as exc:
             raise ValidationError([f"Operação {index + 1}: {message}" for message in exc.messages]) from exc
     changes = []
+    after_values = _task_values_by_ref(tasks)
     for key, task in tasks.items():
-        after = _task_values(task)
+        after = after_values[key]
         if before.get(key) != after:
             changes.append(
                 {

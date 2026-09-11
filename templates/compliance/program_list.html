@@ -11,11 +11,11 @@
 {% include "management/_list_filters.html" %}
 <div class="workflow-hint" role="note">
   <strong>Para iniciar avaliações:</strong>
-  crie o programa, configure e ative uma revisão do baseline e então inicie uma campanha.
+  crie o programa, configure e ative uma revisão da linha de base e então inicie uma campanha.
 </div>
 <div class="panel table-responsive">
   <table class="table">
-    <thead><tr><th>Código</th><th>Programa</th><th>Escopo</th><th>Baseline</th><th>Situação</th><th>Ações</th></tr></thead>
+    <thead><tr><th>Código</th><th>Programa</th><th>Escopo</th><th>Linha de base</th><th>Situação</th><th>Ações</th></tr></thead>
     <tbody>
       {% for item in programs %}
         <tr>
@@ -27,7 +27,7 @@
           <td>
             {% if item.user_can_manage %}
               <div class="table-actions">
-                {% module_link 'compliance:baseline-create' %}<a href="{% url 'compliance:baseline-create' item.pk %}">{% if item.current_baseline %}Nova revisão{% else %}Criar baseline{% endif %}</a>{% endmodule_link %}
+                {% module_link 'compliance:baseline-create' %}<a href="{% url 'compliance:baseline-create' item.pk %}">{% if item.current_baseline %}Nova revisão{% else %}Criar linha de base{% endif %}</a>{% endmodule_link %}
                 {% if item.user_can_start_campaign %}{% module_link 'compliance:campaign-create' %}<a href="{% url 'compliance:campaign-create' item.pk %}">Nova campanha</a>{% endmodule_link %}{% endif %}
               </div>
             {% else %}—{% endif %}

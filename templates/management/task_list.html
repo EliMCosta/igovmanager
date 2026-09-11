@@ -2,10 +2,10 @@
 {% block title %}Tarefas{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">Gestão</span><h1>Tarefas</h1><p>Responsabilidades pessoais, pools funcionais e atividades sincronizadas da plataforma.</p></div>
+  <div><span class="eyebrow text-primary">Gestão</span><h1>Tarefas</h1><p>Responsabilidades pessoais, filas de tarefas e tarefas sincronizadas da plataforma.</p></div>
   <div class="d-flex gap-2 flex-wrap">
     {% module_link 'management:task-create' hide %}<a class="btn btn-primary" href="{% url 'management:task-create' %}">Nova tarefa</a>{% endmodule_link %}
-    {% if can_manage_pools %}{% module_link 'management:pool-policy-list' hide %}<a class="btn btn-outline-secondary" href="{% url 'management:pool-policy-list' %}">Políticas de pool</a>{% endmodule_link %}{% endif %}
+    {% if can_manage_pools %}{% module_link 'management:pool-policy-list' hide %}<a class="btn btn-outline-secondary" href="{% url 'management:pool-policy-list' %}">Políticas de filas de tarefas</a>{% endmodule_link %}{% endif %}
   </div>
 </div>
 
@@ -17,7 +17,7 @@
 
 <nav class="nav nav-tabs mb-3" aria-label="Caixas de tarefas">
   <a class="nav-link{% if selected_tab == 'mine' %} active{% endif %}"{% if selected_tab == 'mine' %} aria-current="page"{% endif %} href="?tab=mine">Minhas</a>
-  <a class="nav-link{% if selected_tab == 'pools' %} active{% endif %}"{% if selected_tab == 'pools' %} aria-current="page"{% endif %} href="?tab=pools">Pools disponíveis</a>
+  <a class="nav-link{% if selected_tab == 'pools' %} active{% endif %}"{% if selected_tab == 'pools' %} aria-current="page"{% endif %} href="?tab=pools">Filas disponíveis</a>
   <a class="nav-link{% if selected_tab == 'following' %} active{% endif %}"{% if selected_tab == 'following' %} aria-current="page"{% endif %} href="?tab=following">Acompanhando</a>
   <a class="nav-link{% if selected_tab == 'managed' %} active{% endif %}"{% if selected_tab == 'managed' %} aria-current="page"{% endif %} href="?tab=managed">Sob gestão</a>
   <a class="nav-link{% if selected_tab == 'operation' %} active{% endif %}"{% if selected_tab == 'operation' %} aria-current="page"{% endif %} href="?tab=operation">Operação</a>
@@ -40,7 +40,7 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}{% module_link 'management:task-list' %}<a href="{% url 'management:task-list' %}?tab={{ selected_tab }}">Limpar filtros</a>{% endmodule_link %}{% endif %}
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}{% module_link 'management:task-list' %}<a href="{% url 'management:task-list' %}?tab={{ selected_tab }}">Limpar filtros</a>{% endmodule_link %}{% endif %}
 </form>
 
 <section class="panel">

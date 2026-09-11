@@ -57,7 +57,7 @@ RESOURCE_LABELS = {
     "contribuicoes": "Contribuições",
     "abertura": "Termo de abertura e encerramento",
     "partes-interessadas": "Partes interessadas",
-    "custos": "Custos por entrega / pacote de trabalho",
+    "custos": "Custos por entrega ou pacote de trabalho",
     "riscos": "Riscos do projeto",
     "mudancas": "Solicitações de mudança",
 }
@@ -538,7 +538,7 @@ def baseline_create(request, pk):
     return render(
         request,
         "management/form.html",
-        {"title": "Registrar linha de base", "form": form, "cancel_url": workspace_url(project, "gantt")},
+        {"title": "Registrar linha de base do cronograma", "form": form, "cancel_url": workspace_url(project, "gantt")},
     )
 
 

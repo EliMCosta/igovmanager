@@ -2,7 +2,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="content-heading"><div><span class="eyebrow text-primary">Conformidade</span><h1>{{ title }}</h1><p>Campos marcados com asterisco são obrigatórios.</p></div></div>
-{% if campaign_preparation and finding %}<div class="alert alert-info">Nova avaliação para verificar a correção de {% module_link 'compliance:finding-detail' %}<a href="{% url 'compliance:finding-detail' finding.pk %}">{{ finding.title }}</a>{% endmodule_link %}. Confira o controle da baseline vigente, o revisor e o prazo. Os testes começarão sem resultados; registre evidências da nova verificação.</div>{% endif %}
+{% if campaign_preparation and finding %}<div class="alert alert-info">Nova avaliação para verificar a correção de {% module_link 'compliance:finding-detail' %}<a href="{% url 'compliance:finding-detail' finding.pk %}">{{ finding.title }}</a>{% endmodule_link %}. Confira o controle da linha de base vigente, o revisor e o prazo. Os testes começarão sem resultados; registre evidências da nova verificação.</div>{% endif %}
 {% if campaign_preparation %}
 <section class="panel mb-3" aria-label="Preparar testes da campanha">
   <h2 class="h5">1. Prepare os testes dos controles</h2>

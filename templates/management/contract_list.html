@@ -6,7 +6,7 @@
   <div><h1>Contratos</h1><p>Vigências, valores, responsáveis e riscos do portfólio.</p></div>
   <div class="d-flex gap-2 flex-wrap">
     <div class="dropdown">
-      <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" type="button">Exportar</button>
+      <button class="btn-icon btn btn-outline-primary" data-bs-toggle="dropdown" data-action-tooltip title="Exportar contratos" aria-label="Exportar contratos" aria-expanded="false" type="button">{% include "_action_icon.html" with name="download" label="Exportar contratos" %}</button>
       <ul class="dropdown-menu">
         <li>{% module_link 'management:export-create' hide %}<form method="post" action="{% url 'management:export-create' 'CSV' %}">{% csrf_token %}<button class="dropdown-item" type="submit">CSV completo</button></form>{% endmodule_link %}</li>
         <li>{% module_link 'management:export-create' hide %}<form method="post" action="{% url 'management:export-create' 'XLSX' %}">{% csrf_token %}<button class="dropdown-item" type="submit">XLSX completo</button></form>{% endmodule_link %}</li>

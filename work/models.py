@@ -38,18 +38,18 @@ class ProjectStatus(models.TextChoices):
 class ProjectApproach(models.TextChoices):
     TRADITIONAL = "TRADITIONAL", "Tradicional"
     HYBRID = "HYBRID", "Tradicional + OKR"
-    SCRUM = "SCRUM", "SCRUM/Ágil"
+    SCRUM = "SCRUM", "Ágil"
 
 
 class ProjectManagerRole(models.TextChoices):
     PROJECT_MANAGER = "PROJECT_MANAGER", "Gestor de projeto"
-    SCRUM_MASTER = "SCRUM_MASTER", "Scrum master"
+    SCRUM_MASTER = "SCRUM_MASTER", "Scrum Master"
     TECHNICAL_LEAD = "TECHNICAL_LEAD", "Líder técnico"
 
 
 class TaskStructure(models.TextChoices):
-    PACKAGE = "PACKAGE", "Entrega / pacote de trabalho"
-    ACTIVITY = "ACTIVITY", "Atividade"
+    PACKAGE = "PACKAGE", "Entrega ou pacote de trabalho"
+    ACTIVITY = "ACTIVITY", "Tarefa"
     MILESTONE = "MILESTONE", "Marco"
 
 
@@ -200,14 +200,14 @@ class Project(TimeStampedUUIDModel):
                 ProjectManagerRole.TECHNICAL_LEAD,
             }:
                 raise ValidationError(
-                    {"manager_role": "Selecione Scrum master ou Líder técnico para SCRUM/Ágil."}
+                    {"manager_role": "Selecione Scrum Master ou Líder técnico para Ágil."}
                 )
         elif self.manager_role != ProjectManagerRole.PROJECT_MANAGER:
             raise ValidationError({"manager_role": "As abordagens tradicionais exigem um gestor de projeto."})
         if not self._state.adding:
             if self.approach == ProjectApproach.TRADITIONAL and self.okr_cycles.exists():
                 raise ValidationError(
-                    "Um projeto com ciclos OKR deve manter abordagem Tradicional + OKR ou SCRUM/Ágil."
+                    "Um projeto com ciclos OKR deve manter abordagem Tradicional + OKR ou Ágil."
                 )
             if (
                 self.planned_start
@@ -501,7 +501,7 @@ class Task(TimeStampedUUIDModel):
 
         validate_structure(self, dependencies=dependencies)
         if self.required_role_id and self.required_capability_id:
-            raise ValidationError("Selecione um papel ou uma capacidade, nunca ambos.")
+            raise ValidationError("Selecione um papel ou uma permissão, nunca ambos.")
         if self.required_role_id and not self.required_role.active:
             raise ValidationError({"required_role": "O papel requerido deve estar ativo."})
         if not self.assignee_id and not (self.required_role_id or self.required_capability_id):
@@ -615,9 +615,9 @@ class TaskPoolPolicy(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if bool(self.required_role_id) == bool(self.required_capability_id):
-            raise ValidationError("Selecione exatamente um papel ou uma capacidade.")
+            raise ValidationError("Selecione exatamente um papel ou uma permissão.")
         if self.required_role_id and not self.required_role.active:
-            raise ValidationError({"required_role": "O papel do pool deve estar ativo."})
+            raise ValidationError({"required_role": "O papel da fila deve estar ativo."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -765,11 +765,11 @@ class TaskActivity(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("Atividades do histórico são imutáveis.")
+            raise ValidationError("Eventos do histórico são imutáveis.")
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Atividades do histórico não podem ser excluídas.")
+        raise ValidationError("Eventos do histórico não podem ser excluídas.")
 
 
 class ProjectActivity(TimeStampedUUIDModel):
@@ -790,11 +790,11 @@ class ProjectActivity(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("Atividades do histórico são imutáveis.")
+            raise ValidationError("Eventos do histórico são imutáveis.")
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Atividades do histórico não podem ser excluídas.")
+        raise ValidationError("Eventos do histórico não podem ser excluídas.")
 
 
 class PlanningActionProjectLink(TimeStampedUUIDModel):

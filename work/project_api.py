@@ -100,7 +100,7 @@ class ProjectWorkspaceMixin:
         payload = MoveCardSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         if payload.validated_data["task"].project_id != project.pk:
-            raise PermissionDenied("Atividade de outro projeto.")
+            raise PermissionDenied("Tarefa de outro projeto.")
         run(move_card, actor=request.user, **payload.validated_data)
         return Response(workspace_data(project, request.user))
 
@@ -129,7 +129,7 @@ class ProjectWorkspaceMixin:
         require_detail(request.user, project)
         # Snapshots retain historical access-sensitive titles, so only expose to viewers of every task.
         if any(not can_view_task(request.user, task) for task in project.tasks.all()):
-            raise PermissionDenied("A linha de base contém atividades restritas.")
+            raise PermissionDenied("A linha de base contém tarefas restritas.")
         if request.method == "POST":
             payload = BaselineInputSerializer(data=request.data)
             payload.is_valid(raise_exception=True)

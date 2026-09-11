@@ -20,7 +20,7 @@
   const duration = task => { let count = 0; for (let day = task.start; day <= task.end; day = add(day, 1)) if (working(day)) count++; return Math.max(1, count); };
   const escape = value => { const span = document.createElement("span"); span.textContent = value; return span.innerHTML; };
   const labels = { TODO: "A fazer", IN_PROGRESS: "Em andamento", WAITING: "Aguardando", BLOCKED: "Bloqueada", DONE: "Concluída", CANCELLED: "Cancelada" };
-  const actions = { start: "Iniciar / retomar", wait: "Aguardar", block: "Bloquear", done: "Concluir", cancel: "Cancelar atividade", reopen: "Reabrir" };
+  const actions = { start: "Iniciar / retomar", wait: "Aguardar", block: "Bloquear", done: "Concluir", cancel: "Cancelar tarefa", reopen: "Reabrir" };
   const targets = { start: "IN_PROGRESS", wait: "WAITING", block: "BLOCKED", done: "DONE", cancel: "CANCELLED", reopen: "TODO" };
   const storageKey = `gantt-view:${base.project}`;
   let active = false, busy = false, selected = null, selectedLink = null, linking = null, pointer = null;
@@ -90,7 +90,7 @@
     };
     tasks.filter(task => !current(task.parent)).forEach(roll);
     for (const task of tasks) {
-      task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : "Pool");
+      task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : "Fila de tarefas");
       task.status_label = labels[task.status];
       task.progress = task.leaf_total ? Math.round(task.leaf_done * 100 / task.leaf_total) : task.status === "DONE" ? 100 : 0;
     }
@@ -98,7 +98,7 @@
     const visit = task => { ordered.push(task); tasks.filter(child => child.parent === task.id).forEach(visit); };
     tasks.filter(task => !current(task.parent)).forEach(visit);
     tasks = ordered;
-    if (selected && !current(selected)) { selected = null; $("[data-gantt-selection]").replaceChildren(node("span", "Selecione uma atividade para editar.")); }
+    if (selected && !current(selected)) { selected = null; $("[data-gantt-selection]").replaceChildren(node("span", "Selecione uma tarefa para editar.")); }
     if (selectedLink && !dependencies.some(dep => dep.id === selectedLink)) selectedLink = null;
   }
 
@@ -135,10 +135,10 @@
     const task = current(id);
     if (task) {
       const selection = $("[data-gantt-selection]");
-      selection.replaceChildren(node("span", `${selectedIds.size} selecionada(s) · Ctrl + clique para selecionar`), node("strong", task.title), node("span", `${task.status_label} · ${task.assignee_name} · ${task.start || "Sem início"} → ${task.end || "Sem término"}`),
-        button("Editar atividade", () => taskPanel(id)), button("Dependências", () => dependencyPanel(id)));
+      selection.replaceChildren(node("span", `${selectedIds.size} selecionada(s) · Ctrl + clique para selecionar`), node("strong", task.title), node("span", `${task.structure_label ? `${task.structure_label} · ` : ""}${task.status_label} · ${task.assignee_name} · ${task.start || "Sem início"} → ${task.end || "Sem término"}`),
+        button("Editar tarefa", () => taskPanel(id)), button("Dependências", () => dependencyPanel(id)));
       if (detailURLs.get(id)) selection.append(node("a", "Ver detalhes", { href: detailURLs.get(id) }));
-      if (!canDates(task)) selection.append(node("span", isGroup(task) ? "Datas calculadas pelos filhos." : task.capabilities.reason || "Esta atividade não permite reagendamento."));
+      if (!canDates(task)) selection.append(node("span", isGroup(task) ? "Datas calculadas pelos filhos." : task.capabilities.reason || "Esta tarefa não permite reagendamento."));
     }
     if (!task) $("[data-gantt-selection]").replaceChildren(node("span", "0 selecionadas · Ctrl + clique para selecionar"));
     if (focus) host.focus({ preventScroll: true });
@@ -156,7 +156,7 @@
     const hierarchyControls = $("[data-hierarchy-controls]");
     if (hierarchyControls) hierarchyControls.hidden = !tasks.some(isGroup);
     const heading = node("div", null, { class: "project-gantt-list-heading" });
-    heading.append(node("span", "Atividade / responsável"), node("span", "Progresso"));
+    heading.append(node("span", "Item do cronograma / responsável"), node("span", "Progresso"));
     list.replaceChildren(heading);
     for (const task of rows) {
       const row = node("div", null, { class: `project-gantt-row project-status-${task.status.toLowerCase()}${isGroup(task) ? " is-group" : ""}`, "data-gantt-row": task.id });
@@ -173,7 +173,7 @@
       const copy = node("span", null, { class: "project-gantt-row-copy" });
       const title = node("span", null, { class: "project-gantt-row-title" });
       title.append(node("span", "", { class: "project-status-dot" }), node("span", `${task.type === "MILESTONE" ? "◆ " : ""}${task.title}`, { class: "gantt-editor-title", title: task.title }));
-      copy.append(title, node("small", `${task.status_label} · ${task.assignee_name || "Pool"}`));
+      copy.append(title, node("small", [task.structure_label, task.status_label, task.assignee_name || "Fila de tarefas"].filter(Boolean).join(" · ")));
       const locate = button(`${task.progress}% →`, () => { choose(task.id, true); chart?.set_scroll_position(task.start); });
       locate.className = "project-gantt-locate"; locate.setAttribute("aria-label", `Localizar ${task.title}`);
       row.append(copy, locate);
@@ -183,7 +183,7 @@
     }
     host.replaceChildren(); chart = null;
     if (!rows.length) {
-      host.append(node("p", "Nenhuma atividade programada nesta seleção. Use Nova atividade ou selecione uma atividade sem programação.", { class: "p-3" }));
+      host.append(node("p", "Nenhum item programado nesta seleção. Use Nova tarefa ou selecione um item sem programação.", { class: "p-3" }));
       list.style.height = "120px";
       if (selected) choose(selected, false, false, true);
       return;
@@ -270,14 +270,14 @@
   function taskPanel(id = null, initialDay = null) {
     if (busy) return;
     const task = id ? current(id) : null;
-    if (!task && !base.can_create) { say("Você não tem permissão para criar atividades neste projeto."); return; }
+    if (!task && !base.can_create) { say("Você não tem permissão para criar tarefas neste projeto."); return; }
     if (task) { selected = id; if (!selectedIds.has(id)) selectedIds = new Set([id]); }
-    const content = panel(task ? "Editar atividade" : "Nova atividade");
+    const content = panel(task ? "Editar tarefa" : "Nova tarefa");
     const form = node("form", null); content.append(form);
     if (!task) {
       const unplanned = tasks.filter(item => !item.start || !item.end);
       if (unplanned.length) {
-        const picker = field(form, "Ou programar atividade existente", "existing", "", [{ id: "", label: "Criar nova" }, ...unplanned.map(item => ({ id: item.id, label: item.title }))]);
+        const picker = field(form, "Ou programar tarefa existente", "existing", "", [{ id: "", label: "Criar nova" }, ...unplanned.map(item => ({ id: item.id, label: item.title }))]);
         picker.addEventListener("change", () => { if (picker.value) taskPanel(picker.value); });
       }
     }
@@ -285,14 +285,14 @@
     const start = field(form, "Início", "start", task?.start || initialDay || defaultDay()); start.required = true;
     const end = field(form, "Término", "end", task?.end || initialDay || start.value); end.required = true;
     for (const input of [start, end]) { input.min = base.start; input.max = base.end; }
-    const assignee = field(form, "Responsável", "assignee", task?.assignee ?? base.actor, [{ id: "", label: "Pool" }, ...base.users]);
+    const assignee = field(form, "Responsável", "assignee", task?.assignee ?? base.actor, [{ id: "", label: "Fila de tarefas" }, ...base.users]);
     const reason = field(form, "Justificativa (quando exigida)", "justification"); reason.maxLength = 4000;
     let type, parent, role, capability, criteria, action;
     if (!task) {
-      type = field(form, "Tipo", "structure_type", "ACTIVITY", [{ id: "ACTIVITY", label: "Atividade" }, { id: "MILESTONE", label: "Marco" }]);
+      type = field(form, "Tipo", "structure_type", "ACTIVITY", [{ id: "ACTIVITY", label: "Tarefa" }, { id: "MILESTONE", label: "Marco" }]);
       parent = field(form, "Agrupador", "parent", "", [{ id: "", label: "Sem agrupador" }, ...base.tasks.filter(item => item.type !== "MILESTONE" && !item.source_managed && !["DONE", "CANCELLED"].includes(item.status)).map(item => ({ id: item.id, label: item.title }))]);
-      role = field(form, "Papel requerido (pool)", "required_role", "", [{ id: "", label: "Nenhum" }, ...base.roles]);
-      capability = field(form, "Capacidade requerida (pool)", "required_capability", "", [{ id: "", label: "Nenhuma" }, ...base.capabilities]);
+      role = field(form, "Papel requerido (fila de tarefas)", "required_role", "", [{ id: "", label: "Nenhum" }, ...base.roles]);
+      capability = field(form, "Permissão requerida (fila de tarefas)", "required_capability", "", [{ id: "", label: "Nenhuma" }, ...base.capabilities]);
       criteria = field(form, "Critérios de aceite", "acceptance_criteria");
       type.addEventListener("change", () => { end.disabled = type.value === "MILESTONE"; if (end.disabled) end.value = start.value; });
       start.addEventListener("change", () => { if (type.value === "MILESTONE") end.value = start.value; });
@@ -303,7 +303,7 @@
       if (task.type === "MILESTONE") { end.disabled = true; start.addEventListener("change", () => { end.value = start.value; }); }
       action = field(form, "Alterar situação", "action", "", [{ id: "", label: "Manter situação" }, ...draftActions(task).map(value => ({ id: value, label: actions[value] }))]);
       content.append(button("Dependências", () => dependencyPanel(id)));
-      if (!canDates(task)) form.append(node("p", task.capabilities.reason || "Datas indisponíveis para esta atividade."));
+      if (!canDates(task)) form.append(node("p", task.capabilities.reason || "Datas indisponíveis para esta tarefa."));
     }
     const error = node("p", "", { role: "alert", class: "project-text-overdue" }); form.append(error);
     form.append(node("button", "Adicionar ao rascunho", { type: "submit", class: "btn btn-primary" }), button("Fechar", closePanel));
@@ -316,7 +316,7 @@
       }
       if (!task) {
         if (!assignee.value && !role.value && !capability.value) { error.textContent = "Informe um responsável ou uma função requerida."; return; }
-        if (role.value && capability.value) { error.textContent = "Selecione um papel ou uma capacidade, nunca ambos."; return; }
+        if (role.value && capability.value) { error.textContent = "Selecione um papel ou uma permissão, nunca ambos."; return; }
         selected = `new:${++nextRef}`; selectedIds = new Set([selected]);
         batch.push({ type: "create", ref: selected, title: title.value, start: start.value, end: end.value,
           structure_type: type.value, parent: parent.value || null, assignee: assignee.value ? Number(assignee.value) : null,
@@ -350,7 +350,7 @@
     const commit = deleting => {
       if (busy) return;
       if (dep && !reason.value.trim()) { error.textContent = "Informe a justificativa."; return; }
-      if (!deleting && (!successor.value || predecessor.value === successor.value)) { error.textContent = "Selecione duas atividades diferentes."; return; }
+      if (!deleting && (!successor.value || predecessor.value === successor.value)) { error.textContent = "Selecione duas tarefas diferentes."; return; }
       const op = deleting ? { type: "remove_dependency", ref: dep.id, justification: reason.value } : {
         type: "dependency", ref: dep?.id || `link:${++nextRef}`, predecessor: predecessor.value, successor: successor.value, dependency_type: dependencyType.value, lag: Number(lag.value), justification: reason.value,
       };
@@ -420,10 +420,10 @@
         const describe = (value, kind) => {
           if (!value) return "Não existe";
           if (kind === "dependency") return `${current(value.predecessor)?.title || base.tasks.find(task => task.id === value.predecessor)?.title || value.predecessor} → ${current(value.successor)?.title || value.successor} · ${value.dependency_type || "FS"} · ${value.lag} dias úteis`;
-          const type = { ACTIVITY: "Atividade", MILESTONE: "Marco", PACKAGE: "Entrega / pacote de trabalho" }[value.type];
+          const type = value.structure_label;
           const parent = value.parent ? current(value.parent)?.title || base.tasks.find(task => task.id === value.parent)?.title : null;
           const requirement = base.roles.find(item => item.id === value.required_role)?.label || base.capabilities.find(item => item.id === value.required_capability)?.label;
-          return [value.title, type, parent && `Agrupador: ${parent}`, `${value.start || "Sem início"} → ${value.end || "Sem término"}`, labels[value.status], value.assignee_name || "Pool", requirement, value.acceptance_criteria && `Aceite: ${value.acceptance_criteria}`].filter(Boolean).join(" · ");
+          return [value.title, type, parent && `Agrupador: ${parent}`, `${value.start || "Sem início"} → ${value.end || "Sem término"}`, labels[value.status], value.assignee_name || "Fila de tarefas", requirement, value.acceptance_criteria && `Aceite: ${value.acceptance_criteria}`].filter(Boolean).join(" · ");
         };
         for (const change of result.changes) {
           const row = node("tr", null);
@@ -516,7 +516,7 @@
     const index = connection.destinations.findIndex(item => item.id === id && item.port === port);
     if (index >= 0) { connection.destinations.splice(index, 1); connectionFeedback(); return true; }
     const task = current(id);
-    if (!task || isGroup(task) || task.source_managed || task.capabilities.dependencies === false || !task.start || !task.end) { say("Destino recusado: selecione uma atividade do projeto com permissão, datas completas e sem origem externa."); return false; }
+    if (!task || isGroup(task) || task.source_managed || task.capabilities.dependencies === false || !task.start || !task.end) { say("Destino recusado: selecione uma tarefa do projeto com permissão, datas completas e sem origem externa."); return false; }
     const candidates = [...connection.destinations, { id, port }];
     const { edges } = connectionEdges(candidates);
     const graph = new Map();
@@ -560,7 +560,7 @@
       if (connection) { event.preventDefault(); return; }
       choose(task.id);
       if (!gesture || (gesture !== "link" && !canDates(task))) return;
-      if (gesture === "link" && task.capabilities.dependencies === false) { event.preventDefault(); say("Esta atividade não permite editar dependências."); return; }
+      if (gesture === "link" && task.capabilities.dependencies === false) { event.preventDefault(); say("Esta tarefa não permite editar dependências."); return; }
       event.preventDefault(); event.stopPropagation(); host.focus({ preventScroll: true });
       pointer = { id: task.id, gesture, port: event.target.dataset.port, clientX: event.clientX, clientY: event.clientY, start: task.start, end: task.end, next: null };
       if (gesture === "link") { linking = task.id; say("Arraste até o nó de início ou término da sucessora. Escape cancela."); }
@@ -631,7 +631,7 @@
     if (command && event.key === "Enter") { event.preventDefault(); review(); return; }
     if (event.key === "Escape") { event.preventDefault(); cancelPointer(); linking = null; say("Interação cancelada."); return; }
     if (event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key) && selected) {
-      event.preventDefault(); const task = current(selected); if (!canDates(task)) { say(task.capabilities.reason || "Esta atividade não permite reagendamento."); return; }
+      event.preventDefault(); const task = current(selected); if (!canDates(task)) { say(task.capabilities.reason || "Esta tarefa não permite reagendamento."); return; }
       const delta = event.key === "ArrowRight" ? 1 : -1;
       if (event.shiftKey && task.type !== "MILESTONE") proposeDates(task, task.start, workAdd(task.end, delta));
       else { const start = workAdd(task.start, delta); proposeDates(task, start, task.type === "MILESTONE" ? start : workAdd(start, duration(task) - 1)); }
@@ -671,7 +671,7 @@
     const oldContainer = $(".gantt-container");
     const oldScroll = oldContainer ? { left: oldContainer.scrollLeft, top: oldContainer.scrollTop } : null;
     const layout = $(".project-gantt-layout");
-    list = node("div", null, { class: "project-gantt-list", "data-gantt-list": "", tabindex: "0", role: "region", "aria-label": "Atividades do cronograma" });
+    list = node("div", null, { class: "project-gantt-list", "data-gantt-list": "", tabindex: "0", role: "region", "aria-label": "Itens do cronograma" });
     host = node("div", null, { id: "project-gantt", tabindex: "0", role: "region", "aria-label": "Editor gráfico do cronograma" });
     layout.replaceChildren(list, host);
     $(".project-timeline-empty")?.remove();
@@ -700,7 +700,7 @@
   });
   $("[data-gantt-help]").addEventListener("click", () => {
     const content = panel("Atalhos do Gantt");
-    content.append(node("p", "Ctrl + clique: multiseleção · Ctrl + nó: ligar seleção; clique nos destinos e solte Ctrl · ↑ / ↓: selecionar atividade · Alt + ← / →: mover um dia útil · Alt + Shift + ← / →: ajustar término · Enter: editar seleção · N: nova atividade · L: ligar à sucessora · Delete: remover ligação · Ctrl/Cmd + Z: desfazer · Ctrl/Cmd + Shift + Z: refazer · Ctrl/Cmd + Enter: revisar · Escape: cancelar interação."), button("Fechar", closePanel));
+    content.append(node("p", "Ctrl + clique: multiseleção · Ctrl + nó: ligar seleção; clique nos destinos e solte Ctrl · ↑ / ↓: selecionar tarefa · Alt + ← / →: mover um dia útil · Alt + Shift + ← / →: ajustar término · Enter: editar seleção · N: nova tarefa · L: ligar à sucessora · Delete: remover ligação · Ctrl/Cmd + Z: desfazer · Ctrl/Cmd + Shift + Z: refazer · Ctrl/Cmd + Enter: revisar · Escape: cancelar interação."), button("Fechar", closePanel));
   });
   root.addEventListener("keydown", shortcuts);
   window.addEventListener("beforeunload", event => { if (history.length) { event.preventDefault(); event.returnValue = ""; } });

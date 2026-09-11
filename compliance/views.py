@@ -200,7 +200,7 @@ def _program_action_options(programs, route_name: str, *, show_baseline: bool = 
         scope = program.unit.code if program.unit_id else "Institucional"
         details = [scope]
         if show_baseline and program.current_baseline_id:
-            details.append(f"baseline r{program.current_baseline.revision}")
+            details.append(f"linha de base r{program.current_baseline.revision}")
         options.append(
             {
                 "label": f"{program.code} — {program.name}",
@@ -1024,7 +1024,7 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
         "compliance/form.html",
         {
             "form": form,
-            "title": "Nova revisão do baseline",
+            "title": "Nova revisão da linha de base",
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
             "program": program,
         },
@@ -1073,7 +1073,7 @@ def _draft_baseline(request, pk, *, action: str):
     baseline = get_object_or_404(BaselineRevision.objects.select_related("program", "release"), pk=pk)
     ensure_program_access(request.user, baseline.program, manage=True, action=action)
     if baseline.state != BaselineState.DRAFT:
-        raise PermissionDenied("O baseline ativo é imutável.")
+        raise PermissionDenied("A linha de base ativa é imutável.")
     return baseline
 
 
@@ -1137,7 +1137,7 @@ def baseline_remove_direct(request: HttpRequest, pk) -> HttpResponse:
     with transaction.atomic():
         item.delete()
         rebuild_baseline_controls(baseline)
-    messages.success(request, "Controle DSR removido e baseline recalculado.")
+    messages.success(request, "Controle DSR removido e linha de base recalculada.")
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 
@@ -1157,7 +1157,7 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
         with transaction.atomic():
             baseline = BaselineRevision.objects.select_for_update().get(pk=baseline.pk)
             if baseline.state != BaselineState.DRAFT:
-                raise PermissionDenied("O baseline ativo é imutável.")
+                raise PermissionDenied("A linha de base ativa é imutável.")
             updated = baseline.controls.update(**updates, updated_at=timezone.now())
             ControlResponsibility.objects.filter(
                 program_control__baseline=baseline,
@@ -1209,7 +1209,7 @@ def baseline_activate(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Baseline ativado. A revisão tornou-se imutável.")
+        messages.success(request, "Linha de base ativado. A revisão tornou-se imutável.")
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 
@@ -1218,7 +1218,7 @@ def program_control_edit(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
     ensure_program_access(request.user, item.baseline.program, manage=True, action="update")
     if item.baseline.state != BaselineState.DRAFT:
-        raise PermissionDenied("Controles de baseline ativo são imutáveis.")
+        raise PermissionDenied("Controles de linha de base ativa são imutáveis.")
     form = ProgramControlForm(request.POST or None, instance=item)
     if request.method == "POST" and form.is_valid():
         form.save()
@@ -1243,7 +1243,7 @@ def control_responsibility_add(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
     ensure_program_access(request.user, item.baseline.program, manage=True, action="assign")
     if item.baseline.state != BaselineState.DRAFT:
-        raise PermissionDenied("A matriz RASCI de um baseline ativo é imutável.")
+        raise PermissionDenied("A matriz RASCI de uma linha de base ativa é imutável.")
     form = ControlResponsibilityForm(request.POST, program_control=item)
     if form.is_valid():
         assignment = form.save(commit=False)
@@ -1270,7 +1270,7 @@ def control_responsibility_remove(request: HttpRequest, pk) -> HttpResponse:
     item = assignment.program_control
     ensure_program_access(request.user, item.baseline.program, manage=True, action="assign")
     if item.baseline.state != BaselineState.DRAFT:
-        raise PermissionDenied("A matriz RASCI de um baseline ativo é imutável.")
+        raise PermissionDenied("A matriz RASCI de uma linha de base ativa é imutável.")
     if assignment.responsibility == ResponsibilityKind.RESPONSIBLE and assignment.user_id == item.owner_id:
         messages.error(request, "O responsável operacional deve permanecer com o papel R.")
     else:
@@ -1430,7 +1430,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
                 "q",
                 "Pesquisar",
                 query,
-                placeholder="Campanha, programa ou versão do baseline",
+                placeholder="Campanha, programa ou versão da linha de base",
             ),
             choice_filter(
                 "status",

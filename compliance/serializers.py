@@ -309,7 +309,7 @@ class CampaignSerializer(serializers.ModelSerializer):
         program = attrs.get("program")
         if program and any(item.baseline_id != program.current_baseline_id for item in controls):
             raise serializers.ValidationError(
-                {"controls": "Todos os controles devem pertencer ao baseline ativo do programa."}
+                {"controls": "Todos os controles devem pertencer à linha de base ativa do programa."}
             )
         if (
             program

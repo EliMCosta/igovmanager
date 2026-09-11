@@ -15,7 +15,7 @@ O projeto é distribuído sob a licença [AGPL-3.0](LICENSE).
 - planejamento PETI/PDTI com cascata OEI → OETIC → meta → ação → necessidade e visão OKR (tema → objetivo → resultados-chave);
 - OETICs, decisões, riscos, indicadores e medições;
 - avaliação de mudanças com snapshot de impacto e conflitos de janela;
-- conformidade com catálogo SCF, baselines, avaliações, evidências e auditorias externas;
+- conformidade com catálogo SCF, linhas de base, avaliações, evidências e auditorias externas;
 - projetos, equipes e tarefas integradas às responsabilidades dos módulos;
 - planos e exercícios de continuidade baseados em RTO/RPO;
 - gestão contratual, financeira e de fornecedores;
@@ -304,7 +304,7 @@ npm run build
 | `core/` | Autenticação, unidades, RBAC, auditoria, notificações e fila. |
 | `governance/` | Processos, serviços, governança, contratos, topologia e publicação. |
 | `compliance/` | Catálogo SCF, programas, avaliações, evidências, achados e auditorias externas. |
-| `work/` | Projetos, equipes, tarefas, pools e integração com planejamento e demais módulos. |
+| `work/` | Projetos, equipes, tarefas, filas de tarefas e integração com planejamento e demais módulos. |
 | `integrations/` | GLPI, webhooks, sincronização e conciliação. |
 | `templates/` e `static/` | Interfaces pública e autenticada. |
 | `deploy/` e `nginx/` | Inicialização, backup, restauração, proxy e diretório LDAP de demonstração. |

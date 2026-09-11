@@ -108,7 +108,7 @@
   }
 
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((trigger) => {
-    new bootstrap.Tooltip(trigger);
+    bootstrap.Tooltip.getOrCreateInstance(trigger);
   });
 
   document.querySelectorAll("[data-auto-submit]").forEach((control) => {

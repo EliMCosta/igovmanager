@@ -37,9 +37,9 @@
           <input class="form-check-input" id="review-mine" type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}>
           <label class="form-check-label" for="review-mine">Minha atuação</label>
         </div>
-        <div class="filter-field"><label class="form-label" for="review-state">Estado</label>
+        <div class="filter-field"><label class="form-label" for="review-state">Situação</label>
           <select class="form-select" id="review-state" name="state">
-          <option value="">Todos os estados</option>
+          <option value="">Todas as situações</option>
           {% for value, label in state_choices %}<option value="{{ value }}"{% if selected_state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></div>
         <div class="filter-field"><label class="form-label" for="review-unit">Unidade</label>
@@ -60,13 +60,13 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>
   {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
 </form>
 
 <div class="panel table-responsive operational-table">
   <table class="table align-middle">
-    <thead><tr><th>Referência</th><th>Contrato</th><th>Unidade</th><th>Responsáveis</th><th>Valor aceito</th><th>Estado</th><th>Ações</th></tr></thead>
+    <thead><tr><th>Referência</th><th>Contrato</th><th>Unidade</th><th>Responsáveis</th><th>Valor aceito</th><th>Situação</th><th>Ações</th></tr></thead>
     <tbody>
       {% for item in page %}
         <tr>
@@ -75,7 +75,7 @@
           <td data-label="Unidade">{{ item.contract.unit.code }}</td>
           <td data-label="Responsáveis">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}{% if item.reviewer %}<span class="d-block small text-muted">Revisão: {{ item.reviewer.get_full_name|default:item.reviewer.username }}</span>{% endif %}</td>
           <td data-label="Valor aceito">{{ item.accepted_amount|brl }}{% if item.calculated_deduction_amount %}<span class="d-block small text-muted">Glosa {{ item.calculated_deduction_amount|brl }}</span>{% endif %}</td>
-          <td data-label="Estado"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
+          <td data-label="Situação"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
           <td data-label="Ações">
             {% url 'management:contract-review-edit' item.contract_id item.pk as edit_url %}
             {% url 'management:contract-review-submit' item.pk as submit_url %}

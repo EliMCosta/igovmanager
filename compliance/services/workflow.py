@@ -154,7 +154,7 @@ def start_campaign(
         raise ValidationError("Programas arquivados não recebem novas campanhas.")
     baseline = program.current_baseline
     if not baseline or baseline.state != BaselineState.ACTIVE:
-        raise ValidationError("O programa precisa possuir um baseline ativo.")
+        raise ValidationError("O programa precisa possuir uma linha de base ativa.")
     if due_date < starts_on:
         raise ValidationError("O prazo deve ser posterior ao início.")
     from governance.services.pdca import require_baseline

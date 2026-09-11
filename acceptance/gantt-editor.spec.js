@@ -18,11 +18,11 @@ async function setup(page, overrides = {}) {
     <select data-gantt-scale><option>Day</option><option selected>Week</option><option>Month</option></select><button data-gantt-start>Início</button><button data-gantt-today>Hoje</button>
     <div data-gantt-editor-toolbar data-simulate-url="https://gantt.test/gantt/simular/" data-apply-url="https://gantt.test/gantt/aplicar/" data-data-url="https://gantt.test/gantt/dados/">
       <input type="hidden" name="csrfmiddlewaretoken" value="test"><button data-gantt-edit>Editar Gantt</button>
-      <div data-gantt-edit-actions hidden><button data-gantt-new>Nova atividade</button><button data-gantt-undo>Desfazer</button><button data-gantt-redo>Refazer</button><button data-gantt-discard>Descartar</button><button data-gantt-review>Revisar e aplicar</button><button data-gantt-help>Atalhos</button></div><span data-gantt-editor-message role="status"></span>
+      <div data-gantt-edit-actions hidden><button data-gantt-new>Nova tarefa</button><button data-gantt-undo>Desfazer</button><button data-gantt-redo>Refazer</button><button data-gantt-discard>Descartar</button><button data-gantt-review>Revisar e aplicar</button><button data-gantt-help>Atalhos</button></div><span data-gantt-editor-message role="status"></span>
     </div>
     <button class="btn btn-sm btn-icon" data-gantt-expand data-project-expand aria-pressed="false" hidden title="Expandir Gantt" aria-label="Expandir Gantt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/></svg><span class="visually-hidden" data-action-label>Expandir Gantt</span></button><span data-gantt-expand-message data-project-expand-message role="status"></span>
     </div></div>
-    <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Atividades</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.parent || ""}"><button data-hierarchy-toggle="${task.id}" data-title="${task.title}" aria-expanded="true"><span>▾</span></button>${task.title}<button data-gantt-locate="${task.id}">Localizar</button></div>`).join("")}</div><div id="project-gantt" tabindex="0"></div></div>
+    <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tarefas</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.parent || ""}"><button data-hierarchy-toggle="${task.id}" data-title="${task.title}" aria-expanded="true"><span>▾</span></button>${task.title}<button data-gantt-locate="${task.id}">Localizar</button></div>`).join("")}</div><div id="project-gantt" tabindex="0"></div></div>
     <div data-gantt-selection></div>
     <script type="application/json" id="project-gantt-data">${JSON.stringify(tasks.map(task => ({ ...task, name: task.title })))}</script>
     <script type="application/json" id="project-calendar-data">[{"date":"2026-09-14","working":false}]</script>
@@ -43,7 +43,7 @@ async function select(page, id) {
   await page.locator(`[data-gantt-row="${id}"] .project-gantt-locate`).click();
 }
 
-test("gestor executa atividade de outro responsável no rascunho", async ({ page }) => {
+test("gestor executa tarefa de outro responsável no rascunho", async ({ page }) => {
   await setup(page, { actor: 2 });
   await select(page, "first");
   await page.keyboard.press("Enter");
@@ -60,7 +60,7 @@ test("gestor executa atividade de outro responsável no rascunho", async ({ page
 test("edição respeita permissões de execução, atribuição e cancelamento", async ({ page }) => {
   await setup(page, {
     can_create: false,
-    tasks: [{ id: "first", title: "Atividade restrita", type: "ACTIVITY", parent: null,
+    tasks: [{ id: "first", title: "Tarefa restrita", type: "ACTIVITY", parent: null,
       start: "2026-09-09", end: "2026-09-11", status: "TODO", assignee: 1,
       capabilities: { manage: true, execute: false, cancel: false, assign: false }, dependencies: [] }],
   });
@@ -114,7 +114,7 @@ test("expandir Gantt aproveita a tela e preserva a edição ao restaurar", async
   await page.keyboard.press("Escape");
   await expect(page.locator(".project-timeline")).toHaveAttribute("data-project-view-mode", "workspace");
   await page.getByRole("button", { name: "Tela cheia", exact: true }).click();
-  await page.getByRole("button", { name: "Voltar ao workspace", exact: true }).click();
+  await page.getByRole("button", { name: "Voltar ao projeto", exact: true }).click();
   await restore.click();
   await expect(page.locator("[data-gantt-expand]")).toHaveAttribute("aria-pressed", "false");
 });
@@ -155,10 +155,10 @@ for (const scale of ["Day", "Week", "Month"]) {
 test("criação, edição, ligações, revisão e falha de rede preservam rascunho", async ({ page }) => {
   const errors = []; page.on("pageerror", error => errors.push(error.message));
   await setup(page);
-  await page.getByRole("button", { name: "Nova atividade", exact: true }).click();
-  await page.getByLabel("Título", { exact: true }).fill("Nova atividade gráfica");
+  await page.getByRole("button", { name: "Nova tarefa", exact: true }).click();
+  await page.getByLabel("Título", { exact: true }).fill("Nova tarefa gráfica");
   await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
-  await expect(page.locator("[data-gantt-selection]")).toContainText("Nova atividade gráfica");
+  await expect(page.locator("[data-gantt-selection]")).toContainText("Nova tarefa gráfica");
   await page.keyboard.press("Enter");
   await page.getByLabel("Título", { exact: true }).fill("Nome revisado");
   await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
@@ -247,19 +247,19 @@ test("Gantt integrado salva lote real e preserva escala e seleção", async ({ p
   await page.locator("[data-gantt-scale]").selectOption("Month");
   await select(page, fixture.first);
   await page.keyboard.press("Alt+ArrowRight");
-  await page.getByRole("button", { name: "Nova atividade", exact: true }).click();
-  await page.getByLabel("Título", { exact: true }).fill("Atividade criada no Gantt");
+  await page.getByRole("button", { name: "Nova tarefa", exact: true }).click();
+  await page.getByLabel("Título", { exact: true }).fill("Tarefa criada no Gantt");
   await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
   await page.getByRole("button", { name: "Revisar e aplicar", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("impacto indireto");
-  await expect(page.getByRole("dialog")).toContainText("Atividade criada no Gantt");
+  await expect(page.getByRole("dialog")).toContainText("Tarefa criada no Gantt");
   await page.getByRole("button", { name: "Aplicar todas as alterações" }).click();
   await expect(page.getByRole("button", { name: "Editar Gantt", exact: true })).toBeVisible();
   await expect(page.locator("[data-gantt-scale]")).toHaveValue("Month");
-  await expect(page.locator("[data-gantt-selection]")).toContainText("Atividade criada no Gantt");
+  await expect(page.locator("[data-gantt-selection]")).toContainText("Tarefa criada no Gantt");
   const state = await page.request.get(`${baseURL}/api/v1/projetos/${fixture.project}/gantt/dados/`);
   expect(state.ok()).toBeTruthy();
-  expect((await state.json()).tasks.some(task => task.title === "Atividade criada no Gantt")).toBeTruthy();
+  expect((await state.json()).tasks.some(task => task.title === "Tarefa criada no Gantt")).toBeTruthy();
   await page.screenshot({ path: "test-results/gantt-editor-integrated.png", fullPage: true });
   expect(errors).toEqual([]);
 });
@@ -360,7 +360,7 @@ test("lote gráfico integrado grava relações tipadas e restaura multiseleção
   await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
   await page.goto(`${baseURL}/gestao/projetos/${fixture.project}/visoes/gantt/`);
   await page.getByRole("button", { name: "Editar Gantt", exact: true }).click();
-  await page.getByRole("button", { name: "Nova atividade", exact: true }).click();
+  await page.getByRole("button", { name: "Nova tarefa", exact: true }).click();
   await page.getByLabel("Título", { exact: true }).fill("Destino de várias origens");
   await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
   const destination = await page.locator(".bar-wrapper.is-active").getAttribute("data-id");

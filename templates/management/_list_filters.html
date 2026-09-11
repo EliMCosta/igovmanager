@@ -32,7 +32,7 @@
     </div>
   </details>
   {% endif %}
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>
   {% if active_filter %}{% module_link clear_filter_url hide %}<a class="filter-clear" href="{{ clear_filter_url }}">Limpar filtro</a>{% endmodule_link %}{% endif %}
   <span class="filter-result-count"><strong>{{ filter_total }}</strong> resultado{{ filter_total|pluralize }}</span>
 </form>

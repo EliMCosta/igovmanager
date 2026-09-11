@@ -5,7 +5,7 @@
   <div>
     <span class="eyebrow text-primary">Conformidade · Rastreabilidade</span>
     <h1>Controles efetivos</h1>
-    <p>Controles dos baselines vigentes e o último resultado aprovado que compõe os painéis.</p>
+    <p>Controles das linhas de base vigentes e o último resultado aprovado que compõe os painéis.</p>
   </div>
 </div>
 
@@ -67,7 +67,7 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="filter" label="Filtrar" %}</button>{% module_link 'compliance:effective-control-list' hide %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'compliance:effective-control-list' %}" title="Limpar" aria-label="Limpar">{% include "_action_icon.html" with name="clear" label="Limpar" %}</a>{% endmodule_link %}
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>{% module_link 'compliance:effective-control-list' hide %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'compliance:effective-control-list' %}" title="Limpar" aria-label="Limpar">{% include "_action_icon.html" with name="clear" label="Limpar" %}</a>{% endmodule_link %}
 </form>
 
 <div class="panel table-responsive operational-table">

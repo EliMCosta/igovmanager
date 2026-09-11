@@ -34,6 +34,9 @@ def test_clean_install_seeds_catalogs_and_can_be_reapplied():
             granular_capability_definitions()
         )
         assert set(AccessRole.objects.values_list("code", flat=True)) == set(PROTECTED_ROLE_DEFINITIONS)
+        labels = list(Capability.objects.values_list("name", "description"))
+        assert all("baseline" not in name and "pool" not in description for name, description in labels)
+        assert any("linhas de base" in name for name, _ in labels)
         for code, (name, description, capabilities) in PROTECTED_ROLE_DEFINITIONS.items():
             role = AccessRole.objects.get(code=code)
             assert role.name == name and role.description == description

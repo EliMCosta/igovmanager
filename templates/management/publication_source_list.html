@@ -35,7 +35,7 @@
       <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
     </div>
   </details>
-  <button class="btn btn-outline-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg> Filtrar</button>
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>
   {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
 </form>
 
@@ -53,7 +53,7 @@
           </td>
           <td data-label="Ação">
             {% if item.publication.state == 'REVIEW' %}
-              {% module_link 'management:publication-detail' hide %}<a class="btn btn-sm btn-outline-primary" href="{% url 'management:publication-detail' item.publication.pk %}">Abrir revisão</a>{% endmodule_link %}
+              {% module_link 'management:publication-detail' hide %}<a class="btn-icon btn btn-sm btn-outline-primary" title="Abrir revisão" aria-label="Abrir revisão: {{ item.title }}" href="{% url 'management:publication-detail' item.publication.pk %}">{% include "_action_icon.html" with name="open" label="Abrir revisão" %}</a>{% endmodule_link %}
             {% else %}
               {% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' item.resource_type item.resource_id %}">
                 {% csrf_token %}

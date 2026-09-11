@@ -149,6 +149,7 @@ textarea {
 }
 
 .btn.btn-icon {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4781,3 +4782,27 @@ a.panel:focus-visible {
 .module-depth-1 { margin-inline-start: 1rem; }
 .module-depth-2 { margin-inline-start: 2rem; }
 .module-depth-3 { margin-inline-start: 3rem; }
+
+/* Compact action menus stay above scrolling tables and inside modal top layers. */
+.action-menu { display: inline-flex; }
+.action-menu-popup[popover] {
+  position: fixed; inset: auto; margin: 0; padding: .375rem;
+  max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto;
+  border: 1px solid var(--gov-border-strong); border-radius: .5rem;
+  box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / 15%);
+}
+.action-menu-popup .dropdown-item { white-space: normal; overflow-wrap: anywhere; border-radius: .25rem; }
+.action-menu-popup form { margin: 0; }
+.action-menu-popup .dropdown-item:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.action-panel { margin-top: .75rem; padding: 1rem; border: 1px solid var(--gov-border-strong); border-radius: .5rem; }
+.action-panel > summary[hidden] { display: none; }
+.action-panel .workflow-popover { position: static; display: block; width: 100%; min-width: 0; max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; }
+.action-panel[hidden], [data-action-menu][hidden] { display: none !important; }
+.action-panels { flex-basis: 100%; min-width: 0; }
+.list-pagination .page-link { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; min-width: 2.5rem; }
+.secondary-navigation { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-bottom: 1rem; }
+.secondary-navigation a { display: inline-flex; align-items: center; min-height: 2.5rem; }
+.btn-icon[aria-pressed="true"] { background: var(--gov-primary-soft); border-color: var(--gov-primary); }
+@media (pointer: coarse), (max-width: 991.98px) {
+  .action-menu-popup .dropdown-item, .list-pagination .page-link, .secondary-navigation a { min-height: 44px; min-width: 44px; }
+}

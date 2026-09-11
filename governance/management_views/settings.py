@@ -402,7 +402,7 @@ def access_role_list(request: HttpRequest) -> HttpResponse:
                 "q",
                 "Pesquisar",
                 query,
-                placeholder="Código, papel, descrição ou capacidade",
+                placeholder="Código, papel, descrição ou permissão",
             ),
             choice_filter(
                 "type",
@@ -661,7 +661,7 @@ def access_role_edit(request: HttpRequest, code: str | None = None) -> HttpRespo
         {
             "form": form,
             "title": "Papel de acesso",
-            "description": "Combine capacidades de negócio e aplique o papel por escopo.",
+            "description": "Combine permissões de acesso e aplique o papel por escopo.",
             "cancel_url": (
                 reverse("management:access-role-detail", args=[role.code])
                 if role

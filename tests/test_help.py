@@ -70,5 +70,5 @@ def test_help_does_not_offer_restricted_shortcuts_without_capabilities(client, u
     ):
         assert f'href="{reverse(route)}"' not in guide
     assert "Integração GLPI e conflitos" in guide
-    assert "Programas e baselines de conformidade" in guide
+    assert "Programas e linhas de base de conformidade" in guide
     assert client.post(reverse("management:help")).status_code == 405

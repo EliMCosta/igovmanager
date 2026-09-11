@@ -27,7 +27,7 @@ test("projeto híbrido: Gantt, dependências, Kanban e check-in com evidência",
   await page.getByLabel("Pesquisar", { exact: true }).fill("Homologar integração");
   await page.getByRole("button", { name: "Filtrar", exact: true }).click();
   await expect(page.locator("[data-task]")).toHaveCount(1);
-  await page.getByRole("link", { name: "Escopo e atividades", exact: true }).click();
+  await page.getByRole("link", { name: "Escopo e tarefas", exact: true }).click();
   await expect(page.getByLabel("Pesquisar", { exact: true })).toHaveValue("Homologar integração");
   await expect(page.getByRole("link", { name: "Preparar integração", exact: true })).toHaveCount(0);
   await page.goto(`${projectURL}/visoes/kanban/`);
@@ -60,7 +60,7 @@ test("projeto híbrido: Gantt, dependências, Kanban e check-in com evidência",
   await page.getByRole("button", { name: "Confirmar movimentação" }).click();
   await expect(page.locator(`[data-status=WAITING] [data-task="${fixture.c}"]`)).toBeVisible();
   await page.goto(`${projectURL}/cronograma/`);
-  await page.getByLabel(/^Atividade:?$/).selectOption(fixture.a);
+  await page.getByLabel(/^Tarefa:?$/).selectOption(fixture.a);
   const start = new Date(`${fixture.start}T12:00:00Z`);
   start.setUTCDate(start.getUTCDate() + 2);
   const end = new Date(start); end.setUTCDate(end.getUTCDate() + 1);
@@ -116,9 +116,9 @@ test("cronograma acessível, marcos, rolagem sincronizada e telas pequenas", asy
   await expect(page.getByText("Planejar próxima entrega", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.ganttXss)).toBeUndefined();
   await expect(page.locator("#project-gantt image, #project-gantt img")).toHaveCount(0);
-  await page.getByLabel("Pesquisar", { exact: true }).fill("atividade inexistente");
+  await page.getByLabel("Pesquisar", { exact: true }).fill("tarefa inexistente");
   await page.getByRole("button", { name: "Filtrar", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Nenhuma atividade programada" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nenhuma tarefa programada" })).toBeVisible();
   await expect(page.locator("[data-gantt-scale]")).toBeDisabled();
   for (const tab of ["kanban", "gantt"]) {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -150,7 +150,7 @@ test("hierarquia mantém grupos, seleção e barras sincronizados ao recolher", 
   page.on("pageerror", error => errors.push(error.message));
   await page.setContent(`<div data-hierarchy-controls><button data-hierarchy-all="expand">Expandir tudo</button><button data-hierarchy-all="collapse">Recolher tudo</button></div>
     <select data-gantt-scale><option>Week</option><option>Month</option></select><button data-gantt-start>Início</button><button data-gantt-today>Hoje</button>
-    <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Atividades</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.ancestors}"><button data-hierarchy-toggle="${task.id}" data-title="${task.name}" aria-expanded="true"><span>▾</span></button>${task.name}<button data-gantt-locate="${task.id}">Localizar</button></div>`).join("")}</div><div id="project-gantt"></div></div>
+    <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tarefas</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.ancestors}"><button data-hierarchy-toggle="${task.id}" data-title="${task.name}" aria-expanded="true"><span>▾</span></button>${task.name}<button data-gantt-locate="${task.id}">Localizar</button></div>`).join("")}</div><div id="project-gantt"></div></div>
     <div data-gantt-selection></div><script type="application/json" id="project-gantt-data">${JSON.stringify(tasks)}</script><script type="application/json" id="project-calendar-data">[]</script>`);
   await page.addStyleTag({ path: "static/vendor/frappe-gantt.css" });
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
@@ -186,10 +186,10 @@ test("Kanban cabe na janela, rola por coluna e restaura a expansão", async ({ p
     <div class="content-heading"><h1>Projeto de teste</h1></div>
     <nav class="nav nav-tabs mb-4">Kanban</nav>
     <form class="filter-toolbar mb-3"><input placeholder="Pesquisar"></form>
-    <div class="project-summary">30 atividades</div>
+    <div class="project-summary">30 tarefas</div>
     <section class="project-board-view" data-project-viewport>
-      <div class="project-view-toolbar"><h2>Quadro de atividades</h2><button data-project-expand aria-label="Expandir quadro" hidden><span data-action-label>Expandir quadro</span></button><span data-project-expand-message></span></div>
-      <div class="project-board" data-project-board>${["A fazer", "Concluída"].map(label => `<section class="project-column project-status-todo"><header class="project-column-heading"><h3>${label}</h3></header><div class="project-column-cards" tabindex="0">${Array.from({ length: 15 }, (_, index) => `<article class="project-card"><h4>Atividade ${index}</h4><p>Descrição da atividade</p></article>`).join("")}</div></section>`).join("")}</div>
+      <div class="project-view-toolbar"><h2>Quadro de tarefas</h2><button data-project-expand aria-label="Expandir quadro" hidden><span data-action-label>Expandir quadro</span></button><span data-project-expand-message></span></div>
+      <div class="project-board" data-project-board>${["A fazer", "Concluída"].map(label => `<section class="project-column project-status-todo"><header class="project-column-heading"><h3>${label}</h3></header><div class="project-column-cards" tabindex="0">${Array.from({ length: 15 }, (_, index) => `<article class="project-card"><h4>Tarefa ${index}</h4><p>Descrição da tarefa</p></article>`).join("")}</div></section>`).join("")}</div>
     </section></main>`);
   for (const path of ["static/vendor/bootstrap.min.css", "static/css/govtic.css", "static/css/project-workspace.css"]) await page.addStyleTag({ path });
   await page.addScriptTag({ path: "static/js/project-workspace.js" });

@@ -782,7 +782,7 @@ def test_compliance_breadcrumbs_resolve_program_baseline_campaign_and_assessment
 
     expected = (
         ("compliance:program-detail", [program_id], "PRG-2027"),
-        ("compliance:baseline-detail", [baseline_id], "Baseline r3"),
+        ("compliance:baseline-detail", [baseline_id], "Linha de base r3"),
         ("compliance:campaign-detail", [campaign_id], "Campanha anual"),
     )
     positions = []
@@ -909,7 +909,7 @@ def test_pagination_distinguishes_current_page_from_disabled_controls():
         request=request,
     )
     assert (
-        '<li class="page-item disabled"><span class="page-link" aria-disabled="true">Anterior</span>'
+        '<li class="page-item disabled"><span class="page-link" aria-disabled="true" aria-label="Anterior">'
         in first_body
     )
 

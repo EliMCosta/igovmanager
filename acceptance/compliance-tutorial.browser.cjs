@@ -90,7 +90,7 @@ const { chromium, expect } = require('@playwright/test');
       await link('Reavaliar este controle').click();
       await expect(page.locator('[data-control-picker]')).toContainText('DEMO-ACESSO');
       await fields({ due_date: setup.due });
-      await shot('Abra a reavaliação pelo próprio achado', 'Bruno usa Reavaliar este controle. O sistema prepara outra campanha com o controle correspondente na baseline atual, nome, início e revisora elegível. Confira os dados, defina o prazo e clique em Criar campanha. Os resultados e as evidências anteriores não são copiados.');
+      await shot('Abra a reavaliação pelo próprio achado', 'Bruno usa Reavaliar este controle. O sistema prepara outra campanha com o controle correspondente na linha de base atual, nome, início e revisora elegível. Confira os dados, defina o prazo e clique em Criar campanha. Os resultados e as evidências anteriores não são copiados.');
       await button('Criar campanha').click();
       await expect(page).toHaveURL(/\/campanhas\/[\w-]+\/$/);
       const campaignURL = page.url();

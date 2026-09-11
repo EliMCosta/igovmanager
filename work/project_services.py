@@ -77,12 +77,12 @@ def validate_structure(task, *, dependencies=None):
         if not task.project_id or task.parent.project_id != task.project_id:
             raise ValidationError("O item pai deve pertencer ao mesmo projeto.")
         if task.parent.structure_type == TaskStructure.MILESTONE or task.parent.source_managed:
-            raise ValidationError("Marcos e atividades de origem externa não podem agrupar itens.")
+            raise ValidationError("Marcos e tarefas de origem externa não podem agrupar itens.")
         if (
             task.parent.structure_type == TaskStructure.ACTIVITY
             and task.structure_type != TaskStructure.ACTIVITY
         ):
-            raise ValidationError("Atividades agrupam somente subatividades.")
+            raise ValidationError("Tarefas agrupam somente subtarefas.")
         visited = {task.pk}
         current = task.parent
         while current:
@@ -96,7 +96,7 @@ def validate_structure(task, *, dependencies=None):
                 raise ValidationError("Não é possível inserir itens em agrupador encerrado.")
             if connected(current):
                 raise ValidationError(
-                    "Remova as dependências antes de transformar uma atividade em agrupador."
+                    "Remova as dependências antes de transformar uma tarefa em agrupador."
                 )
             current = current.parent
     if task.structure_type == TaskStructure.MILESTONE:
@@ -109,13 +109,13 @@ def validate_structure(task, *, dependencies=None):
             task.structure_type == TaskStructure.ACTIVITY
             and task.children.exclude(structure_type=TaskStructure.ACTIVITY).exists()
         ):
-            raise ValidationError("Atividades agrupam somente subatividades.")
+            raise ValidationError("Tarefas agrupam somente subtarefas.")
         if task.children.exclude(project_id=task.project_id).exists():
             raise ValidationError("Não mova um agrupador para outro projeto.")
         if task.structure_type == TaskStructure.PACKAGE and connected(task):
             raise ValidationError("Agrupadores não podem possuir dependências.")
         if task.okr_contributions.exclude(key_result__objective__cycle__project_id=task.project_id).exists():
-            raise ValidationError("Remova as contribuições antes de mover a atividade.")
+            raise ValidationError("Remova as contribuições antes de mover a tarefa.")
         if task.costs.exists() and (
             task.structure_type != TaskStructure.PACKAGE
             or task.costs.exclude(project_id=task.project_id).exists()
@@ -126,14 +126,14 @@ def validate_structure(task, *, dependencies=None):
             .exclude(key_result__objective__cycle__project_id=task.project_id)
             .exists()
         ):
-            raise ValidationError("Uma atividade com evidência de check-in deve permanecer no mesmo projeto.")
+            raise ValidationError("Uma tarefa com evidência de check-in deve permanecer no mesmo projeto.")
         old = Task.objects.filter(pk=task.pk).first()
         if (
             old
             and old.project_id != task.project_id
             and (task.incoming_dependencies.exists() or task.outgoing_dependencies.exists())
         ):
-            raise ValidationError("Remova as dependências antes de mover a atividade.")
+            raise ValidationError("Remova as dependências antes de mover a tarefa.")
 
 
 def validate_draft_task(task, dependencies):
@@ -204,9 +204,9 @@ def rollup(project):
 def validate_dependency(dependency, *, dependencies=None, grouped=None):
     predecessor, successor = dependency.predecessor, dependency.successor
     if predecessor.pk == successor.pk:
-        raise ValidationError("Uma atividade não pode depender de si mesma.")
+        raise ValidationError("Uma tarefa não pode depender de si mesma.")
     if not predecessor.project_id or not successor.project_id:
-        raise ValidationError("Dependências exigem atividades de projetos.")
+        raise ValidationError("Dependências exigem tarefas de projetos.")
     groups = (
         (is_group(predecessor) or is_group(successor))
         if grouped is None
@@ -218,9 +218,9 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
     if groups:
         raise ValidationError("Dependências não podem envolver agrupadores.")
     if successor.source_managed:
-        raise ValidationError("Atividades de origem externa podem ser apenas predecessoras.")
+        raise ValidationError("Tarefas de origem externa podem ser apenas predecessoras.")
     if not all((predecessor.start_date, predecessor.due_date, successor.start_date, successor.due_date)):
-        raise ValidationError("As duas atividades precisam de datas completas.")
+        raise ValidationError("As duas tarefas precisam de datas completas.")
     graph = defaultdict(list)
     edges = (
         TaskDependency.objects.exclude(pk=dependency.pk).values_list("predecessor_id", "successor_id")
@@ -377,7 +377,7 @@ def guard_transition(task, action, *, dependencies=None, grouped=None):
     )
     children = task.children.exists() if grouped is None else task.pk in grouped
     if group and not (action == "cancel" and not children):
-        raise ValidationError("A situação do agrupador é calculada pelas atividades filhas.")
+        raise ValidationError("A situação do agrupador é calculada pelas tarefas filhas.")
     if action in {"start", "done"} and dependency_conflicts(task, action, dependencies):
         event = "início" if action == "start" else "conclusão (incluindo requisitos de início)"
         raise ValidationError(
@@ -419,7 +419,7 @@ def save_dependency(
     for task in (predecessor, successor):
         require_manager(actor, task.project)
         if not can_view_task(actor, task):
-            raise PermissionDenied("Atividade restrita.")
+            raise PermissionDenied("Tarefa restrita.")
     dependency = instance or TaskDependency(created_by=actor)
     old = (
         {
@@ -536,10 +536,10 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
     }
     for key, change in changes.items():
         if key not in tasks:
-            raise ValidationError("Atividade fora do cronograma.")
+            raise ValidationError("Tarefa fora do cronograma.")
         if key in fixed:
             raise ValidationError(
-                "Agrupadores e atividades iniciadas, encerradas ou externas não podem ser reagendados."
+                "Agrupadores e tarefas iniciadas, encerradas ou externas não podem ser reagendados."
             )
         start, end = change["start"], change["end"]
         calendar = calendars[tasks[key].project_id]
@@ -595,7 +595,7 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
                     earliest = calendar.add(earliest, -max(0, calendar.duration(start, end) - 1))
                 if start < earliest:
                     if right in fixed:
-                        conflicts.append(f"{tasks[right].title}: atividade fixa conflita com a precedência.")
+                        conflicts.append(f"{tasks[right].title}: tarefa fixa conflita com a precedência.")
                     else:
                         duration = calendar.duration(start, end)
                         dates[right] = (
@@ -620,7 +620,7 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
             if task.project_id == item.pk and key not in grouped_ids:
                 if any(day and not limits["start"] <= day <= limits["end"] for day in dates[key]):
                     conflicts.append(
-                        f"{item.code}: inclua explicitamente um período que comporte todas as atividades."
+                        f"{item.code}: inclua explicitamente um período que comporte todas as tarefas."
                     )
         if item.okr_cycles.filter(Q(start_date__lt=limits["start"]) | Q(end_date__gt=limits["end"])).exists():
             conflicts.append(f"{item.code}: o período deixaria ciclos OKR fora do projeto.")
@@ -651,7 +651,7 @@ def simulate_schedule(*, actor, project, changes, project_dates=None):
     }
     if any(not can_view_task(actor, task) for task in tasks.values()):
         raise PermissionDenied(
-            "O cronograma contém atividades restritas; procure um gestor com acesso ao conjunto."
+            "O cronograma contém tarefas restritas; procure um gestor com acesso ao conjunto."
         )
     snapshot = schedule_snapshot(projects)
     proposed, conflicts = calculate_schedule(
@@ -740,7 +740,7 @@ def create_baseline(*, actor, project, title, justification):
     if not justification.strip():
         raise ValidationError("Informe a justificativa da linha de base.")
     if any(not can_view_task(actor, t) for t in project.tasks.all()):
-        raise PermissionDenied("O projeto contém atividades restritas.")
+        raise PermissionDenied("O projeto contém tarefas restritas.")
     baseline = ScheduleBaseline(
         project=project,
         title=title,
@@ -770,7 +770,7 @@ def move_card(*, actor, task, version, action="", justification="", before=None)
     task = Task.objects.select_for_update().get(pk=task.pk)
     require_detail(actor, task.project)
     if not can_view_task(actor, task):
-        raise PermissionDenied("Atividade restrita.")
+        raise PermissionDenied("Tarefa restrita.")
     try:
         expected_version = parse_datetime(version)
     except (ValueError, TypeError):
@@ -968,7 +968,7 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     for field in ("task", "delivery"):
         linked = getattr(obj, field, None)
         if linked and not can_view_task(actor, linked):
-            raise PermissionDenied("Atividade restrita.")
+            raise PermissionDenied("Tarefa restrita.")
     if isinstance(obj, OKRCheckIn) and obj.attachment_id:
         obj.attachment = TaskAttachment.objects.select_for_update().get(pk=obj.attachment_id)
         if not can_view_task(actor, obj.attachment.task):
@@ -1190,7 +1190,7 @@ def remove_resource(*, actor, project, kind, instance, justification):
     if cycle and cycle.state == OKRCycle.State.CLOSED:
         raise ValidationError("O ciclo está encerrado.")
     if isinstance(instance, KRContribution) and not can_view_task(actor, instance.task):
-        raise PermissionDenied("Atividade restrita.")
+        raise PermissionDenied("Tarefa restrita.")
     before = {field: str(getattr(instance, field)) for field in RESOURCE_FIELDS[kind]}
     instance.delete()
     record(

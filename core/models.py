@@ -148,7 +148,7 @@ class CapabilityCode(models.TextChoices):
     PUBLICATIONS_REVIEW = "publication.content.review", "Revisar e publicar conteúdo"
     COMPLIANCE_VIEW = "compliance.access", "Acessar conformidade"
     COMPLIANCE_ASSURANCE_READ = "compliance.assurance.read", "Consultar evidências de conformidade"
-    COMPLIANCE_PROGRAMS_MANAGE = "compliance.programs.manage", "Gerenciar programas e baselines"
+    COMPLIANCE_PROGRAMS_MANAGE = "compliance.programs.manage", "Gerenciar programas e linhas de base"
     COMPLIANCE_PROGRAMS_REVIEW = "compliance.programs.review", "Revisar programas e avaliações"
     COMPLIANCE_EXTERNAL_AUDIT_MANAGE = (
         "compliance.external-audits.manage",
@@ -186,7 +186,7 @@ CAPABILITY_METADATA = {
     ),
     CapabilityCode.TASKS_MANAGE: (
         CapabilityCategory.MANAGEMENT,
-        "Criar, distribuir e reatribuir tarefas e configurar pools.",
+        "Criar, distribuir e reatribuir tarefas e configurar filas de tarefas.",
     ),
     CapabilityCode.TOPOLOGY_MANAGE: (CapabilityCategory.PORTFOLIO, "Alterar nós, escopos e relações."),
     CapabilityCode.SUPPLIERS_MANAGE: (CapabilityCategory.CONTRACTS, "Criar e alterar fornecedores."),
@@ -251,7 +251,7 @@ CAPABILITY_METADATA = {
     ),
     CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE: (
         CapabilityCategory.COMPLIANCE,
-        "Configurar programas, baselines, campanhas e controles.",
+        "Configurar programas, linhas de base, campanhas e controles.",
     ),
     CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW: (
         CapabilityCategory.COMPLIANCE,
@@ -366,11 +366,11 @@ class Capability(ImmutableIdentityModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("O catálogo de capacidades é imutável.")
+            raise ValidationError("O catálogo de permissões é imutável.")
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("O catálogo de capacidades é imutável.")
+        raise ValidationError("O catálogo de permissões é imutável.")
 
 
 class AccessRole(ImmutableIdentityModel):

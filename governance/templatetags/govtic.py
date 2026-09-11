@@ -11,6 +11,17 @@ from django.utils.html import format_html
 register = template.Library()
 
 ACTION_ICON_PATHS = {
+    "next": "M5 12h14m-6-6 6 6-6 6",
+    "external": "M14 3h7v7M21 3 10 14M10 3H3v18h18v-7",
+    "open": "M3 5h7l2 3h9v13H3zM7 14h10m-4-4 4 4-4 4",
+    "read": "m3 9 9-6 9 6v12H3zM3 9l9 7 9-7",
+    "help": "M9 8a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3v1M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
+    "more": "M5 11v2M12 11v2M19 11v2",
+    "follow": "M18 9a6 6 0 0 0-12 0c0 6-3 6-3 9h18c0-3-3-3-3-9M10 21h4",
+    "unfollow": "m3 3 18 18M6 6v3c0 6-3 6-3 9h12M9 3a6 6 0 0 1 9 6v3M10 21h4",
+    "fullscreen": "M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M3 3l6 6m12-6-6 6M3 21l6-6m12 6-6-6",
+    "exit_fullscreen": "M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5",
+
     "edit": "M16 3l5 5M3 21l5-1L21 7a2 2 0 0 0-4-4L4 16z",
     "search": "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
     "filter": "M3 4h18l-7 8v7l-4 2v-9z",

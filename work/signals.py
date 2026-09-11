@@ -168,7 +168,7 @@ def protect_role_deactivation(sender, instance: AccessRole, raw=False, **kwargs)
     if _open_tasks().filter(required_role_id=instance.pk).exists():
         raise ValidationError("O papel é requerido por tarefas abertas e não pode ser desativado.")
     if TaskPoolPolicy.objects.filter(required_role_id=instance.pk).exists():
-        raise ValidationError("O papel configura um pool de tarefas e não pode ser desativado.")
+        raise ValidationError("O papel configura uma fila de tarefas e não pode ser desativado.")
     capability_ids = set(instance.capabilities.values_list("pk", flat=True))
     capability_tasks = _open_tasks().filter(required_capability_id__in=capability_ids)
     for task in capability_tasks.select_related("project"):
@@ -221,7 +221,7 @@ def protect_role_deactivation(sender, instance: AccessRole, raw=False, **kwargs)
             or TaskPoolPolicy.objects.filter(required_capability_id=capability_id).exists()
         ):
             raise ValidationError(
-                "O papel é o último que concede capacidade usada por um pool ou tarefa aberta."
+                "O papel é o último que concede permissão usada por uma fila ou tarefa aberta."
             )
 
 
@@ -245,7 +245,7 @@ def protect_unit_deactivation(sender, instance: OrganizationUnit, raw=False, **k
     if _open_tasks().filter(unit=instance).exists():
         raise ValidationError("A unidade executa tarefas abertas e não pode ser desativada.")
     if TaskPoolPolicy.objects.filter(unit=instance).exists():
-        raise ValidationError("A unidade possui políticas de pool e não pode ser desativada.")
+        raise ValidationError("A unidade possui políticas de filas de tarefas e não pode ser desativada.")
 
 
 @receiver(pre_save, sender=get_user_model())
@@ -266,7 +266,7 @@ def protect_user_deactivation(sender, instance, raw=False, **kwargs):
         if instance.pk in pool_eligible_user_ids(task) and _pool_loses_last_eligible(
             task, exclude_user_id=instance.pk
         ):
-            raise ValidationError("O usuário é o último elegível para um pool de tarefa aberto.")
+            raise ValidationError("O usuário é o último elegível para uma fila de tarefas aberta.")
 
 
 def _assignment_is_required(instance: RoleAssignment) -> bool:
@@ -348,7 +348,7 @@ def protect_project_member_removal(sender, instance: ProjectMember, **kwargs):
         if instance.user_id in pool_eligible_user_ids(task) and _pool_loses_last_eligible(
             task, exclude_membership_id=instance.pk
         ):
-            raise ValidationError("O membro é o último elegível para um pool aberto do projeto.")
+            raise ValidationError("O membro é o último elegível para uma fila aberta do projeto.")
 
 
 @receiver(pre_delete, sender=Project)

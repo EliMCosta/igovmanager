@@ -308,7 +308,7 @@ class ComplianceProgram(TimeStampedUUIDModel):
         elif self.unit_id:
             raise ValidationError({"parent": "Programa de unidade deve herdar um programa institucional."})
         if self.current_baseline_id and self.current_baseline.program_id != self.pk:
-            raise ValidationError({"current_baseline": "O baseline ativo deve pertencer ao programa."})
+            raise ValidationError({"current_baseline": "A linha de base ativa deve pertencer ao programa."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -368,7 +368,7 @@ class BaselineRevision(TimeStampedUUIDModel):
         if self.program.parent_id:
             if not self.parent_revision_id:
                 raise ValidationError(
-                    {"parent_revision": "Baseline de unidade deve adotar uma revisão institucional."}
+                    {"parent_revision": "Linha de base de unidade deve adotar uma revisão institucional."}
                 )
             if self.parent_revision.program_id != self.program.parent_id:
                 raise ValidationError(
@@ -376,10 +376,10 @@ class BaselineRevision(TimeStampedUUIDModel):
                 )
             if self.parent_revision.release_id != self.release_id:
                 raise ValidationError(
-                    {"release": "Baseline pai e subordinado devem usar a mesma versão SCF."}
+                    {"release": "Linha de base de origem e subordinado devem usar a mesma versão SCF."}
                 )
         elif self.parent_revision_id:
-            raise ValidationError({"parent_revision": "Baseline institucional não possui revisão pai."})
+            raise ValidationError({"parent_revision": "Linha de base institucional não possui revisão pai."})
 
     def __str__(self) -> str:
         return f"{self.program.code} · revisão {self.revision} · SCF {self.release.version}"
@@ -388,12 +388,12 @@ class BaselineRevision(TimeStampedUUIDModel):
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("state").first()
             if previous and previous.state != BaselineState.DRAFT:
-                raise ValidationError("Revisões de baseline ativadas são imutáveis.")
+                raise ValidationError("Revisões de linha de base ativadas são imutáveis.")
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state != BaselineState.DRAFT:
-            raise ValidationError("Revisões de baseline ativadas não podem ser excluídas.")
+            raise ValidationError("Revisões de linha de base ativadas não podem ser excluídas.")
         return super().delete(*args, **kwargs)
 
 
@@ -412,7 +412,7 @@ class DraftBaselineComponent:
             .get(pk=self.baseline_id)
         )
         if state != BaselineState.DRAFT:
-            raise ValidationError("Os componentes de um baseline ativo são imutáveis.")
+            raise ValidationError("Os componentes de uma linha de base ativa são imutáveis.")
 
     @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -474,7 +474,7 @@ class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
                 and self.classification != RequirementClass.MCR
             ):
                 raise ValidationError(
-                    {"classification": "Obrigações externas incluídas no baseline devem ser MCR."}
+                    {"classification": "Obrigações externas incluídas na linha de base devem ser MCR."}
                 )
             if self.source_revision.state != "APPROVED":
                 raise ValidationError({"source_revision": "Selecione uma revisão normativa aprovada."})
@@ -486,7 +486,7 @@ class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
                 raise ValidationError({"source_revision": "O normativo está fora do escopo do programa."})
             if self.source_revision.catalog_release_id != self.baseline.release_id:
                 raise ValidationError(
-                    {"source_revision": "O normativo deve usar a mesma versão SCF do baseline."}
+                    {"source_revision": "O normativo deve usar a mesma versão SCF da linha de base."}
                 )
 
 
@@ -502,7 +502,7 @@ class BaselineDirectControl(DraftBaselineComponent, TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.baseline_id and self.control_id and self.baseline.release_id != self.control.release_id:
-            raise ValidationError({"control": "O controle deve pertencer à versão SCF do baseline."})
+            raise ValidationError({"control": "O controle deve pertencer à versão SCF da linha de base."})
 
 
 class ExecutionMode(models.TextChoices):
@@ -551,7 +551,7 @@ class ProgramControl(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.baseline_id and self.control_id and self.baseline.release_id != self.control.release_id:
-            raise ValidationError({"control": "O controle deve pertencer à versão SCF do baseline."})
+            raise ValidationError({"control": "O controle deve pertencer à versão SCF da linha de base."})
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável operacional deve estar ativo."})
@@ -577,7 +577,7 @@ class ProgramControl(TimeStampedUUIDModel):
         if baseline_state == BaselineState.DRAFT:
             self.clean()
         if self._state.adding and baseline_state != BaselineState.DRAFT:
-            raise ValidationError("Controles não podem ser adicionados a um baseline ativo.")
+            raise ValidationError("Controles não podem ser adicionados a uma linha de base ativa.")
         if self.pk and baseline_state != BaselineState.DRAFT:
             previous = type(self).objects.get(pk=self.pk)
             immutable_fields = (
@@ -593,7 +593,7 @@ class ProgramControl(TimeStampedUUIDModel):
                 "implementation_guidance",
             )
             if any(getattr(previous, field) != getattr(self, field) for field in immutable_fields):
-                raise ValidationError("A configuração de um baseline ativo é imutável.")
+                raise ValidationError("A configuração de uma linha de base ativa é imutável.")
         super().save(*args, **kwargs)
         if baseline_state == BaselineState.DRAFT and self.owner_id:
             ControlResponsibility.objects.get_or_create(
@@ -616,7 +616,7 @@ class ProgramControl(TimeStampedUUIDModel):
             .get(pk=self.baseline_id)
         )
         if state != BaselineState.DRAFT:
-            raise ValidationError("Controles de um baseline ativo não podem ser excluídos.")
+            raise ValidationError("Controles de uma linha de base ativa não podem ser excluídos.")
         return super().delete(*args, **kwargs)
 
 
@@ -706,7 +706,7 @@ class ControlResponsibility(TimeStampedUUIDModel):
             .get(pk=self.program_control.baseline_id)
         )
         if state != BaselineState.DRAFT:
-            raise ValidationError("A matriz RASCI de um baseline ativo é imutável.")
+            raise ValidationError("A matriz RASCI de uma linha de base ativa é imutável.")
         self.clean()
         super().save(*args, **kwargs)
 
@@ -718,7 +718,7 @@ class ControlResponsibility(TimeStampedUUIDModel):
             .get(pk=self.program_control.baseline_id)
         )
         if state != BaselineState.DRAFT:
-            raise ValidationError("A matriz RASCI de um baseline ativo é imutável.")
+            raise ValidationError("A matriz RASCI de uma linha de base ativa é imutável.")
         if (
             self.user_id == self.program_control.owner_id
             and self.responsibility == ResponsibilityKind.RESPONSIBLE
@@ -844,7 +844,7 @@ class AssessmentCampaign(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.baseline_id and self.program_id != self.baseline.program_id:
-            raise ValidationError({"baseline": "O baseline deve pertencer ao programa."})
+            raise ValidationError({"baseline": "A linha de base deve pertencer ao programa."})
         if self.starts_on and self.due_date and self.due_date < self.starts_on:
             raise ValidationError({"due_date": "O prazo deve ser posterior ao início."})
 
@@ -2036,7 +2036,7 @@ class ComplianceReport(TimeStampedUUIDModel):
         if self.campaign_id and self.campaign.program_id != self.program_id:
             raise ValidationError({"campaign": "A campanha deve pertencer ao programa."})
         if self.program_id and not self.campaign_id and not self.program.current_baseline_id:
-            raise ValidationError("O programa precisa possuir um baseline ativo para gerar relatório.")
+            raise ValidationError("O programa precisa possuir uma linha de base ativa para gerar relatório.")
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:

@@ -44,8 +44,8 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await expect(cards).toHaveCount(4);
         const rows = await cards.evaluateAll(items => new Set(items.map(item => Math.round(item.getBoundingClientRect().y))).size);
         expect(rows, `${name}: project summary at ${width}`).toBe(width >= 1440 ? 1 : width === 1024 ? 2 : 4);
-        await page.getByText('Pausar projeto', { exact: true }).focus();
-        await page.keyboard.press('Enter');
+        await page.locator('.project-transition-actions').getByRole('button', { name: 'Mais ações' }).click();
+        await page.getByRole('button', { name: 'Pausar projeto', exact: true }).click();
         const reason = page.getByLabel('Motivo da pausa (obrigatório)');
         await expect(reason).toBeVisible();
         await expect(reason).toHaveAttribute('required', '');
@@ -122,7 +122,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           await page.setViewportSize({ width, height: 900 });
           await page.goto(`http://frontend.test/${fixture}.html`);
           const edit = page.getByRole('link', { name: 'Editar', exact: true });
-          await expect(edit).toHaveAttribute('title', 'Editar');
+          await expect(edit).toHaveAttribute('data-bs-original-title', 'Editar');
           await expect(edit.locator('svg')).toBeVisible();
           const editBox = await edit.boundingBox();
           expect(Math.abs(editBox.width - editBox.height)).toBeLessThan(1);
@@ -171,7 +171,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
             `${name}: ${fixture} overflow at ${width}`).toBe(true);
           if (fixture === 'users' && width <= 390) {
             await page.locator('.filter-toggle').click();
-            for (const label of ['Estado', 'Origem', 'Papel', 'Unidade']) {
+            for (const label of ['Situação', 'Origem', 'Papel', 'Unidade']) {
               expect((await page.getByRole('combobox', { name: label, exact: true }).boundingBox()).width)
                 .toBeGreaterThan(150);
             }
@@ -275,7 +275,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await expect(page.getByRole('heading', { name: 'Prioridades do escopo', exact: true })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Trabalho em andamento' })).toHaveCount(0);
         await expect(page.getByText('Minhas tarefas vencidas', { exact: true })).toHaveCount(0);
-        await expect(page.getByText('Pools disponíveis', { exact: true })).toHaveCount(0);
+        await expect(page.getByText('Filas disponíveis', { exact: true })).toHaveCount(0);
         await expect(page.locator('.dashboard-kpi')).toHaveCount(6);
         await page.goto('http://frontend.test/dashboard-planning.html');
         await expect(page.getByRole('heading', { name: 'Planejamento de TIC e PDCA', exact: true })).toBeVisible();

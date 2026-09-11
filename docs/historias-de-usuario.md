@@ -1,6 +1,6 @@
 # Histórias de usuário
 
-Este catálogo resume o comportamento implementado, com critérios observáveis e referências para manutenção. Não é um backlog de funcionalidades futuras nem uma declaração de cobertura integral dos testes. Os atores abaixo representam responsabilidades; a autorização efetiva depende de capacidades, escopo organizacional e participação no fluxo, conforme a [arquitetura](architecture.md).
+Este catálogo resume o comportamento implementado, com critérios observáveis e referências para manutenção. Não é um backlog de funcionalidades futuras nem uma declaração de cobertura integral dos testes. Os atores abaixo representam responsabilidades; a autorização efetiva depende de permissões, escopo organizacional e participação no fluxo, conforme a [arquitetura](architecture.md).
 
 ## Acesso e transparência
 
@@ -16,11 +16,11 @@ Referências: [publicação](../governance/services/publication.py), [testes do 
 
 ### HU-02 — Administrar acesso por responsabilidade
 
-Como administrador, quero atribuir papéis e capacidades por unidade ou globalmente para limitar as operações de cada usuário.
+Como administrador, quero atribuir papéis e permissões por unidade ou globalmente para limitar as operações de cada usuário.
 
 - A autenticação LDAP sincroniza identidade e atribuições; a conta local de contingência exige o fluxo de TOTP.
 - Leitura em uma unidade não amplia a permissão de escrita em outra.
-- Papéis padrão são protegidos; papéis personalizados usam o catálogo de capacidades. Combinações incompatíveis com a função de auditor são recusadas.
+- Papéis padrão são protegidos; papéis personalizados usam o catálogo de permissões. Combinações incompatíveis com a função de auditor são recusadas.
 
 Referências: [controle de acesso](../core/access_control.py), [testes de autenticação](../tests/test_authentication.py), [testes de escopo](../tests/test_unit_scope.py).
 
@@ -70,8 +70,8 @@ Referências: [planejamento](../governance/services/planning.py), [vínculos com
 
 Como gestor de projeto ou executor, quero distribuir e acompanhar tarefas para organizar o trabalho sob minha responsabilidade.
 
-- Tarefas podem ser pessoais, de projeto ou derivadas de módulos; exigem responsável ou requisito de papel/capacidade.
-- A tomada de tarefas de um pool respeita elegibilidade e escopo.
+- Tarefas podem ser pessoais, de projeto ou derivadas de módulos; exigem responsável ou requisito de papel/permissão.
+- A tomada de tarefas de uma fila de tarefas respeita elegibilidade e escopo.
 - Dentro do mesmo estado, a lista ordena tarefas por prioridade urgente, alta, normal e baixa; prazo e título desempatam.
 - Projeto não pode ser encerrado com tarefas abertas. Tarefas possuem comentários, checklist, anexos e histórico.
 - Tarefas gerenciadas pela origem acompanham o fluxo do módulo; sua conclusão depende dele.
@@ -102,10 +102,10 @@ Referências: [riscos](../governance/services/risks.py), [supervisão](../govern
 
 ### HU-10 — Definir a base de conformidade
 
-Como gestor de conformidade, quero selecionar controles e requisitos normativos para estabelecer uma baseline versionada do programa.
+Como gestor de conformidade, quero selecionar controles e requisitos normativos para estabelecer uma linha de base versionada do programa.
 
 - O catálogo SCF é importado com validação e confirmação; suas versões preservam os dados importados.
-- A baseline reúne requisitos, controles diretos e herança aplicável, com responsáveis e condições de prontidão.
+- A linha de base reúne requisitos, controles diretos e herança aplicável, com responsáveis e condições de prontidão.
 - A ativação congela a composição; mudanças de composição são feitas em nova revisão.
 
 Referências: [programas](../compliance/services/programs.py), [testes](../tests/test_compliance.py), [fluxo 8](fluxos.md#8-programa-e-baseline-de-conformidade).
@@ -114,7 +114,7 @@ Referências: [programas](../compliance/services/programs.py), [testes](../tests
 
 Como executor de controle, quero registrar testes e evidências para submeter um resultado verificável ao revisor.
 
-- A campanha usa uma baseline e produz avaliações dos controles elegíveis.
+- A campanha usa uma linha de base e produz avaliações dos controles elegíveis.
 - O executor não aprova a própria avaliação; devoluções permitem correção antes da aprovação.
 - Aprovação de resultado parcial ou não conforme gera achado. Evidências são armazenadas em área privada e exigem autorização para acesso.
 
@@ -147,7 +147,7 @@ Como administrador de integração, quero sincronizar inventário, fornecedores 
 
 - A conexão define versão da API, direção e intervalo; mapeamentos preservam identidade externa e local.
 - Webhooks exigem assinatura e timestamp válidos; entregas repetidas são deduplicadas.
-- Conflitos de fornecedor ou contrato preservam baselines até conciliação explícita. Tickets permanecem no GLPI.
+- Conflitos de fornecedor ou contrato preservam linhas de base até conciliação explícita. Tickets permanecem no GLPI.
 
 Referências: [sincronização](../integrations/sync.py), [testes](../tests/test_glpi_sync.py), [webhooks](../tests/test_webhook_glpi.py), [fluxo 12](fluxos.md#12-sincronização-e-webhook-do-glpi).
 

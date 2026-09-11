@@ -147,6 +147,7 @@ from governance.services.publication import (
     submit_for_review,
 )
 from governance.services.responsibilities import collect_open_responsibilities
+from tests.test_frontend import Elements
 
 
 def _future_year(value: date, years: int) -> date:
@@ -764,7 +765,12 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         phase_start = body.index('<nav class="nav nav-tabs planning-phase-tabs')
         phase_end = body.index("</nav>", phase_start)
         assert body[phase_start:phase_end].count('aria-current="page"') == 1
-        assert '<form class="planning-phase-select mb-4" method="get">' in body
+        assert any(
+            tag == "form"
+            and "planning-phase-select" in attrs.get("class", "").split()
+            and attrs.get("method") == "get"
+            for tag, attrs in Elements(body).elements
+        )
         assert f'<option value="{tab}" selected>' in body
         if tab == "plan":
             assert reverse("management:objective-detail", args=[objective.objective_id]) in body

@@ -33,7 +33,7 @@ class CommitmentSerializer(PlanningContentSerializer):
             raise serializers.ValidationError({"action": "A ação não está disponível nesta revisão."})
         baseline = attrs.get("baseline")
         if baseline and not scoped_programs(user).filter(pk=baseline.program_id).exists():
-            raise serializers.ValidationError({"baseline": "O baseline está fora do seu acesso."})
+            raise serializers.ValidationError({"baseline": "A linha de base está fora do seu acesso."})
         continuity = attrs.get("continuity_plan")
         if (
             continuity
@@ -96,7 +96,7 @@ class PlanningCommitmentViewSet(PlanningPlanContentViewSet):
         values = CopySerializer(data=request.data)
         values.is_valid(raise_exception=True)
         if not item.baseline_id:
-            raise serializers.ValidationError("O compromisso não possui baseline.")
+            raise serializers.ValidationError("O compromisso não possui linha de base.")
         try:
             result = pdca.copy_catalog_controls(
                 actor=request.user,
