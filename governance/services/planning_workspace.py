@@ -93,7 +93,7 @@ def recorders(user, cycle, body):
     candidates = (
         get_user_model()
         .objects.filter(is_active=True)
-        .filter(Q(pk__in=body.members.values("pk")) | Q(pk=body.chair_id) | Q(is_superuser=True))
+        .filter(Q(pk__in=body.members.values("pk")) | Q(pk=body.chair_id))
     )
     for candidate in candidates:
         try:
@@ -550,7 +550,12 @@ def workspace(request, cycle):
         "inventory_recorders": inventory_recorders,
         "final_recorders": final_recorders,
         "can_approve": domain._has_cycle_capability(user, cycle, CapabilityCode.PLANNING_APPROVE),
-        "can_publish": domain._has_cycle_capability(user, cycle, CapabilityCode.PUBLICATIONS_PREPARE),
+        "can_publish": domain._has_cycle_capability(
+            user,
+            cycle,
+            CapabilityCode.PUBLICATIONS_PREPARE,
+            action="publish",
+        ),
         "plan_url": url("plan", "approvals"),
         "needs_url": url("needs"),
         "preparation_url": url("preparation"),

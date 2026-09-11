@@ -20,13 +20,10 @@ from compliance.models import (
     SCFCatalogRelease,
 )
 from core.list_filters import choice_filter, list_filter_context, search_filter
-from core.models import (
-    CapabilityCode,
-    Role,
-)
+from core.models import CapabilityCode
 from core.permissions import (
     apply_active_unit_scope,
-    has_any_capability,
+    has_action_capability,
 )
 from governance.forms import (
     GuidingDocumentForm,
@@ -36,7 +33,7 @@ from governance.forms import (
     InstitutionalThemeForm,
 )
 from governance.management_views.common import (
-    _check_role_unit,
+    _check_action_unit,
     _error_message,
     _limit_form_units,
     _page,
@@ -46,7 +43,6 @@ from governance.management_views.common import (
     _scoped_governance_records,
     _workflow_actions,
     capabilities_required,
-    roles_required,
 )
 from governance.models import (
     GovernanceBody,
@@ -75,7 +71,7 @@ from governance.services.guiding_documents import (
 
 def _scoped_guiding_document_records(queryset, user):
     scoped = _scoped_governance_records(queryset, user)
-    authorized = queryset.filter(Q(pk__in=scoped.values("pk")) | Q(owner=user)).distinct()
+    authorized = queryset.filter(pk__in=scoped.values("pk")).distinct()
     return apply_active_unit_scope(authorized, user)
 
 
@@ -187,13 +183,14 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-def _guiding_document_for_user(request, pk, *, manage=False):
+def _guiding_document_for_user(request, pk, *, action=None):
     queryset = GuidingDocument.objects.select_related("unit", "owner", "current_revision")
-    if manage:
+    if action:
         item = get_object_or_404(queryset, pk=pk)
-        if not has_any_capability(
+        if not has_action_capability(
             request.user,
             CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+            action,
             unit_id=str(item.unit_id or ""),
         ):
             raise PermissionDenied
@@ -243,7 +240,13 @@ def control_search(request: HttpRequest) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
 def guiding_document_edit(request: HttpRequest, pk=None) -> HttpResponse:
-    item = _guiding_document_for_user(request, pk, manage=True) if pk else None
+    if pk is None and not has_action_capability(
+        request.user,
+        CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+        "create",
+    ):
+        raise PermissionDenied
+    item = _guiding_document_for_user(request, pk, action="update") if pk else None
     initial = None
     source_id = request.GET.get("source") if item is None else None
     if source_id:
@@ -256,12 +259,18 @@ def guiding_document_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "owner": request.user,
         }
     form = GuidingDocumentForm(request.POST or None, instance=item, initial=initial)
-    _limit_form_units(form, request.user, CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+    _limit_form_units(
+        form,
+        request.user,
+        CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+        action="update" if item else "create",
+    )
     if request.method == "POST" and form.is_valid():
         unit = form.cleaned_data["unit"]
-        if not has_any_capability(
+        if not has_action_capability(
             request.user,
             CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+            "create" if item is None else "update",
             unit_id=str(unit.pk) if unit else "",
         ):
             raise PermissionDenied
@@ -400,9 +409,10 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
                     GuidingDocumentRevisionState.DRAFT,
                     GuidingDocumentRevisionState.RETURNED,
                 }
-                and has_any_capability(
+                and has_action_capability(
                     request.user,
                     CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+                    "update",
                     unit_id=str(item.unit_id or ""),
                 )
             ),
@@ -412,9 +422,10 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
                     GuidingDocumentRevisionState.DRAFT,
                     GuidingDocumentRevisionState.RETURNED,
                 }
-                and has_any_capability(
+                and has_action_capability(
                     request.user,
                     CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+                    "update",
                     unit_id=str(item.unit_id or ""),
                 )
             ),
@@ -428,14 +439,16 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
             "selected_revision": selected_revision,
             "display_revision": selected_revision or item.current_revision,
             "revisions": revisions,
-            "can_manage": has_any_capability(
+            "can_manage": has_action_capability(
                 request.user,
                 CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+                "update",
                 unit_id=str(item.unit_id or ""),
             ),
-            "can_publish": has_any_capability(
+            "can_publish": has_action_capability(
                 request.user,
                 CapabilityCode.PUBLICATIONS_PREPARE,
+                "update",
                 unit_id=str(item.unit_id or ""),
             ),
         },
@@ -444,8 +457,12 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
 def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -> HttpResponse:
-    document = _guiding_document_for_user(request, document_pk, manage=True)
     creating = pk is None
+    document = _guiding_document_for_user(
+        request,
+        document_pk,
+        action="create" if creating else "update",
+    )
     revision = None if creating else get_object_or_404(document.revisions, pk=pk)
     editable_states = {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}
     if revision and revision.state not in editable_states:
@@ -497,8 +514,13 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
         instance=revision,
         initial=initial,
     )
-    form.fields["approval_body"].queryset = GovernanceBody.objects.filter(
-        Q(unit__isnull=True) | Q(unit_id=document.unit_id), active=True
+    form.fields["approval_body"].queryset = _scoped_governance_records(
+        GovernanceBody.objects.filter(
+            Q(unit__isnull=True) | Q(unit_id=document.unit_id),
+            active=True,
+        ),
+        request.user,
+        roles=(CapabilityCode.GOVERNANCE_MANAGE,),
     )
     if request.method == "POST" and form.is_valid():
         upload = request.FILES.get("file")
@@ -628,11 +650,16 @@ def guiding_document_revision_approve(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:guiding-document-detail", pk=revision.document_id)
 
 
-@roles_required(Role.ADMIN)
+@login_required
 @require_POST
 def guiding_document_revision_reassign(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
-    _check_role_unit(request.user, revision.document.unit_id, Role.ADMIN)
+    _check_action_unit(
+        request.user,
+        revision.document.unit_id,
+        "reassign",
+        CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
+    )
     try:
         reviewer, reason = _posted_reassignment(
             request,
@@ -664,6 +691,15 @@ def guiding_document_revision_revoke(request: HttpRequest, pk) -> HttpResponse:
 def guiding_document_revision_download(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
     _guiding_document_for_user(request, revision.document_id)
+    unit_id = str(revision.document.unit_id or "")
+    if not any(
+        has_action_capability(request.user, capability, "export", unit_id=unit_id)
+        for capability in (
+            CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+            CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
+        )
+    ):
+        raise PermissionDenied
     if not revision.file:
         raise Http404
     response = FileResponse(revision.file.open("rb"), content_type="application/pdf")
@@ -674,7 +710,7 @@ def guiding_document_revision_download(request: HttpRequest, pk) -> HttpResponse
     return response
 
 
-@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@login_required
 def institutional_objective_version_edit(
     request: HttpRequest,
     revision_pk,
@@ -685,7 +721,11 @@ def institutional_objective_version_edit(
         pk=revision_pk,
         document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
     )
-    document = _guiding_document_for_user(request, revision.document_id, manage=True)
+    document = _guiding_document_for_user(
+        request,
+        revision.document_id,
+        action="update" if pk else "create",
+    )
     if revision.state not in {
         GuidingDocumentRevisionState.DRAFT,
         GuidingDocumentRevisionState.RETURNED,
@@ -737,7 +777,7 @@ def institutional_objective_version_edit(
     )
 
 
-@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE, action="delete")
 @require_POST
 def institutional_objective_version_delete(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(
@@ -747,7 +787,7 @@ def institutional_objective_version_delete(request: HttpRequest, pk) -> HttpResp
     document = _guiding_document_for_user(
         request,
         item.document_revision.document_id,
-        manage=True,
+        action="delete",
     )
     try:
         item.delete()
@@ -758,14 +798,18 @@ def institutional_objective_version_delete(request: HttpRequest, pk) -> HttpResp
     return redirect("management:guiding-document-detail", pk=document.pk)
 
 
-@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@login_required
 def institutional_theme_edit(request: HttpRequest, revision_pk, pk=None) -> HttpResponse:
     revision = get_object_or_404(
         GuidingDocumentRevision.objects.select_related("document"),
         pk=revision_pk,
         document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
     )
-    document = _guiding_document_for_user(request, revision.document_id, manage=True)
+    document = _guiding_document_for_user(
+        request,
+        revision.document_id,
+        action="update" if pk else "create",
+    )
     if revision.state not in {
         GuidingDocumentRevisionState.DRAFT,
         GuidingDocumentRevisionState.RETURNED,
@@ -794,14 +838,18 @@ def institutional_theme_edit(request: HttpRequest, revision_pk, pk=None) -> Http
     )
 
 
-@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE, action="delete")
 @require_POST
 def institutional_theme_delete(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(
         InstitutionalTheme.objects.select_related("document_revision__document"),
         pk=pk,
     )
-    document = _guiding_document_for_user(request, item.document_revision.document_id, manage=True)
+    document = _guiding_document_for_user(
+        request,
+        item.document_revision.document_id,
+        action="delete",
+    )
     try:
         item.delete()
     except ValidationError as exc:
@@ -816,7 +864,7 @@ def institutional_theme_delete(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:guiding-document-detail", pk=document.pk)
 
 
-@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@login_required
 def institutional_indicator_target_edit(
     request: HttpRequest,
     version_pk,
@@ -827,7 +875,11 @@ def institutional_indicator_target_edit(
         pk=version_pk,
         document_revision__document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
     )
-    document = _guiding_document_for_user(request, version.document_revision.document_id, manage=True)
+    document = _guiding_document_for_user(
+        request,
+        version.document_revision.document_id,
+        action="update" if pk else "create",
+    )
     if version.document_revision.state not in {
         GuidingDocumentRevisionState.DRAFT,
         GuidingDocumentRevisionState.RETURNED,
@@ -868,7 +920,7 @@ def institutional_indicator_target_edit(
     )
 
 
-@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE)
+@capabilities_required(CapabilityCode.GUIDING_DOCUMENTS_MANAGE, action="delete")
 @require_POST
 def institutional_indicator_target_delete(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(
@@ -880,7 +932,7 @@ def institutional_indicator_target_delete(request: HttpRequest, pk) -> HttpRespo
     document = _guiding_document_for_user(
         request,
         item.institutional_objective_version.document_revision.document_id,
-        manage=True,
+        action="delete",
     )
     try:
         item.delete()

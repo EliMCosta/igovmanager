@@ -6,7 +6,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Role
+from core.models import Role, RoleAssignment
 from governance import models as m
 from governance.services.imports import _normalize_row
 from governance.services.oversight import approve_contract_review, submit_contract_review
@@ -85,7 +85,7 @@ def test_import_rejects_invalid_dates_money_and_status():
 def test_export_preserves_selected_unit_in_worker(client, user_factory, contract, other_unit):
     from governance.services.exports import generate_export
 
-    actor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    actor = user_factory(role=Role.CONTRACT_MANAGER)
     m.Contract.objects.create(
         number="OUTSIDE",
         year=2026,
@@ -149,8 +149,16 @@ def test_monitoring_recorder_reassignment_allows_new_recorder_to_decide(
             period, manager, commitment=commitment, actual_value=99, narrative="Apuração"
         )
     submit_monitoring_period(period, manager, approver)
-    replacement = user_factory(superuser=True)
-    actor = user_factory(role=Role.ADMIN) if assigner == "admin" else manager
+    replacement = user_factory(role=Role.GOVERNANCE_MANAGER)
+    cycle.final_body.members.add(replacement)
+    if assigner == "admin":
+        actor = user_factory(role=Role.ADMIN)
+        RoleAssignment.objects.create(user=actor, role=Role.GOVERNANCE_MANAGER, unit=None)
+        from tests.test_work import grant_work_management
+
+        grant_work_management(actor)
+    else:
+        actor = manager
     task = Task.objects.create(
         title="Revisar relatório",
         assignee=approver,
@@ -546,6 +554,7 @@ def test_plan_publication_preview_download_uses_public_artifact_and_publication_
     decide_plan_revision(revision, approver, **_decision("PDF-PREVIEW"))
     revision.refresh_from_db()
     generate_plan_artifacts(revision)
+    RoleAssignment.objects.create(user=manager, role=Role.EDITOR, unit=None)
     publication = prepare_draft(revision.plan, manager)
     publisher = user_factory(role=Role.PUBLISHER)
     client.force_login(publisher)

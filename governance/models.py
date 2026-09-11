@@ -18,7 +18,8 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from core.identity import ImmutableIdentityModel
-from core.models import CapabilityCode, OrganizationUnit, RoleAssignment, TimeStampedUUIDModel
+from core.models import CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
+from core.permissions import has_action_capability
 
 
 def default_alert_days() -> list[int]:
@@ -743,12 +744,13 @@ class GovernanceBody(TimeStampedUUIDModel):
                     )
         if self.chair_id and not self.chair.is_active:
             raise ValidationError({"chair": "A presidência deve ser atribuída a uma pessoa ativa."})
-        if self.chair_id and not self.chair.is_superuser:
-            scope = models.Q(unit__isnull=True)
-            if self.unit_id:
-                scope |= models.Q(unit_id=self.unit_id)
-            if not RoleAssignment.objects.filter(scope, user=self.chair, role__active=True).exists():
-                raise ValidationError({"chair": "A presidência deve atuar no escopo da instância."})
+        if self.chair_id and not has_action_capability(
+            self.chair,
+            CapabilityCode.GOVERNANCE_MANAGE,
+            "create" if self._state.adding else "update",
+            unit_id=str(self.unit_id or ""),
+        ):
+            raise ValidationError({"chair": "A presidência deve atuar no escopo da instância."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -3745,12 +3747,13 @@ class GuidingDocument(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável pelo documento deve estar ativo."})
-            if not self.owner.is_superuser:
-                scope = models.Q(unit__isnull=True)
-                if self.unit_id:
-                    scope |= models.Q(unit_id=self.unit_id)
-                if not RoleAssignment.objects.filter(scope, user=self.owner, role__active=True).exists():
-                    raise ValidationError({"owner": "O responsável deve atuar no escopo do documento."})
+            if not has_action_capability(
+                self.owner,
+                CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+                "create" if self._state.adding else "update",
+                unit_id=str(self.unit_id or ""),
+            ):
+                raise ValidationError({"owner": "O responsável deve atuar no escopo do documento."})
         if self.current_revision_id and self.current_revision.document_id != self.pk:
             raise ValidationError({"current_revision": "A revisão atual deve pertencer ao documento."})
 
@@ -5787,19 +5790,13 @@ class SupplierEvaluation(TimeStampedUUIDModel):
                 and previous.unit_id == self.unit_id
             )
         if validate_evaluator:
-            assignment_scope = models.Q(unit__isnull=True)
-            if self.unit_id:
-                assignment_scope |= models.Q(unit_id=self.unit_id)
             if not self.evaluator.is_active:
                 raise ValidationError({"evaluator": "O avaliador selecionado não está ativo."})
-            if (
-                not self.evaluator.is_superuser
-                and not RoleAssignment.objects.filter(
-                    assignment_scope,
-                    user_id=self.evaluator_id,
-                    role__active=True,
-                    role__capabilities__code=CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
-                ).exists()
+            if not has_action_capability(
+                self.evaluator,
+                CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
+                "create" if self._state.adding else "update",
+                unit_id=str(self.unit_id or ""),
             ):
                 raise ValidationError(
                     {"evaluator": "O avaliador não possui papel de gestão no escopo desta unidade."}

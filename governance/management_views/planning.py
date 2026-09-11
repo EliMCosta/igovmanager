@@ -27,7 +27,7 @@ from core.models import (
     OrganizationUnit,
 )
 from core.permissions import (
-    has_any_capability,
+    has_action_capability,
     scope_queryset,
 )
 from governance.forms import (
@@ -155,13 +155,26 @@ from governance.services.planning import (
 )
 
 
-def _planning_has_scope(user, cycle: PlanningCycle, capability: str) -> bool:
-    if user.is_superuser:
-        return True
+def _planning_has_scope(
+    user,
+    cycle: PlanningCycle,
+    capability: str,
+    *,
+    action: str | None = None,
+) -> bool:
+    action = action or {
+        "manage": "update",
+        "contribute": "create",
+        "approve": "approve",
+        "monitor": "read",
+    }.get(capability.rsplit(".", 1)[-1], "read")
     if cycle.scope == "INSTITUTIONAL":
-        return has_any_capability(user, capability, unit_id="")
+        return has_action_capability(user, capability, action, unit_id="")
     unit_ids = cycle.covered_units.values_list("pk", flat=True)
-    return all(has_any_capability(user, capability, unit_id=str(unit_id)) for unit_id in unit_ids)
+    return all(
+        has_action_capability(user, capability, action, unit_id=str(unit_id))
+        for unit_id in unit_ids
+    )
 
 
 def _planning_cycle_tab_url(cycle_pk, tab: str, revision=None, foundation=None) -> str:
@@ -245,7 +258,11 @@ def planning_list(request: HttpRequest) -> HttpResponse:
             "page": page,
             "focus": focus,
             "query": query,
-            "can_create": has_any_capability(request.user, CapabilityCode.PLANNING_MANAGE),
+            "can_create": has_action_capability(
+                request.user,
+                CapabilityCode.PLANNING_MANAGE,
+                "create",
+            ),
             **filters,
         },
     )
@@ -255,7 +272,13 @@ def planning_list(request: HttpRequest) -> HttpResponse:
 def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
     cycle = get_object_or_404(PlanningCycle, pk=pk) if pk else None
     if cycle:
-        ensure_cycle_manager(request.user, cycle)
+        ensure_cycle_manager(request.user, cycle, action="update")
+    elif not has_action_capability(
+        request.user,
+        CapabilityCode.PLANNING_MANAGE,
+        "create",
+    ):
+        raise PermissionDenied
     form = PlanningCycleForm(request.POST or None, instance=cycle)
     if request.method == "POST" and form.is_valid():
         try:
@@ -307,7 +330,7 @@ def planning_cycle_detail(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_team_member_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpResponse:
     cycle = get_object_or_404(PlanningCycle, pk=cycle_pk)
-    ensure_cycle_manager(request.user, cycle)
+    ensure_cycle_manager(request.user, cycle, action="update" if pk else "create")
     member = get_object_or_404(PlanningTeamMember, pk=pk, cycle=cycle) if pk else None
     unit_queryset = (
         cycle.covered_units.filter(active=True)
@@ -345,7 +368,7 @@ def planning_team_member_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpRe
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_foundation_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpResponse:
     cycle = get_object_or_404(PlanningCycle, pk=cycle_pk)
-    ensure_cycle_manager(request.user, cycle)
+    ensure_cycle_manager(request.user, cycle, action="update" if pk else "create")
     foundation = get_object_or_404(PlanningFoundationRevision, pk=pk, cycle=cycle) if pk else None
     if (
         foundation is None
@@ -404,8 +427,12 @@ def planning_campaign_edit(request: HttpRequest, foundation_pk) -> HttpResponse:
     foundation = get_object_or_404(
         PlanningFoundationRevision.objects.select_related("cycle"), pk=foundation_pk
     )
-    ensure_cycle_manager(request.user, foundation.cycle)
     campaign = getattr(foundation, "need_campaign", None)
+    ensure_cycle_manager(
+        request.user,
+        foundation.cycle,
+        action="update" if campaign else "create",
+    )
     if campaign and campaign.state != PlanningNeedCampaignState.DRAFT:
         raise PermissionDenied("Somente a campanha em rascunho pode ser editada.")
     form = PlanningNeedCampaignForm(request.POST or None, instance=campaign)
@@ -603,7 +630,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         revision=parent if parent_field == "plan_revision" else None,
         foundation=parent if parent_field == "foundation" else None,
     )
-    ensure_cycle_manager(request.user, cycle)
+    ensure_cycle_manager(request.user, cycle, action="update" if pk else "create")
     item = get_object_or_404(model, pk=pk, **{parent_field: parent}) if pk else None
     exclude = [parent_field]
     if model is PlanningAction:
@@ -700,7 +727,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     )
 
 
-@capabilities_required(CapabilityCode.PLANNING_MANAGE)
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="delete")
 @require_POST
 def planning_content_delete(request: HttpRequest, kind: str, pk) -> HttpResponse:
     if kind not in _PLANNING_CONTENT:
@@ -709,7 +736,7 @@ def planning_content_delete(request: HttpRequest, kind: str, pk) -> HttpResponse
     item = get_object_or_404(model, pk=pk)
     parent = getattr(item, parent_field)
     cycle = parent.cycle if parent_field == "foundation" else parent.plan.cycle
-    ensure_cycle_manager(request.user, cycle)
+    ensure_cycle_manager(request.user, cycle, action="delete")
     try:
         item.delete()
         messages.success(request, "Conteúdo removido.")
@@ -732,7 +759,7 @@ def planning_content_delete(request: HttpRequest, kind: str, pk) -> HttpResponse
     )
 
 
-@capabilities_required(CapabilityCode.PLANNING_MANAGE)
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="execute")
 @require_POST
 def planning_indicator_commitment_sync(request: HttpRequest, pk) -> HttpResponse:
     commitment = get_object_or_404(
@@ -762,7 +789,7 @@ def planning_ict_alignment_edit(
         pk=objective_pk,
     )
     cycle = objective.plan_revision.plan.cycle
-    ensure_cycle_manager(request.user, cycle)
+    ensure_cycle_manager(request.user, cycle, action="update" if pk else "create")
     item = (
         get_object_or_404(
             ICTObjectiveAlignment,
@@ -808,7 +835,7 @@ def planning_ict_alignment_edit(
     )
 
 
-@capabilities_required(CapabilityCode.PLANNING_MANAGE)
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="delete")
 @require_POST
 def planning_ict_alignment_delete(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(
@@ -816,7 +843,7 @@ def planning_ict_alignment_delete(request: HttpRequest, pk) -> HttpResponse:
         pk=pk,
     )
     cycle = item.ict_objective_version.plan_revision.plan.cycle
-    ensure_cycle_manager(request.user, cycle)
+    ensure_cycle_manager(request.user, cycle, action="delete")
     try:
         item.delete()
     except ValidationError as exc:
@@ -914,7 +941,7 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
         }:
             raise PermissionDenied("A necessidade não está editável por você.")
     allowed_units = need_contributor_units(request.user, campaign)
-    if not request.user.is_superuser and not allowed_units.exists():
+    if not allowed_units.exists():
         raise PermissionDenied("Você não pode contribuir nesta campanha.")
     form = PlanningNeedForm(request.POST or None, instance=need)
     form.fields["unit"].queryset = allowed_units
@@ -1009,7 +1036,8 @@ def planning_need_action(request: HttpRequest, pk, action: str) -> HttpResponse:
 @require_POST
 def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpResponse:
     foundation = get_object_or_404(PlanningFoundationRevision.objects.select_related("cycle"), pk=pk)
-    ensure_cycle_manager(request.user, foundation.cycle)
+    permission_action = "update" if action in {"submit-work", "submit-inventory"} else "execute"
+    ensure_cycle_manager(request.user, foundation.cycle, action=permission_action)
     try:
         if action in {"submit-work", "submit-inventory"}:
             form = PlanningRecorderForm(
@@ -1089,7 +1117,7 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpResponse:
     plan = get_object_or_404(ICTPlan.objects.select_related("cycle__current_foundation"), pk=plan_pk)
-    ensure_cycle_manager(request.user, plan.cycle)
+    ensure_cycle_manager(request.user, plan.cycle, action="update" if pk else "create")
     revision = get_object_or_404(ICTPlanRevision, pk=pk, plan=plan) if pk else None
     if revision and revision.state not in {
         ICTPlanRevisionState.DRAFT,
@@ -1136,7 +1164,7 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
     )
 
 
-@capabilities_required(CapabilityCode.PLANNING_MANAGE)
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="publish")
 @require_POST
 def planning_plan_submit(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(ICTPlanRevision.objects.select_related("plan__cycle"), pk=pk)
@@ -1192,7 +1220,7 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.PLANNING_MANAGE)
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="create")
 def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
     from django import forms
 
@@ -1244,7 +1272,7 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.PLANNING_MANAGE)
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="import")
 def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse:
     plan = get_object_or_404(ICTPlan.objects.select_related("cycle__final_body"), pk=plan_pk)
     ensure_cycle_manager(request.user, plan.cycle)
@@ -1306,7 +1334,7 @@ def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse
     )
 
 
-@capabilities_required(CapabilityCode.PLANNING_MANAGE)
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="import")
 def planning_artifact_upload(request: HttpRequest, revision_pk) -> HttpResponse:
     revision = get_object_or_404(ICTPlanRevision.objects.select_related("plan__cycle"), pk=revision_pk)
     form = PlanningSignedArtifactForm(request.POST or None, request.FILES or None)
@@ -1337,7 +1365,7 @@ def planning_artifact_upload(request: HttpRequest, revision_pk) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.PLANNING_MANAGE)
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="publish")
 @require_POST
 def planning_artifact_withdraw(request: HttpRequest, pk) -> HttpResponse:
     artifact = get_object_or_404(PlanningArtifact.objects.select_related("plan_revision__plan__cycle"), pk=pk)
@@ -1358,6 +1386,21 @@ def planning_artifact_download(request: HttpRequest, pk) -> HttpResponse:
     )
     cycle = artifact.plan_revision.plan.cycle
     if not can_view_cycle(request.user, cycle):
+        raise PermissionDenied
+    unit_ids = (
+        {""}
+        if cycle.scope == "INSTITUTIONAL"
+        else {str(value) for value in cycle.covered_units.values_list("pk", flat=True)}
+    )
+    if not unit_ids or not all(
+        has_action_capability(
+            request.user,
+            CapabilityCode.PLANNING_MANAGE,
+            "export",
+            unit_id=unit_id,
+        )
+        for unit_id in unit_ids
+    ):
         raise PermissionDenied
     if artifact.kind in {
         PlanningArtifactKind.GENERATED_INTERNAL,
@@ -1384,6 +1427,21 @@ def planning_decision_evidence(request: HttpRequest, pk) -> HttpResponse:
     )
     if not can_view_cycle(request.user, cycle, restricted=True):
         raise PermissionDenied("A evidência integral exige acesso ao conteúdo restrito do ciclo.")
+    unit_ids = (
+        {""}
+        if cycle.scope == "INSTITUTIONAL"
+        else {str(value) for value in cycle.covered_units.values_list("pk", flat=True)}
+    )
+    if not unit_ids or not all(
+        has_action_capability(
+            request.user,
+            CapabilityCode.PLANNING_MANAGE,
+            "export",
+            unit_id=unit_id,
+        )
+        for unit_id in unit_ids
+    ):
+        raise PermissionDenied
     if not decision.evidence:
         raise Http404("A decisão possui evidência externa.")
     response = FileResponse(
@@ -1439,6 +1497,15 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
 
     if kind not in _MONITORING_FORMS:
         raise Http404
+    permission_action = "update" if pk else "create"
+    if not any(
+        has_action_capability(request.user, capability, permission_action)
+        for capability in (
+            CapabilityCode.PLANNING_MONITOR,
+            CapabilityCode.PLANNING_CONTRIBUTE,
+        )
+    ):
+        raise PermissionDenied
     period = get_object_or_404(
         PlanningMonitoringPeriod.objects.select_related("plan_revision__plan__cycle"),
         pk=period_pk,
@@ -1465,6 +1532,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
             request.user,
             revision.plan.cycle,
             owner_id=owner_id,
+            action="update",
         )
     if kind == "indicator":
         commitments = monitoring_targets(period, kind, request.user, editable_only=True).select_related(
@@ -1570,6 +1638,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                 request.user,
                 period.plan_revision.plan.cycle,
                 owner_id=owner_id,
+                action=permission_action,
             )
             saved.save()
         except (ValidationError, PermissionDenied) as exc:
@@ -1591,7 +1660,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
     )
 
 
-@capabilities_required(CapabilityCode.PLANNING_MONITOR)
+@capabilities_required(CapabilityCode.PLANNING_MONITOR, action="publish")
 @require_POST
 def planning_monitoring_submit(request: HttpRequest, pk) -> HttpResponse:
     period = get_object_or_404(
@@ -1654,7 +1723,7 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.PLANNING_MANAGE)
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="update")
 @require_POST
 def planning_need_disposition(request, revision_pk, need_pk):
     from governance.services.planning import set_need_disposition

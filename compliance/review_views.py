@@ -2,13 +2,14 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from compliance.models import ControlTest, ControlTestRevision
 from compliance.permissions import (
+    can_export_program,
     can_manage_program,
     can_review_program,
     ensure_program_access,
@@ -141,6 +142,8 @@ def finding_disposition(request, pk):
 @transaction.atomic
 def request_rta(request, pk):
     a = get_object_or_404(scoped_assessments(request.user), pk=pk, state="APROVADA")
+    if not can_export_program(request.user, a.campaign.program):
+        raise PermissionDenied
     from compliance.services.reports import create_rta
 
     create_rta(a, request.user)

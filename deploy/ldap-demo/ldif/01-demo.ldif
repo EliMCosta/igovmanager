@@ -171,6 +171,7 @@ dn: cn=govtic-gestores-governanca,ou=groups,dc=govtic,dc=local
 objectClass: groupOfNames
 cn: govtic-gestores-governanca
 member: uid=bruno.governanca,ou=users,dc=govtic,dc=local
+member: uid=diego.arquiteto,ou=users,dc=govtic,dc=local
 
 dn: cn=govtic-gestores-conformidade,ou=groups,dc=govtic,dc=local
 objectClass: groupOfNames
@@ -182,7 +183,6 @@ dn: cn=govtic-arquitetos,ou=groups,dc=govtic,dc=local
 objectClass: groupOfNames
 cn: govtic-arquitetos
 member: uid=diego.arquiteto,ou=users,dc=govtic,dc=local
-member: uid=hugo.auditor,ou=users,dc=govtic,dc=local
 
 dn: cn=govtic-arquitetos-tic,ou=groups,dc=govtic,dc=local
 objectClass: groupOfNames
@@ -200,11 +200,6 @@ objectClass: groupOfNames
 cn: govtic-gestores-contrato-tic
 member: uid=katia.tic,ou=users,dc=govtic,dc=local
 
-dn: cn=govtic-fiscais,ou=groups,dc=govtic,dc=local
-objectClass: groupOfNames
-cn: govtic-fiscais
-member: uid=elena.contratos,ou=users,dc=govtic,dc=local
-
 dn: cn=govtic-fiscais-adm,ou=groups,dc=govtic,dc=local
 objectClass: groupOfNames
 cn: govtic-fiscais-adm
@@ -219,7 +214,7 @@ member: uid=katia.tic,ou=users,dc=govtic,dc=local
 dn: cn=govtic-publicadores,ou=groups,dc=govtic,dc=local
 objectClass: groupOfNames
 cn: govtic-publicadores
-member: uid=gina.editorial,ou=users,dc=govtic,dc=local
+member: uid=joao.multifuncao,ou=users,dc=govtic,dc=local
 
 dn: cn=govtic-auditores,ou=groups,dc=govtic,dc=local
 objectClass: groupOfNames
@@ -234,6 +229,11 @@ member: uid=bruno.governanca,ou=users,dc=govtic,dc=local
 member: uid=carla.conformidade,ou=users,dc=govtic,dc=local
 member: uid=fabio.fiscal,ou=users,dc=govtic,dc=local
 member: uid=iris.leitora,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-leitores-tic,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-leitores-tic
+member: uid=katia.tic,ou=users,dc=govtic,dc=local
 
 dn: cn=govtic-multifuncao,ou=groups,dc=govtic,dc=local
 objectClass: groupOfNames

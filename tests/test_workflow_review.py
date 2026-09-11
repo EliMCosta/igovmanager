@@ -43,7 +43,7 @@ def test_document_revision_rejects_invalid_source(client, user_factory, value, s
 def test_plan_publication_rejects_malformed_reviewer_without_changing_state(
     client, planning_case, user_factory, action
 ):
-    admin = user_factory(role=Role.ADMIN)
+    admin = user_factory(role=Role.EDITOR if action == "submit" else Role.PUBLISHER)
     plan = planning_case[5].plan
     publication = Publication.objects.create(
         resource_type="PLAN",
@@ -69,7 +69,7 @@ def test_plan_publication_rejects_malformed_reviewer_without_changing_state(
 
 @pytest.mark.parametrize("action", ["submit", "reassign"])
 def test_plan_publication_api_rejects_malformed_reviewer(client, planning_case, user_factory, action):
-    admin = user_factory(role=Role.ADMIN)
+    admin = user_factory(role=Role.EDITOR if action == "submit" else Role.PUBLISHER)
     publication = Publication.objects.create(
         resource_type="PLAN",
         resource_id=planning_case[5].plan_id,

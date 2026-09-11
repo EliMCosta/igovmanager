@@ -3,7 +3,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import decorators, permissions, response, status, viewsets
 
 from core.models import CapabilityCode
-from core.permissions import has_any_capability
+from core.permissions import has_action_capability
 from integrations.models import ExternalMapping, GLPIConnection
 from integrations.serializers import (
     ExternalMappingSerializer,
@@ -15,14 +15,47 @@ from integrations.services import request_connection_sync, request_mapping_recon
 
 class AdminIntegrationPermission(permissions.BasePermission):
     def has_permission(self, request, view):
-        if request.method in permissions.SAFE_METHODS:
-            return has_any_capability(
+        operation = getattr(view, "action", "")
+        if getattr(view, "requires_synced_data_permission", False):
+            if operation == "reconcile":
+                return has_action_capability(
+                    request.user,
+                    CapabilityCode.SYNCED_DATA_MANAGE,
+                    "execute",
+                    unit_id="",
+                )
+            return has_action_capability(
                 request.user,
-                CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
-                CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+                CapabilityCode.SYNCED_DATA_VIEW,
+                "read",
                 unit_id="",
             )
-        return has_any_capability(request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, unit_id="")
+        if operation in {"sync", "test", "reconcile"}:
+            return has_action_capability(
+                request.user,
+                CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+                "execute",
+                unit_id="",
+            )
+        if request.method in permissions.SAFE_METHODS:
+            return has_action_capability(
+                request.user,
+                CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+                "read",
+                unit_id="",
+            ) or has_action_capability(
+                request.user,
+                CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+                "read",
+                unit_id="",
+            )
+        action = "create" if request.method == "POST" else "delete" if request.method == "DELETE" else "update"
+        return has_action_capability(
+            request.user,
+            CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+            action,
+            unit_id="",
+        )
 
 
 class GLPIConnectionViewSet(viewsets.ModelViewSet):
@@ -50,6 +83,7 @@ class GLPIConnectionViewSet(viewsets.ModelViewSet):
 
 
 class ExternalMappingViewSet(viewsets.ReadOnlyModelViewSet):
+    requires_synced_data_permission = True
     queryset = ExternalMapping.objects.select_related("connection")
     serializer_class = ExternalMappingSerializer
     permission_classes = [AdminIntegrationPermission]
@@ -57,7 +91,12 @@ class ExternalMappingViewSet(viewsets.ReadOnlyModelViewSet):
     @extend_schema(request=ReconciliationInputSerializer)
     @decorators.action(detail=True, methods=["post"])
     def reconcile(self, request, pk=None):
-        if not has_any_capability(request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, unit_id=""):
+        if not has_action_capability(
+            request.user,
+            CapabilityCode.SYNCED_DATA_MANAGE,
+            "execute",
+            unit_id="",
+        ):
             return response.Response({"detail": "Sem permissão."}, status=status.HTTP_403_FORBIDDEN)
         mapping = self.get_object()
         payload = ReconciliationInputSerializer(data=request.data)

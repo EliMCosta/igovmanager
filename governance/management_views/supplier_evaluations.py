@@ -15,21 +15,16 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
-from core.models import (
-    CapabilityCode,
-    Role,
-)
+from core.models import CapabilityCode
 from core.permissions import (
-    has_any_capability,
-    has_role,
+    has_action_capability,
 )
 from governance.forms import (
     SupplierActionCompletionForm,
     SupplierEvaluationForm,
 )
 from governance.management_views.common import (
-    _check_role_unit,
-    _check_unit,
+    _check_action_unit,
     _error_message,
     _form_error_message,
     _limit_form_units,
@@ -40,7 +35,6 @@ from governance.management_views.common import (
     _scoped,
     _workflow_actions,
     capabilities_required,
-    roles_required,
 )
 from governance.models import (
     EvaluationState,
@@ -204,10 +198,7 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
         unit_id=evaluation.unit_id,
         can_edit=(
             evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}
-            and (
-                evaluation.evaluator_id == request.user.pk
-                or has_role(request.user, Role.ADMIN, unit_id=str(evaluation.unit_id))
-            )
+            and evaluation.evaluator_id == request.user.pk
         ),
         can_submit=(
             evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}
@@ -220,11 +211,11 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
         and evaluation.action_plan
         and not evaluation.action_completed_at
         and (
-            evaluation.evaluator_id == request.user.pk
-            or has_any_capability(
-                request.user,
-                *SUPPLIER_EVALUATION_REVIEW_ROLES,
-                unit_id=str(evaluation.unit_id),
+            any(
+                has_action_capability(
+                    request.user, role, "execute", unit_id=str(evaluation.unit_id)
+                )
+                for role in SUPPLIER_EVALUATION_REVIEW_ROLES
             )
         )
     )
@@ -247,19 +238,31 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(*SUPPLIER_EVALUATION_ROLES)
 def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if not any(
+        has_action_capability(request.user, role, action)
+        for role in SUPPLIER_EVALUATION_ROLES
+    ):
+        raise PermissionDenied
     evaluation = get_object_or_404(SupplierEvaluation, pk=pk) if pk else None
     if evaluation:
-        _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_ROLES)
+        _check_action_unit(
+            request.user,
+            evaluation.unit_id,
+            "update",
+            *SUPPLIER_EVALUATION_ROLES,
+        )
         if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
             raise PermissionDenied("Somente avaliações editáveis podem ser alteradas.")
-        if evaluation.evaluator_id != request.user.pk and not has_role(
-            request.user,
-            Role.ADMIN,
-            unit_id=str(evaluation.unit_id),
-        ):
+        if evaluation.evaluator_id != request.user.pk:
             raise PermissionDenied("Somente o avaliador responsável pode alterar a avaliação.")
     form = SupplierEvaluationForm(request.POST or None, instance=evaluation)
-    _limit_form_units(form, request.user, *SUPPLIER_EVALUATION_ROLES)
+    _limit_form_units(
+        form,
+        request.user,
+        *SUPPLIER_EVALUATION_ROLES,
+        action="update" if evaluation else "create",
+    )
     form.fields["supplier"].queryset = scoped_suppliers(request.user)
     if request.method == "POST" and form.is_valid():
         saved = form.save()
@@ -280,11 +283,16 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@capabilities_required(*SUPPLIER_EVALUATION_ROLES)
+@capabilities_required(*SUPPLIER_EVALUATION_ROLES, action="update")
 @require_POST
 def supplier_evaluation_submit(request: HttpRequest, pk) -> HttpResponse:
     evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
-    _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_ROLES)
+    _check_action_unit(
+        request.user,
+        evaluation.unit_id,
+        "update",
+        *SUPPLIER_EVALUATION_ROLES,
+    )
     try:
         reviewer = _posted_reviewer(
             request,
@@ -299,11 +307,16 @@ def supplier_evaluation_submit(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:supplier-evaluation-detail", pk=pk)
 
 
-@capabilities_required(*SUPPLIER_EVALUATION_REVIEW_ROLES)
+@capabilities_required(*SUPPLIER_EVALUATION_REVIEW_ROLES, action="review")
 @require_POST
 def supplier_evaluation_return(request: HttpRequest, pk) -> HttpResponse:
     evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
-    _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_REVIEW_ROLES)
+    _check_action_unit(
+        request.user,
+        evaluation.unit_id,
+        "review",
+        *SUPPLIER_EVALUATION_REVIEW_ROLES,
+    )
     try:
         return_supplier_evaluation(evaluation, request.user, reason=_posted_reason(request))
         messages.success(request, "Avaliação devolvida para correção.")
@@ -312,11 +325,16 @@ def supplier_evaluation_return(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:supplier-evaluation-detail", pk=pk)
 
 
-@capabilities_required(*SUPPLIER_EVALUATION_REVIEW_ROLES)
+@capabilities_required(*SUPPLIER_EVALUATION_REVIEW_ROLES, action="approve")
 @require_POST
 def supplier_evaluation_approve(request: HttpRequest, pk) -> HttpResponse:
     evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
-    _check_unit(request.user, evaluation.unit_id, *SUPPLIER_EVALUATION_REVIEW_ROLES)
+    _check_action_unit(
+        request.user,
+        evaluation.unit_id,
+        "approve",
+        *SUPPLIER_EVALUATION_REVIEW_ROLES,
+    )
     try:
         approve_supplier_evaluation(evaluation, request.user)
         messages.success(request, "Avaliação aprovada.")
@@ -325,11 +343,16 @@ def supplier_evaluation_approve(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:supplier-evaluation-detail", pk=pk)
 
 
-@roles_required(Role.ADMIN)
+@login_required
 @require_POST
 def supplier_evaluation_reassign(request: HttpRequest, pk) -> HttpResponse:
     evaluation = get_object_or_404(SupplierEvaluation, pk=pk)
-    _check_role_unit(request.user, evaluation.unit_id, Role.ADMIN)
+    _check_action_unit(
+        request.user,
+        evaluation.unit_id,
+        "reassign",
+        *SUPPLIER_EVALUATION_REVIEW_ROLES,
+    )
     try:
         reviewer, reason = _posted_reassignment(
             request,
@@ -348,6 +371,12 @@ def supplier_evaluation_reassign(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def supplier_evaluation_complete_action(request: HttpRequest, pk) -> HttpResponse:
     evaluation = get_object_or_404(_scoped(SupplierEvaluation.objects.all(), request), pk=pk)
+    _check_action_unit(
+        request.user,
+        evaluation.unit_id,
+        "execute",
+        *SUPPLIER_EVALUATION_REVIEW_ROLES,
+    )
     form = SupplierActionCompletionForm(
         request.POST,
         responsible_queryset=reviewer_queryset(

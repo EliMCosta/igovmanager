@@ -254,6 +254,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "compliance:report-list",
         "compliance:tracking-list",
         "management:access-role-list",
+        "management:segregation-rule-list",
         "management:audit-list",
         "management:change-list",
         "management:continuity-list",
@@ -1004,6 +1005,10 @@ _route("management", "access-role-detail", "settings-roles", "Papel", label_sour
 _route("management", "access-role-edit", "settings-roles", "Editar papel")
 _route("management", "access-role-clone", "settings-roles", "Clonar papel")
 _route("management", "access-role-deactivate", "settings-roles")
+_route("management", "segregation-rule-list", "settings-roles", "Matriz de segregação")
+_route("management", "segregation-rule-create", "settings-roles", "Nova incompatibilidade")
+_route("management", "segregation-rule-edit", "settings-roles", "Editar incompatibilidade")
+_route("management", "segregation-rule-delete", "settings-roles")
 _route("management", "role-assignment-create", "settings-users", "Nova atribuição de papel")
 _route("management", "role-assignment-edit", "settings-users", "Editar atribuição de papel")
 _route("management", "role-assignment-delete", "settings-users")

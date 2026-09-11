@@ -5,8 +5,8 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
-from core.models import CapabilityCode, NotificationSeverity, Role
-from core.permissions import has_any_capability, has_role, scope_queryset
+from core.models import CapabilityCode, NotificationSeverity
+from core.permissions import has_action_capability, scope_queryset
 from governance.models import (
     AcceptanceRecommendation,
     ChangeAssessment,
@@ -41,6 +41,16 @@ CONTINUITY_REVIEW_ROLES = (CapabilityCode.CONTINUITY_REVIEW,)
 SUPPLIER_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
 CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
+
+
+def _can_action(user, roles, action: str, unit_id=None) -> bool:
+    scope = str(unit_id) if unit_id else ""
+    return any(has_action_capability(user, role, action, unit_id=scope) for role in roles)
+
+
+def _require_action(user, roles, action: str, unit_id=None) -> None:
+    if not _can_action(user, roles, action, unit_id):
+        raise ValidationError(f"O usuário não possui a permissão {action} neste escopo.")
 
 CRITICALITY_SCORE = {
     Criticality.LOW: 1,
@@ -141,7 +151,7 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
     change = ChangeAssessment.objects.select_for_update(of=("self",)).get(pk=change.pk)
     if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
         raise ValidationError("Somente uma mudança editável pode ser avaliada.")
-    if not has_any_capability(actor, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id)):
+    if not _can_action(actor, CHANGE_WRITE_ROLES, "execute", change.unit_id):
         raise ValidationError("O usuário não pode avaliar mudanças neste escopo.")
     validate_reviewer(
         reviewer,
@@ -157,7 +167,7 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
 
     from governance.services.topology import scoped_topology_nodes
 
-    visible_nodes = scoped_topology_nodes(actor)
+    visible_nodes = scoped_topology_nodes(actor, roles=CHANGE_WRITE_ROLES)
     impacted = {}
     impacted_processes = {}
     for node in targets:
@@ -280,6 +290,7 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
     )
     if change.status != ChangeStatus.ASSESSED:
         raise ValidationError("Somente uma mudança avaliada pode receber decisão.")
+    _require_action(actor, CHANGE_REVIEW_ROLES, "approve", change.unit_id)
     require_assigned_reviewer(
         change.decision_reviewer,
         actor,
@@ -314,7 +325,7 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
 @transaction.atomic
 def close_change(change, actor, *, outcome, notes):
     change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
-    if not has_any_capability(actor, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id)):
+    if not _can_action(actor, CHANGE_WRITE_ROLES, "execute", change.unit_id):
         raise ValidationError("O usuário não pode encerrar mudanças neste escopo.")
     if change.status != ChangeStatus.APPROVED:
         raise ValidationError("Somente mudanças aprovadas podem registrar este resultado.")
@@ -358,6 +369,7 @@ def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAsse
     )
     if change.status != ChangeStatus.ASSESSED:
         raise ValidationError("Somente uma mudança avaliada pode ser devolvida.")
+    _require_action(actor, CHANGE_REVIEW_ROLES, "review", change.unit_id)
     require_assigned_reviewer(
         change.decision_reviewer,
         actor,
@@ -394,8 +406,11 @@ def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -
     )
     if change.status != ChangeStatus.ASSESSED:
         raise ValidationError("Somente mudanças aguardando decisão podem ser reatribuídas.")
-    if not has_role(actor, Role.ADMIN, unit_id=str(change.unit_id)):
-        raise ValidationError("Somente um administrador do escopo pode reatribuir a decisão.")
+    if not any(
+        has_action_capability(actor, role, "reassign", unit_id=str(change.unit_id))
+        for role in CHANGE_REVIEW_ROLES
+    ):
+        raise ValidationError("Você não possui a permissão para reatribuir a decisão.")
     reason = reason.strip()
     if not reason:
         raise ValidationError("Informe o motivo da reatribuição.")
@@ -439,7 +454,7 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
     if measurement.measured_by_id != actor.pk:
         raise ValidationError("Somente quem registrou a medição pode submetê-la.")
     unit_id = str(measurement.indicator.unit_id) if measurement.indicator.unit_id else ""
-    if not has_any_capability(actor, *INDICATOR_WRITE_ROLES, unit_id=unit_id):
+    if not _can_action(actor, INDICATOR_WRITE_ROLES, "update", unit_id):
         raise ValidationError("O usuário não pode submeter medições neste escopo.")
     validate_reviewer(
         reviewer,
@@ -474,6 +489,7 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
     _ensure_individual_measurement(measurement)
     if measurement.state != MeasurementState.REVIEW:
         raise ValidationError("Somente uma medição em revisão pode ser devolvida.")
+    _require_action(actor, INDICATOR_REVIEW_ROLES, "review", measurement.indicator.unit_id)
     require_assigned_reviewer(
         measurement.reviewer,
         actor,
@@ -511,6 +527,7 @@ def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMe
     _ensure_individual_measurement(measurement)
     if measurement.state != MeasurementState.REVIEW:
         raise ValidationError("Somente uma medição em revisão pode ser aprovada.")
+    _require_action(actor, INDICATOR_REVIEW_ROLES, "approve", measurement.indicator.unit_id)
     require_assigned_reviewer(
         measurement.reviewer,
         actor,
@@ -547,8 +564,11 @@ def reassign_measurement(
     if measurement.state != MeasurementState.REVIEW:
         raise ValidationError("Somente uma medição em revisão pode ser reatribuída.")
     unit_id = str(measurement.indicator.unit_id) if measurement.indicator.unit_id else ""
-    if not has_role(actor, Role.ADMIN, unit_id=unit_id):
-        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+    if not any(
+        has_action_capability(actor, role, "reassign", unit_id=unit_id)
+        for role in INDICATOR_REVIEW_ROLES
+    ):
+        raise ValidationError("Você não possui a permissão para reatribuir a revisão.")
     reason = reason.strip()
     if not reason:
         raise ValidationError("Informe o motivo da reatribuição.")
@@ -622,7 +642,7 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
         raise ValidationError("Somente uma fiscalização editável pode ser submetida.")
     if review.prepared_by_id != actor.pk:
         raise ValidationError("Somente quem preparou a fiscalização pode submetê-la.")
-    if not has_any_capability(actor, *CONTRACT_WRITE_ROLES, unit_id=str(review.contract.unit_id)):
+    if not _can_action(actor, CONTRACT_WRITE_ROLES, "update", review.contract.unit_id):
         raise ValidationError("O usuário não pode submeter fiscalizações neste escopo.")
     validate_reviewer(
         reviewer,
@@ -663,6 +683,7 @@ def return_contract_review(
     )
     if review.state != MeasurementState.REVIEW:
         raise ValidationError("Somente uma fiscalização em revisão pode ser devolvida.")
+    _require_action(actor, CONTRACT_REVIEW_ROLES, "review", review.contract.unit_id)
     require_assigned_reviewer(
         review.reviewer,
         actor,
@@ -700,6 +721,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
     )
     if review.state != MeasurementState.REVIEW:
         raise ValidationError("Somente uma fiscalização em revisão pode ser aprovada.")
+    _require_action(actor, CONTRACT_REVIEW_ROLES, "approve", review.contract.unit_id)
     require_assigned_reviewer(
         review.reviewer,
         actor,
@@ -766,8 +788,11 @@ def reassign_contract_review(
     )
     if review.state != MeasurementState.REVIEW:
         raise ValidationError("Somente uma fiscalização em revisão pode ser reatribuída.")
-    if not has_role(actor, Role.ADMIN, unit_id=str(review.contract.unit_id)):
-        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+    if not any(
+        has_action_capability(actor, role, "reassign", unit_id=str(review.contract.unit_id))
+        for role in CONTRACT_REVIEW_ROLES
+    ):
+        raise ValidationError("Você não possui a permissão para reatribuir a revisão.")
     reason = reason.strip()
     if not reason:
         raise ValidationError("Informe o motivo da reatribuição.")
@@ -809,7 +834,7 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
         ContinuityPlanStatus.REVIEW_REQUIRED,
     }:
         raise ValidationError("Somente um plano editável pode ser submetido.")
-    if not has_any_capability(actor, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id)):
+    if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", plan.unit_id):
         raise ValidationError("O usuário não pode submeter planos neste escopo.")
     validate_reviewer(
         reviewer,
@@ -843,6 +868,7 @@ def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> Conti
     )
     if plan.status != ContinuityPlanStatus.REVIEW:
         raise ValidationError("Somente um plano em revisão pode ser devolvido.")
+    _require_action(actor, CONTINUITY_REVIEW_ROLES, "review", plan.unit_id)
     require_assigned_reviewer(
         plan.reviewer,
         actor,
@@ -879,6 +905,7 @@ def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
     )
     if plan.status != ContinuityPlanStatus.REVIEW:
         raise ValidationError("Somente um plano em revisão pode ser aprovado.")
+    _require_action(actor, CONTINUITY_REVIEW_ROLES, "approve", plan.unit_id)
     require_assigned_reviewer(
         plan.reviewer,
         actor,
@@ -908,8 +935,11 @@ def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: s
     plan = ContinuityPlan.objects.select_for_update(of=("self",)).select_related("reviewer").get(pk=plan.pk)
     if plan.status != ContinuityPlanStatus.REVIEW:
         raise ValidationError("Somente um plano em revisão pode ser reatribuído.")
-    if not has_role(actor, Role.ADMIN, unit_id=str(plan.unit_id)):
-        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+    if not any(
+        has_action_capability(actor, role, "reassign", unit_id=str(plan.unit_id))
+        for role in CONTINUITY_REVIEW_ROLES
+    ):
+        raise ValidationError("Você não possui a permissão para reatribuir a revisão.")
     reason = reason.strip()
     if not reason:
         raise ValidationError("Informe o motivo da reatribuição.")
@@ -951,6 +981,7 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
         raise ValidationError("Somente uma avaliação editável pode ser submetida.")
     if evaluation.evaluator_id != actor.pk:
         raise ValidationError("Somente o avaliador responsável pode submeter a avaliação.")
+    _require_action(actor, (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,), "update", evaluation.unit_id)
     validate_reviewer(
         reviewer,
         roles=SUPPLIER_REVIEW_ROLES,
@@ -983,6 +1014,7 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
     )
     if evaluation.state != EvaluationState.REVIEW:
         raise ValidationError("Somente uma avaliação em revisão pode ser devolvida.")
+    _require_action(actor, SUPPLIER_REVIEW_ROLES, "review", evaluation.unit_id)
     require_assigned_reviewer(
         evaluation.reviewer,
         actor,
@@ -1019,6 +1051,7 @@ def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> Suppli
     )
     if evaluation.state != EvaluationState.REVIEW:
         raise ValidationError("Somente uma avaliação em revisão pode ser aprovada.")
+    _require_action(actor, SUPPLIER_REVIEW_ROLES, "approve", evaluation.unit_id)
     require_assigned_reviewer(
         evaluation.reviewer,
         actor,
@@ -1053,8 +1086,11 @@ def reassign_supplier_evaluation(
     )
     if evaluation.state != EvaluationState.REVIEW:
         raise ValidationError("Somente uma avaliação em revisão pode ser reatribuída.")
-    if not has_role(actor, Role.ADMIN, unit_id=str(evaluation.unit_id)):
-        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+    if not any(
+        has_action_capability(actor, role, "reassign", unit_id=str(evaluation.unit_id))
+        for role in SUPPLIER_REVIEW_ROLES
+    ):
+        raise ValidationError("Você não possui a permissão para reatribuir a revisão.")
     reason = reason.strip()
     if not reason:
         raise ValidationError("Informe o motivo da reatribuição.")
@@ -1103,11 +1139,7 @@ def complete_continuity_exercise(
     )
     if exercise.outcome != ExerciseOutcome.PLANNED:
         raise ValidationError("Somente um exercício planejado pode ser concluído.")
-    if not has_any_capability(
-        actor,
-        *CONTINUITY_WRITE_ROLES,
-        unit_id=str(exercise.plan.unit_id),
-    ):
+    if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", exercise.plan.unit_id):
         raise ValidationError("O usuário não pode concluir exercícios neste escopo.")
     if outcome not in {
         ExerciseOutcome.SUCCESS,
@@ -1153,11 +1185,7 @@ def cancel_continuity_exercise(
     )
     if exercise.outcome != ExerciseOutcome.PLANNED:
         raise ValidationError("Somente um exercício planejado pode ser cancelado.")
-    if not has_any_capability(
-        actor,
-        *CONTINUITY_WRITE_ROLES,
-        unit_id=str(exercise.plan.unit_id),
-    ):
+    if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", exercise.plan.unit_id):
         raise ValidationError("O usuário não pode cancelar exercícios neste escopo.")
     reason = reason.strip()
     if not reason:
@@ -1193,11 +1221,7 @@ def retire_continuity_plan(
     plan = ContinuityPlan.objects.select_for_update(of=("self",)).get(pk=plan.pk)
     if plan.status == ContinuityPlanStatus.RETIRED:
         raise ValidationError("O plano já está retirado.")
-    if not has_any_capability(
-        actor,
-        *CONTINUITY_WRITE_ROLES,
-        unit_id=str(plan.unit_id),
-    ):
+    if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", plan.unit_id):
         raise ValidationError("O usuário não pode retirar planos neste escopo.")
     if plan.exercises.filter(outcome=ExerciseOutcome.PLANNED).exists():
         raise ValidationError("Conclua ou cancele os exercícios planejados antes de retirar o plano.")
@@ -1241,15 +1265,7 @@ def complete_supplier_action(
         raise ValidationError("A avaliação não possui plano de ação.")
     if evaluation.action_completed_at:
         raise ValidationError("O plano de ação já foi concluído.")
-    if (
-        not has_any_capability(
-            actor,
-            *SUPPLIER_REVIEW_ROLES,
-            unit_id=str(evaluation.unit_id),
-        )
-        and evaluation.evaluator_id != actor.pk
-    ):
-        raise ValidationError("O usuário não pode concluir este plano de ação.")
+    _require_action(actor, SUPPLIER_REVIEW_ROLES, "execute", evaluation.unit_id)
     validate_reviewer(
         responsible,
         roles=SUPPLIER_REVIEW_ROLES,

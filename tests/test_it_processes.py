@@ -538,6 +538,7 @@ def test_process_publication_exposes_only_public_fields_and_published_services(c
 @pytest.mark.django_db
 def test_process_detail_shows_governance_links(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=owner, role=Role.SERVICE_ARCHITECT, unit=unit)
     process = make_process(unit, owner)
     governance_objective(
         code="OBJ-1",

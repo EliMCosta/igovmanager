@@ -437,10 +437,13 @@ def generate_report(report: ComplianceReport) -> ComplianceReport:
 
 @transaction.atomic
 def create_rta(a, actor):
+    from compliance.permissions import can_export_program
     from core.models import BackgroundJob
 
     if a.state != "APROVADA":
         raise ValidationError("O RTA exige avaliação aprovada.")
+    if not can_export_program(actor, a.campaign.program):
+        raise ValidationError("O usuário não possui permissão para exportar neste escopo.")
     rows = []
     for run in a.test_runs.all():
         rows.append(

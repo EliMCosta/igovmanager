@@ -76,7 +76,7 @@ def test_expired_exception_cannot_be_approved_but_can_be_rejected(catalog_factor
 
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="EXPIRED", name="Exceção expirada")
     baseline, _ = configured_baseline(program, release, control, manager)
     plan_execution(baseline=baseline)

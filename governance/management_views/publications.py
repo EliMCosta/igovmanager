@@ -16,18 +16,13 @@ from django.views.decorators.http import require_POST
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import (
     CapabilityCode,
-    Role,
 )
-from core.permissions import (
-    has_any_capability,
-    has_role,
-)
+from core.permissions import has_action_capability
 from governance.forms import (
     InstitutionalPageForm,
     PublicationDraftForm,
 )
 from governance.management_views.common import (
-    _check_role_unit,
     _error_message,
     _page,
     _posted_reason,
@@ -35,7 +30,6 @@ from governance.management_views.common import (
     _posted_reviewer,
     _workflow_actions,
     capabilities_required,
-    roles_required,
 )
 from governance.models import (
     Contract,
@@ -72,9 +66,9 @@ from governance.services.publication import (
 @login_required
 def page_list(request: HttpRequest) -> HttpResponse:
     if not (
-        has_any_capability(request.user, CapabilityCode.PAGES_MANAGE, unit_id="")
-        or has_any_capability(request.user, CapabilityCode.PUBLICATIONS_REVIEW, unit_id="")
-        or has_role(request.user, Role.AUDITOR, unit_id="")
+        has_action_capability(request.user, CapabilityCode.PAGES_MANAGE, "read", unit_id="")
+        or has_action_capability(request.user, CapabilityCode.PUBLICATIONS_REVIEW, "read", unit_id="")
+        or has_action_capability(request.user, CapabilityCode.AUDIT_VIEW, "read", unit_id="")
     ):
         raise PermissionDenied
     queryset = InstitutionalPage.objects.all()
@@ -120,7 +114,8 @@ def page_list(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
-    if not has_any_capability(request.user, CapabilityCode.PAGES_MANAGE, unit_id=""):
+    action = "update" if pk else "create"
+    if not has_action_capability(request.user, CapabilityCode.PAGES_MANAGE, action, unit_id=""):
         raise PermissionDenied
     page = get_object_or_404(InstitutionalPage, pk=pk) if pk else None
     form = InstitutionalPageForm(request.POST or None, instance=page)
@@ -261,7 +256,10 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
         if selected_type and resource_type != selected_type:
             continue
         for resource in queryset.iterator(chunk_size=200):
-            if not can_prepare_resource(request.user, resource):
+            if not any(
+                can_prepare_resource(request.user, resource, action=action)
+                for action in ("create", "update")
+            ):
                 continue
             title = _publication_source_title(resource)
             if query and query.casefold() not in title.casefold():
@@ -355,6 +353,13 @@ def publication_plan_preview_download(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(
         scoped_publications(request.user), pk=pk, resource_type=PublicationResource.PLAN
     )
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.PUBLICATIONS_REVIEW,
+        "export",
+        unit_id=publication_unit_id(publication),
+    ):
+        raise PermissionDenied
     payload = publication.draft_payload
     artifact = get_object_or_404(
         PlanningArtifact,
@@ -388,18 +393,13 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     unit_id = publication_unit_id(publication)
     form = PublicationDraftForm(request.POST or None, instance=publication)
-    can_override_owner = has_role(
-        request.user,
-        Role.ADMIN,
-        unit_id=unit_id,
-    )
-    if publication.resource_type == PublicationResource.PLAN:
-        can_override_owner = is_publication_administrator(request.user, publication)
+    can_override_owner = is_publication_administrator(request.user, publication)
     if request.method == "POST":
         can_prepare = has_publication_capability(
             request.user,
             CapabilityCode.PUBLICATIONS_PREPARE,
             publication,
+            action="update",
         )
         if publication.state not in {PublicationState.DRAFT, PublicationState.RETURNED} or not can_prepare:
             raise PermissionDenied
@@ -421,10 +421,22 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
         can_edit=(
             publication.state in {PublicationState.DRAFT, PublicationState.RETURNED}
             and (publication.updated_by_id == request.user.pk or can_override_owner)
+            and has_publication_capability(
+                request.user,
+                CapabilityCode.PUBLICATIONS_PREPARE,
+                publication,
+                action="update",
+            )
         ),
         can_submit=(
             publication.state in {PublicationState.DRAFT, PublicationState.RETURNED}
             and (publication.updated_by_id == request.user.pk or can_override_owner)
+            and has_publication_capability(
+                request.user,
+                CapabilityCode.PUBLICATIONS_PREPARE,
+                publication,
+                action="update",
+            )
         ),
         exclude_user_ids={publication.submitted_by_id or request.user.pk},
     )
@@ -443,10 +455,14 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
         workflow["can_decide"] = bool(
             publication.state == PublicationState.REVIEW
             and publication.reviewer_id == request.user.pk
-            and has_publication_capability(
-                request.user,
-                CapabilityCode.PUBLICATIONS_REVIEW,
-                publication,
+            and all(
+                has_publication_capability(
+                    request.user,
+                    CapabilityCode.PUBLICATIONS_REVIEW,
+                    publication,
+                    action=action,
+                )
+                for action in ("approve", "publish")
             )
         )
         workflow["can_reassign"] = bool(
@@ -477,7 +493,7 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.PUBLICATIONS_PREPARE)
+@capabilities_required(CapabilityCode.PUBLICATIONS_PREPARE, action="update")
 @require_POST
 def publication_submit(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(Publication, pk=pk)
@@ -500,7 +516,7 @@ def publication_submit(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:publication-detail", pk=pk)
 
 
-@capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW)
+@capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW, action="review")
 @require_POST
 def publication_return(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(Publication, pk=pk)
@@ -512,7 +528,7 @@ def publication_return(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:publication-detail", pk=pk)
 
 
-@capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW)
+@capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW, action="approve")
 @require_POST
 def publication_approve(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(Publication, pk=pk)
@@ -524,15 +540,12 @@ def publication_approve(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:publication-detail", pk=pk)
 
 
-@roles_required(Role.ADMIN)
+@login_required
 @require_POST
 def publication_reassign(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(Publication, pk=pk)
-    if publication.resource_type == PublicationResource.PLAN:
-        if not is_publication_administrator(request.user, publication):
-            raise PermissionDenied
-    else:
-        _check_role_unit(request.user, publication_unit_id(publication), Role.ADMIN)
+    if not is_publication_administrator(request.user, publication):
+        raise PermissionDenied
     try:
         if publication.resource_type == PublicationResource.PLAN:
             reviewer = ModelChoiceField(
@@ -553,7 +566,7 @@ def publication_reassign(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:publication-detail", pk=pk)
 
 
-@capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW)
+@capabilities_required(CapabilityCode.PUBLICATIONS_REVIEW, action="publish")
 @require_POST
 def publication_withdraw(request: HttpRequest, pk) -> HttpResponse:
     try:

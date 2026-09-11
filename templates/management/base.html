@@ -49,6 +49,7 @@
         {% if show_settings_navigation %}
         <a class="sidebar-settings{% if management_navigation.section == 'settings' %} active{% endif %}" href="{% url 'management:settings-overview' %}" aria-label="Configurações"{% if management_navigation.section == 'settings' %} aria-current="{% if management_navigation.item == 'settings-overview' %}page{% else %}location{% endif %}"{% endif %} data-bs-toggle="tooltip" data-bs-placement="top" title="Configurações">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
+          <span>Configurações</span>
         </a>
         {% endif %}
         <hr class="sidebar-divider">

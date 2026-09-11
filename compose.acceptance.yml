@@ -60,6 +60,8 @@ x-glpi-environment: &glpi_environment
 
 services:
   postgres:
+    cpus: 1.0
+    mem_limit: 1g
     image: docker.io/library/postgres:15-alpine
     environment:
       POSTGRES_DB: govtic_acceptance
@@ -75,6 +77,8 @@ services:
     restart: unless-stopped
 
   openldap:
+    cpus: 0.5
+    mem_limit: 512m
     image: docker.io/osixia/openldap:1.4.0
     command: ["--copy-service"]
     environment:
@@ -102,6 +106,8 @@ services:
     restart: unless-stopped
 
   mariadb:
+    cpus: 1.0
+    mem_limit: 1g
     image: docker.io/library/mariadb:10.11
     environment:
       MARIADB_DATABASE: glpi
@@ -118,6 +124,8 @@ services:
     restart: unless-stopped
 
   glpi:
+    cpus: 2.0
+    mem_limit: 2g
     image: docker.io/glpi/glpi:10.0.26
     environment: *glpi_environment
     ports:
@@ -140,6 +148,8 @@ services:
     restart: unless-stopped
 
   glpi-bootstrap:
+    cpus: 1.0
+    mem_limit: 512m
     image: docker.io/glpi/glpi:10.0.26
     command: ["php", "/acceptance/bootstrap-glpi.php"]
     environment:
@@ -156,6 +166,8 @@ services:
     restart: "no"
 
   glpi-tls:
+    cpus: 0.5
+    mem_limit: 256m
     image: docker.io/library/caddy:2-alpine
     networks:
       default:
@@ -174,6 +186,8 @@ services:
     restart: unless-stopped
 
   mailpit:
+    cpus: 0.5
+    mem_limit: 256m
     image: docker.io/axllent/mailpit:v1.31.0
     command: ["--database", "/data/mailpit.db"]
     ports:
@@ -188,6 +202,8 @@ services:
     restart: unless-stopped
 
   init:
+    cpus: 2.0
+    mem_limit: 2g
     image: ${GOVTIC_ACCEPTANCE_IMAGE:-localhost/govtic-acceptance:local}
     build: .
     command: ["./deploy/acceptance/init.sh"]
@@ -210,6 +226,8 @@ services:
     restart: "no"
 
   web:
+    cpus: 2.0
+    mem_limit: 2g
     image: ${GOVTIC_ACCEPTANCE_IMAGE:-localhost/govtic-acceptance:local}
     build: .
     command: ["./deploy/acceptance/start-web.sh"]
@@ -228,6 +246,8 @@ services:
     restart: unless-stopped
 
   worker:
+    cpus: 1.0
+    mem_limit: 1g
     image: ${GOVTIC_ACCEPTANCE_IMAGE:-localhost/govtic-acceptance:local}
     build: .
     command: ["./deploy/acceptance/start-worker.sh"]
@@ -243,6 +263,8 @@ services:
     restart: unless-stopped
 
   proxy:
+    cpus: 0.5
+    mem_limit: 256m
     image: docker.io/library/nginx:1.27-alpine
     ports:
       - "127.0.0.1:${ACCEPTANCE_HTTP_PORT:-8084}:8080"
@@ -262,6 +284,8 @@ services:
     restart: unless-stopped
 
   playwright:
+    cpus: 2.0
+    mem_limit: 2g
     profiles: ["test"]
     image: ${GOVTIC_PLAYWRIGHT_IMAGE:-localhost/govtic-playwright:1.62.1}
     build:

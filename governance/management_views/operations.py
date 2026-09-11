@@ -37,7 +37,7 @@ from core.models import (
 )
 from core.permissions import (
     active_unit_scope_id,
-    has_any_capability,
+    has_action_capability,
 )
 from governance.forms import (
     GLPIConnectionForm,
@@ -60,22 +60,38 @@ from integrations.models import GLPIConnection
 
 
 def _can_view_job(user, job: BackgroundJob) -> bool:
-    if has_any_capability(user, CapabilityCode.JOBS_VIEW, unit_id=""):
-        return True
     payload = job.payload if isinstance(job.payload, dict) else {}
     integration_job_identifier = {
         "glpi.sync_connection": "connection_id",
         "glpi.reconcile_mapping": "mapping_id",
     }.get(job.job_type)
     if integration_job_identifier and payload.get(integration_job_identifier):
-        return has_any_capability(
+        # Integration jobs may contain synchronized business records in their
+        # payload/result.  The queue permission alone is therefore not enough
+        # to open their detail; the explicit data read grant is required.
+        return has_action_capability(
             user,
-            CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
-            CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+            CapabilityCode.SYNCED_DATA_VIEW,
+            "read",
             unit_id="",
+        ) and (
+            has_action_capability(
+                user,
+                CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+                "read",
+                unit_id="",
+            )
+            or has_action_capability(
+                user,
+                CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+                "read",
+                unit_id="",
+            )
         )
+    if has_action_capability(user, CapabilityCode.JOBS_VIEW, "read", unit_id=""):
+        return True
     if export_id := payload.get("export_id"):
-        return ExportRequest.objects.filter(pk=export_id, requested_by=user).exists()
+        return _can_export_contracts(user) and ExportRequest.objects.filter(pk=export_id, requested_by=user).exists()
     if batch_id := payload.get("batch_id"):
         return (
             ImportBatch.objects.filter(pk=batch_id, uploaded_by=user).exists()
@@ -84,6 +100,11 @@ def _can_view_job(user, job: BackgroundJob) -> bool:
     if notification_id := payload.get("notification_id"):
         return Notification.objects.filter(pk=notification_id, recipient=user).exists()
     return False
+
+
+def _can_export_contracts(user) -> bool:
+    """Export is a data action and requires an explicit contract export grant."""
+    return has_action_capability(user, CapabilityCode.CONTRACTS_MANAGE, "export", unit_id=None)
 
 
 _SENSITIVE_JOB_KEYS = {
@@ -218,14 +239,21 @@ def job_detail(request: HttpRequest, pk) -> HttpResponse:
             "sanitized_error": _sanitize_job_error(job),
             "job_links": _job_links(job),
             "can_retry": job.status == JobStatus.DEAD
-            and has_any_capability(request.user, CapabilityCode.JOBS_RETRY, unit_id=""),
+            and has_action_capability(
+                request.user,
+                CapabilityCode.JOBS_RETRY,
+                "execute",
+                unit_id="",
+            ),
         },
     )
 
 
-@global_capabilities_required(CapabilityCode.JOBS_RETRY)
+@global_capabilities_required(CapabilityCode.JOBS_RETRY, action="execute")
 @require_POST
 def job_retry(request: HttpRequest, pk) -> HttpResponse:
+    if not has_action_capability(request.user, CapabilityCode.JOBS_RETRY, "execute", unit_id=""):
+        raise PermissionDenied
     reason = request.POST.get("reason", "").strip()
     if not reason:
         messages.error(request, "Informe a justificativa para repetir o trabalho.")
@@ -264,6 +292,8 @@ def job_retry(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def export_create(request: HttpRequest, format: str) -> HttpResponse:
+    if not _can_export_contracts(request.user):
+        raise PermissionDenied
     if format not in ExportFormat.values:
         raise Http404
     with transaction.atomic():
@@ -290,8 +320,10 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
 
 @login_required
 def export_list(request: HttpRequest) -> HttpResponse:
+    if not _can_export_contracts(request.user):
+        raise PermissionDenied
     queryset = ExportRequest.objects.select_related("requested_by").order_by("-created_at")
-    if not has_any_capability(request.user, CapabilityCode.AUDIT_VIEW, unit_id=""):
+    if not has_action_capability(request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=None):
         queryset = queryset.filter(requested_by=request.user)
     query = request.GET.get("q", "").strip()
     selected_status = request.GET.get("status", "").strip()
@@ -323,9 +355,11 @@ def export_list(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def export_detail(request: HttpRequest, pk) -> HttpResponse:
+    if not _can_export_contracts(request.user):
+        raise PermissionDenied
     export = get_object_or_404(ExportRequest, pk=pk)
-    if export.requested_by_id != request.user.pk and not has_any_capability(
-        request.user, CapabilityCode.AUDIT_VIEW, unit_id=""
+    if export.requested_by_id != request.user.pk and not has_action_capability(
+        request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=None
     ):
         raise PermissionDenied
     return render(request, "management/export_detail.html", {"export": export})
@@ -333,9 +367,11 @@ def export_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def export_download(request: HttpRequest, pk) -> HttpResponse:
+    if not _can_export_contracts(request.user):
+        raise PermissionDenied
     export = get_object_or_404(ExportRequest, pk=pk)
-    if export.requested_by_id != request.user.pk and not has_any_capability(
-        request.user, CapabilityCode.AUDIT_VIEW, unit_id=""
+    if export.requested_by_id != request.user.pk and not has_action_capability(
+        request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=None
     ):
         raise PermissionDenied
     if export.status != ExportStatus.READY or not export.content:
@@ -350,8 +386,15 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
     return response
 
 
-@global_capabilities_required(CapabilityCode.CONTRACT_IMPORT_MANAGE)
+@global_capabilities_required(CapabilityCode.CONTRACT_IMPORT_MANAGE, action="import")
 def import_upload(request: HttpRequest) -> HttpResponse:
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.CONTRACT_IMPORT_MANAGE,
+        "import",
+        unit_id="",
+    ):
+        raise PermissionDenied
     form = ImportUploadForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         uploaded = form.cleaned_data["file"]
@@ -391,11 +434,12 @@ def import_upload(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def import_list(request: HttpRequest) -> HttpResponse:
-    can_view_contract_imports = has_any_capability(
-        request.user,
-        CapabilityCode.CONTRACT_IMPORT_VIEW,
-        CapabilityCode.CONTRACT_IMPORT_MANAGE,
-        unit_id="",
+    can_view_contract_imports = any(
+        has_action_capability(request.user, capability, "read", unit_id="")
+        for capability in (
+            CapabilityCode.CONTRACT_IMPORT_VIEW,
+            CapabilityCode.CONTRACT_IMPORT_MANAGE,
+        )
     )
     can_view_scf_imports = can_import_catalog(request.user)
     if not can_view_contract_imports and not can_view_scf_imports:
@@ -547,9 +591,10 @@ def import_list(request: HttpRequest) -> HttpResponse:
         request,
         "management/import_list.html",
         {
-            "can_import_contracts": has_any_capability(
+            "can_import_contracts": has_action_capability(
                 request.user,
                 CapabilityCode.CONTRACT_IMPORT_MANAGE,
+                "import",
                 unit_id="",
             ),
             "can_import_scf": can_view_scf_imports,
@@ -585,9 +630,16 @@ def import_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@global_capabilities_required(CapabilityCode.CONTRACT_IMPORT_MANAGE)
+@global_capabilities_required(CapabilityCode.CONTRACT_IMPORT_MANAGE, action="import")
 @require_POST
 def import_confirm(request: HttpRequest, pk) -> HttpResponse:
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.CONTRACT_IMPORT_MANAGE,
+        "import",
+        unit_id="",
+    ):
+        raise PermissionDenied
     batch = get_object_or_404(ImportBatch, pk=pk)
     if batch.status != ImportStatus.VALIDATED or batch.rows.filter(status="INVALID").exists():
         messages.error(request, "O lote não está validado ou contém linhas inválidas.")

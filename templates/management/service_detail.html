@@ -4,8 +4,8 @@
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }}</p></div>
   <div class="d-flex gap-2">
-    {% if 'portfolio.services.manage' in capabilities %}{% module_link 'management:service-edit' hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endmodule_link %}{% endif %}
-    {% if 'publication.content.prepare' in capabilities %}{% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endmodule_link %}{% endif %}
+    {% if 'portfolio.services.update' in capabilities %}{% module_link 'management:service-edit' hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endmodule_link %}{% endif %}
+    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endmodule_link %}{% endif %}
   </div>
 </div>
 <div class="panel">

@@ -18,9 +18,7 @@ from core.models import (
     AuditEvent,
     CapabilityCode,
 )
-from core.permissions import (
-    has_any_capability,
-)
+from core.permissions import action_capability_candidates, has_action_capability
 from core.spreadsheets import neutralize_spreadsheet_cell
 from governance.forms import (
     TopologyEdgeForm,
@@ -97,7 +95,9 @@ def topology(request: HttpRequest) -> HttpResponse:
             "impacted_services": impacted_services,
             "impacted_processes": impacted_processes,
             "can_scope_node": bool(root and root.kind == NodeKind.CI and root.external_source),
-            "can_edit_edges": has_any_capability(request.user, CapabilityCode.TOPOLOGY_MANAGE),
+            "can_edit_edges": has_action_capability(
+                request.user, CapabilityCode.TOPOLOGY_MANAGE, "update"
+            ),
         },
     )
 
@@ -211,6 +211,13 @@ class _CsvEcho:
 
 @login_required
 def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.TOPOLOGY_MANAGE,
+        "export",
+        unit_id=None,
+    ):
+        raise PermissionDenied
     nodes = scoped_topology_nodes(request.user)
     consumers = nodes.filter(kind__in=[NodeKind.IT_PROCESS, NodeKind.BUSINESS_SERVICE])
     dependencies = nodes.filter(kind__in=[NodeKind.CI, NodeKind.CONTRACT])
@@ -251,24 +258,33 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
     return response
 
 
-@capabilities_required(CapabilityCode.TOPOLOGY_MANAGE)
+@capabilities_required(CapabilityCode.TOPOLOGY_MANAGE, action="update")
 def topology_node_scope(request: HttpRequest, pk) -> HttpResponse:
     node = get_object_or_404(
         scoped_topology_nodes(
             request.user,
-            roles=(CapabilityCode.TOPOLOGY_MANAGE,),
+            roles=action_capability_candidates(
+                CapabilityCode.TOPOLOGY_MANAGE,
+                "update",
+            ),
         )
         .filter(kind=NodeKind.CI)
         .exclude(external_source=""),
         pk=pk,
     )
     form = TopologyNodeScopeForm(request.POST or None, instance=node)
-    _limit_form_units(form, request.user, CapabilityCode.TOPOLOGY_MANAGE)
+    _limit_form_units(
+        form,
+        request.user,
+        CapabilityCode.TOPOLOGY_MANAGE,
+        action="update",
+    )
     if request.method == "POST" and form.is_valid():
         unit = form.cleaned_data["unit"]
-        if unit and not has_any_capability(
+        if unit and not has_action_capability(
             request.user,
             CapabilityCode.TOPOLOGY_MANAGE,
+            "update",
             unit_id=str(unit.pk),
         ):
             raise PermissionDenied
@@ -286,11 +302,14 @@ def topology_node_scope(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.TOPOLOGY_MANAGE)
+@login_required
 def edge_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if not has_action_capability(request.user, CapabilityCode.TOPOLOGY_MANAGE, action):
+        raise PermissionDenied
     allowed_nodes = scoped_topology_nodes(
         request.user,
-        roles=(CapabilityCode.TOPOLOGY_MANAGE,),
+        roles=action_capability_candidates(CapabilityCode.TOPOLOGY_MANAGE, action),
     )
     edge = (
         get_object_or_404(
@@ -328,11 +347,14 @@ def edge_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.TOPOLOGY_MANAGE)
+@capabilities_required(CapabilityCode.TOPOLOGY_MANAGE, action="delete")
 def edge_delete(request: HttpRequest, pk) -> HttpResponse:
     allowed_nodes = scoped_topology_nodes(
         request.user,
-        roles=(CapabilityCode.TOPOLOGY_MANAGE,),
+        roles=action_capability_candidates(
+            CapabilityCode.TOPOLOGY_MANAGE,
+            "delete",
+        ),
     )
     edge = get_object_or_404(
         TopologyEdge.objects.select_related("source", "target").filter(

@@ -14,14 +14,11 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
-from core.models import (
-    CapabilityCode,
-    Role,
-)
+from core.models import CapabilityCode
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     globally_scoped,
-    has_any_capability,
+    has_action_capability,
     permitted_unit_ids,
 )
 from governance.forms import (
@@ -29,8 +26,7 @@ from governance.forms import (
     PerformanceIndicatorForm,
 )
 from governance.management_views.common import (
-    _check_role_unit,
-    _check_unit,
+    _check_action_unit,
     _error_message,
     _limit_form_units,
     _limit_linked_choices,
@@ -41,7 +37,6 @@ from governance.management_views.common import (
     _scoped,
     _workflow_actions,
     capabilities_required,
-    roles_required,
 )
 from governance.models import (
     IndicatorManagementLevel,
@@ -241,16 +236,33 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
 
 @capabilities_required(*INDICATOR_WRITE_ROLES)
 def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if not any(
+        has_action_capability(request.user, capability, action)
+        for capability in INDICATOR_WRITE_ROLES
+    ):
+        raise PermissionDenied
     indicator = get_object_or_404(PerformanceIndicator, pk=pk) if pk else None
     if indicator:
-        _check_unit(request.user, indicator.unit_id, *INDICATOR_WRITE_ROLES)
+        _check_action_unit(
+            request.user,
+            indicator.unit_id,
+            "update",
+            *INDICATOR_WRITE_ROLES,
+        )
     form = PerformanceIndicatorForm(request.POST or None, instance=indicator)
-    _limit_form_units(form, request.user, *INDICATOR_WRITE_ROLES)
+    _limit_form_units(
+        form,
+        request.user,
+        *INDICATOR_WRITE_ROLES,
+        action="update" if indicator else "create",
+    )
     _limit_linked_choices(form, request, *INDICATOR_WRITE_ROLES)
     if request.method == "POST" and form.is_valid():
-        _check_unit(
+        _check_action_unit(
             request.user,
             form.cleaned_data["unit"].pk if form.cleaned_data.get("unit") else None,
+            action,
             *INDICATOR_WRITE_ROLES,
         )
         if indicator and indicator.measurements.filter(state=MeasurementState.APPROVED).exists():
@@ -362,9 +374,10 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
                 ),
                 request.user,
             ),
-            "can_publish": has_any_capability(
+            "can_publish": has_action_capability(
                 request.user,
                 CapabilityCode.PUBLICATIONS_PREPARE,
+                "update",
                 unit_id="" if indicator.unit_id is None else str(indicator.unit_id),
             ),
         },
@@ -373,10 +386,21 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(*INDICATOR_WRITE_ROLES)
 def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpResponse:
+    action = "update" if measurement_pk else "create"
+    if not any(
+        has_action_capability(request.user, capability, action)
+        for capability in INDICATOR_WRITE_ROLES
+    ):
+        raise PermissionDenied
     indicator = get_object_or_404(PerformanceIndicator, pk=pk)
     if measurement_pk is None and not indicator.active:
         raise PermissionDenied("Não é possível medir um indicador inativo.")
-    _check_unit(request.user, indicator.unit_id, *INDICATOR_WRITE_ROLES)
+    _check_action_unit(
+        request.user,
+        indicator.unit_id,
+        action,
+        *INDICATOR_WRITE_ROLES,
+    )
     measurement = (
         get_object_or_404(IndicatorMeasurement, pk=measurement_pk, indicator=indicator)
         if measurement_pk
@@ -423,11 +447,16 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
     )
 
 
-@capabilities_required(*INDICATOR_WRITE_ROLES)
+@capabilities_required(*INDICATOR_WRITE_ROLES, action="update")
 @require_POST
 def measurement_submit(request: HttpRequest, pk) -> HttpResponse:
     measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
-    _check_unit(request.user, measurement.indicator.unit_id, *INDICATOR_WRITE_ROLES)
+    _check_action_unit(
+        request.user,
+        measurement.indicator.unit_id,
+        "update",
+        *INDICATOR_WRITE_ROLES,
+    )
     try:
         reviewer = _posted_reviewer(
             request,
@@ -442,11 +471,16 @@ def measurement_submit(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:indicator-detail", pk=measurement.indicator_id)
 
 
-@capabilities_required(*INDICATOR_REVIEW_ROLES)
+@capabilities_required(*INDICATOR_REVIEW_ROLES, action="review")
 @require_POST
 def measurement_return(request: HttpRequest, pk) -> HttpResponse:
     measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
-    _check_unit(request.user, measurement.indicator.unit_id, *INDICATOR_REVIEW_ROLES)
+    _check_action_unit(
+        request.user,
+        measurement.indicator.unit_id,
+        "review",
+        *INDICATOR_REVIEW_ROLES,
+    )
     try:
         return_measurement(measurement, request.user, reason=_posted_reason(request))
         messages.success(request, "Medição devolvida para correção.")
@@ -455,11 +489,16 @@ def measurement_return(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:indicator-detail", pk=measurement.indicator_id)
 
 
-@capabilities_required(*INDICATOR_REVIEW_ROLES)
+@capabilities_required(*INDICATOR_REVIEW_ROLES, action="approve")
 @require_POST
 def measurement_approve(request: HttpRequest, pk) -> HttpResponse:
     measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
-    _check_unit(request.user, measurement.indicator.unit_id, *INDICATOR_REVIEW_ROLES)
+    _check_action_unit(
+        request.user,
+        measurement.indicator.unit_id,
+        "approve",
+        *INDICATOR_REVIEW_ROLES,
+    )
     try:
         approve_measurement(measurement, request.user)
         messages.success(request, "Medição aprovada e bloqueada para edição.")
@@ -468,11 +507,16 @@ def measurement_approve(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:indicator-detail", pk=measurement.indicator_id)
 
 
-@roles_required(Role.ADMIN)
+@login_required
 @require_POST
 def measurement_reassign(request: HttpRequest, pk) -> HttpResponse:
     measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
-    _check_role_unit(request.user, measurement.indicator.unit_id, Role.ADMIN)
+    _check_action_unit(
+        request.user,
+        measurement.indicator.unit_id,
+        "reassign",
+        *INDICATOR_REVIEW_ROLES,
+    )
     try:
         reviewer, reason = _posted_reassignment(
             request,

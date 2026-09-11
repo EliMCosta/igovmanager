@@ -8,13 +8,15 @@ from rest_framework import serializers
 
 from compliance.models import ProgramControl
 from core.models import (
-    AUDITOR_INCOMPATIBLE_CAPABILITIES,
+    CONFIGURATION_CAPABILITIES,
     AccessRole,
     Capability,
     OrganizationUnit,
     RoleAssignment,
+    SegregationRule,
 )
-from core.permissions import scope_queryset
+from core.permissions import missing_read_capabilities, scope_queryset
+from core.sod import conflicting_pairs
 from governance.models import (
     ChangeAssessment,
     ContinuityExercise,
@@ -882,13 +884,95 @@ class RoleAssignmentSerializer(ValidatedModelSerializer):
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at", "source"]
 
+    def validate(self, attrs):
+        user = attrs.get("user", getattr(self.instance, "user", None))
+        role = attrs.get("role", getattr(self.instance, "role", None))
+        if user and role:
+            existing = RoleAssignment.objects.filter(user=user, role__active=True)
+            if self.instance:
+                existing = existing.exclude(pk=self.instance.pk)
+            role_ids = set(existing.values_list("role_id", flat=True)) | {role.pk}
+            conflicts = conflicting_pairs(role_ids)
+            if conflicts:
+                labels = ", ".join(f"{item.role_a.name} × {item.role_b.name}" for item in conflicts)
+                raise serializers.ValidationError(
+                    {
+                        "role": (
+                            f"A atribuição viola a Matriz de Segregação de Funções: {labels}; "
+                            "papéis incompatíveis não podem ser atribuídos à mesma pessoa."
+                        ),
+                        "users": [user.username],
+                        "pairs": [
+                            {"role_a": item.role_a_id, "role_b": item.role_b_id}
+                            for item in conflicts
+                        ],
+                    }
+                )
+        return super().validate(attrs)
+
+
+class SegregationRuleSerializer(ValidatedModelSerializer):
+    role_a = serializers.SlugRelatedField(slug_field="code", queryset=AccessRole.objects.all())
+    role_b = serializers.SlugRelatedField(slug_field="code", queryset=AccessRole.objects.all())
+    role_a_name = serializers.CharField(source="role_a.name", read_only=True)
+    role_b_name = serializers.CharField(source="role_b.name", read_only=True)
+
+    class Meta:
+        model = SegregationRule
+        fields = [
+            "id",
+            "role_a",
+            "role_b",
+            "role_a_name",
+            "role_b_name",
+            "reason",
+            "active",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        role_a = attrs.get("role_a", getattr(self.instance, "role_a", None))
+        role_b = attrs.get("role_b", getattr(self.instance, "role_b", None))
+        if role_a and role_b and role_a.pk == role_b.pk:
+            raise serializers.ValidationError({"role_b": "Um papel não pode ser incompatível consigo mesmo."})
+        if role_a and role_b and role_a.pk > role_b.pk:
+            attrs["role_a"], attrs["role_b"] = role_b, role_a
+            role_a, role_b = role_b, role_a
+        if role_a and role_b:
+            duplicate = SegregationRule.objects.filter(role_a=role_a, role_b=role_b)
+            if self.instance is not None:
+                duplicate = duplicate.exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                raise serializers.ValidationError(
+                    {"non_field_errors": ["Esta incompatibilidade já existe na matriz."]}
+                )
+        # SegregationRule.save() performs the final validation inside the
+        # transaction so the view can return HTTP 409 with the conflicting
+        # users when the matrix change is not feasible.
+        return attrs
+
 
 class CapabilitySerializer(serializers.ModelSerializer):
     category_label = serializers.CharField(source="get_category_display", read_only=True)
+    resource = serializers.CharField(read_only=True)
+    action = serializers.CharField(read_only=True)
+    is_configuration = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Capability
-        fields = ["id", "code", "name", "description", "category", "category_label"]
+        fields = [
+            "id",
+            "code",
+            "name",
+            "description",
+            "category",
+            "category_label",
+            "resource",
+            "action",
+            "is_configuration",
+        ]
         read_only_fields = fields
 
 
@@ -929,25 +1013,34 @@ class AccessRoleSerializer(ValidatedModelSerializer):
                 raise serializers.ValidationError({"code": "Já existe um papel com este código."})
             attrs["code"] = code
         if self.instance:
-            if self.instance.protected and attrs:
-                raise serializers.ValidationError("Papéis padrão protegidos não podem ser alterados.")
             supplied_code = self.initial_data.get("code")
             if supplied_code is not None and str(supplied_code).strip().upper() != self.instance.code:
                 raise serializers.ValidationError({"code": "O código do papel é imutável."})
-            effective_active = attrs.get("active", self.instance.active)
             capabilities = attrs.get("capabilities")
             if capabilities is None:
                 capabilities = self.instance.capabilities.all()
-            if (
-                effective_active
-                and self.instance.has_assigned_auditors()
-                and any(capability.code in AUDITOR_INCOMPATIBLE_CAPABILITIES for capability in capabilities)
-            ):
-                field = "capabilities" if "capabilities" in attrs else "active"
-                raise serializers.ValidationError(
-                    {field: ("Papéis de gestão de conformidade não podem ser atribuídos a um Auditor.")}
-                )
-        return super().validate(attrs)
+        else:
+            capabilities = attrs.get("capabilities", [])
+        missing = missing_read_capabilities(capability.code for capability in capabilities)
+        if missing:
+            raise serializers.ValidationError(
+                {"capabilities": "As permissões de escrita exigem leitura explícita: " + ", ".join(sorted(missing)) + "."}
+            )
+        if attrs.get("capabilities") is not None or self.instance is None:
+            if (self.instance and self.instance.code == "ADMIN") or attrs.get("code") == "ADMIN":
+                if any(
+                    capability.code not in CONFIGURATION_CAPABILITIES
+                    and not capability.code.startswith("settings.")
+                    for capability in capabilities
+                ):
+                    raise serializers.ValidationError(
+                        {"capabilities": "O papel Administrador pode conter somente permissões de configuração."}
+                    )
+        # AccessRole.save() performs the final model validation while holding
+        # the access configuration lock. Keeping that check out of serializer
+        # validation lets the view translate reactivation conflicts to HTTP
+        # 409 together with the affected users and role pairs.
+        return attrs
 
 
 class ReferenceValueSerializer(ValidatedModelSerializer):
@@ -1043,11 +1136,7 @@ class GovernanceBodySerializer(ValidatedModelSerializer):
         invalid = [
             person
             for person in people
-            if not person.is_active
-            or (
-                not person.is_superuser
-                and not person.__class__.objects.filter(Q(pk=person.pk) & scope).exists()
-            )
+            if not person.is_active or not person.__class__.objects.filter(Q(pk=person.pk) & scope).exists()
         ]
         if invalid:
             raise serializers.ValidationError(
@@ -1073,11 +1162,7 @@ class GuidingDocumentSerializer(ValidatedModelSerializer):
         if unit:
             scope |= Q(role_assignments__unit=unit)
         scope &= Q(role_assignments__role__active=True)
-        if (
-            owner
-            and not owner.is_superuser
-            and not owner.__class__.objects.filter(Q(pk=owner.pk) & scope).exists()
-        ):
+        if owner and not owner.__class__.objects.filter(Q(pk=owner.pk) & scope).exists():
             raise serializers.ValidationError({"owner": "O responsável deve atuar no escopo do documento."})
         return attrs
 

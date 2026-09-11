@@ -23,6 +23,7 @@ from core.models import (
     Role,
 )
 from tests.planning_helpers import plan_execution
+from tests.test_work import grant_work_management
 from work.adapters import SourceTaskSpec
 from work.models import (
     ProjectStatus,
@@ -57,6 +58,7 @@ from work.services import (
 @pytest.mark.django_db
 def test_removing_last_unit_representative_preserves_open_task_scope(unit, other_unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
+    grant_work_management(admin)
     representative = user_factory(role=Role.VIEWER, unit=other_unit)
     replacement = user_factory(role=Role.VIEWER, unit=other_unit)
     today = timezone.localdate()
@@ -97,6 +99,8 @@ def test_project_summary_hides_restricted_content_and_institutional_requires_glo
 ):
     admin = user_factory(role=Role.ADMIN)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(manager, unit=unit)
     unit_viewer = user_factory(role=Role.VIEWER, unit=unit)
     outsider = user_factory(role=Role.VIEWER, unit=other_unit)
     global_viewer = user_factory(role=Role.VIEWER)
@@ -151,6 +155,8 @@ def test_project_summary_hides_restricted_content_and_institutional_requires_glo
 def test_project_period_cannot_leave_existing_task_outside_it(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(manager, unit=unit)
     today = timezone.localdate()
     project = create_project(
         actor=admin,
@@ -186,6 +192,7 @@ def test_last_eligible_project_member_and_role_assignment_cannot_be_removed(
     user_factory,
 ):
     admin = user_factory(role=Role.ADMIN)
+    grant_work_management(admin)
     worker = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     replacement = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     role = AccessRole.objects.get(pk=Role.SERVICE_ARCHITECT)
@@ -226,15 +233,18 @@ def test_capability_assignment_can_be_removed_when_an_eligible_user_remains(
     user_factory,
 ):
     admin = user_factory(role=Role.ADMIN)
+    grant_work_management(admin)
     role = AccessRole.objects.create(
         code="JOB_OPERATOR",
         name="Operador de tarefas",
         description="Concede a capacidade exigida pela tarefa de teste.",
     )
-    capability = Capability.objects.get(pk=CapabilityCode.JOBS_RETRY)
-    role.capabilities.add(capability)
+    capability = Capability.objects.get(pk="operation.jobs.execute")
+    role.capabilities.add(Capability.objects.get(pk="operation.jobs.read"), capability)
     worker = user_factory(role=None)
     assignment = worker.role_assignments.create(role=role)
+    remaining_worker = user_factory(role=None)
+    remaining_worker.role_assignments.create(role=role)
     create_task(
         actor=admin,
         title="Atividade disponível para mais de um usuário",
@@ -253,9 +263,14 @@ def test_project_pool_requires_active_project_policy_role_scope_and_membership(
 ):
     admin = user_factory(role=Role.ADMIN)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(manager, unit=unit)
     member = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     nonmember = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     wrong_scope = user_factory(role=Role.SERVICE_ARCHITECT)
+    grant_work_management(member, unit=unit)
+    grant_work_management(nonmember, unit=unit)
+    grant_work_management(wrong_scope)
     role = AccessRole.objects.get(pk=Role.SERVICE_ARCHITECT)
     today = timezone.localdate()
     project = create_project(
@@ -304,6 +319,7 @@ def test_source_task_reuses_identity_reopens_and_resets_next_responsibility(
 ):
     first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     second = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(first, unit=unit)
     spec = SourceTaskSpec(
         source_type="governance",
         source_object_id="stable-object",
@@ -348,7 +364,9 @@ def test_source_task_reuses_identity_reopens_and_resets_next_responsibility(
 def test_source_pool_claim_survives_reconciliation(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     worker = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    capability = Capability.objects.get(pk=CapabilityCode.GOVERNANCE_MANAGE)
+    grant_work_management(admin)
+    grant_work_management(worker, unit=unit)
+    capability = Capability.objects.get(pk="governance.strategy.execute")
     spec = SourceTaskSpec(
         source_type="governance",
         source_object_id="functional-source",
@@ -416,14 +434,15 @@ def test_assigned_capability_task_blocks_last_supporting_assignment_removal(
     user_factory,
 ):
     admin = user_factory(role=Role.ADMIN)
+    grant_work_management(admin)
     worker = user_factory(role=None)
     role = AccessRole.objects.create(
         code="CAPABILITY_WORKER",
         name="Executor por capacidade",
         description="Sustenta a capacidade requerida pela tarefa.",
     )
-    capability = Capability.objects.get(pk=CapabilityCode.JOBS_RETRY)
-    role.capabilities.add(capability)
+    capability = Capability.objects.get(pk="operation.jobs.execute")
+    role.capabilities.add(Capability.objects.get(pk="operation.jobs.read"), capability)
     assignment = worker.role_assignments.create(role=role, unit=unit)
     create_task(
         actor=admin,
@@ -447,6 +466,8 @@ def test_project_rejects_out_of_period_dates_and_reopening_after_closure(
 ):
     admin = user_factory(role=Role.ADMIN)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(manager, unit=unit)
     today = timezone.localdate()
     project = create_project(
         actor=admin,
@@ -503,6 +524,7 @@ def test_project_rejects_out_of_period_dates_and_reopening_after_closure(
 @pytest.mark.django_db
 def test_deadline_alerts_are_deduplicated_per_due_date(unit, user_factory):
     actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(actor, unit=unit)
     today = timezone.localdate()
     task = create_task(
         actor=actor,
@@ -526,6 +548,9 @@ def test_blocking_notifies_each_follower_and_manager(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     worker = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(manager, unit=unit)
+    grant_work_management(worker, unit=unit)
     follower = user_factory(role=Role.VIEWER, unit=unit)
     today = timezone.localdate()
     project = create_project(
@@ -567,6 +592,7 @@ def test_comment_attachment_is_private_audited_and_immutable_after_close(
 ):
     settings.MEDIA_ROOT = tmp_path
     actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(actor, unit=unit)
     task = create_task(
         actor=actor,
         title="Tarefa com anexo privado",
@@ -612,10 +638,11 @@ def test_api_supports_comment_attachments_and_rejects_source_managed_patch(
 ):
     settings.MEDIA_ROOT = tmp_path
     actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(actor, unit=unit)
     manual = create_task(actor=actor, title="Tarefa via API", unit=unit, assignee=actor)
     source, _ = upsert_source_task(
         SourceTaskSpec(
-            source_type="governance",
+            source_type="test-api",
             source_object_id="api-source",
             responsibility_key="execute",
             title="Tarefa controlada na origem",
@@ -659,6 +686,14 @@ def test_dead_job_becomes_an_authorized_operation_task_visible_only_in_operation
     user_factory,
 ):
     admin = user_factory(role=Role.ADMIN)
+    operator = user_factory(role=None)
+    operation_role = AccessRole.objects.create(code="JOB_OPERATOR_VIEW", name="Operador de filas")
+    operation_role.capabilities.add(
+        Capability.objects.get(pk="operation.jobs.read"),
+        Capability.objects.get(pk="operation.jobs.execute"),
+    )
+    operator.role_assignments.create(role=operation_role)
+    grant_work_management(operator)
     unauthorized = user_factory(role=Role.VIEWER)
     job = BackgroundJob.objects.create(
         job_type="integration.permanent_failure",
@@ -673,9 +708,9 @@ def test_dead_job_becomes_an_authorized_operation_task_visible_only_in_operation
         source_type="operation",
         source_object_id=str(job.pk),
     )
-    assert task.required_capability_id == CapabilityCode.JOBS_RETRY
+    assert task.required_capability_id == "operation.jobs.execute"
 
-    client.force_login(admin)
+    client.force_login(operator)
     operation = client.get(reverse("management:task-list"), {"tab": "operation"})
     assert task in operation.context["page"].object_list
     for tab in ["mine", "pools", "following", "managed"]:
@@ -683,6 +718,10 @@ def test_dead_job_becomes_an_authorized_operation_task_visible_only_in_operation
         assert task not in response.context["page"].object_list
     client.force_login(unauthorized)
     response = client.get(reverse("management:task-list"), {"tab": "operation"})
+    assert task not in response.context["page"].object_list
+    client.force_login(admin)
+    response = client.get(reverse("management:task-list"), {"tab": "operation"})
+    assert response.status_code == 200
     assert task not in response.context["page"].object_list
 
 
@@ -693,6 +732,9 @@ def test_postgresql_pool_claim_has_exactly_one_winner(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     second = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(first, unit=unit)
+    grant_work_management(second, unit=unit)
     role = AccessRole.objects.get(pk=Role.GOVERNANCE_MANAGER)
     task = create_task(
         actor=admin,
@@ -739,6 +781,8 @@ def test_responsibility_source_survives_presentation_changes(unit, user_factory,
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     replacement = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     admin = user_factory(role=Role.ADMIN)
+    grant_work_management(admin)
+    admin.role_assignments.create(role_id=Role.GOVERNANCE_MANAGER, unit=unit)
     start = timezone.now() + timedelta(days=1)
     change = ChangeAssessment.objects.create(
         external_reference="SOURCE-METADATA",

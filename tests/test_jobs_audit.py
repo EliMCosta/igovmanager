@@ -6,8 +6,26 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from core.models import AuditEvent, BackgroundJob, JobStatus, OrganizationUnit, Role
+from core.models import (
+    AccessRole,
+    AuditEvent,
+    BackgroundJob,
+    Capability,
+    JobStatus,
+    OrganizationUnit,
+    Role,
+    RoleAssignment,
+)
 from integrations.models import GLPIConnection, GLPIVersion
+
+
+def grant_job_operation(user) -> None:
+    role = AccessRole.objects.create(code=f"JOB_OPERATOR_{user.pk}", name="Operador da fila")
+    role.capabilities.add(
+        Capability.objects.get(pk="operation.jobs.read"),
+        Capability.objects.get(pk="operation.jobs.execute"),
+    )
+    RoleAssignment.objects.create(user=user, role=role, unit=None)
 
 
 @pytest.mark.django_db
@@ -88,8 +106,9 @@ def test_audit_chain_is_append_only_at_model_boundary():
 
 
 @pytest.mark.django_db
-def test_global_admin_can_retry_dead_job_and_action_is_audited(client, user_factory):
+def test_job_operator_can_retry_dead_job_and_action_is_audited(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
+    grant_job_operation(admin)
     job = BackgroundJob.objects.create(
         job_type="example.dead",
         status=JobStatus.DEAD,
@@ -115,6 +134,7 @@ def test_global_admin_can_retry_dead_job_and_action_is_audited(client, user_fact
 @pytest.mark.django_db
 def test_job_views_sanitize_payload_result_and_error(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
+    grant_job_operation(admin)
     connection = GLPIConnection.objects.create(
         name="GLPI sensível",
         base_url="https://glpi.example.test",
@@ -156,6 +176,7 @@ def test_job_views_sanitize_payload_result_and_error(client, user_factory):
 @pytest.mark.django_db
 def test_dead_job_retry_requires_justification(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
+    grant_job_operation(admin)
     job = BackgroundJob.objects.create(
         job_type="example.dead-without-reason",
         status=JobStatus.DEAD,

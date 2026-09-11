@@ -46,11 +46,17 @@ DIRECTORY_IDENTITIES = (
     ),
     DirectoryIdentity(
         "diego.arquiteto",
-        frozenset({(Role.SERVICE_ARCHITECT, None), (Role.SERVICE_ARCHITECT, "TIC")}),
+        frozenset(
+            {
+                (Role.SERVICE_ARCHITECT, None),
+                (Role.SERVICE_ARCHITECT, "TIC"),
+                (Role.GOVERNANCE_MANAGER, None),
+            }
+        ),
     ),
     DirectoryIdentity(
         "elena.contratos",
-        frozenset({(Role.CONTRACT_MANAGER, None), (Role.CONTRACT_INSPECTOR, None)}),
+        frozenset({(Role.CONTRACT_MANAGER, None)}),
     ),
     DirectoryIdentity(
         "fabio.fiscal",
@@ -58,16 +64,11 @@ DIRECTORY_IDENTITIES = (
     ),
     DirectoryIdentity(
         "gina.editorial",
-        frozenset({(Role.EDITOR, None), (Role.PUBLISHER, None)}),
+        frozenset({(Role.EDITOR, None)}),
     ),
     DirectoryIdentity(
         "hugo.auditor",
-        frozenset(
-            {
-                (Role.AUDITOR, None),
-                (Role.SERVICE_ARCHITECT, None),
-            }
-        ),
+        frozenset({(Role.AUDITOR, None)}),
     ),
     DirectoryIdentity("iris.leitora", frozenset({(Role.VIEWER, None)})),
     DirectoryIdentity(
@@ -76,10 +77,7 @@ DIRECTORY_IDENTITIES = (
             {
                 (Role.SERVICE_ARCHITECT, None),
                 (Role.CONTRACT_MANAGER, None),
-                (Role.CONTRACT_INSPECTOR, None),
-                (Role.EDITOR, None),
                 (Role.PUBLISHER, None),
-                (Role.AUDITOR, None),
             }
         ),
     ),
@@ -90,6 +88,7 @@ DIRECTORY_IDENTITIES = (
                 (Role.SERVICE_ARCHITECT, "TIC"),
                 (Role.CONTRACT_MANAGER, "TIC"),
                 (Role.EDITOR, None),
+                (Role.VIEWER, "TIC"),
             }
         ),
     ),

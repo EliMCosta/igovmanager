@@ -87,7 +87,7 @@ def _scope_assignments(user, unit_id):
 
 
 def _user_acts_in_scope(user, unit_id) -> bool:
-    return bool(user and user.is_active and (user.is_superuser or _scope_assignments(user, unit_id).exists()))
+    return bool(user and user.is_active and _scope_assignments(user, unit_id).exists())
 
 
 class Project(TimeStampedUUIDModel):
@@ -485,10 +485,15 @@ class Task(TimeStampedUUIDModel):
         if self.required_role_id:
             return assignments.filter(role_id=self.required_role_id).exists()
         if self.required_capability_id:
-            from core.permissions import has_capability
+            from core.permissions import has_action_capability
 
             scope = str(self.unit_id) if self.unit_id else ""
-            return has_capability(self.assignee, self.required_capability_id, unit_id=scope)
+            return has_action_capability(
+                self.assignee,
+                self.required_capability_id,
+                "read",
+                unit_id=scope,
+            )
         return True
 
     def clean(self, *, dependencies=None) -> None:

@@ -17,20 +17,22 @@ from django.utils import timezone
 from compliance.models import (
     AssessmentState,
     CampaignStatus,
-    ComplianceFinding,
-    ControlAssessment,
-    ExternalAuditDiligence,
     ExternalAuditDiligenceStatus,
     FindingAction,
     FindingActionStatus,
 )
-from core.models import (
-    CapabilityCode,
-    OrganizationUnit,
-    Role,
+from compliance.permissions import (
+    scoped_assessments as scoped_compliance_assessments,
 )
-from core.permissions import GOVERNANCE_READ_CAPABILITIES
-from core.unit_scope import resolve_unit_scope, unit_scope_query
+from compliance.permissions import (
+    scoped_external_audit_diligences as scoped_compliance_diligences,
+)
+from compliance.permissions import (
+    scoped_findings as scoped_compliance_findings,
+)
+from core.models import CapabilityCode, OrganizationUnit, RoleAssignment
+from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
+from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
@@ -958,7 +960,26 @@ def collect_open_responsibilities(
     today = timezone.localdate()
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
     access = _DashboardAccess(user)
-    unit_ids = access.unit_ids()
+    available_units = available_management_units(user)
+    has_global_data_assignment = RoleAssignment.objects.filter(
+        user=user,
+        unit__isnull=True,
+        role__active=True,
+        role__capabilities__category__in={
+            "PORTFOLIO",
+            "MANAGEMENT",
+            "CONTRACTS",
+            "GOVERNANCE",
+            "PUBLICATION",
+            "COMPLIANCE",
+            "OPERATION",
+        },
+    ).exclude(role_id="ADMIN").exists()
+    unit_ids = (
+        None
+        if has_global_data_assignment
+        else set(available_units.values_list("pk", flat=True))
+    )
     units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids, user)
     selected_domain = raw_domain.strip()
     if selected_domain and selected_domain not in PERSONAL_TASK_DOMAIN_LABELS:
@@ -1118,28 +1139,11 @@ def collect_open_responsibilities(
     )
 
     compliance_access = False
-    compliance_unit_ids = access.capability_unit_ids(CapabilityCode.COMPLIANCE_VIEW)
-    scoped_assessments = ControlAssessment.objects.select_related(
-        "campaign__program__unit",
-        "program_control__control",
-    )
-    if compliance_unit_ids is not None:
-        scoped_assessments = scoped_assessments.filter(
-            Q(campaign__program__unit_id__in=compliance_unit_ids) | Q(executor=user)
-        ).distinct()
-    if selected_unit is not None:
-        scoped_assessments = scoped_assessments.filter(
-            unit_scope_query(selected_unit, "campaign__program__unit")
-        )
-    compliance_access = not (not access.is_superuser and access.has_role(Role.AUDITOR)) and (
-        access.has_capability_in_scope(CapabilityCode.COMPLIANCE_VIEW, selected_unit)
-        or scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
-        or ExternalAuditDiligence.objects.filter(owner=user).exists()
-        or ComplianceFinding.objects.filter(owner=user).exists()
-        or FindingAction.objects.filter(owner=user).exists()
+    compliance_access = access.has_capability_in_scope(CapabilityCode.COMPLIANCE_VIEW, selected_unit) or access.has_capability_in_scope(
+        CapabilityCode.COMPLIANCE_ASSURANCE_READ, selected_unit
     )
     if compliance_access:
-        personal_findings = ComplianceFinding.objects.filter(owner=user)
+        personal_findings = scoped_compliance_findings(user).filter(owner=user)
         if selected_unit is not None:
             personal_findings = personal_findings.filter(unit_scope_query(selected_unit, "program__unit"))
         records["findings"] = list(
@@ -1147,7 +1151,7 @@ def collect_open_responsibilities(
             .filter(Q(response_due_date__lt=today, _dashboard_response_sent=False) | Q(risks__isnull=True))
             .select_related("program__unit")
         )
-        personal_diligences = ExternalAuditDiligence.objects.filter(
+        personal_diligences = scoped_compliance_diligences(user).filter(
             owner=user,
             status__in=[
                 ExternalAuditDiligenceStatus.RECEIVED,
@@ -1160,7 +1164,10 @@ def collect_open_responsibilities(
                 unit_scope_query(selected_unit, "engagement__program__unit")
             )
         records["diligences"] = list(personal_diligences.select_related("engagement__program__unit"))
-        personal_actions = FindingAction.objects.filter(owner=user).exclude(
+        personal_actions = FindingAction.objects.filter(
+            finding__in=scoped_compliance_findings(user),
+            owner=user,
+        ).exclude(
             status=FindingActionStatus.COMPLETED
         )
         if selected_unit is not None:
@@ -1168,8 +1175,14 @@ def collect_open_responsibilities(
                 unit_scope_query(selected_unit, "finding__program__unit")
             )
         records["actions"] = list(personal_actions.select_related("finding__program__unit"))
+        personal_assessments = scoped_compliance_assessments(user)
+        if selected_unit is not None:
+            personal_assessments = personal_assessments.filter(
+                unit_scope_query(selected_unit, "campaign__program__unit")
+            )
         records["assessments"] = list(
-            scoped_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
+            personal_assessments
+            .filter(campaign__status=CampaignStatus.ACTIVE)
             .exclude(state=AssessmentState.APPROVED)
             .filter(Q(executor=user) | Q(reviewer=user))
             .distinct()
@@ -1189,6 +1202,21 @@ def collect_open_responsibilities(
             unit_ids=unit_ids,
         )
     )
+    from work.source_adapters import DOMAIN_CAPABILITIES
+
+    candidates = [
+        item
+        for item in candidates
+        if any(
+            has_action_capability(
+                user,
+                capability,
+                "read",
+                unit_id=item["_unit_id"] or "",
+            )
+            for capability in DOMAIN_CAPABILITIES.get(item["domain_key"], ())
+        )
+    ]
     all_tasks = _deduplicated_priorities(candidates, limit=None)
     domain_counts = Counter(item["domain_key"] for item in all_tasks)
     domain_tasks = (

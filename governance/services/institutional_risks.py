@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from core.models import CapabilityCode
-from core.permissions import has_capability, scope_queryset
+from core.permissions import has_action_capability, scope_queryset
 from governance.models import (
     GovernanceRisk,
     RiskInstitutionalOrigin,
@@ -22,7 +22,7 @@ from governance.services.review_support import notify, record_transition, review
 
 
 def central_manager(user):
-    return has_capability(user, CapabilityCode.GOVERNANCE_MANAGE, unit_id="")
+    return has_action_capability(user, CapabilityCode.GOVERNANCE_MANAGE, "update", unit_id="")
 
 
 def visible_risks(user):
@@ -36,7 +36,7 @@ def visible_risks(user):
 def editable_risk(actor, risk):
     from governance.services.risks import can_manage_risk
 
-    if not can_manage_risk(actor, risk) or (actor.pk != risk.owner_id and not actor.is_superuser):
+    if not can_manage_risk(actor, risk) or actor.pk != risk.owner_id:
         raise PermissionDenied("Somente o dono autorizado pode manter o tratamento do risco.")
 
 

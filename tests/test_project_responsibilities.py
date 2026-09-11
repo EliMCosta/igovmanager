@@ -4,6 +4,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
+from tests.test_work import grant_work_management
 from work.forms import ProjectForm
 from work.models import Project
 from work.permissions import can_view_project_detail
@@ -15,6 +16,7 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def project_values(user_factory):
     actor = user_factory(role="ADMIN")
+    grant_work_management(actor)
     return {
         "actor": actor,
         "manager": actor,
@@ -121,15 +123,24 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
     from django.core.exceptions import PermissionDenied
     from django.urls import reverse
 
-    from core.models import AccessRole, CapabilityCode
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode
     from work.permissions import can_manage_project, can_view_task, task_queryset_for_user
     from work.project_services import create_baseline, save_resource
     from work.services import add_project_member, create_task
 
     role = AccessRole.objects.create(code="PROJECT_CREATOR", name="Gestor de projetos")
-    role.capabilities.add(CapabilityCode.PROJECTS_MANAGE)
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                *granular_codes_for_capability(CapabilityCode.PROJECTS_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.TASKS_MANAGE),
+            }
+        )
+    )
     creator = user_factory(role=role, unit=unit)
     manager = user_factory(unit=unit)
+    manager.role_assignments.create(role=role, unit=unit)
     outsider = user_factory(role=role, unit=unit)
     product_manager = user_factory(unit=unit)
     project = create_project(
@@ -201,34 +212,43 @@ def test_reassigning_principal_revokes_old_manager_but_preserves_creator(project
     creator = project_values["actor"]
     first = user_factory()
     second = user_factory()
+    grant_work_management(first)
+    grant_work_management(second)
     project = create_project(**{**project_values, "manager": first})
-    # Keep ownership after removing the creator's administrative role.
+    # Responsibility does not replace an explicit project permission.
     creator.role_assignments.all().delete()
-    assert can_manage_project(creator, project)
+    assert not can_manage_project(creator, project)
     assert can_manage_project(first, project)
     project = update_project(actor=first, project=project, manager=second)
     assert not can_manage_project(first, project)
     assert can_view_project_detail(first, project)
     assert can_manage_project(second, project)
-    assert can_manage_project(creator, project)
+    assert not can_manage_project(creator, project)
     first.is_active = False
     creator.is_active = False
     second.is_active = False
     assert not any(can_manage_project(user, project) for user in (first, creator, second))
 
 
-def test_project_administrators_respect_unit_scope(project_values, user_factory, unit, other_unit):
+def test_project_management_requires_responsibility_even_with_permission(
+    project_values, user_factory, unit, other_unit
+):
     from work.permissions import can_manage_project
 
     project_values["manager"] = user_factory(unit=unit)
+    grant_work_management(project_values["manager"], unit=unit)
     project = create_project(**project_values, unit=unit)
-    local_admin = user_factory(role="ADMIN", unit=unit)
-    other_admin = user_factory(role="ADMIN", unit=other_unit)
+    local_admin = user_factory(role=None)
+    other_admin = user_factory(role=None)
     global_admin = user_factory(role="ADMIN")
     superuser = user_factory(superuser=True)
-    assert can_manage_project(local_admin, project)
+    grant_work_management(local_admin, unit=unit)
+    grant_work_management(other_admin, unit=other_unit)
+    grant_work_management(global_admin)
+    grant_work_management(superuser)
+    assert not can_manage_project(local_admin, project)
     assert not can_manage_project(other_admin, project)
-    assert can_manage_project(global_admin, project)
-    assert can_manage_project(superuser, project)
+    assert not can_manage_project(global_admin, project)
+    assert not can_manage_project(superuser, project)
     superuser.is_active = False
     assert not can_manage_project(superuser, project)

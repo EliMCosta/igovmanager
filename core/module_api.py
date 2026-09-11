@@ -68,6 +68,7 @@ API_MODULES = {
     "governance.api.CapabilityViewSet": (),
     "governance.api.AccessRoleViewSet": (),
     "governance.api.RoleAssignmentViewSet": (),
+    "governance.api.SegregationRuleViewSet": (),
     "governance.api.ResponsibleViewSet": (),
     "governance.api.OrganizationUnitViewSet": (),
     "governance.api.ReferenceValueViewSet": (),

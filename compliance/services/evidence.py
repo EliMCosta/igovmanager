@@ -22,7 +22,7 @@ from compliance.models import (
     FindingAction,
     FindingActionStatus,
 )
-from compliance.permissions import can_handle_finding_action
+from compliance.permissions import can_execute_assessment, can_handle_finding_action
 
 MAX_EVIDENCE_SIZE = 20 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".csv", ".xlsx", ".docx"}
@@ -245,6 +245,10 @@ def create_evidence(
     )
     if assessment.executor_id != actor.pk:
         raise ValidationError("Somente o executor designado pode adicionar evidências.")
+    if assessment.campaign.status != CampaignStatus.ACTIVE:
+        raise ValidationError("A campanha não está em execução.")
+    if not can_execute_assessment(actor, assessment):
+        raise ValidationError("O executor não possui permissão para executar a avaliação neste escopo.")
     if assessment.campaign.program_id != program.pk:
         raise ValidationError("A avaliação deve pertencer ao programa informado.")
     item = EvidenceArtifact(
@@ -266,8 +270,6 @@ def create_evidence(
         supersedes=supersedes,
     )
     item.full_clean()
-    if assessment.campaign.status != CampaignStatus.ACTIVE:
-        raise ValidationError("A campanha não está em execução.")
     item.save()
     return item
 
@@ -287,7 +289,7 @@ def create_action_evidence(
         .select_related("finding__program", "finding__owner", "owner")
         .get(pk=action.pk)
     )
-    if not can_handle_finding_action(actor, action):
+    if not can_handle_finding_action(actor, action, permission_action="create"):
         raise ValidationError("O usuário não pode adicionar evidências a esta providência.")
     if action.status == FindingActionStatus.COMPLETED:
         raise ValidationError("Não é possível alterar evidências de providência concluída.")
@@ -340,11 +342,13 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
             raise ValidationError("Somente o executor designado pode excluir a evidência.")
         if assessment.campaign.status != CampaignStatus.ACTIVE:
             raise ValidationError("Evidências de campanha encerrada não podem ser excluídas.")
+        if not can_execute_assessment(actor, assessment):
+            raise ValidationError("O executor não possui permissão para executar a avaliação neste escopo.")
     elif evidence.finding_action_id:
         action = FindingAction.objects.select_for_update(of=("self",)).get(pk=evidence.finding_action_id)
         if action.status == FindingActionStatus.COMPLETED:
             raise ValidationError("Evidências de providência concluída não podem ser excluídas.")
-        if not can_handle_finding_action(actor, action):
+        if not can_handle_finding_action(actor, action, permission_action="delete"):
             raise ValidationError("O usuário não pode excluir esta evidência.")
     else:
         raise ValidationError("Esta evidência não possui uma origem editável.")

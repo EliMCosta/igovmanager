@@ -30,7 +30,7 @@ def test_api_protected_deletion_returns_conflict_and_preserves_records(client, u
         supplier=supplier,
         unit=unit,
     )
-    client.force_login(user_factory(role=Role.ADMIN))
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
     response = client.delete(f"/api/v1/fornecedores/{supplier.pk}/")
     assert response.status_code == 409
     assert response.json()["error"]["status"] == 409
@@ -204,12 +204,18 @@ def test_contract_record_and_inspection_capabilities_remain_separate(client, uni
         code="CONTRACT_RECORD_EDITOR",
         name="Editor de contratos",
     )
-    manager_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.CONTRACTS_MANAGE))
+    manager_role.capabilities.add(
+        Capability.objects.get(pk="contracts.records.read"),
+        Capability.objects.get(pk="contracts.records.update"),
+    )
     inspector_role = AccessRole.objects.create(
         code="CONTRACT_INSPECTION_EDITOR",
         name="Fiscal de contratos",
     )
-    inspector_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT))
+    inspector_role.capabilities.add(
+        Capability.objects.get(pk="contracts.inspection.read"),
+        Capability.objects.get(pk="contracts.inspection.delete"),
+    )
     manager = user_factory(role=None)
     inspector = user_factory(role=None)
     RoleAssignment.objects.create(user=manager, role=manager_role, unit=unit)
@@ -273,15 +279,11 @@ def _assert_cannot_read_unit_drafts(client, user, instrument, body):
     listed = client.get(reverse("management:guiding-document-list"))
     assert listed.status_code == 200
     assert "POL-DRAFT-UNIT" not in listed.content.decode()
-    api_ids = {
-        item["id"] for item in client.get("/api/v1/governanca/documentos-direcionadores/").json()["results"]
-    }
-    assert str(instrument.pk) not in api_ids
+    assert client.get("/api/v1/governanca/documentos-direcionadores/").status_code == 403
     org = client.get(reverse("management:organization"))
     assert org.status_code == 200
     assert "CGTIC-DRAFT" not in org.content.decode()
-    body_ids = {item["id"] for item in client.get("/api/v1/governanca/instancias/").json()["results"]}
-    assert str(body.pk) not in body_ids
+    assert client.get("/api/v1/governanca/instancias/").status_code == 403
     dashboard_codes = set(
         _scoped_guiding_documents(user, None, _DashboardAccess(user)).values_list("code", flat=True)
     )
@@ -331,10 +333,10 @@ def test_roles_and_capabilities_have_explicit_scoped_checks(unit, other_unit, us
     assert has_capability(architect, CapabilityCode.SERVICES_MANAGE, unit_id=str(unit.pk))
     assert has_any_capability(
         architect,
-        CapabilityCode.CONTRACTS_MANAGE,
-        CapabilityCode.SERVICES_MANAGE,
+        "contracts.records.read",
+        "portfolio.services.read",
         unit_id=str(unit.pk),
     )
     assert not has_any_capability(architect, Role.SERVICE_ARCHITECT, unit_id=str(unit.pk))
-    assert not has_any_capability(architect, CapabilityCode.SERVICES_MANAGE, unit_id=str(other_unit.pk))
-    assert not has_any_capability(architect, CapabilityCode.SERVICES_MANAGE, unit_id="")
+    assert not has_any_capability(architect, "portfolio.services.read", unit_id=str(other_unit.pk))
+    assert not has_any_capability(architect, "portfolio.services.read", unit_id="")

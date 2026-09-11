@@ -32,17 +32,12 @@ from compliance.models import (
     ComplianceFinding,
     ComplianceProgram,
     ControlAssessment,
-    ExternalAuditDiligence,
-    FindingAction,
     FindingSeverity,
 )
 from compliance.services.dashboard import compliance_chart, compliance_posture
-from core.models import (
-    CapabilityCode,
-    Role,
-)
+from core.models import CapabilityCode
 from core.permissions import GOVERNANCE_READ_CAPABILITIES
-from core.unit_scope import resolve_unit_scope, unit_scope_query
+from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
@@ -217,8 +212,13 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
     medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds()
     access = _DashboardAccess(user)
-    unit_ids = access.unit_ids()
-    units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids, user)
+    selector_unit_ids = set(
+        available_management_units(user).values_list("pk", flat=True)
+    )
+    units, selected_unit = _resolve_unit(raw_unit.strip(), selector_unit_ids, user)
+
+    def resource_unit_ids(*capabilities):
+        return access.capability_unit_ids(*capabilities)
 
     objective_summary = objective_dashboard_summary(
         user,
@@ -231,7 +231,11 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     attention_objective_count = objective_summary["attention"]
     attention_objectives = objective_summary["items"]
 
-    decision_queryset = _scoped(GovernanceDecision.objects.all(), selected_unit, unit_ids)
+    decision_queryset = _scoped(
+        GovernanceDecision.objects.all(),
+        selected_unit,
+        resource_unit_ids(CapabilityCode.GOVERNANCE_MANAGE),
+    )
     open_decision_filter = ~Q(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
     decision_priority_filter = open_decision_filter & Q(due_date__lte=horizon)
     decision_metrics = decision_queryset.aggregate(
@@ -246,7 +250,11 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         ordering=(F("due_date").asc(nulls_last=True), "reference", "title"),
     )
 
-    risk_queryset = _scoped(GovernanceRisk.objects.all(), selected_unit, unit_ids).exclude(
+    risk_queryset = _scoped(
+        GovernanceRisk.objects.all(),
+        selected_unit,
+        resource_unit_ids(CapabilityCode.GOVERNANCE_MANAGE),
+    ).exclude(
         status=RiskStatus.CLOSED
     )
     risk_queryset = risk_queryset.annotate(
@@ -275,7 +283,11 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     )
 
     indicator_queryset = _with_indicator_result(
-        _scoped(PerformanceIndicator.objects.filter(active=True), selected_unit, unit_ids),
+        _scoped(
+            PerformanceIndicator.objects.filter(active=True),
+            selected_unit,
+            resource_unit_ids(CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW),
+        ),
         user,
         access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES),
     )
@@ -309,7 +321,11 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         indicator_counts[MeasurementResult.WARNING] + indicator_counts[MeasurementResult.MISSED]
     )
 
-    change_queryset = _scoped(ChangeAssessment.objects.all(), selected_unit, unit_ids).annotate(
+    change_queryset = _scoped(
+        ChangeAssessment.objects.all(),
+        selected_unit,
+        resource_unit_ids(CapabilityCode.CHANGES_MANAGE, CapabilityCode.CHANGES_REVIEW),
+    ).annotate(
         _dashboard_urgency=Case(
             When(status=ChangeStatus.ASSESSED, then=Value(1)),
             default=Value(2),
@@ -331,7 +347,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             ]
         ),
         selected_unit,
-        unit_ids,
+        resource_unit_ids(CapabilityCode.CONTINUITY_MANAGE, CapabilityCode.CONTINUITY_REVIEW),
     ).annotate(
         _dashboard_urgency=Case(
             When(next_review__lt=today, then=Value(0)),
@@ -354,7 +370,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         ordering=("_dashboard_urgency", "next_review", "code", "title"),
     )
 
-    service_queryset = _scoped(Service.objects.all(), selected_unit, unit_ids)
+    service_queryset = _scoped(
+        Service.objects.all(), selected_unit, resource_unit_ids(CapabilityCode.SERVICES_MANAGE)
+    )
     service_counts = service_queryset.aggregate(
         active=Count("pk", filter=Q(lifecycle=Lifecycle.ACTIVE)),
         critical=Count(
@@ -363,7 +381,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         ),
     )
 
-    process_queryset = _scoped(ITProcess.objects.all(), selected_unit, unit_ids)
+    process_queryset = _scoped(
+        ITProcess.objects.all(), selected_unit, resource_unit_ids(CapabilityCode.PROCESSES_MANAGE)
+    )
     process_counts = process_queryset.aggregate(
         active=Count("pk", filter=Q(lifecycle=Lifecycle.ACTIVE)),
         critical=Count(
@@ -382,7 +402,11 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         ordering=("next_review", "code", "name"),
     )
 
-    contract_queryset = _scoped(Contract.objects.all(), selected_unit, unit_ids)
+    contract_unit_ids = resource_unit_ids(
+        CapabilityCode.CONTRACTS_MANAGE,
+        CapabilityCode.CONTRACTS_INSPECT,
+    )
+    contract_queryset = _scoped(Contract.objects.all(), selected_unit, contract_unit_ids)
     renewal_settings = GovernanceSettings.load()
     active_contract_queryset = _with_contract_renewal_state(
         contract_queryset.filter(active=True),
@@ -435,7 +459,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     )
 
     selected_scope = resolve_unit_scope(selected_unit) if selected_unit is not None else None
-    supplier_queryset = suppliers_for_units(unit_ids, selected_scope)
+    supplier_queryset = suppliers_for_units(contract_unit_ids, selected_scope)
     supplier_metrics = supplier_queryset.aggregate(
         total=Count("pk", distinct=True),
         blocked=Count("pk", filter=Q(status=SupplierStatus.BLOCKED), distinct=True),
@@ -476,7 +500,10 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     approved_evaluation_queryset = _scoped(
         SupplierEvaluation.objects.filter(state=EvaluationState.APPROVED),
         selected_unit,
-        unit_ids,
+        resource_unit_ids(
+            CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
+            CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,
+        ),
     )
     latest_evaluation_queryset = approved_evaluation_queryset.filter(
         pk=Subquery(latest_evaluation.values("pk")[:1])
@@ -608,18 +635,14 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     )
     if compliance_unit_ids is not None:
         all_scoped_assessments = all_scoped_assessments.filter(
-            Q(campaign__program__unit_id__in=compliance_unit_ids) | Q(executor=user)
+            campaign__program__unit_id__in=compliance_unit_ids
         ).distinct()
     if selected_unit is not None:
         all_scoped_assessments = all_scoped_assessments.filter(
             unit_scope_query(selected_unit, "campaign__program__unit")
         )
-    compliance_access = not (not access.is_superuser and access.has_role(Role.AUDITOR)) and (
-        access.has_capability_in_scope(CapabilityCode.COMPLIANCE_VIEW, selected_unit)
-        or all_scoped_assessments.filter(Q(executor=user) | Q(reviewer=user)).exists()
-        or ExternalAuditDiligence.objects.filter(owner=user).exists()
-        or ComplianceFinding.objects.filter(owner=user).exists()
-        or FindingAction.objects.filter(owner=user).exists()
+    compliance_access = access.has_capability_in_scope(CapabilityCode.COMPLIANCE_VIEW, selected_unit) or access.has_capability_in_scope(
+        CapabilityCode.COMPLIANCE_ASSURANCE_READ, selected_unit
     )
     programs = ComplianceProgram.objects.select_related(
         "unit", "parent", "current_baseline", "current_baseline__release"

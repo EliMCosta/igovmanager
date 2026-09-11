@@ -121,7 +121,7 @@ def create_external_audit_report(
         .select_related("program")
         .get(pk=engagement.pk)
     )
-    if not can_register_external_report(actor, engagement.program):
+    if not can_register_external_report(actor, engagement.program, action="create"):
         raise ValidationError("Somente a 2ª linha pode registrar relatórios de auditoria externa.")
     if engagement.status == ExternalAuditEngagementStatus.CLOSED:
         raise ValidationError("A auditoria externa está encerrada.")
@@ -172,7 +172,7 @@ def create_external_finding(
         .select_related("engagement", "program")
         .get(pk=report.pk)
     )
-    if not can_register_external_report(actor, report.program):
+    if not can_register_external_report(actor, report.program, action="create"):
         raise ValidationError("Somente a 2ª linha pode registrar achados de auditoria externa.")
     if report.engagement.status == ExternalAuditEngagementStatus.CLOSED:
         raise ValidationError("A auditoria externa está encerrada.")
@@ -215,7 +215,10 @@ def create_finding_action(
     finding = (
         ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
     )
-    if not can_create_finding_action(actor, finding):
+    if not (
+        can_create_finding_action(actor, finding)
+        or can_review_program(actor, finding.program, action="approve")
+    ):
         raise ValidationError("O usuário não pode cadastrar providências para este achado.")
     action = FindingAction(
         finding=finding,
@@ -249,7 +252,7 @@ def transition_finding_action(
         .select_related("finding__program", "finding__owner", "owner")
         .get(pk=action.pk)
     )
-    if not can_handle_finding_action(actor, action):
+    if not can_handle_finding_action(actor, action, permission_action="execute"):
         raise ValidationError("Somente o responsável ou a coordenação pode atualizar a providência.")
     allowed = {
         FindingActionStatus.OPEN: {FindingActionStatus.IN_PROGRESS, FindingActionStatus.COMPLETED},
@@ -279,7 +282,7 @@ def submit_finding_response(finding: ComplianceFinding, actor, *, response_text:
     )
     if not finding.external_report_id:
         raise ValidationError("Somente achados externos exigem resposta formal à auditoria.")
-    if actor.pk != finding.owner_id and not can_coordinate_findings(actor, finding.program):
+    if not can_coordinate_findings(actor, finding.program, action="update"):
         raise ValidationError("O usuário não pode preparar a resposta deste achado.")
     if not response_text.strip():
         raise ValidationError("Informe a resposta da administração.")
@@ -312,7 +315,11 @@ def review_finding_response(
         .select_related("finding__program", "finding__owner", "prepared_by")
         .get(pk=response.pk)
     )
-    if not can_review_program(actor, response.finding.program):
+    if not can_review_program(
+        actor,
+        response.finding.program,
+        action="approve" if approve else "review",
+    ):
         raise ValidationError("Somente a 2ª linha pode revisar a resposta.")
     if actor.pk == response.prepared_by_id:
         raise ValidationError("Quem preparou a resposta não pode aprová-la.")
@@ -335,7 +342,7 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
         .select_related("finding__program")
         .get(pk=response.pk)
     )
-    if not can_review_program(actor, response.finding.program):
+    if not can_review_program(actor, response.finding.program, action="publish"):
         raise ValidationError("Somente a 2ª linha pode registrar o envio da resposta.")
     if response.status != FindingResponseStatus.APPROVED:
         raise ValidationError("Somente respostas aprovadas podem ser enviadas.")
@@ -376,7 +383,7 @@ def request_deadline_extension(
         .select_related("program", "owner")
         .get(pk=finding.pk)
     )
-    if actor.pk != finding.owner_id and not can_coordinate_findings(actor, finding.program):
+    if not can_coordinate_findings(actor, finding.program, action="create"):
         raise ValidationError("Somente o responsável ou a coordenação pode solicitar prorrogação.")
     if kind == FindingDeadlineKind.RESPONSE:
         if not finding.external_report_id:
@@ -417,7 +424,11 @@ def decide_deadline_extension(
     )
     if extension.status != DeadlineExtensionStatus.REQUESTED:
         raise ValidationError("A solicitação de prorrogação já foi decidida.")
-    if not can_review_program(actor, extension.finding.program):
+    if not can_review_program(
+        actor,
+        extension.finding.program,
+        action="approve" if approve else "review",
+    ):
         raise ValidationError("Somente a 2ª linha pode decidir a prorrogação.")
     if actor.pk == extension.requested_by_id:
         raise ValidationError("O solicitante não pode decidir a própria prorrogação.")

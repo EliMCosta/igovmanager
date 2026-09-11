@@ -19,13 +19,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
-from core.models import (
-    CapabilityCode,
-    OrganizationUnit,
-    Role,
-)
+from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import (
-    has_any_capability,
+    has_action_capability,
     is_access_administrator,
     scope_queryset,
 )
@@ -38,8 +34,7 @@ from governance.forms import (
     FinancialEntryForm,
 )
 from governance.management_views.common import (
-    _check_role_unit,
-    _check_unit,
+    _check_action_unit,
     _error_message,
     _limit_form_units,
     _page,
@@ -48,7 +43,6 @@ from governance.management_views.common import (
     _posted_reviewer,
     _workflow_actions,
     capabilities_required,
-    roles_required,
 )
 from governance.models import (
     Contract,
@@ -197,10 +191,15 @@ def contract_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.CONTRACTS_MANAGE)
+@capabilities_required(CapabilityCode.CONTRACTS_MANAGE, action="create")
 def contract_create(request: HttpRequest) -> HttpResponse:
     form = ContractForm(request.POST or None)
-    _limit_form_units(form, request.user, CapabilityCode.CONTRACTS_MANAGE)
+    _limit_form_units(
+        form,
+        request.user,
+        CapabilityCode.CONTRACTS_MANAGE,
+        action="create",
+    )
     if request.method == "POST" and form.is_valid():
         contract = form.save()
         messages.success(request, "Contrato criado.")
@@ -258,12 +257,22 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.CONTRACTS_MANAGE)
+@capabilities_required(CapabilityCode.CONTRACTS_MANAGE, action="update")
 def contract_edit(request: HttpRequest, pk) -> HttpResponse:
     contract = get_object_or_404(Contract, pk=pk)
-    _check_unit(request.user, contract.unit_id, CapabilityCode.CONTRACTS_MANAGE)
+    _check_action_unit(
+        request.user,
+        contract.unit_id,
+        "update",
+        CapabilityCode.CONTRACTS_MANAGE,
+    )
     form = ContractForm(request.POST or None, instance=contract)
-    _limit_form_units(form, request.user, CapabilityCode.CONTRACTS_MANAGE)
+    _limit_form_units(
+        form,
+        request.user,
+        CapabilityCode.CONTRACTS_MANAGE,
+        action="update",
+    )
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Contrato atualizado.")
@@ -282,7 +291,13 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
 
 def _contract_child(request, pk, form_class, label: str, child_pk=None):
     contract = get_object_or_404(Contract, pk=pk)
-    _check_unit(request.user, contract.unit_id, CapabilityCode.CONTRACTS_INSPECT)
+    action = "update" if child_pk else "create"
+    _check_action_unit(
+        request.user,
+        contract.unit_id,
+        action,
+        CapabilityCode.CONTRACTS_INSPECT,
+    )
     model = form_class._meta.model
     child = get_object_or_404(model, pk=child_pk, contract=contract) if child_pk else model(contract=contract)
     form = form_class(request.POST or None, instance=child)
@@ -342,7 +357,10 @@ def _attach_contract_review_workflows(user, reviews) -> None:
         unit_id = review.contract.unit_id
         can_write = writable_units.setdefault(
             unit_id,
-            has_any_capability(user, *CONTRACT_WRITE_ROLES, unit_id=str(unit_id)),
+            any(
+                has_action_capability(user, role, "update", unit_id=str(unit_id))
+                for role in CONTRACT_WRITE_ROLES
+            ),
         )
         review.workflow = _workflow_actions(
             user,
@@ -365,7 +383,7 @@ def _attach_contract_review_workflows(user, reviews) -> None:
         )
 
 
-@login_required
+@capabilities_required(*CONTRACT_WRITE_ROLES, *CONTRACT_REVIEW_ROLES)
 def contract_review_list(request: HttpRequest) -> HttpResponse:
     visible_contracts = scope_queryset(
         Contract.objects.select_related("supplier", "unit"),
@@ -457,7 +475,13 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
 @capabilities_required(*CONTRACT_WRITE_ROLES)
 def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpResponse:
     contract = get_object_or_404(Contract, pk=pk)
-    _check_unit(request.user, contract.unit_id, *CONTRACT_WRITE_ROLES)
+    action = "update" if review_pk else "create"
+    _check_action_unit(
+        request.user,
+        contract.unit_id,
+        action,
+        *CONTRACT_WRITE_ROLES,
+    )
     review = (
         get_object_or_404(
             visible_contract_reviews(
@@ -520,11 +544,16 @@ def _contract_review_redirect(request: HttpRequest, review) -> HttpResponse:
     return redirect("management:contract-detail", pk=review.contract_id)
 
 
-@capabilities_required(*CONTRACT_WRITE_ROLES)
+@capabilities_required(*CONTRACT_WRITE_ROLES, action="update")
 @require_POST
 def contract_review_submit(request: HttpRequest, pk) -> HttpResponse:
     review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
-    _check_unit(request.user, review.contract.unit_id, *CONTRACT_WRITE_ROLES)
+    _check_action_unit(
+        request.user,
+        review.contract.unit_id,
+        "update",
+        *CONTRACT_WRITE_ROLES,
+    )
     try:
         reviewer = _posted_reviewer(
             request,
@@ -539,11 +568,16 @@ def contract_review_submit(request: HttpRequest, pk) -> HttpResponse:
     return _contract_review_redirect(request, review)
 
 
-@capabilities_required(*CONTRACT_REVIEW_ROLES)
+@capabilities_required(*CONTRACT_REVIEW_ROLES, action="review")
 @require_POST
 def contract_review_return(request: HttpRequest, pk) -> HttpResponse:
     review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
-    _check_unit(request.user, review.contract.unit_id, *CONTRACT_REVIEW_ROLES)
+    _check_action_unit(
+        request.user,
+        review.contract.unit_id,
+        "review",
+        *CONTRACT_REVIEW_ROLES,
+    )
     try:
         return_contract_review(review, request.user, reason=_posted_reason(request))
         messages.success(request, "Fiscalização devolvida para correção.")
@@ -552,11 +586,16 @@ def contract_review_return(request: HttpRequest, pk) -> HttpResponse:
     return _contract_review_redirect(request, review)
 
 
-@capabilities_required(*CONTRACT_REVIEW_ROLES)
+@capabilities_required(*CONTRACT_REVIEW_ROLES, action="approve")
 @require_POST
 def contract_review_approve(request: HttpRequest, pk) -> HttpResponse:
     review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
-    _check_unit(request.user, review.contract.unit_id, *CONTRACT_REVIEW_ROLES)
+    _check_action_unit(
+        request.user,
+        review.contract.unit_id,
+        "approve",
+        *CONTRACT_REVIEW_ROLES,
+    )
     try:
         approve_contract_review(review, request.user)
         messages.success(request, "Fiscalização aprovada e memória de cálculo congelada.")
@@ -565,11 +604,16 @@ def contract_review_approve(request: HttpRequest, pk) -> HttpResponse:
     return _contract_review_redirect(request, review)
 
 
-@roles_required(Role.ADMIN)
+@login_required
 @require_POST
 def contract_review_reassign(request: HttpRequest, pk) -> HttpResponse:
     review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
-    _check_role_unit(request.user, review.contract.unit_id, Role.ADMIN)
+    _check_action_unit(
+        request.user,
+        review.contract.unit_id,
+        "reassign",
+        CapabilityCode.CONTRACTS_INSPECT_REVIEW,
+    )
     try:
         reviewer, reason = _posted_reassignment(
             request,

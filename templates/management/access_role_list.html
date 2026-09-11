@@ -1,7 +1,7 @@
 {% extends "management/base.html" %}
 {% block title %}Papéis e permissões{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">Configurações</span><h1>Papéis e permissões</h1><p>Modelos padrão protegidos e papéis personalizados compostos por capacidades.</p></div><a class="btn btn-primary" href="{% url 'management:access-role-create' %}">Novo papel</a></div>
+<div class="content-heading"><div><span class="eyebrow text-primary">Configurações</span><h1>Papéis e permissões</h1><p>Modelos padrão protegidos e papéis personalizados compostos por capacidades.</p></div>{% if can_create_role %}<a class="btn btn-primary" href="{% url 'management:access-role-create' %}">Novo papel</a>{% endif %}</div>
 {% include "management/_list_filters.html" %}
 <section class="panel"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Papel</th><th>Tipo</th><th>Capacidades</th><th>Atribuições</th><th>Estado</th></tr></thead><tbody>{% for item in roles %}<tr><td><a class="record-link" href="{% url 'management:access-role-detail' item.code %}"><strong>{{ item.name }}</strong></a><br><code>{{ item.code }}</code></td><td>{{ item.protected|yesno:'Padrão protegido,Personalizado' }}</td><td>{{ item.capabilities.count }}</td><td>{{ item.assignment_count }}</td><td>{{ item.active|yesno:'Ativo,Inativo' }}</td></tr>{% empty %}<tr><td colspan="5">Nenhum papel cadastrado.</td></tr>{% endfor %}</tbody></table></div></section>
 {% include "management/_pagination.html" %}

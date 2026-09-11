@@ -4,7 +4,7 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 
 from core.models import CapabilityCode
-from core.permissions import has_capability
+from core.permissions import has_action_capability
 
 from .adapters import register_adapter
 
@@ -66,17 +66,10 @@ class ResponsibilitySourceAdapter:
         self.source_type = source_type
 
     def can_view(self, *, user, task) -> bool:
-        participants = {
-            int(value) for value in task.source_snapshot.get("participant_ids", []) if str(value).isdigit()
-        }
-        if task.assignee_id:
-            participants.add(task.assignee_id)
-        if user.pk in participants:
-            return True
         unit_scope = str(task.unit_id) if task.unit_id else ""
         domain = task.source_snapshot.get("domain_key", "")
         return any(
-            has_capability(user, capability, unit_id=unit_scope)
+            has_action_capability(user, capability, "read", unit_id=unit_scope)
             for capability in DOMAIN_CAPABILITIES.get(domain, ())
         )
 
@@ -110,9 +103,10 @@ class OperationSourceAdapter:
         capability = task.source_snapshot.get("access_capability", "")
         return bool(
             capability
-            and has_capability(
+            and has_action_capability(
                 user,
                 capability,
+                "read",
                 unit_id=str(task.unit_id) if task.unit_id else "",
             )
         )

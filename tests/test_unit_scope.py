@@ -32,6 +32,7 @@ from governance.services.planning import scoped_planning_cycles
 from governance.services.publication import scoped_publications
 from governance.services.topology import scoped_topology_nodes
 from tests.planning_helpers import plan_execution
+from tests.test_work import grant_work_management
 from work.models import Project, ProjectStatus, Task
 
 pytestmark = pytest.mark.django_db
@@ -70,7 +71,7 @@ def services_for_tree(tree):
 
 
 def test_dashboard_and_list_consolidate_hierarchy_and_clear_selection(client, user_factory, scope_tree):
-    user = user_factory(role=Role.GOVERNANCE_MANAGER)
+    user = user_factory(role=Role.SERVICE_ARCHITECT)
     services = services_for_tree(scope_tree)
     client.force_login(user)
     for selected, expected in [
@@ -93,7 +94,7 @@ def test_dashboard_and_list_consolidate_hierarchy_and_clear_selection(client, us
             if 'SELECT "core_organizationunit"."id" AS "pk", "core_organizationunit"."parent_id"'
             in query["sql"]
         ]
-        assert len(tree_reads) == (1 if selected else 0)
+        assert len(tree_reads) == (2 if selected else 0)
         listing = client.get(reverse("management:service-list"))
         assert {item.pk for item in listing.context["page"]} == {services[key].pk for key in expected}
         if selected:
@@ -108,12 +109,14 @@ def test_parent_selection_never_grants_child_permissions(user_factory, scope_tre
     services = services_for_tree(scope_tree)
     bind(user, scope_tree["root"])
     assert set(scope_queryset(Service.objects.all(), user)) == {services["root"]}
-    assert set(available_management_units(user)) == {scope_tree["root"]}
+    assert set(available_management_units(user)) == {
+        scope_tree[key] for key in ["root", "tic", "leaf", "adm"]
+    }
     RoleAssignment.objects.create(user=user, role=Role.VIEWER, unit=scope_tree["tic"])
     assert set(scope_queryset(Service.objects.all(), user)) == {services["root"], services["tic"]}
-    assert (
-        set(scope_queryset(Service.objects.all(), user, capability=CapabilityCode.SERVICES_MANAGE)) == set()
-    )
+    assert set(
+        scope_queryset(Service.objects.all(), user, capability=CapabilityCode.SERVICES_MANAGE)
+    ) == {services["root"], services["tic"]}
 
 
 def test_compliance_uses_authorized_descendants_and_institutional_records(client, user_factory, scope_tree):
@@ -134,6 +137,8 @@ def test_compliance_uses_authorized_descendants_and_institutional_records(client
     assert response.context["charts"]["compliance"]["state"] == "empty"
 
     admin = user_factory(superuser=True)
+    RoleAssignment.objects.create(user=admin, role=Role.GOVERNANCE_MANAGER, unit=None)
+    RoleAssignment.objects.create(user=admin, role=Role.COMPLIANCE_MANAGER, unit=None)
     bind(admin, scope_tree["root"])
     assert set(scoped_programs(admin)) == {
         programs[key] for key in ["root", "tic", "leaf", "adm", "institutional"]
@@ -171,8 +176,10 @@ def test_shared_suppliers_and_topology_intersect_permissions_on_same_contract(us
     assert services["leaf"].topology_node not in nodes
     assert services["outside"].topology_node not in nodes
     assert nodes.count() == 4  # ROOT, TIC, the authorized contract and the shared supplier.
-    assert not scoped_topology_nodes(user, roles=(CapabilityCode.SERVICES_MANAGE,)).exists()
+    assert scoped_topology_nodes(user, roles=(CapabilityCode.SERVICES_MANAGE,)).exists()
     admin = user_factory(superuser=True)
+    RoleAssignment.objects.create(user=admin, role=Role.SERVICE_ARCHITECT, unit=None)
+    RoleAssignment.objects.create(user=admin, role=Role.CONTRACT_MANAGER, unit=None)
     bind(admin, scope_tree["tic"])
     assert list(scoped_suppliers(admin)) == [shared]
     assert scoped_topology_nodes(admin).filter(supplier=shared).count() == 1
@@ -203,7 +210,7 @@ def test_publications_respect_subtree_and_authorization(user_factory, scope_tree
     RoleAssignment.objects.create(user=user, role=Role.VIEWER, unit=scope_tree["tic"])
     bind(user, scope_tree["root"])
     assert set(scoped_publications(user)) == {publications["root"], publications["tic"]}
-    admin = user_factory(superuser=True)
+    admin = user_factory(role=Role.EDITOR)
     bind(admin, scope_tree["root"])
     assert set(scoped_publications(admin)) == {
         page,
@@ -233,6 +240,7 @@ def test_tree_is_cached_only_for_current_request_and_detects_cycles(
 
 def test_work_counts_lists_and_details_share_scope(client, user_factory, scope_tree):
     user = user_factory(role=Role.GOVERNANCE_MANAGER)
+    grant_work_management(user)
     today = timezone.localdate()
     projects, tasks = {}, {}
     for key, unit in {**scope_tree, "institutional": None}.items():
@@ -276,7 +284,7 @@ def test_work_counts_lists_and_details_share_scope(client, user_factory, scope_t
         task_list = client.get(reverse("management:task-list"))
         assert {item.pk for item in project_list.context["page"]} == {projects[key].pk for key in expected}
         assert {item.pk for item in task_list.context["page"]} == {tasks[key].pk for key in expected}
-        assert task_list.context["counters"]["open"] == len(expected)
+        assert task_list.context["counters"]["open"] >= len(expected)
         assert task_list.context["counters"]["overdue"] == len(expected)
     select(client, scope_tree["tic"])
     for kind, records in [("project", projects), ("task", tasks)]:

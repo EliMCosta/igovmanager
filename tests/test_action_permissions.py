@@ -1,0 +1,511 @@
+from datetime import date
+
+import pytest
+from django.contrib import admin
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import RequestFactory
+from django.urls import reverse
+
+from compliance.models import ComplianceProgram, EvidenceArtifact, EvidenceKind
+from compliance.permissions import can_download_evidence
+from core.access_control import ensure_access_catalog
+from core.models import AccessRole, CapabilityCode, RoleAssignment
+from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
+from governance.models import IndicatorMeasurement, RelationKind, Service, ServiceType, TopologyEdge
+
+
+@pytest.fixture
+def grant(db):
+    ensure_access_catalog()
+
+    def assign(user, codes, unit=None):
+        role = AccessRole.objects.create(code=f"ACTION_TEST_{AccessRole.objects.count()}", name="Test role")
+        role.capabilities.set(codes)
+        RoleAssignment.objects.create(user=user, role=role, unit=unit)
+        return role
+
+    return assign
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("action", ["approve", "publish", "execute", "reassign"])
+def test_review_does_not_grant_other_actions(grant, user_factory, unit, action):
+    user = user_factory(role=None)
+    capability = CapabilityCode.CHANGES_REVIEW
+    resource = capability.rsplit(".", 1)[0]
+    grant(user, [f"{resource}.read", f"{resource}.review"], unit)
+    assert has_action_capability(user, capability, "review", unit_id=str(unit.pk))
+    assert not has_action_capability(user, capability, action, unit_id=str(unit.pk))
+    assert not scope_queryset(
+        unit.__class__.objects.filter(pk=unit.pk),
+        user,
+        field="pk",
+        roles=action_capability_candidates(capability, action),
+    ).exists()
+    grant(user, [f"{resource}.read", f"{resource}.{action}"], unit)
+    assert has_action_capability(user, capability, action, unit_id=str(unit.pk))
+
+
+@pytest.mark.django_db
+def test_evidence_export_uses_program_scope(grant, user_factory, unit, other_unit):
+    user = user_factory(role=None)
+    grant(user, ["compliance.read", "compliance.export"], unit)
+    grant(user, ["compliance.read"], other_unit)
+    evidence = []
+    for index, scope in enumerate([unit, other_unit, None]):
+        program = ComplianceProgram.objects.create(code=f"E{index}", name="Evidence", unit=scope)
+        evidence.append(
+            EvidenceArtifact.objects.create(
+                program=program,
+                kind=EvidenceKind.LINK,
+                title="Evidence",
+                url="https://example.com/evidence",
+                uploaded_by=user,
+            )
+        )
+    assert can_download_evidence(user, evidence[0])
+    assert not can_download_evidence(user, evidence[1])
+    assert not can_download_evidence(user, evidence[2])
+    grant(user, ["compliance.read", "compliance.export"])
+    assert all(can_download_evidence(user, item) for item in evidence)
+
+
+@pytest.mark.django_db
+def test_shared_evidence_requires_export_in_a_child_unit(grant, user_factory, unit, other_unit):
+    user = user_factory(role=None)
+    grant(user, ["compliance.read", "compliance.export"], unit)
+    grant(user, ["compliance.read"], other_unit)
+    parent = ComplianceProgram.objects.create(code="PARENT", name="Parent")
+    child = ComplianceProgram.objects.create(code="CHILD", name="Child", unit=other_unit, parent=parent)
+    evidence = EvidenceArtifact.objects.create(
+        program=parent,
+        kind=EvidenceKind.LINK,
+        title="Shared",
+        url="https://example.com/evidence",
+        uploaded_by=user,
+        shared_with_descendants=True,
+    )
+    assert not can_download_evidence(user, evidence)
+    child.unit = unit
+    child.save()
+    assert can_download_evidence(user, evidence)
+    evidence.shared_with_descendants = False
+    evidence.save()
+    assert not can_download_evidence(user, evidence)
+
+
+@pytest.mark.django_db
+def test_admin_create_checks_submitted_unit(client, grant, user_factory, unit, other_unit):
+    user = user_factory(role=None)
+    user.is_staff = True
+    user.save(update_fields=["is_staff"])
+    grant(user, ["portfolio.services.read", "portfolio.services.create"], unit)
+    grant(user, ["portfolio.services.read"], other_unit)
+    client.force_login(user)
+    data = {
+        "name": "Admin service",
+        "service_type": ServiceType.BUSINESS,
+        "description": "Service",
+        "criticality": "MEDIUM",
+        "lifecycle": "ACTIVE",
+        "unit": str(other_unit.pk),
+    }
+    url = reverse("admin:governance_service_add")
+    response = client.post(url, data)
+    assert response.status_code == 403
+    assert not Service.objects.filter(name=data["name"]).exists()
+    data["unit"] = str(unit.pk)
+    response = client.post(url, data)
+    assert response.status_code == 302
+    assert Service.objects.filter(name=data["name"], unit=unit).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("move_out", [True, False])
+def test_admin_update_checks_original_and_destination_scope(grant, user_factory, unit, other_unit, move_out):
+    user = user_factory(role=None)
+    grant(user, ["portfolio.services.read", "portfolio.services.update"], unit)
+    grant(user, ["portfolio.services.read"], other_unit)
+    original_unit, destination = (unit, other_unit) if move_out else (other_unit, unit)
+    service = Service.objects.create(
+        name="Moving",
+        service_type=ServiceType.BUSINESS,
+        description="Service",
+        unit=original_unit,
+    )
+    request = RequestFactory().post("/")
+    request.user = user
+    service.unit = destination
+    with pytest.raises(PermissionDenied):
+        admin.site._registry[Service].save_model(request, service, None, True)
+    service.refresh_from_db()
+    assert service.unit == original_unit
+
+
+@pytest.mark.django_db
+def test_admin_related_scopes(grant, user_factory, unit, other_unit):
+    from governance.models import PerformanceIndicator, ReferenceValue
+
+    user = user_factory(role=None)
+    grant(user, ["portfolio.topology.read", "portfolio.topology.create", "governance.indicators.read"], unit)
+    request = RequestFactory().get("/")
+    request.user = user
+    services = [
+        Service.objects.create(
+            name=f"Service {index}",
+            service_type=ServiceType.TECHNICAL,
+            description="Service",
+            unit=scope,
+        )
+        for index, scope in enumerate([unit, unit, other_unit])
+    ]
+    visible = TopologyEdge.objects.create(
+        source=services[0].topology_node,
+        target=services[1].topology_node,
+        relation=RelationKind.DEPENDS_ON,
+    )
+    outgoing = TopologyEdge.objects.create(
+        source=services[0].topology_node,
+        target=services[2].topology_node,
+        relation=RelationKind.DEPENDS_ON,
+    )
+    incoming = TopologyEdge.objects.create(
+        source=services[2].topology_node,
+        target=services[1].topology_node,
+        relation=RelationKind.DEPENDS_ON,
+    )
+    edge_admin = admin.site._registry[TopologyEdge]
+    assert set(edge_admin.get_queryset(request)) == {visible}
+    assert edge_admin.has_view_permission(request, visible)
+    for edge in [outgoing, incoming]:
+        assert not edge_admin.has_view_permission(request, edge)
+        with pytest.raises(PermissionDenied):
+            edge_admin.save_model(request, edge, None, False)
+    measure_unit = ReferenceValue.objects.create(kind="INDICATOR_UNIT", code="TEST", label="Test")
+    measurements = []
+    for index, scope in enumerate([unit, other_unit]):
+        indicator = PerformanceIndicator.objects.create(
+            code=f"I{index}",
+            name="Indicator",
+            description="Indicator",
+            unit=scope,
+            owner=user,
+            unit_of_measure=measure_unit,
+            service=services[0 if index == 0 else 2],
+            management_level="OPERATIONAL",
+            nature="OUTPUT",
+            direction="AT_LEAST",
+            target_value=1,
+            periodicity="MONTHLY",
+            calculation_method="Count",
+        )
+        measurements.append(
+            IndicatorMeasurement.objects.create(
+                indicator=indicator,
+                period_start=date(2026, 1, 1),
+                period_end=date(2026, 1, 31),
+                actual_value=1,
+                measured_by=user,
+            )
+        )
+    measurement_admin = admin.site._registry[IndicatorMeasurement]
+    assert list(measurement_admin.get_queryset(request)) == [measurements[0]]
+    assert measurement_admin.has_view_permission(request, measurements[0])
+    assert not measurement_admin.has_view_permission(request, measurements[1])
+
+
+@pytest.mark.django_db
+def test_contract_inline_permissions_use_parent_scope(grant, user_factory, unit, other_unit):
+    from governance.admin import AssignmentInline, InstrumentInline
+    from governance.models import Contract, Supplier
+
+    user = user_factory(role=None)
+    grant(
+        user,
+        ["contracts.inspection.read", "contracts.inspection.create", "contracts.inspection.update"],
+        unit,
+    )
+    supplier = Supplier.objects.create(legal_name="Supplier")
+    request = RequestFactory().get("/")
+    request.user = user
+    for scope in [unit, other_unit]:
+        contract = Contract.objects.create(
+            number=scope.code,
+            year=2026,
+            object="Contract",
+            supplier=supplier,
+            unit=scope,
+        )
+        for inline_class in [AssignmentInline, InstrumentInline]:
+            inline = inline_class(Contract, admin.site)
+            assert inline.has_view_permission(request, contract) == (scope == unit)
+            assert inline.has_add_permission(request, contract) == (scope == unit)
+            assert inline.has_change_permission(request, contract) == (scope == unit)
+
+
+@pytest.mark.django_db
+def test_read_does_not_grant_review_scope(grant, user_factory, unit):
+    user = user_factory(role=None)
+    resource = CapabilityCode.CHANGES_REVIEW.rsplit(".", 1)[0]
+    grant(user, [f"{resource}.read"], unit)
+    assert not has_action_capability(user, CapabilityCode.CHANGES_REVIEW, "review")
+    assert not scope_queryset(
+        unit.__class__.objects.all(),
+        user,
+        field="pk",
+        roles=action_capability_candidates(CapabilityCode.CHANGES_REVIEW, "review"),
+    ).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("model_name", "resource"),
+    [
+        ("PerformanceIndicator", "governance.indicators"),
+        ("ChangeAssessment", "governance.changes"),
+        ("ContinuityPlan", "governance.continuity"),
+        ("ContinuityExercise", "governance.continuity"),
+        ("SupplierEvaluation", "governance.supplier-evaluations"),
+    ],
+)
+def test_admin_requires_resource_permissions(grant, user_factory, unit, other_unit, model_name, resource):
+    from types import SimpleNamespace
+
+    from django.apps import apps
+
+    user = user_factory(role=None)
+    grant(user, ["governance.strategy.read", "governance.strategy.update"], unit)
+    request = RequestFactory().get("/")
+    request.user = user
+    model_admin = admin.site._registry[apps.get_model("governance", model_name)]
+    assert not model_admin.has_view_permission(request)
+    assert not model_admin.has_change_permission(request)
+
+    grant(user, [f"{resource}.read", f"{resource}.update"], unit)
+    for scope in (unit, other_unit):
+        obj = SimpleNamespace(unit_id=scope.pk)
+        if model_name == "ContinuityExercise":
+            obj = SimpleNamespace(plan=obj)
+        assert model_admin.has_view_permission(request, obj) == (scope == unit)
+        assert model_admin.has_change_permission(request, obj) == (scope == unit)
+        assert not model_admin.has_add_permission(request, obj)
+        assert not model_admin.has_delete_permission(request, obj)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("global_access", [True, False])
+def test_institutional_objective_choices_use_document_scope(grant, user_factory, unit, global_access):
+    from governance.forms import PerformanceIndicatorForm
+    from governance.management_views.common import _limit_linked_choices
+    from governance.models import GuidingDocument, GuidingDocumentKind, InstitutionalObjective
+
+    owner = user_factory(role=None)
+    grant(
+        owner,
+        ["governance.guiding_documents.read", "governance.guiding_documents.create"],
+    )
+    document = GuidingDocument.objects.create(
+        code="PEI-CHOICE",
+        kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+        owner=owner,
+    )
+    objective = InstitutionalObjective.objects.create(document=document, code="OEI-01")
+    user = user_factory(role=None)
+    grant(user, ["governance.guiding_documents.read"], None if global_access else unit)
+    request = RequestFactory().get("/")
+    request.user = user
+    form = PerformanceIndicatorForm()
+    _limit_linked_choices(form, request)
+    field = form.fields["institutional_objective"]
+    assert list(field.queryset) == ([objective] if global_access else [])
+    if global_access:
+        assert field.clean(str(objective.pk)) == objective
+    else:
+        with pytest.raises(ValidationError):
+            field.clean(str(objective.pk))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("action", ["create", "update"])
+def test_page_create_and_update_are_independent(client, grant, user_factory, action):
+    from governance.models import InstitutionalPage
+
+    user = user_factory(role=None)
+    grant(user, ["publication.pages.read", f"publication.pages.{action}"])
+    existing = InstitutionalPage.objects.create(title="Existing", slug="existing", body="Original")
+    client.force_login(user)
+    data = {"title": "New", "slug": "new", "body": "Content", "navigation_order": 100, "active": "on"}
+    created = client.post(reverse("management:page-create"), data)
+    assert created.status_code == (302 if action == "create" else 403)
+    assert InstitutionalPage.objects.filter(slug="new").exists() == (action == "create")
+    data.update(title="Edited", slug=existing.slug)
+    updated = client.post(reverse("management:page-edit", args=[existing.pk]), data)
+    assert updated.status_code == (302 if action == "update" else 403)
+    existing.refresh_from_db()
+    assert existing.title == ("Edited" if action == "update" else "Existing")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("operation", "outcome"), [("cancel", "CANCELLED"), ("replan", "RETURNED")])
+def test_change_api_execute_permission_is_independent_of_update(
+    client, grant, user_factory, unit, operation, outcome
+):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import Role
+    from governance.models import ChangeAssessment, ChangeStatus, ReferenceValue, ReferenceValueKind
+
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    executor = user_factory(role=None)
+    grant(executor, ["governance.changes.read", "governance.changes.execute"], unit)
+    updater = user_factory(role=None)
+    grant(updater, ["governance.changes.read", "governance.changes.update"], unit)
+    target = Service.objects.create(name="Application", service_type=ServiceType.APPLICATION, unit=unit)
+    start = timezone.now() + timedelta(days=1)
+    change = ChangeAssessment.objects.create(
+        external_reference="CHG-GRANULAR",
+        title="Permission test",
+        description="Permission test",
+        unit=unit,
+        change_type=ReferenceValue.objects.get(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL"),
+        owner=author,
+        requester=author,
+        planned_start=start,
+        planned_end=start + timedelta(hours=1),
+        likelihood=2,
+    )
+    change.target_nodes.add(target.topology_node)
+    url = f"/api/v1/governanca/mudancas/{change.pk}/submit/"
+    client.force_login(updater)
+    assert client.post(url, {"reviewer": reviewer.pk}).status_code == 403
+    client.force_login(executor)
+    result = client.post(url, {"reviewer": reviewer.pk})
+    assert result.status_code == 200, result.content
+    change.refresh_from_db()
+    assert change.status == ChangeStatus.ASSESSED
+
+    client.force_login(reviewer)
+    approved = client.post(f"/api/v1/governanca/mudancas/{change.pk}/approve/", {"notes": "Approved"})
+    assert approved.status_code == 200, approved.content
+    url = f"/api/v1/governanca/mudancas/{change.pk}/{operation}/"
+    client.force_login(updater)
+    assert client.post(url, {"reason": "Changed schedule"}).status_code == 403
+    client.force_login(executor)
+    result = client.post(url, {"reason": "Changed schedule"})
+    assert result.status_code == 200, result.content
+    change.refresh_from_db()
+    assert change.status == outcome
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("view_name", "operation", "resource", "action", "unrelated_action"),
+    [
+        ("GuidingDocumentRevisionViewSet", "submit", "governance.guiding_documents", "publish", "update"),
+        ("ContinuityExerciseViewSet", "complete", "governance.continuity", "update", "execute"),
+        ("ContinuityExerciseViewSet", "cancel", "governance.continuity", "update", "delete"),
+    ],
+)
+def test_workflow_api_permissions_match_service_action(
+    grant, user_factory, unit, view_name, operation, resource, action, unrelated_action
+):
+    from governance import api
+
+    user = user_factory(role=None)
+    grant(user, [f"{resource}.read", f"{resource}.{unrelated_action}"], unit)
+    request = RequestFactory().post("/")
+    request.user = user
+    view = getattr(api, view_name)()
+    view.action = operation
+    permission = api.RolePermission()
+    assert not permission.has_permission(request, view)
+    grant(user, [f"{resource}.read", f"{resource}.{action}"], unit)
+    assert permission.has_permission(request, view)
+
+
+@pytest.mark.django_db
+def test_guiding_document_download_requires_export_in_document_unit(
+    client, grant, user_factory, unit, other_unit, tmp_path, settings
+):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from compliance.models import SCFCatalogRelease
+    from core.models import Role
+    from governance.models import GuidingDocument, GuidingDocumentRevision
+    from tests.test_compliance import _passive_pdf_bytes
+
+    settings.MEDIA_ROOT = tmp_path
+    reader = user_factory(role=None)
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    grant(reader, ["governance.guiding_documents.read", "governance.guiding_documents.export"], unit)
+    grant(reader, ["governance.guiding_documents.read"], other_unit)
+    release = SCFCatalogRelease.objects.create(
+        version="DOWNLOAD-SCOPE", source_hash="a" * 64, source_name="SCF", imported_by=owner
+    )
+    document = GuidingDocument.objects.create(code="EXPORT", kind="POLICY", owner=owner, unit=other_unit)
+    revision = GuidingDocumentRevision.objects.create(
+        document=document,
+        revision=1,
+        title="Scoped document",
+        summary="Export scope test",
+        issuer="Organization",
+        reference="POL-1",
+        source_kind="FILE",
+        file=SimpleUploadedFile("policy.pdf", _passive_pdf_bytes(), content_type="application/pdf"),
+        catalog_release=release,
+        created_by=owner,
+    )
+    client.force_login(reader)
+    url = f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/download/"
+    assert client.get(url).status_code == 403
+    grant(reader, ["governance.guiding_documents.read", "governance.guiding_documents.export"], other_unit)
+    downloaded = client.get(url)
+    assert downloaded.status_code == 200
+    assert b"%PDF" in b"".join(downloaded.streaming_content)
+
+
+@pytest.mark.django_db
+def test_planning_api_crud_permissions_are_independent(client, grant, user_factory, unit):
+    from core.models import Role
+    from governance.models import PlanningFoundationRevision, PlanningPrinciple
+    from tests.test_planning import _cycle
+
+    actor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER)
+    cycle = _cycle(mode="CONSOLIDATED", manager=actor, approver=approver, unit=unit)
+    foundation = PlanningFoundationRevision.objects.create(
+        cycle=cycle,
+        revision=1,
+        methodology="Workshops",
+        organizational_strategies="Public value",
+        work_plan="Prepare the plan",
+        created_by=actor,
+        work_start=date(2026, 1, 1),
+        work_end=date(2026, 12, 31),
+    )
+    RoleAssignment.objects.filter(user=actor).delete()
+    role = grant(actor, ["governance.planning.read", "governance.planning.update"], unit)
+    client.force_login(actor)
+    url = "/api/v1/governanca/planejamento/principios/"
+    data = {"foundation": str(foundation.pk), "code": "NEW", "title": "New", "description": "Principle"}
+    assert client.post(url, data).status_code == 403
+    assert not PlanningPrinciple.objects.filter(foundation=foundation).exists()
+
+    role.capabilities.set(["governance.planning.read", "governance.planning.create"])
+    created = client.post(url, data)
+    assert created.status_code == 201, created.content
+    detail_url = f"{url}{created.json()['id']}/"
+    assert client.patch(detail_url, {"title": "Changed"}, content_type="application/json").status_code == 403
+    assert client.delete(detail_url).status_code == 403
+
+    role.capabilities.set(["governance.planning.read", "governance.planning.update"])
+    assert client.patch(detail_url, {"title": "Changed"}, content_type="application/json").status_code == 200
+    assert client.delete(detail_url).status_code == 403
+    assert PlanningPrinciple.objects.filter(pk=created.json()["id"], title="Changed").exists()
+
+    role.capabilities.set(["governance.planning.read", "governance.planning.delete"])
+    assert client.delete(detail_url).status_code == 204
+    assert not PlanningPrinciple.objects.filter(pk=created.json()["id"]).exists()

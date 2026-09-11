@@ -289,7 +289,6 @@ def _assignment_is_required(instance: RoleAssignment) -> bool:
             return True
         if (
             task.required_capability_id
-            and not instance.user.is_superuser
             and not alternatives.filter(role__capabilities__code=task.required_capability_id).exists()
         ):
             return True

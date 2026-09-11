@@ -12,8 +12,8 @@ from django.db.models import Max, Q
 from django.utils import timezone
 from django.utils.text import slugify
 
-from core.models import CapabilityCode, NotificationSeverity, Role
-from core.permissions import globally_scoped, has_any_capability, has_role, permitted_unit_ids
+from core.models import CapabilityCode, NotificationSeverity
+from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
 from core.unit_scope import active_unit_scope
 from governance.models import (
     Contract,
@@ -39,7 +39,6 @@ from governance.models import (
 from governance.services.planning import (
     preferred_public_artifact,
     publicly_visible_indicator_measurements,
-    scoped_planning_cycles,
 )
 from governance.services.review_support import (
     notify,
@@ -50,6 +49,13 @@ from governance.services.review_support import (
 from governance.services.topology import process_services
 
 PUBLICATION_REVIEW_ROLES = (CapabilityCode.PUBLICATIONS_REVIEW,)
+
+PUBLICATION_READ_CAPABILITIES = (
+    CapabilityCode.PUBLICATIONS_PREPARE,
+    CapabilityCode.PUBLICATIONS_REVIEW,
+    CapabilityCode.PAGES_MANAGE,
+    CapabilityCode.AUDIT_VIEW,
+)
 
 _PUBLICATION_UNIT_MODELS = {
     PublicationResource.SERVICE: Service,
@@ -112,15 +118,30 @@ def _publication_scope_ids(publication: Publication) -> set[str]:
     return planning_scope or {""}
 
 
-def has_publication_capability(user, capability: str, publication: Publication) -> bool:
+def has_publication_capability(
+    user,
+    capability: str,
+    publication: Publication,
+    *,
+    action: str | None = None,
+) -> bool:
+    action = action or ("review" if str(capability).rsplit(".", 1)[-1] == "review" else "update")
     return all(
-        has_any_capability(user, capability, unit_id=unit_id)
+        has_action_capability(user, capability, action, unit_id=unit_id)
         for unit_id in _publication_scope_ids(publication)
     )
 
 
 def is_publication_administrator(user, publication: Publication) -> bool:
-    return all(has_role(user, Role.ADMIN, unit_id=unit_id) for unit_id in _publication_scope_ids(publication))
+    return all(
+        has_action_capability(
+            user,
+            CapabilityCode.PUBLICATIONS_REVIEW,
+            "reassign",
+            unit_id=unit_id,
+        )
+        for unit_id in _publication_scope_ids(publication)
+    )
 
 
 def _validate_publication_reviewer(reviewer, publication: Publication, *, excluded_id) -> None:
@@ -158,7 +179,17 @@ def publication_unit_id(publication: Publication) -> str:
 
 
 def scoped_publications(user):
-    unit_ids = None if globally_scoped(user) else permitted_unit_ids(user)
+    if not any(
+        has_action_capability(user, capability, "read")
+        for capability in PUBLICATION_READ_CAPABILITIES
+    ):
+        return Publication.objects.none()
+    if any(globally_scoped(user, capability=capability) for capability in PUBLICATION_READ_CAPABILITIES):
+        unit_ids = None
+    else:
+        unit_ids = set()
+        for capability in PUBLICATION_READ_CAPABILITIES:
+            unit_ids.update(permitted_unit_ids(user, capability=capability))
     return publications_for_units(user, unit_ids, active_unit_scope(user))
 
 
@@ -177,9 +208,12 @@ def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
         if scope is not None:
             source = source.filter(scope.query())
         resources |= Q(resource_type=resource_type, resource_id__in=source.values("pk"))
-    if planning_cycles is None:
-        planning_cycles = scoped_planning_cycles(user)
-    plans = ICTPlan.objects.filter(cycle__in=planning_cycles)
+    if unit_ids is None:
+        plans = ICTPlan.objects.all()
+    else:
+        plans = ICTPlan.objects.filter(
+            Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units__in=unit_ids)
+        ).distinct()
     if scope is not None:
         plans = plans.filter(Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units__in=scope.unit_ids))
     resources |= Q(resource_type=PublicationResource.PLAN, resource_id__in=plans.values("pk"))
@@ -459,18 +493,23 @@ def resource_payload(
     raise TypeError(f"Recurso não publicável: {type(resource)!r}")
 
 
-def can_prepare_resource(user, resource) -> bool:
+def can_prepare_resource(user, resource, *, action: str = "update") -> bool:
     if isinstance(resource, ICTPlan):
         planning_scope = _planning_scope(resource=resource)
         if not planning_scope:
-            return has_any_capability(user, CapabilityCode.PUBLICATIONS_PREPARE, unit_id="")
+            return has_action_capability(
+                user, CapabilityCode.PUBLICATIONS_PREPARE, action, unit_id=""
+            )
         return all(
-            has_any_capability(user, CapabilityCode.PUBLICATIONS_PREPARE, unit_id=unit_id)
+            has_action_capability(
+                user, CapabilityCode.PUBLICATIONS_PREPARE, action, unit_id=unit_id
+            )
             for unit_id in planning_scope
         )
-    return has_any_capability(
+    return has_action_capability(
         user,
         CapabilityCode.PUBLICATIONS_PREPARE,
+        action,
         unit_id=str(getattr(resource, "unit_id", "") or ""),
     )
 
@@ -487,8 +526,6 @@ def prepare_draft(
     | ICTPlan,
     editor,
 ) -> Publication:
-    if not can_prepare_resource(editor, resource):
-        raise PermissionDenied("Você não possui papel de editor neste escopo.")
     resource_type, slug, payload = resource_payload(resource)
     publication, created = Publication.objects.select_for_update(of=("self",)).get_or_create(
         resource_type=resource_type,
@@ -501,6 +538,9 @@ def prepare_draft(
             "updated_by": editor,
         },
     )
+    action = "create" if created else "update"
+    if not can_prepare_resource(editor, resource, action=action):
+        raise PermissionDenied("Você não possui permissão para preparar conteúdo neste escopo.")
     if not created:
         if publication.state == PublicationState.REVIEW:
             raise ValidationError(
@@ -530,9 +570,17 @@ def prepare_draft(
 @transaction.atomic
 def submit_for_review(publication: Publication, editor, reviewer) -> Publication:
     publication = Publication.objects.select_for_update(of=("self",)).get(pk=publication.pk)
-    if not has_publication_capability(editor, CapabilityCode.PUBLICATIONS_PREPARE, publication):
-        raise PermissionDenied("Você não possui papel de editor neste escopo.")
-    if publication.updated_by_id != editor.pk and not has_role(editor, Role.ADMIN):
+    if not all(
+        has_action_capability(
+            editor,
+            CapabilityCode.PUBLICATIONS_PREPARE,
+            "update",
+            unit_id=unit_id,
+        )
+        for unit_id in _publication_scope_ids(publication)
+    ):
+        raise PermissionDenied("Você não possui permissão para submeter neste escopo.")
+    if publication.updated_by_id != editor.pk and not is_publication_administrator(editor, publication):
         raise PermissionDenied("Somente o editor atual pode enviar este rascunho para revisão.")
     if publication.state not in {PublicationState.DRAFT, PublicationState.RETURNED}:
         raise ValidationError("Apenas publicações editáveis podem ser enviadas para revisão.")
@@ -562,6 +610,16 @@ def return_for_revision(publication: Publication, publisher, *, reason: str) -> 
     )
     if publication.state != PublicationState.REVIEW:
         raise ValidationError("Somente uma publicação em revisão pode ser devolvida.")
+    if not all(
+        has_action_capability(
+            publisher,
+            CapabilityCode.PUBLICATIONS_REVIEW,
+            "review",
+            unit_id=unit_id,
+        )
+        for unit_id in _publication_scope_ids(publication)
+    ):
+        raise PermissionDenied("Você não possui permissão para revisar neste escopo.")
     _require_publication_reviewer(publication, publisher)
     reason = reason.strip()
     if not reason:
@@ -638,6 +696,17 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
     )
     if publication.state != PublicationState.REVIEW:
         raise ValidationError("A publicação não está em revisão.")
+    if not all(
+        has_action_capability(
+            publisher,
+            CapabilityCode.PUBLICATIONS_REVIEW,
+            action,
+            unit_id=unit_id,
+        )
+        for unit_id in _publication_scope_ids(publication)
+        for action in ("approve", "publish")
+    ):
+        raise PermissionDenied("Você não possui permissão para aprovar e publicar neste escopo.")
     _require_publication_reviewer(publication, publisher)
     _validate_guiding_document_publication(publication)
     _validate_plan_publication(publication)
@@ -673,11 +742,7 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
     )
     if publication.state != PublicationState.REVIEW:
         raise ValidationError("Somente uma publicação em revisão pode ser reatribuída.")
-    unit_id = publication_unit_id(publication)
-    if publication.resource_type == PublicationResource.PLAN:
-        is_admin = is_publication_administrator(actor, publication)
-    else:
-        is_admin = has_role(actor, Role.ADMIN, unit_id=unit_id)
+    is_admin = is_publication_administrator(actor, publication)
     if not is_admin:
         raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
     reason = reason.strip()
@@ -712,7 +777,15 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
 @transaction.atomic
 def withdraw(publication: Publication, publisher, *, reason: str) -> Publication:
     publication = Publication.objects.select_for_update(of=("self",)).get(pk=publication.pk)
-    if not has_publication_capability(publisher, CapabilityCode.PUBLICATIONS_REVIEW, publication):
+    if not all(
+        has_action_capability(
+            publisher,
+            CapabilityCode.PUBLICATIONS_REVIEW,
+            "publish",
+            unit_id=unit_id,
+        )
+        for unit_id in _publication_scope_ids(publication)
+    ):
         raise PermissionDenied("Você não possui papel de publicador.")
     active_snapshots = publication.snapshots.filter(withdrawn_at__isnull=True)
     if not active_snapshots.exists():

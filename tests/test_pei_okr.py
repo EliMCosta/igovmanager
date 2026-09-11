@@ -61,7 +61,7 @@ def _future_year(value, years: int):
 
 @pytest.fixture
 def pei(user_factory):
-    manager = user_factory(superuser=True, username="pei.manager")
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, username="pei.manager")
     today = timezone.localdate()
     january = today.replace(month=1, day=1)
     body = GovernanceBody.objects.create(
@@ -133,7 +133,7 @@ def _institutional_indicator(identity, manager, *, code="IE01") -> PerformanceIn
 @pytest.mark.django_db
 def test_institutional_indicator_scope_rules(oei, user_factory, unit):
     identity, _ = oei
-    manager = user_factory(superuser=True, username="indicator.owner")
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, username="indicator.owner")
     base = dict(
         name="Percentual de entregas pactuadas realizadas",
         description="Entregas realizadas sobre pactuadas.",
@@ -187,7 +187,7 @@ def test_institutional_indicator_scope_rules(oei, user_factory, unit):
 @pytest.mark.django_db
 def test_definition_digest_ignores_none_institutional_scope(oei, user_factory):
     identity, _ = oei
-    manager = user_factory(superuser=True, username="digest.owner")
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, username="digest.owner")
     indicator = _institutional_indicator(identity, manager)
     legacy_values = {
         field: getattr(indicator, field)
@@ -202,7 +202,7 @@ def test_definition_digest_ignores_none_institutional_scope(oei, user_factory):
 @pytest.mark.django_db
 def test_institutional_scope_immutable_after_approved_measurement(oei, user_factory):
     identity, _ = oei
-    manager = user_factory(superuser=True, username="meas.owner")
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, username="meas.owner")
     indicator = _institutional_indicator(identity, manager)
     plan_execution(indicator=indicator)
     IndicatorMeasurement.objects.create(
@@ -302,7 +302,7 @@ def test_theme_target_validation_and_state_gating(oei, user_factory):
             target_value=TARGET_VALUE,
         ).full_clean()
 
-    reviewer = user_factory(superuser=True, username="theme.reviewer")
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, username="theme.reviewer")
     submit_revision(revision, manager, reviewer)
     theme.title = "Sociedade e cidadãos"
     with pytest.raises(ValidationError, match="revisão editável"):
@@ -347,7 +347,7 @@ def test_clone_preserves_themes_targets_and_projects(pei, oei, user_factory):
         created_by=manager,
     )
 
-    reviewer = user_factory(superuser=True, username="clone.reviewer")
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, username="clone.reviewer")
     submit_revision(revision, manager, reviewer)
     approve_revision(revision, reviewer)
     follow_up = GuidingDocumentRevision.objects.create(
@@ -480,7 +480,7 @@ def test_public_payload_includes_pei_okr_with_redaction(pei, oei, user_factory):
         approved_by=manager,
         state=MeasurementState.APPROVED,
     )
-    reviewer = user_factory(superuser=True, username="pei.reviewer")
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, username="pei.reviewer")
     submit_revision(revision, manager, reviewer)
     approve_revision(revision, reviewer)
 
@@ -537,7 +537,7 @@ def test_clone_skips_targets_outside_new_vigency(pei, oei, user_factory):
         fiscal_year=year + 3,
         target_value=Decimal("95.0000"),
     )
-    reviewer = user_factory(superuser=True, username="clone.vigency.reviewer")
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, username="clone.vigency.reviewer")
     submit_revision(revision, manager, reviewer)
     approve_revision(revision, reviewer)
     follow_up = GuidingDocumentRevision.objects.create(
@@ -582,7 +582,7 @@ def test_public_payload_redacts_non_public_theme_codes(pei, oei, user_factory):
     version.theme = theme
     version.visibility = PlanningVisibility.PUBLIC
     version.save()
-    reviewer = user_factory(superuser=True, username="pei.theme.reviewer")
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, username="pei.theme.reviewer")
     submit_revision(revision, manager, reviewer)
     approve_revision(revision, reviewer)
     payload = prepare_draft(document, editor).draft_payload
@@ -602,7 +602,7 @@ def test_project_form_limits_oei_to_approved_pei(pei, oei, user_factory):
     assert identity not in form.fields["institutional_objective"].queryset
     assert draft_only not in form.fields["institutional_objective"].queryset
 
-    reviewer = user_factory(superuser=True, username="form.oei.reviewer")
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, username="form.oei.reviewer")
     submit_revision(revision, manager, reviewer)
     approve_revision(revision, reviewer)
     form = ProjectForm()

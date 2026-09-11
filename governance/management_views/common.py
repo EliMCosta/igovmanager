@@ -10,16 +10,13 @@ from django.db.models import (
 )
 from django.http import HttpRequest
 
-from core.models import (
-    CapabilityCode,
-    Role,
-)
+from core.models import CapabilityCode
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
+    action_capability_candidates,
     apply_active_unit_scope,
     globally_scoped,
-    has_any_capability,
-    has_role,
+    has_action_capability,
     permitted_unit_ids,
     scope_queryset,
 )
@@ -103,9 +100,15 @@ def _workflow_actions(
         state == review_state
         and reviewer
         and reviewer.pk == user.pk
-        and has_any_capability(user, *roles, unit_id=scope)
+        and any(has_action_capability(user, role, "review", unit_id=scope) for role in roles)
     )
-    can_reassign = bool(state == review_state and has_role(user, Role.ADMIN, unit_id=scope))
+    can_reassign = bool(
+        state == review_state
+        and any(
+            has_action_capability(user, role, "reassign", unit_id=scope)
+            for role in roles
+        )
+    )
     choices = reviewer_queryset(
         roles=roles,
         unit_id=unit_id,
@@ -136,42 +139,51 @@ def _access_required(check, codes, *, unit_id=None):
     return decorator
 
 
-def roles_required(*roles: str):
-    return _access_required(has_role, roles)
+def capabilities_required(*capabilities: str, action: str = "read"):
+    return _access_required(
+        lambda user, *codes, unit_id=None: any(
+            has_action_capability(user, code, action, unit_id=unit_id) for code in codes
+        ),
+        capabilities,
+    )
 
 
-def global_roles_required(*roles: str):
-    return _access_required(has_role, roles, unit_id="")
-
-
-def capabilities_required(*capabilities: str):
-    return _access_required(has_any_capability, capabilities)
-
-
-def global_capabilities_required(*capabilities: str):
-    return _access_required(has_any_capability, capabilities, unit_id="")
+def global_capabilities_required(*capabilities: str, action: str = "read"):
+    return _access_required(
+        lambda user, *codes, unit_id=None: any(
+            has_action_capability(user, code, action, unit_id=unit_id) for code in codes
+        ),
+        capabilities,
+        unit_id="",
+    )
 
 
 def _page(request: HttpRequest, queryset, per_page: int = 30):
     return Paginator(queryset, per_page).get_page(request.GET.get("page"))
 
 
-def _limit_form_units(form, user, *roles: str) -> None:
-    write_roles = roles if all(role in CapabilityCode.values for role in roles) else (Role.ADMIN, *roles)
-    if "unit" not in form.fields or globally_scoped(user, write_roles):
-        return
-    form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
-        id__in=permitted_unit_ids(user, write_roles)
+def _action_capabilities(capabilities: tuple[str, ...], action: str) -> tuple[str, ...]:
+    return tuple(
+        dict.fromkeys(
+            candidate
+            for capability in capabilities
+            for candidate in action_capability_candidates(capability, action)
+        )
     )
 
 
-def _check_unit(user, unit_id, *capabilities: str) -> None:
-    if not has_any_capability(user, *capabilities, unit_id="" if unit_id is None else str(unit_id)):
-        raise PermissionDenied
+def _limit_form_units(form, user, *capabilities: str, action: str) -> None:
+    action_capabilities = _action_capabilities(capabilities, action)
+    if "unit" not in form.fields or globally_scoped(user, action_capabilities):
+        return
+    form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
+        id__in=permitted_unit_ids(user, action_capabilities)
+    )
 
 
-def _check_role_unit(user, unit_id, *roles: str) -> None:
-    if not has_role(user, *roles, unit_id="" if unit_id is None else str(unit_id)):
+def _check_action_unit(user, unit_id, action: str, *capabilities: str) -> None:
+    scope = "" if unit_id is None else str(unit_id)
+    if not any(has_action_capability(user, capability, action, unit_id=scope) for capability in capabilities):
         raise PermissionDenied
 
 
@@ -184,6 +196,8 @@ def _scoped(queryset, request: HttpRequest, unit_field: str = "unit_id"):
 
 def _scoped_governance_records(queryset, user, *, roles=None):
     selected_roles = roles or GOVERNANCE_READ_CAPABILITIES
+    if not any(has_action_capability(user, role, "read") for role in selected_roles):
+        return queryset.none()
     if globally_scoped(user, selected_roles):
         authorized = queryset
     else:
@@ -193,43 +207,32 @@ def _scoped_governance_records(queryset, user, *, roles=None):
 
 
 def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
-    role_scope = roles if all(role in CapabilityCode.values for role in roles) else (Role.ADMIN, *roles)
     if "services" in form.fields:
-        form.fields["services"].queryset = scope_queryset(
-            Service.objects.all(), request.user, roles=role_scope
-        )
+        form.fields["services"].queryset = scope_queryset(Service.objects.all(), request.user)
     if "service" in form.fields:
-        form.fields["service"].queryset = scope_queryset(
-            Service.objects.all(), request.user, roles=role_scope
-        )
+        form.fields["service"].queryset = scope_queryset(Service.objects.all(), request.user)
     if "processes" in form.fields:
-        form.fields["processes"].queryset = scope_queryset(
-            ITProcess.objects.all(), request.user, roles=role_scope
-        )
+        form.fields["processes"].queryset = scope_queryset(ITProcess.objects.all(), request.user)
     if "process" in form.fields:
-        form.fields["process"].queryset = scope_queryset(
-            ITProcess.objects.all(), request.user, roles=role_scope
-        )
+        form.fields["process"].queryset = scope_queryset(ITProcess.objects.all(), request.user)
     if "contracts" in form.fields:
-        form.fields["contracts"].queryset = scope_queryset(
-            Contract.objects.all(), request.user, roles=role_scope
-        )
+        form.fields["contracts"].queryset = scope_queryset(Contract.objects.all(), request.user)
     if "contract" in form.fields:
-        form.fields["contract"].queryset = scope_queryset(
-            Contract.objects.all(), request.user, roles=role_scope
-        )
+        form.fields["contract"].queryset = scope_queryset(Contract.objects.all(), request.user)
     if "objective" in form.fields:
         form.fields["objective"].queryset = ICTStrategicObjective.objects.filter(
             pk__in=[item.pk for item in objective_catalog(request.user)]
         )
     if "institutional_objective" in form.fields:
-        form.fields["institutional_objective"].queryset = InstitutionalObjective.objects.filter(
-            document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN
+        form.fields["institutional_objective"].queryset = scope_queryset(
+            InstitutionalObjective.objects.filter(document__kind=GuidingDocumentKind.INSTITUTIONAL_PLAN),
+            request.user,
+            field="document__unit_id",
         ).order_by("document__code", "code")
     if "decision_body" in form.fields:
         current_body_id = getattr(form.instance, "decision_body_id", None)
         form.fields["decision_body"].queryset = _scoped_governance_records(
             GovernanceBody.objects.filter(Q(active=True) | Q(pk=current_body_id)),
             request.user,
-            roles=role_scope,
+            roles=(CapabilityCode.GOVERNANCE_MANAGE,),
         )

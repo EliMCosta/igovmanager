@@ -1,24 +1,181 @@
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
 
-from core.models import AuditEvent, BackgroundJob, Notification, OrganizationUnit, RoleAssignment
+from core.models import (
+    AccessRole,
+    AuditEvent,
+    BackgroundJob,
+    Capability,
+    CapabilityCode,
+    Notification,
+    OrganizationUnit,
+    RoleAssignment,
+    SegregationRule,
+)
+from core.permissions import has_action_capability, scope_queryset
+
+
+class CapabilityAdminMixin:
+    """Apply the same action permissions to Django admin as to APIs."""
+
+    configuration_capability = None
+    read_capabilities = None
+    admin_unit_fields = ()
+
+    def _permission_unit_ids(self, obj=None):
+        if not self.admin_unit_fields:
+            return ("",)
+        if obj is None:
+            return (None,)
+        unit_ids = []
+        for field in self.admin_unit_fields:
+            value = obj
+            for part in field.split("__"):
+                value = getattr(value, part)
+            unit_ids.append(str(getattr(value, "pk", value) or ""))
+        return unit_ids
+
+    def _has_permission(self, request, action, obj=None):
+        if not self.configuration_capability:
+            return False
+        return all(
+            has_action_capability(
+                request.user, self.configuration_capability, action, unit_id=unit_id
+            )
+            for unit_id in self._permission_unit_ids(obj)
+        )
+
+    def _has_read_permission(self, request, obj=None):
+        capabilities = self.read_capabilities or (self.configuration_capability,)
+        return all(
+            any(
+                has_action_capability(request.user, capability, "read", unit_id=unit_id)
+                for capability in capabilities
+            )
+            for unit_id in self._permission_unit_ids(obj)
+        )
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        if self.admin_unit_fields and (self.read_capabilities or self.configuration_capability):
+            from core.permissions import action_capability_candidates
+
+            roles = tuple(
+                candidate
+                for capability in (self.read_capabilities or (self.configuration_capability,))
+                for candidate in action_capability_candidates(capability, "read")
+            )
+            for field in self.admin_unit_fields:
+                queryset = scope_queryset(queryset, request.user, field, roles=roles)
+        return queryset
+
+    def save_model(self, request, obj, form, change):
+        action = "update" if change else "create"
+        if change:
+            original = self.model.objects.get(pk=obj.pk)
+            if not self._has_permission(request, action, original):
+                raise PermissionDenied("O registro está fora do seu escopo de unidade.")
+        if not self._has_permission(request, action, obj):
+            raise PermissionDenied("O registro está fora do seu escopo de unidade.")
+        super().save_model(request, obj, form, change)
+
+    def has_module_permission(self, request):
+        return self._has_read_permission(request)
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_read_permission(request, obj)
+
+    def has_add_permission(self, request, obj=None):
+        return self._has_permission(request, "create", obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_permission(request, "update", obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._has_permission(request, "delete", obj)
+
+
+class AccessConfigurationAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE
+
+    def has_module_permission(self, request):
+        return self._has_permission(request, "read")
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_permission(request, "read", obj)
+
+    def has_add_permission(self, request):
+        return self._has_permission(request, "create")
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_permission(request, "update", obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._has_permission(request, "delete", obj)
+
+
+@admin.register(AccessRole)
+class AccessRoleAdmin(AccessConfigurationAdmin):
+    list_display = ["code", "name", "active", "protected"]
+    list_filter = ["active", "protected"]
+    search_fields = ["code", "name", "description"]
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = ["protected"]
+        if obj is not None:
+            fields.append("code")
+        return fields
+
+    def has_delete_permission(self, request, obj=None):
+        # Role identity and assignment history are retained.  Administrators
+        # deactivate a role instead of deleting it.
+        return False
+
+
+@admin.register(Capability)
+class CapabilityAdmin(AccessConfigurationAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_ACCESS_CATALOG_VIEW
+    list_display = ["code", "name", "category"]
+    list_filter = ["category"]
+    search_fields = ["code", "name", "description"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(OrganizationUnit)
-class OrganizationUnitAdmin(admin.ModelAdmin):
+class OrganizationUnitAdmin(AccessConfigurationAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_UNITS_MANAGE
     list_display = ["code", "name", "parent", "active"]
     search_fields = ["code", "name"]
     list_filter = ["active"]
 
 
 @admin.register(RoleAssignment)
-class RoleAssignmentAdmin(admin.ModelAdmin):
+class RoleAssignmentAdmin(AccessConfigurationAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE
     list_display = ["user", "role", "unit", "source"]
     list_filter = ["role", "source"]
     search_fields = ["user__username", "unit__code"]
 
 
+@admin.register(SegregationRule)
+class SegregationRuleAdmin(AccessConfigurationAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_SOD_MANAGE
+    list_display = ["role_a", "role_b", "active", "updated_at"]
+    list_filter = ["active"]
+    search_fields = ["role_a__name", "role_b__name", "reason"]
+
+
 @admin.register(AuditEvent)
-class AuditEventAdmin(admin.ModelAdmin):
+class AuditEventAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.AUDIT_VIEW
     list_display = ["id", "occurred_at", "actor_identifier", "action", "object_type", "object_id"]
     list_filter = ["action", "source"]
     search_fields = ["actor_identifier", "object_type", "object_id", "request_id"]
@@ -35,7 +192,8 @@ class AuditEventAdmin(admin.ModelAdmin):
 
 
 @admin.register(BackgroundJob)
-class BackgroundJobAdmin(admin.ModelAdmin):
+class BackgroundJobAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.JOBS_VIEW
     list_display = ["id", "job_type", "status", "priority", "attempts", "run_at", "locked_by"]
     list_filter = ["status", "job_type"]
     search_fields = ["id", "unique_key", "last_error"]
@@ -52,7 +210,8 @@ class BackgroundJobAdmin(admin.ModelAdmin):
 
 
 @admin.register(Notification)
-class NotificationAdmin(admin.ModelAdmin):
+class NotificationAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.AUDIT_VIEW
     list_display = ["recipient", "title", "severity", "email_state", "created_at", "read_at"]
     list_filter = ["severity", "email_state"]
     search_fields = ["recipient__username", "title", "dedup_key"]

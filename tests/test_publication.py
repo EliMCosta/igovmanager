@@ -11,7 +11,7 @@ from django.db import DatabaseError, connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AccessRole, Role, RoleAssignment
+from core.models import AccessRole, Capability, Role, RoleAssignment
 from governance.models import (
     Contract,
     ContractInstrument,
@@ -133,7 +133,21 @@ def test_deactivated_global_role_does_not_expose_publication_drafts(user_factory
 @pytest.mark.django_db
 def test_editor_cannot_approve_own_draft_and_snapshot_is_whitelisted(contract, unit, user_factory):
     editor = user_factory(role=Role.EDITOR, unit=unit)
-    RoleAssignment.objects.create(user=editor, role=Role.PUBLISHER, unit=unit)
+    self_approval_role = AccessRole.objects.create(
+        code="SELF_APPROVAL_FLOW_TEST",
+        name="Aprovador editorial para validar autoria distinta",
+    )
+    self_approval_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                "publication.content.read",
+                "publication.content.review",
+                "publication.content.approve",
+                "publication.content.publish",
+            }
+        )
+    )
+    RoleAssignment.objects.create(user=editor, role=self_approval_role, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     publication = prepare_draft(contract, editor)
     submit_for_review(publication, editor, publisher)
@@ -256,7 +270,7 @@ def test_publisher_from_another_unit_cannot_approve(contract, unit, other_unit, 
     wrong_publisher = user_factory(role=Role.PUBLISHER, unit=other_unit)
     publication = prepare_draft(contract, editor)
     submit_for_review(publication, editor, publisher)
-    with pytest.raises(ValidationError, match="revisor designado"):
+    with pytest.raises(PermissionDenied):
         approve(publication, wrong_publisher)
 
 
@@ -421,7 +435,7 @@ def test_publication_source_picker_lists_only_eligible_scoped_sources_and_protec
 
 
 @pytest.mark.django_db
-def test_only_current_editor_or_scoped_admin_can_edit_returned_publication(
+def test_only_current_editor_can_edit_returned_publication(
     client,
     contract,
     unit,
@@ -430,7 +444,7 @@ def test_only_current_editor_or_scoped_admin_can_edit_returned_publication(
     editor = user_factory(role=Role.EDITOR, unit=unit)
     other_editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
-    administrator = user_factory(role=Role.ADMIN, unit=unit)
+    administrator = user_factory(role=Role.ADMIN)
     publication = prepare_draft(contract, editor)
     submit_for_review(publication, editor, publisher)
     return_for_revision(publication, publisher, reason="Ajustar o título editorial.")
@@ -445,12 +459,12 @@ def test_only_current_editor_or_scoped_admin_can_edit_returned_publication(
     assert publication.updated_by == editor
 
     client.force_login(administrator)
-    accepted = client.post(detail_url, {"title": "Título corrigido pelo administrador"})
+    rejected_admin = client.post(detail_url, {"title": "Título corrigido pelo administrador"})
 
-    assert accepted.status_code == 302
+    assert rejected_admin.status_code in {403, 404}
     publication.refresh_from_db()
-    assert publication.title == "Título corrigido pelo administrador"
-    assert publication.updated_by == administrator
+    assert publication.title != "Título corrigido pelo administrador"
+    assert publication.updated_by == editor
 
 
 @pytest.mark.django_db

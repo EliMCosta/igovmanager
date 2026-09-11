@@ -1,15 +1,16 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, ValidationError
-from django.db import transaction
+from django.db import close_old_connections, connection
 from django.urls import reverse
 
-from compliance.models import ComplianceProgram
 from core.auth import LDAPBackend
 from core.models import (
     AccessRole,
@@ -17,9 +18,9 @@ from core.models import (
     AuditEvent,
     BackgroundJob,
     Capability,
-    CapabilityCode,
     Role,
     RoleAssignment,
+    SegregationRule,
     UserIdentity,
 )
 from governance.models import GovernanceBody, ServiceType
@@ -50,7 +51,10 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
         name="Editor local de serviços",
         description="Mantém serviços somente na unidade atribuída.",
     )
-    role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SERVICES_MANAGE))
+    role.capabilities.add(
+        Capability.objects.get(pk="portfolio.services.read"),
+        Capability.objects.get(pk="portfolio.services.create"),
+    )
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=unit)
     client.force_login(user)
@@ -135,7 +139,7 @@ def test_responsible_api_creates_exactly_one_identity_record(client, user_factor
 
 
 @pytest.mark.django_db
-def test_access_administration_is_global_admin_only_and_protected_roles_are_read_only(
+def test_access_administration_is_global_and_default_roles_are_editable(
     client, unit, user_factory
 ):
     delegated_role = AccessRole.objects.create(
@@ -143,7 +147,7 @@ def test_access_administration_is_global_admin_only_and_protected_roles_are_read
         name="Operador de configurações",
         description="Administra unidades, sem administrar acessos.",
     )
-    delegated_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SETTINGS_UNITS_MANAGE))
+    delegated_role.capabilities.add(Capability.objects.get(pk="settings.units.read"))
     delegated = user_factory(role=None)
     RoleAssignment.objects.create(user=delegated, role=delegated_role, unit=None)
     client.force_login(delegated)
@@ -156,14 +160,13 @@ def test_access_administration_is_global_admin_only_and_protected_roles_are_read
     client.force_login(admin)
     roles = client.get("/api/v1/configuracoes/papeis/")
     assert roles.status_code == 200
-    assert (
-        client.patch(
-            f"/api/v1/configuracoes/papeis/{Role.ADMIN}/",
-            {"name": "Alterado"},
-            content_type="application/json",
-        ).status_code
-        == 400
+    changed = client.patch(
+        f"/api/v1/configuracoes/papeis/{Role.ADMIN}/",
+        {"name": "Administrador de acessos"},
+        content_type="application/json",
     )
+    assert changed.status_code == 200
+    assert changed.json()["code"] == Role.ADMIN
 
 
 @pytest.mark.django_db
@@ -197,7 +200,6 @@ def test_access_role_code_is_immutable_on_the_instance_that_created_it():
         name="Papel de código estável",
         description="Valida a imutabilidade após a primeira gravação.",
     )
-
     role.code = "RENAMED_CODE"
 
     with pytest.raises(ValidationError, match="imutável"):
@@ -212,6 +214,10 @@ def test_inactive_custom_role_does_not_qualify_a_governance_body_chair(unit, use
         code="BODY_MEMBER",
         name="Membro de instância",
         description="Permite atuação na unidade enquanto estiver ativo.",
+    )
+    role.capabilities.add(
+        Capability.objects.get(pk="governance.strategy.read"),
+        Capability.objects.get(pk="governance.strategy.create"),
     )
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=unit)
@@ -273,7 +279,10 @@ def test_integration_manager_can_open_mapping_details(client, user_factory):
         name="Gestor de integrações",
         description="Configura e opera integrações sem outras permissões.",
     )
-    role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE))
+    role.capabilities.add(
+        Capability.objects.get(pk="settings.integrations.read"),
+        Capability.objects.get(pk="settings.integrations.execute"),
+    )
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     connection = GLPIConnection.objects.create(
@@ -290,13 +299,16 @@ def test_integration_manager_can_open_mapping_details(client, user_factory):
     client.force_login(user)
 
     assert client.get(reverse("management:integration-list")).status_code == 200
-    assert client.get(reverse("management:integration-mapping-detail", args=[mapping.pk])).status_code == 200
+    assert client.get(reverse("management:integration-mapping-detail", args=[mapping.pk])).status_code in {
+        403,
+        404,
+    }
 
     sync_response = client.post(reverse("management:integration-sync", args=[connection.pk]))
     sync_job = BackgroundJob.objects.get(job_type="glpi.sync_connection")
 
     assert sync_response.status_code == 302
-    assert client.get(reverse("management:job-detail", args=[sync_job.pk])).status_code == 200
+    assert client.get(reverse("management:job-detail", args=[sync_job.pk])).status_code in {403, 404}
 
 
 @pytest.mark.django_db
@@ -324,7 +336,10 @@ def test_ldap_map_accepts_active_custom_role_and_fails_without_partial_update(se
         name="Papel LDAP personalizado",
         description="Papel sincronizável pelo código estável.",
     )
-    role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SERVICES_MANAGE))
+    role.capabilities.add(
+        Capability.objects.get(pk="portfolio.services.read"),
+        Capability.objects.get(pk="portfolio.services.create"),
+    )
     user = user_factory(role=None)
     settings.LDAP_GROUP_ROLE_MAP = {"govtic-custom": {"role": role.code, "unit": unit.code}}
 
@@ -591,47 +606,46 @@ def test_access_role_web_rolls_back_when_semantic_audit_fails(client, user_facto
 
 
 @pytest.mark.django_db
-def test_compliance_capability_cannot_be_added_to_role_assigned_to_auditor(client, user_factory):
+def test_matrix_change_rejects_users_who_already_hold_both_roles(client, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     auditor = user_factory(role=Role.AUDITOR, unit=None)
     role = AccessRole.objects.create(
         code="AUDITOR_CUSTOM_ROLE",
         name="Papel adicional do auditor",
-        description="Não pode receber capacidades de conformidade.",
+        description="Papel adicional sujeito à matriz editável.",
     )
     RoleAssignment.objects.create(user=auditor, role=role, unit=None)
-    capability = Capability.objects.get(pk=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE)
-
-    with transaction.atomic(), pytest.raises(ValidationError, match="não podem ser atribuídos"):
-        role.capabilities.add(capability)
-
     client.force_login(admin)
     response = client.post(
-        reverse("management:access-role-edit", args=[role.code]),
+        "/api/v1/configuracoes/segregacao/",
         {
-            "code": role.code,
-            "name": role.name,
-            "description": role.description,
+            "role_a": Role.AUDITOR,
+            "role_b": role.code,
+            "reason": "Separar auditoria da operação.",
             "active": True,
-            "capabilities": [capability.code],
         },
+        content_type="application/json",
     )
 
-    assert response.status_code == 200
-    assert "não podem ser atribuídos a um Auditor" in response.content.decode()
-    assert not role.capabilities.filter(pk=capability.code).exists()
+    assert response.status_code == 409
+    assert response.json()["error"]["detail"]["users"] == [auditor.username]
+    assert not SegregationRule.objects.filter(role_a=Role.AUDITOR, role_b=role).exists()
 
 
 @pytest.mark.django_db
-def test_compliance_role_assigned_to_auditor_cannot_be_reactivated_through_api(client, user_factory):
+def test_incompatible_role_cannot_be_reactivated_through_api(client, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     auditor = user_factory(role=Role.AUDITOR, unit=None)
     role = AccessRole.objects.create(
-        code="INACTIVE_COMPLIANCE_ROLE",
-        name="Papel de conformidade inativo",
+        code="INACTIVE_INCOMPATIBLE_ROLE",
+        name="Papel incompatível inativo",
         active=False,
     )
-    role.capabilities.add(Capability.objects.get(pk=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE))
+    SegregationRule.objects.create(
+        role_a=AccessRole.objects.get(pk=Role.AUDITOR),
+        role_b=role,
+        reason="Separar auditoria da operação.",
+    )
     RoleAssignment.objects.create(user=auditor, role=role, unit=None)
     client.force_login(admin)
 
@@ -641,37 +655,63 @@ def test_compliance_role_assigned_to_auditor_cannot_be_reactivated_through_api(c
         content_type="application/json",
     )
 
-    assert response.status_code == 400
-    assert "não podem ser atribuídos a um Auditor" in response.content.decode()
+    assert response.status_code == 409
+    assert response.json()["error"]["detail"]["users"] == [auditor.username]
     role.refresh_from_db()
     assert not role.active
 
 
 @pytest.mark.django_db
-def test_auditor_compliance_capability_is_ineffective_even_if_database_is_inconsistent(client, user_factory):
+def test_incompatibility_applies_across_distinct_units(client, unit, other_unit, user_factory):
+    admin = user_factory(role=Role.ADMIN, unit=None)
     auditor = user_factory(role=Role.AUDITOR, unit=None)
     role = AccessRole.objects.create(
-        code="CORRUPTED_COMPLIANCE_ROLE",
-        name="Papel inconsistente",
+        code="UNIT_INCOMPATIBLE_ROLE",
+        name="Papel incompatível em outra unidade",
     )
-    RoleAssignment.objects.create(user=auditor, role=role, unit=None)
-    capability = Capability.objects.get(pk=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE)
-    AccessRole.capabilities.through.objects.create(
-        accessrole_id=role.code,
-        capability_id=capability.code,
+    SegregationRule.objects.create(
+        role_a=AccessRole.objects.get(pk=Role.AUDITOR),
+        role_b=role,
+        reason="A incompatibilidade vale para a pessoa inteira.",
     )
-    client.force_login(auditor)
+    auditor.role_assignments.update(unit=unit)
+    client.force_login(admin)
 
     response = client.post(
-        reverse("compliance:program-create"),
+        "/api/v1/configuracoes/atribuicoes/",
         {
-            "code": "AUDITOR-CANNOT-CREATE",
-            "name": "Programa indevido",
-            "description": "",
-            "unit": "",
-            "parent": "",
+            "user": auditor.pk,
+            "role": role.code,
+            "unit": str(other_unit.pk),
         },
+        content_type="application/json",
     )
 
-    assert response.status_code == 403
-    assert not ComplianceProgram.objects.filter(code="AUDITOR-CANNOT-CREATE").exists()
+    assert response.status_code == 409
+    assert response.json()["error"]["detail"]["users"] == [auditor.username]
+    assert not RoleAssignment.objects.filter(user=auditor, role=role).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_incompatible_assignments_never_both_persist(user_factory):
+    if connection.vendor != "postgresql":
+        pytest.skip("A serialização concorrente é validada no PostgreSQL.")
+    user = user_factory(role=None)
+    barrier = Barrier(2)
+
+    def assign(role):
+        close_old_connections()
+        try:
+            barrier.wait()
+            RoleAssignment.objects.create(user_id=user.pk, role=role, unit=None)
+        except ValidationError:
+            return "conflict"
+        finally:
+            close_old_connections()
+        return "created"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(assign, (Role.EDITOR, Role.PUBLISHER)))
+
+    assert sorted(results) == ["conflict", "created"]
+    assert RoleAssignment.objects.filter(user=user).count() == 1

@@ -167,7 +167,7 @@ def validate_governance_body_members(
     invalid = (
         get_user_model()
         .objects.filter(pk__in=pk_set)
-        .exclude(Q(is_active=True) & (Q(is_superuser=True) | Q(pk__in=scoped_user_ids)))
+        .exclude(Q(is_active=True) & Q(pk__in=scoped_user_ids))
     )
     if invalid.exists():
         raise ValidationError("Todos os membros devem estar ativos e atuar no escopo da instância.")

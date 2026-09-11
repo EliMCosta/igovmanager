@@ -22,14 +22,14 @@ from core.models import (
     CapabilityCode,
     ModuleConfiguration,
     OrganizationUnit,
-    Role,
     RoleAssignment,
+    SegregationRule,
     UserIdentitySource,
 )
 from core.module_access import MODULES, availability_for_request
 from core.module_forms import ModuleConfigurationForm
 from core.permissions import (
-    capabilities_for_user,
+    has_action_capability,
     is_access_administrator,
 )
 from governance.forms import (
@@ -38,11 +38,11 @@ from governance.forms import (
     ReferenceValueForm,
     ResponsibleForm,
     RoleAssignmentForm,
+    SegregationRuleForm,
 )
 from governance.management_views.common import (
     _page,
     global_capabilities_required,
-    global_roles_required,
 )
 from governance.models import (
     ReferenceValue,
@@ -51,9 +51,16 @@ from governance.models import (
 from integrations.models import GLPIConnection
 
 
-@global_roles_required(Role.ADMIN)
+def _require_config_action(request, capability: str, action: str) -> None:
+    if not has_action_capability(request.user, capability, action, unit_id=""):
+        raise PermissionDenied
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE)
 @require_http_methods(["GET", "POST"])
 def module_settings(request: HttpRequest) -> HttpResponse:
+    if request.method == "POST":
+        _require_config_action(request, CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "update")
     availability = availability_for_request(request)
     form = ModuleConfigurationForm(
         request.POST if request.method == "POST" else None,
@@ -101,14 +108,24 @@ def module_settings(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def settings_overview(request: HttpRequest) -> HttpResponse:
-    available = capabilities_for_user(request.user, global_only=True)
-    settings_capabilities = {
+    settings_capabilities = (
+        CapabilityCode.SETTINGS_ACCESS_CATALOG_VIEW,
+        CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE,
+        CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE,
+        CapabilityCode.SETTINGS_SOD_MANAGE,
+        CapabilityCode.SETTINGS_USERS_MANAGE,
         CapabilityCode.SETTINGS_UNITS_MANAGE,
         CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
         CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
         CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
-    }
-    if not (is_access_administrator(request.user) or available & settings_capabilities):
+    )
+    if not (
+        is_access_administrator(request.user)
+        or any(
+            has_action_capability(request.user, capability, "read", unit_id="")
+            for capability in settings_capabilities
+        )
+    ):
         raise PermissionDenied
     return render(
         request,
@@ -119,6 +136,18 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
             "unit_count": OrganizationUnit.objects.filter(active=True).count(),
             "integration_count": GLPIConnection.objects.filter(enabled=True).count(),
             "reference_count": ReferenceValue.objects.filter(active=True).count(),
+            "can_view_units": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_UNITS_MANAGE, "read", unit_id=""
+            ),
+            "can_view_integrations": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_INTEGRATIONS_VIEW, "read", unit_id=""
+            )
+            or has_action_capability(
+                request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "read", unit_id=""
+            ),
+            "can_view_reference_data": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "read", unit_id=""
+            ),
         },
     )
 
@@ -173,9 +202,19 @@ def unit_list(request: HttpRequest) -> HttpResponse:
 
 @global_capabilities_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
 def unit_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    _require_config_action(
+        request,
+        CapabilityCode.SETTINGS_UNITS_MANAGE,
+        "update" if pk else "create",
+    )
     unit = get_object_or_404(OrganizationUnit, pk=pk) if pk else None
     form = OrganizationUnitForm(request.POST or None, instance=unit)
     if request.method == "POST" and form.is_valid():
+        _require_config_action(
+            request,
+            CapabilityCode.SETTINGS_UNITS_MANAGE,
+            "update" if unit else "create",
+        )
         with transaction.atomic():
             form.save()
             AuditEvent.append(
@@ -198,7 +237,7 @@ def unit_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(CapabilityCode.SETTINGS_USERS_MANAGE)
 def user_list(request: HttpRequest) -> HttpResponse:
     queryset = (
         get_user_model()
@@ -245,24 +284,64 @@ def user_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(CapabilityCode.SETTINGS_USERS_MANAGE)
 def user_detail(request: HttpRequest, pk) -> HttpResponse:
     user = get_object_or_404(get_user_model().objects.select_related("identity_metadata"), pk=pk)
     assignments = user.role_assignments.select_related("role", "unit")
     return render(
         request,
         "management/user_detail.html",
-        {"managed_user": user, "assignments": assignments},
+        {
+            "managed_user": user,
+            "assignments": assignments,
+            "can_edit_user": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_USERS_MANAGE, "update", unit_id=""
+            ),
+            "can_manage_assignments": has_action_capability(
+                request.user,
+                CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE,
+                "read",
+                unit_id="",
+            ),
+            "can_create_assignment": has_action_capability(
+                request.user,
+                CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE,
+                "create",
+                unit_id="",
+            ),
+            "can_update_assignment": has_action_capability(
+                request.user,
+                CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE,
+                "update",
+                unit_id="",
+            ),
+            "can_delete_assignment": has_action_capability(
+                request.user,
+                CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE,
+                "delete",
+                unit_id="",
+            ),
+        },
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(CapabilityCode.SETTINGS_USERS_MANAGE)
 def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    _require_config_action(
+        request,
+        CapabilityCode.SETTINGS_USERS_MANAGE,
+        "update" if pk else "create",
+    )
     responsible = get_object_or_404(get_user_model(), pk=pk) if pk else None
     if responsible and responsible.is_superuser:
         raise PermissionDenied("A conta administrativa de contingência não pode ser alterada aqui.")
     form = ResponsibleForm(request.POST or None, instance=responsible)
     if request.method == "POST" and form.is_valid():
+        _require_config_action(
+            request,
+            CapabilityCode.SETTINGS_USERS_MANAGE,
+            "update" if responsible else "create",
+        )
         with transaction.atomic():
             form.save()
             AuditEvent.append(
@@ -289,7 +368,7 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE)
 def access_role_list(request: HttpRequest) -> HttpResponse:
     roles = AccessRole.objects.annotate(assignment_count=Count("assignments")).prefetch_related(
         "capabilities"
@@ -355,12 +434,15 @@ def access_role_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "role_type": role_type,
             "active": active,
+            "can_create_role": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "create", unit_id=""
+            ),
             **filters,
         },
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE)
 def access_role_detail(request: HttpRequest, code: str) -> HttpResponse:
     role = get_object_or_404(
         AccessRole.objects.prefetch_related("capabilities", "assignments__user", "assignments__unit"),
@@ -372,32 +454,207 @@ def access_role_detail(request: HttpRequest, code: str) -> HttpResponse:
     return render(
         request,
         "management/access_role_detail.html",
-        {"access_role": role, "grouped_capabilities": grouped.items()},
+        {
+            "access_role": role,
+            "grouped_capabilities": grouped.items(),
+            "can_update_role": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "update", unit_id=""
+            ),
+            "can_clone_role": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "create", unit_id=""
+            ),
+            "can_deactivate_role": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "update", unit_id=""
+            ),
+        },
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(CapabilityCode.SETTINGS_SOD_MANAGE)
+def segregation_rule_list(request: HttpRequest) -> HttpResponse:
+    roles = list(AccessRole.objects.order_by("name", "code"))
+    query = request.GET.get("q", "").strip()
+    active = request.GET.get("active", "").strip()
+    if active not in {"", "yes", "no"}:
+        active = ""
+    rules = SegregationRule.objects.select_related("role_a", "role_b").order_by(
+        "role_a__name", "role_b__name"
+    )
+    if query:
+        rules = rules.filter(
+            Q(role_a__name__icontains=query)
+            | Q(role_a__code__icontains=query)
+            | Q(role_b__name__icontains=query)
+            | Q(role_b__code__icontains=query)
+            | Q(reason__icontains=query)
+        )
+    if active:
+        rules = rules.filter(active=active == "yes")
+    filtered_rules = list(rules)
+    incompatible = {
+        tuple(sorted((rule.role_a_id, rule.role_b_id)))
+        for rule in SegregationRule.objects.filter(active=True)
+        if rule.active
+    }
+    matrix = [
+        {
+            "role": row,
+            "cells": [
+                {
+                    "role": column,
+                    "diagonal": row.pk == column.pk,
+                    "incompatible": tuple(sorted((row.pk, column.pk))) in incompatible,
+                }
+                for column in roles
+            ],
+        }
+        for row in roles
+    ]
+    filters = list_filter_context(
+        clear_url=reverse("management:segregation-rule-list"),
+        total=len(filtered_rules),
+        filter_id="segregation-rule-filters",
+        controls=[
+            search_filter(
+                "q",
+                "Pesquisar",
+                query,
+                placeholder="Papel, código ou justificativa",
+            ),
+            choice_filter(
+                "active",
+                "Situação",
+                active,
+                [("yes", "Ativas"), ("no", "Inativas")],
+                empty_label="Todas as situações",
+            ),
+        ],
+        active_labels=[
+            f"busca: “{query}”" if query else None,
+            {"yes": "regras ativas", "no": "regras inativas"}.get(active),
+        ],
+    )
+    return render(
+        request,
+        "management/segregation_rule_list.html",
+        {
+            "rules": filtered_rules,
+            "roles": roles,
+            "matrix": matrix,
+            "query": query,
+            "active": active,
+            **filters,
+        },
+    )
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_SOD_MANAGE)
+@require_http_methods(["GET", "POST"])
+def segregation_rule_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    _require_config_action(
+        request,
+        CapabilityCode.SETTINGS_SOD_MANAGE,
+        "update" if pk else "create",
+    )
+    rule = get_object_or_404(SegregationRule, pk=pk) if pk else None
+    form = SegregationRuleForm(request.POST or None, instance=rule)
+    if request.method == "POST" and form.is_valid():
+        _require_config_action(
+            request,
+            CapabilityCode.SETTINGS_SOD_MANAGE,
+            "update" if rule else "create",
+        )
+        try:
+            with transaction.atomic():
+                item = form.save()
+                AuditEvent.append(
+                    action="settings.segregation.saved",
+                    object_type="SegregationRule",
+                    object_id=str(item.pk),
+                    actor=request.user,
+                    after={
+                        "role_a": item.role_a_id,
+                        "role_b": item.role_b_id,
+                        "reason": item.reason,
+                        "active": item.active,
+                    },
+                )
+        except ValidationError as exc:
+            form.add_error(None, " ".join(exc.messages))
+        else:
+            messages.success(request, "Regra de segregação salva.")
+            return redirect("management:segregation-rule-list")
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": "Matriz de segregação",
+            "description": "Papéis incompatíveis não podem ser atribuídos à mesma pessoa, em nenhuma unidade.",
+            "cancel_url": reverse("management:segregation-rule-list"),
+        },
+    )
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_SOD_MANAGE, action="delete")
+@require_POST
+def segregation_rule_delete(request: HttpRequest, pk) -> HttpResponse:
+    _require_config_action(request, CapabilityCode.SETTINGS_SOD_MANAGE, "delete")
+    rule = get_object_or_404(SegregationRule, pk=pk)
+    with transaction.atomic():
+        rule.delete()
+        AuditEvent.append(
+            action="settings.segregation.removed",
+            object_type="SegregationRule",
+            object_id=str(pk),
+            actor=request.user,
+        )
+    messages.success(request, "Regra de segregação removida.")
+    return redirect("management:segregation-rule-list")
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE)
 def access_role_edit(request: HttpRequest, code: str | None = None) -> HttpResponse:
+    _require_config_action(
+        request,
+        CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE,
+        "update" if code else "create",
+    )
     role = get_object_or_404(AccessRole, pk=code) if code else None
-    if role and role.protected:
-        raise PermissionDenied("Papéis padrão protegidos não podem ser editados.")
     form = AccessRoleForm(request.POST or None, instance=role)
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            saved = form.save()
-            AuditEvent.append(
-                action="settings.role.saved",
-                object_type="AccessRole",
-                object_id=saved.code,
-                actor=request.user,
-                after={
-                    "name": saved.name,
-                    "active": saved.active,
-                    "capabilities": list(saved.capabilities.values_list("code", flat=True)),
-                },
-            )
-        messages.success(request, "Papel salvo.")
-        return redirect("management:access-role-detail", code=saved.code)
+        _require_config_action(
+            request,
+            CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE,
+            "update" if role else "create",
+        )
+        try:
+            with transaction.atomic():
+                before = {
+                    "name": role.name if role else None,
+                    "active": role.active if role else None,
+                    "capabilities": (
+                        list(role.capabilities.values_list("code", flat=True)) if role else []
+                    ),
+                }
+                saved = form.save()
+                AuditEvent.append(
+                    action="settings.role.saved",
+                    object_type="AccessRole",
+                    object_id=saved.code,
+                    actor=request.user,
+                    before=before,
+                    after={
+                        "name": saved.name,
+                        "active": saved.active,
+                        "capabilities": list(saved.capabilities.values_list("code", flat=True)),
+                    },
+                )
+        except ValidationError as exc:
+            form.add_error(None, " ".join(exc.messages))
+        else:
+            messages.success(request, "Papel salvo.")
+            return redirect("management:access-role-detail", code=saved.code)
     return render(
         request,
         "management/form.html",
@@ -414,7 +671,10 @@ def access_role_edit(request: HttpRequest, code: str | None = None) -> HttpRespo
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(
+    CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE,
+    action="create",
+)
 def access_role_clone(request: HttpRequest, code: str) -> HttpResponse:
     source = get_object_or_404(AccessRole.objects.prefetch_related("capabilities"), pk=code)
     initial = {
@@ -426,6 +686,7 @@ def access_role_clone(request: HttpRequest, code: str) -> HttpResponse:
     }
     form = AccessRoleForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
+        _require_config_action(request, CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "create")
         with transaction.atomic():
             saved = form.save()
             AuditEvent.append(
@@ -448,12 +709,14 @@ def access_role_clone(request: HttpRequest, code: str) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(
+    CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE,
+    action="update",
+)
 @require_POST
 def access_role_deactivate(request: HttpRequest, code: str) -> HttpResponse:
+    _require_config_action(request, CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "update")
     role = get_object_or_404(AccessRole, pk=code)
-    if role.protected:
-        raise PermissionDenied("Papéis padrão protegidos não podem ser desativados.")
     with transaction.atomic():
         role.active = False
         role.save(update_fields=["active", "updated_at"])
@@ -467,31 +730,45 @@ def access_role_deactivate(request: HttpRequest, code: str) -> HttpResponse:
     return redirect("management:access-role-detail", code=role.code)
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE)
 def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    _require_config_action(
+        request,
+        CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE,
+        "update" if pk else "create",
+    )
     assignment = get_object_or_404(RoleAssignment, pk=pk) if pk else None
     if assignment and assignment.source == AssignmentSource.LDAP:
         raise PermissionDenied("Papéis sincronizados pelo LDAP devem ser alterados no diretório.")
     form = RoleAssignmentForm(request.POST or None, instance=assignment)
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            item = form.save(commit=False)
-            item.source = AssignmentSource.LOCAL
-            item.full_clean()
-            item.save()
-            AuditEvent.append(
-                action="settings.role-assignment.saved",
-                object_type="RoleAssignment",
-                object_id=str(item.pk),
-                actor=request.user,
-                after={
-                    "user": item.user_id,
-                    "role": item.role_id,
-                    "unit": str(item.unit_id) if item.unit_id else None,
-                },
-            )
-        messages.success(request, "Papel atribuído.")
-        return redirect("management:user-detail", pk=item.user_id)
+        _require_config_action(
+            request,
+            CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE,
+            "update" if assignment else "create",
+        )
+        try:
+            with transaction.atomic():
+                item = form.save(commit=False)
+                item.source = AssignmentSource.LOCAL
+                item.full_clean()
+                item.save()
+                AuditEvent.append(
+                    action="settings.role-assignment.saved",
+                    object_type="RoleAssignment",
+                    object_id=str(item.pk),
+                    actor=request.user,
+                    after={
+                        "user": item.user_id,
+                        "role": item.role_id,
+                        "unit": str(item.unit_id) if item.unit_id else None,
+                    },
+                )
+        except ValidationError as exc:
+            form.add_error(None, " ".join(exc.messages))
+        else:
+            messages.success(request, "Papel atribuído.")
+            return redirect("management:user-detail", pk=item.user_id)
     return render(
         request,
         "management/form.html",
@@ -507,9 +784,13 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(
+    CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE,
+    action="delete",
+)
 @require_POST
 def role_assignment_delete(request: HttpRequest, pk) -> HttpResponse:
+    _require_config_action(request, CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE, "delete")
     assignment = get_object_or_404(RoleAssignment, pk=pk)
     if assignment.source == AssignmentSource.LDAP:
         raise PermissionDenied("Papéis sincronizados pelo LDAP devem ser alterados no diretório.")
@@ -596,9 +877,19 @@ def reference_value_list(request: HttpRequest) -> HttpResponse:
 
 @global_capabilities_required(CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE)
 def reference_value_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    _require_config_action(
+        request,
+        CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
+        "update" if pk else "create",
+    )
     value = get_object_or_404(ReferenceValue, pk=pk) if pk else None
     form = ReferenceValueForm(request.POST or None, instance=value)
     if request.method == "POST" and form.is_valid():
+        _require_config_action(
+            request,
+            CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
+            "update" if value else "create",
+        )
         with transaction.atomic():
             form.save()
             AuditEvent.append(

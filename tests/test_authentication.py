@@ -57,14 +57,18 @@ def test_ldap_group_search_accepts_successful_empty_and_nonempty_results(setting
 
 @pytest.mark.django_db
 def test_ldap_resync_preserves_assignment_used_by_open_task(settings, user_factory):
-    from work.services import create_task
+    from work.models import Task
 
     user = user_factory(role=Role.GOVERNANCE_MANAGER)
     assignment = user.role_assignments.get()
     assignment.source = AssignmentSource.LDAP
     assignment.save()
-    task = create_task(
-        actor=user, assignee=user, title="Responsabilidade em execução", required_role=assignment.role
+    task = Task.objects.create(
+        assignee=user,
+        title="Responsabilidade em execução",
+        required_role=assignment.role,
+        created_by=user,
+        updated_by=user,
     )
     settings.LDAP_GROUP_ROLE_MAP = {"cn=managers": Role.GOVERNANCE_MANAGER}
 
@@ -93,13 +97,19 @@ def test_ldap_resync_removes_obsolete_roles_and_preserves_manual_roles(settings,
 
 @pytest.mark.django_db
 def test_ldap_required_role_removal_is_configuration_failure_and_rolls_back(settings, user_factory):
-    from work.services import create_task
+    from work.models import Task
 
     user = user_factory(role=Role.GOVERNANCE_MANAGER)
     assignment = user.role_assignments.get()
     assignment.source = AssignmentSource.LDAP
     assignment.save()
-    create_task(actor=user, assignee=user, title="Tarefa aberta", required_role=assignment.role)
+    Task.objects.create(
+        assignee=user,
+        title="Tarefa aberta",
+        required_role=assignment.role,
+        created_by=user,
+        updated_by=user,
+    )
     settings.LDAP_GROUP_ROLE_MAP = {}
 
     with pytest.raises(ImproperlyConfigured):

@@ -35,7 +35,7 @@ from compliance.models import (
     TestExecution,
     TestResult,
 )
-from compliance.permissions import can_manage_program, can_review_program
+from compliance.permissions import can_execute_assessment, can_manage_program, can_review_program
 from compliance.services.procedures import test_snapshot
 from core.models import (
     AuditEvent,
@@ -43,9 +43,8 @@ from core.models import (
     CapabilityCode,
     Notification,
     NotificationSeverity,
-    Role,
 )
-from core.permissions import has_any_capability
+from core.permissions import action_capability_candidates, has_action_capability
 
 
 def _notify(recipient, *, key: str, title: str, message: str, link: str, severity=NotificationSeverity.INFO):
@@ -78,16 +77,12 @@ def _program_reviewers(program):
         get_user_model()
         .objects.filter(is_active=True)
         .filter(
-            Q(is_superuser=True)
-            | (
-                Q(
-                    role_assignments__role__active=True,
-                    role_assignments__role__capabilities__code=CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
-                )
-                & scope
-            )
+            role_assignments__role__active=True,
+            role_assignments__role__capabilities__code__in=action_capability_candidates(
+                CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review"
+            ),
         )
-        .exclude(role_assignments__role=Role.AUDITOR)
+        .filter(scope)
         .distinct()
     )
 
@@ -153,7 +148,7 @@ def start_campaign(
         .select_related("current_baseline")
         .get(pk=program.pk)
     )
-    if not can_manage_program(actor, program):
+    if not can_manage_program(actor, program, action="create"):
         raise ValidationError("O usuário não pode iniciar campanhas neste escopo.")
     if program.status == "ARCHIVED":
         raise ValidationError("Programas arquivados não recebem novas campanhas.")
@@ -242,7 +237,7 @@ def cancel_campaign(
         .select_related("program")
         .get(pk=campaign.pk)
     )
-    if not can_manage_program(actor, campaign.program):
+    if not can_manage_program(actor, campaign.program, action="delete"):
         raise ValidationError("O usuário não pode cancelar esta campanha.")
     if campaign.status not in {CampaignStatus.DRAFT, CampaignStatus.ACTIVE}:
         raise ValidationError("Somente campanhas abertas podem ser canceladas.")
@@ -279,7 +274,11 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
         .select_related("campaign__program")
         .get(pk=assessment.pk)
     )
-    if assessment.executor_id != actor.pk and not can_manage_program(actor, assessment.campaign.program):
+    if assessment.executor_id != actor.pk and not can_manage_program(
+        actor,
+        assessment.campaign.program,
+        action="create",
+    ):
         raise ValidationError("Somente o executor ou gestor do programa pode adicionar testes.")
     if assessment.campaign.status != CampaignStatus.ACTIVE or assessment.state not in {
         AssessmentState.DRAFT,
@@ -287,6 +286,8 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
         AssessmentState.RETURNED,
     }:
         raise ValidationError("A avaliação não está disponível para adicionar testes.")
+    if assessment.executor_id == actor.pk and not can_execute_assessment(actor, assessment):
+        raise ValidationError("O executor não possui permissão para executar a avaliação neste escopo.")
     test = ControlTest.objects.filter(
         pk=test_id,
         program_control_id=assessment.program_control_id,
@@ -353,6 +354,8 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
         raise ValidationError("A campanha não está em execução.")
     if assessment.executor_id != actor.pk:
         raise ValidationError("Somente o executor designado pode submeter a avaliação.")
+    if not can_execute_assessment(actor, assessment):
+        raise ValidationError("O executor não possui permissão para executar a avaliação neste escopo.")
     if assessment.state not in {AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED}:
         raise ValidationError("A avaliação não está disponível para submissão.")
     validate_assessment_result(assessment)
@@ -388,10 +391,21 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
         raise ValidationError("Somente avaliação submetida pode ser devolvida.")
     if actor.pk == assessment.executor_id:
         raise ValidationError("O executor não pode revisar a própria avaliação.")
-    if not can_review_program(actor, assessment.campaign.program):
+    if not can_review_program(
+        actor,
+        assessment.campaign.program,
+        action="review",
+    ):
         raise ValidationError("O usuário não pode revisar avaliações neste escopo.")
     if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
         raise ValidationError("A avaliação está atribuída a outro revisor.")
+    if not has_action_capability(
+        actor,
+        CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
+        "review",
+        unit_id=str(assessment.campaign.program.unit_id or ""),
+    ):
+        raise ValidationError("O usuário não possui permissão para revisar avaliações neste escopo.")
     if not notes.strip():
         raise ValidationError("Informe o motivo da devolução.")
     assessment.state = AssessmentState.RETURNED
@@ -431,16 +445,31 @@ def approve_assessment(
         raise ValidationError("Somente avaliação submetida pode ser aprovada.")
     if actor.pk == assessment.executor_id:
         raise ValidationError("O executor não pode aprovar a própria avaliação.")
-    if not can_review_program(actor, assessment.campaign.program):
+    if not can_review_program(
+        actor,
+        assessment.campaign.program,
+        action="approve",
+    ):
         raise ValidationError("O usuário não pode revisar avaliações neste escopo.")
     if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
         raise ValidationError("A avaliação está atribuída a outro revisor.")
+    if not has_action_capability(
+        actor,
+        CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
+        "approve",
+        unit_id=str(assessment.campaign.program.unit_id or ""),
+    ):
+        raise ValidationError("O usuário não possui permissão para aprovar avaliações neste escopo.")
     has_finding = (
         assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
         or assessment.test_runs.filter(result=TestResult.FAIL).exists()
     )
     if finding_details or action_details:
-        if not has_finding or not can_coordinate_findings(actor, assessment.campaign.program):
+        if not has_finding or not can_coordinate_findings(
+            actor,
+            assessment.campaign.program,
+            action="create",
+        ):
             raise ValidationError(
                 "O encaminhamento exige permissão para coordenar achados e uma avaliação com deficiência."
             )
@@ -551,7 +580,12 @@ def decide_exception(
         .select_related("requested_by", "program_control__baseline__program")
         .get(pk=exception.pk)
     )
-    if not has_any_capability(actor, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
+    if not has_action_capability(
+        actor,
+        CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
+        "approve",
+        unit_id="",
+    ):
         raise ValidationError("Somente outro Gestor de governança global pode decidir a exceção.")
     if exception.status != ExceptionStatus.REQUESTED:
         raise ValidationError("A exceção já foi decidida.")

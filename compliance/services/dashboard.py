@@ -93,7 +93,7 @@ def effective_control_rows(programs) -> list[dict]:
         responsibility.user_id
         for control in controls
         for responsibility in control.responsibilities.all()
-        if responsibility.user.is_active and not responsibility.user.is_superuser
+        if responsibility.user.is_active
     }
     valid_assignment_scopes = defaultdict(set)
     for user_id, unit_id in RoleAssignment.objects.filter(
@@ -131,7 +131,7 @@ def effective_control_rows(programs) -> list[dict]:
             if not user.is_active:
                 continue
             scopes = valid_assignment_scopes[user.pk]
-            if user.is_superuser or "" in scopes or unit_scope in scopes:
+            if "" in scopes or unit_scope in scopes:
                 valid_kinds.add(responsibility.responsibility)
 
         effective_assessment = None if effective_exception else assessment

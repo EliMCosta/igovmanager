@@ -216,7 +216,7 @@ def test_cannot_add_to_closed_campaign(assessment_setup, status):
 )
 def test_executor_and_manager_can_add_but_reviewer_cannot(client, assessment_setup, user_factory, state):
     assessment, manager, reviewer = assessment_setup
-    executor = user_factory(role=Role.VIEWER)
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     type(assessment).objects.filter(pk=assessment.pk).update(executor=executor, state=state)
     test = create_test(assessment)
     url = f"/api/v1/conformidade/avaliacoes/{assessment.pk}/adicionar-teste/"

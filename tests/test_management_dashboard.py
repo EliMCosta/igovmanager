@@ -68,6 +68,7 @@ from governance.models import (
 )
 from governance.services.dashboard import SCOPE_PRIORITY_LIMIT, _balanced_priorities
 from tests.planning_helpers import plan_execution, planned_objective
+from tests.test_work import grant_work_management
 
 
 def _reference(kind: str, code: str) -> ReferenceValue:
@@ -314,6 +315,8 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
 @pytest.mark.django_db
 def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=owner, role=Role.SERVICE_ARCHITECT, unit=unit)
+    RoleAssignment.objects.create(user=owner, role=Role.CONTRACT_MANAGER, unit=unit)
     service = Service.objects.create(
         name="Portal",
         service_type=ServiceType.BUSINESS,
@@ -925,7 +928,7 @@ def test_dashboard_marks_compliance_as_restricted_for_unrelated_role(client, uni
 
 
 @pytest.mark.django_db
-def test_finding_action_owner_sees_compliance_task_without_compliance_role(
+def test_finding_action_owner_needs_compliance_permission_to_see_task(
     tmp_path, client, unit, user_factory
 ):
     coordinator = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
@@ -977,7 +980,7 @@ def test_finding_action_owner_sees_compliance_task_without_compliance_role(
         response_due_date=report.response_due_date,
         remediation_due_date=today + timedelta(days=10),
     )
-    action = FindingAction.objects.create(
+    FindingAction.objects.create(
         finding=finding,
         title="Executar correção atribuída",
         description="Corrigir a situação identificada.",
@@ -994,9 +997,9 @@ def test_finding_action_owner_sees_compliance_task_without_compliance_role(
     dashboard_response = client.get(reverse("management:dashboard"))
 
     assert task_response.status_code == 200
-    assert [item.source_url for item in task_response.context["page"]] == [finding_url]
-    assert [item.title for item in task_response.context["page"]] == [f"Providência · {action.title}"]
-    assert dashboard_response.context["charts"]["compliance"]["state"] != "restricted"
+    assert list(task_response.context["page"]) == []
+    assert finding_url not in dashboard_response.content.decode()
+    assert dashboard_response.context["charts"]["compliance"]["state"] == "restricted"
 
 
 @pytest.mark.django_db
@@ -1034,6 +1037,7 @@ def test_dashboard_scope_priorities_include_assigned_and_unassigned_attention_it
 @pytest.mark.django_db
 def test_dashboard_keeps_distinct_obligations_with_the_same_title(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=owner, role=Role.CONTRACT_MANAGER, unit=unit)
     supplier = Supplier.objects.create(legal_name="Fornecedor")
     contract = Contract.objects.create(
         number="OBL-1",
@@ -1160,6 +1164,7 @@ def test_dashboard_keeps_older_approved_supplier_actions_until_they_are_resolved
 @pytest.mark.django_db
 def test_dashboard_does_not_prioritize_retired_processes(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=owner, role=Role.SERVICE_ARCHITECT, unit=unit)
     category = _reference(ReferenceValueKind.PROCESS_CATEGORY, "OPERATION")
     today = timezone.localdate()
     for code, lifecycle in [("ACTIVE", Lifecycle.ACTIVE), ("RETIRED", Lifecycle.RETIRED)]:
@@ -1442,6 +1447,7 @@ def test_executive_project_attention_link_includes_overdue_and_attention_only(cl
     from work.models import Project, ProjectStatus, Task, TaskStatus
 
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
     today = timezone.localdate()
     projects = {}
     for code, task_status, due in [

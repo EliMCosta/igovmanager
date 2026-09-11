@@ -1734,11 +1734,12 @@ textarea.form-control {
 }
 
 .sidebar-footer .sidebar-settings {
-  justify-content: center;
+  justify-content: flex-start;
+  align-self: stretch;
+  gap: .45rem;
   flex: 0 0 2.75rem;
-  width: 2.75rem;
   height: 2.75rem;
-  padding: 0;
+  padding-inline: .5rem;
 }
 
 .sidebar-footer .sidebar-settings .icon {

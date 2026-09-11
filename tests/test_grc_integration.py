@@ -26,7 +26,7 @@ from compliance.services.workflow import (
     start_campaign,
     submit_assessment,
 )
-from core.models import AuditEvent, Notification, Role
+from core.models import AccessRole, AuditEvent, Capability, Notification, Role, RoleAssignment
 from governance import models as m
 from governance.services import pdca
 from governance.services.guiding_documents import approve_revision, submit_revision
@@ -72,6 +72,7 @@ def activate(baseline, manager):
 def test_exception_cannot_suspend_mcr_including_legacy_approval(local_baseline, user_factory, classification):
     manager, baseline, item = local_baseline
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    RoleAssignment.objects.create(user=reviewer, role=Role.COMPLIANCE_MANAGER, unit=None)
     if classification == "MCR":
         document = m.GuidingDocument.objects.create(code="LAW", kind="LAW", owner=manager)
         revision = _draft_revision(document, baseline.release, item.control, manager, title="Obrigação")
@@ -424,6 +425,16 @@ def finding_case(local_baseline, user_factory):
         expected_result="Operação comprovada",
     )
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    risk_reader = AccessRole.objects.create(
+        code="FINDING_RISK_READER",
+        name="Leitor de riscos para achados",
+    )
+    risk_reader.capabilities.add(Capability.objects.get(pk="governance.strategy.read"))
+    RoleAssignment.objects.create(
+        user=reviewer,
+        role=risk_reader,
+        unit=baseline.program.unit,
+    )
     activate(baseline, manager)
     prepare_procedures(baseline.program)
     campaign = start_campaign(

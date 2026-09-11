@@ -14,6 +14,7 @@ from django.urls import resolve, reverse
 from django.utils import timezone
 from pypdf import PdfWriter
 
+from core.access_control import granular_codes_for_capability
 from core.models import (
     AccessRole,
     Capability,
@@ -177,7 +178,17 @@ def _decision(reference: str) -> dict:
     }
 
 
+def _grant_legacy_capability(role, capability) -> None:
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(capability))
+    )
+
+
 def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> PlanningCycle:
+    if manager.is_superuser:
+        RoleAssignment.objects.get_or_create(user=manager, role_id=Role.GOVERNANCE_MANAGER, unit=None)
+    if approver.is_superuser:
+        RoleAssignment.objects.get_or_create(user=approver, role_id=Role.GOVERNANCE_MANAGER, unit=None)
     body = GovernanceBody.objects.create(
         code=f"CGTIC-PLAN-{suffix}",
         name=f"Comitê de planejamento {suffix}",
@@ -564,13 +575,14 @@ def _tactical_content(revision, objective, indicator, need, manager):
 
 
 @pytest.mark.django_db
-def test_planning_form_cancellations_return_to_the_contextual_phase(client, user_factory):
+def test_planning_form_cancellations_return_to_the_contextual_phase(client, unit, user_factory):
     manager = user_factory(superuser=True, username="planning.cancel.manager")
     approver = user_factory(superuser=True, username="planning.cancel.approver")
     cycle = _cycle(
         mode=PlanningMode.CONSOLIDATED,
         manager=manager,
         approver=approver,
+        unit=unit,
         suffix="CANCEL",
     )
     foundation = PlanningFoundationRevision.objects.create(
@@ -1468,14 +1480,15 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
 
 
 @pytest.mark.django_db
-def test_contributor_updates_owned_monitoring_item_without_monitor_role(client, unit, user_factory):
+@pytest.mark.parametrize("scope", [PlanningScope.SELECTED_UNITS, PlanningScope.INSTITUTIONAL])
+def test_contributor_updates_owned_monitoring_item_without_monitor_role(client, unit, user_factory, scope):
     manager = user_factory(superuser=True, username="monitoring.manager")
     approver = user_factory(superuser=True, username="monitoring.approver")
     contributor_role = AccessRole.objects.create(
         code="PLANNING_MONITOR_CONTRIB_TEST",
         name="Contribuidor de acompanhamento",
     )
-    contributor_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE))
+    _grant_legacy_capability(contributor_role, CapabilityCode.PLANNING_CONTRIBUTE)
     contributor = user_factory(role=None, username="monitoring.contributor")
     RoleAssignment.objects.create(
         user=contributor,
@@ -1486,7 +1499,7 @@ def test_contributor_updates_owned_monitoring_item_without_monitor_role(client, 
         mode=PlanningMode.CONSOLIDATED,
         manager=manager,
         approver=approver,
-        unit=unit,
+        unit=unit if scope == PlanningScope.SELECTED_UNITS else None,
         suffix="MONITORING-CONTRIBUTOR",
     )
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
@@ -1641,6 +1654,7 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(cl
     assert future_only.definition_state == "UPCOMING"
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
+    RoleAssignment.objects.create(user=manager, role=Role.SERVICE_ARCHITECT, unit=None)
     client.force_login(manager)
     process_response = client.get(reverse("management:process-detail", args=[process.pk]))
     assert process_response.status_code == 200
@@ -1854,7 +1868,7 @@ def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
         code="PLANNING_OWNER_VALIDATION_TEST",
         name="Gestor de planejamento para validação do responsável",
     )
-    manager_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.PLANNING_MANAGE))
+    _grant_legacy_capability(manager_role, CapabilityCode.PLANNING_MANAGE)
     creator = user_factory(role=None, username="owner.validation.creator")
     RoleAssignment.objects.create(user=creator, role=manager_role, unit=None)
     owner_without_capability = user_factory(
@@ -1862,6 +1876,7 @@ def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
         username="owner.validation.invalid",
     )
     approver = user_factory(superuser=True, username="owner.validation.approver")
+    RoleAssignment.objects.create(user=approver, role=Role.GOVERNANCE_MANAGER, unit=None)
     body = GovernanceBody.objects.create(
         code="BODY-OWNER-VALIDATION",
         name="Comitê para validação do responsável",
@@ -1963,7 +1978,7 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
         code="PLANNING_CONTRIBUTOR_TEST",
         name="Contribuidor de planejamento",
     )
-    contributor_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE))
+    _grant_legacy_capability(contributor_role, CapabilityCode.PLANNING_CONTRIBUTE)
     contributor = user_factory(role=None, username="scope.contributor")
     outsider = user_factory(role=None, username="scope.outsider")
     reader = user_factory(role=Role.VIEWER, unit=unit, username="scope.reader")
@@ -2106,7 +2121,7 @@ def test_team_membership_cannot_be_moved_between_cycles(client, user_factory):
         code="PLANNING_MANAGER_IMMUTABLE_TEST",
         name="Gestor de planejamento para teste",
     )
-    manager_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.PLANNING_MANAGE))
+    _grant_legacy_capability(manager_role, CapabilityCode.PLANNING_MANAGE)
     manager = user_factory(role=None, username="immutable.manager")
     RoleAssignment.objects.create(user=manager, role=manager_role, unit=None)
     source_cycle = _cycle(
@@ -2279,7 +2294,6 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     )
     restricted_blind_admin = user_factory(
         role=Role.ADMIN,
-        unit=unit,
         username="commitment.contract.admin",
     )
     backup_approver = user_factory(
@@ -2293,6 +2307,8 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         unit=unit,
         suffix="INDICATOR-RULES",
     )
+    RoleAssignment.objects.create(user=manager, role=Role.CONTRACT_INSPECTOR, unit=unit)
+    RoleAssignment.objects.create(user=approver, role=Role.CONTRACT_MANAGER, unit=unit)
     foundation, _need = _approved_foundation(cycle, manager, approver, unit)
     peti = cycle.plans.get(kind=ICTPlanKind.PETI)
     revision = _revision(peti, foundation, manager)
@@ -2522,7 +2538,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
             contract_reviewer,
             reason="Redistribuição sem acesso ao conteúdo restrito.",
         )
-    with pytest.raises(ValidationError, match="fora do escopo visível"):
+    with pytest.raises(ValidationError, match="permissão para reatribuir"):
         reassign_contract_review(
             contract_review,
             restricted_blind_admin,
@@ -2638,7 +2654,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         code="PLAN_RESTRICTED_MEASURE_TEST",
         name="Contribuidor sem acesso restrito",
     )
-    contributor_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE))
+    _grant_legacy_capability(contributor_role, CapabilityCode.PLANNING_CONTRIBUTE)
     RoleAssignment.objects.create(
         user=outsider,
         role=contributor_role,

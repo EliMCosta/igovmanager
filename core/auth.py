@@ -273,6 +273,9 @@ class LDAPBackend(BaseBackend):
                         )
                 desired_assignments.append((access_role.pk, unit))
         with transaction.atomic():
+            from .sod import lock_access_changes
+
+            lock_access_changes()
             try:
                 desired_keys = {
                     (role_code, unit.pk if unit else None) for role_code, unit in desired_assignments

@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import decorators, permissions, response, serializers, status, viewsets
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 
 from core.models import (
@@ -22,18 +22,19 @@ from core.models import (
     Capability,
     CapabilityCode,
     OrganizationUnit,
-    Role,
     RoleAssignment,
+    SegregationRule,
 )
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
+    action_capability_candidates,
     globally_scoped,
-    has_any_capability,
-    has_role,
+    has_action_capability,
     is_access_administrator,
     permitted_unit_ids,
     scope_queryset,
 )
+from core.sod import assignment_conflicts, users_with_activation_conflict, users_with_conflict
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
@@ -183,6 +184,7 @@ from governance.serializers import (
     ResponsibleSerializer,
     RiskPolicySerializer,
     RoleAssignmentSerializer,
+    SegregationRuleSerializer,
     ServiceSerializer,
     SupplierEvaluationSerializer,
     SupplierSerializer,
@@ -297,15 +299,96 @@ def _required_write_roles(view) -> tuple[str, ...]:
     return action_roles.get(getattr(view, "action", None), getattr(view, "write_roles", ()))
 
 
+ACTION_PERMISSION_NAMES = {
+    "list": "read",
+    "retrieve": "read",
+    "metadata": "read",
+    "create": "create",
+    "update": "update",
+    "partial_update": "update",
+    "destroy": "delete",
+    "approve": "approve",
+    "aprovar": "approve",
+    "reject": "approve",
+    "publish": "publish",
+    "import": "import",
+    "upload": "import",
+    "confirm": "import",
+    "export": "export",
+    "download": "export",
+    "execute": "execute",
+    "retry": "execute",
+    "complete": "execute",
+    "reassign": "reassign",
+    "return_item": "review",
+    "prepare": "create",
+    "adicionar_mitigacao": "create",
+    "submit": "update",
+    "retire": "update",
+    "cancel": "delete",
+    "replan": "update",
+    "reavaliar": "update",
+    "withdraw": "publish",
+    "revoke": "publish",
+    "historico": "read",
+    "postura": "read",
+    "graph": "read",
+    "impact": "read",
+    "matrix": "read",
+}
+
+
+def _request_action(view, request) -> str | None:
+    """Map every exposed viewset action to one catalog action.
+
+    An action without an explicit mapping is denied by ``RolePermission``.
+    This keeps newly added endpoints closed until their permission semantics
+    are deliberately selected.
+    """
+    operation = getattr(view, "action", "")
+    overrides = getattr(view, "action_permission_names", {})
+    return overrides.get(operation, ACTION_PERMISSION_NAMES.get(operation))
+
+
+def _required_action_capabilities(view, request) -> tuple[str, ...]:
+    action = _request_action(view, request)
+    if action is None:
+        return ()
+    return tuple(
+        candidate
+        for role in _required_write_roles(view)
+        for candidate in action_capability_candidates(role, action)
+    )
+
+
 class RolePermission(permissions.BasePermission):
     write_roles: tuple[str, ...] = ()
+    read_roles: tuple[str, ...] = ()
 
     def has_permission(self, request, view):
+        action = _request_action(view, request)
+        if action is None:
+            return False
         if request.method in permissions.SAFE_METHODS:
-            return request.user.is_authenticated
+            read_roles = getattr(view, "read_roles", ()) or getattr(view, "write_roles", ())
+            if read_roles:
+                return any(
+                    has_action_capability(request.user, role, action) for role in read_roles
+                )
+            return False
         if view.action in getattr(view, "admin_actions", ()):
-            return has_role(request.user, Role.ADMIN)
-        return has_any_capability(request.user, *_required_write_roles(view))
+            return any(
+                has_action_capability(
+                    request.user,
+                    role,
+                    action,
+                )
+                for role in _required_write_roles(view)
+            )
+        return any(
+            has_action_capability(request.user, role, action)
+            for role in _required_write_roles(view)
+        )
 
 
 def _request_reviewer_id(request):
@@ -451,9 +534,15 @@ class ScopedModelViewSet(viewsets.ModelViewSet):
     unit_field = "unit_id"
 
     def get_queryset(self):
-        roles = None
-        if self.request.method not in permissions.SAFE_METHODS:
-            roles = _required_write_roles(self)
+        if self.request.method in permissions.SAFE_METHODS:
+            base_roles = getattr(self, "read_roles", ()) or _required_write_roles(self)
+            roles = tuple(
+                candidate
+                for role in base_roles
+                for candidate in action_capability_candidates(role, "read")
+            )
+        else:
+            roles = _required_action_capabilities(self, self.request)
         return scope_queryset(super().get_queryset(), self.request.user, self.unit_field, roles=roles)
 
     def _validated_unit_id(self, serializer):
@@ -467,7 +556,11 @@ class ScopedModelViewSet(viewsets.ModelViewSet):
 
     def _check_write_scope(self, serializer):
         unit_id = self._validated_unit_id(serializer)
-        if not has_any_capability(self.request.user, *self.write_roles, unit_id=unit_id):
+        action = _request_action(self, self.request)
+        if not any(
+            has_action_capability(self.request.user, role, action, unit_id=unit_id)
+            for role in self.write_roles
+        ):
             raise PermissionDenied("O registro está fora do seu escopo de unidade.")
 
     def perform_create(self, serializer):
@@ -494,7 +587,7 @@ class ITProcessViewSet(ScopedModelViewSet):
         allowed = scope_queryset(
             Service.objects.all(),
             self.request.user,
-            roles=self.write_roles,
+            roles=action_capability_candidates(CapabilityCode.SERVICES_MANAGE, "read"),
         )
         serializer.editable_services = allowed
         services = getattr(serializer, "validated_services", serializers.empty)
@@ -522,7 +615,12 @@ class SupplierViewSet(viewsets.ModelViewSet):
         return scoped_suppliers(self.request.user)
 
     def _check_global_write(self):
-        if not has_any_capability(self.request.user, CapabilityCode.SUPPLIERS_MANAGE, unit_id=""):
+        if not has_action_capability(
+            self.request.user,
+            CapabilityCode.SUPPLIERS_MANAGE,
+            _request_action(self, self.request),
+            unit_id="",
+        ):
             raise PermissionDenied("Fornecedores exigem escopo global.")
 
     def perform_create(self, serializer):
@@ -542,6 +640,7 @@ class ContractViewSet(ScopedModelViewSet):
     queryset = Contract.objects.select_related("supplier", "unit").prefetch_related("assignments")
     serializer_class = ContractSerializer
     write_roles = (CapabilityCode.CONTRACTS_MANAGE,)
+    read_roles = (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
 
 
 class ContractChildViewSet(viewsets.ModelViewSet):
@@ -550,19 +649,29 @@ class ContractChildViewSet(viewsets.ModelViewSet):
     contract_field = "contract__unit_id"
 
     def get_queryset(self):
-        roles = None
-        if self.request.method not in permissions.SAFE_METHODS:
-            roles = _required_write_roles(self)
+        if self.request.method in permissions.SAFE_METHODS:
+            roles = tuple(
+                candidate
+                for role in self.write_roles
+                for candidate in action_capability_candidates(role, "read")
+            )
+        else:
+            roles = _required_action_capabilities(self, self.request)
         return scope_queryset(super().get_queryset(), self.request.user, self.contract_field, roles=roles)
 
     def _check_contract_scope(self, serializer):
         contract = serializer.validated_data.get("contract")
         if contract is None and serializer.instance is not None:
             contract = serializer.instance.contract
-        if not contract or not has_any_capability(
-            self.request.user,
-            *self.write_roles,
-            unit_id=str(contract.unit_id),
+        action = _request_action(self, self.request)
+        if not contract or not any(
+            has_action_capability(
+                self.request.user,
+                role,
+                action,
+                unit_id=str(contract.unit_id),
+            )
+            for role in self.write_roles
         ):
             raise PermissionDenied("O contrato está fora do seu escopo de unidade.")
 
@@ -608,7 +717,11 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
     }
 
     def get_queryset(self):
-        unit_ids = None if globally_scoped(self.request.user) else permitted_unit_ids(self.request.user)
+        unit_ids = (
+            None
+            if globally_scoped(self.request.user, capability=CapabilityCode.CONTRACTS_INSPECT)
+            else permitted_unit_ids(self.request.user, capability=CapabilityCode.CONTRACTS_INSPECT)
+        )
         return visible_contract_reviews(
             super().get_queryset(),
             self.request.user,
@@ -734,6 +847,11 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
 
 
 def _scoped_governance_queryset(queryset, user):
+    if not any(
+        has_action_capability(user, capability, "read")
+        for capability in GOVERNANCE_READ_CAPABILITIES
+    ):
+        return queryset.none()
     if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES):
         return queryset
     unit_ids = permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
@@ -741,8 +859,7 @@ def _scoped_governance_queryset(queryset, user):
 
 
 def _scoped_guiding_document_queryset(queryset, user):
-    scoped = _scoped_governance_queryset(queryset, user)
-    return queryset.filter(Q(pk__in=scoped.values("pk")) | Q(owner=user)).distinct()
+    return _scoped_governance_queryset(queryset, user)
 
 
 class GovernanceBodyViewSet(ScopedModelViewSet):
@@ -844,14 +961,14 @@ class PlanningTeamMemberViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         cycle = serializer.validated_data["cycle"]
-        ensure_cycle_manager(self.request.user, cycle)
+        ensure_cycle_manager(self.request.user, cycle, action="create")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        ensure_cycle_manager(self.request.user, serializer.instance.cycle)
+        ensure_cycle_manager(self.request.user, serializer.instance.cycle, action="update")
         try:
             serializer.save()
         except DjangoValidationError as exc:
@@ -875,7 +992,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def perform_create(self, serializer):
         cycle = serializer.validated_data["cycle"]
-        ensure_cycle_manager(self.request.user, cycle)
+        ensure_cycle_manager(self.request.user, cycle, action="create")
         predecessor = cycle.current_foundation
         revision = (cycle.foundation_revisions.aggregate(value=Max("revision"))["value"] or 0) + 1
         try:
@@ -888,14 +1005,14 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        ensure_cycle_manager(self.request.user, serializer.instance.cycle)
+        ensure_cycle_manager(self.request.user, serializer.instance.cycle, action="update")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        ensure_cycle_manager(self.request.user, instance.cycle)
+        ensure_cycle_manager(self.request.user, instance.cycle, action="delete")
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -973,14 +1090,14 @@ class PlanningNeedCampaignViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         foundation = serializer.validated_data["foundation"]
-        ensure_cycle_manager(self.request.user, foundation.cycle)
+        ensure_cycle_manager(self.request.user, foundation.cycle, action="create")
         try:
             serializer.save(created_by=self.request.user)
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        ensure_cycle_manager(self.request.user, serializer.instance.foundation.cycle)
+        ensure_cycle_manager(self.request.user, serializer.instance.foundation.cycle, action="update")
         if serializer.instance.state != PlanningNeedCampaignState.DRAFT:
             raise serializers.ValidationError("Somente uma campanha em rascunho pode ser editada.")
         try:
@@ -989,7 +1106,7 @@ class PlanningNeedCampaignViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        ensure_cycle_manager(self.request.user, instance.foundation.cycle)
+        ensure_cycle_manager(self.request.user, instance.foundation.cycle, action="delete")
         if instance.state != PlanningNeedCampaignState.DRAFT or instance.needs.exists():
             raise serializers.ValidationError("A campanha já possui histórico e não pode ser excluída.")
         instance.delete()
@@ -1009,21 +1126,21 @@ class PlanningFoundationContentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         foundation = serializer.validated_data["foundation"]
-        ensure_cycle_manager(self.request.user, foundation.cycle)
+        ensure_cycle_manager(self.request.user, foundation.cycle, action="create")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        ensure_cycle_manager(self.request.user, serializer.instance.foundation.cycle)
+        ensure_cycle_manager(self.request.user, serializer.instance.foundation.cycle, action="update")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        ensure_cycle_manager(self.request.user, instance.foundation.cycle)
+        ensure_cycle_manager(self.request.user, instance.foundation.cycle, action="delete")
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -1115,7 +1232,7 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def perform_create(self, serializer):
         plan = serializer.validated_data["plan"]
-        ensure_cycle_manager(self.request.user, plan.cycle)
+        ensure_cycle_manager(self.request.user, plan.cycle, action="create")
         predecessor = plan.current_revision
         revision = (plan.revisions.aggregate(value=Max("revision"))["value"] or 0) + 1
         try:
@@ -1129,14 +1246,14 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        ensure_cycle_manager(self.request.user, serializer.instance.plan.cycle)
+        ensure_cycle_manager(self.request.user, serializer.instance.plan.cycle, action="update")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        ensure_cycle_manager(self.request.user, instance.plan.cycle)
+        ensure_cycle_manager(self.request.user, instance.plan.cycle, action="delete")
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -1399,27 +1516,27 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
             ~Q(visibility=PlanningVisibility.RESTRICTED) | Q(plan_revision__plan__cycle_id__in=restricted_ids)
         )
 
-    def _ensure_editable(self, revision):
-        ensure_cycle_manager(self.request.user, revision.plan.cycle)
+    def _ensure_editable(self, revision, *, action):
+        ensure_cycle_manager(self.request.user, revision.plan.cycle, action=action)
         if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
             raise serializers.ValidationError("A revisão do plano não está editável.")
 
     def perform_create(self, serializer):
-        self._ensure_editable(serializer.validated_data["plan_revision"])
+        self._ensure_editable(serializer.validated_data["plan_revision"], action="create")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        self._ensure_editable(serializer.instance.plan_revision)
+        self._ensure_editable(serializer.instance.plan_revision, action="update")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        self._ensure_editable(instance.plan_revision)
+        self._ensure_editable(instance.plan_revision, action="delete")
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -1514,27 +1631,27 @@ class PlanningPlanContentViewSet(viewsets.ModelViewSet):
             ~Q(visibility=PlanningVisibility.RESTRICTED) | Q(plan_revision__plan__cycle_id__in=restricted_ids)
         )
 
-    def _ensure_revision(self, revision):
-        ensure_cycle_manager(self.request.user, revision.plan.cycle)
+    def _ensure_revision(self, revision, *, action):
+        ensure_cycle_manager(self.request.user, revision.plan.cycle, action=action)
         if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
             raise serializers.ValidationError("A revisão do plano não está editável.")
 
     def perform_create(self, serializer):
-        self._ensure_revision(serializer.validated_data["plan_revision"])
+        self._ensure_revision(serializer.validated_data["plan_revision"], action="create")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        self._ensure_revision(serializer.instance.plan_revision)
+        self._ensure_revision(serializer.instance.plan_revision, action="update")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        self._ensure_revision(instance.plan_revision)
+        self._ensure_revision(instance.plan_revision, action="delete")
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -1596,8 +1713,8 @@ class ICTObjectiveAlignmentViewSet(viewsets.ModelViewSet):
             | Q(ict_objective_version__plan_revision__plan__cycle_id__in=restricted_ids)
         )
 
-    def _ensure_objective(self, objective):
-        ensure_cycle_manager(self.request.user, objective.plan_revision.plan.cycle)
+    def _ensure_objective(self, objective, *, action):
+        ensure_cycle_manager(self.request.user, objective.plan_revision.plan.cycle, action=action)
         if objective.plan_revision.state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
@@ -1605,21 +1722,21 @@ class ICTObjectiveAlignmentViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError("O OETIC não está editável.")
 
     def perform_create(self, serializer):
-        self._ensure_objective(serializer.validated_data["ict_objective_version"])
+        self._ensure_objective(serializer.validated_data["ict_objective_version"], action="create")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        self._ensure_objective(serializer.instance.ict_objective_version)
+        self._ensure_objective(serializer.instance.ict_objective_version, action="update")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        self._ensure_objective(instance.ict_objective_version)
+        self._ensure_objective(instance.ict_objective_version, action="delete")
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -1846,6 +1963,7 @@ class GuidingDocumentViewSet(ScopedModelViewSet):
 
 
 class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
+    action_permission_names = {"submit": "publish"}
     queryset = GuidingDocumentRevision.objects.select_related(
         "document__unit",
         "document__owner",
@@ -1858,18 +1976,30 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
         "approved_by",
     ).prefetch_related("controls")
     serializer_class = GuidingDocumentRevisionSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [RolePermission]
+    write_roles = (CapabilityCode.GUIDING_DOCUMENTS_MANAGE,)
+    read_roles = (
+        CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+        CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
+    )
+    action_write_roles = {
+        "approve": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
+        "return_item": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
+        "reassign": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
+        "revoke": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
+    }
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
         documents = _scoped_guiding_document_queryset(GuidingDocument.objects.all(), self.request.user)
         return self.queryset.filter(document__in=documents)
 
-    def _ensure_manageable(self, document):
+    def _ensure_manageable(self, document, *, action):
         unit_id = "" if document.unit_id is None else str(document.unit_id)
-        if not has_any_capability(
+        if not has_action_capability(
             self.request.user,
             CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+            action,
             unit_id=unit_id,
         ):
             raise PermissionDenied("A revisão do documento está fora do seu escopo.")
@@ -1883,7 +2013,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
         upload = data.pop("file", None)
         url = data.pop("url", "")
         source_kind = data.pop("source_kind")
-        self._ensure_manageable(document)
+        self._ensure_manageable(document, action="create")
         with transaction.atomic():
             document = GuidingDocument.objects.select_for_update().get(pk=document.pk)
             if document.revisions.filter(
@@ -1948,7 +2078,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                 .get(pk=serializer.instance.pk)
             )
             serializer.instance = revision
-            self._ensure_manageable(revision.document)
+            self._ensure_manageable(revision.document, action="update")
             if revision.state not in {
                 GuidingDocumentRevisionState.DRAFT,
                 GuidingDocumentRevisionState.RETURNED,
@@ -2018,7 +2148,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                 .select_related("document")
                 .get(pk=instance.pk)
             )
-            self._ensure_manageable(revision.document)
+            self._ensure_manageable(revision.document, action="delete")
             if revision.state not in {
                 GuidingDocumentRevisionState.DRAFT,
                 GuidingDocumentRevisionState.RETURNED,
@@ -2091,6 +2221,13 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["get"])
     def download(self, request, pk=None):
         item = self.get_object()
+        if not any(
+            has_action_capability(
+                request.user, capability, "export", unit_id=str(item.document.unit_id or "")
+            )
+            for capability in self.read_roles
+        ):
+            raise PermissionDenied("A revisão do documento está fora do seu escopo de exportação.")
         if not item.file:
             raise serializers.ValidationError("A revisão utiliza um link oficial.")
         response_file = FileResponse(item.file.open("rb"), content_type="application/pdf")
@@ -2114,10 +2251,11 @@ class InstitutionalObjectiveViewSet(viewsets.ReadOnlyModelViewSet):
         return self.queryset.filter(document__in=documents)
 
 
-def _ensure_institutional_revision(user, revision) -> None:
-    if not has_any_capability(
+def _ensure_institutional_revision(user, revision, *, action) -> None:
+    if not has_action_capability(
         user,
         CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+        action,
         unit_id=str(revision.document.unit_id or ""),
     ):
         raise PermissionDenied("O plano institucional está fora do seu escopo.")
@@ -2133,7 +2271,8 @@ class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
         "objective__document", "document_revision__document"
     )
     serializer_class = InstitutionalObjectiveVersionSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [RolePermission]
+    write_roles = (CapabilityCode.GUIDING_DOCUMENTS_MANAGE,)
 
     def get_queryset(self):
         documents = _scoped_guiding_document_queryset(
@@ -2142,25 +2281,25 @@ class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
         )
         return self.queryset.filter(document_revision__document__in=documents)
 
-    def _ensure_revision(self, revision):
-        _ensure_institutional_revision(self.request.user, revision)
+    def _ensure_revision(self, revision, *, action):
+        _ensure_institutional_revision(self.request.user, revision, action=action)
 
     def perform_create(self, serializer):
-        self._ensure_revision(serializer.validated_data["document_revision"])
+        self._ensure_revision(serializer.validated_data["document_revision"], action="create")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        self._ensure_revision(serializer.instance.document_revision)
+        self._ensure_revision(serializer.instance.document_revision, action="update")
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        self._ensure_revision(instance.document_revision)
+        self._ensure_revision(instance.document_revision, action="delete")
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -2170,7 +2309,8 @@ class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
 class InstitutionalThemeViewSet(viewsets.ModelViewSet):
     queryset = InstitutionalTheme.objects.select_related("document_revision__document")
     serializer_class = InstitutionalThemeSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [RolePermission]
+    write_roles = (CapabilityCode.GUIDING_DOCUMENTS_MANAGE,)
 
     def get_queryset(self):
         documents = _scoped_guiding_document_queryset(
@@ -2180,21 +2320,33 @@ class InstitutionalThemeViewSet(viewsets.ModelViewSet):
         return self.queryset.filter(document_revision__document__in=documents)
 
     def perform_create(self, serializer):
-        _ensure_institutional_revision(self.request.user, serializer.validated_data["document_revision"])
+        _ensure_institutional_revision(
+            self.request.user,
+            serializer.validated_data["document_revision"],
+            action="create",
+        )
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        _ensure_institutional_revision(self.request.user, serializer.instance.document_revision)
+        _ensure_institutional_revision(
+            self.request.user,
+            serializer.instance.document_revision,
+            action="update",
+        )
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        _ensure_institutional_revision(self.request.user, instance.document_revision)
+        _ensure_institutional_revision(
+            self.request.user,
+            instance.document_revision,
+            action="delete",
+        )
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -2206,7 +2358,8 @@ class InstitutionalIndicatorTargetViewSet(viewsets.ModelViewSet):
         "institutional_objective_version__document_revision__document", "indicator"
     )
     serializer_class = InstitutionalIndicatorTargetSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [RolePermission]
+    write_roles = (CapabilityCode.GUIDING_DOCUMENTS_MANAGE,)
 
     def get_queryset(self):
         documents = _scoped_guiding_document_queryset(
@@ -2217,25 +2370,35 @@ class InstitutionalIndicatorTargetViewSet(viewsets.ModelViewSet):
             institutional_objective_version__document_revision__document__in=documents
         )
 
-    def _ensure_version(self, version):
-        _ensure_institutional_revision(self.request.user, version.document_revision)
+    def _ensure_version(self, version, *, action):
+        _ensure_institutional_revision(
+            self.request.user,
+            version.document_revision,
+            action=action,
+        )
 
     def perform_create(self, serializer):
-        self._ensure_version(serializer.validated_data["institutional_objective_version"])
+        self._ensure_version(
+            serializer.validated_data["institutional_objective_version"],
+            action="create",
+        )
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_update(self, serializer):
-        self._ensure_version(serializer.instance.institutional_objective_version)
+        self._ensure_version(
+            serializer.instance.institutional_objective_version,
+            action="update",
+        )
         try:
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        self._ensure_version(instance.institutional_objective_version)
+        self._ensure_version(instance.institutional_objective_version, action="delete")
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -2249,7 +2412,12 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
 
     def perform_create(self, serializer):
-        if not has_any_capability(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+        if not has_action_capability(
+            self.request.user,
+            CapabilityCode.GOVERNANCE_MANAGE,
+            "create",
+            unit_id="",
+        ):
             raise PermissionDenied
         policy = RiskPolicy(
             **serializer.validated_data,
@@ -2272,7 +2440,12 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         policy = self.get_object()
-        if not has_any_capability(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+        if not has_action_capability(
+            self.request.user,
+            CapabilityCode.GOVERNANCE_MANAGE,
+            "update",
+            unit_id="",
+        ):
             raise PermissionDenied
         if policy.state != "DRAFT":
             _raise_planning_validation(
@@ -2284,7 +2457,12 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        if not has_any_capability(self.request.user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+        if not has_action_capability(
+            self.request.user,
+            CapabilityCode.GOVERNANCE_MANAGE,
+            "delete",
+            unit_id="",
+        ):
             raise PermissionDenied
         if instance.state != "DRAFT":
             raise PermissionDenied
@@ -2482,9 +2660,14 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
     }
 
     def get_queryset(self):
-        roles = None
-        if self.request.method not in permissions.SAFE_METHODS:
-            roles = _required_write_roles(self)
+        if self.request.method in permissions.SAFE_METHODS:
+            roles = tuple(
+                candidate
+                for role in self.write_roles
+                for candidate in action_capability_candidates(role, "read")
+            )
+        else:
+            roles = _required_action_capabilities(self, self.request)
         queryset = scope_queryset(
             super().get_queryset(),
             self.request.user,
@@ -2501,10 +2684,15 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError(
                 {"indicator": "Selecione um indicador ativo para registrar a medição."}
             )
-        if not indicator or not has_any_capability(
-            self.request.user,
-            *self.write_roles,
-            unit_id="" if indicator.unit_id is None else str(indicator.unit_id),
+        action = _request_action(self, self.request)
+        if not indicator or not any(
+            has_action_capability(
+                self.request.user,
+                role,
+                action,
+                unit_id="" if indicator.unit_id is None else str(indicator.unit_id),
+            )
+            for role in self.write_roles
         ):
             raise PermissionDenied("O indicador está fora do seu escopo.")
 
@@ -2591,6 +2779,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
 
 
 class ChangeAssessmentViewSet(ScopedModelViewSet):
+    action_permission_names = {"submit": "execute", "cancel": "execute", "replan": "execute"}
     admin_actions = {"reassign"}
     queryset = ChangeAssessment.objects.select_related(
         "unit",
@@ -2652,7 +2841,12 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
 
     def _decide(self, request, *, approve: bool):
         change = self.get_object()
-        if not has_any_capability(request.user, CapabilityCode.CHANGES_REVIEW, unit_id=str(change.unit_id)):
+        if not has_action_capability(
+            request.user,
+            CapabilityCode.CHANGES_REVIEW,
+            "approve",
+            unit_id=str(change.unit_id),
+        ):
             raise PermissionDenied("A decisão exige o papel de gestor de governança.")
         try:
             change = decide_change(
@@ -2774,7 +2968,12 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
         plan = self.get_object()
-        if not has_any_capability(request.user, CapabilityCode.CONTINUITY_REVIEW, unit_id=str(plan.unit_id)):
+        if not has_action_capability(
+            request.user,
+            CapabilityCode.CONTINUITY_REVIEW,
+            "approve",
+            unit_id=str(plan.unit_id),
+        ):
             raise PermissionDenied("A aprovação exige o papel de gestor de governança.")
         try:
             plan = approve_continuity_plan(plan, request.user)
@@ -2799,6 +2998,7 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
 
 
 class ContinuityExerciseViewSet(viewsets.ModelViewSet):
+    action_permission_names = {"complete": "update", "cancel": "update"}
     queryset = ContinuityExercise.objects.select_related(
         "plan", "plan__service", "plan__process", "exercise_type", "led_by"
     )
@@ -2807,15 +3007,22 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
     write_roles = ContinuityPlanViewSet.write_roles
 
     def get_queryset(self):
-        roles = None
-        if self.request.method not in permissions.SAFE_METHODS:
-            roles = _required_write_roles(self)
+        if self.request.method in permissions.SAFE_METHODS:
+            roles = tuple(
+                candidate
+                for role in self.write_roles
+                for candidate in action_capability_candidates(role, "read")
+            )
+        else:
+            roles = _required_action_capabilities(self, self.request)
         return scope_queryset(super().get_queryset(), self.request.user, "plan__unit_id", roles=roles)
 
     def _check_plan(self, serializer):
         plan = serializer.validated_data.get("plan") or getattr(serializer.instance, "plan", None)
-        if not plan or not has_any_capability(
-            self.request.user, *self.write_roles, unit_id=str(plan.unit_id)
+        action = _request_action(self, self.request)
+        if not plan or not any(
+            has_action_capability(self.request.user, role, action, unit_id=str(plan.unit_id))
+            for role in self.write_roles
         ):
             raise PermissionDenied("O plano está fora do seu escopo.")
         if plan.status == ContinuityPlanStatus.RETIRED:
@@ -2895,23 +3102,23 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
     def perform_update(self, serializer):
         if serializer.instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
             raise PermissionDenied("Somente avaliações editáveis podem ser alteradas.")
-        if serializer.instance.evaluator_id != self.request.user.pk and not has_role(
-            self.request.user,
-            Role.ADMIN,
-            unit_id=str(serializer.instance.unit_id),
-        ):
-            raise PermissionDenied("Somente o avaliador responsável pode alterar a avaliação.")
+        if serializer.instance.evaluator_id != self.request.user.pk:
+            if not has_action_capability(
+                self.request.user,
+                CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
+                "reassign",
+                unit_id=str(serializer.instance.unit_id),
+            ):
+                raise PermissionDenied("Somente o avaliador ou quem pode reatribuir pode alterar a avaliação.")
+            if set(serializer.validated_data) - {"evaluator"}:
+                raise PermissionDenied("A reatribuição pode alterar somente o avaliador.")
         self._check_supplier(serializer)
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
         if instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
             raise PermissionDenied("Somente avaliações editáveis podem ser excluídas.")
-        if instance.evaluator_id != self.request.user.pk and not has_role(
-            self.request.user,
-            Role.ADMIN,
-            unit_id=str(instance.unit_id),
-        ):
+        if instance.evaluator_id != self.request.user.pk:
             raise PermissionDenied("Somente o avaliador responsável pode excluir a avaliação.")
         instance.delete()
 
@@ -2996,17 +3203,98 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
 
 class ReferenceDataPermission(permissions.BasePermission):
     def has_permission(self, request, view):
-        return has_any_capability(request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, unit_id="")
+        return has_action_capability(
+            request.user,
+            CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
+            _crud_action(request),
+            unit_id="",
+        )
 
 
 class UnitSettingsPermission(permissions.BasePermission):
     def has_permission(self, request, view):
-        return has_any_capability(request.user, CapabilityCode.SETTINGS_UNITS_MANAGE, unit_id="")
+        return has_action_capability(
+            request.user,
+            CapabilityCode.SETTINGS_UNITS_MANAGE,
+            _crud_action(request),
+            unit_id="",
+        )
 
 
 class AdminReferencePermission(permissions.BasePermission):
     def has_permission(self, request, view):
         return is_access_administrator(request.user)
+
+
+def _crud_action(request) -> str:
+    if request.method in permissions.SAFE_METHODS:
+        return "read"
+    if request.method == "POST":
+        return "create"
+    if request.method == "DELETE":
+        return "delete"
+    return "update"
+
+
+class AccessCatalogPermission(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_action_capability(
+            request.user,
+            CapabilityCode.SETTINGS_ACCESS_CATALOG_VIEW,
+            "read",
+            unit_id="",
+        ) or has_action_capability(
+            request.user,
+            CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE,
+            "read",
+            unit_id="",
+        )
+
+
+class RoleManagementPermission(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_action_capability(
+            request.user,
+            CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE,
+            _crud_action(request),
+            unit_id="",
+        )
+
+
+class AssignmentManagementPermission(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_action_capability(
+            request.user,
+            CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE,
+            _crud_action(request),
+            unit_id="",
+        )
+
+
+class UserManagementPermission(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_action_capability(
+            request.user,
+            CapabilityCode.SETTINGS_USERS_MANAGE,
+            _crud_action(request),
+            unit_id="",
+        )
+
+
+class SegregationPermission(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_action_capability(
+            request.user,
+            CapabilityCode.SETTINGS_SOD_MANAGE,
+            _crud_action(request),
+            unit_id="",
+        )
+
+
+class SegregationConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "segregation_conflict"
+    default_detail = "A alteração criaria um conflito de segregação com atribuições existentes."
 
 
 class OrganizationUnitViewSet(viewsets.ModelViewSet):
@@ -3041,7 +3329,7 @@ class OrganizationUnitViewSet(viewsets.ModelViewSet):
 class ResponsibleViewSet(viewsets.ModelViewSet):
     queryset = get_user_model().objects.all().order_by("first_name", "last_name", "username")
     serializer_class = ResponsibleSerializer
-    permission_classes = [AdminReferencePermission]
+    permission_classes = [UserManagementPermission]
 
     @transaction.atomic
     def perform_create(self, serializer):
@@ -3072,14 +3360,48 @@ class ResponsibleViewSet(viewsets.ModelViewSet):
 class RoleAssignmentViewSet(viewsets.ModelViewSet):
     queryset = RoleAssignment.objects.select_related("user", "unit")
     serializer_class = RoleAssignmentSerializer
-    permission_classes = [AdminReferencePermission]
+    permission_classes = [AssignmentManagementPermission]
+
+    def handle_exception(self, exc):
+        # DRF validates the serializer before ``perform_create``/``update``.
+        # Promote the structured segregation error to the same 409 contract
+        # used by matrix edits instead of returning a generic 400 response.
+        if isinstance(exc, serializers.ValidationError):
+            detail = exc.detail
+            if isinstance(detail, dict) and (detail.get("pairs") or detail.get("users")):
+                return super().handle_exception(SegregationConflict(detail))
+        return super().handle_exception(exc)
 
     def get_queryset(self):
         return super().get_queryset()
 
+    @staticmethod
+    def _conflict_detail(user, role):
+        pairs = assignment_conflicts(user.pk, include_role=role.pk)
+        if not pairs:
+            return None
+        return {
+            "role": "A atribuição viola a Matriz de Segregação de Funções.",
+            "users": [user.username],
+            "pairs": [
+                {"role_a": item.role_a_id, "role_b": item.role_b_id}
+                for item in pairs
+            ],
+        }
+
     @transaction.atomic
     def perform_create(self, serializer):
-        item = serializer.save(source=AssignmentSource.LOCAL)
+        try:
+            item = serializer.save(source=AssignmentSource.LOCAL)
+        except DjangoValidationError as exc:
+            user = serializer.validated_data.get("user")
+            role = serializer.validated_data.get("role")
+            detail = self._conflict_detail(user, role) if user and role else None
+            if detail:
+                raise SegregationConflict(detail) from exc
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
         AuditEvent.append(
             action="settings.role-assignment.created",
             object_type="RoleAssignment",
@@ -3091,7 +3413,17 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         if serializer.instance.source == AssignmentSource.LDAP:
             raise PermissionDenied("Atribuições LDAP devem ser alteradas no diretório.")
-        item = serializer.save(source=AssignmentSource.LOCAL)
+        try:
+            item = serializer.save(source=AssignmentSource.LOCAL)
+        except DjangoValidationError as exc:
+            user = serializer.validated_data.get("user", serializer.instance.user)
+            role = serializer.validated_data.get("role", serializer.instance.role)
+            detail = self._conflict_detail(user, role) if user and role else None
+            if detail:
+                raise SegregationConflict(detail) from exc
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
         AuditEvent.append(
             action="settings.role-assignment.updated",
             object_type="RoleAssignment",
@@ -3113,10 +3445,78 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
         )
 
 
+class SegregationRuleViewSet(viewsets.ModelViewSet):
+    queryset = SegregationRule.objects.select_related("role_a", "role_b").order_by(
+        "role_a__name", "role_b__name"
+    )
+    serializer_class = SegregationRuleSerializer
+    permission_classes = [SegregationPermission]
+
+    def _save_audit(self, action, item):
+        AuditEvent.append(
+            action=action,
+            object_type="SegregationRule",
+            object_id=str(item.pk),
+            actor=self.request.user,
+            after={
+                "role_a": item.role_a_id,
+                "role_b": item.role_b_id,
+                "reason": item.reason,
+                "active": item.active,
+            },
+        )
+
+    @staticmethod
+    def _conflict_detail(exc, role_a, role_b):
+        return {
+            "detail": "A alteração criaria um conflito de segregação com atribuições existentes.",
+            "users": users_with_conflict(role_a.pk, role_b.pk),
+            "pairs": [{"role_a": role_a.pk, "role_b": role_b.pk}],
+            "validation": exc.message_dict if hasattr(exc, "message_dict") else exc.messages,
+        }
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        try:
+            item = serializer.save()
+        except DjangoValidationError as exc:
+            detail = exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            if "active" in (detail if isinstance(detail, dict) else {}):
+                role_a = serializer.validated_data.get("role_a")
+                role_b = serializer.validated_data.get("role_b")
+                raise SegregationConflict(self._conflict_detail(exc, role_a, role_b)) from exc
+            raise serializers.ValidationError(detail) from exc
+        self._save_audit("settings.segregation.created", item)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        try:
+            item = serializer.save()
+        except DjangoValidationError as exc:
+            detail = exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            if "active" in (detail if isinstance(detail, dict) else {}):
+                role_a = serializer.validated_data.get("role_a", serializer.instance.role_a)
+                role_b = serializer.validated_data.get("role_b", serializer.instance.role_b)
+                raise SegregationConflict(self._conflict_detail(exc, role_a, role_b)) from exc
+            raise serializers.ValidationError(detail) from exc
+        self._save_audit("settings.segregation.updated", item)
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        object_id = str(instance.pk)
+        instance.delete()
+        AuditEvent.append(
+            action="settings.segregation.removed",
+            object_type="SegregationRule",
+            object_id=object_id,
+            actor=self.request.user,
+        )
+
+
 class CapabilityViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Capability.objects.all()
     serializer_class = CapabilitySerializer
-    permission_classes = [AdminReferencePermission]
+    permission_classes = [AccessCatalogPermission]
 
 
 class AccessRoleViewSet(viewsets.ModelViewSet):
@@ -3126,7 +3526,7 @@ class AccessRoleViewSet(viewsets.ModelViewSet):
         .order_by("name", "code")
     )
     serializer_class = AccessRoleSerializer
-    permission_classes = [AdminReferencePermission]
+    permission_classes = [RoleManagementPermission]
 
     @transaction.atomic
     def perform_create(self, serializer):
@@ -3140,12 +3540,41 @@ class AccessRoleViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_update(self, serializer):
-        item = serializer.save()
+        before = {
+            "name": serializer.instance.name,
+            "active": serializer.instance.active,
+            "capabilities": list(serializer.instance.capabilities.values_list("code", flat=True)),
+        }
+        try:
+            item = serializer.save()
+        except DjangoValidationError as exc:
+            detail = exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            if isinstance(detail, dict) and "active" in detail:
+                role = serializer.instance
+                raise SegregationConflict(
+                    {
+                        "detail": "A reativação criaria um conflito de segregação com atribuições existentes.",
+                        "users": users_with_activation_conflict(role.pk),
+                        "pairs": [
+                            {"role_a": rule.role_a_id, "role_b": rule.role_b_id}
+                            for rule in SegregationRule.objects.filter(active=True)
+                            .filter(Q(role_a_id=role.pk) | Q(role_b_id=role.pk))
+                        ],
+                        "validation": detail,
+                    }
+                ) from exc
+            raise serializers.ValidationError(detail) from exc
         AuditEvent.append(
             action="settings.role.updated",
             object_type="AccessRole",
             object_id=item.code,
             actor=self.request.user,
+            before=before,
+            after={
+                "name": item.name,
+                "active": item.active,
+                "capabilities": list(item.capabilities.values_list("code", flat=True)),
+            },
         )
 
     def perform_destroy(self, instance):
@@ -3187,9 +3616,14 @@ class TopologyNodeViewSet(ScopedModelViewSet):
     write_roles = (CapabilityCode.TOPOLOGY_MANAGE,)
 
     def get_queryset(self):
-        roles = None
-        if self.request.method not in permissions.SAFE_METHODS:
-            roles = _required_write_roles(self)
+        if self.request.method in permissions.SAFE_METHODS:
+            roles = tuple(
+                candidate
+                for role in self.write_roles
+                for candidate in action_capability_candidates(role, "read")
+            )
+        else:
+            roles = _required_action_capabilities(self, self.request)
         return scoped_topology_nodes(self.request.user, self.queryset.all(), roles=roles)
 
     @decorators.action(detail=True, methods=["get"])
@@ -3266,9 +3700,14 @@ class TopologyEdgeViewSet(viewsets.ModelViewSet):
     write_roles = (CapabilityCode.TOPOLOGY_MANAGE,)
 
     def get_queryset(self):
-        roles = None
-        if self.request.method not in permissions.SAFE_METHODS:
-            roles = _required_write_roles(self)
+        if self.request.method in permissions.SAFE_METHODS:
+            roles = tuple(
+                candidate
+                for role in self.write_roles
+                for candidate in action_capability_candidates(role, "read")
+            )
+        else:
+            roles = _required_action_capabilities(self, self.request)
         visible_ids = scoped_topology_nodes(self.request.user, roles=roles).values("id")
         return (
             super()
@@ -3426,7 +3865,8 @@ class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
                 CapabilityCode.CONTRACT_IMPORT_MANAGE,
             )
         )
-        return has_any_capability(user, *capabilities, unit_id="")
+        action = "import" if write else "read"
+        return any(has_action_capability(user, capability, action, unit_id="") for capability in capabilities)
 
     def list(self, request, *args, **kwargs):
         if not self._has_import_access(request.user):

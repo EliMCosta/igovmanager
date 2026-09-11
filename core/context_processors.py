@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from compliance.permissions import can_access_compliance
 
-from .models import CapabilityCode, Notification, Role, RoleAssignment
+from .access_control import LEGACY_ACTIONS
+from .models import CONFIGURATION_CAPABILITIES, CapabilityCode, Notification, Role, RoleAssignment
 from .navigation import management_navigation_state, sidebar_navigation
+from .permissions import action_capability_candidates, is_configuration_capability
 from .unit_scope import available_management_units
 
 
@@ -29,16 +31,70 @@ def navigation_context(request):
         .distinct()
     )
     assigned_roles = {role_id for role_id, _, _ in assignment_rows}
-    capabilities = {capability for _, _, capability in assignment_rows if capability}
+    capabilities = {
+        capability
+        for role_id, _, capability in assignment_rows
+        if capability and not (role_id == Role.ADMIN and not is_configuration_capability(capability))
+    }
     global_capabilities = {
-        capability for _, unit_id, capability in assignment_rows if unit_id is None and capability
+        capability
+        for role_id, unit_id, capability in assignment_rows
+        if unit_id is None
+        and capability
+        and not (role_id == Role.ADMIN and not is_configuration_capability(capability))
     }
     if request.user.is_superuser:
-        capabilities = set(CapabilityCode.values)
-        global_capabilities = set(CapabilityCode.values)
+        # Superuser status grants configuration navigation only. Explicitly
+        # assigned business roles still contribute their own capabilities.
+        capabilities.update(CONFIGURATION_CAPABILITIES)
+        global_capabilities.update(CONFIGURATION_CAPABILITIES)
+
+    # Templates and navigation still use the stable legacy labels. Expose
+    # them only when every action represented by that legacy capability is
+    # present in the granular assignment set; a read-only role therefore
+    # cannot make an edit/import/approval control appear in the UI.
+    def aliases(*, global_only: bool) -> set[str]:
+        rows = assignment_rows if not global_only else [row for row in assignment_rows if row[1] is None]
+        available = {
+            capability
+            for role_id, _, capability in rows
+            if capability
+            and not (
+                role_id == Role.ADMIN and not is_configuration_capability(capability)
+            )
+        }
+        result = set()
+        for capability in CapabilityCode.values:
+            legacy_action = capability.rsplit(".", 1)[-1]
+            actions = LEGACY_ACTIONS.get(legacy_action, ("read",))
+            if all(
+                any(candidate in available for candidate in action_capability_candidates(capability, action))
+                for action in actions
+            ):
+                result.add(capability)
+        return result
+
+    capabilities.update(aliases(global_only=False))
+    global_capabilities.update(aliases(global_only=True))
+
+    def has_global_configuration(capability: str) -> bool:
+        if request.user.is_superuser:
+            return True
+        return any(
+            candidate in global_capabilities
+            for candidate in action_capability_candidates(capability, "read")
+        )
+
+    access_configuration = {
+        "roles": has_global_configuration(CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE),
+        "assignments": has_global_configuration(CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE),
+        "sod": has_global_configuration(CapabilityCode.SETTINGS_SOD_MANAGE),
+        "users": has_global_configuration(CapabilityCode.SETTINGS_USERS_MANAGE),
+        "catalog": has_global_configuration(CapabilityCode.SETTINGS_ACCESS_CATALOG_VIEW),
+    }
     current_roles = assigned_roles
     global_assigned_roles = {role_id for role_id, unit_id, _ in assignment_rows if unit_id is None}
-    can_administer_access = bool(request.user.is_superuser or Role.ADMIN in global_assigned_roles)
+    can_administer_access = bool(request.user.is_superuser or any(access_configuration.values()))
     compliance_access = can_access_compliance(
         request.user,
         known_roles=current_roles,
@@ -51,15 +107,21 @@ def navigation_context(request):
         "capabilities": list(capabilities),
         "global_capabilities": list(global_capabilities),
         "can_administer_access": can_administer_access,
+        "can_manage_access_roles": access_configuration["roles"],
+        "can_manage_access_assignments": access_configuration["assignments"],
+        "can_manage_sod": access_configuration["sod"],
+        "can_manage_users": access_configuration["users"],
+        "can_view_access_catalog": access_configuration["catalog"],
         "show_settings_navigation": bool(
             can_administer_access
-            or global_capabilities.intersection(
-                {
+            or any(
+                has_global_configuration(capability)
+                for capability in (
                     CapabilityCode.SETTINGS_UNITS_MANAGE,
                     CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
                     CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
                     CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
-                }
+                )
             )
         ),
         "management_navigation": management_navigation,

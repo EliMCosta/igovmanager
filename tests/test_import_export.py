@@ -12,7 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from compliance.models import CatalogImportStatus, SCFCatalogImport
-from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
+from core.models import AccessRole, Capability, Role, RoleAssignment
 from governance.forms import ImportUploadForm
 from governance.models import Contract, ExportFormat, ExportRequest, ImportBatch, ImportRowStatus
 from governance.services.exports import generate_export
@@ -101,7 +101,9 @@ def test_export_distinguishes_zero_value_from_missing_value(unit, user_factory):
         unit=unit,
         supplier=supplier,
     )
-    export = ExportRequest.objects.create(requested_by=user_factory(role=Role.ADMIN), format=ExportFormat.CSV)
+    export = ExportRequest.objects.create(
+        requested_by=user_factory(role=Role.CONTRACT_MANAGER), format=ExportFormat.CSV
+    )
     generate_export(export)
     rows = {
         row["Contrato"]: row
@@ -237,7 +239,10 @@ def test_contract_import_manager_can_read_batches_without_separate_view_capabili
         code="CONTRACT_IMPORT_OPERATOR",
         name="Operador de importações contratuais",
     )
-    role.capabilities.add(Capability.objects.get(pk=CapabilityCode.CONTRACT_IMPORT_MANAGE))
+    role.capabilities.add(
+        Capability.objects.get(pk="operation.contract-imports.read"),
+        Capability.objects.get(pk="operation.contract-imports.import"),
+    )
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     batch = ImportBatch.objects.create(
@@ -265,7 +270,7 @@ def test_contract_import_manager_can_read_batches_without_separate_view_capabili
     ],
 )
 def test_export_generation(format, magic, user_factory):
-    user = user_factory(role=Role.VIEWER)
+    user = user_factory(role=Role.CONTRACT_MANAGER)
     export = generate_export(ExportRequest.objects.create(requested_by=user, format=format))
     assert bytes(export.content).startswith(magic)
     assert export.status == "READY"
@@ -274,21 +279,21 @@ def test_export_generation(format, magic, user_factory):
 
 @pytest.mark.django_db
 def test_unit_auditor_cannot_access_another_users_export(client, unit, user_factory):
-    owner = user_factory(role=Role.VIEWER)
+    owner = user_factory(role=Role.CONTRACT_MANAGER)
     auditor = user_factory(role=Role.AUDITOR, unit=unit)
     export = generate_export(ExportRequest.objects.create(requested_by=owner, format=ExportFormat.CSV))
     client.force_login(auditor)
 
     listing = client.get(reverse("management:export-list"))
-    assert listing.status_code == 200
-    assert list(listing.context["page"]) == []
+    assert listing.status_code == 403
     assert client.get(reverse("management:export-detail", args=[export.pk])).status_code == 403
     assert client.get(reverse("management:export-download", args=[export.pk])).status_code == 403
 
 
 @pytest.mark.django_db
 def test_operation_import_list_centralizes_contract_and_scf_batches(client, user_factory):
-    admin = user_factory(role=Role.ADMIN)
+    admin = user_factory(role=Role.CONTRACT_MANAGER)
+    RoleAssignment.objects.create(user=admin, role=Role.GOVERNANCE_MANAGER, unit=None)
     contract_batch = ImportBatch.objects.create(
         original_name="contratos.csv",
         source_hash="1" * 64,

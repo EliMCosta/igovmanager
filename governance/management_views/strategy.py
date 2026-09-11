@@ -18,12 +18,12 @@ from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import (
     CapabilityCode,
     OrganizationUnit,
-    Role,
 )
 from core.permissions import (
+    GOVERNANCE_READ_CAPABILITIES,
     globally_scoped,
-    has_any_capability,
-    has_role,
+    has_action_capability,
+    is_access_administrator,
     permitted_unit_ids,
     scope_queryset,
 )
@@ -34,14 +34,14 @@ from governance.forms import (
 )
 from governance.management_views.common import (
     GOVERNANCE_WRITE_ROLES,
-    _check_unit,
+    _check_action_unit,
     _limit_form_units,
     _limit_linked_choices,
     _page,
     _scoped,
     _scoped_governance_records,
     capabilities_required,
-    global_roles_required,
+    global_capabilities_required,
 )
 from governance.models import (
     DecisionStatus,
@@ -60,8 +60,8 @@ from governance.services.objectives import objective_catalog, objective_for_user
 def organization(request: HttpRequest) -> HttpResponse:
     from compliance.permissions import scoped_programs
 
-    unit_ids = permitted_unit_ids(request.user)
-    if globally_scoped(request.user):
+    unit_ids = permitted_unit_ids(request.user, GOVERNANCE_READ_CAPABILITIES)
+    if globally_scoped(request.user, GOVERNANCE_READ_CAPABILITIES):
         units = list(OrganizationUnit.objects.select_related("parent"))
     else:
         visible_ids = set(unit_ids)
@@ -110,12 +110,15 @@ def organization(request: HttpRequest) -> HttpResponse:
             "units": ordered_units,
             "bodies": bodies,
             "controls": controls,
-            "can_admin": has_role(request.user, Role.ADMIN, unit_id=""),
+            "can_admin": is_access_administrator(request.user),
         },
     )
 
 
-@global_roles_required(Role.ADMIN)
+@global_capabilities_required(
+    CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
+    action="update",
+)
 def governance_profile_edit(request: HttpRequest) -> HttpResponse:
     profile = GovernanceSettings.load()
     form = GovernanceProfileForm(request.POST or None, instance=profile)
@@ -136,20 +139,30 @@ def governance_profile_edit(request: HttpRequest) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.GOVERNANCE_MANAGE)
 def governance_body_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if not has_action_capability(request.user, CapabilityCode.GOVERNANCE_MANAGE, action):
+        raise PermissionDenied
     body = get_object_or_404(GovernanceBody, pk=pk) if pk else None
-    if body and not has_any_capability(
+    if body and not has_action_capability(
         request.user,
         CapabilityCode.GOVERNANCE_MANAGE,
+        "update",
         unit_id=str(body.unit_id or ""),
     ):
         raise PermissionDenied
     form = GovernanceBodyForm(request.POST or None, instance=body)
-    _limit_form_units(form, request.user, CapabilityCode.GOVERNANCE_MANAGE)
+    _limit_form_units(
+        form,
+        request.user,
+        CapabilityCode.GOVERNANCE_MANAGE,
+        action="update" if body else "create",
+    )
     if request.method == "POST" and form.is_valid():
         unit = form.cleaned_data["unit"]
-        if not has_any_capability(
+        if not has_action_capability(
             request.user,
             CapabilityCode.GOVERNANCE_MANAGE,
+            "create" if body is None else "update",
             unit_id=str(unit.pk) if unit else "",
         ):
             raise PermissionDenied
@@ -387,13 +400,29 @@ def decision_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(*GOVERNANCE_WRITE_ROLES)
 def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if not any(
+        has_action_capability(request.user, capability, action)
+        for capability in GOVERNANCE_WRITE_ROLES
+    ):
+        raise PermissionDenied
     decision = get_object_or_404(GovernanceDecision, pk=pk) if pk else None
     if decision:
-        _check_unit(request.user, decision.unit_id, *GOVERNANCE_WRITE_ROLES)
+        _check_action_unit(
+            request.user,
+            decision.unit_id,
+            "update",
+            *GOVERNANCE_WRITE_ROLES,
+        )
         if decision.status == DecisionStatus.IMPLEMENTED:
             raise PermissionDenied("Decisões implementadas são registros encerrados.")
     form = GovernanceDecisionForm(request.POST or None, instance=decision)
-    _limit_form_units(form, request.user, *GOVERNANCE_WRITE_ROLES)
+    _limit_form_units(
+        form,
+        request.user,
+        *GOVERNANCE_WRITE_ROLES,
+        action="update" if decision else "create",
+    )
     _limit_linked_choices(form, request, *GOVERNANCE_WRITE_ROLES)
     if request.method == "POST" and form.is_valid():
         item = form.save()

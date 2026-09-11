@@ -6,6 +6,8 @@ from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
 
+from core.access_control import granular_codes_for_capability
+from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
 from governance.models import (
     PlanningBudgetItem,
     PlanningNeed,
@@ -37,6 +39,22 @@ from work.models import PlanningActionProjectLink
 from work.planning import create_linked_project, link_project
 
 
+def _grant_work_management(user) -> None:
+    role, _ = AccessRole.objects.get_or_create(
+        code="PLANNING_WORK_MANAGER_TEST",
+        defaults={"name": "Gestor de execução do planejamento"},
+    )
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                *granular_codes_for_capability(CapabilityCode.PROJECTS_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.TASKS_MANAGE),
+            }
+        )
+    )
+    RoleAssignment.objects.get_or_create(user=user, role=role, unit=None)
+
+
 @pytest.fixture
 def planning_case(unit, user_factory):
     from governance.models import PlanningTemplate
@@ -46,6 +64,7 @@ def planning_case(unit, user_factory):
     )
     manager = user_factory(superuser=True)
     approver = user_factory(superuser=True)
+    _grant_work_management(manager)
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
     approver.set_unusable_password()
@@ -575,6 +594,7 @@ def test_project_link_rejects_outside_cycle_units_and_restricted_action(unit, ot
 
     manager = user_factory(superuser=True)
     approver = user_factory(superuser=True)
+    _grant_work_management(manager)
     cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, unit=unit)
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     revision = _revision(cycle.plans.get(), foundation, manager)

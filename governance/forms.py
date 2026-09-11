@@ -1,24 +1,27 @@
 from __future__ import annotations
 
+from itertools import groupby
 from uuid import UUID
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.forms.models import ModelChoiceIterator
 from django.urls import reverse
 
 from compliance.models import ProgramControl
 from core.models import (
-    AUDITOR_INCOMPATIBLE_CAPABILITIES,
-    CAPABILITY_METADATA,
+    CONFIGURATION_CAPABILITIES,
     AccessRole,
     Capability,
     CapabilityCategory,
-    CapabilityCode,
     OrganizationUnit,
+    Role,
     RoleAssignment,
+    SegregationRule,
     UserIdentity,
 )
+from core.permissions import missing_read_capabilities
 from governance.models import (
     ChangeAssessment,
     ContinuityExercise,
@@ -78,8 +81,6 @@ from integrations.models import GLPIConnection
 
 
 def _user_acts_in_unit(user, unit) -> bool:
-    if user.is_superuser:
-        return True
     scope = Q(unit__isnull=True)
     if unit is not None:
         scope |= Q(unit=unit)
@@ -812,12 +813,34 @@ class ResponsibleForm(StyledModelForm):
         return user
 
 
+class GroupedCapabilityIterator(ModelChoiceIterator):
+    def __iter__(self):
+        if self.field.empty_label is not None:
+            yield ("", self.field.empty_label)
+        queryset = self.queryset
+        if not queryset._prefetch_related_lookups:
+            queryset = queryset.iterator()
+        def group_key(capability):
+            return capability.category, capability.resource
+
+        for (category, resource), capabilities in groupby(queryset, key=group_key):
+            category_label = CapabilityCategory(category).label
+            yield (
+                f"{category_label} · {resource}",
+                [self.choice(capability) for capability in capabilities],
+            )
+
+
+class GroupedCapabilityChoiceField(forms.ModelMultipleChoiceField):
+    iterator = GroupedCapabilityIterator
+
+
 class AccessRoleForm(StyledModelForm):
     field_descriptions = {
         "capabilities": "Selecione somente as capacidades de negócio necessárias às responsabilidades do papel."
     }
-    capabilities = forms.ModelMultipleChoiceField(
-        queryset=Capability.objects.all(),
+    capabilities = GroupedCapabilityChoiceField(
+        queryset=Capability.objects.order_by("category", "code", "name"),
         widget=forms.CheckboxSelectMultiple,
         required=False,
         label="Capacidades",
@@ -834,21 +857,8 @@ class AccessRoleForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        capability_queryset = Capability.objects.order_by("category", "name")
-        self.fields["capabilities"].queryset = capability_queryset
-        grouped_choices = {}
-        category_labels = dict(CapabilityCategory.choices)
-        for capability in CapabilityCode:
-            category = CAPABILITY_METADATA[capability][0]
-            grouped_choices.setdefault(category_labels[category], []).append(
-                (capability.value, capability.label)
-            )
-        self.fields["capabilities"].choices = list(grouped_choices.items())
         if self.instance.pk:
             self.fields["code"].disabled = True
-        if self.instance.pk and self.instance.protected:
-            for field in self.fields.values():
-                field.disabled = True
 
     def clean_code(self):
         code = self.cleaned_data["code"].strip().upper()
@@ -859,16 +869,21 @@ class AccessRoleForm(StyledModelForm):
     def clean(self):
         cleaned_data = super().clean()
         capabilities = cleaned_data.get("capabilities")
-        if (
-            cleaned_data.get("active")
-            and capabilities is not None
-            and self.instance.has_assigned_auditors()
-            and AUDITOR_INCOMPATIBLE_CAPABILITIES.intersection(capabilities.values_list("code", flat=True))
+        if self.instance.code == Role.ADMIN and capabilities is not None and any(
+            capability.code not in CONFIGURATION_CAPABILITIES and not capability.code.startswith("settings.")
+            for capability in capabilities
         ):
             self.add_error(
                 "capabilities",
-                "Papéis de gestão de conformidade não podem ser atribuídos a um Auditor.",
+                "O papel Administrador pode conter somente permissões de configuração.",
             )
+        if capabilities is not None:
+            missing = missing_read_capabilities(capability.code for capability in capabilities)
+            if missing:
+                self.add_error(
+                    "capabilities",
+                    "As permissões de escrita exigem leitura explícita: " + ", ".join(sorted(missing)) + ".",
+                )
         return cleaned_data
 
 
@@ -888,6 +903,35 @@ class RoleAssignmentForm(StyledModelForm):
         self.fields["user"].queryset = get_user_model().objects.order_by(
             "first_name", "last_name", "username"
         )
+
+
+class SegregationRuleForm(StyledModelForm):
+    field_descriptions = {
+        "role_a": "Selecione o primeiro papel do par incompatível.",
+        "role_b": "Selecione o segundo papel do par incompatível.",
+        "reason": "Explique o risco mitigado pela separação destes papéis.",
+        "active": "Desative a regra somente quando a combinação deixar de representar conflito.",
+    }
+
+    class Meta:
+        model = SegregationRule
+        fields = ["role_a", "role_b", "reason", "active"]
+        widgets = {"reason": forms.Textarea(attrs={"rows": 4})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["role_a"].queryset = AccessRole.objects.all().order_by("name", "code")
+        self.fields["role_b"].queryset = AccessRole.objects.all().order_by("name", "code")
+
+    def clean(self):
+        cleaned = super().clean()
+        role_a = cleaned.get("role_a")
+        role_b = cleaned.get("role_b")
+        if role_a and role_b and role_a.pk == role_b.pk:
+            self.add_error("role_b", "Um papel não pode ser incompatível consigo mesmo.")
+        elif role_a and role_b and role_a.pk > role_b.pk:
+            cleaned["role_a"], cleaned["role_b"] = role_b, role_a
+        return cleaned
 
 
 class ReferenceValueForm(StyledModelForm):

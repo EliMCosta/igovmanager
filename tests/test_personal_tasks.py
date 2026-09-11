@@ -36,6 +36,7 @@ from governance.models import (
 )
 from governance.services.oversight import return_measurement, submit_measurement
 from tests.planning_helpers import plan_execution, planned_objective
+from tests.test_work import grant_work_management
 
 
 def _select_unit(client, unit, *, next_url=None):
@@ -67,6 +68,7 @@ def test_task_list_requires_authentication_and_marks_dedicated_menu_active(clien
     assert client.get(url).status_code == 302
 
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
     client.force_login(owner)
 
     response = client.get(url)
@@ -86,7 +88,10 @@ def test_task_list_limits_assignments_and_filters_by_domain_and_authorized_unit(
     client, unit, other_unit, user_factory
 ):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
+    grant_work_management(owner, unit=other_unit)
     RoleAssignment.objects.create(user=owner, role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    RoleAssignment.objects.create(user=owner, role=Role.SERVICE_ARCHITECT, unit=other_unit)
     unrelated = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     forbidden_unit = type(unit).objects.create(code="FIN", name="Finanças")
     today = timezone.localdate()
@@ -150,6 +155,7 @@ def test_task_list_limits_assignments_and_filters_by_domain_and_authorized_unit(
 @pytest.mark.django_db
 def test_task_list_orders_and_paginates_all_personal_items(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
     today = timezone.localdate()
     for index in range(32):
         _objective(
@@ -180,6 +186,7 @@ def test_task_list_orders_and_paginates_all_personal_items(client, unit, user_fa
 @pytest.mark.django_db
 def test_reading_notification_does_not_change_personal_tasks(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
     _objective(
         code="PENDING",
         unit=unit,
@@ -212,6 +219,8 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
 ):
     author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(author, unit=unit)
+    grant_work_management(reviewer, unit=unit)
     service = Service.objects.create(
         name="Serviço acompanhado pela caixa de entrada",
         service_type=ServiceType.BUSINESS,
@@ -289,6 +298,10 @@ def test_compliance_tasks_are_visible_only_to_the_assigned_user(client, unit, us
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     executor = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     unrelated = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    grant_work_management(executor, unit=unit)
+    grant_work_management(unrelated, unit=unit)
+    RoleAssignment.objects.create(user=executor, role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=unrelated, role=Role.GOVERNANCE_MANAGER, unit=unit)
     release = SCFCatalogRelease.objects.create(
         version="tasks-1",
         source_hash="a" * 64,

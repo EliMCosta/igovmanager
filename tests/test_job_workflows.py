@@ -6,6 +6,7 @@ from django.utils import timezone
 from core.models import BackgroundJob, JobStatus, Role
 from integrations.glpi import GLPIError
 from integrations.models import GLPIConnection, GLPIVersion, WebhookEvent, WebhookState
+from tests.test_work import grant_work_management
 
 pytestmark = pytest.mark.django_db
 
@@ -78,6 +79,7 @@ def test_work_handlers_reconcile_and_deduplicate_deadline_notifications(user_fac
     from work.services import create_task
 
     owner = user_factory(role=Role.VIEWER)
+    grant_work_management(owner)
     task = create_task(actor=owner, assignee=owner, title="Entrega de hoje", due_date=timezone.localdate())
     assert reconcile_work({})["failures"] == 0
     assert work_deadline_alerts({}) == {"sent": 1}

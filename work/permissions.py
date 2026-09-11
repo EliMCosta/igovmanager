@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from django.contrib.auth import get_user_model
 from django.db.models import Exists, OuterRef, Q, QuerySet
 
-from core.models import CapabilityCode, Role, RoleAssignment
-from core.permissions import has_capability, has_role
+from core.models import CapabilityCode, RoleAssignment
+from core.permissions import action_capability_candidates, has_action_capability
 
 from .adapters import source_can_view
 from .models import (
@@ -21,13 +20,29 @@ def _scope_value(unit_id) -> str:
     return str(unit_id) if unit_id else ""
 
 
-def can_manage_project(user, project: Project) -> bool:
+def _required_capability_action(capability: str) -> str:
+    return {
+        "manage": "update",
+        "prepare": "update",
+        "contribute": "create",
+        "monitor": "read",
+        "view": "read",
+        "retry": "execute",
+        "access": "read",
+    }.get(str(capability).rsplit(".", 1)[-1], str(capability).rsplit(".", 1)[-1])
+
+
+def can_manage_project(user, project: Project, *, action: str = "update") -> bool:
     if not user.is_authenticated or not user.is_active:
         return False
     return bool(
-        user.is_superuser
-        or has_role(user, Role.ADMIN, unit_id=_scope_value(project.unit_id))
-        or user.pk in {project.created_by_id, project.manager_id}
+        has_action_capability(
+            user,
+            CapabilityCode.PROJECTS_MANAGE,
+            action,
+            unit_id=_scope_value(project.unit_id),
+        )
+        and user.pk in {project.created_by_id, project.manager_id}
     )
 
 
@@ -35,9 +50,10 @@ def can_create_project(user, unit_id) -> bool:
     return bool(
         user.is_authenticated
         and user.is_active
-        and has_capability(
+        and has_action_capability(
             user,
             CapabilityCode.PROJECTS_MANAGE,
+            "create",
             unit_id=_scope_value(unit_id),
         )
     )
@@ -46,10 +62,25 @@ def can_create_project(user, unit_id) -> bool:
 def can_view_project_detail(user, project: Project) -> bool:
     if not user.is_authenticated or not user.is_active:
         return False
-    return bool(can_manage_project(user, project) or project.memberships.filter(user=user).exists())
+    return bool(
+        has_action_capability(
+            user,
+            CapabilityCode.PROJECTS_MANAGE,
+            "read",
+            unit_id=_scope_value(project.unit_id),
+        )
+        and (can_manage_project(user, project) or project.memberships.filter(user=user).exists())
+    )
 
 
 def can_view_project_summary(user, project: Project) -> bool:
+    if not has_action_capability(
+        user,
+        CapabilityCode.PROJECTS_MANAGE,
+        "read",
+        unit_id=_scope_value(project.unit_id),
+    ):
+        return False
     if can_view_project_detail(user, project):
         return True
     assignments = RoleAssignment.objects.filter(user=user, role__active=True)
@@ -60,17 +91,17 @@ def can_view_project_summary(user, project: Project) -> bool:
 
 def project_queryset_for_user(user, *, detail: bool = False) -> QuerySet[Project]:
     queryset = Project.objects.select_related("unit", "manager")
-    if user.is_superuser:
-        return queryset
     assignments = RoleAssignment.objects.filter(user=user, role__active=True)
+    assignments = assignments.filter(
+        role__capabilities__code__in=action_capability_candidates(
+            CapabilityCode.PROJECTS_MANAGE, "read"
+        )
+    )
     if assignments.filter(unit__isnull=True).exists():
         candidate = queryset
     else:
         candidate = queryset.filter(
-            Q(manager=user)
-            | Q(created_by=user)
-            | Q(memberships__user=user)
-            | Q(unit_id__in=assignments.filter(unit__isnull=False).values("unit_id"))
+            unit_id__in=assignments.filter(unit__isnull=False).values("unit_id")
         ).distinct()
     if detail:
         ids = [project.pk for project in candidate if can_view_project_detail(user, project)]
@@ -92,9 +123,10 @@ def user_meets_task_requirement(user, task: Task) -> bool:
             role__active=True,
         ).exists()
     elif task.required_capability_id:
-        eligible = has_capability(
+        eligible = has_action_capability(
             user,
             task.required_capability_id,
+            _required_capability_action(task.required_capability_id),
             unit_id=_scope_value(task.unit_id),
         )
     else:
@@ -135,14 +167,6 @@ def pool_eligible_user_ids(
         assignments = assignments.filter(user_id=only_user_id)
     eligible = set(assignments.values_list("user_id", flat=True).distinct())
 
-    if task.required_capability_id:
-        superusers = get_user_model().objects.filter(is_active=True, is_superuser=True)
-        if exclude_user_id:
-            superusers = superusers.exclude(pk=exclude_user_id)
-        if only_user_id:
-            superusers = superusers.filter(pk=only_user_id)
-        eligible.update(superusers.values_list("pk", flat=True))
-
     if task.project_id:
         memberships = task.project.memberships.filter(unit_id=task.unit_id)
         if exclude_membership_id:
@@ -163,6 +187,13 @@ def task_pool_policy(task: Task) -> TaskPoolPolicy | None:
 
 
 def can_claim_task(user, task: Task) -> bool:
+    if not has_action_capability(
+        user,
+        CapabilityCode.TASKS_MANAGE,
+        "assign",
+        unit_id=_scope_value(task.unit_id),
+    ):
+        return False
     if task.assignee_id or task.status in TERMINAL_TASK_STATUSES:
         return False
     if task.project_id and task.project.status != ProjectStatus.ACTIVE:
@@ -171,30 +202,46 @@ def can_claim_task(user, task: Task) -> bool:
     return bool(policy and policy.self_claim_enabled and user_meets_task_requirement(user, task))
 
 
-def can_manage_task(user, task: Task) -> bool:
+def can_manage_task(user, task: Task, *, action: str = "update") -> bool:
     if not user.is_authenticated or not user.is_active:
         return False
-    manager = bool(
-        user.is_superuser
-        or (task.project_id and can_manage_project(user, task.project))
-        or has_capability(
-            user,
-            CapabilityCode.TASKS_MANAGE,
-            unit_id=_scope_value(task.unit_id),
-        )
+    manager = has_action_capability(
+        user,
+        CapabilityCode.TASKS_MANAGE,
+        action,
+        unit_id=_scope_value(task.unit_id),
     )
     return manager and source_can_view(user=user, task=task)
+
+
+def can_reassign_task(user, task: Task) -> bool:
+    if not user.is_authenticated or not user.is_active:
+        return False
+    return bool(
+        has_action_capability(
+            user,
+            CapabilityCode.TASKS_MANAGE,
+            "reassign",
+            unit_id=_scope_value(task.unit_id),
+        )
+        and source_can_view(user=user, task=task)
+    )
 
 
 def can_view_task(user, task: Task) -> bool:
     if not user.is_authenticated or not user.is_active:
         return False
     source_access = source_can_view(user=user, task=task)
-    if not source_access:
+    if not source_access or not has_action_capability(
+        user,
+        CapabilityCode.TASKS_MANAGE,
+        "read",
+        unit_id=_scope_value(task.unit_id),
+    ):
         return False
     if task.origin == TaskOrigin.OPERATION:
         return True
-    if user.is_superuser or task.assignee_id == user.pk:
+    if task.assignee_id == user.pk:
         return True
     if task.followers.filter(user=user).exists():
         return True
@@ -225,28 +272,20 @@ def task_queryset_for_user(
     ).prefetch_related("project__memberships", "followers")
     if not user.is_authenticated or not user.is_active:
         return queryset.none()
-    if user.is_superuser and not (claimable_only or managed_only):
-        return queryset
-
+    if not has_action_capability(user, CapabilityCode.TASKS_MANAGE, "read", unit_id="") and not has_action_capability(
+        user, CapabilityCode.TASKS_MANAGE, "read"
+    ):
+        return queryset.none()
     managed = Q(project__manager=user) | Q(project__created_by=user)
-    if user.is_superuser:
-        managed = Q(pk__isnull=False)
-    else:
-        management_assignments = RoleAssignment.objects.filter(
+    management_assignments = RoleAssignment.objects.filter(
             Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
             user=user,
             role__active=True,
-            role__capabilities__code=CapabilityCode.TASKS_MANAGE,
+            role__capabilities__code__in=action_capability_candidates(
+                CapabilityCode.TASKS_MANAGE, "update"
+            ),
         )
-        project_admin_assignments = RoleAssignment.objects.filter(
-            Q(unit__isnull=True) | Q(unit_id=OuterRef("project__unit_id")),
-            user=user,
-            role_id=Role.ADMIN,
-            role__active=True,
-        )
-        managed |= Q(Exists(management_assignments)) | (
-            Q(project__isnull=False) & Q(Exists(project_admin_assignments))
-        )
+    managed |= Q(Exists(management_assignments))
     direct = (
         Q(assignee=user)
         | Q(followers__user=user)
@@ -264,10 +303,38 @@ def task_queryset_for_user(
     else:
         candidates = queryset.filter(direct | pools).distinct()
 
-    # Manual tasks with direct access remain lazy and are paginated by the database.
-    # Only source-managed tasks and unclaimed pools need per-object checks.
-    automatic_access = direct & Q(source_managed=False)
-    checked = candidates.exclude(automatic_access)
+    # Manual tasks with direct participation can be authorized entirely in SQL.
+    # Keep the explicit task-read scope in the query so assignment, followership,
+    # or project participation never grants data access by itself.
+    read_assignments = RoleAssignment.objects.filter(
+        user=user,
+        role__active=True,
+        role__capabilities__code__in=action_capability_candidates(
+            CapabilityCode.TASKS_MANAGE, "read"
+        ),
+    )
+    if read_assignments.filter(unit__isnull=True).exists():
+        authorized_scope = Q()
+    else:
+        authorized_scope = Q(
+            unit_id__in=read_assignments.filter(unit__isnull=False).values("unit_id")
+        )
+    if claimable_only or managed_only:
+        automatic_access = Q(pk__in=[])
+    else:
+        automatic_access = (
+            Q(source_managed=False)
+            & authorized_scope
+            & (
+                Q(assignee=user)
+                | Q(followers__user=user)
+                | Q(project__manager=user)
+                | Q(project__created_by=user)
+                | Q(project__memberships__user=user)
+            )
+        )
+    automatic_ids = candidates.filter(automatic_access).values("pk")
+    checked = candidates.exclude(pk__in=automatic_ids)
     allowed_ids = []
     for task in checked.iterator(chunk_size=200):
         if claimable_only:
@@ -278,4 +345,4 @@ def task_queryset_for_user(
             allowed = can_view_task(user, task)
         if allowed:
             allowed_ids.append(task.pk)
-    return candidates.filter(automatic_access | Q(pk__in=allowed_ids))
+    return candidates.filter(Q(pk__in=automatic_ids) | Q(pk__in=allowed_ids))

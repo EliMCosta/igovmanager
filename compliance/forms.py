@@ -39,7 +39,8 @@ from compliance.models import (
     TestExecution,
 )
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
-from core.models import CapabilityCode, OrganizationUnit, Role
+from core.models import CapabilityCode, OrganizationUnit
+from core.permissions import action_capability_candidates
 from governance.models import (
     GovernanceRisk,
     GuidingDocumentKind,
@@ -54,13 +55,12 @@ def _active_users_for_program(program):
         get_user_model()
         .objects.filter(is_active=True)
         .filter(
-            Q(is_superuser=True)
-            | (
-                Q(role_assignments__role__active=True)
-                & (Q(role_assignments__unit__isnull=True) | Q(role_assignments__unit_id=unit_id))
-            )
+            role_assignments__role__active=True,
+            role_assignments__role__capabilities__code__in=action_capability_candidates(
+                CapabilityCode.COMPLIANCE_VIEW, "read"
+            ),
         )
-        .exclude(role_assignments__role=Role.AUDITOR)
+        .filter(Q(role_assignments__unit__isnull=True) | Q(role_assignments__unit_id=unit_id))
         .distinct()
         .order_by("first_name", "last_name", "username")
     )
@@ -391,14 +391,12 @@ class CampaignForm(ComplianceStyledForm):
             get_user_model()
             .objects.filter(is_active=True)
             .filter(
-                Q(is_superuser=True)
-                | Q(
-                    role_assignments__role__active=True,
-                    role_assignments__role__capabilities__code=CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
-                )
-                & reviewer_scope
+                role_assignments__role__active=True,
+                role_assignments__role__capabilities__code__in=action_capability_candidates(
+                    CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review"
+                ),
             )
-            .exclude(role_assignments__role=Role.AUDITOR)
+            .filter(reviewer_scope)
             .distinct()
             .order_by("username")
         )

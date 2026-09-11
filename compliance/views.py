@@ -99,6 +99,7 @@ from compliance.permissions import (
     can_download_evidence,
     can_edit_finding,
     can_execute_assessment,
+    can_export_program,
     can_handle_diligence,
     can_handle_finding_action,
     can_import_catalog,
@@ -109,7 +110,6 @@ from compliance.permissions import (
     can_review_program,
     can_view_program,
     ensure_program_access,
-    is_audit_user,
     scoped_assessments,
     scoped_evidence,
     scoped_external_audit_diligences,
@@ -177,7 +177,7 @@ from compliance.services.workflow import (
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode, JobStatus
 from core.module_access import require_modules
-from core.permissions import has_any_capability
+from core.permissions import has_action_capability
 
 
 def _error_message(exc: ValidationError) -> str:
@@ -212,13 +212,11 @@ def _program_action_options(programs, route_name: str, *, show_baseline: bool = 
 
 
 def login_required(view):
-    """Require authentication and keep independent auditors read-only."""
+    """Require authentication; each operation enforces its explicit permission."""
 
     @django_login_required
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        if request.method not in {"GET", "HEAD", "OPTIONS"} and is_audit_user(request.user):
-            raise PermissionDenied
         return view(request, *args, **kwargs)
 
     return wrapped
@@ -235,14 +233,27 @@ def compliance_access(view):
     return wrapped
 
 
-def _program_for_user(request, pk, *, manage=False, review=False):
+def _program_for_user(
+    request,
+    pk,
+    *,
+    manage=False,
+    review=False,
+    action: str | None = None,
+):
     program = get_object_or_404(
         ComplianceProgram.objects.select_related(
             "unit", "parent", "current_baseline", "current_baseline__release"
         ),
         pk=pk,
     )
-    ensure_program_access(request.user, program, manage=manage, review=review)
+    ensure_program_access(
+        request.user,
+        program,
+        manage=manage,
+        review=review,
+        action=action,
+    )
     return program
 
 
@@ -907,7 +918,9 @@ def program_list(request: HttpRequest) -> HttpResponse:
         {
             "programs": page,
             "page": page,
-            "can_manage": has_any_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
+            "can_manage": has_action_capability(
+                request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "update"
+            ),
             "query": query,
             "focus": focus,
             "status": status,
@@ -921,13 +934,18 @@ def program_edit(request: HttpRequest, pk=None) -> HttpResponse:
     instance = get_object_or_404(ComplianceProgram, pk=pk) if pk else None
     if instance:
         ensure_program_access(request.user, instance, manage=True)
-    elif not has_any_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE):
+    elif not has_action_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "create"):
         raise PermissionDenied
     form = ProgramForm(request.POST or None, instance=instance)
     if request.method == "POST" and form.is_valid():
         candidate = form.save(commit=False)
         unit_id = "" if candidate.unit_id is None else str(candidate.unit_id)
-        if not has_any_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=unit_id):
+        if not has_action_capability(
+            request.user,
+            CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+            "create" if instance is None else "update",
+            unit_id=unit_id,
+        ):
             raise PermissionDenied
         candidate.full_clean()
         candidate.save()
@@ -963,10 +981,15 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
             "program": program,
             "baselines": baselines,
             "can_manage": can_manage_program(request.user, program),
-            "can_register_external_report": can_register_external_report(request.user, program),
-            "can_decide_exceptions": has_any_capability(
+            "can_register_external_report": can_register_external_report(
                 request.user,
-                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                program,
+                action="create",
+            ),
+            "can_decide_exceptions": has_action_capability(
+                request.user,
+                CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
+                "approve",
                 unit_id="",
             ),
             "exceptions": exceptions,
@@ -978,7 +1001,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
-    program = _program_for_user(request, program_pk, manage=True)
+    program = _program_for_user(request, program_pk, manage=True, action="create")
     form = BaselineCreateForm(request.POST or None, program=program)
     if request.method == "POST" and form.is_valid():
         try:
@@ -1046,9 +1069,9 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-def _draft_baseline(request, pk):
+def _draft_baseline(request, pk, *, action: str):
     baseline = get_object_or_404(BaselineRevision.objects.select_related("program", "release"), pk=pk)
-    ensure_program_access(request.user, baseline.program, manage=True)
+    ensure_program_access(request.user, baseline.program, manage=True, action=action)
     if baseline.state != BaselineState.DRAFT:
         raise PermissionDenied("O baseline ativo é imutável.")
     return baseline
@@ -1057,7 +1080,7 @@ def _draft_baseline(request, pk):
 @login_required
 @require_POST
 def baseline_add_requirement(request: HttpRequest, pk) -> HttpResponse:
-    baseline = _draft_baseline(request, pk)
+    baseline = _draft_baseline(request, pk, action="create")
     form = BaselineRequirementForm(request.POST, baseline=baseline)
     if form.is_valid():
         try:
@@ -1079,7 +1102,7 @@ def baseline_add_requirement(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def baseline_add_direct(request: HttpRequest, pk) -> HttpResponse:
-    baseline = _draft_baseline(request, pk)
+    baseline = _draft_baseline(request, pk, action="create")
     form = DirectControlForm(request.POST, baseline=baseline)
     if form.is_valid():
         with transaction.atomic():
@@ -1098,7 +1121,7 @@ def baseline_add_direct(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def baseline_remove_requirement(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(BaselineRequirementSnapshot.objects.select_related("baseline__program"), pk=pk)
-    baseline = _draft_baseline(request, item.baseline_id)
+    baseline = _draft_baseline(request, item.baseline_id, action="delete")
     with transaction.atomic():
         item.delete()
         rebuild_baseline_controls(baseline)
@@ -1110,7 +1133,7 @@ def baseline_remove_requirement(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def baseline_remove_direct(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(BaselineDirectControl.objects.select_related("baseline__program"), pk=pk)
-    baseline = _draft_baseline(request, item.baseline_id)
+    baseline = _draft_baseline(request, item.baseline_id, action="delete")
     with transaction.atomic():
         item.delete()
         rebuild_baseline_controls(baseline)
@@ -1121,7 +1144,7 @@ def baseline_remove_direct(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
-    baseline = _draft_baseline(request, pk)
+    baseline = _draft_baseline(request, pk, action="update")
     form = BaselineDefaultsForm(request.POST, baseline=baseline)
     if form.is_valid():
         updates = {
@@ -1180,7 +1203,7 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def baseline_activate(request: HttpRequest, pk) -> HttpResponse:
-    baseline = _draft_baseline(request, pk)
+    baseline = _draft_baseline(request, pk, action="execute")
     try:
         activate_baseline(baseline, request.user)
     except ValidationError as exc:
@@ -1193,7 +1216,7 @@ def baseline_activate(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def program_control_edit(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
-    ensure_program_access(request.user, item.baseline.program, manage=True)
+    ensure_program_access(request.user, item.baseline.program, manage=True, action="update")
     if item.baseline.state != BaselineState.DRAFT:
         raise PermissionDenied("Controles de baseline ativo são imutáveis.")
     form = ProgramControlForm(request.POST or None, instance=item)
@@ -1218,7 +1241,7 @@ def program_control_edit(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def control_responsibility_add(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
-    ensure_program_access(request.user, item.baseline.program, manage=True)
+    ensure_program_access(request.user, item.baseline.program, manage=True, action="assign")
     if item.baseline.state != BaselineState.DRAFT:
         raise PermissionDenied("A matriz RASCI de um baseline ativo é imutável.")
     form = ControlResponsibilityForm(request.POST, program_control=item)
@@ -1245,7 +1268,7 @@ def control_responsibility_remove(request: HttpRequest, pk) -> HttpResponse:
         pk=pk,
     )
     item = assignment.program_control
-    ensure_program_access(request.user, item.baseline.program, manage=True)
+    ensure_program_access(request.user, item.baseline.program, manage=True, action="assign")
     if item.baseline.state != BaselineState.DRAFT:
         raise PermissionDenied("A matriz RASCI de um baseline ativo é imutável.")
     if assignment.responsibility == ResponsibilityKind.RESPONSIBLE and assignment.user_id == item.owner_id:
@@ -1259,7 +1282,7 @@ def control_responsibility_remove(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def control_test_create(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
-    ensure_program_access(request.user, item.baseline.program, manage=True)
+    ensure_program_access(request.user, item.baseline.program, manage=True, action="create")
     assessment = None
     if request.GET.get("assessment"):
         try:
@@ -1300,7 +1323,7 @@ def control_test_create(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def exception_create(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
-    ensure_program_access(request.user, item.baseline.program, manage=True)
+    ensure_program_access(request.user, item.baseline.program, manage=True, action="create")
     form = ExceptionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         exception = form.save(commit=False)
@@ -1331,7 +1354,12 @@ def exception_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
     exception = get_object_or_404(
         ControlException.objects.select_related("program_control__baseline__program"), pk=pk
     )
-    if not has_any_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
+        "approve",
+        unit_id="",
+    ):
         raise PermissionDenied
     try:
         decide_exception(
@@ -1378,6 +1406,11 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
             capability=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
         ).exclude(status=ProgramStatus.ARCHIVED)
     )
+    manageable_programs = [
+        program
+        for program in manageable_programs
+        if can_manage_program(request.user, program, action="create")
+    ]
     eligible_programs = [
         program
         for program in manageable_programs
@@ -1435,9 +1468,10 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
                 show_baseline=True,
             ),
             "has_manageable_programs": bool(manageable_programs),
-            "can_create_program": has_any_capability(
+            "can_create_program": has_action_capability(
                 request.user,
                 CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                "create",
             ),
             **filters,
         },
@@ -1446,7 +1480,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpResponse:
-    program = _program_for_user(request, program_pk, manage=True)
+    program = _program_for_user(request, program_pk, manage=True, action="create")
     initial = {"starts_on": timezone.localdate()}
     if finding:
         controls = ProgramControl.objects.filter(baseline_id=program.current_baseline_id)
@@ -1516,7 +1550,7 @@ def finding_reassess(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
-    program = _program_for_user(request, program_pk, manage=True)
+    program = _program_for_user(request, program_pk, manage=True, action="create")
     if not program.current_baseline_id:
         return render(
             request,
@@ -1569,7 +1603,7 @@ def campaign_cancel(request: HttpRequest, pk) -> HttpResponse:
         AssessmentCampaign.objects.select_related("program"),
         pk=pk,
     )
-    ensure_program_access(request.user, campaign.program, manage=True)
+    ensure_program_access(request.user, campaign.program, manage=True, action="delete")
     try:
         cancel_campaign(
             campaign,
@@ -1586,7 +1620,7 @@ def campaign_cancel(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def program_archive(request: HttpRequest, pk) -> HttpResponse:
-    program = _program_for_user(request, pk, manage=True)
+    program = _program_for_user(request, pk, manage=True, action="delete")
     try:
         archive_program(
             program,
@@ -1613,7 +1647,7 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
                 "program_control__control", "executor", "reviewer"
             ),
             "can_manage": can_manage_program(request.user, campaign.program),
-            "can_export": not is_audit_user(request.user),
+            "can_export": can_export_program(request.user, campaign.program),
         },
     )
 
@@ -1662,7 +1696,8 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
             request.user,
             capability=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
         )
-        if program.current_baseline_id
+        if can_manage_program(request.user, program, action="create")
+        and program.current_baseline_id
         and program.status != ProgramStatus.ARCHIVED
         and program.current_baseline.state == BaselineState.ACTIVE
     ]
@@ -1980,14 +2015,22 @@ def assessment_submit(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
     assessment = _assessment_for_user(request, pk)
-    if not can_review_program(request.user, assessment.campaign.program):
+    if not can_review_program(
+        request.user,
+        assessment.campaign.program,
+        action="approve" if decision == "aprovar" else "review",
+    ):
         raise PermissionDenied
     form = AssessmentReviewForm(
         request.POST,
         required=decision == "devolver",
         program=assessment.campaign.program,
         can_coordinate=decision == "aprovar"
-        and can_coordinate_findings(request.user, assessment.campaign.program)
+        and can_coordinate_findings(
+            request.user,
+            assessment.campaign.program,
+            action="create",
+        )
         and (
             assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
             or assessment.test_runs.filter(result=TestResult.FAIL).exists()
@@ -2142,6 +2185,11 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
         request.user,
         capability=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
     )
+    eligible_programs = [
+        program
+        for program in eligible_programs
+        if can_manage_external_audit(request.user, program, action="create")
+    ]
     page = _page(request, engagements)
     filters = list_filter_context(
         clear_url=reverse("compliance:external-audit-engagement-list"),
@@ -2193,7 +2241,7 @@ def external_audit_engagement_create(request: HttpRequest, program_pk) -> HttpRe
         ),
         pk=program_pk,
     )
-    if not can_manage_external_audit(request.user, program):
+    if not can_manage_external_audit(request.user, program, action="create"):
         raise PermissionDenied
     form = ExternalAuditEngagementForm(request.POST or None, program=program)
     if request.method == "POST" and form.is_valid():
@@ -2263,7 +2311,7 @@ def external_audit_engagement_close(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> HttpResponse:
     engagement = _external_audit_engagement_for_user(request, engagement_pk)
-    if not can_manage_external_audit(request.user, engagement.program):
+    if not can_manage_external_audit(request.user, engagement.program, action="create"):
         raise PermissionDenied
     form = ExternalAuditDiligenceForm(request.POST or None, engagement=engagement)
     if request.method == "POST" and form.is_valid():
@@ -2328,12 +2376,16 @@ def external_audit_diligence_detail(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def external_audit_diligence_artifact_upload(request: HttpRequest, pk) -> HttpResponse:
     diligence = _external_audit_diligence_for_user(request, pk)
-    if not can_handle_diligence(request.user, diligence):
+    if not can_handle_diligence(request.user, diligence, action="create"):
         raise PermissionDenied
     form = ExternalAuditDiligenceArtifactForm(
         request.POST,
         request.FILES,
-        can_manage=can_manage_external_audit(request.user, diligence.engagement.program),
+        can_manage=can_manage_external_audit(
+            request.user,
+            diligence.engagement.program,
+            action="create",
+        ),
     )
     if form.is_valid():
         try:
@@ -2362,7 +2414,12 @@ def external_audit_diligence_artifact_download(request: HttpRequest, pk) -> Http
         pk=pk,
         diligence__in=scoped_external_audit_diligences(request.user),
     )
-    if not artifact.file:
+    program = artifact.diligence.engagement.program
+    if (
+        not artifact.file
+        or not can_view_program(request.user, program)
+        or not can_export_program(request.user, program)
+    ):
         raise Http404
     AuditEvent.append(
         action="DOWNLOAD",
@@ -2385,6 +2442,8 @@ def external_audit_diligence_artifact_download(request: HttpRequest, pk) -> Http
 @require_POST
 def external_audit_diligence_response_submit(request: HttpRequest, pk) -> HttpResponse:
     diligence = _external_audit_diligence_for_user(request, pk)
+    if not can_prepare_diligence_response(request.user, diligence, action="update"):
+        raise PermissionDenied
     form = FindingResponseForm(request.POST)
     if form.is_valid():
         try:
@@ -2450,7 +2509,7 @@ def external_audit_diligence_response_send(request: HttpRequest, pk) -> HttpResp
 @login_required
 def external_audit_diligence_extension_request(request: HttpRequest, pk) -> HttpResponse:
     diligence = _external_audit_diligence_for_user(request, pk)
-    if not can_handle_diligence(request.user, diligence):
+    if not can_handle_diligence(request.user, diligence, action="create"):
         raise PermissionDenied
     form = ExternalAuditDiligenceExtensionForm(
         request.POST or None,
@@ -2558,6 +2617,11 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
         .exclude(status=ExternalAuditEngagementStatus.CLOSED)
         .select_related("program")
     )
+    eligible_engagements = [
+        engagement
+        for engagement in eligible_engagements
+        if can_register_external_report(request.user, engagement.program, action="create")
+    ]
     creation_options = [
         {
             "label": f"{engagement.reference} — {engagement.title}",
@@ -2612,7 +2676,7 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
 @login_required
 def external_report_create(request: HttpRequest, engagement_pk) -> HttpResponse:
     engagement = _external_audit_engagement_for_user(request, engagement_pk)
-    if not can_register_external_report(request.user, engagement.program):
+    if not can_register_external_report(request.user, engagement.program, action="create"):
         raise PermissionDenied
     form = ExternalAuditReportForm(
         request.POST or None,
@@ -2670,9 +2734,13 @@ def external_report_detail(request: HttpRequest, pk) -> HttpResponse:
         "compliance/external_report_detail.html",
         {
             "report": report,
-            "can_register": can_register_external_report(request.user, report.program)
+            "can_register": can_register_external_report(
+                request.user,
+                report.program,
+                action="create",
+            )
             and report.engagement.status != ExternalAuditEngagementStatus.CLOSED,
-            "can_download": can_view_program(request.user, report.program),
+            "can_download": can_export_program(request.user, report.program),
         },
     )
 
@@ -2680,7 +2748,7 @@ def external_report_detail(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def external_report_download(request: HttpRequest, pk) -> HttpResponse:
     report = _external_report_for_user(request, pk)
-    if not can_view_program(request.user, report.program):
+    if not can_export_program(request.user, report.program):
         raise PermissionDenied
     AuditEvent.append(
         action="DOWNLOAD",
@@ -2699,7 +2767,7 @@ def external_report_download(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def external_finding_create(request: HttpRequest, report_pk) -> HttpResponse:
     report = _external_report_for_user(request, report_pk)
-    if not can_register_external_report(request.user, report.program):
+    if not can_register_external_report(request.user, report.program, action="create"):
         raise PermissionDenied
     form = ExternalFindingForm(request.POST or None, report=report)
     if request.method == "POST" and form.is_valid():
@@ -2747,6 +2815,11 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         )
         .select_related("engagement", "program")
     )
+    eligible_reports = [
+        report
+        for report in eligible_reports
+        if can_register_external_report(request.user, report.program, action="create")
+    ]
     creation_options = [
         {
             "label": f"{report.reference} — {report.title}",
@@ -2849,8 +2922,10 @@ def finding_detail(request: HttpRequest, pk) -> HttpResponse:
     for action in finding.actions.all():
         action.user_can_handle = can_handle_finding_action(request.user, action)
         action.evidence_form = FindingActionEvidenceForm(auto_id=f"action-{action.pk}-%s")
-    can_respond = finding.owner_id == request.user.pk or can_coordinate_findings(
-        request.user, finding.program
+    can_respond = can_coordinate_findings(
+        request.user,
+        finding.program,
+        action="update",
     )
     response_statuses = {response.status for response in finding.responses.all()}
     has_open_or_sent_response = bool(
@@ -2884,7 +2959,8 @@ def finding_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_submit_response": can_respond
             and finding.external_report_id is not None
             and not has_open_or_sent_response,
-            "can_request_extension": can_respond and bool(deadline_extension_form.fields["kind"].choices),
+            "can_request_extension": can_coordinate_findings(request.user, finding.program, action="create")
+            and bool(deadline_extension_form.fields["kind"].choices),
             "can_review": can_review_program(request.user, finding.program),
             "has_sent_response": FindingResponseStatus.SENT in response_statuses,
             "risk_form": RiskLinkForm(program=finding.program, finding=finding, user=request.user),
@@ -2980,7 +3056,11 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
     action = get_object_or_404(
         FindingAction.objects.select_related("finding__program", "finding__owner", "owner"), pk=pk
     )
-    if not can_handle_finding_action(request.user, action):
+    if not can_handle_finding_action(
+        request.user,
+        action,
+        permission_action="execute",
+    ):
         raise PermissionDenied
     form = FindingActionCompletionForm(request.POST) if target == FindingActionStatus.COMPLETED else None
     evidence_form = None
@@ -3028,7 +3108,11 @@ def finding_action_evidence_upload(request: HttpRequest, pk) -> HttpResponse:
     action = get_object_or_404(
         FindingAction.objects.select_related("finding__program", "finding__owner", "owner"), pk=pk
     )
-    if not can_handle_finding_action(request.user, action):
+    if not can_handle_finding_action(
+        request.user,
+        action,
+        permission_action="create",
+    ):
         raise PermissionDenied
     form = FindingActionEvidenceForm(request.POST, request.FILES)
     if form.is_valid():
@@ -3085,7 +3169,11 @@ def finding_response_submit(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def finding_response_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
     response = get_object_or_404(FindingResponse.objects.select_related("finding__program"), pk=pk)
-    if not can_review_program(request.user, response.finding.program):
+    if not can_review_program(
+        request.user,
+        response.finding.program,
+        action="approve" if decision == "aprovar" else "review",
+    ):
         raise PermissionDenied
     form = FindingResponseReviewForm(request.POST, required=decision == "devolver")
     if form.is_valid():
@@ -3109,7 +3197,11 @@ def finding_response_review(request: HttpRequest, pk, decision: str) -> HttpResp
 @require_POST
 def finding_response_send(request: HttpRequest, pk) -> HttpResponse:
     response = get_object_or_404(FindingResponse.objects.select_related("finding__program"), pk=pk)
-    if not can_review_program(request.user, response.finding.program):
+    if not can_review_program(
+        request.user,
+        response.finding.program,
+        action="publish",
+    ):
         raise PermissionDenied
     form = FindingResponseSendForm(request.POST)
     if form.is_valid():
@@ -3131,7 +3223,7 @@ def finding_response_send(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def finding_deadline_extension_request(request: HttpRequest, finding_pk) -> HttpResponse:
     finding = _finding_for_user(request, finding_pk)
-    if finding.owner_id != request.user.pk and not can_coordinate_findings(request.user, finding.program):
+    if not can_coordinate_findings(request.user, finding.program, action="create"):
         raise PermissionDenied
     form = FindingDeadlineExtensionForm(request.POST or None, finding=finding)
     if request.method == "POST" and form.is_valid():
@@ -3164,7 +3256,11 @@ def finding_deadline_extension_request(request: HttpRequest, finding_pk) -> Http
 @require_POST
 def finding_deadline_extension_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
     extension = get_object_or_404(FindingDeadlineExtension.objects.select_related("finding__program"), pk=pk)
-    if not can_review_program(request.user, extension.finding.program):
+    if not can_review_program(
+        request.user,
+        extension.finding.program,
+        action="approve" if decision == "aprovar" else "review",
+    ):
         raise PermissionDenied
     try:
         decide_deadline_extension(
@@ -3187,7 +3283,10 @@ def report_list(request: HttpRequest) -> HttpResponse:
         AssessmentCampaign.objects.filter(program__in=programs).values_list("program_id", flat=True)
     )
     eligible_programs = [
-        program for program in programs if program.current_baseline_id or program.pk in campaign_program_ids
+        program
+        for program in programs
+        if can_export_program(request.user, program)
+        and (program.current_baseline_id or program.pk in campaign_program_ids)
     ]
     reports = ComplianceReport.objects.filter(program__in=programs).select_related(
         "program", "campaign", "requested_by"
@@ -3271,7 +3370,7 @@ def report_list(request: HttpRequest) -> HttpResponse:
 @login_required
 def report_request(request: HttpRequest, program_pk) -> HttpResponse:
     program = _program_for_user(request, program_pk)
-    if request.method == "POST" and is_audit_user(request.user):
+    if not can_export_program(request.user, program):
         raise PermissionDenied
     initial = {}
     if request.GET.get("campaign"):
@@ -3318,7 +3417,8 @@ def report_request(request: HttpRequest, program_pk) -> HttpResponse:
 @login_required
 def report_download(request: HttpRequest, pk) -> HttpResponse:
     report = get_object_or_404(ComplianceReport.objects.select_related("program"), pk=pk)
-    ensure_program_access(request.user, report.program)
+    if not can_export_program(request.user, report.program):
+        raise PermissionDenied
     if report.status != ReportStatus.READY or not report.file:
         raise Http404
     AuditEvent.append(

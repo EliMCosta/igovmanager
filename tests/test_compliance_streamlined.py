@@ -25,7 +25,7 @@ from compliance.services.diligences import (
 )
 from compliance.services.findings import create_finding_action
 from compliance.services.workflow import add_assessment_test, approve_assessment
-from core.models import AccessRole, BackgroundJob, CapabilityCode, ModuleConfiguration, Role
+from core.models import AccessRole, BackgroundJob, Capability, ModuleConfiguration, Role
 from tests import test_compliance_assessment_tests as assessment_cases
 from tests.test_frontend import assert_references_resolve
 from tests.test_risk_governance import create_risk
@@ -222,7 +222,7 @@ def test_disabled_evidence_blocks_inline_assessment_upload_before_saving(
 def test_review_assigns_correction_without_changing_control_owner(client, execution, unit, user_factory):
     assessment, _, owner, reviewer = execution
     risk = submit_deficiency(client, execution, unit)
-    executor = user_factory(role=Role.SERVICE_ARCHITECT)
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     client.force_login(reviewer)
     url = reverse("compliance:assessment-review", args=[assessment.pk, "aprovar"])
     data = {
@@ -290,7 +290,16 @@ def test_invalid_correction_rolls_back_approval_and_preserves_fields(client, exe
 def test_reviewer_cannot_gain_finding_coordination_permission(client, execution, unit, user_factory):
     assessment, _, owner, _ = execution
     role = AccessRole.objects.create(code="REVIEW_ONLY", name="Somente revisar")
-    role.capabilities.set([CapabilityCode.COMPLIANCE_VIEW, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW])
+    role.capabilities.set(
+        Capability.objects.filter(
+            code__in={
+                "compliance.read",
+                "compliance.programs.read",
+                "compliance.programs.review",
+                "compliance.programs.approve",
+            }
+        )
+    )
     reviewer = user_factory(role=role)
     assessment.reviewer = reviewer
     assessment.save()

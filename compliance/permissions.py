@@ -2,14 +2,14 @@ from __future__ import annotations
 
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q, QuerySet
-from rest_framework.permissions import SAFE_METHODS, BasePermission
+from rest_framework.permissions import BasePermission
 
-from core.models import CapabilityCode, Role
+from core.models import CapabilityCode
 from core.permissions import (
+    action_capability_candidates,
     apply_active_unit_scope,
     globally_scoped,
-    has_capability,
-    is_independent_auditor,
+    has_action_capability,
     permitted_unit_ids,
 )
 from core.unit_scope import active_unit_scope
@@ -19,11 +19,14 @@ COMPLIANCE_ASSURANCE_CAPABILITY = CapabilityCode.COMPLIANCE_ASSURANCE_READ
 
 
 def is_audit_user(user) -> bool:
-    if not user or not user.is_authenticated or user.is_superuser:
+    if not user or not user.is_authenticated:
         return False
     cached = getattr(user, "_compliance_is_audit_user", None)
     if cached is None:
-        cached = is_independent_auditor(user)
+        cached = bool(
+            has_action_capability(user, COMPLIANCE_ASSURANCE_CAPABILITY, "read")
+            and not has_action_capability(user, COMPLIANCE_CAPABILITY, "read")
+        )
         user._compliance_is_audit_user = cached
     return cached
 
@@ -34,8 +37,6 @@ def _read_capability(user) -> str:
 
 class ComplianceAccessPermission(BasePermission):
     def has_permission(self, request, view) -> bool:
-        if request.method not in SAFE_METHODS and is_audit_user(request.user):
-            return False
         return can_access_compliance(request.user)
 
 
@@ -45,37 +46,21 @@ def can_access_compliance(user, *, known_roles=None, known_capabilities=None) ->
         return False
     if known_roles is not None:
         known_roles = set(known_roles)
-        if Role.AUDITOR in known_roles and not user.is_superuser:
-            return bool(
-                known_capabilities is not None and COMPLIANCE_ASSURANCE_CAPABILITY in known_capabilities
-            ) or has_capability(user, COMPLIANCE_ASSURANCE_CAPABILITY)
-        if user.is_superuser or (
-            known_capabilities is not None
-            and (
-                COMPLIANCE_CAPABILITY in known_capabilities
-                or COMPLIANCE_ASSURANCE_CAPABILITY in known_capabilities
-            )
-        ):
-            return True
-        if known_capabilities is None and has_capability(user, COMPLIANCE_CAPABILITY):
+        if known_capabilities is not None:
+            values = set(known_capabilities)
+            if any(
+                candidate in values
+                for capability in (COMPLIANCE_CAPABILITY, COMPLIANCE_ASSURANCE_CAPABILITY)
+                for candidate in action_capability_candidates(capability, "read")
+            ):
+                return True
+        elif has_action_capability(user, COMPLIANCE_CAPABILITY, "read"):
             return True
     elif is_audit_user(user):
-        return has_capability(user, COMPLIANCE_ASSURANCE_CAPABILITY)
-    elif has_capability(user, COMPLIANCE_CAPABILITY):
+        return has_action_capability(user, COMPLIANCE_ASSURANCE_CAPABILITY, "read")
+    elif has_action_capability(user, COMPLIANCE_CAPABILITY, "read"):
         return True
-    from compliance.models import (
-        ComplianceFinding,
-        ControlAssessment,
-        ExternalAuditDiligence,
-        FindingAction,
-    )
-
-    return (
-        ControlAssessment.objects.filter(Q(executor=user) | Q(reviewer=user)).exists()
-        or ExternalAuditDiligence.objects.filter(owner=user).exists()
-        or ComplianceFinding.objects.filter(owner=user).exists()
-        or FindingAction.objects.filter(owner=user).exists()
-    )
+    return False
 
 
 def scoped_programs(user, capability=COMPLIANCE_CAPABILITY) -> QuerySet:
@@ -85,6 +70,8 @@ def scoped_programs(user, capability=COMPLIANCE_CAPABILITY) -> QuerySet:
         "unit", "parent", "current_baseline", "current_baseline__release"
     )
     read_capability = _read_capability(user) if capability == COMPLIANCE_CAPABILITY else capability
+    if not has_action_capability(user, read_capability, "read"):
+        return queryset.none()
     if globally_scoped(user, capability=read_capability):
         authorized = queryset
     else:
@@ -102,14 +89,28 @@ def can_view_program(user, program) -> bool:
         return False
     if program.unit_id is None:
         return globally_scoped(user, capability=capability)
-    return has_capability(user, capability, unit_id=str(program.unit_id))
+    return has_action_capability(user, capability, "read", unit_id=str(program.unit_id))
 
 
-def can_manage_program(user, program) -> bool:
-    if is_audit_user(user):
+def can_export_program(user, program) -> bool:
+    if not can_view_program(user, program):
         return False
+    return has_action_capability(
+        user,
+        _read_capability(user),
+        "export",
+        unit_id=str(program.unit_id or ""),
+    )
+
+
+def can_manage_program(user, program, *, action: str = "update") -> bool:
     unit_id = "" if program.unit_id is None else str(program.unit_id)
-    return has_capability(user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=unit_id)
+    return has_action_capability(
+        user,
+        CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+        action,
+        unit_id=unit_id,
+    )
 
 
 def can_execute_assessment(user, assessment) -> bool:
@@ -117,6 +118,13 @@ def can_execute_assessment(user, assessment) -> bool:
 
     return (
         assessment.executor_id == user.pk
+        and can_view_program(user, assessment.campaign.program)
+        and has_action_capability(
+            user,
+            CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+            "execute",
+            unit_id=str(assessment.campaign.program.unit_id or ""),
+        )
         and assessment.campaign.status == CampaignStatus.ACTIVE
         and assessment.state
         in {
@@ -127,72 +135,93 @@ def can_execute_assessment(user, assessment) -> bool:
     )
 
 
-def can_review_program(user, program) -> bool:
-    if is_audit_user(user):
-        return False
+def can_review_program(user, program, *, action: str = "review") -> bool:
     unit_id = "" if program.unit_id is None else str(program.unit_id)
-    return has_capability(user, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, unit_id=unit_id)
+    return has_action_capability(
+        user,
+        CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
+        action,
+        unit_id=unit_id,
+    )
 
 
-def can_coordinate_findings(user, program) -> bool:
-    if is_audit_user(user):
-        return False
+def can_coordinate_findings(user, program, *, action: str = "update") -> bool:
     unit_id = "" if program.unit_id is None else str(program.unit_id)
-    return has_capability(user, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, unit_id=unit_id)
+    return has_action_capability(
+        user,
+        CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+        action,
+        unit_id=unit_id,
+    )
 
 
-def can_register_external_report(user, program) -> bool:
-    if is_audit_user(user):
-        return False
+def can_register_external_report(user, program, *, action: str = "update") -> bool:
     unit_id = "" if program.unit_id is None else str(program.unit_id)
-    return has_capability(user, CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE, unit_id=unit_id)
+    return has_action_capability(
+        user,
+        CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
+        action,
+        unit_id=unit_id,
+    )
 
 
-def can_manage_external_audit(user, program) -> bool:
-    return can_register_external_report(user, program)
+def can_manage_external_audit(user, program, *, action: str = "update") -> bool:
+    return can_register_external_report(user, program, action=action)
 
 
-def can_handle_diligence(user, diligence) -> bool:
-    if is_audit_user(user):
-        return False
-    return diligence.owner_id == user.pk or can_coordinate_findings(user, diligence.engagement.program)
+def can_handle_diligence(user, diligence, *, action: str = "update") -> bool:
+    return can_coordinate_findings(user, diligence.engagement.program, action=action) and (
+        diligence.owner_id == user.pk
+        or can_coordinate_findings(user, diligence.engagement.program, action=action)
+    )
 
 
-def can_prepare_diligence_response(user, diligence) -> bool:
-    if is_audit_user(user):
-        return False
-    return diligence.owner_id == user.pk or can_manage_external_audit(user, diligence.engagement.program)
+def can_prepare_diligence_response(user, diligence, *, action: str = "update") -> bool:
+    return bool(
+        (
+            diligence.owner_id == user.pk
+            and can_coordinate_findings(user, diligence.engagement.program, action=action)
+        )
+        or can_manage_external_audit(user, diligence.engagement.program, action=action)
+    )
 
 
 def can_create_finding_action(user, finding) -> bool:
-    if is_audit_user(user):
-        return False
-    return finding.owner_id == user.pk or can_coordinate_findings(user, finding.program)
+    return finding.owner_id == user.pk and can_coordinate_findings(
+        user,
+        finding.program,
+        action="create",
+    )
 
 
 def can_edit_finding(user, finding) -> bool:
-    return can_coordinate_findings(user, finding.program)
+    return can_coordinate_findings(user, finding.program, action="update")
 
 
-def can_handle_finding_action(user, action) -> bool:
-    if is_audit_user(user):
-        return False
-    return user.pk in {action.owner_id, action.finding.owner_id} or can_coordinate_findings(
-        user, action.finding.program
+def can_handle_finding_action(user, action, *, permission_action: str = "update") -> bool:
+    return user.pk in {action.owner_id, action.finding.owner_id} and can_coordinate_findings(
+        user,
+        action.finding.program,
+        action=permission_action,
     )
 
 
 def can_import_catalog(user) -> bool:
-    if is_audit_user(user):
-        return False
-    return has_capability(user, CapabilityCode.SCF_CATALOG_IMPORT, unit_id="")
+    return has_action_capability(user, CapabilityCode.SCF_CATALOG_IMPORT, "import", unit_id="")
 
 
-def ensure_program_access(user, program, *, manage=False, review=False) -> None:
+def ensure_program_access(
+    user,
+    program,
+    *,
+    manage=False,
+    review=False,
+    action: str | None = None,
+) -> None:
     allowed = (
-        can_manage_program(user, program)
+        can_manage_program(user, program, action=action or "update")
         if manage
-        else can_review_program(user, program)
+        else can_review_program(user, program, action=action or "review")
         if review
         else can_view_program(user, program)
     )
@@ -210,16 +239,13 @@ def scoped_assessments(user) -> QuerySet:
         "reviewer",
     )
     read_capability = _read_capability(user)
+    if not has_action_capability(user, read_capability, "read"):
+        return queryset.none()
     if globally_scoped(user, capability=read_capability):
         authorized = queryset
     else:
         unit_ids = permitted_unit_ids(user, capability=read_capability)
-        if is_audit_user(user):
-            authorized = queryset.filter(campaign__program__unit_id__in=unit_ids)
-        else:
-            authorized = queryset.filter(
-                Q(campaign__program__unit_id__in=unit_ids) | Q(executor=user)
-            ).distinct()
+        authorized = queryset.filter(campaign__program__unit_id__in=unit_ids)
     return apply_active_unit_scope(authorized, user, "campaign__program__unit_id")
 
 
@@ -233,16 +259,12 @@ def scoped_findings(user) -> QuerySet:
         "owner",
     )
     read_capability = _read_capability(user)
+    if not has_action_capability(user, read_capability, "read"):
+        return queryset.none()
     if globally_scoped(user, capability=read_capability):
         authorized = queryset
     else:
-        unit_ids = permitted_unit_ids(user, capability=read_capability)
-        if is_audit_user(user):
-            authorized = queryset.filter(program__unit_id__in=unit_ids)
-        else:
-            authorized = queryset.filter(
-                Q(program__unit_id__in=unit_ids) | Q(owner=user) | Q(actions__owner=user)
-            ).distinct()
+        authorized = queryset.filter(program__in=scoped_programs(user, capability=read_capability))
     return apply_active_unit_scope(authorized, user, "program__unit_id")
 
 
@@ -251,19 +273,13 @@ def scoped_external_audit_engagements(user) -> QuerySet:
 
     queryset = ExternalAuditEngagement.objects.select_related("program__unit", "registered_by")
     read_capability = _read_capability(user)
+    if not has_action_capability(user, read_capability, "read"):
+        return queryset.none()
     if globally_scoped(user, capability=read_capability):
         authorized = queryset
     else:
         programs = scoped_programs(user, capability=read_capability)
-        if is_audit_user(user):
-            authorized = queryset.filter(program__in=programs)
-        else:
-            authorized = queryset.filter(
-                Q(program__in=programs)
-                | Q(diligences__owner=user)
-                | Q(reports__findings__owner=user)
-                | Q(reports__findings__actions__owner=user)
-            ).distinct()
+        authorized = queryset.filter(program__in=programs)
     return apply_active_unit_scope(authorized, user, "program__unit_id")
 
 
@@ -276,14 +292,13 @@ def scoped_external_audit_diligences(user) -> QuerySet:
         "closed_by",
     )
     read_capability = _read_capability(user)
+    if not has_action_capability(user, read_capability, "read"):
+        return queryset.none()
     if globally_scoped(user, capability=read_capability):
         authorized = queryset
     else:
         programs = scoped_programs(user, capability=read_capability)
-        if is_audit_user(user):
-            authorized = queryset.filter(engagement__program__in=programs)
-        else:
-            authorized = queryset.filter(Q(engagement__program__in=programs) | Q(owner=user)).distinct()
+        authorized = queryset.filter(engagement__program__in=programs)
     return apply_active_unit_scope(authorized, user, "engagement__program__unit_id")
 
 
@@ -299,20 +314,14 @@ def scoped_evidence(user) -> QuerySet:
         "uploaded_by",
     )
     read_capability = _read_capability(user)
+    if not has_action_capability(user, read_capability, "read"):
+        return queryset.none()
     programs = scoped_programs(user, capability=read_capability)
-    if is_audit_user(user):
-        visible = (
-            Q(program__in=programs)
-            | Q(assessment__in=scoped_assessments(user))
-            | Q(finding_action__finding__in=scoped_findings(user))
-        )
-    else:
-        visible = (
-            Q(program__in=programs)
-            | Q(assessment__in=scoped_assessments(user))
-            | Q(finding_action__owner=user)
-            | Q(finding_action__finding__owner=user)
-        )
+    visible = (
+        Q(program__in=programs)
+        | Q(assessment__in=scoped_assessments(user))
+        | Q(finding_action__finding__in=scoped_findings(user))
+    )
     if not globally_scoped(user, capability=read_capability):
         unit_ids = permitted_unit_ids(user, capability=read_capability)
         visible |= Q(
@@ -325,26 +334,16 @@ def scoped_evidence(user) -> QuerySet:
 
 
 def can_download_evidence(user, evidence) -> bool:
-    if is_audit_user(user):
-        return scoped_evidence(user).filter(pk=evidence.pk).exists()
-    if evidence.uploaded_by_id == user.pk:
-        return True
-    if evidence.assessment_id and user.pk in {
-        evidence.assessment.executor_id,
-        evidence.assessment.reviewer_id,
-    }:
-        return True
-    if evidence.finding_action_id and user.pk in {
-        evidence.finding_action.owner_id,
-        evidence.finding_action.finding.owner_id,
-    }:
-        return True
-    if can_view_program(user, evidence.program):
-        return True
-    if not evidence.shared_with_descendants or evidence.program.unit_id is not None:
+    read_capability = _read_capability(user)
+    if not scoped_evidence(user).filter(pk=evidence.pk).exists():
         return False
-    child_unit_ids = evidence.program.unit_programs.values_list("unit_id", flat=True)
-    return has_capability(user, _read_capability(user)) and bool(
-        set(str(value) for value in child_unit_ids)
-        & permitted_unit_ids(user, capability=_read_capability(user))
+    if has_action_capability(
+        user, read_capability, "export", unit_id=str(evidence.program.unit_id or "")
+    ):
+        return True
+    if evidence.program.unit_id is not None or not evidence.shared_with_descendants:
+        return False
+    return any(
+        has_action_capability(user, read_capability, "export", unit_id=str(unit_id))
+        for unit_id in evidence.program.unit_programs.exclude(unit_id=None).values_list("unit_id", flat=True)
     )

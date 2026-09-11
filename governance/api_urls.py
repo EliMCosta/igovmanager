@@ -60,6 +60,7 @@ from governance.api import (
     ResponsibleViewSet,
     RiskPolicyViewSet,
     RoleAssignmentViewSet,
+    SegregationRuleViewSet,
     ServiceViewSet,
     SupplierEvaluationViewSet,
     SupplierViewSet,
@@ -192,6 +193,7 @@ router.register("governanca/planejamento", PlanningCycleViewSet)
 router.register("configuracoes/capacidades", CapabilityViewSet)
 router.register("configuracoes/papeis", AccessRoleViewSet)
 router.register("configuracoes/atribuicoes", RoleAssignmentViewSet)
+router.register("configuracoes/segregacao", SegregationRuleViewSet, basename="segregation-rule")
 router.register("configuracoes/usuarios", ResponsibleViewSet, basename="responsible")
 router.register("configuracoes/unidades", OrganizationUnitViewSet)
 router.register("configuracoes/listas", ReferenceValueViewSet)

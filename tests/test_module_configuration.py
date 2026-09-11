@@ -76,9 +76,8 @@ def test_saving_empty_selection_keeps_fixed_navigation_and_public_portal(admin_c
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("global_admin", [False, True])
-def test_only_global_admin_can_read_and_save(client, user_factory, unit, global_admin):
-    user = user_factory(role=Role.ADMIN if global_admin else Role.VIEWER, unit=unit if global_admin else None)
+def test_non_admin_cannot_read_or_save(client, user_factory):
+    user = user_factory(role=Role.VIEWER)
     client.force_login(user)
     url = reverse("management:module-settings")
     assert client.get(url).status_code == 403

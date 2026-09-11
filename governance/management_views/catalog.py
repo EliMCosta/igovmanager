@@ -25,7 +25,7 @@ from governance.forms import (
     SupplierForm,
 )
 from governance.management_views.common import (
-    _check_unit,
+    _check_action_unit,
     _limit_form_units,
     _page,
     capabilities_required,
@@ -120,10 +120,15 @@ def service_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.SERVICES_MANAGE)
+@capabilities_required(CapabilityCode.SERVICES_MANAGE, action="create")
 def service_create(request: HttpRequest) -> HttpResponse:
     form = ServiceForm(request.POST or None)
-    _limit_form_units(form, request.user, CapabilityCode.SERVICES_MANAGE)
+    _limit_form_units(
+        form,
+        request.user,
+        CapabilityCode.SERVICES_MANAGE,
+        action="create",
+    )
     if request.method == "POST" and form.is_valid():
         service = form.save()
         messages.success(request, "Serviço criado.")
@@ -153,12 +158,22 @@ def service_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.SERVICES_MANAGE)
+@capabilities_required(CapabilityCode.SERVICES_MANAGE, action="update")
 def service_edit(request: HttpRequest, pk) -> HttpResponse:
     service = get_object_or_404(Service, pk=pk)
-    _check_unit(request.user, service.unit_id, CapabilityCode.SERVICES_MANAGE)
+    _check_action_unit(
+        request.user,
+        service.unit_id,
+        "update",
+        CapabilityCode.SERVICES_MANAGE,
+    )
     form = ServiceForm(request.POST or None, instance=service)
-    _limit_form_units(form, request.user, CapabilityCode.SERVICES_MANAGE)
+    _limit_form_units(
+        form,
+        request.user,
+        CapabilityCode.SERVICES_MANAGE,
+        action="update",
+    )
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Serviço atualizado.")
@@ -175,16 +190,20 @@ def service_edit(request: HttpRequest, pk) -> HttpResponse:
 
 
 def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> ITProcessForm:
-    role_scope = (CapabilityCode.PROCESSES_MANAGE,)
-    writable_services = scope_queryset(Service.objects.all(), request.user, roles=role_scope)
-    writable_processes = scope_queryset(ITProcess.objects.all(), request.user, roles=role_scope)
+    writable_services = scope_queryset(Service.objects.all(), request.user)
+    writable_processes = scope_queryset(ITProcess.objects.all(), request.user)
     form = ITProcessForm(
         request.POST or None,
         instance=instance,
         services_queryset=writable_services,
         processes_queryset=writable_processes,
     )
-    _limit_form_units(form, request.user, CapabilityCode.PROCESSES_MANAGE)
+    _limit_form_units(
+        form,
+        request.user,
+        CapabilityCode.PROCESSES_MANAGE,
+        action="update" if instance else "create",
+    )
     return form
 
 
@@ -275,7 +294,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.PROCESSES_MANAGE)
+@capabilities_required(CapabilityCode.PROCESSES_MANAGE, action="create")
 def process_create(request: HttpRequest) -> HttpResponse:
     form = _process_form(request)
     if request.method == "POST" and form.is_valid():
@@ -328,10 +347,15 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@capabilities_required(CapabilityCode.PROCESSES_MANAGE)
+@capabilities_required(CapabilityCode.PROCESSES_MANAGE, action="update")
 def process_edit(request: HttpRequest, pk) -> HttpResponse:
     process = get_object_or_404(ITProcess, pk=pk)
-    _check_unit(request.user, process.unit_id, CapabilityCode.PROCESSES_MANAGE)
+    _check_action_unit(
+        request.user,
+        process.unit_id,
+        "update",
+        CapabilityCode.PROCESSES_MANAGE,
+    )
     form = _process_form(request, process)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -417,7 +441,7 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@global_capabilities_required(CapabilityCode.SUPPLIERS_MANAGE)
+@global_capabilities_required(CapabilityCode.SUPPLIERS_MANAGE, action="create")
 def supplier_create(request: HttpRequest) -> HttpResponse:
     form = SupplierForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -447,7 +471,7 @@ def supplier_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@global_capabilities_required(CapabilityCode.SUPPLIERS_MANAGE)
+@global_capabilities_required(CapabilityCode.SUPPLIERS_MANAGE, action="update")
 def supplier_edit(request: HttpRequest, pk) -> HttpResponse:
     supplier = get_object_or_404(Supplier, pk=pk)
     form = SupplierForm(request.POST or None, instance=supplier)

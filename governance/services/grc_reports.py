@@ -15,7 +15,7 @@ from django.utils import timezone
 from weasyprint import HTML
 
 from core.models import BackgroundJob, CapabilityCode
-from core.permissions import has_capability
+from core.permissions import has_action_capability
 from core.spreadsheets import safe_csv_writer
 from governance.models import GovernanceRisk, GRCReport, GRCReportCorrespondence, GRCReportProfile
 from governance.services.institutional_risks import central_manager
@@ -73,11 +73,24 @@ def columns_for(kind):
 
 def can_report(user, *, kind, unit_id=None):
     if kind == "RISKS":
-        return central_manager(user)
+        return central_manager(user) and has_action_capability(
+            user,
+            CapabilityCode.GOVERNANCE_MANAGE,
+            "export",
+            unit_id=str(unit_id or ""),
+        )
     if not unit_id:
         return False
-    return has_capability(user, CapabilityCode.GOVERNANCE_MANAGE, unit_id=str(unit_id)) and has_capability(
-        user, CapabilityCode.COMPLIANCE_VIEW, unit_id=str(unit_id)
+    return has_action_capability(
+        user,
+        CapabilityCode.GOVERNANCE_MANAGE,
+        "export",
+        unit_id=str(unit_id),
+    ) and has_action_capability(
+        user,
+        CapabilityCode.COMPLIANCE_VIEW,
+        "read",
+        unit_id=str(unit_id),
     )
 
 

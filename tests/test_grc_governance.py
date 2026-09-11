@@ -203,7 +203,7 @@ def test_organization_and_decision_detail_respect_scope(client, unit, other_unit
 @pytest.mark.django_db
 def test_rasci_is_scoped_hashed_immutable_and_copied(client, unit, other_unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    consulted = user_factory(role=Role.VIEWER, unit=unit)
+    consulted = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     outsider = user_factory(role=Role.VIEWER, unit=other_unit)
     release, control = _catalog(manager)
     program = ComplianceProgram.objects.create(code="TIC", name="TIC", unit=unit)
@@ -322,7 +322,7 @@ def test_rasci_mutations_lock_the_baseline(user_factory, monkeypatch):
 @pytest.mark.django_db
 def test_next_baseline_omits_an_owner_who_became_invalid(user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    owner = user_factory(role=Role.VIEWER)
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     release, control = _catalog(manager, "16")
     program = ComplianceProgram.objects.create(code="OWNER-REV", name="Owner revision")
     baseline = BaselineRevision.objects.create(
@@ -358,7 +358,7 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
     user_factory,
 ):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    owner = user_factory(role=Role.VIEWER)
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     viewer = user_factory(role=Role.VIEWER)
     release, control = _catalog(manager, "17")
     program = ComplianceProgram.objects.create(code="RASCI-GAP", name="RASCI gap")
@@ -503,7 +503,17 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
         code="GUIDING_DOC_REVIEW_ONLY_TEST",
         name="Revisor exclusivo de documentos direcionadores",
     )
-    review_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.GUIDING_DOCUMENTS_REVIEW))
+    review_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                "governance.guiding_documents.read",
+                "governance.guiding_documents.review",
+                "governance.guiding_documents.approve",
+                "governance.strategy.read",
+                "governance.strategy.create",
+            }
+        )
+    )
     reviewer = user_factory(role=None, username="pei.review.only")
     RoleAssignment.objects.create(user=reviewer, role=review_role, unit=None)
     editor = user_factory(role=Role.EDITOR)
@@ -857,28 +867,32 @@ def test_normative_approval_rejects_content_hash_mismatch(unit, user_factory):
 
 
 @pytest.mark.django_db
-def test_normative_owner_can_read_without_governance_read_role(client, unit, user_factory):
+def test_normative_owner_without_permission_cannot_receive_or_read_document(client, unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     release, control = _catalog(manager, "5")
+    with pytest.raises(ValidationError, match="responsável deve atuar"):
+        GuidingDocument.objects.create(
+            code="POL-OWNER-INVALID",
+            kind="POLICY",
+            unit=unit,
+            owner=owner,
+            visibility=GuidingDocumentVisibility.INTERNAL,
+        )
     document = GuidingDocument.objects.create(
-        code="POL-OWNER",
-        kind="POLICY",
-        unit=unit,
-        owner=owner,
+        code="POL-OWNER", kind="POLICY", unit=unit, owner=manager,
         visibility=GuidingDocumentVisibility.INTERNAL,
     )
     revision = _draft_revision(document, release, control, manager)
+    GuidingDocument.objects.filter(pk=document.pk).update(owner=owner)
     client.force_login(owner)
 
     list_response = client.get(reverse("management:guiding-document-list"))
     assert list_response.status_code == 200
-    assert "POL-OWNER" in list_response.content.decode()
-    assert client.get(reverse("management:guiding-document-detail", args=[document.pk])).status_code == 200
-    assert client.get(f"/api/v1/governanca/documentos-direcionadores/{document.pk}/").status_code == 200
-    revisions = client.get("/api/v1/governanca/documentos-direcionadores/revisoes/")
-    assert revisions.status_code == 200
-    assert str(revision.pk) in {item["id"] for item in revisions.json()["results"]}
+    assert "POL-OWNER" not in list_response.content.decode()
+    assert client.get(reverse("management:guiding-document-detail", args=[document.pk])).status_code in {403, 404}
+    assert client.get(f"/api/v1/governanca/documentos-direcionadores/{document.pk}/").status_code in {403, 404}
+    assert client.get(f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/").status_code in {403, 404}
 
 
 @pytest.mark.django_db

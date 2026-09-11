@@ -90,6 +90,7 @@ from core.models import (
     OrganizationUnit,
     RoleAssignment,
 )
+from core.permissions import action_capability_candidates
 from governance.models import (
     AcceptanceRecommendation,
     ChangeAssessment,
@@ -273,6 +274,8 @@ from work.services import (
 DATASET_VERSION = "2026.2-realistic-v10"
 DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
+SEED_OPERATOR_USERNAME = "acceptance.seed"
+SEED_OPERATOR_ROLE = "ACCEPTANCE_SEED_OPERATOR"
 CURRENT_PLANNING_CODE = "ACE-PETIPDTI-2026"
 EXPECTED_SCF_SHA256 = "66516e01145554bbb1a6cf598a6bdd5ca428c6b20516515fcf253fdf239c5ef1"
 EXPECTED_SCF_VERSION = "2026.2"
@@ -494,6 +497,56 @@ def _import_catalog(content: bytes, filename: str, actor) -> SCFCatalogRelease:
     if release.version != EXPECTED_SCF_VERSION or release.source_hash != EXPECTED_SCF_SHA256:
         raise CommandError("A versão persistida do SCF não corresponde ao arquivo validado.")
     return release
+
+
+def _ensure_seed_operator():
+    """Create the explicit data role used by the acceptance data loader.
+
+    The local Administrator is deliberately configuration-only.  The loader
+    still needs an actor with the same business permissions it exercises, so
+    it uses a dedicated, non-privileged fixture account instead of relying on
+    an implicit administrator bypass.
+    """
+    user_model = get_user_model()
+    operator, _ = user_model.objects.get_or_create(username=SEED_OPERATOR_USERNAME)
+    operator.first_name = "Operador"
+    operator.last_name = "Carga sintética"
+    operator.email = "acceptance.seed@govtic.local"
+    operator.is_active = True
+    operator.is_staff = False
+    operator.is_superuser = False
+    operator.set_unusable_password()
+    operator.save(
+        update_fields=[
+            "first_name",
+            "last_name",
+            "email",
+            "is_active",
+            "is_staff",
+            "is_superuser",
+            "password",
+            "updated_at",
+        ]
+        if hasattr(operator, "updated_at")
+        else ["first_name", "last_name", "email", "is_active", "is_staff", "is_superuser", "password"]
+    )
+    role, _ = AccessRole.objects.update_or_create(
+        code=SEED_OPERATOR_ROLE,
+        defaults={
+            "name": "Operador de carga sintética",
+            "description": "Papel técnico exclusivo do ambiente de aceite para carregar dados de demonstração.",
+            "active": True,
+            "protected": False,
+        },
+    )
+    role.capabilities.set(Capability.objects.exclude(category="SETTINGS"))
+    RoleAssignment.objects.update_or_create(
+        user=operator,
+        role=role,
+        unit=None,
+        defaults={"source": AssignmentSource.LOCAL},
+    )
+    return operator
 
 
 def _seed_references() -> dict[tuple[str, str], ReferenceValue]:
@@ -838,7 +891,7 @@ def _seed_governance(context: SyntheticContext) -> None:
     tic = context.units["TIC"]
     bruno = context.users["bruno.governanca"]
     diego = context.users["diego.arquiteto"]
-    admin = context.users["admin.local"]
+    admin = context.users[SEED_OPERATOR_USERNAME]
     elena = context.users["elena.contratos"]
     joao = context.users["joao.multifuncao"]
     GovernanceSettings.objects.update_or_create(
@@ -1215,7 +1268,7 @@ def _seed_governance(context: SyntheticContext) -> None:
 def _seed_planning(context: SyntheticContext) -> None:
     bruno = context.users["bruno.governanca"]
     katia = context.users["katia.tic"]
-    approver = context.users["admin.local"]
+    approver = context.users[SEED_OPERATOR_USERNAME]
     decision_values = {
         "outcome": PlanningDecisionOutcome.APPROVED,
         "decided_on": context.planning_start - timedelta(days=1),
@@ -1232,7 +1285,9 @@ def _seed_planning(context: SyntheticContext) -> None:
             "active": True,
         },
     )
-    contributor_role.capabilities.set([Capability.objects.get(pk=CapabilityCode.PLANNING_CONTRIBUTE)])
+    contributor_role.capabilities.set(
+        [Capability.objects.get(pk="governance.planning.read"), Capability.objects.get(pk="governance.planning.create")]
+    )
     RoleAssignment.objects.update_or_create(
         user=katia,
         role=contributor_role,
@@ -1703,7 +1758,7 @@ def _seed_compliance(context: SyntheticContext) -> None:
     bruno = context.users["bruno.governanca"]
     carla = context.users["carla.conformidade"]
     diego = context.users["diego.arquiteto"]
-    admin = context.users["admin.local"]
+    admin = context.users[SEED_OPERATOR_USERNAME]
     controls = _smoke_controls(context.release)
     institutional = _checked(
         ComplianceProgram,
@@ -2099,10 +2154,31 @@ def _seed_compliance(context: SyntheticContext) -> None:
 
 
 def _seed_work(context: SyntheticContext) -> None:
-    admin = context.users["admin.local"]
+    admin = context.users[SEED_OPERATOR_USERNAME]
     bruno = context.users["bruno.governanca"]
     diego = context.users["diego.arquiteto"]
     katia = context.users["katia.tic"]
+    work_role, _ = AccessRole.objects.update_or_create(
+        code="ACCEPTANCE_WORK_MANAGER",
+        defaults={
+            "name": "Gestor de execução do ambiente de aceite",
+            "description": "Permite operar os projetos e tarefas sintéticos atribuídos.",
+            "active": True,
+            "protected": False,
+        },
+    )
+    work_role.capabilities.set(
+        Capability.objects.filter(
+            code__startswith="portfolio.projects."
+        ) | Capability.objects.filter(code__startswith="management.tasks.")
+    )
+    for user in (bruno, diego, katia):
+        RoleAssignment.objects.update_or_create(
+            user=user,
+            role=work_role,
+            unit=None,
+            defaults={"source": AssignmentSource.LOCAL},
+        )
     action = PlanningAction.objects.get(code="ACE-ACAO-01")
     project = create_project(
         actor=admin,
@@ -2399,7 +2475,7 @@ def _seed_work(context: SyntheticContext) -> None:
 
 
 def _seed_project_records(context, project, *, delivery, estimated, actual, scope, risk_title, risk_response):
-    admin = context.users["admin.local"]
+    admin = context.users[SEED_OPERATOR_USERNAME]
     save_resource(
         actor=admin,
         project=project,
@@ -2479,7 +2555,7 @@ def _seed_project_records(context, project, *, delivery, estimated, actual, scop
 
 def _seed_monitoring(context: SyntheticContext) -> None:
     bruno = context.users["bruno.governanca"]
-    admin = context.users["admin.local"]
+    admin = context.users[SEED_OPERATOR_USERNAME]
     revision = context.planning_plan.current_revision
     action = PlanningAction.objects.get(plan_revision=revision, code="ACE-ACAO-01")
     objective = ICTStrategicObjectiveVersion.objects.get(plan_revision=revision)
@@ -2592,6 +2668,7 @@ def _seed_operations(context: SyntheticContext) -> None:
 @transaction.atomic
 def _seed_domain(release: SCFCatalogRelease) -> SyntheticContext:
     user_model = get_user_model()
+    seed_operator = _ensure_seed_operator()
     usernames = (
         "admin.local",
         "bruno.governanca",
@@ -2606,6 +2683,7 @@ def _seed_domain(release: SCFCatalogRelease) -> SyntheticContext:
     missing = sorted(set(usernames) - set(users))
     if missing:
         raise CommandError(f"Execute bootstrap_acceptance antes de carregar os dados: ausentes={missing}.")
+    users[SEED_OPERATOR_USERNAME] = seed_operator
     units = {item.code: item for item in OrganizationUnit.objects.filter(code__in=["ORG", "TIC", "ADM"])}
     if set(units) != {"ORG", "TIC", "ADM"}:
         raise CommandError("As unidades ORG, TIC e ADM devem existir antes da carga sintética.")
@@ -2988,7 +3066,9 @@ def verify_synthetic_data() -> dict[str, int]:
             user__username="katia.tic",
             unit__code="TIC",
             role__active=True,
-            role__capabilities__code=CapabilityCode.PLANNING_CONTRIBUTE,
+            role__capabilities__code__in=action_capability_candidates(
+                CapabilityCode.PLANNING_CONTRIBUTE, "create"
+            ),
         ).exists(),
         "rasci_complete": set(ControlResponsibility.objects.values_list("responsibility", flat=True))
         >= set(ResponsibilityKind.values),
@@ -3031,7 +3111,7 @@ def load_synthetic_data(scf_path: str | Path) -> dict[str, object]:
         )
     path = Path(scf_path)
     content = _validate_scf(path)
-    actor = get_user_model().objects.filter(username="admin.local").first()
+    actor = _ensure_seed_operator()
     if actor is None:
         raise CommandError("Execute bootstrap_acceptance antes de load_synthetic_data.")
     release = _import_catalog(content, path.name, actor)

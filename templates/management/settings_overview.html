@@ -10,6 +10,7 @@
 </div>
 <div class="settings-overview">
 {% if can_administer_access %}
+{% if can_manage_access_roles %}
   <section class="settings-section" aria-labelledby="settings-modules-title">
     <div class="settings-section-heading">
       <h2 id="settings-modules-title">Funcionalidades</h2>
@@ -22,13 +23,14 @@
       </a>
     </div>
   </section>
+{% endif %}
   <section class="settings-section" aria-labelledby="settings-access-title">
     <div class="settings-section-heading">
       <h2 id="settings-access-title">Acessos</h2>
       <p>Controle quem pode acessar a aplicação e o que cada pessoa pode fazer.</p>
     </div>
     <div class="settings-grid">
-      <a class="settings-card" href="{% url 'management:user-list' %}">
+      {% if can_manage_users %}<a class="settings-card" href="{% url 'management:user-list' %}">
         <span class="settings-card-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"></path></svg></span>
         <h3>Usuários</h3>
         <p>Gerencie identidades e atribuições de acesso locais ou sincronizadas com LDAP.</p>
@@ -36,8 +38,8 @@
           <span><strong>{{ user_count }}</strong> {{ user_count|pluralize:"usuário cadastrado,usuários cadastrados" }}</span>
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
-      </a>
-      <a class="settings-card" href="{% url 'management:access-role-list' %}">
+      </a>{% endif %}
+      {% if can_manage_access_roles %}<a class="settings-card" href="{% url 'management:access-role-list' %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg></span>
         <h3>Papéis e permissões</h3>
         <p>Defina responsabilidades e capacidades de negócio para cada papel.</p>
@@ -45,18 +47,24 @@
           <span><strong>{{ role_count }}</strong> {{ role_count|pluralize:"papel ativo,papéis ativos" }}</span>
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
-      </a>
+      </a>{% endif %}
+      {% if can_manage_sod %}<a class="settings-card" href="{% url 'management:segregation-rule-list' %}">
+        <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#shield"></use></svg></span>
+        <h3>Matriz de segregação</h3>
+        <p>Defina quais combinações de papéis não podem ser atribuídas à mesma pessoa.</p>
+        <div class="settings-card-footer"><span>Regras editáveis</span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></div>
+      </a>{% endif %}
     </div>
   </section>
 {% endif %}
-{% if 'settings.units.manage' in global_capabilities or 'settings.integrations.view' in global_capabilities or 'settings.integrations.manage' in global_capabilities or 'settings.reference-data.manage' in global_capabilities %}
+{% if can_view_units or can_view_integrations or can_view_reference_data %}
   <section class="settings-section" aria-labelledby="settings-data-title">
     <div class="settings-section-heading">
       <h2 id="settings-data-title">Organização e dados</h2>
       <p>Mantenha a estrutura organizacional, as conexões e os cadastros de apoio.</p>
     </div>
     <div class="settings-grid">
-      {% if 'settings.units.manage' in global_capabilities %}
+      {% if can_view_units %}
       <a class="settings-card" href="{% url 'management:unit-list' %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg></span>
         <h3>Unidades organizacionais</h3>
@@ -67,7 +75,7 @@
         </div>
       </a>
       {% endif %}
-      {% if 'settings.integrations.view' in global_capabilities or 'settings.integrations.manage' in global_capabilities %}
+      {% if can_view_integrations %}
       <a class="settings-card" href="{% url 'management:integration-list' %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#integration"></use></svg></span>
         <h3>Integrações</h3>
@@ -78,7 +86,7 @@
         </div>
       </a>
       {% endif %}
-      {% if 'settings.reference-data.manage' in global_capabilities %}
+      {% if can_view_reference_data %}
       <a class="settings-card" href="{% url 'management:reference-value-list' %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#services"></use></svg></span>
         <h3>Listas auxiliares</h3>

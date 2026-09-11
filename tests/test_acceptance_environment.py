@@ -342,18 +342,17 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     role_sets = {
         "bruno.governanca": [Role.GOVERNANCE_MANAGER, Role.VIEWER],
         "carla.conformidade": [Role.COMPLIANCE_MANAGER, Role.VIEWER],
-        "diego.arquiteto": [Role.SERVICE_ARCHITECT],
-        "elena.contratos": [Role.CONTRACT_MANAGER, Role.CONTRACT_INSPECTOR],
-        "gina.editorial": [Role.EDITOR, Role.PUBLISHER],
+        "diego.arquiteto": [Role.SERVICE_ARCHITECT, Role.GOVERNANCE_MANAGER],
+        "elena.contratos": [Role.CONTRACT_MANAGER],
+        "felipe.fiscal": [Role.CONTRACT_INSPECTOR],
+        "gina.editorial": [Role.EDITOR],
+        "helena.publicacao": [Role.PUBLISHER],
         "joao.multifuncao": [
             Role.SERVICE_ARCHITECT,
             Role.CONTRACT_MANAGER,
-            Role.CONTRACT_INSPECTOR,
-            Role.EDITOR,
             Role.PUBLISHER,
-            Role.AUDITOR,
         ],
-        "katia.tic": [Role.SERVICE_ARCHITECT, Role.CONTRACT_MANAGER, Role.EDITOR],
+        "katia.tic": [Role.SERVICE_ARCHITECT, Role.CONTRACT_MANAGER, Role.EDITOR, Role.VIEWER],
     }
     for username, roles in role_sets.items():
         user = get_user_model().objects.create_user(username=username)
@@ -432,7 +431,7 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     assert RoleAssignment.objects.filter(
         user__username="katia.tic",
         unit__code="TIC",
-        role__capabilities__code="governance.planning.contribute",
+        role__capabilities__code="governance.planning.create",
     ).exists()
     assert set(context.services) == {"cidadao", "integracao", "protocolo", "cluster"}
     expected_codes = {
@@ -501,7 +500,7 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
         assert client.get(reverse("management:task-detail", args=[task.pk])).status_code == 200
     from work.project_models import TaskDependency
 
-    client.force_login(admin)
+    client.force_login(context.users["bruno.governanca"])
     for seeded_project in Project.objects.filter(code__startswith="ACE-PRJ-"):
         assert seeded_project.tasks.filter(structure_type="PACKAGE").count() >= 2
         assert seeded_project.tasks.filter(structure_type="MILESTONE").exists()

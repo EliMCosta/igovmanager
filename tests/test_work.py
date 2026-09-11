@@ -7,7 +7,8 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import CapabilityCode, Role
+from core.access_control import granular_codes_for_capability
+from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
 from core.permissions import has_capability
 from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
 from tests.planning_helpers import plan_execution
@@ -25,13 +26,29 @@ from work.services import (
 )
 
 
+def grant_work_management(user, *, unit=None) -> None:
+    role, _ = AccessRole.objects.get_or_create(
+        code="TEST_WORK_MANAGER",
+        defaults={"name": "Gestor de projetos e tarefas para testes"},
+    )
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                *granular_codes_for_capability(CapabilityCode.PROJECTS_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.TASKS_MANAGE),
+            }
+        )
+    )
+    RoleAssignment.objects.get_or_create(user=user, role=role, unit=unit)
+
+
 @pytest.mark.django_db
-def test_new_capabilities_are_granted_only_to_admin_by_default(unit, user_factory):
+def test_admin_has_no_work_capabilities_by_default(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
 
-    assert has_capability(admin, CapabilityCode.PROJECTS_MANAGE, unit_id="")
-    assert has_capability(admin, CapabilityCode.TASKS_MANAGE, unit_id="")
+    assert not has_capability(admin, CapabilityCode.PROJECTS_MANAGE, unit_id="")
+    assert not has_capability(admin, CapabilityCode.TASKS_MANAGE, unit_id="")
     assert not has_capability(manager, CapabilityCode.PROJECTS_MANAGE, unit_id=str(unit.pk))
     assert not has_capability(manager, CapabilityCode.TASKS_MANAGE, unit_id=str(unit.pk))
 
@@ -40,6 +57,8 @@ def test_new_capabilities_are_granted_only_to_admin_by_default(unit, user_factor
 def test_project_task_checklist_and_terminal_rules(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(manager, unit=unit)
     today = timezone.localdate()
     project = create_project(
         actor=admin,
@@ -81,7 +100,10 @@ def test_pool_claim_is_single_winner(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     second = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    role = first.role_assignments.get().role
+    grant_work_management(admin)
+    grant_work_management(first, unit=unit)
+    grant_work_management(second, unit=unit)
+    role = first.role_assignments.get(role=Role.GOVERNANCE_MANAGER).role
     task = create_task(
         actor=admin,
         title="Atividade do pool",
@@ -115,6 +137,7 @@ def test_pool_claim_is_single_winner(unit, user_factory):
 @pytest.mark.django_db
 def test_governance_responsibility_is_materialized_and_source_managed(unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
     change_type = ReferenceValue.objects.get(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL")
     start = timezone.now() + timedelta(days=1)
     change = ChangeAssessment.objects.create(

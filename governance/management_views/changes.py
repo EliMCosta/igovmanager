@@ -12,19 +12,15 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
-from core.models import (
-    CapabilityCode,
-    Role,
-)
+from core.models import CapabilityCode
 from core.permissions import (
-    has_any_capability,
+    has_action_capability,
 )
 from governance.forms import (
     ChangeAssessmentForm,
 )
 from governance.management_views.common import (
-    _check_role_unit,
-    _check_unit,
+    _check_action_unit,
     _error_message,
     _limit_form_units,
     _page,
@@ -34,7 +30,6 @@ from governance.management_views.common import (
     _scoped,
     _workflow_actions,
     capabilities_required,
-    roles_required,
 )
 from governance.models import (
     ChangeAssessment,
@@ -131,14 +126,30 @@ def change_list(request: HttpRequest) -> HttpResponse:
 
 @capabilities_required(*CHANGE_WRITE_ROLES)
 def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if not any(
+        has_action_capability(request.user, role, action)
+        for role in CHANGE_WRITE_ROLES
+    ):
+        raise PermissionDenied
     change = get_object_or_404(ChangeAssessment, pk=pk) if pk else None
     if change:
-        _check_unit(request.user, change.unit_id, *CHANGE_WRITE_ROLES)
+        _check_action_unit(
+            request.user,
+            change.unit_id,
+            "update",
+            *CHANGE_WRITE_ROLES,
+        )
         if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
             raise PermissionDenied("Replaneje a mudança antes de alterar o escopo ou a janela.")
     form = ChangeAssessmentForm(request.POST or None, instance=change)
-    _limit_form_units(form, request.user, *CHANGE_WRITE_ROLES)
-    form.fields["target_nodes"].queryset = scoped_topology_nodes(request.user, roles=CHANGE_WRITE_ROLES)
+    _limit_form_units(
+        form,
+        request.user,
+        *CHANGE_WRITE_ROLES,
+        action="update" if change else "create",
+    )
+    form.fields["target_nodes"].queryset = scoped_topology_nodes(request.user)
     if request.method == "POST" and form.is_valid():
         item = form.save()
         messages.success(request, "Mudança salva. Execute a avaliação para congelar o impacto.")
@@ -185,11 +196,17 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         unit_id=change.unit_id,
         can_edit=(
             change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
-            and has_any_capability(request.user, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id))
+            and any(
+                has_action_capability(request.user, role, "update", unit_id=str(change.unit_id))
+                for role in CHANGE_WRITE_ROLES
+            )
         ),
         can_submit=(
             change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
-            and has_any_capability(request.user, *CHANGE_WRITE_ROLES, unit_id=str(change.unit_id))
+            and any(
+                has_action_capability(request.user, role, "update", unit_id=str(change.unit_id))
+                for role in CHANGE_WRITE_ROLES
+            )
         ),
         exclude_user_ids={change.requester_id, change.owner_id, request.user.pk},
     )
@@ -200,11 +217,16 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@capabilities_required(*CHANGE_WRITE_ROLES)
+@capabilities_required(*CHANGE_WRITE_ROLES, action="execute")
 @require_POST
 def change_assess(request: HttpRequest, pk) -> HttpResponse:
     change = get_object_or_404(ChangeAssessment, pk=pk)
-    _check_unit(request.user, change.unit_id, *CHANGE_WRITE_ROLES)
+    _check_action_unit(
+        request.user,
+        change.unit_id,
+        "execute",
+        *CHANGE_WRITE_ROLES,
+    )
     try:
         reviewer = _posted_reviewer(
             request,
@@ -219,11 +241,16 @@ def change_assess(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:change-detail", pk=pk)
 
 
-@capabilities_required(CapabilityCode.CHANGES_REVIEW)
+@capabilities_required(CapabilityCode.CHANGES_REVIEW, action="review")
 @require_POST
 def change_return(request: HttpRequest, pk) -> HttpResponse:
     change = get_object_or_404(ChangeAssessment, pk=pk)
-    _check_unit(request.user, change.unit_id, *CHANGE_REVIEW_ROLES)
+    _check_action_unit(
+        request.user,
+        change.unit_id,
+        "review",
+        *CHANGE_REVIEW_ROLES,
+    )
     try:
         return_change(change, request.user, reason=_posted_reason(request))
         messages.success(request, "Mudança devolvida para correção da avaliação.")
@@ -232,13 +259,18 @@ def change_return(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:change-detail", pk=pk)
 
 
-@capabilities_required(CapabilityCode.CHANGES_REVIEW)
+@capabilities_required(CapabilityCode.CHANGES_REVIEW, action="approve")
 @require_POST
 def change_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
     if decision not in {"approve", "reject"}:
         raise Http404
     change = get_object_or_404(ChangeAssessment, pk=pk)
-    _check_unit(request.user, change.unit_id, *CHANGE_REVIEW_ROLES)
+    _check_action_unit(
+        request.user,
+        change.unit_id,
+        "approve",
+        *CHANGE_REVIEW_ROLES,
+    )
     try:
         decide_change(
             change,
@@ -252,11 +284,16 @@ def change_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
     return redirect("management:change-detail", pk=pk)
 
 
-@roles_required(Role.ADMIN)
+@login_required
 @require_POST
 def change_reassign(request: HttpRequest, pk) -> HttpResponse:
     change = get_object_or_404(ChangeAssessment, pk=pk)
-    _check_role_unit(request.user, change.unit_id, Role.ADMIN)
+    _check_action_unit(
+        request.user,
+        change.unit_id,
+        "reassign",
+        CapabilityCode.CHANGES_REVIEW,
+    )
     try:
         reviewer, reason = _posted_reassignment(
             request,
@@ -271,7 +308,7 @@ def change_reassign(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:change-detail", pk=pk)
 
 
-@capabilities_required(*CHANGE_WRITE_ROLES)
+@capabilities_required(*CHANGE_WRITE_ROLES, action="execute")
 @require_POST
 def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
     from governance.services.oversight import close_change
@@ -285,7 +322,12 @@ def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
     if outcome not in states:
         raise Http404
     change = get_object_or_404(ChangeAssessment, pk=pk, status=ChangeStatus.APPROVED)
-    _check_unit(request.user, change.unit_id, *CHANGE_WRITE_ROLES)
+    _check_action_unit(
+        request.user,
+        change.unit_id,
+        "execute",
+        *CHANGE_WRITE_ROLES,
+    )
     try:
         close_change(change, request.user, outcome=states[outcome], notes=request.POST.get("notes", ""))
         messages.success(request, "Resultado da mudança registrado.")

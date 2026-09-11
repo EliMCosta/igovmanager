@@ -16,11 +16,15 @@ def draft_revision(test, actor, **changes):
         .select_related("program_control__baseline__program")
         .get(pk=test.pk)
     )
-    if not can_manage_program(actor, test.program_control.baseline.program):
-        raise PermissionDenied
     if set(changes) - set(CONTENT):
         raise ValidationError("Campos de procedimento desconhecidos.")
     draft = test.revisions.filter(state__in=["DRAFT", "RETURNED"]).first()
+    if not can_manage_program(
+        actor,
+        test.program_control.baseline.program,
+        action="update" if draft else "create",
+    ):
+        raise PermissionDenied
     if test.revisions.filter(state="REVIEW").exists():
         raise ValidationError("Há uma revisão aguardando decisão.")
     source = draft or test.approved_revision or test
@@ -49,7 +53,7 @@ def submit_revision(revision, actor, reviewer):
     if (
         revision.state not in {"DRAFT", "RETURNED"}
         or revision.author_id != actor.pk
-        or not can_manage_program(actor, program)
+        or not can_manage_program(actor, program, action="update")
     ):
         raise PermissionDenied("Somente o elaborador pode submeter este procedimento.")
     if (
@@ -93,7 +97,11 @@ def review_revision(revision, actor, *, approve, notes=""):
         revision.state != "REVIEW"
         or revision.reviewer_id != actor.pk
         or revision.author_id == actor.pk
-        or not can_review_program(actor, revision.test.program_control.baseline.program)
+        or not can_review_program(
+            actor,
+            revision.test.program_control.baseline.program,
+            action="approve" if approve else "review",
+        )
     ):
         raise PermissionDenied("Somente o revisor designado pode decidir.")
     if not approve and not notes.strip():

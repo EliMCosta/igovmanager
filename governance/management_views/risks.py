@@ -27,6 +27,7 @@ from core.models import (
     CapabilityCode,
 )
 from core.permissions import (
+    has_action_capability,
     scope_queryset,
 )
 from governance.forms import (
@@ -35,7 +36,7 @@ from governance.forms import (
 )
 from governance.management_views.common import (
     GOVERNANCE_WRITE_ROLES,
-    _check_unit,
+    _check_action_unit,
     _error_message,
     _limit_form_units,
     _limit_linked_choices,
@@ -68,7 +69,6 @@ def _limit_risk_controls(form, request: HttpRequest, risk=None) -> None:
         ProgramControl.objects.select_related("baseline__program", "control"),
         request.user,
         field="baseline__program__unit_id",
-        roles=GOVERNANCE_WRITE_ROLES,
     ).filter(baseline__state="ACTIVE")
     from governance.services.institutional_risks import central_manager
 
@@ -264,8 +264,16 @@ def risk_policy_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@global_capabilities_required(CapabilityCode.GOVERNANCE_MANAGE)
+@login_required
 def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.GOVERNANCE_MANAGE,
+        action,
+        unit_id="",
+    ):
+        raise PermissionDenied
     policy = get_object_or_404(RiskPolicy, pk=pk) if pk else None
     if policy and policy.state != RiskPolicyState.DRAFT:
         raise PermissionDenied("Políticas aprovadas ou substituídas são imutáveis.")
@@ -293,7 +301,7 @@ def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@global_capabilities_required(CapabilityCode.GOVERNANCE_MANAGE)
+@global_capabilities_required(CapabilityCode.GOVERNANCE_MANAGE, action="approve")
 @require_POST
 def risk_policy_approve(request: HttpRequest, pk) -> HttpResponse:
     policy = get_object_or_404(RiskPolicy, pk=pk)
@@ -308,6 +316,12 @@ def risk_policy_approve(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(*GOVERNANCE_WRITE_ROLES)
 def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if not any(
+        has_action_capability(request.user, capability, action)
+        for capability in GOVERNANCE_WRITE_ROLES
+    ):
+        raise PermissionDenied
     risk = get_object_or_404(GovernanceRisk, pk=pk) if pk else None
     finding = None
     if risk is None and request.GET.get("finding"):
@@ -319,7 +333,12 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         if not can_edit_finding(request.user, finding):
             raise PermissionDenied
     if risk:
-        _check_unit(request.user, risk.unit_id, *GOVERNANCE_WRITE_ROLES)
+        _check_action_unit(
+            request.user,
+            risk.unit_id,
+            "update",
+            *GOVERNANCE_WRITE_ROLES,
+        )
     initial = None
     if risk is None and request.method == "GET":
         source = request.GET.get("source", "").strip()
@@ -335,7 +354,12 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 "unit": finding.program.unit_id,
             }
     form = GovernanceRiskForm(request.POST or None, instance=risk, initial=initial)
-    _limit_form_units(form, request.user, *GOVERNANCE_WRITE_ROLES)
+    _limit_form_units(
+        form,
+        request.user,
+        *GOVERNANCE_WRITE_ROLES,
+        action="update" if risk else "create",
+    )
     _limit_linked_choices(form, request, *GOVERNANCE_WRITE_ROLES)
     _limit_risk_controls(form, request, risk)
     if finding and finding.program.unit_id:

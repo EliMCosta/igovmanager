@@ -5,8 +5,12 @@ from django.core.management import call_command
 from django.db import DatabaseError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 
-from core.access_control import PROTECTED_ROLE_DEFINITIONS
-from core.models import AccessRole, AuditEvent, Capability, CapabilityCode
+from core.access_control import (
+    PROTECTED_ROLE_DEFINITIONS,
+    granular_capability_definitions,
+    granular_codes_for_capability,
+)
+from core.models import AccessRole, AuditEvent, Capability
 from governance.models import (
     GovernanceBody,
     PlanningTemplate,
@@ -26,13 +30,19 @@ def test_clean_install_seeds_catalogs_and_can_be_reapplied():
         assert not set(connection.introspection.table_names()) - {"django_migrations"}
         call_command("migrate", verbosity=0)
 
-        assert set(Capability.objects.values_list("code", flat=True)) == set(CapabilityCode.values)
+        assert set(Capability.objects.values_list("code", flat=True)) == set(
+            granular_capability_definitions()
+        )
         assert set(AccessRole.objects.values_list("code", flat=True)) == set(PROTECTED_ROLE_DEFINITIONS)
         for code, (name, description, capabilities) in PROTECTED_ROLE_DEFINITIONS.items():
             role = AccessRole.objects.get(code=code)
             assert role.name == name and role.description == description
             assert role.active and role.protected
-            assert set(role.capabilities.values_list("code", flat=True)) == set(capabilities)
+            assert set(role.capabilities.values_list("code", flat=True)) == {
+                granular
+                for capability in capabilities
+                for granular in granular_codes_for_capability(capability)
+            }
 
         assert ReferenceValue.objects.count() == 37
         assert not ReferenceValue.objects.filter(active=False).exists()

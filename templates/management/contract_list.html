@@ -13,7 +13,7 @@
         <li>{% module_link 'management:export-create' hide %}<form method="post" action="{% url 'management:export-create' 'PDF' %}">{% csrf_token %}<button class="dropdown-item" type="submit">PDF completo</button></form>{% endmodule_link %}</li>
       </ul>
     </div>
-    {% if 'contracts.records.manage' in capabilities %}{% module_link 'management:contract-create' hide %}<a class="btn btn-primary" href="{% url 'management:contract-create' %}">Novo contrato</a>{% endmodule_link %}{% endif %}
+    {% if 'contracts.records.create' in capabilities %}{% module_link 'management:contract-create' hide %}<a class="btn btn-primary" href="{% url 'management:contract-create' %}">Novo contrato</a>{% endmodule_link %}{% endif %}
   </div>
 </div>
 {% include "management/_list_filters.html" %}

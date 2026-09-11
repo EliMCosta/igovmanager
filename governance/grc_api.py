@@ -4,6 +4,8 @@ from rest_framework import decorators, response, serializers, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 
+from core.models import CapabilityCode
+from core.permissions import has_action_capability
 from governance import grc_views
 from governance.models import GRCReport, GRCReportProfile, RiskManagementProgram, RiskTreatmentReferral
 from governance.services import grc_reports as reports
@@ -29,6 +31,14 @@ class RiskProgramViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated]
     serializer_class = RiskProgramSerializer
     queryset = RiskManagementProgram.objects.all()
+
+    def get_queryset(self):
+        if not any(
+            has_action_capability(self.request.user, capability, "read", unit_id="")
+            for capability in (CapabilityCode.GOVERNANCE_MANAGE, CapabilityCode.COMPLIANCE_VIEW)
+        ):
+            return self.queryset.none()
+        return self.queryset
 
     @decorators.action(detail=True, methods=["get"])
     def riscos(self, request, pk=None):

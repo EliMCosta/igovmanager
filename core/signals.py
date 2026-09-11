@@ -11,7 +11,7 @@ from .access_control import ensure_access_catalog
 from .audit import audit_actor_id, audit_request_id, audit_source, serialize_instance
 from .mfa import apply_deferred_totp_verification
 from .models import (
-    AUDITOR_INCOMPATIBLE_CAPABILITIES,
+    CONFIGURATION_CAPABILITIES,
     AccessRole,
     AuditEvent,
     AuthenticationThrottle,
@@ -41,22 +41,39 @@ def restore_immutable_access_catalog(sender, app_config, using="default", **kwar
 
 
 @receiver(m2m_changed, sender=AccessRole.capabilities.through)
-def preserve_auditor_independence(sender, instance, action, reverse, pk_set, **kwargs):
-    if action != "pre_add" or not pk_set:
-        return
-    if reverse:
-        if instance.pk not in AUDITOR_INCOMPATIBLE_CAPABILITIES:
-            return
-        roles = AccessRole.objects.filter(pk__in=pk_set, active=True)
-    else:
-        if not instance.active or not AUDITOR_INCOMPATIBLE_CAPABILITIES.intersection(pk_set):
-            return
-        roles = AccessRole.objects.filter(pk=instance.pk)
-    if roles.filter(
-        assignments__user__role_assignments__role_id=Role.AUDITOR,
-        assignments__user__role_assignments__role__active=True,
-    ).exists():
-        raise ValidationError("Papéis de gestão de conformidade não podem ser atribuídos a um Auditor.")
+def validate_role_capabilities(sender, instance, action, reverse, pk_set, **kwargs):
+    if action in {"pre_add", "pre_remove", "pre_clear"} and not reverse:
+        from .sod import lock_access_changes
+
+        lock_access_changes()
+    if action == "pre_add" and not reverse and instance.pk == Role.ADMIN and pk_set:
+        invalid = {
+            value
+            for value in pk_set
+            if value not in CONFIGURATION_CAPABILITIES and not str(value).startswith("settings.")
+        }
+        if invalid:
+            raise ValidationError("O papel Administrador pode conter somente permissões de configuração.")
+    if action in {"pre_add", "pre_remove"} and not reverse and pk_set:
+        # ModelForms and serializers validate the final set as well, but the
+        # relation is public and is frequently changed directly by imports or
+        # administration scripts.  Enforce the read prerequisite at that
+        # boundary too, including when a read capability is removed.
+        from .permissions import missing_read_capabilities
+
+        current = set(instance.capabilities.values_list("code", flat=True))
+        values = {str(value) for value in pk_set}
+        if action == "pre_add":
+            current.update(values)
+        else:
+            current.difference_update(values)
+        missing = missing_read_capabilities(current)
+        if missing:
+            raise ValidationError(
+                "As permissões de escrita exigem leitura explícita: "
+                + ", ".join(sorted(missing))
+                + "."
+            )
 
 
 def _request_metadata(request) -> dict[str, str]:

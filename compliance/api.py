@@ -52,6 +52,8 @@ from compliance.permissions import (
     ComplianceAccessPermission,
     can_download_evidence,
     can_edit_finding,
+    can_execute_assessment,
+    can_export_program,
     can_handle_diligence,
     can_handle_finding_action,
     can_import_catalog,
@@ -59,7 +61,6 @@ from compliance.permissions import (
     can_manage_program,
     can_register_external_report,
     can_review_program,
-    can_view_program,
     scoped_assessments,
     scoped_evidence,
     scoped_external_audit_diligences,
@@ -149,7 +150,7 @@ from compliance.services.workflow import (
     submit_assessment,
 )
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
-from core.permissions import has_any_capability
+from core.permissions import has_action_capability
 
 
 def _translate_validation(exc):
@@ -219,9 +220,10 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         unit = serializer.validated_data.get("unit")
         unit_id = str(unit.pk) if unit else ""
-        if not has_any_capability(
+        if not has_action_capability(
             self.request.user,
             CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+            "create",
             unit_id=unit_id,
         ):
             raise PermissionDenied
@@ -248,14 +250,14 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
         serializer.save()
 
     def perform_destroy(self, instance):
-        if not can_manage_program(self.request.user, instance):
+        if not can_manage_program(self.request.user, instance, action="delete"):
             raise PermissionDenied
         instance.delete()
 
     @action(detail=True, methods=["post"])
     def adotar(self, request, pk=None):
         program = self.get_object()
-        if not can_manage_program(request.user, program):
+        if not can_manage_program(request.user, program, action="create"):
             raise PermissionDenied
         release_id = request.data.get("release")
         if not release_id:
@@ -306,7 +308,7 @@ class BaselineViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"])
     def ativar(self, request, pk=None):
         baseline = self.get_object()
-        if not can_manage_program(request.user, baseline.program):
+        if not can_manage_program(request.user, baseline.program, action="execute"):
             raise PermissionDenied
         try:
             baseline = activate_baseline(baseline, request.user)
@@ -333,15 +335,15 @@ class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             return validated_data[self.baseline_field]
         return getattr(self.get_object(), self.baseline_field)
 
-    def _ensure_draft(self, baseline):
-        if not can_manage_program(self.request.user, baseline.program):
+    def _ensure_draft(self, baseline, *, action):
+        if not can_manage_program(self.request.user, baseline.program, action=action):
             raise PermissionDenied
         if baseline.state != BaselineState.DRAFT:
             raise ValidationError("O baseline ativo é imutável.")
 
     def perform_create(self, serializer):
         baseline = self._baseline(serializer.validated_data)
-        self._ensure_draft(baseline)
+        self._ensure_draft(baseline, action="create")
         with transaction.atomic():
             values = dict(serializer.validated_data)
             instance = serializer.Meta.model(**values)
@@ -354,7 +356,7 @@ class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         baseline = self._baseline()
-        self._ensure_draft(baseline)
+        self._ensure_draft(baseline, action="update")
         requested_baseline = serializer.validated_data.get("baseline")
         if requested_baseline and requested_baseline.pk != baseline.pk:
             raise ValidationError({"baseline": "Um componente não pode ser movido entre baselines."})
@@ -364,7 +366,7 @@ class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         baseline = getattr(instance, self.baseline_field)
-        self._ensure_draft(baseline)
+        self._ensure_draft(baseline, action="delete")
         with transaction.atomic():
             instance.delete()
             rebuild_baseline_controls(baseline)
@@ -389,7 +391,7 @@ class BaselineRequirementViewSet(
     def perform_create(self, serializer):
         data = serializer.validated_data
         baseline = data["baseline"]
-        if not can_manage_program(self.request.user, baseline.program):
+        if not can_manage_program(self.request.user, baseline.program, action="create"):
             raise PermissionDenied
         try:
             self.instance = add_normative_requirement(
@@ -408,7 +410,11 @@ class BaselineRequirementViewSet(
         return Response(self.get_serializer(self.instance).data, status=status.HTTP_201_CREATED)
 
     def perform_destroy(self, instance):
-        if not can_manage_program(self.request.user, instance.baseline.program):
+        if not can_manage_program(
+            self.request.user,
+            instance.baseline.program,
+            action="delete",
+        ):
             raise PermissionDenied
         if instance.baseline.state != BaselineState.DRAFT:
             raise ValidationError("O baseline ativo é imutável.")
@@ -470,15 +476,19 @@ class ControlResponsibilityViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet
             program_control__baseline__program__in=scoped_programs(self.request.user)
         ).select_related("program_control__baseline__program", "user")
 
-    def _ensure_manageable(self, program_control):
-        if not can_manage_program(self.request.user, program_control.baseline.program):
+    def _ensure_manageable(self, program_control, *, action):
+        if not can_manage_program(
+            self.request.user,
+            program_control.baseline.program,
+            action=action,
+        ):
             raise PermissionDenied
         if program_control.baseline.state != BaselineState.DRAFT:
             raise ValidationError("A matriz RASCI de um baseline ativo é imutável.")
 
     def perform_create(self, serializer):
         control = serializer.validated_data["program_control"]
-        self._ensure_manageable(control)
+        self._ensure_manageable(control, action="assign")
         item = ControlResponsibility(**serializer.validated_data)
         try:
             item.full_clean()
@@ -488,7 +498,7 @@ class ControlResponsibilityViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet
 
     def perform_update(self, serializer):
         item = self.get_object()
-        self._ensure_manageable(item.program_control)
+        self._ensure_manageable(item.program_control, action="assign")
         target = serializer.validated_data.get("program_control", item.program_control)
         if target.pk != item.program_control_id:
             raise ValidationError({"program_control": "A atribuição não pode mudar de controle."})
@@ -501,7 +511,7 @@ class ControlResponsibilityViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet
         serializer.save()
 
     def perform_destroy(self, instance):
-        self._ensure_manageable(instance.program_control)
+        self._ensure_manageable(instance.program_control, action="assign")
         if instance.responsibility == "R" and instance.user_id == instance.program_control.owner_id:
             raise ValidationError("O responsável operacional deve permanecer com o papel R.")
         instance.delete()
@@ -526,7 +536,7 @@ class TestViewSet(
     @transaction.atomic
     def perform_create(self, serializer):
         program = serializer.validated_data["program_control"].baseline.program
-        if not can_manage_program(self.request.user, program):
+        if not can_manage_program(self.request.user, program, action="create"):
             raise PermissionDenied
         test = serializer.save()
         from compliance.services.procedures import draft_revision
@@ -575,7 +585,7 @@ class CampaignViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         program = serializer.validated_data["program"]
-        if not can_manage_program(request.user, program):
+        if not can_manage_program(request.user, program, action="create"):
             raise PermissionDenied
         try:
             campaign = start_campaign(
@@ -618,8 +628,11 @@ class AssessmentViewSet(
     def rta(self, request, pk=None):
         from compliance.services.reports import create_rta
 
+        assessment = self.get_object()
+        if not can_export_program(request.user, assessment.campaign.program):
+            raise PermissionDenied
         try:
-            report = create_rta(self.get_object(), request.user)
+            report = create_rta(assessment, request.user)
         except DjangoValidationError as exc:
             _translate_validation(exc)
         return Response({"report": str(report.pk)}, status=201)
@@ -636,6 +649,8 @@ class AssessmentViewSet(
         )
         if assessment.campaign.status != CampaignStatus.ACTIVE:
             raise ValidationError("A campanha não está em execução.")
+        if not can_execute_assessment(self.request.user, assessment):
+            raise PermissionDenied
         if assessment.executor_id != self.request.user.pk or assessment.state in {
             AssessmentState.SUBMITTED,
             AssessmentState.APPROVED,
@@ -666,7 +681,11 @@ class AssessmentViewSet(
 
     def _review(self, request, approve):
         item = self.get_object()
-        if not can_review_program(request.user, item.campaign.program):
+        if not can_review_program(
+            request.user,
+            item.campaign.program,
+            action="approve" if approve else "review",
+        ):
             raise PermissionDenied
         serializer = ReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -711,6 +730,8 @@ class TestExecutionViewSet(
         )
         if assessment.campaign.status != CampaignStatus.ACTIVE:
             raise ValidationError("A campanha não está em execução.")
+        if not can_execute_assessment(self.request.user, assessment):
+            raise PermissionDenied
         if assessment.executor_id != self.request.user.pk or assessment.state in {
             AssessmentState.SUBMITTED,
             AssessmentState.APPROVED,
@@ -780,7 +801,9 @@ class EvidenceViewSet(
         if instance.assessment_id and instance.assessment.executor_id != self.request.user.pk:
             raise PermissionDenied
         if instance.finding_action_id and not can_handle_finding_action(
-            self.request.user, instance.finding_action
+            self.request.user,
+            instance.finding_action,
+            permission_action="delete",
         ):
             raise PermissionDenied
         if not instance.assessment_id and not instance.finding_action_id:
@@ -837,7 +860,7 @@ class ExternalAuditEngagementViewSet(
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         program = serializer.validated_data["program"]
-        if not can_manage_external_audit(request.user, program):
+        if not can_manage_external_audit(request.user, program, action="create"):
             raise PermissionDenied
         try:
             engagement = create_external_audit_engagement(
@@ -873,7 +896,7 @@ class ExternalAuditDiligenceViewSet(
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         engagement = serializer.validated_data["engagement"]
-        if not can_manage_external_audit(request.user, engagement.program):
+        if not can_manage_external_audit(request.user, engagement.program, action="create"):
             raise PermissionDenied
         try:
             diligence = create_external_audit_diligence(
@@ -935,7 +958,7 @@ class ExternalAuditDiligenceArtifactViewSet(
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         diligence = serializer.validated_data["diligence"]
-        if not can_handle_diligence(request.user, diligence):
+        if not can_handle_diligence(request.user, diligence, action="create"):
             raise PermissionDenied
         try:
             artifact = create_diligence_artifact(
@@ -954,7 +977,11 @@ class ExternalAuditDiligenceArtifactViewSet(
     @action(detail=True, methods=["get"])
     def download(self, request, pk=None):
         artifact = self.get_object()
-        if not artifact.file:
+        program = artifact.diligence.engagement.program
+        if (
+            not artifact.file
+            or not can_export_program(request.user, program)
+        ):
             raise PermissionDenied
         AuditEvent.append(
             action="DOWNLOAD",
@@ -1097,7 +1124,7 @@ class ExternalAuditReportViewSet(
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         engagement = serializer.validated_data["engagement"]
-        if not can_register_external_report(request.user, engagement.program):
+        if not can_register_external_report(request.user, engagement.program, action="create"):
             raise PermissionDenied
         try:
             report = create_external_audit_report(
@@ -1121,7 +1148,7 @@ class ExternalAuditReportViewSet(
         if request.method == "GET":
             visible_findings = report.findings.filter(pk__in=scoped_findings(request.user).values("pk"))
             return Response(FindingSerializer(visible_findings, many=True).data)
-        if not can_register_external_report(request.user, report.program):
+        if not can_register_external_report(request.user, report.program, action="create"):
             raise PermissionDenied
         serializer = ExternalFindingInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -1138,7 +1165,7 @@ class ExternalAuditReportViewSet(
     @action(detail=True, methods=["get"])
     def download(self, request, pk=None):
         report = self.get_object()
-        if not can_view_program(request.user, report.program):
+        if not can_export_program(request.user, report.program):
             raise PermissionDenied
         AuditEvent.append(
             action="DOWNLOAD",
@@ -1398,7 +1425,11 @@ class ExceptionViewSet(
 
     def perform_create(self, serializer):
         item = serializer.validated_data["program_control"]
-        if not can_manage_program(self.request.user, item.baseline.program):
+        if not can_manage_program(
+            self.request.user,
+            item.baseline.program,
+            action="create",
+        ):
             raise PermissionDenied
         exception = ControlException(**serializer.validated_data, requested_by=self.request.user)
         try:
@@ -1408,7 +1439,12 @@ class ExceptionViewSet(
         serializer.save(requested_by=self.request.user)
 
     def _decide(self, request, approve):
-        if not has_any_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, unit_id=""):
+        if not has_action_capability(
+            request.user,
+            CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
+            "approve",
+            unit_id=str(self.get_object().program_control.baseline.program.unit_id or ""),
+        ):
             raise PermissionDenied
         serializer = ReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -1449,7 +1485,7 @@ class ReportViewSet(
 
     def perform_create(self, serializer):
         program = serializer.validated_data["program"]
-        if not can_view_program(self.request.user, program):
+        if not can_export_program(self.request.user, program):
             raise PermissionDenied
         campaign = serializer.validated_data.get("campaign")
         if campaign and campaign.program_id != program.pk:
@@ -1466,7 +1502,11 @@ class ReportViewSet(
     @action(detail=True, methods=["get"])
     def download(self, request, pk=None):
         report = self.get_object()
-        if report.status != "READY" or not report.file:
+        if (
+            report.status != "READY"
+            or not report.file
+            or not can_export_program(request.user, report.program)
+        ):
             raise ValidationError("O relatório ainda não está disponível.")
         AuditEvent.append(
             action="DOWNLOAD",

@@ -823,6 +823,18 @@ urlpatterns = [
         settings.access_role_deactivate,
         name="access-role-deactivate",
     ),
+    path("configuracoes/segregacao/", settings.segregation_rule_list, name="segregation-rule-list"),
+    path("configuracoes/segregacao/nova/", settings.segregation_rule_edit, name="segregation-rule-create"),
+    path(
+        "configuracoes/segregacao/<uuid:pk>/editar/",
+        settings.segregation_rule_edit,
+        name="segregation-rule-edit",
+    ),
+    path(
+        "configuracoes/segregacao/<uuid:pk>/remover/",
+        settings.segregation_rule_delete,
+        name="segregation-rule-delete",
+    ),
     path("configuracoes/atribuicoes/nova/", settings.role_assignment_edit, name="role-assignment-create"),
     path(
         "configuracoes/atribuicoes/<uuid:pk>/editar/",

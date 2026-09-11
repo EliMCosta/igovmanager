@@ -13,12 +13,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
-from core.models import (
-    CapabilityCode,
-    Role,
-)
+from core.models import CapabilityCode
 from core.permissions import (
-    has_any_capability,
+    has_action_capability,
 )
 from governance.forms import (
     ContinuityExerciseCompletionForm,
@@ -26,8 +23,7 @@ from governance.forms import (
     ContinuityPlanForm,
 )
 from governance.management_views.common import (
-    _check_role_unit,
-    _check_unit,
+    _check_action_unit,
     _error_message,
     _limit_linked_choices,
     _page,
@@ -37,7 +33,6 @@ from governance.management_views.common import (
     _scoped,
     _workflow_actions,
     capabilities_required,
-    roles_required,
 )
 from governance.models import (
     ContinuityExercise,
@@ -152,9 +147,20 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
 
 @capabilities_required(*CONTINUITY_WRITE_ROLES)
 def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if not any(
+        has_action_capability(request.user, role, action)
+        for role in CONTINUITY_WRITE_ROLES
+    ):
+        raise PermissionDenied
     plan = get_object_or_404(ContinuityPlan, pk=pk) if pk else None
     if plan:
-        _check_unit(request.user, plan.unit_id, *CONTINUITY_WRITE_ROLES)
+        _check_action_unit(
+            request.user,
+            plan.unit_id,
+            "update",
+            *CONTINUITY_WRITE_ROLES,
+        )
         if plan.status not in {
             ContinuityPlanStatus.DRAFT,
             ContinuityPlanStatus.RETURNED,
@@ -167,7 +173,12 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
         item.unit = item.target.unit
-        _check_unit(request.user, item.unit_id, *CONTINUITY_WRITE_ROLES)
+        _check_action_unit(
+            request.user,
+            item.unit_id,
+            action,
+            *CONTINUITY_WRITE_ROLES,
+        )
         if plan and plan.status == ContinuityPlanStatus.APPROVED and form.changed_data:
             item.status = ContinuityPlanStatus.REVIEW_REQUIRED
             item.approved_by = None
@@ -226,7 +237,10 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
                 ContinuityPlanStatus.REVIEW_REQUIRED,
                 ContinuityPlanStatus.APPROVED,
             }
-            and has_any_capability(request.user, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id))
+            and any(
+                has_action_capability(request.user, role, "update", unit_id=str(plan.unit_id))
+                for role in CONTINUITY_WRITE_ROLES
+            )
         ),
         can_submit=(
             plan.status
@@ -235,7 +249,10 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
                 ContinuityPlanStatus.RETURNED,
                 ContinuityPlanStatus.REVIEW_REQUIRED,
             }
-            and has_any_capability(request.user, *CONTINUITY_WRITE_ROLES, unit_id=str(plan.unit_id))
+            and any(
+                has_action_capability(request.user, role, "update", unit_id=str(plan.unit_id))
+                for role in CONTINUITY_WRITE_ROLES
+            )
         ),
         exclude_user_ids={request.user.pk, plan.owner_id},
     )
@@ -245,12 +262,12 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
         {
             "plan": plan,
             "workflow": workflow,
-            "can_operate": (
-                plan.status != ContinuityPlanStatus.RETIRED
-                and has_any_capability(
-                    request.user,
-                    *CONTINUITY_WRITE_ROLES,
-                    unit_id=str(plan.unit_id),
+            "can_operate": bool(
+                plan
+                and plan.status != ContinuityPlanStatus.RETIRED
+                and any(
+                    has_action_capability(request.user, role, "update", unit_id=str(plan.unit_id))
+                    for role in CONTINUITY_WRITE_ROLES
                 )
             ),
         },
@@ -263,8 +280,14 @@ def continuity_exercise_edit(
     pk,
     exercise_pk=None,
 ) -> HttpResponse:
+    action = "update" if exercise_pk else "create"
     plan = get_object_or_404(ContinuityPlan, pk=pk)
-    _check_unit(request.user, plan.unit_id, *CONTINUITY_WRITE_ROLES)
+    _check_action_unit(
+        request.user,
+        plan.unit_id,
+        action,
+        *CONTINUITY_WRITE_ROLES,
+    )
     if plan.status == ContinuityPlanStatus.RETIRED:
         raise PermissionDenied("Planos retirados não recebem novos exercícios.")
     exercise = get_object_or_404(ContinuityExercise, pk=exercise_pk, plan=plan) if exercise_pk else None
@@ -292,13 +315,18 @@ def continuity_exercise_edit(
     )
 
 
-@capabilities_required(*CONTINUITY_WRITE_ROLES)
+@capabilities_required(*CONTINUITY_WRITE_ROLES, action="execute")
 def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
     exercise = get_object_or_404(
         ContinuityExercise.objects.select_related("plan"),
         pk=pk,
     )
-    _check_unit(request.user, exercise.plan.unit_id, *CONTINUITY_WRITE_ROLES)
+    _check_action_unit(
+        request.user,
+        exercise.plan.unit_id,
+        "execute",
+        *CONTINUITY_WRITE_ROLES,
+    )
     if exercise.outcome != "PLANNED":
         raise PermissionDenied("O exercício já foi encerrado.")
     form = ContinuityExerciseCompletionForm(
@@ -339,14 +367,19 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@capabilities_required(*CONTINUITY_WRITE_ROLES)
+@capabilities_required(*CONTINUITY_WRITE_ROLES, action="update")
 @require_POST
 def continuity_exercise_cancel(request: HttpRequest, pk) -> HttpResponse:
     exercise = get_object_or_404(
         ContinuityExercise.objects.select_related("plan"),
         pk=pk,
     )
-    _check_unit(request.user, exercise.plan.unit_id, *CONTINUITY_WRITE_ROLES)
+    _check_action_unit(
+        request.user,
+        exercise.plan.unit_id,
+        "update",
+        *CONTINUITY_WRITE_ROLES,
+    )
     try:
         cancel_continuity_exercise(
             exercise,
@@ -359,11 +392,16 @@ def continuity_exercise_cancel(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:continuity-detail", pk=exercise.plan_id)
 
 
-@capabilities_required(*CONTINUITY_WRITE_ROLES)
+@capabilities_required(*CONTINUITY_WRITE_ROLES, action="update")
 @require_POST
 def continuity_retire(request: HttpRequest, pk) -> HttpResponse:
     plan = get_object_or_404(ContinuityPlan, pk=pk)
-    _check_unit(request.user, plan.unit_id, *CONTINUITY_WRITE_ROLES)
+    _check_action_unit(
+        request.user,
+        plan.unit_id,
+        "update",
+        *CONTINUITY_WRITE_ROLES,
+    )
     try:
         retire_continuity_plan(plan, request.user, reason=_posted_reason(request))
         messages.success(request, "Plano retirado; seu histórico permanece disponível.")
@@ -372,11 +410,16 @@ def continuity_retire(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:continuity-detail", pk=pk)
 
 
-@capabilities_required(*CONTINUITY_WRITE_ROLES)
+@capabilities_required(*CONTINUITY_WRITE_ROLES, action="update")
 @require_POST
 def continuity_submit(request: HttpRequest, pk) -> HttpResponse:
     plan = get_object_or_404(ContinuityPlan, pk=pk)
-    _check_unit(request.user, plan.unit_id, *CONTINUITY_WRITE_ROLES)
+    _check_action_unit(
+        request.user,
+        plan.unit_id,
+        "update",
+        *CONTINUITY_WRITE_ROLES,
+    )
     try:
         reviewer = _posted_reviewer(
             request,
@@ -391,11 +434,16 @@ def continuity_submit(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:continuity-detail", pk=pk)
 
 
-@capabilities_required(CapabilityCode.CONTINUITY_REVIEW)
+@capabilities_required(CapabilityCode.CONTINUITY_REVIEW, action="review")
 @require_POST
 def continuity_return(request: HttpRequest, pk) -> HttpResponse:
     plan = get_object_or_404(ContinuityPlan, pk=pk)
-    _check_unit(request.user, plan.unit_id, *CONTINUITY_REVIEW_ROLES)
+    _check_action_unit(
+        request.user,
+        plan.unit_id,
+        "review",
+        *CONTINUITY_REVIEW_ROLES,
+    )
     try:
         return_continuity_plan(plan, request.user, reason=_posted_reason(request))
         messages.success(request, "Plano devolvido para correção.")
@@ -404,11 +452,16 @@ def continuity_return(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:continuity-detail", pk=pk)
 
 
-@capabilities_required(CapabilityCode.CONTINUITY_REVIEW)
+@capabilities_required(CapabilityCode.CONTINUITY_REVIEW, action="approve")
 @require_POST
 def continuity_approve(request: HttpRequest, pk) -> HttpResponse:
     plan = get_object_or_404(ContinuityPlan, pk=pk)
-    _check_unit(request.user, plan.unit_id, *CONTINUITY_REVIEW_ROLES)
+    _check_action_unit(
+        request.user,
+        plan.unit_id,
+        "approve",
+        *CONTINUITY_REVIEW_ROLES,
+    )
     try:
         approve_continuity_plan(plan, request.user)
         messages.success(request, "Plano aprovado.")
@@ -417,11 +470,16 @@ def continuity_approve(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:continuity-detail", pk=pk)
 
 
-@roles_required(Role.ADMIN)
+@login_required
 @require_POST
 def continuity_reassign(request: HttpRequest, pk) -> HttpResponse:
     plan = get_object_or_404(ContinuityPlan, pk=pk)
-    _check_role_unit(request.user, plan.unit_id, Role.ADMIN)
+    _check_action_unit(
+        request.user,
+        plan.unit_id,
+        "reassign",
+        CapabilityCode.CONTINUITY_REVIEW,
+    )
     try:
         reviewer, reason = _posted_reassignment(
             request,

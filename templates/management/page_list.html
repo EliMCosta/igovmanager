@@ -3,11 +3,11 @@
 {% block content %}
 <div class="content-heading">
   <div><h1>Páginas institucionais</h1><p>Conteúdo público submetido ao mesmo fluxo de revisão.</p></div>
-  {% if 'publication.pages.manage' in global_capabilities %}{% module_link 'management:page-create' hide %}<a class="btn btn-primary" href="{% url 'management:page-create' %}">Nova página</a>{% endmodule_link %}{% endif %}
+  {% if 'publication.pages.create' in global_capabilities %}{% module_link 'management:page-create' hide %}<a class="btn btn-primary" href="{% url 'management:page-create' %}">Nova página</a>{% endmodule_link %}{% endif %}
 </div>
 {% include "management/_list_filters.html" %}
 <div class="panel table-responsive operational-table"><table class="table"><thead><tr><th>Título</th><th>Slug</th><th>Ordem</th><th>Ativa</th><th></th></tr></thead><tbody>
-{% for page in pages %}<tr><td data-label="Título">{% if 'publication.pages.manage' in global_capabilities %}{% module_link 'management:page-edit' %}<a href="{% url 'management:page-edit' page.pk %}">{{ page.title }}</a>{% endmodule_link %}{% else %}{{ page.title }}{% endif %}</td><td data-label="Slug">{{ page.slug }}</td><td data-label="Ordem">{{ page.navigation_order }}</td><td data-label="Ativa">{{ page.active|yesno:"Sim,Não" }}</td><td data-label="Ação">{% if 'publication.content.prepare' in global_capabilities %}{% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' 'PAGE' page.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Preparar publicação</button></form>{% endmodule_link %}{% endif %}</td></tr>{% empty %}<tr><td colspan="5">Nenhuma página institucional.</td></tr>{% endfor %}
+{% for page in pages %}<tr><td data-label="Título">{% if 'publication.pages.update' in global_capabilities %}{% module_link 'management:page-edit' %}<a href="{% url 'management:page-edit' page.pk %}">{{ page.title }}</a>{% endmodule_link %}{% else %}{{ page.title }}{% endif %}</td><td data-label="Slug">{{ page.slug }}</td><td data-label="Ordem">{{ page.navigation_order }}</td><td data-label="Ativa">{{ page.active|yesno:"Sim,Não" }}</td><td data-label="Ação">{% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' 'PAGE' page.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Preparar publicação</button></form>{% endmodule_link %}{% endif %}</td></tr>{% empty %}<tr><td colspan="5">Nenhuma página institucional.</td></tr>{% endfor %}
 </tbody></table></div>
 {% include "management/_pagination.html" %}
 {% endblock %}

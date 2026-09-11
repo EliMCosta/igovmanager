@@ -20,7 +20,7 @@ from core.models import (
     NotificationSeverity,
     RoleAssignment,
 )
-from core.permissions import has_capability
+from core.permissions import action_capability_candidates, has_action_capability
 
 from .adapters import SourceTaskSpec, apply_source_assignment
 from .models import (
@@ -44,6 +44,7 @@ from .permissions import (
     can_claim_task,
     can_manage_project,
     can_manage_task,
+    can_reassign_task,
     can_view_project_detail,
     can_view_task,
     user_meets_task_requirement,
@@ -80,6 +81,22 @@ def _scope_value(unit_id) -> str:
 
 def _task_link(task: Task) -> str:
     return reverse("management:task-detail", args=[task.pk])
+
+
+def _granular_capability_id(capability: str | None) -> str | None:
+    if not capability:
+        return capability
+    resource, action = str(capability).rsplit(".", 1)
+    action = {
+        "manage": "update",
+        "prepare": "update",
+        "contribute": "create",
+        "monitor": "read",
+        "view": "read",
+        "retry": "execute",
+        "access": "read",
+    }.get(action, action)
+    return f"{resource}.{action}"
 
 
 def _notify(
@@ -151,10 +168,17 @@ def _require_task_access(actor, task: Task) -> None:
         raise PermissionDenied("Você não pode acessar esta tarefa.")
 
 
-def _require_task_editor(actor, task: Task) -> None:
+def _require_task_editor(actor, task: Task, *, action: str = "update") -> None:
     if task.is_terminal:
         raise ValidationError("Tarefas encerradas são imutáveis.")
-    if task.assignee_id != actor.pk and not can_manage_task(actor, task):
+    if not has_action_capability(
+        actor,
+        CapabilityCode.TASKS_MANAGE,
+        action,
+        unit_id=_scope_value(task.unit_id),
+    ):
+        raise PermissionDenied("Você não possui permissão para editar esta tarefa.")
+    if task.assignee_id != actor.pk and not can_manage_task(actor, task, action=action):
         raise PermissionDenied("Você não pode alterar esta tarefa.")
 
 
@@ -178,9 +202,10 @@ def create_project(
     from .project_services import lock_graph
 
     lock_graph()
-    if not has_capability(
+    if not has_action_capability(
         actor,
         CapabilityCode.PROJECTS_MANAGE,
+        "create",
         unit_id=_scope_value(getattr(unit, "pk", unit)),
     ):
         raise PermissionDenied("Você não pode criar projetos neste escopo.")
@@ -217,7 +242,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
 
     lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
-    if not can_manage_project(actor, project):
+    if not can_manage_project(actor, project, action="update"):
         raise PermissionDenied("Você não pode administrar este projeto.")
     controlled = {
         "title",
@@ -254,7 +279,7 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
 
     lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
-    if not can_manage_project(actor, project):
+    if not can_manage_project(actor, project, action="execute"):
         raise PermissionDenied("Você não pode administrar este projeto.")
     if target_status == ProjectStatus.COMPLETED:
         charter = getattr(project, "charter", None)
@@ -302,7 +327,7 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
 @transaction.atomic
 def add_project_member(*, actor, project: Project, user, unit) -> ProjectMember:
     project = Project.objects.select_for_update().get(pk=project.pk)
-    if not can_manage_project(actor, project):
+    if not can_manage_project(actor, project, action="assign"):
         raise PermissionDenied("Você não pode administrar a equipe deste projeto.")
     member = ProjectMember(project=project, user=user, unit=unit, added_by=actor)
     member.full_clean()
@@ -323,7 +348,7 @@ def add_project_member(*, actor, project: Project, user, unit) -> ProjectMember:
 @transaction.atomic
 def remove_project_member(*, actor, member: ProjectMember) -> None:
     member = ProjectMember.objects.select_for_update().select_related("project", "user").get(pk=member.pk)
-    if not can_manage_project(actor, member.project):
+    if not can_manage_project(actor, member.project, action="assign"):
         raise PermissionDenied("Você não pode administrar a equipe deste projeto.")
     project = member.project
     username = member.user.get_username()
@@ -332,17 +357,27 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
 
 
 def _can_create_task_for(actor, *, project, unit, assignee, pooled: bool) -> bool:
-    if project and can_manage_project(actor, project):
-        return True
     if project and not can_view_project_detail(actor, project):
         return False
-    if has_capability(
+    if has_action_capability(
         actor,
         CapabilityCode.TASKS_MANAGE,
+        "create",
         unit_id=_scope_value(getattr(unit, "pk", unit)),
     ):
         return True
-    return bool(not project and not pooled and assignee and assignee.pk == actor.pk)
+    return bool(
+        not project
+        and not pooled
+        and assignee
+        and assignee.pk == actor.pk
+        and has_action_capability(
+            actor,
+            CapabilityCode.TASKS_MANAGE,
+            "create",
+            unit_id=_scope_value(getattr(unit, "pk", unit)),
+        )
+    )
 
 
 @transaction.atomic
@@ -424,6 +459,13 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     self_owned = bool(
         task.project_id is None and task.created_by_id == actor.pk and task.assignee_id == actor.pk
     )
+    if not has_action_capability(
+        actor,
+        CapabilityCode.TASKS_MANAGE,
+        "update",
+        unit_id=_scope_value(task.unit_id),
+    ):
+        raise PermissionDenied("Você não possui permissão para editar esta tarefa.")
     if not self_owned and not can_manage_task(actor, task):
         raise PermissionDenied("Você não pode editar esta tarefa.")
     editable = {
@@ -487,7 +529,7 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
     )
     if task.is_terminal:
         raise ValidationError("Não é possível atribuir tarefa encerrada.")
-    if not can_manage_task(actor, task):
+    if not can_reassign_task(actor, task):
         raise PermissionDenied("Você não pode atribuir esta tarefa.")
     if assignee is None:
         raise ValidationError("Use a ação de devolução ao pool e informe a justificativa.")
@@ -558,7 +600,7 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         raise ValidationError("Tarefa encerrada não pode voltar ao pool.")
     if not (task.required_role_id or task.required_capability_id):
         raise ValidationError("Esta tarefa não possui função de pool registrada.")
-    if task.assignee_id != actor.pk and not can_manage_task(actor, task):
+    if task.assignee_id != actor.pk and not can_reassign_task(actor, task):
         raise PermissionDenied("Você não pode devolver esta tarefa.")
     from .project_services import guard_execution_reset
 
@@ -614,6 +656,21 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
     """Validate and change an in-memory task; persistence belongs to the caller."""
     action = action.strip().casefold()
     justification = justification.strip()
+    permission_action = {
+        "start": "execute",
+        "wait": "execute",
+        "block": "execute",
+        "done": "execute",
+        "cancel": "delete",
+        "reopen": "update",
+    }.get(action)
+    if permission_action is None or not has_action_capability(
+        actor,
+        CapabilityCode.TASKS_MANAGE,
+        permission_action,
+        unit_id=_scope_value(task.unit_id),
+    ):
+        raise PermissionDenied("Você não possui a permissão para esta ação da tarefa.")
     from .project_services import guard_transition
 
     guard_transition(task, action, dependencies=dependencies, grouped=grouped)
@@ -674,7 +731,7 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
         task.closed_at = timezone.now()
         task.status_note = justification
     elif action == "cancel":
-        if not can_manage_task(actor, task):
+        if not can_manage_task(actor, task, action="delete"):
             raise PermissionDenied("Você não pode cancelar esta tarefa.")
         if task.source_managed:
             raise ValidationError("Cancele esta atividade no módulo de origem.")
@@ -760,7 +817,7 @@ def transition_task(*, actor, task: Task, action: str, justification: str = "") 
 @transaction.atomic
 def add_checklist_item(*, actor, task: Task, title: str) -> TaskChecklistItem:
     task = Task.objects.select_for_update().get(pk=task.pk)
-    _require_task_editor(actor, task)
+    _require_task_editor(actor, task, action="create")
     position = (task.checklist.order_by("-position").values_list("position", flat=True).first() or 0) + 1
     item = TaskChecklistItem(task=task, title=title.strip(), position=position)
     if not item.title:
@@ -803,6 +860,13 @@ def follow_task(*, actor, task: Task, enabled: bool = True) -> None:
 def add_comment(*, actor, task: Task, body: str) -> TaskComment:
     task = Task.objects.select_for_update().get(pk=task.pk)
     _require_task_access(actor, task)
+    if not has_action_capability(
+        actor,
+        CapabilityCode.TASKS_MANAGE,
+        "create",
+        unit_id=_scope_value(task.unit_id),
+    ):
+        raise PermissionDenied("Você não possui permissão para comentar nesta tarefa.")
     comment = TaskComment(task=task, author=actor, body=body)
     comment.save()
     TaskFollower.objects.get_or_create(task=task, user=actor)
@@ -844,12 +908,19 @@ def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = N
     if task.is_terminal:
         raise ValidationError("Anexos de tarefa encerrada são imutáveis.")
     _require_task_access(actor, task)
+    if not has_action_capability(
+        actor,
+        CapabilityCode.TASKS_MANAGE,
+        "create",
+        unit_id=_scope_value(task.unit_id),
+    ):
+        raise PermissionDenied("Você não possui permissão para anexar arquivos nesta tarefa.")
     if comment and comment.task_id != task.pk:
         raise ValidationError("O comentário não pertence a esta tarefa.")
     if comment is None or (
         comment.author_id != actor.pk and task.assignee_id != actor.pk and not can_manage_task(actor, task)
     ):
-        _require_task_editor(actor, task)
+        _require_task_editor(actor, task, action="create")
     original_name, size, mime_type, digest = inspect_evidence_file(upload)
     attachment = TaskAttachment(
         task=task,
@@ -878,7 +949,18 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
         raise ValidationError("Anexos de tarefa encerrada são imutáveis.")
     if attachment.removed_at:
         raise ValidationError("Este anexo já foi retirado.")
-    if attachment.uploaded_by_id != actor.pk and not can_manage_task(actor, task):
+    if not has_action_capability(
+        actor,
+        CapabilityCode.TASKS_MANAGE,
+        "delete",
+        unit_id=_scope_value(task.unit_id),
+    ):
+        raise PermissionDenied("Você não possui permissão para retirar anexos desta tarefa.")
+    if attachment.uploaded_by_id != actor.pk and not can_manage_task(
+        actor,
+        task,
+        action="delete",
+    ):
         raise PermissionDenied("Você não pode retirar este anexo.")
     if attachment.okrcheckin_set.exists():
         raise ValidationError("Este anexo é evidência de um check-in e deve ser preservado.")
@@ -898,9 +980,10 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
 def configure_pool_policy(
     *, actor, unit=None, required_role=None, required_capability=None, self_claim_enabled=False
 ) -> TaskPoolPolicy:
-    if not has_capability(
+    if not has_action_capability(
         actor,
         CapabilityCode.TASKS_MANAGE,
+        "update",
         unit_id=_scope_value(getattr(unit, "pk", unit)),
     ):
         raise PermissionDenied("Você não pode configurar pools neste escopo.")
@@ -929,7 +1012,7 @@ def _source_defaults(spec: SourceTaskSpec) -> dict:
         "unit_id": spec.unit_id,
         "assignee_id": spec.assignee_id,
         "required_role_id": spec.required_role_id,
-        "required_capability_id": spec.required_capability_id,
+        "required_capability_id": _granular_capability_id(spec.required_capability_id),
         "priority": spec.priority,
         "kind": spec.kind,
         "origin": spec.origin,
@@ -966,7 +1049,7 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
         and spec.assignee_id is None
         and (spec.required_role_id or spec.required_capability_id)
         and task.required_role_id == spec.required_role_id
-        and task.required_capability_id == spec.required_capability_id
+        and task.required_capability_id == defaults["required_capability_id"]
         and task.kind == spec.kind
         and str(task.unit_id or "") == str(spec.unit_id or "")
     )
@@ -1052,7 +1135,9 @@ def _task_managers(task: Task) -> Iterable:
         return
     assignments = RoleAssignment.objects.filter(
         role__active=True,
-        role__capabilities__code=CapabilityCode.TASKS_MANAGE,
+        role__capabilities__code__in=action_capability_candidates(
+            CapabilityCode.TASKS_MANAGE, "update"
+        ),
         user__is_active=True,
     ).select_related("user")
     if task.unit_id:

@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 
 from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit
-from core.permissions import apply_active_unit_scope, has_capability
+from core.permissions import apply_active_unit_scope, has_action_capability
 from core.unit_scope import active_unit_scope
 
 from .forms import (
@@ -49,6 +49,7 @@ from .permissions import (
     can_claim_task,
     can_manage_project,
     can_manage_task,
+    can_reassign_task,
     can_view_project_detail,
     can_view_project_summary,
     can_view_task,
@@ -159,14 +160,16 @@ def project_list(request: HttpRequest) -> HttpResponse:
         "selected_unit": unit_id,
         "statuses": ProjectStatus.choices,
         "units": OrganizationUnit.objects.filter(active=True),
-        "can_create": has_capability(request.user, CapabilityCode.PROJECTS_MANAGE),
+        "can_create": has_action_capability(request.user, CapabilityCode.PROJECTS_MANAGE, "create"),
     }
     return render(request, "management/project_list.html", context)
 
 
 @login_required
 def project_create(request: HttpRequest) -> HttpResponse:
-    form = ProjectForm(request.POST or None)
+    if not has_action_capability(request.user, CapabilityCode.PROJECTS_MANAGE, "create"):
+        raise PermissionDenied
+    form = ProjectForm(request.POST or None, actor=request.user)
     if request.method == "POST" and form.is_valid():
         try:
             project = create_project(actor=request.user, **form.cleaned_data)
@@ -219,14 +222,14 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "project": project,
         "detailed": detailed,
         "can_manage": can_manage_project(request.user, project),
+        "can_execute_project": can_manage_project(request.user, project, action="execute"),
+        "can_assign_members": can_manage_project(request.user, project, action="assign"),
         "can_create_task": detailed
-        and (
-            project.manager_id == request.user.pk
-            or has_capability(
-                request.user,
-                CapabilityCode.TASKS_MANAGE,
-                unit_id=str(project.unit_id) if project.unit_id else "",
-            )
+        and has_action_capability(
+            request.user,
+            CapabilityCode.TASKS_MANAGE,
+            "create",
+            unit_id=str(project.unit_id) if project.unit_id else "",
         ),
         "member_form": ProjectMemberForm(),
         "visible_tasks": visible_tasks,
@@ -239,7 +242,7 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
     project = get_object_or_404(Project, pk=pk)
     if not can_manage_project(request.user, project):
         raise PermissionDenied
-    form = ProjectForm(request.POST or None, instance=project)
+    form = ProjectForm(request.POST or None, instance=project, actor=request.user)
     if request.method == "POST" and form.is_valid():
         try:
             project = update_project(actor=request.user, project=project, **form.cleaned_data)
@@ -408,7 +411,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         ),
         "domains": accessible.exclude(domain="").values_list("domain", flat=True).distinct(),
         "kinds": TaskKind.choices,
-        "can_manage_pools": has_capability(request.user, CapabilityCode.TASKS_MANAGE),
+        "can_manage_pools": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "update"),
         "counters": {
             "open": open_tasks.count(),
             "overdue": open_tasks.filter(due_date__lt=today).count(),
@@ -425,16 +428,16 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         project = get_object_or_404(Project, pk=project_pk)
         if not (
             can_view_project_detail(request.user, project)
-            and (
-                project.manager_id == request.user.pk
-                or has_capability(
-                    request.user,
-                    CapabilityCode.TASKS_MANAGE,
-                    unit_id=str(project.unit_id) if project.unit_id else "",
-                )
+            and has_action_capability(
+                request.user,
+                CapabilityCode.TASKS_MANAGE,
+                "create",
+                unit_id=str(project.unit_id) if project.unit_id else "",
             )
         ):
             raise PermissionDenied
+    elif not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"):
+        raise PermissionDenied
     form = TaskForm(request.POST or None, actor=request.user, project=project)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data.copy()
@@ -489,8 +492,16 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     context = {
         "task": task,
         "can_manage": can_manage_task(request.user, task),
+        "can_assign": can_reassign_task(request.user, task),
+        "can_cancel": can_manage_task(request.user, task, action="delete"),
         "can_claim": can_claim_task(request.user, task),
-        "can_execute": task.assignee_id == request.user.pk,
+        "can_execute": task.assignee_id == request.user.pk
+        and has_action_capability(
+            request.user,
+            CapabilityCode.TASKS_MANAGE,
+            "execute",
+            unit_id=str(task.unit_id or ""),
+        ),
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}),
         "reason_form": ReasonForm(),
@@ -498,11 +509,40 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "comment_form": CommentForm(),
         "attachment_form": AttachmentForm(),
         "can_edit_content": not task.is_terminal
+        and has_action_capability(
+            request.user,
+            CapabilityCode.TASKS_MANAGE,
+            "update",
+            unit_id=str(task.unit_id or ""),
+        )
         and (task.assignee_id == request.user.pk or can_manage_task(request.user, task)),
+        "can_create_content": not task.is_terminal
+        and has_action_capability(
+            request.user,
+            CapabilityCode.TASKS_MANAGE,
+            "create",
+            unit_id=str(task.unit_id or ""),
+        )
+        and (
+            task.assignee_id == request.user.pk
+            or can_manage_task(request.user, task, action="create")
+        ),
+        "can_comment": has_action_capability(
+            request.user,
+            CapabilityCode.TASKS_MANAGE,
+            "create",
+            unit_id=str(task.unit_id or ""),
+        ),
         "can_edit_task": not task.source_managed
         and not task.is_terminal
         and (
-            (
+            has_action_capability(
+                request.user,
+                CapabilityCode.TASKS_MANAGE,
+                "update",
+                unit_id=str(task.unit_id or ""),
+            )
+            and (
                 task.project_id is None
                 and task.created_by_id == request.user.pk
                 and task.assignee_id == request.user.pk
@@ -512,7 +552,14 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     }
     for attachment in task.attachments.all():
         attachment.can_remove = bool(
-            not task.is_terminal and (attachment.uploaded_by_id == request.user.pk or context["can_manage"])
+            not task.is_terminal
+            and has_action_capability(
+                request.user,
+                CapabilityCode.TASKS_MANAGE,
+                "delete",
+                unit_id=str(task.unit_id or ""),
+            )
+            and (attachment.uploaded_by_id == request.user.pk or context["can_cancel"])
         )
     context["task_level_attachments"] = [
         attachment for attachment in task.attachments.all() if attachment.comment_id is None
@@ -520,16 +567,28 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     for comment in task.comments.all():
         comment.can_attach = bool(
             not task.is_terminal
+            and has_action_capability(
+                request.user,
+                CapabilityCode.TASKS_MANAGE,
+                "create",
+                unit_id=str(task.unit_id or ""),
+            )
             and (
                 comment.author_id == request.user.pk
                 or task.assignee_id == request.user.pk
-                or context["can_manage"]
+                or can_manage_task(request.user, task, action="create")
             )
         )
         for attachment in comment.attachments.all():
             attachment.can_remove = bool(
                 not task.is_terminal
-                and (attachment.uploaded_by_id == request.user.pk or context["can_manage"])
+                and has_action_capability(
+                    request.user,
+                    CapabilityCode.TASKS_MANAGE,
+                    "delete",
+                    unit_id=str(task.unit_id or ""),
+                )
+                and (attachment.uploaded_by_id == request.user.pk or context["can_cancel"])
             )
     return render(request, "management/task_detail.html", context)
 
@@ -542,7 +601,12 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
         and task.created_by_id == request.user.pk
         and task.assignee_id == request.user.pk
     )
-    if task.source_managed or (not self_owned and not can_manage_task(request.user, task)):
+    if task.source_managed or not has_action_capability(
+        request.user,
+        CapabilityCode.TASKS_MANAGE,
+        "update",
+        unit_id=str(task.unit_id or ""),
+    ) or (not self_owned and not can_manage_task(request.user, task)):
         raise PermissionDenied
     form = TaskForm(request.POST or None, instance=task, actor=request.user)
     for field in ("assignee", "required_role", "required_capability"):
@@ -723,6 +787,13 @@ def task_attachment_add(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def task_attachment_download(request: HttpRequest, pk, attachment_pk) -> HttpResponse:
     task = _task_for_user(request.user, pk)
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.TASKS_MANAGE,
+        "export",
+        unit_id=str(task.unit_id or ""),
+    ):
+        raise PermissionDenied
     attachment = get_object_or_404(TaskAttachment, pk=attachment_pk, task=task, removed_at__isnull=True)
     if not attachment.file:
         raise Http404
@@ -758,7 +829,7 @@ def task_attachment_remove(request: HttpRequest, pk, attachment_pk) -> HttpRespo
 
 @login_required
 def pool_policy_list(request: HttpRequest) -> HttpResponse:
-    if not has_capability(request.user, CapabilityCode.TASKS_MANAGE):
+    if not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "update"):
         raise PermissionDenied
     query = request.GET.get("q", "").strip()
     claim = request.GET.get("claim", "").strip()
@@ -768,9 +839,10 @@ def pool_policy_list(request: HttpRequest) -> HttpResponse:
     allowed_ids = [
         policy.pk
         for policy in policies
-        if has_capability(
+        if has_action_capability(
             request.user,
             CapabilityCode.TASKS_MANAGE,
+            "update",
             unit_id=str(policy.unit_id) if policy.unit_id else "",
         )
     ]
@@ -795,13 +867,14 @@ def pool_policy_list(request: HttpRequest) -> HttpResponse:
 @login_required
 def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
     policy = get_object_or_404(TaskPoolPolicy, pk=pk) if pk else None
-    if policy is not None and not has_capability(
+    if policy is not None and not has_action_capability(
         request.user,
         CapabilityCode.TASKS_MANAGE,
+        "update",
         unit_id=str(policy.unit_id) if policy.unit_id else "",
     ):
         raise PermissionDenied
-    if policy is None and not has_capability(request.user, CapabilityCode.TASKS_MANAGE):
+    if policy is None and not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"):
         raise PermissionDenied
     form = TaskPoolPolicyForm(request.POST or None, instance=policy)
     if request.method == "POST" and form.is_valid():
@@ -828,7 +901,7 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
 def planning_action_projects(request, pk):
     from django import forms
 
-    from core.permissions import globally_scoped, permitted_unit_ids
+    from core.permissions import action_capability_candidates, globally_scoped, permitted_unit_ids
     from governance.services.planning_workspace import cycle_url, managers
     from work.planning import action_for_user, eligible_projects, link_project, project_references
 
@@ -864,6 +937,10 @@ def planning_action_projects(request, pk):
     predecessors = (
         project_references(action.predecessor_action, request.user) if action.predecessor_action_id else []
     )
+    project_create_capabilities = action_capability_candidates(
+        CapabilityCode.PROJECTS_MANAGE,
+        "create",
+    )
     return render(
         request,
         "management/planning_action_projects.html",
@@ -875,8 +952,8 @@ def planning_action_projects(request, pk):
             "editable": editable,
             "can_create": editable
             and (
-                globally_scoped(request.user, capability=CapabilityCode.PROJECTS_MANAGE)
-                or bool(permitted_unit_ids(request.user, capability=CapabilityCode.PROJECTS_MANAGE))
+                globally_scoped(request.user, project_create_capabilities)
+                or bool(permitted_unit_ids(request.user, project_create_capabilities))
             ),
             "navigation_cycle": cycle,
             "cancel_url": cycle_url(cycle, "plan", revision=action.plan_revision, section="actions"),
@@ -886,13 +963,22 @@ def planning_action_projects(request, pk):
 
 @login_required
 def planning_action_project_create(request, pk):
-    from core.permissions import globally_scoped, permitted_unit_ids, scope_queryset
+    from core.permissions import (
+        action_capability_candidates,
+        globally_scoped,
+        permitted_unit_ids,
+        scope_queryset,
+    )
     from work.planning import action_for_user, create_linked_project
 
     action = action_for_user(request.user, pk, edit=True)
     cycle = action.plan_revision.plan.cycle
-    global_creation = globally_scoped(request.user, capability=CapabilityCode.PROJECTS_MANAGE)
-    unit_ids = permitted_unit_ids(request.user, capability=CapabilityCode.PROJECTS_MANAGE)
+    project_create_capabilities = action_capability_candidates(
+        CapabilityCode.PROJECTS_MANAGE,
+        "create",
+    )
+    global_creation = globally_scoped(request.user, project_create_capabilities)
+    unit_ids = permitted_unit_ids(request.user, project_create_capabilities)
     if not global_creation and not unit_ids:
         raise PermissionDenied("Você não possui permissão para criar projetos.")
     initial = {
@@ -912,7 +998,7 @@ def planning_action_project_create(request, pk):
     unit = cycle.covered_units.first() if cycle.scope != "INSTITUTIONAL" else None
     if unit:
         initial["unit"] = unit
-    form = ProjectForm(request.POST or None, initial=initial)
+    form = ProjectForm(request.POST or None, initial=initial, actor=request.user)
     if cycle.scope != "INSTITUTIONAL":
         form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
             pk__in=cycle.covered_units.values("pk")

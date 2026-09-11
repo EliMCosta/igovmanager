@@ -8,7 +8,7 @@ from django.db import transaction
 from django.urls import reverse
 
 from compliance.models import CatalogImportStatus, SCFCatalogImport
-from core.models import BackgroundJob, CapabilityCode, JobStatus
+from core.models import BackgroundJob, JobStatus
 from governance.models import ImportBatch, ImportStatus
 from governance.services.responsibilities import collect_open_responsibilities
 from integrations.models import ExternalMapping, SyncState
@@ -20,10 +20,10 @@ from .services import ReconciliationResult, close_source_task, upsert_source_tas
 logger = logging.getLogger(__name__)
 
 FUNCTIONAL_CAPABILITIES = {
-    ("contratos", "execute"): CapabilityCode.CONTRACTS_INSPECT,
-    ("documentos-direcionadores", "execute"): CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
-    ("planejamento", "execute"): CapabilityCode.PLANNING_MANAGE,
-    ("publicacoes", "execute"): CapabilityCode.PUBLICATIONS_PREPARE,
+    ("contratos", "execute"): "contracts.inspection.execute",
+    ("documentos-direcionadores", "execute"): "governance.guiding_documents.execute",
+    ("planejamento", "execute"): "governance.planning.execute",
+    ("publicacoes", "execute"): "publication.content.execute",
 }
 
 
@@ -224,13 +224,13 @@ def _operation_specs() -> list[SourceTaskSpec]:
                 title=f"Trabalho com erro definitivo: {job.job_type}",
                 description=job.last_error[:2000],
                 unit_id=None,
-                required_capability_id=CapabilityCode.JOBS_RETRY,
+                required_capability_id="operation.jobs.execute",
                 priority=WorkPriority.URGENT,
                 kind=TaskKind.ALERT,
                 origin=TaskOrigin.OPERATION,
                 domain="Fila de processamento",
                 source_url=reverse("management:job-detail", args=[job.pk]),
-                snapshot={"access_capability": CapabilityCode.JOBS_RETRY},
+                snapshot={"access_capability": "operation.jobs.retry"},
             )
         )
     for mapping in ExternalMapping.objects.filter(state=SyncState.CONFLICT).select_related("connection"):
@@ -242,13 +242,13 @@ def _operation_specs() -> list[SourceTaskSpec]:
                 title=f"Resolver conflito GLPI: {mapping.entity_type} {mapping.external_id}",
                 description=mapping.last_error or "Há divergências entre o registro local e o GLPI.",
                 unit_id=None,
-                required_capability_id=CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+                required_capability_id="operation.synced-data.execute",
                 priority=WorkPriority.HIGH,
                 kind=TaskKind.ALERT,
                 origin=TaskOrigin.OPERATION,
                 domain="Integrações",
                 source_url=reverse("management:integration-mapping-detail", args=[mapping.pk]),
-                snapshot={"access_capability": CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE},
+                snapshot={"access_capability": "operation.synced-data.execute"},
             )
         )
     for batch in ImportBatch.objects.filter(status=ImportStatus.VALIDATED).select_related("uploaded_by"):
@@ -267,7 +267,7 @@ def _operation_specs() -> list[SourceTaskSpec]:
                 domain="Importações",
                 source_url=reverse("management:import-detail", args=[batch.pk]),
                 snapshot={
-                    "access_capability": CapabilityCode.CONTRACT_IMPORT_MANAGE,
+                    "access_capability": "operation.contract-imports.manage",
                     "participant_ids": [batch.uploaded_by_id],
                 },
             )
@@ -290,7 +290,7 @@ def _operation_specs() -> list[SourceTaskSpec]:
                 domain="Importações",
                 source_url=reverse("management:scf-import-detail", args=[batch.pk]),
                 snapshot={
-                    "access_capability": CapabilityCode.SCF_CATALOG_IMPORT,
+                    "access_capability": "compliance.catalog.import",
                     "participant_ids": [batch.uploaded_by_id],
                 },
             )

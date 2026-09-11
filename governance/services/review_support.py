@@ -7,8 +7,8 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet
 
 from core.audit import audit_request_id, audit_source
-from core.models import AuditEvent, BackgroundJob, CapabilityCode, Notification, NotificationSeverity
-from core.permissions import has_any_capability
+from core.models import AuditEvent, BackgroundJob, Notification, NotificationSeverity
+from core.permissions import action_capability_candidates, has_action_capability
 
 
 def _unit_scope(unit_id) -> str:
@@ -18,7 +18,13 @@ def _unit_scope(unit_id) -> str:
 def reviewer_queryset(
     *, roles: Iterable[str], unit_id=None, exclude_user_ids: Iterable[int] = ()
 ) -> QuerySet:
-    capability_values = list(dict.fromkeys(roles))
+    capability_values = list(
+        dict.fromkeys(
+            candidate
+            for role in roles
+            for candidate in action_capability_candidates(role, "review")
+        )
+    )
     assignment_scope = Q(role_assignments__unit__isnull=True)
     if unit_id:
         assignment_scope |= Q(role_assignments__unit_id=unit_id)
@@ -26,14 +32,11 @@ def reviewer_queryset(
         get_user_model()
         .objects.filter(is_active=True)
         .filter(
-            Q(is_superuser=True)
-            | (
-                Q(
-                    role_assignments__role__active=True,
-                    role_assignments__role__capabilities__code__in=capability_values,
-                )
-                & assignment_scope
+            Q(
+                role_assignments__role__active=True,
+                role_assignments__role__capabilities__code__in=capability_values,
             )
+            & assignment_scope
         )
         .exclude(pk__in=set(exclude_user_ids))
         .distinct()
@@ -55,9 +58,10 @@ def validate_reviewer(
         raise ValidationError("O revisor selecionado não está ativo.")
     if reviewer.pk in set(exclude_user_ids):
         raise ValidationError("O revisor deve ser diferente de quem elaborou ou submeteu o item.")
-    if not all(role in CapabilityCode.values for role in roles):
-        raise ValidationError("A elegibilidade do revisor deve usar capacidades de negócio.")
-    if not has_any_capability(reviewer, *roles, unit_id=_unit_scope(unit_id)):
+    if not all(
+        has_action_capability(reviewer, role, "review", unit_id=_unit_scope(unit_id))
+        for role in roles
+    ):
         raise ValidationError("O revisor não possui a capacidade no escopo deste item.")
 
 

@@ -12,7 +12,7 @@ from compliance.models import ComplianceProgram, ControlTest
 from compliance.services.procedures import draft_revision, review_revision, submit_revision
 from compliance.services.programs import activate_baseline
 from compliance.services.workflow import approve_assessment, start_campaign, submit_assessment
-from core.models import Notification, Role
+from core.models import Notification, Role, RoleAssignment
 from governance.models import GRCReport, ReferenceValue, ReferenceValueKind, RiskManagementProgram
 from governance.services import grc_reports as reports
 from governance.services import institutional_risks as risks
@@ -20,6 +20,7 @@ from tests import test_compliance as compliance_cases
 from tests.planning_helpers import plan_execution
 from tests.test_compliance import configured_baseline
 from tests.test_risk_governance import create_risk
+from tests.test_work import grant_work_management
 
 catalog_factory = compliance_cases.catalog_factory
 
@@ -186,9 +187,10 @@ def test_finding_owner_can_decide_disposition(grc_case, user_factory, client, de
 
     finding = failed_assessment(grc_case).findings.get()
     owner = user_factory(role=Role.EDITOR)
+    RoleAssignment.objects.create(user=owner, role=Role.COMPLIANCE_MANAGER, unit=None)
     finding.owner = owner
     finding.save()
-    assert not can_edit_finding(owner, finding)
+    assert can_edit_finding(owner, finding)
     for role in (Role.EDITOR, Role.AUDITOR):
         outsider = user_factory(role=role)
         with pytest.raises(PermissionDenied):
@@ -404,6 +406,7 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
     from work.services import transition_task
 
     owner, _, _, _, risk = grc_case
+    grant_work_management(owner)
     risk.external_decision_required = True
     risk.save()
     task = risks.add_treatment_task(

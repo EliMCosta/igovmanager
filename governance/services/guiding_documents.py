@@ -15,10 +15,9 @@ from core.models import (
     CapabilityCode,
     Notification,
     NotificationSeverity,
-    Role,
     RoleAssignment,
 )
-from core.permissions import has_any_capability, has_role
+from core.permissions import action_capability_candidates, has_action_capability
 from governance.models import (
     GuidingDocument,
     GuidingDocumentKind,
@@ -46,16 +45,6 @@ GUIDING_DOCUMENT_REVIEW_ROLES = (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,)
 
 def inspect_guiding_document_pdf(upload) -> tuple[str, int, str, str]:
     return inspect_safe_pdf(upload, document_label="documento direcionador")
-
-
-def can_manage_guiding_document(user, document: GuidingDocument) -> bool:
-    unit_id = "" if document.unit_id is None else str(document.unit_id)
-    return has_any_capability(user, CapabilityCode.GUIDING_DOCUMENTS_MANAGE, unit_id=unit_id)
-
-
-def _ensure_manager(user, document: GuidingDocument) -> None:
-    if not can_manage_guiding_document(user, document):
-        raise PermissionDenied("Você não pode manter documentos direcionadores neste escopo.")
 
 
 def revision_content_hash(revision: GuidingDocumentRevision) -> str:
@@ -218,7 +207,14 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
         .select_related("document", "created_by")
         .get(pk=revision.pk)
     )
-    _ensure_manager(actor, revision.document)
+    unit_id = "" if revision.document.unit_id is None else str(revision.document.unit_id)
+    if not has_action_capability(
+        actor,
+        CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+        "publish",
+        unit_id=unit_id,
+    ):
+        raise PermissionDenied("Você não possui permissão para submeter este documento para publicação.")
     if revision.state not in {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}:
         raise ValidationError("Somente revisões editáveis podem ser enviadas para revisão.")
     validate_reviewer(
@@ -263,6 +259,14 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
     )
     if revision.state != GuidingDocumentRevisionState.REVIEW:
         raise ValidationError("Somente uma revisão em análise pode ser devolvida.")
+    unit_id = "" if revision.document.unit_id is None else str(revision.document.unit_id)
+    if not has_action_capability(
+        actor,
+        CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
+        "review",
+        unit_id=unit_id,
+    ):
+        raise PermissionDenied("Você não possui permissão para revisar este documento.")
     require_assigned_reviewer(
         revision.reviewer,
         actor,
@@ -300,6 +304,14 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
     )
     if revision.state != GuidingDocumentRevisionState.REVIEW:
         raise ValidationError("A revisão não está aguardando aprovação.")
+    unit_id = "" if revision.document.unit_id is None else str(revision.document.unit_id)
+    if not has_action_capability(
+        actor,
+        CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
+        "approve",
+        unit_id=unit_id,
+    ):
+        raise PermissionDenied("Você não possui permissão para aprovar este documento.")
     require_assigned_reviewer(
         revision.reviewer,
         actor,
@@ -352,8 +364,11 @@ def reassign_revision(
     if revision.state != GuidingDocumentRevisionState.REVIEW:
         raise ValidationError("Somente uma revisão em análise pode ser reatribuída.")
     unit_id = "" if revision.document.unit_id is None else str(revision.document.unit_id)
-    if not has_role(actor, Role.ADMIN, unit_id=unit_id):
-        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+    if not any(
+        has_action_capability(actor, role, "reassign", unit_id=unit_id)
+        for role in GUIDING_DOCUMENT_REVIEW_ROLES
+    ):
+        raise ValidationError("Você não possui a permissão para reatribuir a revisão.")
     reason = reason.strip()
     if not reason:
         raise ValidationError("Informe o motivo da reatribuição.")
@@ -388,7 +403,14 @@ def reassign_revision(
 def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) -> GuidingDocumentRevision:
     document = GuidingDocument.objects.select_for_update().get(pk=revision.document_id)
     revision = GuidingDocumentRevision.objects.select_for_update(of=("self",)).get(pk=revision.pk)
-    _ensure_manager(actor, document)
+    unit_id = "" if document.unit_id is None else str(document.unit_id)
+    if not has_action_capability(
+        actor,
+        CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+        "publish",
+        unit_id=unit_id,
+    ):
+        raise PermissionDenied("Você não possui permissão para retirar este documento.")
     if revision.state != GuidingDocumentRevisionState.APPROVED:
         raise ValidationError("Somente a revisão aprovada atual pode ser revogada.")
     reason = reason.strip()
@@ -432,13 +454,17 @@ def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
 def _notification_recipients(document: GuidingDocument):
     assignments = RoleAssignment.objects.filter(
         role__active=True,
-        role__capabilities__code=CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
+        role__capabilities__code__in=action_capability_candidates(
+            CapabilityCode.GUIDING_DOCUMENTS_REVIEW, "review"
+        ),
         unit__isnull=True,
     )
     if document.unit_id:
         assignments = RoleAssignment.objects.filter(
             role__active=True,
-            role__capabilities__code=CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
+            role__capabilities__code__in=action_capability_candidates(
+                CapabilityCode.GUIDING_DOCUMENTS_REVIEW, "review"
+            ),
         ).filter(Q(unit__isnull=True) | Q(unit_id=document.unit_id))
     user_ids = set(assignments.values_list("user_id", flat=True))
     user_ids.add(document.owner_id)

@@ -11,7 +11,7 @@ from compliance.models import (
 )
 from compliance.services.dashboard import effective_control_rows
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity
-from core.permissions import has_any_capability, scope_queryset
+from core.permissions import has_action_capability, scope_queryset
 from governance.models import (
     GovernanceRisk,
     GovernanceRiskAssessment,
@@ -43,8 +43,11 @@ def can_manage_risk(user, risk: GovernanceRisk | None = None) -> bool:
     if not user or not user.is_authenticated:
         return False
     if risk is None:
-        return has_any_capability(user, *RISK_WRITE_ROLES)
-    return has_any_capability(user, *RISK_WRITE_ROLES, unit_id=str(risk.unit_id))
+        return any(has_action_capability(user, role, "update") for role in RISK_WRITE_ROLES)
+    return any(
+        has_action_capability(user, role, "update", unit_id=str(risk.unit_id))
+        for role in RISK_WRITE_ROLES
+    )
 
 
 def _ensure_risk_manager(actor, risk: GovernanceRisk) -> None:
@@ -53,7 +56,7 @@ def _ensure_risk_manager(actor, risk: GovernanceRisk) -> None:
 
 
 def ensure_risk_treatment_owner(actor, risk: GovernanceRisk, changes: dict) -> None:
-    if actor.is_superuser or actor.pk == risk.owner_id:
+    if actor.pk == risk.owner_id:
         return
     if changes.get("_acceptance_changed"):
         raise PermissionDenied("Somente o responsável pelo risco pode registrar tratamento ou aceitação.")
@@ -74,7 +77,7 @@ def _current_policy() -> RiskPolicy:
 
 @transaction.atomic
 def approve_risk_policy(policy: RiskPolicy, actor) -> RiskPolicy:
-    if not has_any_capability(actor, CapabilityCode.GOVERNANCE_MANAGE, unit_id=""):
+    if not has_action_capability(actor, CapabilityCode.GOVERNANCE_MANAGE, "approve", unit_id=""):
         raise PermissionDenied("Somente a governança institucional pode aprovar a política de risco.")
     policy = RiskPolicy.objects.select_for_update().get(pk=policy.pk)
     if policy.state != RiskPolicyState.DRAFT:
@@ -134,7 +137,7 @@ def record_risk_snapshot(
     from governance.services.institutional_risks import validate_risk_progress
 
     validate_risk_progress(risk, rationale=rationale)
-    if risk.response == RiskResponse.ACCEPT and not actor.is_superuser and actor.pk != risk.owner_id:
+    if risk.response == RiskResponse.ACCEPT and actor.pk != risk.owner_id:
         raise PermissionDenied("Somente o responsável pelo risco pode registrar tratamento ou aceitação.")
     policy = _current_policy()
     if risk.response == RiskResponse.ACCEPT and not accepted_until:
@@ -205,7 +208,7 @@ def assess_risk(
 ) -> GovernanceRiskAssessment:
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     _ensure_risk_manager(actor, risk)
-    if actor.pk != risk.owner_id and not actor.is_superuser:
+    if actor.pk != risk.owner_id:
         raise PermissionDenied("A avaliação deve ser registrada pelo responsável pelo risco.")
     for field, value in {
         "probability": inherent_probability,

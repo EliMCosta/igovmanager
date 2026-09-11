@@ -16,12 +16,11 @@ from django.urls import reverse
 from django.utils import timezone
 from weasyprint import HTML
 
-from core.models import BackgroundJob, CapabilityCode, NotificationSeverity, OrganizationUnit, Role
+from core.models import BackgroundJob, CapabilityCode, NotificationSeverity, OrganizationUnit
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     globally_scoped,
-    has_any_capability,
-    has_role,
+    has_action_capability,
     permitted_unit_ids,
 )
 from core.unit_scope import active_unit_scope
@@ -111,6 +110,30 @@ def _json_ready(payload: Any) -> Any:
     return json.loads(json.dumps(payload, ensure_ascii=False, default=_value))
 
 
+def _planning_action(capability: str) -> str:
+    return {
+        "manage": "update",
+        "contribute": "create",
+        "approve": "approve",
+        "monitor": "update",
+    }.get(str(capability).rsplit(".", 1)[-1], "read")
+
+
+def _has_planning_capability(
+    user,
+    capability: str,
+    *,
+    unit_id=None,
+    action: str | None = None,
+) -> bool:
+    return has_action_capability(
+        user,
+        capability,
+        action or _planning_action(capability),
+        unit_id=None if unit_id is None else str(unit_id),
+    )
+
+
 def _user_name(user) -> str:
     return user.get_full_name() or user.get_username()
 
@@ -194,28 +217,45 @@ def cycle_unit_ids(cycle: PlanningCycle) -> set[str]:
     return {str(pk) for pk in cycle.covered_units.values_list("pk", flat=True)}
 
 
-def _has_cycle_capability(user, cycle: PlanningCycle, capability: str) -> bool:
+def _has_cycle_capability(
+    user,
+    cycle: PlanningCycle,
+    capability: str,
+    *,
+    action: str | None = None,
+) -> bool:
     if not user.is_authenticated:
         return False
-    if user.is_superuser:
-        return True
     if cycle.scope == PlanningScope.INSTITUTIONAL:
-        return has_any_capability(user, capability, unit_id="")
+        return _has_planning_capability(user, capability, unit_id="", action=action)
     unit_ids = cycle_unit_ids(cycle)
     return bool(unit_ids) and all(
-        has_any_capability(user, capability, unit_id=unit_id) for unit_id in unit_ids
+        _has_planning_capability(user, capability, unit_id=unit_id, action=action)
+        for unit_id in unit_ids
     )
 
 
-def _has_cycle_contributor_capability(user, cycle: PlanningCycle) -> bool:
+def _has_cycle_contributor_capability(
+    user,
+    cycle: PlanningCycle,
+    *,
+    action: str = "create",
+) -> bool:
     if not user.is_authenticated:
         return False
-    if user.is_superuser:
-        return True
     if cycle.scope == PlanningScope.INSTITUTIONAL:
-        return has_any_capability(user, CapabilityCode.PLANNING_CONTRIBUTE)
+        return _has_planning_capability(
+            user,
+            CapabilityCode.PLANNING_CONTRIBUTE,
+            action=action,
+        )
     return any(
-        has_any_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=unit_id)
+        _has_planning_capability(
+            user,
+            CapabilityCode.PLANNING_CONTRIBUTE,
+            unit_id=unit_id,
+            action=action,
+        )
         for unit_id in cycle_unit_ids(cycle)
     )
 
@@ -227,11 +267,14 @@ def _is_cycle_team_member(user, cycle: PlanningCycle) -> bool:
 def can_view_cycle(user, cycle: PlanningCycle, *, restricted: bool = False) -> bool:
     if not user.is_authenticated:
         return False
-    if user.is_superuser:
-        return True
     if restricted:
         return bool(
-            _is_cycle_team_member(user, cycle)
+            any(
+                has_action_capability(user, capability, "read")
+                for capability in GOVERNANCE_READ_CAPABILITIES
+            )
+            and (
+                _is_cycle_team_member(user, cycle)
             or cycle.preparation_body.members.filter(pk=user.pk).exists()
             or cycle.inventory_body.members.filter(pk=user.pk).exists()
             or cycle.final_body.members.filter(pk=user.pk).exists()
@@ -241,8 +284,11 @@ def can_view_cycle(user, cycle: PlanningCycle, *, restricted: bool = False) -> b
                 cycle.inventory_body.chair_id,
                 cycle.final_body.chair_id,
             }
+            )
         )
-    if _is_cycle_team_member(user, cycle):
+    if _is_cycle_team_member(user, cycle) and any(
+        has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
+    ):
         return True
     if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES):
         return True
@@ -255,6 +301,11 @@ def can_view_cycle(user, cycle: PlanningCycle, *, restricted: bool = False) -> b
 def scoped_planning_cycles(user):
     if not user.is_authenticated:
         return planning_cycles_for_units(user, set(), None)
+    if not any(
+        has_action_capability(user, capability, "read")
+        for capability in GOVERNANCE_READ_CAPABILITIES
+    ):
+        return PlanningCycle.objects.none()
     unit_ids = (
         None
         if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES)
@@ -268,6 +319,11 @@ def planning_cycles_for_units(user, unit_ids, scope):
         "template", "owner", "preparation_body", "inventory_body", "final_body", "current_foundation"
     ).prefetch_related("covered_units", "team_memberships__user")
     if not user.is_authenticated:
+        return queryset.none()
+    if not any(
+        has_action_capability(user, capability, "read")
+        for capability in GOVERNANCE_READ_CAPABILITIES
+    ):
         return queryset.none()
     if unit_ids is None:
         authorized = queryset
@@ -326,6 +382,14 @@ def visible_indicator_commitments(queryset, user):
 def visible_indicator_measurements(queryset, user):
     if not user.is_authenticated:
         return queryset.none()
+    if not any(
+        has_action_capability(user, capability, "read")
+        for capability in (
+            CapabilityCode.INDICATORS_MANAGE,
+            CapabilityCode.INDICATORS_REVIEW,
+        )
+    ):
+        return queryset.none()
     visible_unit_ids = (
         None
         if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES)
@@ -337,8 +401,16 @@ def visible_indicator_measurements(queryset, user):
 def visible_indicator_measurements_for_units(queryset, user, visible_unit_ids: set[str] | None):
     if not user.is_authenticated:
         return queryset.none()
+    if not any(
+        has_action_capability(user, capability, "read")
+        for capability in (
+            CapabilityCode.INDICATORS_MANAGE,
+            CapabilityCode.INDICATORS_REVIEW,
+        )
+    ):
+        return queryset.none()
     source_cycle = "source_monitoring_period__plan_revision__plan__cycle"
-    if user.is_superuser or visible_unit_ids is None:
+    if visible_unit_ids is None:
         visible_cycle = Q(source_monitoring_period__isnull=False)
     else:
         visible_cycle = Q(
@@ -356,10 +428,7 @@ def visible_indicator_measurements_for_units(queryset, user, visible_unit_ids: s
             **{f"{source_cycle}__covered_units__id__in": scope.unit_ids}
         )
 
-    if user.is_superuser:
-        restricted_cycle = Q(source_monitoring_period__isnull=False)
-    else:
-        restricted_cycle = (
+    restricted_cycle = (
             Q(
                 **{
                     f"{source_cycle}__team_memberships__user": user,
@@ -406,22 +475,42 @@ def publicly_visible_indicator_measurements(queryset):
     ).distinct()
 
 
-def ensure_cycle_manager(user, cycle: PlanningCycle) -> None:
-    if not _has_cycle_capability(user, cycle, CapabilityCode.PLANNING_MANAGE):
+def ensure_cycle_manager(user, cycle: PlanningCycle, *, action: str = "update") -> None:
+    if not _has_cycle_capability(
+        user,
+        cycle,
+        CapabilityCode.PLANNING_MANAGE,
+        action=action,
+    ):
         raise PermissionDenied("Você não pode elaborar o planejamento neste escopo.")
-    if not user.is_superuser and user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
+    if user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
         raise PermissionDenied("Você não integra a equipe deste ciclo.")
 
 
-def _has_requested_cycle_scope(user, scope: str, unit_ids: set[str]) -> bool:
+def _has_requested_cycle_scope(
+    user,
+    scope: str,
+    unit_ids: set[str],
+    *,
+    action: str = "update",
+) -> bool:
     if not user.is_authenticated:
         return False
-    if user.is_superuser:
-        return True
     if scope == PlanningScope.INSTITUTIONAL:
-        return has_any_capability(user, CapabilityCode.PLANNING_MANAGE, unit_id="")
+        return _has_planning_capability(
+            user,
+            CapabilityCode.PLANNING_MANAGE,
+            unit_id="",
+            action=action,
+        )
     return bool(unit_ids) and all(
-        has_any_capability(user, CapabilityCode.PLANNING_MANAGE, unit_id=unit_id) for unit_id in unit_ids
+        _has_planning_capability(
+            user,
+            CapabilityCode.PLANNING_MANAGE,
+            unit_id=unit_id,
+            action=action,
+        )
+        for unit_id in unit_ids
     )
 
 
@@ -440,7 +529,7 @@ def ensure_cycle_update_scope(
         raise ValidationError("Selecione ao menos uma unidade para o ciclo.")
     if requested_scope == PlanningScope.INSTITUTIONAL and unit_ids:
         raise ValidationError("Um ciclo institucional não deve limitar unidades.")
-    if not _has_requested_cycle_scope(actor, requested_scope, unit_ids):
+    if not _has_requested_cycle_scope(actor, requested_scope, unit_ids, action="update"):
         raise PermissionDenied("Você não pode mover o planejamento para este escopo.")
     if not requested_owner.is_active or not _has_requested_cycle_scope(
         requested_owner, requested_scope, unit_ids
@@ -450,21 +539,39 @@ def ensure_cycle_update_scope(
         )
 
 
-def ensure_cycle_monitor(user, cycle: PlanningCycle) -> None:
-    if not _has_cycle_capability(user, cycle, CapabilityCode.PLANNING_MONITOR):
+def ensure_cycle_monitor(user, cycle: PlanningCycle, *, action: str = "update") -> None:
+    if not _has_cycle_capability(
+        user,
+        cycle,
+        CapabilityCode.PLANNING_MONITOR,
+        action=action,
+    ):
         raise PermissionDenied("Você não pode consolidar o acompanhamento deste plano.")
-    if not user.is_superuser and user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
+    if user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
         raise PermissionDenied("Você não integra a equipe deste ciclo.")
 
 
-def ensure_monitor_contributor(user, cycle: PlanningCycle, *, owner_id=None) -> None:
-    can_monitor = _has_cycle_capability(user, cycle, CapabilityCode.PLANNING_MONITOR)
-    can_contribute = bool(user.pk == owner_id and _has_cycle_contributor_capability(user, cycle))
+def ensure_monitor_contributor(
+    user,
+    cycle: PlanningCycle,
+    *,
+    owner_id=None,
+    action: str = "update",
+) -> None:
+    can_monitor = _has_cycle_capability(
+        user,
+        cycle,
+        CapabilityCode.PLANNING_MONITOR,
+        action=action,
+    )
+    can_contribute = bool(
+        user.pk == owner_id
+        and _has_cycle_contributor_capability(user, cycle, action=action)
+    )
     if not can_monitor and not can_contribute:
         raise PermissionDenied("Você não pode atualizar o acompanhamento neste escopo.")
     if (
-        not user.is_superuser
-        and user.pk != owner_id
+        user.pk != owner_id
         and user.pk != cycle.owner_id
         and not _is_cycle_team_member(user, cycle)
     ):
@@ -483,14 +590,14 @@ def ensure_need_contributor(user, campaign: PlanningNeedCampaign, unit: Organiza
     cycle = campaign.foundation.cycle
     if cycle.scope == PlanningScope.SELECTED_UNITS and not cycle.covered_units.filter(pk=unit.pk).exists():
         raise PermissionDenied("A unidade não está coberta pelo ciclo.")
-    if not has_any_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=str(unit.pk)):
+    if not _has_planning_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=unit.pk):
         raise PermissionDenied("Você não pode contribuir por esta unidade.")
     authorized = campaign.foundation.cycle.team_memberships.filter(
         user=user,
         active=True,
-        role=PlanningTeamRole.COLLABORATOR,
+        role__in={PlanningTeamRole.COORDINATOR, PlanningTeamRole.COLLABORATOR},
     ).filter(Q(unit__isnull=True) | Q(unit=unit))
-    if not user.is_superuser and not authorized.exists():
+    if not authorized.exists():
         raise PermissionDenied("Você não está autorizado como contribuidor neste ciclo.")
 
 
@@ -501,17 +608,14 @@ def need_contributor_units(user, campaign: PlanningNeedCampaign):
     cycle = campaign.foundation.cycle
     if cycle.scope == PlanningScope.SELECTED_UNITS:
         units = units.filter(pk__in=cycle.covered_units.values("pk"))
-    if user.is_superuser:
-        return units
-
     memberships = cycle.team_memberships.filter(
         user=user,
         active=True,
-        role=PlanningTeamRole.COLLABORATOR,
+        role__in={PlanningTeamRole.COORDINATOR, PlanningTeamRole.COLLABORATOR},
     )
     if not memberships.filter(unit__isnull=True).exists():
         units = units.filter(pk__in=memberships.filter(unit__isnull=False).values("unit_id"))
-    if has_any_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=""):
+    if _has_planning_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=""):
         return units
     return units.filter(
         pk__in=permitted_unit_ids(
@@ -584,8 +688,7 @@ def _validate_decision_recorder(recorder, actor, cycle: PlanningCycle, body) -> 
     if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_APPROVE):
         raise ValidationError("O registrador não possui a capacidade de aprovação neste escopo.")
     if (
-        not recorder.is_superuser
-        and recorder.pk != body.chair_id
+        recorder.pk != body.chair_id
         and not body.members.filter(pk=recorder.pk).exists()
     ):
         raise ValidationError("O registrador deve integrar a instância de governança selecionada.")
@@ -594,12 +697,22 @@ def _validate_decision_recorder(recorder, actor, cycle: PlanningCycle, body) -> 
 @transaction.atomic
 def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
     cycle = PlanningCycle.objects.select_for_update(of=("self",)).get(pk=cycle.pk)
-    if cycle.created_by_id != actor.pk and not actor.is_superuser:
+    if cycle.created_by_id != actor.pk:
         raise PermissionDenied
     _validate_cycle_scope(cycle)
-    if not _has_cycle_capability(actor, cycle, CapabilityCode.PLANNING_MANAGE):
+    if not _has_cycle_capability(
+        actor,
+        cycle,
+        CapabilityCode.PLANNING_MANAGE,
+        action="create",
+    ):
         raise PermissionDenied("A criação exige capacidade de planejamento em toda a abrangência.")
-    if not _has_cycle_capability(cycle.owner, cycle, CapabilityCode.PLANNING_MANAGE):
+    if not _has_cycle_capability(
+        cycle.owner,
+        cycle,
+        CapabilityCode.PLANNING_MANAGE,
+        action="update",
+    ):
         raise ValidationError(
             {"owner": "O responsável deve possuir capacidade de planejamento em toda a abrangência."}
         )
@@ -1700,7 +1813,7 @@ def submit_work_plan(foundation: PlanningFoundationRevision, actor, recorder) ->
         .select_related("cycle__template", "cycle__preparation_body")
         .get(pk=foundation.pk)
     )
-    ensure_cycle_manager(actor, foundation.cycle)
+    ensure_cycle_manager(actor, foundation.cycle, action="publish")
     if foundation.state not in {
         PlanningFoundationState.PREPARATION_DRAFT,
         PlanningFoundationState.PREPARATION_RETURNED,
@@ -1829,7 +1942,7 @@ def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCam
         .select_related("foundation__cycle")
         .get(pk=campaign.pk)
     )
-    ensure_cycle_manager(actor, campaign.foundation.cycle)
+    ensure_cycle_manager(actor, campaign.foundation.cycle, action="execute")
     if (
         campaign.foundation.state
         not in {
@@ -1856,7 +1969,7 @@ def close_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCa
         .select_related("foundation__cycle")
         .get(pk=campaign.pk)
     )
-    ensure_cycle_manager(actor, campaign.foundation.cycle)
+    ensure_cycle_manager(actor, campaign.foundation.cycle, action="execute")
     if campaign.state != PlanningNeedCampaignState.OPEN:
         raise ValidationError("Somente uma campanha aberta pode ser encerrada.")
     campaign.state = PlanningNeedCampaignState.CLOSED
@@ -1876,7 +1989,7 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
         .get(pk=need.pk)
     )
     ensure_need_contributor(actor, need.campaign, need.unit)
-    if actor.pk != need.requester_id and not actor.is_superuser:
+    if actor.pk != need.requester_id:
         raise PermissionDenied("Somente o solicitante pode submeter a necessidade.")
     ensure_need_campaign_collecting(need.campaign, need=need)
     if need.state not in {PlanningNeedState.DRAFT, PlanningNeedState.RETURNED}:
@@ -1915,7 +2028,7 @@ def triage_need(
         .select_related("campaign__foundation__cycle", "requester")
         .get(pk=need.pk)
     )
-    ensure_cycle_manager(actor, need.campaign.foundation.cycle)
+    ensure_cycle_manager(actor, need.campaign.foundation.cycle, action="execute")
     if need.campaign.state not in {PlanningNeedCampaignState.OPEN, PlanningNeedCampaignState.CLOSED}:
         raise ValidationError("A campanha não permite triagem neste estado.")
     if need.state != PlanningNeedState.SUBMITTED:
@@ -1999,7 +2112,7 @@ def score_need(need: PlanningNeed, actor, scores: dict[str, tuple[int, str]]) ->
         .select_related("campaign__foundation__cycle")
         .get(pk=need.pk)
     )
-    ensure_cycle_manager(actor, need.campaign.foundation.cycle)
+    ensure_cycle_manager(actor, need.campaign.foundation.cycle, action="execute")
     if need.state != PlanningNeedState.ACCEPTED:
         raise ValidationError("Somente necessidades aceitas podem ser pontuadas.")
     if need.campaign.foundation.state not in {
@@ -2038,7 +2151,7 @@ def override_need_rank(
         .select_related("campaign__foundation__cycle")
         .get(pk=need.pk)
     )
-    ensure_cycle_manager(actor, need.campaign.foundation.cycle)
+    ensure_cycle_manager(actor, need.campaign.foundation.cycle, action="execute")
     if need.state != PlanningNeedState.ACCEPTED:
         raise ValidationError("Somente necessidades aceitas podem ter a ordem ajustada.")
     if need.campaign.foundation.state not in {
@@ -2079,7 +2192,7 @@ def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> Planning
         .select_related("foundation__cycle")
         .get(pk=campaign.pk)
     )
-    ensure_cycle_manager(actor, campaign.foundation.cycle)
+    ensure_cycle_manager(actor, campaign.foundation.cycle, action="execute")
     if campaign.state != PlanningNeedCampaignState.CLOSED:
         raise ValidationError("A campanha deve estar encerrada antes da consolidação.")
     if campaign.needs.filter(state__in=[PlanningNeedState.SUBMITTED, PlanningNeedState.RETURNED]).exists():
@@ -2125,7 +2238,7 @@ def submit_inventory(foundation: PlanningFoundationRevision, actor, recorder) ->
         .select_related("cycle__inventory_body", "predecessor")
         .get(pk=foundation.pk)
     )
-    ensure_cycle_manager(actor, foundation.cycle)
+    ensure_cycle_manager(actor, foundation.cycle, action="publish")
     if foundation.state not in {
         PlanningFoundationState.DIAGNOSIS_DRAFT,
         PlanningFoundationState.INVENTORY_RETURNED,
@@ -2752,7 +2865,7 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
         .select_related("plan__cycle__final_body", "foundation", "predecessor")
         .get(pk=revision.pk)
     )
-    ensure_cycle_manager(actor, revision.plan.cycle)
+    ensure_cycle_manager(actor, revision.plan.cycle, action="publish")
     if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
         raise ValidationError("A revisão do plano não está editável.")
     pdca.lock_management_definitions(revision)
@@ -2959,7 +3072,7 @@ def upload_signed_artifact(revision: ICTPlanRevision, actor, *, kind: str, uploa
         .select_related("plan__cycle")
         .get(pk=revision.pk)
     )
-    ensure_cycle_manager(actor, revision.plan.cycle)
+    ensure_cycle_manager(actor, revision.plan.cycle, action="import")
     if revision.state != ICTPlanRevisionState.APPROVED:
         raise ValidationError("Somente planos aprovados aceitam contraparte assinada.")
     if kind not in {PlanningArtifactKind.SIGNED_INTERNAL, PlanningArtifactKind.SIGNED_PUBLIC}:
@@ -2992,7 +3105,7 @@ def withdraw_artifact(artifact: PlanningArtifact, actor, *, reason: str) -> Plan
         .select_related("plan_revision__plan__cycle")
         .get(pk=artifact.pk)
     )
-    ensure_cycle_manager(actor, artifact.plan_revision.plan.cycle)
+    ensure_cycle_manager(actor, artifact.plan_revision.plan.cycle, action="publish")
     if artifact.state != PlanningArtifactState.READY:
         raise ValidationError("Somente um artefato vigente pode ser retirado.")
     if artifact.kind not in {
@@ -3067,7 +3180,7 @@ def sync_indicator_commitment(
         .select_related("plan_revision__plan__cycle", "indicator__owner", "indicator__unit_of_measure")
         .get(pk=commitment.pk)
     )
-    ensure_cycle_manager(actor, commitment.plan_revision.plan.cycle)
+    ensure_cycle_manager(actor, commitment.plan_revision.plan.cycle, action="execute")
     if commitment.plan_revision.state not in {
         ICTPlanRevisionState.DRAFT,
         ICTPlanRevisionState.RETURNED,
@@ -3121,6 +3234,7 @@ def set_planning_indicator_measurement(
         actor,
         period.plan_revision.plan.cycle,
         owner_id=commitment.indicator.owner_id,
+        action="update" if existing_link else "create",
     )
     if existing_measurement is not None:
         measurement_is_visible = (
@@ -3217,7 +3331,11 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
         .select_related("plan_revision__plan__cycle__final_body")
         .get(pk=period.pk)
     )
-    ensure_cycle_monitor(actor, period.plan_revision.plan.cycle)
+    ensure_cycle_monitor(
+        actor,
+        period.plan_revision.plan.cycle,
+        action="publish",
+    )
     if period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
         raise ValidationError("O período não está aberto para consolidação.")
     pdca.validate_monitoring(period)
@@ -3300,11 +3418,15 @@ def reassign_monitoring_recorder(period, actor, recorder):
     period = PlanningMonitoringPeriod.objects.select_for_update().get(pk=period.pk)
     cycle = period.plan_revision.plan.cycle
     unit_ids = {""} if cycle.scope == PlanningScope.INSTITUTIONAL else cycle_unit_ids(cycle)
-    is_admin = actor.is_superuser or (
-        bool(unit_ids) and all(has_role(actor, Role.ADMIN, unit_id=unit_id) for unit_id in unit_ids)
+    is_admin = bool(
+        unit_ids
+        and all(
+            has_action_capability(actor, CapabilityCode.PLANNING_MANAGE, "reassign", unit_id=unit_id)
+            for unit_id in unit_ids
+        )
     )
     if not is_admin:
-        ensure_cycle_manager(actor, cycle)
+        raise PermissionDenied("Você não pode reatribuir a deliberação deste acompanhamento.")
     if period.state != PlanningMonitoringState.REVIEW:
         raise ValidationError("Somente relatórios em deliberação podem ter o registrador substituído.")
     _validate_decision_recorder(recorder, period.submitted_by, cycle, cycle.final_body)
@@ -3726,7 +3848,7 @@ def clone_annual_cycle(
         )
         .get(pk=cycle.pk)
     )
-    ensure_cycle_manager(actor, cycle)
+    ensure_cycle_manager(actor, cycle, action="create")
     source = cycle.current_foundation
     if source is None or source.state != PlanningFoundationState.READY:
         raise ValidationError("O ciclo precisa de uma base aprovada para iniciar a revisão anual.")
@@ -3920,7 +4042,7 @@ def register_legacy_plan(
     strategic_plan_revision: ICTPlanRevision | None = None,
 ) -> ICTPlanRevision:
     plan = ICTPlan.objects.select_for_update(of=("self",)).select_related("cycle__final_body").get(pk=plan.pk)
-    ensure_cycle_manager(actor, plan.cycle)
+    ensure_cycle_manager(actor, plan.cycle, action="import")
     _validate_decision_recorder(recorder, actor, plan.cycle, plan.cycle.final_body)
     if plan.revisions.filter(
         state__in=[ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.REVIEW, ICTPlanRevisionState.RETURNED]
@@ -4016,7 +4138,7 @@ def register_legacy_plan(
 @transaction.atomic
 def set_need_disposition(revision, need, actor, *, state, reason=""):
     revision = ICTPlanRevision.objects.select_for_update().select_related("plan__cycle").get(pk=revision.pk)
-    ensure_cycle_manager(actor, revision.plan.cycle)
+    ensure_cycle_manager(actor, revision.plan.cycle, action="update")
     if need.visibility == PlanningVisibility.RESTRICTED and not can_view_cycle(
         actor, revision.plan.cycle, restricted=True
     ):

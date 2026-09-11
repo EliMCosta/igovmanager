@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet
 
 from .models import OrganizationUnit
-from .permissions import MANAGEMENT_UNIT_SCOPE_ATTR, globally_scoped, permitted_unit_ids
+from .permissions import MANAGEMENT_UNIT_SCOPE_ATTR
 
 MANAGEMENT_UNIT_SCOPE_SESSION_KEY = "management_unit_scope"
 
@@ -70,9 +70,39 @@ def active_unit_scope(user) -> UnitScope | None:
 
 def available_management_units(user) -> QuerySet:
     queryset = OrganizationUnit.objects.all()
-    if globally_scoped(user):
+    from .models import Capability, RoleAssignment
+
+    # The selector serves every data module, so derive its roots from all
+    # active non-configuration assignments instead of the governance subset.
+    # A global data assignment makes every unit a valid starting point.
+    data_role_ids = Capability.objects.exclude(category="SETTINGS").values("roles__code")
+    assignments = (
+        RoleAssignment.objects.filter(user=user, role__active=True, role_id__in=data_role_ids)
+        .exclude(role_id="ADMIN")
+        .distinct()
+    )
+    if assignments.filter(unit__isnull=True).exists():
         return queryset
-    return queryset.filter(pk__in=permitted_unit_ids(user))
+
+    # An assignment to a parent unit authorizes selecting any descendant as
+    # the active management scope.  The data query still intersects that
+    # selection with the assigned roots, so exposing the descendant here does
+    # not widen the user's authorization.
+    roots = {str(value) for value in assignments.filter(unit__isnull=False).values_list("unit_id", flat=True)}
+    if not roots:
+        return queryset.none()
+    children = defaultdict(list)
+    for unit_id, parent_id in queryset.values_list("pk", "parent_id"):
+        children[str(parent_id)].append(str(unit_id))
+    visible = set()
+    pending = list(roots)
+    while pending:
+        unit_id = str(pending.pop())
+        if unit_id in visible:
+            continue
+        visible.add(unit_id)
+        pending.extend(children[unit_id])
+    return queryset.filter(pk__in=visible)
 
 
 def bind_management_unit_scope(request) -> None:

@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from core.admin import CapabilityAdminMixin
+from core.models import CapabilityCode
 from governance.models import (
     ChangeAssessment,
     ContinuityExercise,
@@ -30,18 +32,93 @@ from governance.models import (
 )
 
 
-class InstrumentInline(admin.TabularInline):
+class GovernanceDataAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.GOVERNANCE_MANAGE
+    admin_unit_fields = ("unit_id",)
+
+
+class ContractDataAdmin(GovernanceDataAdmin):
+    configuration_capability = CapabilityCode.CONTRACTS_MANAGE
+    read_capabilities = (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
+
+
+class InspectionDataAdmin(GovernanceDataAdmin):
+    configuration_capability = CapabilityCode.CONTRACTS_INSPECT
+    admin_unit_fields = ("contract__unit_id",)
+
+
+class ReferenceDataAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE
+
+
+class ReadOnlyDataAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.AUDIT_VIEW
+
+
+class TopologyDataAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.TOPOLOGY_MANAGE
+    admin_unit_fields = ("unit_id",)
+
+
+class TopologyEdgeDataAdmin(TopologyDataAdmin):
+    admin_unit_fields = ("source__unit_id", "target__unit_id")
+
+
+class IndicatorDataAdmin(GovernanceDataAdmin):
+    configuration_capability = CapabilityCode.INDICATORS_MANAGE
+    read_capabilities = (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW)
+
+
+class IndicatorMeasurementDataAdmin(IndicatorDataAdmin):
+    admin_unit_fields = ("indicator__unit_id",)
+
+
+class ImportDataAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.CONTRACT_IMPORT_VIEW
+
+
+class PageDataAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.PAGES_MANAGE
+
+
+class ChangeDataAdmin(GovernanceDataAdmin):
+    configuration_capability = CapabilityCode.CHANGES_MANAGE
+
+
+class ContinuityDataAdmin(GovernanceDataAdmin):
+    configuration_capability = CapabilityCode.CONTINUITY_MANAGE
+
+
+class SupplierEvaluationDataAdmin(GovernanceDataAdmin):
+    configuration_capability = CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE
+
+
+class ContinuityExerciseDataAdmin(ContinuityDataAdmin):
+    admin_unit_fields = ("plan__unit_id",)
+
+
+class ContractInline(CapabilityAdminMixin, admin.TabularInline):
+    configuration_capability = CapabilityCode.CONTRACTS_INSPECT
+    admin_unit_fields = ("contract__unit_id",)
+
+    def _permission_unit_ids(self, obj=None):
+        if isinstance(obj, Contract):
+            return (str(obj.unit_id),)
+        return super()._permission_unit_ids(obj)
+
+
+class InstrumentInline(ContractInline):
     model = ContractInstrument
     extra = 0
 
 
-class AssignmentInline(admin.TabularInline):
+class AssignmentInline(ContractInline):
     model = ContractAssignment
     extra = 0
 
 
 @admin.register(Contract)
-class ContractAdmin(admin.ModelAdmin):
+class ContractAdmin(ContractDataAdmin):
     list_display = ["display_number", "supplier", "unit", "status", "current_end_date", "current_value"]
     list_filter = ["status", "phase", "unit"]
     search_fields = ["number", "object", "supplier__legal_name"]
@@ -50,28 +127,34 @@ class ContractAdmin(admin.ModelAdmin):
 
 
 @admin.register(Service)
-class ServiceAdmin(admin.ModelAdmin):
+class ServiceAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.SERVICES_MANAGE
+    admin_unit_fields = ("unit_id",)
     list_display = ["name", "service_type", "unit", "criticality", "lifecycle"]
     list_filter = ["service_type", "criticality", "lifecycle", "unit"]
     search_fields = ["name", "description"]
 
 
 @admin.register(ITProcess)
-class ITProcessAdmin(admin.ModelAdmin):
+class ITProcessAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.PROCESSES_MANAGE
+    admin_unit_fields = ("unit_id",)
     list_display = ["code", "name", "category", "unit", "owner", "criticality", "lifecycle"]
     list_filter = ["category", "criticality", "lifecycle", "unit"]
     search_fields = ["code", "name", "description", "purpose"]
 
 
 @admin.register(Supplier)
-class SupplierAdmin(admin.ModelAdmin):
+class SupplierAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.SUPPLIERS_MANAGE
     list_display = ["legal_name", "cnpj", "status"]
     search_fields = ["legal_name", "trade_name", "cnpj"]
     list_filter = ["status"]
 
 
 @admin.register(Publication)
-class PublicationAdmin(admin.ModelAdmin):
+class PublicationAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.PUBLICATIONS_PREPARE
     list_display = ["title", "resource_type", "state", "updated_by", "updated_at"]
     list_filter = ["resource_type", "state"]
     search_fields = ["title", "slug"]
@@ -79,7 +162,7 @@ class PublicationAdmin(admin.ModelAdmin):
 
 
 @admin.register(PublishedSnapshot)
-class SnapshotAdmin(admin.ModelAdmin):
+class SnapshotAdmin(ReadOnlyDataAdmin):
     list_display = ["publication", "revision", "approved_by", "published_at", "withdrawn_at"]
     readonly_fields = [field.name for field in PublishedSnapshot._meta.fields]
 
@@ -93,19 +176,19 @@ class SnapshotAdmin(admin.ModelAdmin):
         return False
 
 
-admin.site.register(ContractInstrument)
-admin.site.register(ContractAssignment)
-admin.site.register(FinancialEntry)
-admin.site.register(GovernanceSettings)
-admin.site.register(InstitutionalPage)
-admin.site.register(TopologyNode)
-admin.site.register(TopologyEdge)
-admin.site.register(ImportBatch)
-admin.site.register(ReferenceValue)
+admin.site.register(ContractInstrument, InspectionDataAdmin)
+admin.site.register(ContractAssignment, InspectionDataAdmin)
+admin.site.register(FinancialEntry, InspectionDataAdmin)
+admin.site.register(GovernanceSettings, ReferenceDataAdmin)
+admin.site.register(InstitutionalPage, PageDataAdmin)
+admin.site.register(TopologyNode, TopologyDataAdmin)
+admin.site.register(TopologyEdge, TopologyEdgeDataAdmin)
+admin.site.register(ImportBatch, ImportDataAdmin)
+admin.site.register(ReferenceValue, ReferenceDataAdmin)
 
 
 @admin.register(ICTStrategicObjective)
-class ICTStrategicObjectiveAdmin(admin.ModelAdmin):
+class ICTStrategicObjectiveAdmin(GovernanceDataAdmin):
     list_display = ["code", "unit", "status", "progress_percent"]
     list_filter = ["status", "unit"]
     search_fields = ["code"]
@@ -114,13 +197,13 @@ class ICTStrategicObjectiveAdmin(admin.ModelAdmin):
         return False
 
 
-admin.site.register(GovernanceDecision)
-admin.site.register(GovernanceRisk)
-admin.site.register(PerformanceIndicator)
-admin.site.register(IndicatorMeasurement)
-admin.site.register(ContractObligation)
-admin.site.register(ContractPerformanceReview)
-admin.site.register(ChangeAssessment)
-admin.site.register(ContinuityPlan)
-admin.site.register(ContinuityExercise)
-admin.site.register(SupplierEvaluation)
+admin.site.register(GovernanceDecision, GovernanceDataAdmin)
+admin.site.register(GovernanceRisk, GovernanceDataAdmin)
+admin.site.register(PerformanceIndicator, IndicatorDataAdmin)
+admin.site.register(IndicatorMeasurement, IndicatorMeasurementDataAdmin)
+admin.site.register(ContractObligation, InspectionDataAdmin)
+admin.site.register(ContractPerformanceReview, InspectionDataAdmin)
+admin.site.register(ChangeAssessment, ChangeDataAdmin)
+admin.site.register(ContinuityPlan, ContinuityDataAdmin)
+admin.site.register(ContinuityExercise, ContinuityExerciseDataAdmin)
+admin.site.register(SupplierEvaluation, SupplierEvaluationDataAdmin)

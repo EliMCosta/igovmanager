@@ -21,12 +21,13 @@
   "cn=govtic-publicadores,ou=groups,dc=govtic,dc=local": "PUBLISHER",
   "cn=govtic-auditores,ou=groups,dc=govtic,dc=local": "AUDITOR",
   "cn=govtic-leitores,ou=groups,dc=govtic,dc=local": "VIEWER",
+  "cn=govtic-leitores-tic,ou=groups,dc=govtic,dc=local": {
+    "role": "VIEWER",
+    "unit": "TIC"
+  },
   "cn=govtic-multifuncao,ou=groups,dc=govtic,dc=local": [
     "SERVICE_ARCHITECT",
     "CONTRACT_MANAGER",
-    "CONTRACT_INSPECTOR",
-    "EDITOR",
-    "PUBLISHER",
-    "AUDITOR"
+    "PUBLISHER"
   ]
 }

@@ -29,7 +29,8 @@ from compliance.permissions import (
     can_review_program,
 )
 from compliance.services.evidence import inspect_evidence_file
-from core.models import BackgroundJob, CapabilityCode, Notification, NotificationSeverity, Role
+from core.models import BackgroundJob, CapabilityCode, Notification, NotificationSeverity
+from core.permissions import action_capability_candidates
 
 
 def _notify(*, recipient, key: str, title: str, message: str, link: str) -> None:
@@ -59,16 +60,12 @@ def _reviewers(program):
         get_user_model()
         .objects.filter(is_active=True)
         .filter(
-            Q(is_superuser=True)
-            | (
-                Q(
-                    role_assignments__role__active=True,
-                    role_assignments__role__capabilities__code=CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
-                )
-                & scope
-            )
+            role_assignments__role__active=True,
+            role_assignments__role__capabilities__code__in=action_capability_candidates(
+                CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review"
+            ),
         )
-        .exclude(role_assignments__role=Role.AUDITOR)
+        .filter(scope)
         .distinct()
     )
 
@@ -86,7 +83,7 @@ def create_external_audit_engagement(
     expected_report_on=None,
     notes: str = "",
 ) -> ExternalAuditEngagement:
-    if not can_manage_external_audit(actor, program):
+    if not can_manage_external_audit(actor, program, action="create"):
         raise ValidationError("Somente a 2ª linha pode registrar auditorias externas.")
     engagement = ExternalAuditEngagement(
         program=program,
@@ -130,7 +127,7 @@ def close_external_audit_engagement(
         .select_related("program")
         .get(pk=engagement.pk)
     )
-    if not can_manage_external_audit(actor, engagement.program):
+    if not can_manage_external_audit(actor, engagement.program, action="execute"):
         raise ValidationError("Somente a 2ª linha pode encerrar auditorias externas.")
     issues = external_audit_closure_issues(engagement)
     if issues:
@@ -157,7 +154,7 @@ def create_external_audit_diligence(
         .select_related("program")
         .get(pk=engagement.pk)
     )
-    if not can_manage_external_audit(actor, engagement.program):
+    if not can_manage_external_audit(actor, engagement.program, action="create"):
         raise ValidationError("Somente a 2ª linha pode registrar diligências externas.")
     if engagement.status == ExternalAuditEngagementStatus.CLOSED:
         raise ValidationError("A auditoria externa está encerrada.")
@@ -198,12 +195,16 @@ def create_diligence_artifact(
         .select_related("engagement__program", "owner")
         .get(pk=diligence.pk)
     )
-    if not can_handle_diligence(actor, diligence):
+    if not can_handle_diligence(actor, diligence, action="create"):
         raise ValidationError("O usuário não pode anexar documentos a esta diligência.")
     if direction in {
         DiligenceArtifactDirection.RECEIVED,
         DiligenceArtifactDirection.DELIVERY,
-    } and not can_manage_external_audit(actor, diligence.engagement.program):
+    } and not can_manage_external_audit(
+        actor,
+        diligence.engagement.program,
+        action="create",
+    ):
         raise ValidationError(
             "Somente a 2ª linha pode registrar documentos recebidos ou comprovantes de envio."
         )
@@ -264,7 +265,7 @@ def submit_diligence_response(
         .select_related("engagement__program", "owner")
         .get(pk=diligence.pk)
     )
-    if not can_prepare_diligence_response(actor, diligence):
+    if not can_prepare_diligence_response(actor, diligence, action="update"):
         raise ValidationError("Somente o responsável ou a 2ª linha pode preparar a resposta.")
     if diligence.status in {
         ExternalAuditDiligenceStatus.RESPONDED,
@@ -311,7 +312,11 @@ def review_diligence_response(
         .select_related("diligence__engagement__program", "prepared_by")
         .get(pk=response.pk)
     )
-    if not can_review_program(actor, response.diligence.engagement.program):
+    if not can_review_program(
+        actor,
+        response.diligence.engagement.program,
+        action="approve" if approve else "review",
+    ):
         raise ValidationError("Somente a 2ª linha pode revisar a resposta.")
     if actor.pk == response.prepared_by_id:
         raise ValidationError("Quem preparou a resposta não pode aprová-la.")
@@ -349,7 +354,11 @@ def send_diligence_response(
         .select_related("diligence__engagement__program")
         .get(pk=response.pk)
     )
-    if not can_review_program(actor, response.diligence.engagement.program):
+    if not can_review_program(
+        actor,
+        response.diligence.engagement.program,
+        action="publish",
+    ):
         raise ValidationError("Somente a 2ª linha pode registrar o envio da resposta.")
     if response.status != DiligenceResponseStatus.APPROVED:
         raise ValidationError("Somente respostas aprovadas podem ser enviadas.")
@@ -386,7 +395,7 @@ def close_diligence(
         .select_related("engagement__program")
         .get(pk=diligence.pk)
     )
-    if not can_review_program(actor, diligence.engagement.program):
+    if not can_review_program(actor, diligence.engagement.program, action="execute"):
         raise ValidationError("Somente a 2ª linha pode encerrar a diligência.")
     if diligence.status != ExternalAuditDiligenceStatus.RESPONDED:
         raise ValidationError("Somente diligências respondidas podem ser encerradas.")
@@ -413,7 +422,7 @@ def request_diligence_extension(
         .select_related("engagement__program", "owner")
         .get(pk=diligence.pk)
     )
-    if not can_handle_diligence(actor, diligence):
+    if not can_handle_diligence(actor, diligence, action="create"):
         raise ValidationError("O usuário não pode solicitar prorrogação desta diligência.")
     if diligence.status not in {
         ExternalAuditDiligenceStatus.RECEIVED,
@@ -462,7 +471,11 @@ def decide_diligence_extension(
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }:
         raise ValidationError("A diligência já foi respondida ou encerrada.")
-    if not can_review_program(actor, extension.diligence.engagement.program):
+    if not can_review_program(
+        actor,
+        extension.diligence.engagement.program,
+        action="approve" if approve else "review",
+    ):
         raise ValidationError("Somente a 2ª linha pode decidir a prorrogação.")
     if actor.pk == extension.requested_by_id:
         raise ValidationError("O solicitante não pode decidir a própria prorrogação.")

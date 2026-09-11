@@ -9,6 +9,8 @@ from django.db import close_old_connections, connection
 from django.urls import reverse
 from django.utils import timezone
 
+from core.access_control import granular_codes_for_capability
+from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
 from governance.models import ReferenceValue, ReferenceValueKind
 from tests.planning_helpers import plan_execution
 from work.models import (
@@ -42,7 +44,19 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def project_setup(user_factory):
-    actor = user_factory(role="ADMIN")
+    role = AccessRole.objects.create(
+        code="TEST_PROJECT_MANAGER",
+        name="Gestor de projetos dos testes",
+    )
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                *granular_codes_for_capability(CapabilityCode.PROJECTS_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.TASKS_MANAGE),
+            }
+        )
+    )
+    actor = user_factory(role=role)
     today = timezone.localdate()
     project = create_project(
         actor=actor,
@@ -560,7 +574,8 @@ def test_kanban_only_offers_authorized_actions(project_setup, client, user_facto
     if viewer == "assignee":
         user = actor
     else:
-        user = user_factory(role="ADMIN" if viewer == "manager" else "VIEWER")
+        role = actor.role_assignments.get().role if viewer == "manager" else Role.VIEWER
+        user = user_factory(role=role)
         ProjectMember.objects.create(project=project, user=user, added_by=actor)
     client.force_login(user)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
@@ -580,7 +595,8 @@ def test_kanban_only_offers_authorized_actions(project_setup, client, user_facto
 def test_kanban_denied_move_returns_to_board_with_reason(project_setup, client, user_factory):
     actor, project = project_setup
     task = task_for(actor, project, "Responsável exclusivo")
-    manager = user_factory(role="ADMIN")
+    manager = user_factory(role=actor.role_assignments.get().role)
+    ProjectMember.objects.create(project=project, user=manager, added_by=actor)
     client.force_login(manager)
     response = client.post(
         reverse("management:project-card-move", args=[project.pk, task.pk]) + "?priority=NORMAL",
@@ -1043,8 +1059,13 @@ def test_project_risk_institutional_reference_permissions(project_setup, unit, u
         "response": "Mitigar",
         "institutional_risk": institutional,
     }
-    risk = save_resource(actor=user_factory(superuser=True), project=project, kind="riscos", values=values)
+    governance_assignment = RoleAssignment.objects.create(
+        user=actor,
+        role=Role.GOVERNANCE_MANAGER,
+    )
+    risk = save_resource(actor=actor, project=project, kind="riscos", values=values)
     assert risk.institutional_risk == institutional
+    governance_assignment.delete()
     restricted = actor
     form = record_form("riscos", actor=restricted, project=project)
     assert institutional not in form.fields["institutional_risk"].queryset

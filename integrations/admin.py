@@ -1,11 +1,14 @@
 from django.contrib import admin
 
+from core.admin import CapabilityAdminMixin
+from core.models import CapabilityCode
 from governance.forms import GLPIConnectionForm
 from integrations.models import ExternalMapping, GLPIConnection, WebhookEvent
 
 
 @admin.register(GLPIConnection)
-class GLPIConnectionAdmin(admin.ModelAdmin):
+class GLPIConnectionAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE
     form = GLPIConnectionForm
     list_display = ["name", "version", "direction", "enabled", "last_sync_at"]
     list_filter = ["version", "direction", "enabled"]
@@ -13,7 +16,8 @@ class GLPIConnectionAdmin(admin.ModelAdmin):
 
 
 @admin.register(ExternalMapping)
-class ExternalMappingAdmin(admin.ModelAdmin):
+class ExternalMappingAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.SYNCED_DATA_VIEW
     list_display = ["connection", "entity_type", "external_id", "local_id", "state", "last_synced_at"]
     list_filter = ["connection", "entity_type", "state"]
     search_fields = ["external_id", "local_id"]
@@ -30,7 +34,8 @@ class ExternalMappingAdmin(admin.ModelAdmin):
 
 
 @admin.register(WebhookEvent)
-class WebhookEventAdmin(admin.ModelAdmin):
+class WebhookEventAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.SYNCED_DATA_VIEW
     list_display = ["connection", "delivery_id", "state", "received_at", "processed_at"]
     list_filter = ["connection", "state"]
     readonly_fields = [field.name for field in WebhookEvent._meta.fields]

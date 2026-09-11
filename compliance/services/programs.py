@@ -29,7 +29,7 @@ from compliance.models import (
     SCFControl,
 )
 from compliance.permissions import can_manage_program
-from core.models import AuditEvent, Role, RoleAssignment
+from core.models import AuditEvent, RoleAssignment
 from governance.models import (
     GuidingDocumentKind,
     GuidingDocumentRevision,
@@ -277,13 +277,6 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
         )
     )
     assignee_ids = {assignment.user_id for item in items for assignment in item.responsibilities.all()}
-    auditor_ids = set(
-        RoleAssignment.objects.filter(
-            user_id__in=assignee_ids,
-            role=Role.AUDITOR,
-            role__active=True,
-        ).values_list("user_id", flat=True)
-    )
     assignment_scope = Q(unit__isnull=True)
     if baseline.program.unit_id:
         assignment_scope |= Q(unit_id=baseline.program.unit_id)
@@ -328,8 +321,7 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
             if (
                 assignment.responsibility not in ResponsibilityKind.values
                 or not assignment.user.is_active
-                or assignment.user_id in auditor_ids
-                or (not assignment.user.is_superuser and assignment.user_id not in scoped_assignee_ids)
+                or assignment.user_id not in scoped_assignee_ids
             ):
                 invalid_rasci = True
         rasci_issues += int(invalid_rasci)
@@ -400,7 +392,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         .select_related("program", "parent_revision")
         .get(pk=baseline.pk)
     )
-    if not can_manage_program(actor, baseline.program):
+    if not can_manage_program(actor, baseline.program, action="execute"):
         raise ValidationError("O usuário não pode ativar baselines neste escopo.")
     if baseline.program.status == ProgramStatus.ARCHIVED:
         raise ValidationError("Programas arquivados não podem ativar revisões.")
@@ -538,7 +530,7 @@ def archive_program(
     reason: str,
 ) -> ComplianceProgram:
     program = ComplianceProgram.objects.select_for_update(of=("self",)).get(pk=program.pk)
-    if not can_manage_program(actor, program):
+    if not can_manage_program(actor, program, action="delete"):
         raise ValidationError("O usuário não pode arquivar este programa.")
     if program.status == ProgramStatus.ARCHIVED:
         raise ValidationError("O programa já está arquivado.")
@@ -588,7 +580,7 @@ def create_next_baseline(
     notes: str = "",
 ) -> tuple[BaselineRevision, list[str]]:
     program = ComplianceProgram.objects.select_for_update(of=("self",)).get(pk=program.pk)
-    if not can_manage_program(actor, program):
+    if not can_manage_program(actor, program, action="create"):
         raise ValidationError("O usuário não pode criar revisões neste escopo.")
     if program.status == ProgramStatus.ARCHIVED:
         raise ValidationError("Programas arquivados não recebem novas revisões.")

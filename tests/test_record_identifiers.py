@@ -18,7 +18,11 @@ DOMAIN_MODELS = [model for model in apps.get_models() if model._meta.app_label i
 @pytest.mark.parametrize("model", DOMAIN_MODELS, ids=lambda model: model._meta.label)
 def test_every_domain_record_has_an_automatic_unique_identifier(model):
     assert issubclass(model, ImmutableIdentityModel)
-    if model._meta.label_lower in {"core.authenticationthrottle", "governance.governancesettings"}:
+    if model._meta.label_lower in {
+        "core.authenticationthrottle",
+        "core.moduleconfiguration",
+        "governance.governancesettings",
+    }:
         # Throttling keys are derived from the login context; settings are a singleton.
         assert not model._meta.pk.editable
         return

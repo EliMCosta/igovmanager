@@ -11,7 +11,6 @@ from core.models import (
     AccessRole,
     BackgroundJob,
     Capability,
-    CapabilityCode,
     Role,
     RoleAssignment,
 )
@@ -25,6 +24,18 @@ from integrations.models import (
     SyncState,
 )
 from integrations.sync import reconcile_mapping, sync_external_item
+
+
+def grant_synced_data_operation(user) -> None:
+    role, _ = AccessRole.objects.get_or_create(
+        code="SYNCED_DATA_OPERATOR_TEST",
+        defaults={"name": "Operador de dados sincronizados"},
+    )
+    role.capabilities.add(
+        Capability.objects.get(pk="operation.synced-data.read"),
+        Capability.objects.get(pk="operation.synced-data.execute"),
+    )
+    RoleAssignment.objects.get_or_create(user=user, role=role, unit=None)
 
 
 @pytest.fixture
@@ -373,6 +384,7 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
     client, glpi_connection, user_factory
 ):
     administrator = user_factory(role=Role.ADMIN)
+    grant_synced_data_operation(administrator)
     client.force_login(administrator)
     update = client.patch(
         f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/",
@@ -444,7 +456,9 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
 def test_reconciliation_rejects_malformed_payload_without_queueing(
     client, glpi_connection, user_factory, payload
 ):
-    client.force_login(user_factory(role=Role.ADMIN))
+    administrator = user_factory(role=Role.ADMIN)
+    grant_synced_data_operation(administrator)
+    client.force_login(administrator)
     mapping = ExternalMapping.objects.create(
         connection=glpi_connection,
         external_type="Supplier",
@@ -469,7 +483,9 @@ def test_disabled_connection_blocks_reconciliation_at_entry_and_execution(
 ):
     from integrations.jobs import reconcile_mapping_job
 
-    client.force_login(user_factory(role=Role.ADMIN))
+    administrator = user_factory(role=Role.ADMIN)
+    grant_synced_data_operation(administrator)
+    client.force_login(administrator)
     glpi_connection.enabled = False
     glpi_connection.save()
     mapping = ExternalMapping.objects.create(
@@ -513,7 +529,7 @@ def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_fa
         name="Leitor de integrações",
         description="Consulta integrações sem alterar configurações.",
     )
-    role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SETTINGS_INTEGRATIONS_VIEW))
+    role.capabilities.add(Capability.objects.get(pk="settings.integrations.read"))
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     client.force_login(user)

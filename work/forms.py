@@ -4,7 +4,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import F, Q
 
-from core.models import AccessRole, Capability, OrganizationUnit
+from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit
+from core.permissions import action_capability_candidates, globally_scoped, permitted_unit_ids, scope_queryset
 from governance.models import InstitutionalObjective
 
 from .models import Project, ProjectMember, Task, TaskPoolPolicy
@@ -68,9 +69,19 @@ class ProjectForm(StyledModelForm):
             "product_manager": "Opcional.",
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
+        action = "update" if self.instance and not self.instance._state.adding else "create"
+        if actor:
+            action_capabilities = action_capability_candidates(
+                CapabilityCode.PROJECTS_MANAGE,
+                action,
+            )
+            if not globally_scoped(actor, action_capabilities):
+                self.fields["unit"].queryset = self.fields["unit"].queryset.filter(
+                    pk__in=permitted_unit_ids(actor, action_capabilities)
+                )
         self.fields["manager"].queryset = (
             get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
         )
@@ -85,6 +96,18 @@ class ProjectForm(StyledModelForm):
                 Q(pk__in=approved_oeis.values("pk")) | Q(pk=selected_id)
             )
         self.fields["institutional_objective"].queryset = approved_oeis.distinct().order_by("code")
+        if actor:
+            visible_oeis = scope_queryset(
+                self.fields["institutional_objective"].queryset,
+                actor,
+                field="document__unit_id",
+            )
+            selected_id = getattr(self.instance, "institutional_objective_id", None)
+            if selected_id:
+                visible_oeis = InstitutionalObjective.objects.filter(
+                    Q(pk__in=visible_oeis.values("pk")) | Q(pk=selected_id)
+                )
+            self.fields["institutional_objective"].queryset = visible_oeis.distinct().order_by("code")
         self.fields["institutional_objective"].required = False
         if self.instance and not self.instance._state.adding:
             self.fields["code"].disabled = True
@@ -177,6 +200,13 @@ class TaskForm(StyledModelForm):
             else Task.objects.none()
         )
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
+        if actor:
+            action = "update" if self.instance and not self.instance._state.adding else "create"
+            action_capabilities = action_capability_candidates(CapabilityCode.TASKS_MANAGE, action)
+            if not globally_scoped(actor, action_capabilities):
+                self.fields["unit"].queryset = self.fields["unit"].queryset.filter(
+                    pk__in=permitted_unit_ids(actor, action_capabilities)
+                )
         self.fields["assignee"].queryset = (
             get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
         )

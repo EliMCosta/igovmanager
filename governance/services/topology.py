@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.db.models import Q, QuerySet
 
+from core.models import CapabilityCode
 from core.permissions import globally_scoped, permitted_unit_ids
 from core.unit_scope import active_unit_scope
 from governance.models import (
@@ -190,6 +191,8 @@ def rebuild_closure() -> None:
 
 def scoped_topology_nodes(user, queryset: QuerySet | None = None, roles: tuple[str, ...] | None = None):
     queryset = queryset if queryset is not None else TopologyNode.objects.all()
+    if roles is None:
+        roles = (CapabilityCode.TOPOLOGY_MANAGE,)
     unit_ids = None if globally_scoped(user, roles) else permitted_unit_ids(user, roles)
     return topology_nodes_for_units(queryset, unit_ids, active_unit_scope(user))
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.db import transaction
 from django.utils import timezone
 
-from core.models import BackgroundJob, Notification, NotificationSeverity
+from core.models import BackgroundJob, CapabilityCode, Notification, NotificationSeverity
 from core.permissions import globally_scoped, permitted_unit_ids
 from core.unit_scope import active_unit_scope
 from governance.models import (
@@ -29,7 +29,13 @@ def suppliers_for_units(unit_ids, scope):
 
 
 def scoped_suppliers(user):
-    unit_ids = None if globally_scoped(user) else permitted_unit_ids(user)
+    capabilities = (CapabilityCode.SUPPLIERS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
+    if any(globally_scoped(user, capability=capability) for capability in capabilities):
+        unit_ids = None
+    else:
+        unit_ids = set()
+        for capability in capabilities:
+            unit_ids.update(permitted_unit_ids(user, capability=capability))
     return suppliers_for_units(unit_ids, active_unit_scope(user))
 
 

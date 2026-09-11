@@ -2,7 +2,7 @@
 {% load govtic %}
 {% block title %}Indicadores{% endblock %}
 {% block content %}
-<div class="content-heading"><div><h1>Portfólio de indicadores</h1><p>Indicadores operacionais, táticos e estratégicos em um único cadastro canônico.</p></div>{% if 'governance.indicators.manage' in capabilities %}{% module_link 'management:indicator-create' hide %}<a class="btn btn-primary" href="{% url 'management:indicator-create' %}">Novo indicador</a>{% endmodule_link %}{% endif %}</div>
+<div class="content-heading"><div><h1>Portfólio de indicadores</h1><p>Indicadores operacionais, táticos e estratégicos em um único cadastro canônico.</p></div>{% if 'governance.indicators.create' in capabilities %}{% module_link 'management:indicator-create' hide %}<a class="btn btn-primary" href="{% url 'management:indicator-create' %}">Novo indicador</a>{% endmodule_link %}{% endif %}</div>
 
 <section class="panel mb-4" aria-labelledby="indicator-matrix-title">
   <div class="panel-heading"><div><h2 id="indicator-matrix-title">Matriz de classificação</h2><p class="mb-0 text-muted">Indicadores ativos no escopo organizacional atual.</p></div></div>

@@ -98,7 +98,7 @@
 
 {% if change.decision_at %}<section class="panel mb-4"><h2>Decisão registrada</h2><p class="preline detail-prose">{{ change.decision_notes }}</p><small>{{ change.decision_by.get_full_name|default:change.decision_by.username }} · {{ change.decision_at|date:"d/m/Y H:i" }}</small></section>{% endif %}
 
-{% if change.status == 'APPROVED' and 'governance.changes.manage' in capabilities %}
+{% if change.status == 'APPROVED' and 'governance.changes.execute' in capabilities %}
   <section class="panel">
     <h2>Resultado da implementação</h2>
     <form method="post">{% csrf_token %}<label class="form-label" for="implementation-notes">Resultado da implementação ou justificativa de cancelamento/replanejamento</label><textarea class="form-control mb-3" id="implementation-notes" name="notes" rows="3" required></textarea><div class="d-flex gap-2 flex-wrap"><button class="btn btn-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}" data-confirm="Confirma a conclusão da mudança?">Concluída</button><button class="btn btn-outline-danger" formaction="{% url 'management:change-close' change.pk 'failed' %}" data-confirm="Confirma o registro de falha da mudança?">Falhou</button><button class="btn btn-outline-secondary" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="Confirma o cancelamento desta mudança?">Cancelar mudança</button><button class="btn btn-outline-warning" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="A mudança voltará para edição e exigirá nova avaliação e aprovação. Continuar?">Replanejar</button></div></form>

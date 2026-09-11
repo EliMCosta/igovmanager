@@ -120,7 +120,6 @@ from core.models import (
     AuditEvent,
     BackgroundJob,
     Capability,
-    CapabilityCode,
     JobStatus,
     Notification,
     Role,
@@ -443,7 +442,7 @@ def test_program_api_cannot_move_draft_outside_management_scope(
     [("dominios", "release"), ("controles", "release"), ("fontes", "release")],
 )
 def test_catalog_filters_reject_malformed_identifiers(client, user_factory, endpoint, parameter):
-    client.force_login(user_factory(role=Role.ADMIN))
+    client.force_login(user_factory(role=Role.VIEWER))
     response = client.get(f"/api/v1/conformidade/{endpoint}/", {parameter: "invalid-uuid"})
     assert response.status_code == 400
 
@@ -1292,6 +1291,7 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
     activate_baseline(parent, global_manager)
     unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     RoleAssignment.objects.create(user=unit_manager, role=Role.GOVERNANCE_MANAGER, unit=None)
+    RoleAssignment.objects.create(user=unit_manager, role=Role.COMPLIANCE_MANAGER, unit=None)
     child = ComplianceProgram.objects.create(code="LOCAL", name="Local", unit=unit, parent=institutional)
     baseline, _ = create_next_baseline(child, release, unit_manager, parent_revision=parent)
     item = baseline.controls.get()
@@ -1310,7 +1310,7 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
     exception.save()
     with pytest.raises(ValidationError, match="solicitante"):
         decide_exception(exception, unit_manager, approve=True)
-    another = user_factory(role=Role.GOVERNANCE_MANAGER)
+    another = user_factory(role=Role.COMPLIANCE_MANAGER)
     decide_exception(exception, another, approve=True)
     client.force_login(unit_manager)
     exception_response = client.get(
@@ -1569,8 +1569,13 @@ def test_external_audit_manager_can_open_creation_without_program_review_capabil
         name="Gestor de auditorias externas",
     )
     role.capabilities.add(
-        Capability.objects.get(pk=CapabilityCode.COMPLIANCE_VIEW),
-        Capability.objects.get(pk=CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE),
+        *Capability.objects.filter(
+            code__in={
+                "compliance.read",
+                "compliance.external-audits.read",
+                "compliance.external-audits.create",
+            }
+        )
     )
     manager = user_factory(role=None)
     RoleAssignment.objects.create(user=manager, role=role, unit=None)
@@ -1625,11 +1630,11 @@ def test_assessment_approval_advances_due_date_after_owner_role_is_removed(
 
 
 @pytest.mark.django_db
-def test_external_audit_finding_tracks_response_and_providences_separately(tmp_path, user_factory, unit):
+def test_external_audit_finding_tracks_response_and_providences_separately(client, tmp_path, user_factory, unit):
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
-    action_owner = user_factory(role=Role.SERVICE_ARCHITECT)
-    other_action_owner = user_factory(role=Role.SERVICE_ARCHITECT)
+    action_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    other_action_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="AUD-EXT", name="Achados externos")
     engagement = create_external_audit_engagement(
         program=program,
@@ -1724,6 +1729,24 @@ def test_external_audit_finding_tracks_response_and_providences_separately(tmp_p
             owner=owner,
             remediation_due_date=timezone.localdate() + timedelta(days=30),
         )
+        for manager in (owner, second_line):
+            client.force_login(manager)
+            detail = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
+            assert detail.status_code == 200
+            assert detail.context["can_submit_response"]
+            assert detail.context["can_request_extension"]
+
+        scoped_role = AccessRole.objects.create(code="FINDING_CONTROLS", name="Finding controls")
+        reader = user_factory(role=None)
+        RoleAssignment.objects.create(user=reader, role=scoped_role)
+        client.force_login(reader)
+        for action in ("read", "create", "update", "publish"):
+            scoped_role.capabilities.set({"compliance.read", "compliance.findings.read", f"compliance.findings.{action}"})
+            detail = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
+            assert detail.status_code == 200
+            assert detail.context["can_submit_response"] == (action == "update")
+            assert detail.context["can_request_extension"] == (action == "create")
+
         finding_notification = Notification.objects.get(
             recipient=owner,
             dedup_key=(f"compliance-external-finding-assigned:{finding.pk}:{finding.owner_id}"),
@@ -1745,7 +1768,7 @@ def test_external_audit_finding_tracks_response_and_providences_separately(tmp_p
             owner=action_owner,
             due_date=finding.remediation_due_date,
         )
-        with pytest.raises(ValidationError, match="Reatribua"):
+        with pytest.raises(ValidationError, match="Matriz de Segregação"):
             RoleAssignment.objects.create(user=action_owner, role=Role.AUDITOR)
         action_notification = Notification.objects.get(
             recipient=action_owner,
@@ -2034,7 +2057,17 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
     audit_user = user_factory(role=Role.AUDITOR)
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
-    action_owner = user_factory(role=Role.SERVICE_ARCHITECT)
+    action_role = AccessRole.objects.create(code="ACTION_OWNER", name="Responsável por providências")
+    action_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                "compliance.read",
+                "compliance.findings.read",
+                "compliance.findings.create",
+            }
+        )
+    )
+    action_owner = user_factory(role=action_role)
     program = ComplianceProgram.objects.create(code="API-EXT", name="Achados externos pela API")
 
     client.force_login(audit_user)
@@ -2190,11 +2223,14 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
         client.force_login(action_owner)
         scoped_children = client.get(f"/api/v1/conformidade/relatorios-auditoria/{report_id}/achados/")
         assert scoped_children.status_code == 200
-        assert [item["id"] for item in scoped_children.json()] == [str(visible_finding.pk)]
+        assert {item["id"] for item in scoped_children.json()} == {
+            str(visible_finding.pk),
+            sibling_response.json()["id"],
+        }
         report_detail = client.get(reverse("compliance:external-report-detail", args=[report_id]))
         assert report_detail.status_code == 200
         assert "Achado pela API" in report_detail.content.decode()
-        assert "Achado reservado a outra equipe" not in report_detail.content.decode()
+        assert "Achado reservado a outra equipe" in report_detail.content.decode()
         assert client.get(reverse("compliance:external-report-download", args=[report_id])).status_code == 403
         assert (
             client.get(f"/api/v1/conformidade/relatorios-auditoria/{report_id}/download/").status_code == 403
@@ -2203,15 +2239,15 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
             reverse("compliance:external-audit-engagement-detail", args=[engagement_id])
         )
         assert engagement_detail.status_code == 200
-        assert "Evidências prévias" not in engagement_detail.content.decode()
+        assert "Evidências prévias" in engagement_detail.content.decode()
         report_list = client.get(reverse("compliance:external-report-list"))
         assert report_list.status_code == 200
         listed_report = list(report_list.context["reports"])[0]
-        assert listed_report.findings.count() == 1
+        assert listed_report.findings.count() == 2
         engagement_list = client.get(reverse("compliance:external-audit-engagement-list"))
         assert engagement_list.status_code == 200
         listed_engagement = list(engagement_list.context["engagements"])[0]
-        assert listed_engagement.diligences.count() == 0
+        assert listed_engagement.diligences.count() == 1
         assert listed_engagement.reports.count() == 1
 
         client.force_login(second_line)
@@ -2226,7 +2262,7 @@ def test_audit_role_cannot_be_combined_with_compliance_roles(user_factory):
 
     with pytest.raises(ValidationError, match="não podem ser atribuídos"):
         RoleAssignment.objects.create(user=audit_user, role=Role.COMPLIANCE_MANAGER)
-    with pytest.raises(ValidationError, match="não pode coexistir"):
+    with pytest.raises(ValidationError, match="não podem ser atribuídos"):
         RoleAssignment.objects.create(user=second_line, role=Role.AUDITOR)
 
 
@@ -2511,6 +2547,9 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
         descendant = ComplianceProgram.objects.create(code="LOCAL", name="Local", unit=unit, parent=program)
         del descendant
         unit_viewer = user_factory(role=Role.VIEWER, unit=unit)
+        AccessRole.objects.get(pk=Role.VIEWER).capabilities.add(
+            Capability.objects.get(pk="compliance.export")
+        )
         assert can_download_evidence(unit_viewer, evidence) is False
         evidence.shared_with_descendants = True
         evidence.save()
@@ -2814,6 +2853,9 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
         owner=owner,
     )
 
+    AccessRole.objects.get(pk=Role.GOVERNANCE_MANAGER).capabilities.add(
+        Capability.objects.get(pk="management.tasks.read")
+    )
     client.force_login(owner)
     dashboard_response = client.get(reverse("management:dashboard") + "?tab=compliance")
     assert dashboard_response.status_code == 200
@@ -2898,6 +2940,17 @@ def test_api_enforces_unit_scope_assignment_access_and_viewer_read_only(
     baseline, _ = create_next_baseline(local, release, manager, parent_revision=parent)
     item = baseline.controls.get()
     item.execution_mode = ExecutionMode.LOCAL
+    AccessRole.objects.get(pk=Role.SERVICE_ARCHITECT).capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                "compliance.read",
+                "compliance.programs.read",
+                "compliance.programs.create",
+                "compliance.programs.update",
+                "compliance.programs.execute",
+            }
+        )
+    )
     item.owner = unrelated
     item.save()
     plan_execution(baseline=baseline)

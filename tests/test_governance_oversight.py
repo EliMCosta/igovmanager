@@ -14,7 +14,6 @@ from core.models import (
     AuditEvent,
     BackgroundJob,
     Capability,
-    CapabilityCode,
     Notification,
     OrganizationUnit,
     Role,
@@ -308,13 +307,25 @@ def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(clien
         name="Autor de indicadores",
         description="Registra e submete medições.",
     )
-    author_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.INDICATORS_MANAGE))
+    author_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={"governance.indicators.read", "governance.indicators.update"}
+        )
+    )
     reviewer_role = AccessRole.objects.create(
         code="INDICATOR_REVIEWER_ONLY",
         name="Revisor de indicadores",
         description="Revisa medições submetidas.",
     )
-    reviewer_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.INDICATORS_REVIEW))
+    reviewer_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                "governance.indicators.read",
+                "governance.indicators.review",
+                "governance.indicators.approve",
+            }
+        )
+    )
     author = user_factory(role=None)
     reviewer = user_factory(role=None)
     RoleAssignment.objects.create(user=author, role=author_role, unit=unit)
@@ -365,7 +376,8 @@ def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited
     author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     first_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     second_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    administrator = user_factory(role=Role.ADMIN, unit=unit)
+    administrator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    unauthorized = user_factory(role=Role.VIEWER, unit=unit)
     service = Service.objects.create(
         name="Serviço com ciclo editorial",
         service_type=ServiceType.BUSINESS,
@@ -400,10 +412,10 @@ def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited
     submit_measurement(measurement, author, first_reviewer)
     with pytest.raises(ValidationError, match="revisor designado"):
         approve_measurement(measurement, second_reviewer)
-    with pytest.raises(ValidationError, match="administrador"):
+    with pytest.raises(ValidationError, match="permissão para reatribuir"):
         reassign_measurement(
             measurement,
-            first_reviewer,
+            unauthorized,
             second_reviewer,
             reason="Redistribuição da fila.",
         )
@@ -547,13 +559,25 @@ def test_contract_review_authoring_requires_inspection_capability(client, unit, 
         name="Fiscal de contratos",
         description="Elabora fiscalizações mensais.",
     )
-    inspector_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT))
+    inspector_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                "contracts.inspection.read",
+                "contracts.inspection.create",
+                "contracts.inspection.update",
+            }
+        )
+    )
     reviewer_role = AccessRole.objects.create(
         code="CONTRACT_REVIEWER_ONLY",
         name="Revisor de contratos",
         description="Revisa fiscalizações mensais.",
     )
-    reviewer_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.CONTRACTS_INSPECT_REVIEW))
+    reviewer_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={"contracts.inspection.read", "contracts.inspection.review"}
+        )
+    )
     inspector = user_factory(role=None)
     reviewer = user_factory(role=None)
     RoleAssignment.objects.create(user=inspector, role=inspector_role, unit=unit)
@@ -593,7 +617,6 @@ def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow
     client, unit, other_unit, user_factory
 ):
     inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
-    RoleAssignment.objects.create(user=inspector, role=Role.CONTRACT_MANAGER, unit=unit)
     other_inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
     reviewer = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
     supplier = Supplier.objects.create(legal_name="Fornecedor da lista consolidada")
@@ -695,7 +718,7 @@ def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow
 
 
 @pytest.mark.django_db
-def test_consolidated_contract_review_list_disables_my_work_filter_for_global_admin_by_default(
+def test_consolidated_contract_review_list_denies_configuration_only_admin(
     client, user_factory
 ):
     administrator = user_factory(role=Role.ADMIN)
@@ -703,22 +726,36 @@ def test_consolidated_contract_review_list_disables_my_work_filter_for_global_ad
 
     response = client.get(reverse("management:contract-review-list"))
 
-    assert response.status_code == 200
-    assert response.context["mine"] is False
+    assert response.status_code == 403
 
 
 @pytest.mark.django_db
-def test_supplier_review_capability_can_complete_action_through_api(client, unit, user_factory):
+def test_supplier_reviewer_needs_execute_permission_to_complete_action_through_api(client, unit, user_factory):
     author_role = AccessRole.objects.create(
         code="SUPPLIER_EVALUATION_AUTHOR",
         name="Avaliador de fornecedores",
     )
-    author_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE))
+    author_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                "governance.supplier-evaluations.read",
+                "governance.supplier-evaluations.update",
+            }
+        )
+    )
     reviewer_role = AccessRole.objects.create(
         code="SUPPLIER_EVALUATION_REVIEWER",
         name="Revisor de fornecedores",
     )
-    reviewer_role.capabilities.add(Capability.objects.get(pk=CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW))
+    reviewer_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                "governance.supplier-evaluations.read",
+                "governance.supplier-evaluations.review",
+                "governance.supplier-evaluations.approve",
+            }
+        )
+    )
     author = user_factory(role=None)
     reviewer = user_factory(role=None)
     RoleAssignment.objects.create(user=author, role=author_role, unit=unit)
@@ -742,15 +779,19 @@ def test_supplier_review_capability_can_complete_action_through_api(client, unit
     approve_supplier_evaluation(evaluation, reviewer)
     client.force_login(reviewer)
 
-    completed = client.post(
-        f"/api/v1/governanca/avaliacoes-fornecedores/{evaluation.pk}/complete/",
-        {
-            "responsible": reviewer.pk,
-            "notes": "Acompanhamento revisado pelo revisor segregado.",
-            "evidence_url": "https://evidencias.example.gov.br/acao-segregada",
-        },
-        content_type="application/json",
-    )
+    url = f"/api/v1/governanca/avaliacoes-fornecedores/{evaluation.pk}/complete/"
+    payload = {
+        "responsible": reviewer.pk,
+        "notes": "Acompanhamento revisado pelo revisor segregado.",
+        "evidence_url": "https://evidencias.example.gov.br/acao-segregada",
+    }
+    denied = client.post(url, payload, content_type="application/json")
+    assert denied.status_code == 403
+    evaluation.refresh_from_db()
+    assert evaluation.action_completed_by_id is None
+
+    reviewer_role.capabilities.add("governance.supplier-evaluations.execute")
+    completed = client.post(url, payload, content_type="application/json")
 
     assert completed.status_code == 200
     evaluation.refresh_from_db()
@@ -895,14 +936,14 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
 
 
 @pytest.mark.django_db
-def test_supplier_evaluation_rejects_ineligible_evaluator_and_admin_can_repair_legacy_draft(
+def test_supplier_evaluation_rejects_ineligible_evaluator_and_manager_can_repair_legacy_draft(
     client,
     unit,
     user_factory,
 ):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=manager, role=Role.CONTRACT_MANAGER, unit=None)
     viewer = user_factory(role=Role.VIEWER, unit=unit)
-    admin = user_factory(role=Role.ADMIN, unit=unit)
     supplier = Supplier.objects.create(legal_name="Fornecedor com avaliação legada")
     Contract.objects.create(number="10", year=2026, object="Serviço", supplier=supplier, unit=unit)
     payload = {
@@ -940,14 +981,14 @@ def test_supplier_evaluation_rejects_ineligible_evaluator_and_admin_can_repair_l
         compliance_score=4,
         findings="Rascunho anterior à validação de avaliadores.",
     )
-    client.force_login(admin)
+    client.force_login(manager)
     repaired = client.patch(
         f"/api/v1/governanca/avaliacoes-fornecedores/{legacy_draft.pk}/",
         {"evaluator": manager.pk},
         content_type="application/json",
     )
 
-    assert repaired.status_code == 200
+    assert repaired.status_code == 200, repaired.json()
     legacy_draft.refresh_from_db()
     assert legacy_draft.evaluator == manager
 

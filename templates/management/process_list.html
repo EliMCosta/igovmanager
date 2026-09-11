@@ -3,7 +3,7 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">Portfólio</span><h1>Processos</h1><p>Catálogo governado de processos de tecnologia da informação.</p></div>
-  {% if 'portfolio.processes.manage' in capabilities %}{% module_link 'management:process-create' hide %}<a class="btn btn-primary" href="{% url 'management:process-create' %}">Novo processo</a>{% endmodule_link %}{% endif %}
+  {% if 'portfolio.processes.create' in capabilities %}{% module_link 'management:process-create' hide %}<a class="btn btn-primary" href="{% url 'management:process-create' %}">Novo processo</a>{% endmodule_link %}{% endif %}
 </div>
 {% include "management/_list_filters.html" %}
 <div class="panel table-responsive">

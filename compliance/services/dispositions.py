@@ -37,7 +37,11 @@ def decide_disposition(
 ):
     if not can_create_finding_action(actor, finding):
         raise PermissionDenied
-    if decision == "REPLAN" and not can_manage_program(actor, finding.program):
+    if decision == "REPLAN" and not can_manage_program(
+        actor,
+        finding.program,
+        action="update",
+    ):
         raise PermissionDenied("Somente a gestão do programa pode revisar o planejamento.")
     item = create_pending(finding, actor)
     item = FindingDisposition.objects.select_for_update().get(pk=item.pk)

@@ -22,12 +22,16 @@ from compliance.models import (
     FindingResponseStatus,
 )
 from core.models import (
-    AUDITOR_INCOMPATIBLE_CAPABILITIES,
+    CONFIGURATION_CAPABILITIES,
     OrganizationUnit,
     Role,
     RoleAssignment,
 )
-from core.permissions import GOVERNANCE_READ_CAPABILITIES
+from core.permissions import (
+    GOVERNANCE_READ_CAPABILITIES,
+    action_capability_candidates,
+    is_configuration_capability,
+)
 from core.unit_scope import resolve_unit_scope, unit_scope_query
 from governance.models import (
     ContractStatus,
@@ -94,77 +98,72 @@ def _risk_policy_thresholds() -> tuple[int, int, int]:
 
 class _DashboardAccess:
     def __init__(self, user):
-        self.is_superuser = user.is_superuser
-        self.assignments = (
-            []
-            if self.is_superuser
-            else [
-                (role, str(unit_id) if unit_id else None)
-                for role, unit_id in RoleAssignment.objects.filter(user=user, role__active=True).values_list(
-                    "role_id", "unit_id"
-                )
-            ]
+        self.user = user
+        self.assignments = list(
+            RoleAssignment.objects.filter(user=user, role__active=True)
+            .select_related("role")
+            .prefetch_related("role__capabilities")
         )
-        self.capability_assignments = (
-            []
-            if self.is_superuser
-            else [
-                (capability, str(unit_id) if unit_id else None)
-                for capability, unit_id in RoleAssignment.objects.filter(
-                    user=user, role__active=True
-                ).values_list("role__capabilities__code", "unit_id")
-            ]
-        )
+        self.capability_assignments = [
+            (
+                assignment.role_id,
+                str(assignment.unit_id) if assignment.unit_id else None,
+                {capability.code for capability in assignment.role.capabilities.all()},
+            )
+            for assignment in self.assignments
+        ]
+        self._scope_cache: dict[tuple[str, ...], set[str] | None] = {}
 
-    def globally_scoped(self, roles=None) -> bool:
-        if self.is_superuser:
-            return True
-        selected_roles = set(roles) if roles is not None else None
-        return any(
-            unit_id is None and (selected_roles is None or role in selected_roles)
-            for role, unit_id in self.assignments
-        )
-
-    def unit_ids(self, roles=None) -> set[str] | None:
-        if self.globally_scoped(roles):
-            return None
-        selected_roles = set(roles) if roles is not None else None
+    @staticmethod
+    def _read_candidates(capabilities) -> set[str]:
         return {
-            unit_id
-            for role, unit_id in self.assignments
-            if unit_id is not None and (selected_roles is None or role in selected_roles)
+            candidate
+            for capability in capabilities
+            for candidate in action_capability_candidates(str(capability), "read")
         }
 
-    def has_role(self, *roles: str, unit_id: str | None = None) -> bool:
-        if self.is_superuser:
-            return True
-        selected_roles = set(roles)
-        if unit_id is None:
-            return any(role in selected_roles for role, _ in self.assignments)
-        if unit_id == "":
-            return any(
-                role in selected_roles and assigned_unit_id is None
-                for role, assigned_unit_id in self.assignments
-            )
-        return any(
-            role in selected_roles and assigned_unit_id in {None, unit_id}
-            for role, assigned_unit_id in self.assignments
-        )
+    def _scope(self, capabilities) -> set[str] | None:
+        selected = tuple(dict.fromkeys(str(value) for value in capabilities))
+        if selected in self._scope_cache:
+            return self._scope_cache[selected]
+        candidates = self._read_candidates(selected)
+        if self.user.is_superuser and any(
+            candidate in CONFIGURATION_CAPABILITIES for candidate in candidates
+        ):
+            self._scope_cache[selected] = None
+            return None
+        data_access = any(not is_configuration_capability(candidate) for candidate in candidates)
+        units: set[str] = set()
+        matched = False
+        for role_id, unit_id, role_capabilities in self.capability_assignments:
+            if data_access and role_id == Role.ADMIN:
+                continue
+            if not candidates.intersection(role_capabilities):
+                continue
+            matched = True
+            if unit_id is None:
+                self._scope_cache[selected] = None
+                return None
+            units.add(unit_id)
+        scope = units if matched else set()
+        self._scope_cache[selected] = scope
+        return scope
+
+    def globally_scoped(self, roles=None) -> bool:
+        selected_roles = roles if roles is not None else GOVERNANCE_READ_CAPABILITIES
+        return self._scope(selected_roles) is None
+
+    def unit_ids(self, roles=None) -> set[str] | None:
+        selected_roles = roles if roles is not None else GOVERNANCE_READ_CAPABILITIES
+        return self._scope(selected_roles)
 
     def has_capability(self, capability: str, unit_id: str | None = None) -> bool:
-        if self.is_superuser:
+        scope = self._scope((capability,))
+        if scope is None:
             return True
         if unit_id is None:
-            return any(value == capability for value, _ in self.capability_assignments)
-        if unit_id == "":
-            return any(
-                value == capability and assigned_unit_id is None
-                for value, assigned_unit_id in self.capability_assignments
-            )
-        return any(
-            value == capability and assigned_unit_id in {None, unit_id}
-            for value, assigned_unit_id in self.capability_assignments
-        )
+            return bool(scope)
+        return str(unit_id) in scope
 
     def has_capability_in_scope(self, capability: str, selected_unit) -> bool:
         if selected_unit is None:
@@ -173,18 +172,7 @@ class _DashboardAccess:
         return allowed is None or bool(allowed & resolve_unit_scope(selected_unit).unit_ids)
 
     def capability_unit_ids(self, capability: str, *extra: str) -> set[str] | None:
-        selected = {capability, *extra}
-        if not self.is_superuser and self.has_role(Role.AUDITOR):
-            selected.difference_update(AUDITOR_INCOMPATIBLE_CAPABILITIES)
-        if self.is_superuser or any(
-            value in selected and unit_id is None for value, unit_id in self.capability_assignments
-        ):
-            return None
-        return {
-            unit_id
-            for value, unit_id in self.capability_assignments
-            if value in selected and unit_id is not None
-        }
+        return self._scope((capability, *extra))
 
 
 def _allowed_units(unit_ids: set[str] | None):
@@ -221,9 +209,11 @@ def _scoped(queryset, selected_unit, unit_ids: set[str] | None, field: str = "un
 
 def _scoped_guiding_documents(user, selected_unit, access: _DashboardAccess):
     queryset = GuidingDocument.objects.select_related("unit", "owner", "current_revision")
+    if not any(access.has_capability(capability) for capability in GOVERNANCE_READ_CAPABILITIES):
+        return queryset.none()
     unit_ids = access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES)
     if unit_ids is not None:
-        queryset = queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids) | Q(owner=user)).distinct()
+        queryset = queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids)).distinct()
     if selected_unit is not None:
         queryset = queryset.filter(unit_scope_query(selected_unit, "unit"))
     return queryset

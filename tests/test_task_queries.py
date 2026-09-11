@@ -6,7 +6,8 @@ from django.contrib.auth.models import AnonymousUser
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Capability, CapabilityCode, Role
+from core.models import Capability, Role
+from tests.test_work import grant_work_management
 from work.models import (
     ProjectMember,
     Task,
@@ -59,12 +60,15 @@ def test_manual_task_authorization_does_not_materialize_history(user_factory):
 @pytest.mark.django_db
 def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
+    grant_work_management(admin)
     owner = user_factory(unit=unit)
     follower = user_factory(unit=other_unit)
     executor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    grant_work_management(executor, unit=unit)
+    grant_work_management(outsider, unit=other_unit)
     auditor = user_factory(role=Role.AUDITOR)
-    role = executor.role_assignments.get().role
+    role = executor.role_assignments.get(role=Role.GOVERNANCE_MANAGER).role
     today = timezone.localdate()
     project = create_project(
         actor=admin,
@@ -106,11 +110,11 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
         ),
         Task(
             title="Operação",
-            required_capability_id=CapabilityCode.JOBS_RETRY,
+            required_capability_id="operation.jobs.execute",
             source_managed=True,
             source_type="operation",
             source_key="query-operation",
-            source_snapshot={"access_capability": CapabilityCode.JOBS_RETRY},
+            source_snapshot={"access_capability": "operation.jobs.execute"},
             origin=TaskOrigin.OPERATION,
         ),
         Task(
@@ -123,14 +127,14 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
             source_snapshot={"participant_ids": [follower.pk]},
             origin=TaskOrigin.MODULE,
         ),
-        Task(title="Pool capacidade", required_capability_id=CapabilityCode.GOVERNANCE_MANAGE, unit=unit),
+        Task(title="Pool capacidade", required_capability_id="governance.strategy.execute", unit=unit),
     ]
     Task.objects.bulk_create(tasks)
     TaskFollower.objects.bulk_create([TaskFollower(task=task, user=follower) for task in tasks])
     TaskPoolPolicy.objects.create(unit=unit, required_role=role, self_claim_enabled=True, configured_by=admin)
     TaskPoolPolicy.objects.create(
         unit=unit,
-        required_capability=Capability.objects.get(pk=CapabilityCode.GOVERNANCE_MANAGE),
+        required_capability=Capability.objects.get(pk="governance.strategy.execute"),
         self_claim_enabled=True,
         configured_by=admin,
     )

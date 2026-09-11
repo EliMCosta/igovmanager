@@ -5,9 +5,15 @@ from collections.abc import Iterable
 from django.contrib.auth.models import AbstractBaseUser
 from django.db.models import Q, QuerySet
 
-from .models import AUDITOR_INCOMPATIBLE_CAPABILITIES, CapabilityCode, Role, RoleAssignment
+from .access_control import CRUD_ACTIONS, EXTRA_ACTIONS, LEGACY_ACTIONS
+from .models import (
+    CONFIGURATION_CAPABILITIES,
+    CapabilityCode,
+    Role,
+    RoleAssignment,
+)
 
-GOVERNANCE_READ_CAPABILITIES = (
+_LEGACY_GOVERNANCE_READ_CAPABILITIES = (
     CapabilityCode.GOVERNANCE_MANAGE,
     CapabilityCode.PLANNING_MANAGE,
     CapabilityCode.PLANNING_CONTRIBUTE,
@@ -22,7 +28,43 @@ GOVERNANCE_READ_CAPABILITIES = (
     CapabilityCode.PUBLICATIONS_REVIEW,
 )
 
+# Keep the legacy codes in the public tuple while also accepting the explicit
+# resource.read entries used by the action-level permission editor.
+GOVERNANCE_READ_CAPABILITIES = tuple(
+    dict.fromkeys(
+        value
+        for code in _LEGACY_GOVERNANCE_READ_CAPABILITIES
+        for value in (
+            code,
+            f"{code.rsplit('.', 1)[0]}.read" if code.rsplit(".", 1)[-1] != "read" else code,
+        )
+    )
+)
+
 MANAGEMENT_UNIT_SCOPE_ATTR = "_management_unit_scope_id"
+
+# A few form and service helpers deal with related objects without passing a
+# capability explicitly.  Resolve those model-level reads to the resource
+# permission instead of falling back to every business assignment.  Unknown
+# models deliberately have no implicit scope: a new query must add its
+# permission mapping before it can expose records.
+DEFAULT_SCOPE_CAPABILITIES = {
+    "governance.governancebody": (CapabilityCode.GOVERNANCE_MANAGE,),
+    "governance.governancedecision": (CapabilityCode.GOVERNANCE_MANAGE,),
+    "governance.governancerisk": (CapabilityCode.GOVERNANCE_MANAGE,),
+    "governance.service": (CapabilityCode.SERVICES_MANAGE,),
+    "governance.itprocess": (CapabilityCode.PROCESSES_MANAGE,),
+    "governance.performanceindicator": (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW),
+    "governance.contract": (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT),
+    "governance.continuityplan": (CapabilityCode.CONTINUITY_MANAGE, CapabilityCode.CONTINUITY_REVIEW),
+    "governance.changeassessment": (CapabilityCode.CHANGES_MANAGE, CapabilityCode.CHANGES_REVIEW),
+    "governance.supplier": (CapabilityCode.SUPPLIERS_MANAGE,),
+    "governance.supplierevaluation": (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW),
+    "governance.institutionalobjective": (CapabilityCode.GUIDING_DOCUMENTS_MANAGE, CapabilityCode.GUIDING_DOCUMENTS_REVIEW),
+    "compliance.programcontrol": (CapabilityCode.COMPLIANCE_VIEW, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
+    "work.project": (CapabilityCode.PROJECTS_MANAGE,),
+    "work.task": (CapabilityCode.TASKS_MANAGE,),
+}
 
 
 def active_unit_scope_id(user: AbstractBaseUser) -> str:
@@ -43,19 +85,39 @@ def apply_active_unit_scope(
     return queryset.filter(scope.query(field))
 
 
-def is_independent_auditor(user: AbstractBaseUser) -> bool:
-    return bool(
-        user.is_authenticated
-        and not user.is_superuser
-        and RoleAssignment.objects.filter(user=user, role_id=Role.AUDITOR, role__active=True).exists()
-    )
-
-
 def _effective_capabilities(user: AbstractBaseUser, capabilities: Iterable[str]) -> list[str]:
-    values = list(capabilities)
-    if is_independent_auditor(user):
-        return [value for value in values if value not in AUDITOR_INCOMPATIBLE_CAPABILITIES]
-    return values
+    """Normalize capability aliases used by scope helpers to catalog rows.
+
+    The persisted catalog now contains one row per resource/action.  A few
+    older callers still pass a ``CapabilityCode`` value as the scope key; in
+    that case the read action (and the legacy row when it still exists) must
+    be considered so those callers cannot accidentally lose the unit scope
+    granted by a migrated role.
+    """
+    requested = [str(capability) for capability in capabilities]
+    explicit_resources = {
+        value.rsplit(".", 1)[0]
+        for value in requested
+        if value not in CapabilityCode.values
+    }
+    values: list[str] = []
+    for value in requested:
+        if value in CAPABILITY_CODE_FALLBACKS:
+            resource = value.rsplit(".", 1)[0]
+            # A granular candidate paired with its legacy row represents an
+            # exact action check. Keep the legacy row exact for databases in
+            # the middle of the migration instead of widening it to read.
+            if resource in explicit_resources:
+                values.append(value)
+            else:
+                values.extend(action_capability_candidates(value, "read"))
+        else:
+            values.append(value)
+    return list(dict.fromkeys(values))
+
+
+def is_configuration_capability(capability: str) -> bool:
+    return capability in CONFIGURATION_CAPABILITIES or str(capability).startswith("settings.")
 
 
 def _assignments_in_scope(user, *, unit_id):
@@ -70,44 +132,138 @@ def _assignments_in_scope(user, *, unit_id):
 def has_role(user: AbstractBaseUser, *roles: str, unit_id: str | None = None) -> bool:
     if not user.is_authenticated:
         return False
-    if user.is_superuser:
-        return True
+    if Role.ADMIN in roles:
+        # ADMIN is deliberately a configuration-only role. It must never be
+        # used as an implicit business-data role.
+        roles = tuple(role for role in roles if role != Role.ADMIN)
+        if not roles:
+            return False
     return _assignments_in_scope(user, unit_id=unit_id).filter(role_id__in=roles).exists()
 
 
 def has_any_capability(user: AbstractBaseUser, *capabilities: str, unit_id: str | None = None) -> bool:
     if not user.is_authenticated:
         return False
-    if user.is_superuser:
-        return True
-    effective = _effective_capabilities(user, capabilities)
+    # Candidates passed by ``has_action_capability`` already include the
+    # exact granular action plus an optional legacy database row. Normalizing
+    # the legacy candidate to ``read`` here would make read imply every other
+    # action on the same resource.
+    effective = list(dict.fromkeys(str(capability) for capability in capabilities))
     if not effective:
         return False
-    return (
-        _assignments_in_scope(user, unit_id=unit_id).filter(role__capabilities__code__in=effective).exists()
-    )
+    queryset = _assignments_in_scope(user, unit_id=unit_id).filter(role__capabilities__code__in=effective)
+    if user.is_superuser:
+        # The contingency account receives configuration access from its
+        # superuser status, but business data still requires an explicitly
+        # assigned active role and its normal unit scope.
+        if any(is_configuration_capability(capability) for capability in capabilities):
+            return True
+    # A user holding the built-in Administrator role still cannot obtain data
+    # access through that role, even if an old database row contains legacy
+    # business capabilities.
+    if any(not is_configuration_capability(capability) for capability in effective):
+        queryset = queryset.exclude(role_id=Role.ADMIN)
+    return queryset.exists()
 
 
 def has_capability(user: AbstractBaseUser, capability: str, *, unit_id: str | None = None) -> bool:
-    return has_any_capability(user, capability, unit_id=unit_id)
+    return has_action_capability(user, capability, "read", unit_id=unit_id)
+
+
+def action_capability_candidates(capability: str, action: str) -> tuple[str, ...]:
+    """Return explicit action codes while retaining legacy capability codes."""
+    value = str(capability)
+    resource, legacy_action = value.rsplit(".", 1)
+    # Rows from the original catalog are retained as a compatibility bridge.
+    # A caller using one of those rows may still authorize an operation that
+    # the old capability represented, while a newly-created granular row must
+    # never be treated as a different operation merely because it shares a
+    # resource prefix.
+    candidates = [f"{resource}.{action}"]
+    if value in CAPABILITY_CODE_FALLBACKS:
+        allowed_actions = LEGACY_ACTIONS.get(legacy_action, ("read",))
+        if action in allowed_actions:
+            candidates.append(value)
+    elif action == legacy_action:
+        candidates = [value]
+    return tuple(dict.fromkeys(candidates))
+
+
+def has_action_capability(
+    user: AbstractBaseUser,
+    capability: str,
+    action: str,
+    *,
+    unit_id: str | None = None,
+) -> bool:
+    """Check one explicit action and require read for data-changing actions."""
+    candidates = action_capability_candidates(capability, action)
+    if action != "read":
+        read_candidates = action_capability_candidates(capability, "read")
+        if not has_any_capability(user, *read_candidates, unit_id=unit_id):
+            return False
+    return has_any_capability(user, *candidates, unit_id=unit_id)
+
+
+def missing_read_capabilities(capabilities: Iterable[str]) -> set[str]:
+    values = {str(value) for value in capabilities}
+    missing = set()
+    for value in values:
+        resource, action = value.rsplit(".", 1)
+        if action in {
+            "create",
+            "update",
+            "delete",
+            "execute",
+            "approve",
+            "publish",
+            "import",
+            "export",
+            "assign",
+            "reassign",
+            "review",
+        }:
+            read_code = f"{resource}.read"
+            if read_code not in values:
+                missing.add(read_code)
+    return missing
+
+
+# Only retired action names can retain legacy grants. Codes such as .review
+# also exist in the granular catalog and must authorize only their own action.
+CAPABILITY_CODE_FALLBACKS = frozenset(
+    code
+    for code in CapabilityCode.values
+    if code.rsplit(".", 1)[-1] not in (*CRUD_ACTIONS, *EXTRA_ACTIONS)
+)
 
 
 def capabilities_for_user(user: AbstractBaseUser, *, global_only: bool = False) -> set[str]:
     if not user.is_authenticated:
         return set()
-    if user.is_superuser:
-        return set(CapabilityCode.values)
     assignments = RoleAssignment.objects.filter(user=user, role__active=True)
     if global_only:
         assignments = assignments.filter(unit=None)
-    capabilities = set(assignments.values_list("role__capabilities__code", flat=True))
-    if is_independent_auditor(user):
-        capabilities.difference_update(AUDITOR_INCOMPATIBLE_CAPABILITIES)
+    capabilities = set(CONFIGURATION_CAPABILITIES) if user.is_superuser else set()
+    capabilities.update(assignments.values_list("role__capabilities__code", flat=True))
+    if Role.ADMIN in assignments.values_list("role_id", flat=True):
+        admin_capabilities = set(
+            assignments.filter(role_id=Role.ADMIN).values_list("role__capabilities__code", flat=True)
+        )
+        capabilities.difference_update(
+            capability for capability in admin_capabilities if not is_configuration_capability(capability)
+        )
     return capabilities
 
 
 def is_access_administrator(user: AbstractBaseUser) -> bool:
-    return bool(user.is_superuser or has_role(user, Role.ADMIN, unit_id=""))
+    return bool(
+        user.is_authenticated
+        and (
+            user.is_superuser
+            or _assignments_in_scope(user, unit_id="").filter(role_id=Role.ADMIN).exists()
+        )
+    )
 
 
 def globally_scoped(
@@ -118,22 +274,28 @@ def globally_scoped(
 ) -> bool:
     if not user.is_authenticated:
         return False
-    if user.is_superuser:
-        return True
+    if roles is None and capability is None:
+        return False
     assignments = RoleAssignment.objects.filter(user=user, unit=None, role__active=True)
     if capability is not None:
-        if is_independent_auditor(user) and capability in AUDITOR_INCOMPATIBLE_CAPABILITIES:
-            return False
-        assignments = assignments.filter(role__capabilities__code=capability)
+        capability_values = set(action_capability_candidates(capability, "read"))
+        if any(not is_configuration_capability(value) for value in capability_values):
+            assignments = assignments.exclude(role_id=Role.ADMIN)
+        assignments = assignments.filter(role__capabilities__code__in=capability_values)
     elif roles is not None:
         role_values = list(roles)
-        if role_values and all(role in CapabilityCode.values for role in role_values):
+        if role_values and all(role in CapabilityCode.values or "." in str(role) for role in role_values):
             effective_roles = _effective_capabilities(user, role_values)
             if not effective_roles:
                 return False
             assignments = assignments.filter(role__capabilities__code__in=effective_roles)
+            if any(not is_configuration_capability(value) for value in effective_roles):
+                assignments = assignments.exclude(role_id=Role.ADMIN)
         else:
-            assignments = assignments.filter(role_id__in=role_values)
+            # Some legacy form helpers prepend the built-in ADMIN role to a
+            # set of business role ids.  ADMIN is configuration-only and can
+            # never make a business queryset globally visible.
+            assignments = assignments.filter(role_id__in=role_values).exclude(role_id=Role.ADMIN)
     return assignments.exists()
 
 
@@ -148,17 +310,22 @@ def permitted_unit_ids(
         return set()
     queryset = RoleAssignment.objects.filter(user=user, unit__isnull=False, role__active=True)
     if capability is not None:
-        if is_independent_auditor(user) and capability in AUDITOR_INCOMPATIBLE_CAPABILITIES:
-            return set()
-        queryset = queryset.filter(role__capabilities__code=capability)
+        capability_values = set(action_capability_candidates(capability, "read"))
+        if any(not is_configuration_capability(value) for value in capability_values):
+            queryset = queryset.exclude(role_id=Role.ADMIN)
+        queryset = queryset.filter(role__capabilities__code__in=capability_values)
     elif role_values is not None:
-        if role_values and all(role in CapabilityCode.values for role in role_values):
+        if role_values and all(role in CapabilityCode.values or "." in str(role) for role in role_values):
             effective_roles = _effective_capabilities(user, role_values)
             if not effective_roles:
                 return set()
             queryset = queryset.filter(role__capabilities__code__in=effective_roles)
         else:
-            queryset = queryset.filter(role_id__in=role_values)
+            queryset = queryset.filter(role_id__in=role_values).exclude(role_id=Role.ADMIN)
+    else:
+        # A caller that has not supplied a resource mapping must never obtain
+        # scope from a configuration-only role.
+        queryset = queryset.exclude(role_id=Role.ADMIN).exclude(role__capabilities__category="SETTINGS")
     return {str(value) for value in queryset.values_list("unit_id", flat=True)}
 
 
@@ -169,6 +336,10 @@ def scope_queryset(
     roles: Iterable[str] | None = None,
     capability: str | None = None,
 ) -> QuerySet:
+    if roles is None and capability is None:
+        roles = DEFAULT_SCOPE_CAPABILITIES.get(queryset.model._meta.label_lower, ())
+        if not roles:
+            return queryset.none()
     role_values = list(roles) if roles is not None else None
     if globally_scoped(user, role_values, capability=capability):
         authorized = queryset

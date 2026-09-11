@@ -10,7 +10,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.models import AuditEvent
+from core.models import AuditEvent, CapabilityCode
+from core.permissions import has_action_capability
 from governance.grc_forms import (
     CorrespondenceForm,
     GRCReportForm,
@@ -119,7 +120,7 @@ def risk_treatment(request, pk):
     from governance.services.risks import can_manage_risk
 
     can_read_documents = can_manage_risk(request.user, risk)
-    can_edit = can_read_documents and (request.user.pk == risk.owner_id or request.user.is_superuser)
+    can_edit = can_read_documents and request.user.pk == risk.owner_id
     return render(
         request,
         "grc/treatment.html",
@@ -144,7 +145,12 @@ def referral_download(request, pk):
     # Shared risk summaries do not grant access to another unit's documents.
     from governance.services.risks import can_manage_risk
 
-    if not can_manage_risk(request.user, item.risk):
+    if not can_manage_risk(request.user, item.risk) or not has_action_capability(
+        request.user,
+        CapabilityCode.GOVERNANCE_MANAGE,
+        "export",
+        unit_id=str(item.risk.unit_id or ""),
+    ):
         raise PermissionDenied
     sent = request.GET.get("direction") == "SENT"
     document = item.sent_document if sent else item.document
@@ -336,6 +342,13 @@ def report_download(request, pk, format):
 def correspondence_download(request, pk):
     item = get_object_or_404(GRCReportCorrespondence, pk=pk)
     reports.ensure_report_access(request.user, item.report)
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.GOVERNANCE_MANAGE,
+        "export",
+        unit_id=str(item.report.unit_id or ""),
+    ):
+        raise PermissionDenied
     if not item.document:
         raise Http404
     AuditEvent.append(

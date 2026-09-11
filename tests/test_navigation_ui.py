@@ -13,7 +13,7 @@ from django.template.loader import render_to_string
 from django.test import Client, RequestFactory
 from django.urls import URLResolver, get_resolver, resolve, reverse
 
-from core.models import Role
+from core.models import AccessRole, Capability, Role, RoleAssignment
 from core.navigation import (
     NAVIGABLE_LIST_DESTINATIONS,
     ROUTES,
@@ -160,6 +160,9 @@ def test_every_html_list_route_has_a_registered_navigation_destination():
 @pytest.mark.django_db
 def test_every_internal_list_keeps_combinable_filter_controls_visible(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
+    data_role = AccessRole.objects.create(code="ALL_LIST_READ", name="Leitura das listas")
+    data_role.capabilities.set(Capability.objects.exclude(category="SETTINGS"))
+    RoleAssignment.objects.create(user=admin, role=data_role, unit=None)
     client.force_login(admin)
 
     for route_name in sorted(NAVIGABLE_LIST_DESTINATIONS):
@@ -499,7 +502,9 @@ def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kw
     "role,can_access", [(Role.COMPLIANCE_MANAGER, True), (Role.SERVICE_ARCHITECT, False)]
 )
 def test_export_tabs_follow_compliance_access(client, user_factory, role, can_access):
-    client.force_login(user_factory(role=role))
+    user = user_factory(role=role)
+    RoleAssignment.objects.create(user=user, role=Role.CONTRACT_MANAGER, unit=None)
+    client.force_login(user)
     response = client.get(reverse("management:export-list"))
     assert response.status_code == 200
     assert "<h1>Exportações e relatórios</h1>" in response.content.decode()

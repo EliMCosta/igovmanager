@@ -78,7 +78,7 @@ def test_cycles_and_invalid_kind_combinations_are_rejected(unit):
 def test_topology_inventory_separates_active_nodes_and_visible_relations(
     client, user_factory, unit, other_unit
 ):
-    viewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    viewer = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     source = Service.objects.create(
         name="Serviço de origem",
         service_type=ServiceType.TECHNICAL,

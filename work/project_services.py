@@ -12,6 +12,9 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from core.models import CapabilityCode
+from core.permissions import has_action_capability
+
 from .models import (
     CalendarException,
     KeyResult,
@@ -781,7 +784,12 @@ def move_card(*, actor, task, version, action="", justification="", before=None)
         raise ValidationError("Agrupadores não são cartões.")
     if action:
         task = transition_task(actor=actor, task=task, action=action, justification=justification)
-    elif task.assignee_id != actor.pk and not can_manage_task(actor, task):
+    elif not has_action_capability(
+        actor,
+        CapabilityCode.TASKS_MANAGE,
+        "update",
+        unit_id=str(task.unit_id or ""),
+    ) or (task.assignee_id != actor.pk and not can_manage_task(actor, task)):
         raise PermissionDenied("Você não pode ordenar este cartão.")
     siblings = list(
         Task.objects.select_for_update()
@@ -899,13 +907,18 @@ def can_reference(actor, obj):
     from core.permissions import (
         GOVERNANCE_READ_CAPABILITIES,
         globally_scoped,
-        has_any_capability,
+        has_action_capability,
         permitted_unit_ids,
     )
 
-    if not has_any_capability(actor, GOVERNANCE_READ_CAPABILITIES):
+    if not any(
+        has_action_capability(actor, capability, "read")
+        for capability in GOVERNANCE_READ_CAPABILITIES
+    ):
         return False
-    return globally_scoped(actor) or str(obj.unit_id) in permitted_unit_ids(actor)
+    return globally_scoped(actor, capability=CapabilityCode.PROJECTS_MANAGE) or str(obj.unit_id) in permitted_unit_ids(
+        actor, capability=CapabilityCode.PROJECTS_MANAGE
+    )
 
 
 @transaction.atomic

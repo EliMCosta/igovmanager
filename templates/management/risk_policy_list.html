@@ -3,7 +3,7 @@
 {% block content %}
 <div class="content-heading">
   <div><h1>Políticas de risco</h1><p>Limiares, apetite, tolerância e escalada aplicáveis às avaliações.</p></div>
-  {% if 'governance.strategy.manage' in global_capabilities %}{% module_link 'management:risk-policy-create' hide %}<a class="btn btn-primary" href="{% url 'management:risk-policy-create' %}">Nova versão</a>{% endmodule_link %}{% endif %}
+  {% if 'governance.strategy.create' in global_capabilities %}{% module_link 'management:risk-policy-create' hide %}<a class="btn btn-primary" href="{% url 'management:risk-policy-create' %}">Nova versão</a>{% endmodule_link %}{% endif %}
 </div>
 
 {% if current_policy %}
@@ -29,8 +29,8 @@
         <td>{{ policy.effective_from|date:"d/m/Y" }}</td>
         <td>{{ policy.next_review|date:"d/m/Y" }}</td>
         <td class="text-end">
-          {% if policy.state == 'DRAFT' and 'governance.strategy.manage' in global_capabilities %}
-            {% module_link 'management:risk-policy-edit' hide %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:risk-policy-edit' policy.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endmodule_link %}
+          {% if policy.state == 'DRAFT' and 'governance.strategy.update' in global_capabilities %}{% module_link 'management:risk-policy-edit' hide %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:risk-policy-edit' policy.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endmodule_link %}{% endif %}
+          {% if policy.state == 'DRAFT' and 'governance.strategy.approve' in global_capabilities %}
             {% module_link 'management:risk-policy-approve' hide %}<form class="d-inline" method="post" action="{% url 'management:risk-policy-approve' policy.pk %}">
               {% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">Aprovar</button>
             </form>{% endmodule_link %}

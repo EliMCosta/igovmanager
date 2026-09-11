@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import (
     Q,
@@ -16,6 +16,7 @@ from core.models import (
     BackgroundJob,
     CapabilityCode,
 )
+from core.permissions import has_action_capability
 from governance.forms import (
     GLPIConnectionForm,
 )
@@ -45,7 +46,15 @@ def integration_list(request: HttpRequest) -> HttpResponse:
                     break
     for connection in connections:
         connection.latest_job = latest_by_connection.get(str(connection.pk))
-    conflicts = ExternalMapping.objects.filter(state=SyncState.CONFLICT).select_related("connection")
+    can_view_synced_data = has_action_capability(
+        request.user, CapabilityCode.SYNCED_DATA_VIEW, "read", unit_id=""
+    )
+    can_reconcile_synced_data = has_action_capability(
+        request.user, CapabilityCode.SYNCED_DATA_MANAGE, "execute", unit_id=""
+    )
+    conflicts = ExternalMapping.objects.none()
+    if can_view_synced_data:
+        conflicts = ExternalMapping.objects.filter(state=SyncState.CONFLICT).select_related("connection")
     query = request.GET.get("q", "").strip()
     connection_filter = request.GET.get("connection", "").strip()
     if query:
@@ -64,15 +73,32 @@ def integration_list(request: HttpRequest) -> HttpResponse:
             "conflict_page": Paginator(conflicts, 30).get_page(request.GET.get("page")),
             "query": query,
             "connection_filter": connection_filter,
+            "can_view_synced_data": can_view_synced_data,
+            "can_reconcile_synced_data": can_reconcile_synced_data,
         },
     )
 
 
 @global_capabilities_required(CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE)
 def integration_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+        action,
+        unit_id="",
+    ):
+        raise PermissionDenied
     connection = get_object_or_404(GLPIConnection, pk=pk) if pk else None
     form = GLPIConnectionForm(request.POST or None, instance=connection)
     if request.method == "POST" and form.is_valid():
+        if not has_action_capability(
+            request.user,
+            CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+            "update" if connection else "create",
+            unit_id="",
+        ):
+            raise PermissionDenied
         form.save()
         messages.success(request, "Conexão GLPI salva.")
         return redirect("management:integration-list")
@@ -90,9 +116,19 @@ def integration_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@global_capabilities_required(CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE)
+@global_capabilities_required(
+    CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+    action="execute",
+)
 @require_POST
 def integration_test(request: HttpRequest, pk) -> HttpResponse:
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+        "execute",
+        unit_id="",
+    ):
+        raise PermissionDenied
     connection = get_object_or_404(GLPIConnection, pk=pk)
     try:
         test_connection(connection, actor=request.user)
@@ -103,9 +139,19 @@ def integration_test(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:integration-list")
 
 
-@global_capabilities_required(CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE)
+@global_capabilities_required(
+    CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+    action="execute",
+)
 @require_POST
 def integration_sync(request: HttpRequest, pk) -> HttpResponse:
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+        "execute",
+        unit_id="",
+    ):
+        raise PermissionDenied
     connection = get_object_or_404(GLPIConnection, pk=pk)
     try:
         job = request_connection_sync(connection, request_id=request.request_id)
@@ -122,10 +168,7 @@ def integration_sync(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:integration-list")
 
 
-@global_capabilities_required(
-    CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
-    CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
-)
+@global_capabilities_required(CapabilityCode.SYNCED_DATA_VIEW)
 def integration_mapping_detail(request: HttpRequest, pk) -> HttpResponse:
     mapping = get_object_or_404(ExternalMapping.objects.select_related("connection"), pk=pk)
     conflict = mapping.conflict if isinstance(mapping.conflict, dict) else {}
@@ -143,13 +186,26 @@ def integration_mapping_detail(request: HttpRequest, pk) -> HttpResponse:
     return render(
         request,
         "management/integration_mapping_detail.html",
-        {"mapping": mapping, "comparison": comparison},
+        {
+            "mapping": mapping,
+            "comparison": comparison,
+            "can_reconcile_synced_data": has_action_capability(
+                request.user, CapabilityCode.SYNCED_DATA_MANAGE, "execute", unit_id=""
+            ),
+        },
     )
 
 
-@global_capabilities_required(CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE)
+@global_capabilities_required(CapabilityCode.SYNCED_DATA_MANAGE, action="execute")
 @require_POST
 def integration_reconcile(request: HttpRequest, pk, choice: str) -> HttpResponse:
+    if not has_action_capability(
+        request.user,
+        CapabilityCode.SYNCED_DATA_MANAGE,
+        "execute",
+        unit_id="",
+    ):
+        raise PermissionDenied
     mapping = get_object_or_404(
         ExternalMapping.objects.select_related("connection"), pk=pk, state=SyncState.CONFLICT
     )

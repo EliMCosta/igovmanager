@@ -296,7 +296,7 @@
     </ol>
     <p><strong>Resultado:</strong> registros vinculados e divergências resolvidas por decisão explícita.</p>
     <p><strong>Se falhar:</strong> confira a mensagem da conexão com o administrador. Conexões somente leitura não enviam dados ao GLPI; conflitos precisam de comparação e confirmação antes de serem conciliados.</p>
-    {% if 'settings.integrations.view' in global_capabilities or 'settings.integrations.manage' in global_capabilities %}<p><a href="{% url 'management:integration-list' %}">Abrir Integrações</a></p>{% endif %}
+    {% if 'settings.integrations.read' in global_capabilities %}<p><a href="{% url 'management:integration-list' %}">Abrir Integrações</a></p>{% endif %}
     <a href="#indice">Voltar ao índice</a>
   </section>
 

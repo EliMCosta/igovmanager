@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from core.models import Role
 from tests.planning_helpers import plan_execution
+from tests.test_work import grant_work_management
 from work.models import ProjectMember, TaskAttachment
 from work.services import create_project, create_task
 
@@ -28,7 +29,10 @@ def test_concurrent_pool_claim_has_one_winner(unit, user_factory):
         pytest.skip("Concurrent row locks require PostgreSQL")
     admin = user_factory(role=Role.ADMIN)
     members = [user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit) for _ in range(2)]
-    role = members[0].role_assignments.get().role
+    grant_work_management(admin)
+    for member in members:
+        grant_work_management(member, unit=unit)
+    role = members[0].role_assignments.get(role_id="TEST_WORK_MANAGER").role
     task = create_task(actor=admin, title="Disputa pelo pool", unit=unit, required_role=role)
     configure_pool_policy(actor=admin, unit=unit, required_role=role, self_claim_enabled=True)
     barrier = Barrier(2)
@@ -56,6 +60,7 @@ def test_concurrent_pool_claim_has_one_winner(unit, user_factory):
 
 def test_new_personal_task_defaults_to_current_user(client, user_factory):
     owner = user_factory(role=Role.VIEWER)
+    grant_work_management(owner)
     client.force_login(owner)
     response = client.get(reverse("management:task-create"))
     assert response.status_code == 200
@@ -77,6 +82,7 @@ def make_project(admin, *, unit=None):
 
 def test_api_adds_institutional_project_member_without_optional_unit(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
+    grant_work_management(admin)
     member = user_factory(role=Role.VIEWER)
     project = make_project(admin)
     client.force_login(admin)
@@ -88,6 +94,8 @@ def test_api_adds_institutional_project_member_without_optional_unit(client, use
 def test_task_edit_does_not_disclose_other_units_projects(client, unit, other_unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     owner = user_factory(role=Role.VIEWER, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(owner, unit=unit)
     project = make_project(admin, unit=other_unit)
     task = create_task(actor=owner, assignee=owner, unit=unit, title="Tarefa pessoal")
     client.force_login(owner)
@@ -106,6 +114,7 @@ def test_task_list_rejects_malformed_project_filter(client, user_factory):
 @pytest.mark.parametrize("interface", ["api", "html"])
 def test_attachment_rejects_malformed_comment_without_writes(client, user_factory, interface):
     owner = user_factory(role=Role.VIEWER)
+    grant_work_management(owner)
     task = create_task(actor=owner, assignee=owner, title="Anexo com comentário")
     client.force_login(owner)
     url = (
@@ -129,6 +138,7 @@ def test_task_api_lifecycle_checklist_comments_and_attachments(client, user_fact
 
     settings.PRIVATE_MEDIA_ROOT = tmp_path
     owner = user_factory(role=Role.ADMIN)
+    grant_work_management(owner)
     client.force_login(owner)
     response = client.post("/api/v1/tarefas/", {"title": "Entrega", "assignee": owner.pk})
     assert response.status_code == 201
@@ -183,7 +193,10 @@ def test_task_api_pool_handoff_rejects_invalid_and_duplicate_claims(client, unit
     admin = user_factory(role=Role.ADMIN)
     first = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     second = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
-    role = first.role_assignments.get().role
+    grant_work_management(admin)
+    grant_work_management(first, unit=unit)
+    grant_work_management(second, unit=unit)
+    role = first.role_assignments.get(role=Role.SERVICE_ARCHITECT).role
     configure_pool_policy(actor=admin, unit=unit, required_role=role, self_claim_enabled=True)
     task = create_task(actor=admin, title="Pool", unit=unit, required_role=role)
     url = f"/api/v1/tarefas/{task.pk}/"
@@ -206,6 +219,7 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
     from work.models import Project, ProjectStatus
 
     admin = user_factory(role=Role.ADMIN)
+    grant_work_management(admin)
     client.force_login(admin)
     response = client.post(
         "/api/v1/projetos/",

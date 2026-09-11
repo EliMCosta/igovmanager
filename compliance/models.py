@@ -12,7 +12,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from core.identity import ImmutableIdentityModel
-from core.models import OrganizationUnit, Role, RoleAssignment, TimeStampedUUIDModel
+from core.models import CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
+from core.permissions import has_action_capability
 from governance.models import (
     Contract,
     GovernanceRisk,
@@ -554,14 +555,12 @@ class ProgramControl(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável operacional deve estar ativo."})
-            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR, role__active=True).exists():
-                raise ValidationError({"owner": "A unidade AUDIT não atua na gestão de conformidade."})
             unit_id = self.baseline.program.unit_id
-            if (
-                not self.owner.is_superuser
-                and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
-                .filter(Q(unit__isnull=True) | Q(unit_id=unit_id))
-                .exists()
+            if not has_action_capability(
+                self.owner,
+                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                "create" if self._state.adding else "update",
+                unit_id=str(unit_id or ""),
             ):
                 raise ValidationError({"owner": "O responsável operacional não atua no escopo do programa."})
 
@@ -679,14 +678,12 @@ class ControlResponsibility(TimeStampedUUIDModel):
                 raise ValidationError("O responsável operacional deve permanecer com o papel R.")
         if not self.user.is_active:
             raise ValidationError({"user": "A responsabilidade deve ser atribuída a uma pessoa ativa."})
-        if RoleAssignment.objects.filter(user=self.user, role=Role.AUDITOR, role__active=True).exists():
-            raise ValidationError({"user": "A unidade AUDIT não atua na gestão de conformidade."})
         unit_id = self.program_control.baseline.program.unit_id
-        if (
-            not self.user.is_superuser
-            and not RoleAssignment.objects.filter(user=self.user, role__active=True)
-            .filter(Q(unit__isnull=True) | Q(unit_id=unit_id))
-            .exists()
+        if not has_action_capability(
+            self.user,
+            CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+            "read",
+            unit_id=str(unit_id or ""),
         ):
             raise ValidationError({"user": "A pessoa selecionada não possui atuação no escopo do programa."})
         if (
@@ -1309,13 +1306,11 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável pela diligência deve estar ativo."})
-            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR, role__active=True).exists():
-                raise ValidationError({"owner": "A unidade AUDIT não atua no atendimento de diligências."})
-            if (
-                not self.owner.is_superuser
-                and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
-                .filter(Q(unit__isnull=True) | Q(unit_id=self.engagement.program.unit_id))
-                .exists()
+            if not has_action_capability(
+                self.owner,
+                CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+                "update",
+                unit_id=str(self.engagement.program.unit_id or ""),
             ):
                 raise ValidationError(
                     {"owner": "O responsável pela diligência não atua no escopo do programa."}
@@ -1730,13 +1725,11 @@ class ComplianceFinding(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": "O responsável pelo achado deve estar ativo."})
-            if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR, role__active=True).exists():
-                raise ValidationError({"owner": "A unidade AUDIT não atua na gestão de conformidade."})
-            if (
-                not self.owner.is_superuser
-                and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
-                .filter(Q(unit__isnull=True) | Q(unit_id=self.program.unit_id))
-                .exists()
+            if not has_action_capability(
+                self.owner,
+                CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+                "create" if self._state.adding else "update",
+                unit_id=str(self.program.unit_id or ""),
             ):
                 raise ValidationError({"owner": "O responsável pelo achado não atua no escopo do programa."})
         if (
@@ -1841,13 +1834,11 @@ class FindingAction(TimeStampedUUIDModel):
             return
         if not self.owner.is_active:
             raise ValidationError({"owner": "O responsável pela providência deve estar ativo."})
-        if RoleAssignment.objects.filter(user=self.owner, role=Role.AUDITOR, role__active=True).exists():
-            raise ValidationError({"owner": "A unidade AUDIT não atua na gestão de conformidade."})
-        if (
-            not self.owner.is_superuser
-            and not RoleAssignment.objects.filter(user=self.owner, role__active=True)
-            .filter(Q(unit__isnull=True) | Q(unit_id=self.finding.program.unit_id))
-            .exists()
+        if not has_action_capability(
+            self.owner,
+            CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+            "create" if self._state.adding else "update",
+            unit_id=str(self.finding.program.unit_id or ""),
         ):
             raise ValidationError({"owner": "O responsável pela providência não atua no escopo do programa."})
         if self.finding.remediation_due_date and self.due_date > self.finding.remediation_due_date:

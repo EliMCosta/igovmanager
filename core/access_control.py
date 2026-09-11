@@ -2,14 +2,107 @@ from __future__ import annotations
 
 from .models import (
     CAPABILITY_METADATA,
+    CONFIGURATION_CAPABILITIES,
     AccessRole,
     Capability,
     CapabilityCode,
     Role,
 )
 
+CRUD_ACTIONS = ("read", "create", "update", "delete")
+EXTRA_ACTIONS = (
+    "execute",
+    "approve",
+    "publish",
+    "import",
+    "export",
+    "assign",
+    "reassign",
+    "review",
+)
+
+LEGACY_ACTIONS = {
+    "manage": (*CRUD_ACTIONS, "execute", "import", "export", "assign", "reassign"),
+    "review": ("read", "review", "approve", "publish", "execute", "reassign"),
+    "prepare": CRUD_ACTIONS,
+    "contribute": ("read", "create", "update"),
+    "approve": ("read", "approve"),
+    "monitor": ("read", "update", "publish", "export"),
+    "view": ("read",),
+    "import": ("read", "import"),
+    "retry": ("read", "execute"),
+    "access": ("read",),
+    "read": ("read",),
+}
+
+LEGACY_CAPABILITY_ACTIONS = {
+    CapabilityCode.GOVERNANCE_MANAGE: (
+        *CRUD_ACTIONS,
+        "execute",
+        "approve",
+        "import",
+        "export",
+        "assign",
+        "reassign",
+        "review",
+    ),
+    CapabilityCode.COMPLIANCE_VIEW: ("read", "export"),
+    CapabilityCode.COMPLIANCE_ASSURANCE_READ: ("read", "export"),
+    CapabilityCode.PUBLICATIONS_REVIEW: (*LEGACY_ACTIONS["review"], "export"),
+}
+
+
+def granular_codes_for_capability(code: str) -> tuple[str, ...]:
+    resource, legacy_action = code.rsplit(".", 1)
+    actions = LEGACY_CAPABILITY_ACTIONS.get(code, LEGACY_ACTIONS.get(legacy_action, ("read",)))
+    return tuple(f"{resource}.{action}" for action in actions)
+
+
+def granular_capability_definitions() -> dict[str, tuple[str, str, str]]:
+    """Build the stable action catalog from the application's resource catalog."""
+    definitions: dict[str, tuple[str, str, str]] = {}
+    for code, value in CAPABILITY_METADATA.items():
+        category = value[0]
+        resource, legacy_action = code.rsplit(".", 1)
+        # The application owns the resource/action catalog.  Every operation
+        # is represented by a stable granular row so the editor can distribute
+        # it independently without changing the role model or API shape.
+        actions = (*CRUD_ACTIONS, *EXTRA_ACTIONS)
+        for action in actions:
+            granular_code = f"{resource}.{action}"
+            metadata = CAPABILITY_METADATA.get(granular_code)
+            definitions.setdefault(
+                granular_code,
+                (
+                    category,
+                    metadata[1] if metadata else f"{CapabilityCode(code).label if code in CapabilityCode.values else resource} — {action}",
+                    f"Permissão explícita de {action} para {resource}.",
+                ),
+            )
+    return definitions
+
+
+VIEWER_READ_CAPABILITIES = {
+    f"{code.rsplit('.', 1)[0]}.read"
+    for code, (category, *_metadata) in CAPABILITY_METADATA.items()
+    if category
+    in {
+        "PORTFOLIO",
+        "MANAGEMENT",
+        "CONTRACTS",
+        "GOVERNANCE",
+        "PUBLICATION",
+        "COMPLIANCE",
+    }
+    and code != CapabilityCode.COMPLIANCE_ASSURANCE_READ
+}
+
 PROTECTED_ROLE_DEFINITIONS = {
-    Role.ADMIN: ("Administrador", "Administração integral da aplicação.", set(CapabilityCode.values)),
+    Role.ADMIN: (
+        "Administrador",
+        "Administra a configuração de acesso; papéis de negócio são atribuídos separadamente.",
+        set(CONFIGURATION_CAPABILITIES),
+    ),
     Role.GOVERNANCE_MANAGER: (
         "Gestor de governança",
         "Coordena estratégia, governança e a primeira linha de conformidade.",
@@ -101,6 +194,7 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.CONTRACT_IMPORT_VIEW,
             CapabilityCode.JOBS_VIEW,
             CapabilityCode.AUDIT_VIEW,
+            CapabilityCode.SYNCED_DATA_VIEW,
             CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
             CapabilityCode.COMPLIANCE_ASSURANCE_READ,
         },
@@ -108,35 +202,45 @@ PROTECTED_ROLE_DEFINITIONS = {
     Role.VIEWER: (
         "Leitor",
         "Consulta dados no escopo atribuído.",
-        {CapabilityCode.COMPLIANCE_VIEW},
+        VIEWER_READ_CAPABILITIES,
     ),
 }
 
 
 def ensure_access_catalog() -> None:
+    # Legacy capability identifiers remain accepted by the authorization
+    # helpers as input aliases, but only granular rows are persisted in the
+    # application-owned catalog after migration.
+    catalog = granular_capability_definitions()
     Capability.objects.bulk_create(
         [
             Capability(
                 code=code,
-                name=CapabilityCode(code).label,
+                name=CapabilityCode(code).label if code in CapabilityCode.values else name,
                 category=category,
                 description=description,
             )
-            for code, (category, description) in CAPABILITY_METADATA.items()
+            for code, value in catalog.items()
+            for category, name, description in [
+                value if len(value) == 3 else (value[0], CapabilityCode(code).label, value[1])
+            ]
         ],
         ignore_conflicts=True,
     )
+    existing_role_codes = set(AccessRole.objects.values_list("code", flat=True))
+    new_roles = [
+        AccessRole(
+            code=code,
+            name=name,
+            description=description,
+            active=True,
+            protected=True,
+        )
+        for code, (name, description, _) in PROTECTED_ROLE_DEFINITIONS.items()
+        if code not in existing_role_codes
+    ]
     AccessRole.objects.bulk_create(
-        [
-            AccessRole(
-                code=code,
-                name=name,
-                description=description,
-                active=True,
-                protected=True,
-            )
-            for code, (name, description, _) in PROTECTED_ROLE_DEFINITIONS.items()
-        ],
+        new_roles,
         ignore_conflicts=True,
     )
     through = AccessRole.capabilities.through
@@ -144,7 +248,10 @@ def ensure_access_catalog() -> None:
         [
             through(accessrole_id=role_code, capability_id=capability_code)
             for role_code, (_, _, capabilities) in PROTECTED_ROLE_DEFINITIONS.items()
-            for capability_code in capabilities
+            if role_code not in existing_role_codes
+            for legacy_code in capabilities
+            for capability_code in granular_codes_for_capability(legacy_code)
+            if capability_code in catalog
         ],
         ignore_conflicts=True,
     )

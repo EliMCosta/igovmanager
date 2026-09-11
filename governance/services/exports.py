@@ -8,7 +8,8 @@ from django.utils import timezone
 from openpyxl import Workbook
 from weasyprint import HTML
 
-from core.permissions import scope_queryset
+from core.models import CapabilityCode
+from core.permissions import has_action_capability, scope_queryset
 from core.spreadsheets import neutralize_spreadsheet_row, safe_csv_writer
 from governance.models import Contract, ExportFormat, ExportRequest, ExportStatus
 
@@ -93,6 +94,13 @@ def _pdf(rows: list[list]) -> bytes:
 
 
 def generate_export(export: ExportRequest) -> ExportRequest:
+    if not has_action_capability(
+        export.requested_by,
+        CapabilityCode.CONTRACTS_MANAGE,
+        "export",
+        unit_id=None,
+    ):
+        raise PermissionError("O usuário não possui permissão para exportar contratos.")
     export.status = ExportStatus.PROCESSING
     export.save(update_fields=["status", "updated_at"])
     try:

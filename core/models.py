@@ -20,7 +20,7 @@ User = get_user_model()
 logger = logging.getLogger(__name__)
 
 
-class ModuleConfiguration(models.Model):
+class ModuleConfiguration(ImmutableIdentityModel):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     disabled_keys = models.JSONField(default=list, blank=True)
 
@@ -161,6 +161,8 @@ class CapabilityCode(models.TextChoices):
     JOBS_VIEW = "operation.jobs.view", "Consultar fila de processamento"
     JOBS_RETRY = "operation.jobs.retry", "Repetir trabalhos com erro"
     AUDIT_VIEW = "operation.audit.view", "Consultar trilha de auditoria"
+    SYNCED_DATA_VIEW = "operation.synced-data.view", "Consultar dados sincronizados"
+    SYNCED_DATA_MANAGE = "operation.synced-data.manage", "Operar dados sincronizados"
     SETTINGS_UNITS_MANAGE = "settings.units.manage", "Gerenciar unidades organizacionais"
     SETTINGS_REFERENCE_DATA_MANAGE = (
         "settings.reference-data.manage",
@@ -168,18 +170,11 @@ class CapabilityCode(models.TextChoices):
     )
     SETTINGS_INTEGRATIONS_VIEW = "settings.integrations.view", "Consultar integrações"
     SETTINGS_INTEGRATIONS_MANAGE = "settings.integrations.manage", "Gerenciar integrações"
-
-
-AUDITOR_INCOMPATIBLE_CAPABILITIES = frozenset(
-    {
-        CapabilityCode.COMPLIANCE_VIEW,
-        CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
-        CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
-        CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
-        CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
-        CapabilityCode.SCF_CATALOG_IMPORT,
-    }
-)
+    SETTINGS_ACCESS_CATALOG_VIEW = "settings.access-catalog.view", "Consultar catálogo de permissões"
+    SETTINGS_ACCESS_ROLES_MANAGE = "settings.access-roles.manage", "Administrar papéis e permissões"
+    SETTINGS_ACCESS_ASSIGNMENTS_MANAGE = "settings.access-assignments.manage", "Administrar atribuições de papéis"
+    SETTINGS_SOD_MANAGE = "settings.sod.manage", "Administrar matriz de segregação"
+    SETTINGS_USERS_MANAGE = "settings.users.manage", "Administrar usuários"
 
 
 CAPABILITY_METADATA = {
@@ -276,6 +271,14 @@ CAPABILITY_METADATA = {
     CapabilityCode.JOBS_VIEW: (CapabilityCategory.OPERATION, "Consultar trabalhos e erros."),
     CapabilityCode.JOBS_RETRY: (CapabilityCategory.OPERATION, "Reenfileirar trabalhos mortos."),
     CapabilityCode.AUDIT_VIEW: (CapabilityCategory.OPERATION, "Consultar a trilha de auditoria."),
+    CapabilityCode.SYNCED_DATA_VIEW: (
+        CapabilityCategory.OPERATION,
+        "Consultar conteúdo de negócio recebido por integrações.",
+    ),
+    CapabilityCode.SYNCED_DATA_MANAGE: (
+        CapabilityCategory.OPERATION,
+        "Conciliar e operar conteúdo de negócio recebido por integrações.",
+    ),
     CapabilityCode.SETTINGS_UNITS_MANAGE: (CapabilityCategory.SETTINGS, "Manter a estrutura de unidades."),
     CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE: (
         CapabilityCategory.SETTINGS,
@@ -289,12 +292,54 @@ CAPABILITY_METADATA = {
         CapabilityCategory.SETTINGS,
         "Configurar e operar conexões externas.",
     ),
+    CapabilityCode.SETTINGS_ACCESS_CATALOG_VIEW: (
+        CapabilityCategory.SETTINGS,
+        "Consultar o catálogo de permissões disponíveis.",
+    ),
+    CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE: (
+        CapabilityCategory.SETTINGS,
+        "Criar, editar, ativar e desativar papéis e suas permissões.",
+    ),
+    CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE: (
+        CapabilityCategory.SETTINGS,
+        "Atribuir e remover papéis de usuários.",
+    ),
+    CapabilityCode.SETTINGS_SOD_MANAGE: (
+        CapabilityCategory.SETTINGS,
+        "Editar a matriz de incompatibilidade entre papéis.",
+    ),
+    CapabilityCode.SETTINGS_USERS_MANAGE: (
+        CapabilityCategory.SETTINGS,
+        "Administrar usuários e seus dados de referência.",
+    ),
 }
+
+
+# Capabilities in this set operate the access-control configuration itself.  They
+# intentionally never imply access to business records.  This distinction is
+# used for the emergency/superuser account as well as for the built-in Admin
+# role.
+CONFIGURATION_CAPABILITIES = frozenset(
+    {
+        CapabilityCode.SETTINGS_ACCESS_CATALOG_VIEW,
+        CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE,
+        CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE,
+        CapabilityCode.SETTINGS_SOD_MANAGE,
+        CapabilityCode.SETTINGS_USERS_MANAGE,
+        CapabilityCode.SETTINGS_UNITS_MANAGE,
+        CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
+        CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+        CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+    }
+)
 
 
 class Capability(ImmutableIdentityModel):
     id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    code = models.CharField(primary_key=True, max_length=80, choices=CapabilityCode.choices)
+    # The application owns the catalog, but action-level entries are generated
+    # from the resource catalog and therefore are intentionally not constrained
+    # by a static enum at the database/model validation layer.
+    code = models.CharField(primary_key=True, max_length=80)
     name = models.CharField(max_length=160)
     description = models.TextField()
     category = models.CharField(max_length=20, choices=CapabilityCategory.choices)
@@ -304,6 +349,20 @@ class Capability(ImmutableIdentityModel):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def resource(self) -> str:
+        """Stable resource part of a capability code (for permission editors)."""
+        return self.code.rsplit(".", 1)[0]
+
+    @property
+    def action(self) -> str:
+        """Stable action part of a capability code (for permission editors)."""
+        return self.code.rsplit(".", 1)[-1]
+
+    @property
+    def is_configuration(self) -> bool:
+        return self.code in CONFIGURATION_CAPABILITIES or self.category == CapabilityCategory.SETTINGS
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
@@ -336,19 +395,16 @@ class AccessRole(ImmutableIdentityModel):
         original_code = getattr(self, "_original_code", self.code)
         if not self._state.adding and self.code != original_code:
             raise ValidationError({"code": "O código do papel é imutável."})
-        if not self._state.adding and type(self).objects.filter(pk=original_code, protected=True).exists():
-            previous = type(self).objects.get(pk=original_code)
-            if (
-                self.code != previous.code
-                or self.name != previous.name
-                or self.description != previous.description
-                or self.active != previous.active
-                or not self.protected
-            ):
-                raise ValidationError("Papéis padrão protegidos não podem ser alterados.")
-        self.full_clean()
-        super().save(*args, **kwargs)
-        self._original_code = self.code
+        if not self._state.adding and getattr(self, "_original_protected", self.protected):
+            if not self.protected:
+                raise ValidationError({"protected": "Papéis padrão protegidos não podem ser desprotegidos."})
+        from .sod import lock_access_changes
+
+        with transaction.atomic():
+            lock_access_changes()
+            self.full_clean()
+            super().save(*args, **kwargs)
+            self._original_code = self.code
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.protected:
@@ -356,27 +412,101 @@ class AccessRole(ImmutableIdentityModel):
         raise ValidationError("Desative o papel para preservar o histórico.")
 
     def clean(self) -> None:
-        if (
-            self.active
-            and not self._state.adding
-            and self.capabilities.filter(code__in=AUDITOR_INCOMPATIBLE_CAPABILITIES).exists()
-            and self.has_assigned_auditors()
-        ):
-            raise ValidationError("Papéis de gestão de conformidade não podem ser ativados para um Auditor.")
+        # Capability changes are validated by the M2M access-control signal,
+        # because the relation is not available while Model.full_clean() runs.
+        if self.active and not self._state.adding:
+            from .sod import users_with_activation_conflict
 
-    def has_assigned_auditors(self) -> bool:
-        if self._state.adding:
-            return False
-        return self.assignments.filter(
-            user__role_assignments__role_id=Role.AUDITOR,
-            user__role_assignments__role__active=True,
-        ).exists()
+            conflict_users = users_with_activation_conflict(self.pk)
+            if conflict_users:
+                raise ValidationError(
+                    {
+                        "active": (
+                            "O papel não pode ser reativado enquanto houver usuários "
+                            f"em conflito ({', '.join(conflict_users[:10])})."
+                        )
+                    }
+                )
+        return None
 
     @classmethod
     def from_db(cls, db, field_names, values):
         instance = super().from_db(db, field_names, values)
         instance._original_code = instance.code
+        instance._original_protected = instance.protected
         return instance
+
+
+class SegregationRule(TimeStampedUUIDModel):
+    """An editable, organization-wide incompatibility between two roles."""
+
+    role_a = models.ForeignKey(
+        AccessRole, on_delete=models.PROTECT, related_name="segregation_rules_a"
+    )
+    role_b = models.ForeignKey(
+        AccessRole, on_delete=models.PROTECT, related_name="segregation_rules_b"
+    )
+    reason = models.TextField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["role_a__name", "role_b__name"]
+        constraints = [
+            models.UniqueConstraint(fields=["role_a", "role_b"], name="uniq_segregation_role_pair"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.role_a.name} × {self.role_b.name}"
+
+    def clean(self) -> None:
+        if not self.role_a_id or not self.role_b_id:
+            return
+        if self.role_a_id == self.role_b_id:
+            raise ValidationError({"role_b": "Um papel não pode ser incompatível consigo mesmo."})
+        if self.role_a_id > self.role_b_id:
+            self.role_a_id, self.role_b_id = self.role_b_id, self.role_a_id
+        duplicate = type(self).objects.filter(
+            role_a_id=self.role_a_id,
+            role_b_id=self.role_b_id,
+        )
+        if self.pk:
+            duplicate = duplicate.exclude(pk=self.pk)
+        if duplicate.exists():
+            raise ValidationError("Esta incompatibilidade já existe na matriz.")
+        if self.active:
+            from .sod import users_with_conflict
+
+            conflict_users = users_with_conflict(self.role_a_id, self.role_b_id)
+            if conflict_users:
+                usernames = ", ".join(conflict_users[:10])
+                raise ValidationError(
+                    {
+                        "active": (
+                            "A matriz não pode criar este conflito enquanto os usuários "
+                            f"{usernames} possuem os dois papéis."
+                        )
+                    }
+                )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        from .sod import lock_access_changes
+
+        with transaction.atomic():
+            lock_access_changes()
+            self.full_clean()
+            super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        from .sod import lock_access_changes
+
+        with transaction.atomic():
+            lock_access_changes()
+            return super().delete(*args, **kwargs)
+
+
+# Public name used by integrations that refer to the matrix as role
+# incompatibilities.  Keeping the alias avoids coupling clients to wording.
+RoleIncompatibility = SegregationRule
 
 
 class AssignmentSource(models.TextChoices):
@@ -449,8 +579,23 @@ class RoleAssignment(TimeStampedUUIDModel):
         return f"{self.user.username}: {self.role_id} ({scope})"
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        self.full_clean()
-        super().save(*args, **kwargs)
+        # Lock the user row while checking the full role set. This closes the
+        # race where two concurrent assignments each pass validation alone but
+        # together violate the segregation matrix.
+        with transaction.atomic():
+            from .sod import lock_access_changes
+
+            lock_access_changes()
+            User.objects.select_for_update().filter(pk=self.user_id).exists()
+            self.full_clean()
+            super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        from .sod import lock_access_changes
+
+        with transaction.atomic():
+            lock_access_changes()
+            return super().delete(*args, **kwargs)
 
     def get_role_display(self) -> str:
         return self.role.name
@@ -461,68 +606,32 @@ class RoleAssignment(TimeStampedUUIDModel):
 
         other_assignments = type(self).objects.filter(user_id=self.user_id).exclude(pk=self.pk)
         role_id = self.role_id or ""
-        if (
-            role_id == Role.AUDITOR
-            and other_assignments.filter(
-                role__active=True,
-                role__capabilities__code__in=AUDITOR_INCOMPATIBLE_CAPABILITIES,
-            ).exists()
-        ):
-            raise ValidationError(
-                {"role": "O papel Auditor não pode coexistir com papéis de gestão de conformidade."}
-            )
-        selected_role_has_compliance = bool(
-            self.role_id
-            and AccessRole.objects.filter(
-                pk=self.role_id,
-                active=True,
-                capabilities__code__in=AUDITOR_INCOMPATIBLE_CAPABILITIES,
-            ).exists()
-        )
-        if selected_role_has_compliance and other_assignments.filter(role_id=Role.AUDITOR).exists():
-            raise ValidationError(
-                {"role": "Papéis de gestão de conformidade não podem ser atribuídos a um Auditor."}
-            )
-        if role_id != Role.AUDITOR:
-            return
+        if role_id == Role.ADMIN and self.unit_id is not None:
+            raise ValidationError({"unit": "O papel Administrador é somente global."})
+        from .sod import assignment_conflicts
 
-        from compliance.models import (
-            ComplianceFinding,
-            ControlAssessment,
-            ControlResponsibility,
-            ControlTest,
-            ExternalAuditDiligence,
-            FindingAction,
-            ProgramControl,
+        existing_role_ids = set(
+            other_assignments.filter(role__active=True).values_list("role_id", flat=True)
         )
-
-        active_responsibilities = (
-            ControlAssessment.objects.exclude(state="APROVADA")
-            .filter(Q(executor_id=self.user_id) | Q(reviewer_id=self.user_id))
-            .exists()
-            or ProgramControl.objects.filter(
-                owner_id=self.user_id,
-                baseline__state__in=["DRAFT", "ACTIVE"],
-            ).exists()
-            or ControlResponsibility.objects.filter(
-                user_id=self.user_id,
-                program_control__baseline__state__in=["DRAFT", "ACTIVE"],
-            ).exists()
-            or ControlTest.objects.filter(
-                default_executor_id=self.user_id,
-                program_control__baseline__state__in=["DRAFT", "ACTIVE"],
-            ).exists()
-            or ComplianceFinding.objects.filter(owner_id=self.user_id, risks__isnull=True).exists()
-            or ComplianceFinding.objects.filter(owner_id=self.user_id, external_report__isnull=False)
-            .exclude(responses__status="SENT")
-            .exists()
-            or FindingAction.objects.exclude(status="COMPLETED").filter(owner_id=self.user_id).exists()
-            or ExternalAuditDiligence.objects.exclude(status="CLOSED").filter(owner_id=self.user_id).exists()
-        )
-        if active_responsibilities:
-            raise ValidationError(
-                {"role": "Reatribua as responsabilidades de conformidade antes de conceder o papel Auditor."}
-            )
+        if self.role_id and AccessRole.objects.filter(pk=self.role_id, active=True).exists():
+            conflicts = assignment_conflicts(self.user_id, include_role=self.role_id)
+            # assignment_conflicts sees the persisted assignment; include the
+            # candidate explicitly so edits and replacements are checked too.
+            conflicts = [
+                rule
+                for rule in conflicts
+                if rule.role_a_id in existing_role_ids | {self.role_id}
+                and rule.role_b_id in existing_role_ids | {self.role_id}
+            ]
+            if conflicts:
+                labels = ", ".join(f"{item.role_a.name} × {item.role_b.name}" for item in conflicts)
+                message = (
+                    f"A atribuição viola a Matriz de Segregação de Funções: {labels}; "
+                    "papéis incompatíveis não podem ser atribuídos à mesma pessoa."
+                )
+                raise ValidationError(
+                    {"role": message}
+                )
 
 
 class UserIdentitySource(models.TextChoices):

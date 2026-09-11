@@ -11,7 +11,7 @@ from rest_framework.response import Response
 
 from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, CapabilityCode
-from core.permissions import has_capability
+from core.permissions import has_action_capability
 
 from .models import Project, Task, TaskAttachment, TaskChecklistItem, TaskComment, TaskPoolPolicy
 from .permissions import (
@@ -344,6 +344,13 @@ class TaskViewSet(viewsets.ModelViewSet):
     )
     def attachment_download(self, request, pk=None, attachment_pk=None):
         task = self.get_object()
+        if not has_action_capability(
+            request.user,
+            CapabilityCode.TASKS_MANAGE,
+            "export",
+            unit_id=str(task.unit_id or ""),
+        ):
+            raise PermissionDenied
         attachment = TaskAttachment.objects.filter(
             pk=attachment_pk, task=task, removed_at__isnull=True
         ).first()
@@ -391,9 +398,10 @@ class TaskPoolPolicyViewSet(viewsets.ModelViewSet):
         allowed = [
             policy.pk
             for policy in policies
-            if has_capability(
+            if has_action_capability(
                 self.request.user,
                 CapabilityCode.TASKS_MANAGE,
+                "update",
                 unit_id=str(policy.unit_id) if policy.unit_id else "",
             )
         ]
