@@ -1,0 +1,330 @@
+"""Shared authorization and transactional writes for consolidated management."""
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404
+
+from core.audit import audit_actor_id
+from core.models import CapabilityCode, OrganizationUnit, Role, RoleAssignment
+from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
+
+from .models import (
+    ExecutiveReport,
+    ManagementMembership,
+    ManagementPortfolio,
+    ManagementRelation,
+    Program,
+    Project,
+)
+from .permissions import can_manage_project, project_queryset_for_user
+from .project_services import lock_graph
+
+MODELS = {"project": Project, "program": Program, "portfolio": ManagementPortfolio}
+CAPABILITIES = {
+    "project": CapabilityCode.PROJECTS_MANAGE,
+    "program": CapabilityCode.PROGRAMS_MANAGE,
+    "portfolio": CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE,
+}
+
+
+def kind_of(obj):
+    return next(key for key, model in MODELS.items() if isinstance(obj, model))
+
+
+def visible(actor, kind):
+    model = MODELS.get(kind)
+    if model is None:
+        raise ValidationError("Tipo de registro inválido.")
+    if not actor.is_authenticated or not actor.is_active:
+        return model.objects.none()
+    if kind == "project":
+        return scope_queryset(project_queryset_for_user(actor), actor, capability=CAPABILITIES[kind])
+    return scope_queryset(
+        model.objects.select_related("manager", "unit", *(["planning_plan"] if kind == "portfolio" else [])),
+        actor,
+        capability=CAPABILITIES[kind],
+    )
+
+
+def resolve(actor, kind, pk):
+    if kind not in MODELS:
+        raise Http404("Tipo de registro inexistente.")
+    return get_object_or_404(visible(actor, kind), pk=pk)
+
+
+def can_manage(actor, obj, action="update"):
+    if not actor.is_authenticated or not actor.is_active:
+        return False
+    if isinstance(obj, Project):
+        return can_manage_project(actor, obj, action=action)
+    return actor.pk in {obj.manager_id, obj.created_by_id} and has_action_capability(
+        actor, CAPABILITIES[kind_of(obj)], action, unit_id=str(obj.unit_id or "")
+    )
+
+
+def require_manage(actor, obj):
+    if not visible(actor, kind_of(obj)).filter(pk=obj.pk).exists() or not can_manage(actor, obj):
+        raise PermissionDenied("Você não pode administrar este registro.")
+
+
+def save_audited(actor, obj):
+    token = audit_actor_id.set(actor.pk)
+    try:
+        obj.full_clean()
+        obj.save()
+    finally:
+        audit_actor_id.reset(token)
+    return obj
+
+
+def group_creation_units(actor, kind):
+    assignments = RoleAssignment.objects.filter(
+        user=actor,
+        role__active=True,
+        role__capabilities__code__in=action_capability_candidates(CAPABILITIES[kind], "create"),
+    ).exclude(role_id=Role.ADMIN)
+    global_access = assignments.filter(unit=None).exists()
+    units = OrganizationUnit.objects.filter(active=True)
+    if not global_access:
+        units = units.filter(pk__in=assignments.values("unit_id"))
+    return units, global_access
+
+
+@transaction.atomic
+def save_group(*, actor, kind, values, instance=None, context=None, planning_plan=None):
+    if kind not in {"program", "portfolio"}:
+        raise ValidationError("Agrupamento inválido.")
+    allowed = {
+        "code",
+        "title",
+        "description",
+        "objective",
+        "unit",
+        "manager",
+        "planned_start",
+        "planned_end",
+        "status",
+    }
+    if set(values) - allowed:
+        raise ValidationError("Campo de agrupamento inválido.")
+    if instance and context is not None:
+        raise ValidationError("O vínculo de criação só pode ser usado em um novo registro.")
+    if instance:
+        instance = MODELS[kind].objects.select_for_update().get(pk=instance.pk)
+        require_manage(actor, instance)
+        if "unit" in values and values["unit"] != instance.unit:
+            raise ValidationError("A unidade do agrupamento é imutável.")
+        if "code" in values and values["code"].strip().upper() != instance.code:
+            raise ValidationError("O código do agrupamento é imutável.")
+    else:
+        if "unit" not in values:
+            units, global_access = group_creation_units(actor, kind)
+            if not global_access:
+                candidates = list(units[:2])
+                if len(candidates) == 1:
+                    values = {**values, "unit": candidates[0]}
+                elif candidates:
+                    raise ValidationError({"unit": "Selecione a unidade responsável pelo registro."})
+        unit = values.get("unit")
+        if not actor.is_active or not has_action_capability(
+            actor, CAPABILITIES[kind], "create", unit_id=str(unit.pk if unit else "")
+        ):
+            raise PermissionDenied
+        instance = MODELS[kind](created_by=actor, manager=actor)
+        values = {
+            **values,
+            "code": values.get("code", "").strip()
+            or f"{'PRG' if kind == 'program' else 'PTF'}-{instance.pk.hex[:12].upper()}",
+        }
+    for name, value in values.items():
+        setattr(instance, name, value)
+    if not instance.manager.is_active or not has_action_capability(
+        instance.manager, CAPABILITIES[kind], "read", unit_id=str(instance.unit_id or "")
+    ):
+        raise ValidationError({"manager": "O responsável deve estar ativo e ter leitura neste escopo."})
+    group = save_audited(actor, instance)
+    if planning_plan is not None:
+        if kind != "portfolio":
+            raise ValidationError("Somente portfólios podem ser associados ao PDTI.")
+        from .planning import link_plan_portfolio
+
+        group = link_plan_portfolio(actor=actor, plan=planning_plan, portfolio=group)
+    if context is not None:
+        if kind_of(context) == "portfolio" and kind == "program":
+            associate(actor=actor, parent=context, child=group)
+        else:
+            associate(actor=actor, parent=group, child=context)
+    return group
+
+
+def graph_key(obj):
+    return f"{kind_of(obj)}:{obj.pk}"
+
+
+def relation_rows():
+    return ManagementRelation.objects.select_related(
+        "source_project", "source_program", "target_project", "target_program"
+    )
+
+
+def validate_relation_membership(program, project):
+    if (
+        ManagementRelation.objects.filter(kind="DEPENDS")
+        .filter(
+            Q(source_program=program, target_project=project)
+            | Q(target_program=program, source_project=project)
+        )
+        .exists()
+    ):
+        raise ValidationError("Remova a dependência entre programa e projeto antes de associá-los.")
+
+
+@transaction.atomic
+def associate(*, actor, parent, child):
+    lock_graph()
+    require_manage(actor, parent)
+    if not visible(actor, kind_of(child)).filter(pk=child.pk).exists():
+        raise PermissionDenied
+    pair = (kind_of(parent), kind_of(child))
+    if pair not in {("portfolio", "program"), ("portfolio", "project"), ("program", "project")}:
+        raise ValidationError("Associação inválida.")
+    if pair == ("program", "project"):
+        validate_relation_membership(parent, child)
+    return save_audited(actor, ManagementMembership(**{pair[0]: parent, pair[1]: child}, created_by=actor))
+
+
+@transaction.atomic
+def dissociate(*, actor, membership):
+    lock_graph()
+    require_manage(actor, membership.parent)
+    if not visible(actor, kind_of(membership.child)).filter(pk=membership.child.pk).exists():
+        raise PermissionDenied
+    token = audit_actor_id.set(actor.pk)
+    try:
+        membership.delete()
+    finally:
+        audit_actor_id.reset(token)
+
+
+@transaction.atomic
+def add_relation(*, actor, source, target, kind, justification):
+    lock_graph()
+    require_manage(actor, source)
+    if not visible(actor, kind_of(target)).filter(pk=target.pk).exists():
+        raise PermissionDenied
+    if kind_of(source) == "portfolio" or kind_of(target) == "portfolio" or source == target:
+        raise ValidationError("Selecione projetos ou programas distintos.")
+    if kind not in {"RELATED", "DEPENDS"} or not justification.strip():
+        raise ValidationError("Informe uma relação válida e sua justificativa.")
+    if kind == "DEPENDS" and {kind_of(source), kind_of(target)} == {"project", "program"}:
+        pair = {kind_of(source): source, kind_of(target): target}
+        if ManagementMembership.objects.filter(portfolio=None, **pair).exists():
+            raise ValidationError("Um programa não pode depender de seu próprio projeto, nem o inverso.")
+    left, right = graph_key(source), graph_key(target)
+    edges = {}
+    for row in relation_rows():
+        a, b = graph_key(row.source), graph_key(row.target)
+        if row.kind == kind and ((a, b) == (left, right) or kind == "RELATED" and (a, b) == (right, left)):
+            raise ValidationError("Esta relação já existe.")
+        if row.kind == "DEPENDS":
+            edges.setdefault(a, []).append(b)
+    if kind == "DEPENDS":
+        pending, seen = [right], set()
+        while pending:
+            item = pending.pop()
+            if item == left:
+                raise ValidationError("A dependência criaria um ciclo.")
+            if item not in seen:
+                seen.add(item)
+                pending.extend(edges.get(item, []))
+    # RELATED is stored canonically so the database also rejects reversed duplicates.
+    if kind == "RELATED" and right < left:
+        source, target = target, source
+    return save_audited(
+        actor,
+        ManagementRelation(
+            **{f"source_{kind_of(source)}": source, f"target_{kind_of(target)}": target},
+            kind=kind,
+            justification=justification.strip(),
+            created_by=actor,
+        ),
+    )
+
+
+@transaction.atomic
+def remove_relation(*, actor, relation):
+    lock_graph()
+    if relation.kind == "RELATED" and can_manage(actor, relation.target):
+        require_manage(actor, relation.target)
+    else:
+        require_manage(actor, relation.source)
+    if not all(
+        visible(actor, kind_of(obj)).filter(pk=obj.pk).exists() for obj in (relation.source, relation.target)
+    ):
+        raise PermissionDenied
+    token = audit_actor_id.set(actor.pk)
+    try:
+        relation.delete()
+    finally:
+        audit_actor_id.reset(token)
+
+
+@transaction.atomic
+def publish_report(*, actor, subject, comment, health, next_steps=""):
+    require_manage(actor, subject)
+    return save_audited(
+        actor,
+        ExecutiveReport(
+            **{kind_of(subject): subject},
+            comment=comment.strip(),
+            health=health,
+            next_steps=next_steps.strip(),
+            created_by=actor,
+        ),
+    )
+
+
+def suggested_group_dates(actor, group):
+    """Suggest a span only when every contributing record is authorized."""
+    if kind_of(group) == "program":
+        project_ids = set(
+            ManagementMembership.objects.filter(program=group, portfolio=None).values_list(
+                "project_id", flat=True
+            )
+        )
+    else:
+        program_ids = set(
+            ManagementMembership.objects.filter(portfolio=group, project=None).values_list(
+                "program_id", flat=True
+            )
+        )
+        if program_ids - set(visible(actor, "program").values_list("pk", flat=True)):
+            return None
+        project_ids = set(
+            ManagementMembership.objects.filter(
+                Q(portfolio=group, program=None) | Q(portfolio=None, program_id__in=program_ids)
+            ).values_list("project_id", flat=True)
+        )
+        if group.planning_plan_id:
+            from governance.services.planning import can_view_cycle, scoped_planning_cycles
+
+            from .models import PlanningActionProjectLink
+
+            cycle = group.planning_plan.cycle
+            if not scoped_planning_cycles(actor).filter(pk=cycle.pk).exists():
+                return None
+            links = PlanningActionProjectLink.objects.filter(action__plan_revision__plan=group.planning_plan)
+            if links.filter(action__visibility="RESTRICTED").exists() and not can_view_cycle(
+                actor, cycle, restricted=True
+            ):
+                return None
+            project_ids.update(links.values_list("project_id", flat=True))
+    projects = list(visible(actor, "project").filter(pk__in=project_ids))
+    if not projects or {project.pk for project in projects} != project_ids:
+        return None
+    return {
+        "start": min(project.planned_start for project in projects).isoformat(),
+        "end": max(project.planned_end for project in projects).isoformat(),
+    }

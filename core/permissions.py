@@ -71,6 +71,8 @@ DEFAULT_SCOPE_CAPABILITIES = {
         CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
     ),
     "compliance.programcontrol": (CapabilityCode.COMPLIANCE_VIEW, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
+    "work.program": (CapabilityCode.PROGRAMS_MANAGE,),
+    "work.managementportfolio": (CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE,),
     "work.project": (CapabilityCode.PROJECTS_MANAGE,),
     "work.task": (CapabilityCode.TASKS_MANAGE,),
 }

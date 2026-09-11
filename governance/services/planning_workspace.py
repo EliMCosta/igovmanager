@@ -28,6 +28,63 @@ SECTIONS = (
     ("resources", "Recursos e riscos"),
     ("approvals", "Revisar e submeter"),
 )
+
+
+def suggest_content_defaults(form, parent, actor):
+    """Prepare reviewable defaults only for a new, unsubmitted planning record."""
+    if form.is_bound or not form.instance._state.adding:
+        return
+    cycle = parent.cycle if isinstance(parent, m.PlanningFoundationRevision) else parent.plan.cycle
+
+    def suggest(name, value, explanation):
+        if name not in form.fields or value is None or form.initial.get(name) not in (None, ""):
+            return
+        form.initial[name] = value
+        field = form.fields[name]
+        field.help_text = f"{field.help_text} {explanation} Revise antes de salvar.".strip()
+
+    context = None
+    for name in ("document_revision", "strategic_objective", "goal", "action"):
+        field = form.fields.get(name)
+        if field is None:
+            continue
+        choices = field.queryset
+        if hasattr(choices.model, "visibility") and not domain.can_view_cycle(actor, cycle, restricted=True):
+            choices = choices.exclude(visibility=m.PlanningVisibility.RESTRICTED)
+        selected = form.initial.get(name)
+        if selected:
+            # URL context must pass the same scope validation as a submitted choice.
+            try:
+                candidate = field.clean(selected)
+            except ValidationError:
+                form.initial.pop(name, None)
+                continue
+            if not choices.filter(pk=candidate.pk).exists():
+                form.initial.pop(name, None)
+                continue
+        elif field.required:
+            candidates = list(choices[:2])
+            candidate = candidates[0] if len(candidates) == 1 else None
+            if candidate:
+                suggest(name, candidate.pk, "Única opção disponível neste contexto.")
+        else:
+            candidate = None
+        if name in ("strategic_objective", "goal", "action"):
+            context = candidate
+
+    if isinstance(form.instance, m.PlanningGoal) and context is not None:
+        deadline = min(context.target_date, parent.end_date)
+        if deadline >= parent.start_date:
+            suggest("target_date", deadline, "Prazo sugerido a partir do objetivo e da vigência do plano.")
+    elif isinstance(form.instance, m.PlanningAction) and context is not None:
+        suggest("planned_start", parent.start_date, "Início sugerido a partir da vigência do plano.")
+        suggest("planned_end", context.target_date, "Prazo sugerido a partir da meta.")
+    elif isinstance(form.instance, m.PlanningMilestone) and context is not None:
+        suggest("due_date", context.planned_end, "Prazo sugerido a partir da ação.")
+    if context is not None and "owner" in form.fields and context.owner.is_active:
+        suggest("owner", context.owner_id, "Responsável sugerido a partir do vínculo selecionado.")
+
+
 GROUPS = {
     "preparation": (
         ("referencia", m.PlanningReferenceDocument, "Referências"),
@@ -244,12 +301,19 @@ def workspace(request, cycle):
     user = request.user
     can_manage = managers(user, cycle)
     plans = list(cycle.plans.select_related("current_revision"))
+    from work.ppm_services import visible as visible_management_records
+
+    portfolios = {
+        obj.planning_plan_id: obj
+        for obj in visible_management_records(user, "portfolio").filter(planning_plan__cycle=cycle)
+    }
     revisions = list(
         m.ICTPlanRevision.objects.filter(plan__cycle=cycle)
         .select_related("plan", "foundation", "strategic_plan_revision")
         .order_by("-revision", "plan__kind")
     )
     for plan in plans:
+        plan.visible_portfolio = portfolios.get(plan.pk)
         plan.has_open_revision = any(
             r.plan_id == plan.pk and r.state in {"DRAFT", "RETURNED", "REVIEW"} for r in revisions
         )
@@ -262,6 +326,8 @@ def workspace(request, cycle):
     if revision is None:
         revision = next((r for r in revisions if r.state in {"DRAFT", "RETURNED", "REVIEW"}), None)
         revision = revision or next((p.current_revision for p in plans if p.current_revision_id), None)
+    if revision:
+        revision.plan.visible_portfolio = portfolios.get(revision.plan_id)
     foundations = list(cycle.foundation_revisions.all())
     foundation_id = request.GET.get("foundation")
     pending_foundation = next((f for f in foundations if f.state != "READY"), None)

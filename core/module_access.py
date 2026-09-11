@@ -46,6 +46,7 @@ def _catalog():
                         add(child.branch, BRANCHES[child.branch], "compliance")
                     add(child.key, child.label, child.branch or "compliance", child.url_name)
             children = {
+                "projects": (("ppm", "Programas e portfólios", "management:ppm-dashboard"),),
                 "planning": (
                     ("planning-cycles", "Ciclos e planos", item.url_name),
                     (
@@ -77,9 +78,11 @@ FIXED_ITEMS = frozenset(key for key, item in ITEMS.items() if item.section == "s
 
 # Requirements beyond the owning screen: these routes execute another module's work.
 HTML_EXTRA_REQUIREMENTS = {
+    **{("management", name): ("ppm",) for name in ("ppm-dashboard", "ppm-create", "ppm-detail", "ppm-edit", "ppm-action")},
     ("management", "project-task-create"): ("tasks",),
     ("management", "planning-action-project-create"): ("projects",),
     ("management", "planning-action-projects"): ("projects",),
+    ("management", "planning-portfolio"): ("ppm",),
     ("management", "planning-indicator-commitment-sync"): ("indicators",),
     ("management", "planning-copy-controls"): ("compliance-programs",),
     ("management", "project-card-move"): ("tasks",),

@@ -223,7 +223,7 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
 
 class WorkCalendar:
     def __init__(self, project):
-        self.exceptions = dict(project.calendar_exceptions.values_list("date", "working"))
+        self.exceptions = {exception.date: exception.working for exception in project.calendar_exceptions.all()}
 
     def working(self, day):
         return self.exceptions.get(day, day.weekday() < 5)

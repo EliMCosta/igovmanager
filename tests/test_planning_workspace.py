@@ -741,3 +741,377 @@ def test_decision_file_download_requires_full_cycle_access(
     outsider = user_factory(role=None)
     client.force_login(outsider)
     assert client.get(url).status_code == 403
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "kind,context_field", [("meta", "strategic_objective"), ("acao", "goal"), ("marco", "action")]
+)
+def test_planning_defaults_follow_scoped_context_without_saving(client, planning_case, kind, context_field):
+    manager, _, _, _, _, revision, action = planning_case
+    client.force_login(manager)
+    context = {"meta": action.goal.strategic_objective, "acao": action.goal, "marco": action}[kind]
+    response = client.get(
+        reverse("management:planning-content-create", args=[kind, revision.pk]), {context_field: context.pk}
+    )
+    assert response.status_code == 200
+    form = response.context["form"]
+    assert str(form[context_field].value()) == str(context.pk)
+    if kind == "meta":
+        assert form["target_date"].value() == min(context.target_date, revision.end_date)
+        assert form["owner"].value() == context.owner_id
+    elif kind == "acao":
+        assert form["planned_start"].value() == revision.start_date
+        assert form["planned_end"].value() == context.target_date
+        assert form["owner"].value() == context.owner_id
+    else:
+        assert form["due_date"].value() == context.planned_end
+    assert form.instance._state.adding
+    assert "Revise antes de salvar" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client, planning_case):
+    manager, _, _, _, _, revision, action = planning_case
+    client.force_login(manager)
+    create_url = reverse("management:planning-content-create", args=["acao", revision.pk])
+    form = client.get(create_url).context["form"]
+    assert str(form["goal"].value()) == str(action.goal_id)  # Only valid choice.
+    for invalid in ["not-a-uuid", "00000000-0000-0000-0000-000000000001"]:
+        form = client.get(create_url, {"goal": invalid}).context["form"]
+        assert not form["goal"].value()
+        assert not form["owner"].value()
+    form = client.post(
+        create_url + f"?goal={action.goal_id}", {"title": "Preservar", "goal": "", "owner": ""}
+    ).context["form"]
+    assert form["title"].value() == "Preservar"
+    assert not form["owner"].value()
+    assert "goal" in form.errors
+    edit = reverse("management:planning-content-edit", args=["acao", revision.pk, action.pk])
+    form = client.get(edit, {"goal": "00000000-0000-0000-0000-000000000001"}).context["form"]
+    assert str(form["goal"].value()) == str(action.goal_id)
+    assert form["planned_start"].value() == action.planned_start
+
+
+def _grant_planning_portfolio(user):
+    role = AccessRole.objects.get(code="PLANNING_WORK_MANAGER_TEST")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=granular_codes_for_capability(CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE)
+        )
+    )
+
+
+@pytest.mark.django_db
+def test_pdti_portfolio_creation_is_reviewable_atomic_and_unique(client, planning_case):
+    from work.models import ManagementPortfolio
+
+    manager, _, cycle, _, _, revision, _ = planning_case
+    _grant_planning_portfolio(manager)
+    client.force_login(manager)
+    plan = revision.plan
+    url = reverse("management:ppm-create", args=["portfolio"]) + f"?plan={plan.pk}"
+    form = client.get(url).context["form"]
+    assert form["title"].value() == plan.title
+    assert form["planned_start"].value() == revision.start_date
+    assert form["planned_end"].value() == revision.end_date
+    assert not ManagementPortfolio.objects.filter(planning_plan=plan).exists()
+    values = {
+        "code": "",
+        "title": plan.title,
+        "description": form["description"].value(),
+        "objective": form["objective"].value(),
+        "manager": manager.pk,
+        "planned_start": str(revision.start_date),
+        "planned_end": str(revision.end_date),
+        "status": "PLANNED",
+    }
+    response = client.post(url, values)
+    assert response.status_code == 302, response.content.decode()
+    portfolio = ManagementPortfolio.objects.get(planning_plan=plan)
+    assert portfolio.title == plan.title
+    assert portfolio.unit_id is None
+    assert client.post(url, values).status_code == 302
+    assert ManagementPortfolio.objects.filter(planning_plan=plan).count() == 1
+    overview = client.get(reverse("management:planning-cycle-detail", args=[cycle.pk]))
+    assert reverse("management:ppm-detail", args=["portfolio", portfolio.pk]) in overview.content.decode()
+    assert "PDTI associado" in client.get(response.url).content.decode()
+    assert client.get(reverse("management:planning-portfolio", args=[plan.pk])).url == response.url
+
+
+@pytest.mark.django_db
+def test_pdti_portfolio_existing_link_and_projects_are_automatic(client, planning_case):
+    from work.models import ManagementMembership
+    from work.ppm_queries import ManagementData
+    from work.ppm_services import associate, save_group
+    from work.services import create_project
+
+    manager, _, _, _, _, revision, action = planning_case
+    _grant_planning_portfolio(manager)
+    client.force_login(manager)
+    values = dict(
+        title=revision.plan.title,
+        description="Execução",
+        manager=manager,
+        planned_start=revision.start_date,
+        planned_end=revision.end_date,
+    )
+    portfolio = save_group(actor=manager, kind="portfolio", values={**values, "objective": "Executar PDTI"})
+    project = create_project(actor=manager, code="PDTI-AUTO", **values)
+    url = reverse("management:planning-portfolio", args=[revision.plan_id])
+    response = client.get(url)
+    assert str(response.context["form"]["portfolio"].value()) == str(portfolio.pk)
+    assert not portfolio.planning_plan_id
+    assert client.post(url, {"portfolio": portfolio.pk}).status_code == 302
+    portfolio.refresh_from_db()
+    link_project(actor=manager, action=action, project=project)
+    assert ManagementData(manager).project_ids(portfolio) == {project.pk}
+    from work.ppm_services import suggested_group_dates
+
+    assert suggested_group_dates(manager, portfolio) == {
+        "start": str(project.planned_start),
+        "end": str(project.planned_end),
+    }
+    assert not ManagementMembership.objects.filter(portfolio=portfolio, project=project).exists()
+    associate(actor=manager, parent=portfolio, child=project)
+    assert ManagementData(manager).row(portfolio)["metrics"]["projects"] == 1
+    # Removing the action link preserves an independently created association.
+    link_project(actor=manager, action=action, project=project, remove=True)
+    assert ManagementData(manager).project_ids(portfolio) == {project.pk}
+    ManagementMembership.objects.filter(portfolio=portfolio).delete()
+    assert ManagementData(manager).project_ids(portfolio) == set()
+
+
+@pytest.mark.django_db
+def test_pdti_portfolio_requires_both_permissions_and_rejects_conflicts(
+    client, planning_case, user_factory, unit
+):
+    from work.models import ManagementPortfolio
+    from work.planning import link_plan_portfolio
+    from work.ppm_services import save_group
+
+    manager, _, _, _, _, revision, _ = planning_case
+    _grant_planning_portfolio(manager)
+    values = dict(
+        title=revision.plan.title,
+        description="Execução",
+        objective="Executar",
+        manager=manager,
+        planned_start=revision.start_date,
+        planned_end=revision.end_date,
+    )
+    first = save_group(actor=manager, kind="portfolio", values=values)
+    second = save_group(actor=manager, kind="portfolio", values=values)
+    link_plan_portfolio(actor=manager, plan=revision.plan, portfolio=first)
+    with pytest.raises(ValidationError, match="já possui"):
+        link_plan_portfolio(actor=manager, plan=revision.plan, portfolio=second)
+    with pytest.raises(ValidationError):
+        save_group(actor=manager, kind="portfolio", values=values, planning_plan=revision.plan)
+    assert ManagementPortfolio.objects.count() == 2
+    outsider = user_factory()
+    client.force_login(outsider)
+    assert client.get(reverse("management:planning-portfolio", args=[revision.plan_id])).status_code in {
+        403,
+        404,
+    }
+    with pytest.raises((PermissionDenied, Http404)):
+        link_plan_portfolio(actor=outsider, plan=revision.plan, portfolio=second)
+
+
+@pytest.mark.django_db
+def test_planning_project_unit_is_selected_only_when_unambiguous(client, planning_case, unit, other_unit):
+    from governance.models import PlanningCycle, Product
+
+    manager, _, cycle, _, _, _, action = planning_case
+    PlanningCycle.objects.filter(pk=cycle.pk).update(scope="SELECTED_UNITS")
+    # Reconstruct the pre-existing scope without changing a live initialized cycle.
+    membership = PlanningCycle.covered_units.through
+    membership.objects.bulk_create(
+        [
+            membership(planningcycle=cycle, organizationunit=unit),
+            membership(planningcycle=cycle, organizationunit=other_unit),
+        ]
+    )
+    product = Product.objects.create(
+        name="Produto do plano",
+        unit=unit,
+        owner=manager,
+        description="Produto",
+        purpose="Executar o plano",
+        expected_results="Entregas",
+    )
+    action.products.add(product)
+    role = AccessRole.objects.get(code="PLANNING_WORK_MANAGER_TEST")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PRODUCTS_MANAGE))
+    )
+    client.force_login(manager)
+    url = reverse("management:planning-action-project-create", args=[action.pk])
+    response = client.get(url)
+    form = response.context["form"]
+    assert not form["unit"].value()
+    assert list(form["products"].value()) == [product.pk]
+    assert "Criar e vincular projeto" in response.content.decode()
+    membership.objects.filter(planningcycle=cycle, organizationunit=other_unit).delete()
+    assert str(client.get(url).context["form"]["unit"].value()) == str(unit.pk)
+    posted = client.post(url, {"title": "Minha escolha", "unit": "", "products": []})
+    assert not posted.context["form"]["unit"].value()
+    assert not posted.context["form"]["products"].value()
+
+
+@pytest.mark.django_db
+def test_portfolio_binds_pdti_not_peti_and_validates_scope(client, planning_case, unit):
+    from work.planning import link_plan_portfolio
+    from work.ppm_services import save_group
+
+    manager, approver, _, _, _, revision, _ = planning_case
+    _grant_planning_portfolio(manager)
+    cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver, unit=unit, suffix="PORTFOLIO")
+    pdti = cycle.plans.get(kind="PDTI")
+    peti = cycle.plans.get(kind="PETI")
+    values = dict(
+        title=pdti.title,
+        description="Execução",
+        objective="Executar",
+        manager=manager,
+        planned_start=revision.start_date,
+        planned_end=revision.end_date,
+    )
+    wrong_scope = save_group(actor=manager, kind="portfolio", values=values)
+    portfolio = save_group(actor=manager, kind="portfolio", values={**values, "unit": unit})
+    with pytest.raises(ValidationError, match="abrangência"):
+        link_plan_portfolio(actor=manager, plan=pdti, portfolio=wrong_scope)
+    with pytest.raises(Http404):
+        link_plan_portfolio(actor=manager, plan=peti, portfolio=portfolio)
+    link_plan_portfolio(actor=manager, plan=pdti, portfolio=portfolio)
+    portfolio.refresh_from_db()
+    assert portfolio.planning_plan_id == pdti.pk
+    client.force_login(manager)
+    assert (
+        client.get(reverse("management:ppm-create", args=["portfolio"]) + "?plan=invalid").status_code == 404
+    )
+
+
+@pytest.mark.django_db
+def test_inherited_portfolio_projects_require_planning_visibility(planning_case, user_factory):
+    from work.permissions import project_queryset_for_user
+    from work.ppm_queries import ManagementData
+    from work.ppm_services import save_group
+
+    manager, _, _, _, _, revision, action = planning_case
+    _grant_planning_portfolio(manager)
+    values = dict(
+        title="Execução",
+        description="Projeto",
+        manager=manager,
+        planned_start=revision.start_date,
+        planned_end=revision.end_date,
+    )
+    project = create_linked_project(actor=manager, action=action, code="PLAN-VISIBILITY", **values)
+    portfolio = save_group(
+        actor=manager,
+        kind="portfolio",
+        values={**values, "objective": "Executar"},
+        planning_plan=revision.plan,
+    )
+    role = AccessRole.objects.create(code="PORTFOLIO_READER_ONLY", name="Leitor operacional")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[
+                code
+                for cap in [CapabilityCode.PROJECTS_MANAGE, CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE]
+                for code in granular_codes_for_capability(cap)
+                if code.endswith(".read")
+            ]
+        )
+    )
+    reader = user_factory(role=role)
+    assert project_queryset_for_user(reader).filter(pk=project.pk).exists()
+    assert ManagementData(reader).project_ids(portfolio) == set()
+    assert ManagementData(manager).project_ids(portfolio) == {project.pk}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_browser_pdti_portfolio_and_project(planning_case, live_server, client, tmp_path):
+    import json
+    import os
+    import subprocess
+    from pathlib import Path
+
+    if os.environ.get("GOVTIC_PLANNING_BROWSER") != "1":
+        pytest.skip("Ative GOVTIC_PLANNING_BROWSER=1 para o navegador em Podman.")
+    from work.models import ManagementPortfolio, Project
+
+    manager, _, cycle, _, _, revision, action = planning_case
+    _grant_planning_portfolio(manager)
+    client.force_login(manager)
+    root = Path(__file__).resolve().parents[1]
+    artifacts = root / "test-results" / "planning-portfolio"
+    artifacts.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "base": live_server.url,
+        "session": client.session.session_key,
+        "manager": manager.pk,
+        "title": revision.plan.title,
+        "start": str(revision.start_date),
+        "end": str(revision.end_date),
+        "planURL": reverse("management:planning-cycle-detail", args=[cycle.pk])
+        + f"?tab=plan&revision={revision.pk}",
+        "projectURL": reverse("management:planning-action-project-create", args=[action.pk]),
+    }
+    result = subprocess.run(
+        [
+            "podman",
+            "run",
+            "--rm",
+            "-i",
+            "--security-opt",
+            "label=disable",
+            "--network",
+            "host",
+            "-v",
+            f"{root}:/app:ro",
+            "-v",
+            f"{artifacts}:/artifacts",
+            "-w",
+            "/app",
+            "-e",
+            "NODE_PATH=/work/node_modules",
+            os.environ.get("GOVTIC_PLAYWRIGHT_IMAGE", "localhost/govtic-playwright:1.62.1"),
+            "node",
+            "acceptance/planning-portfolio.browser.cjs",
+        ],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    portfolio = ManagementPortfolio.objects.get(planning_plan=revision.plan)
+    assert portfolio.title == revision.plan.title
+    assert PlanningActionProjectLink.objects.filter(
+        action=action, project=Project.objects.get(code="UI-PDTI-PROJECT")
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_portfolio_creation_does_not_offer_an_unavailable_institutional_scope(client, planning_case, unit):
+    manager, _, _, _, _, revision, _ = planning_case
+    role = AccessRole.objects.create(code="PORTFOLIO_UNIT_ONLY", name="Portfólios da unidade")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=granular_codes_for_capability(CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE)
+        )
+    )
+    RoleAssignment.objects.create(user=manager, role=role, unit=unit)
+    client.force_login(manager)
+    response = client.get(reverse("management:planning-portfolio", args=[revision.plan_id]))
+    assert response.status_code == 200
+    assert not response.context["can_create_portfolio"]
+    assert "Criar portfólio do PDTI" not in response.content.decode()
+    assert (
+        client.get(
+            reverse("management:ppm-create", args=["portfolio"]) + f"?plan={revision.plan_id}"
+        ).status_code
+        == 403
+    )

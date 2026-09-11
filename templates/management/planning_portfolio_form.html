@@ -1,0 +1,6 @@
+{% extends "management/form.html" %}
+{% block content %}
+{% if not has_portfolios and not form.is_bound %}<div class="content-heading"><div><h1>{{ title }}</h1><p>Nenhum portfólio disponível para associação neste escopo.</p></div></div>{% endif %}
+{% if can_create_portfolio %}<section class="panel mb-3"><h2>Portfólio do PDTI</h2><p>Nome, período e abrangência serão preenchidos a partir do plano para sua revisão.</p><a class="btn btn-primary" href="{% url 'management:ppm-create' 'portfolio' %}?plan={{ plan.pk }}">Criar portfólio do PDTI</a></section>{% endif %}
+{% if has_portfolios or form.is_bound %}{{ block.super }}{% else %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}">Voltar ao planejamento</a>{% endif %}
+{% endblock %}

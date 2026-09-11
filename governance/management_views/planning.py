@@ -621,7 +621,7 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -> HttpResponse:
-    from governance.services.planning_workspace import planning_form_sections
+    from governance.services.planning_workspace import planning_form_sections, suggest_content_defaults
 
     if kind not in _PLANNING_CONTENT:
         raise Http404
@@ -655,9 +655,10 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     initial = {}
     if model is ICTStrategicObjectiveVersion and item is None:
         initial = {"start_date": parent.start_date, "target_date": parent.end_date}
-    for field in ("strategic_objective", "goal", "action"):
-        if request.GET.get(field):
-            initial[field] = request.GET[field]
+    if item is None:
+        for field in ("strategic_objective", "goal", "action"):
+            if request.GET.get(field):
+                initial[field] = request.GET[field]
     form = form_class(request.POST or None, instance=item, initial=initial)
     if model is ICTStrategicObjectiveVersion and item is None:
         mode = request.GET.get("mode")
@@ -677,6 +678,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         form.fields["document_revision"].queryset = form.fields["document_revision"].queryset.exclude(
             pk__in=selected_ids
         )
+    suggest_content_defaults(form, parent, request.user)
     if model is ICTStrategicObjectiveVersion and item is None:
         available = objective_catalog(request.user)
         covered_ids = set(parent.plan.cycle.covered_units.values_list("pk", flat=True))
@@ -952,6 +954,20 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
         raise PermissionDenied("Você não pode contribuir nesta campanha.")
     form = PlanningNeedForm(request.POST or None, instance=need)
     form.fields["unit"].queryset = allowed_units
+    if need is None and not form.is_bound:
+        from core.permissions import active_unit_scope_id
+
+        selected_unit = (
+            allowed_units.filter(pk=active_unit_scope_id(request.user)).first()
+            if active_unit_scope_id(request.user)
+            else None
+        )
+        candidates = list(allowed_units[:2])
+        if selected_unit or len(candidates) == 1:
+            form.initial["unit"] = (selected_unit or candidates[0]).pk
+            form.fields[
+                "unit"
+            ].help_text = "Unidade preenchida a partir do seu contexto. Revise antes de salvar."
     form.fields["services"].queryset = Service.objects.filter(unit__in=allowed_units)
     for field, model in (
         ("products", Product),

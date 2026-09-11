@@ -1,0 +1,4 @@
+<nav class="nav nav-tabs mb-3" aria-label="Organização dos projetos">
+  {% module_link 'management:project-list' hide %}<a class="nav-link{% if projects_section != 'groups' %} active{% endif %}"{% if projects_section != 'groups' %} aria-current="page"{% endif %} href="{% url 'management:project-list' %}">Projetos</a>{% endmodule_link %}
+  {% if can_view_ppm or projects_section == 'groups' %}{% module_link 'management:ppm-dashboard' hide %}<a class="nav-link{% if projects_section == 'groups' %} active{% endif %}"{% if projects_section == 'groups' %} aria-current="page"{% endif %} href="{% url 'management:ppm-dashboard' %}">Programas e portfólios</a>{% endmodule_link %}{% endif %}
+</nav>

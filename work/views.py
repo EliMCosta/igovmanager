@@ -163,6 +163,10 @@ def project_list(request: HttpRequest) -> HttpResponse:
         "statuses": ProjectStatus.choices,
         "units": OrganizationUnit.objects.filter(active=True),
         "can_create": has_action_capability(request.user, CapabilityCode.PROJECTS_MANAGE, "create"),
+        "can_view_ppm": any(
+            has_action_capability(request.user, capability, "read")
+            for capability in (CapabilityCode.PROJECTS_MANAGE, CapabilityCode.PROGRAMS_MANAGE, CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE)
+        ),
     }
     return render(request, "management/project_list.html", context)
 
@@ -1026,6 +1030,7 @@ def planning_action_project_create(request, pk):
         "manager": action.owner_id,
         "planned_start": action.planned_start,
         "planned_end": action.planned_end,
+        "products": action.products.values_list("pk", flat=True),
     }
     oei_ids = list(
         action.goal.strategic_objective.institutional_alignments.values_list(
@@ -1034,9 +1039,6 @@ def planning_action_project_create(request, pk):
     )
     if len(oei_ids) == 1:
         initial["institutional_objective"] = oei_ids[0]
-    unit = cycle.covered_units.first() if cycle.scope != "INSTITUTIONAL" else None
-    if unit:
-        initial["unit"] = unit
     form = ProjectForm(request.POST or None, initial=initial, actor=request.user)
     if cycle.scope != "INSTITUTIONAL":
         form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
@@ -1049,6 +1051,25 @@ def planning_action_project_create(request, pk):
     form.fields["institutional_objective"].queryset = scope_queryset(
         form.fields["institutional_objective"].queryset, request.user, field="document__unit_id"
     )
+    if not form.is_bound:
+        from core.permissions import active_unit_scope_id
+
+        units = form.fields["unit"].queryset
+        scope_id = active_unit_scope_id(request.user)
+        selected_unit = units.filter(pk=scope_id).first() if scope_id else None
+        candidates = list(units[:2])
+        if selected_unit or form.fields["unit"].required and len(candidates) == 1:
+            form.initial["unit"] = (selected_unit or candidates[0]).pk
+        form.initial["products"] = list(
+            form.fields["products"].queryset.filter(pk__in=initial["products"]).values_list("pk", flat=True)
+        )
+        if (
+            initial.get("institutional_objective")
+            and not form.fields["institutional_objective"]
+            .queryset.filter(pk=initial["institutional_objective"])
+            .exists()
+        ):
+            form.initial.pop("institutional_objective", None)
     if request.method == "POST" and form.is_valid():
         try:
             project = create_linked_project(actor=request.user, action=action, **form.cleaned_data)
@@ -1062,6 +1083,8 @@ def planning_action_project_create(request, pk):
         {
             "form": form,
             "title": "Criar projeto para " + action.code,
+            "description": "Dados preenchidos a partir da ação do plano. Revise os responsáveis, o período e os produtos. Ao salvar, o projeto será criado e vinculado à ação.",
+            "submit_label": "Criar e vincular projeto",
             "cancel_url": reverse("management:planning-action-projects", args=[action.pk]),
             "navigation_cycle": cycle,
         },

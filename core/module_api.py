@@ -1,6 +1,9 @@
 """Explicit ownership of API resources; actions inherit their resource module."""
 
 API_MODULES = {
+    "work.ppm_api.ProgramViewSet": ("ppm",),
+    "work.ppm_api.PortfolioViewSet": ("ppm",),
+    "work.ppm_api.ConsolidatedViewSet": ("ppm",),
     "governance.grc_api.RiskProgramViewSet": ("risks",),
     "governance.grc_api.RiskReferralViewSet": ("risks",),
     "governance.grc_api.GRCReportViewSet": ("risks",),
@@ -126,6 +129,10 @@ API_EXEMPT_VIEWS = frozenset(
 )
 
 API_ACTION_REQUIREMENTS = {
+    ("work.api.ProjectViewSet", "executive_reports"): ("ppm",),
+    ("work.api.ProjectViewSet", "executive_summary"): ("ppm",),
+    ("work.api.ProjectViewSet", "management_relations"): ("ppm",),
+    ("work.api.ProjectViewSet", "delete_management_relation"): ("ppm",),
     ("governance.api.ImportBatchViewSet", "confirm"): ("contracts-register",),
     ("work.api.ProjectViewSet", "move"): ("tasks",),
     ("work.api.ProjectViewSet", "apply"): ("tasks",),

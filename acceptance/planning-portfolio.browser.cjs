@@ -1,0 +1,47 @@
+const {chromium, expect} = require('@playwright/test');
+const fs = require('node:fs');
+const data = JSON.parse(fs.readFileSync(0, 'utf8'));
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({locale:'pt-BR', viewport:{width:1440,height:1000}});
+    await context.addCookies([{name:'sessionid', value:data.session, url:data.base}]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(new URL(data.planURL, data.base).href);
+    await page.getByRole('link', {name:'Associar portfólio do PDTI', exact:true}).click();
+    await page.getByRole('link', {name:'Criar portfólio do PDTI', exact:true}).click();
+    await expect(page.locator('#id_title')).toHaveValue(data.title);
+    await expect(page.locator('#id_planned_start')).toHaveValue(data.start);
+    await expect(page.locator('#id_planned_end')).toHaveValue(data.end);
+    await page.getByRole('button', {name:'Criar e associar portfólio', exact:true}).click();
+    await expect(page.getByRole('heading', {name:'PDTI associado'})).toBeVisible();
+    const portfolioURL = page.url();
+    const sidebar = page.locator('.sidebar');
+    await expect(sidebar.getByRole('link', {name:'Gestão de portfólios', exact:true})).toHaveCount(0);
+    await sidebar.getByRole('link', {name:'Projetos', exact:true}).click();
+    const organization = page.getByRole('navigation', {name:'Organização dos projetos'});
+    await organization.getByRole('link', {name:'Programas e portfólios', exact:true}).click();
+    await expect(organization.getByRole('link', {name:'Programas e portfólios', exact:true})).toHaveAttribute('aria-current', 'page');
+    await page.goto(new URL(data.projectURL, data.base).href);
+    await expect(page.locator('#id_manager')).toHaveValue(String(data.manager));
+    await page.locator('#id_code').fill('UI-PDTI-PROJECT');
+    await page.getByRole('button', {name:'Criar e vincular projeto', exact:true}).click();
+    await expect(page).toHaveURL(/\/gestao\/projetos\/[a-f0-9-]+\/$/);
+    await page.goto(portfolioURL);
+    await page.getByRole('link', {name:'Lista', exact:true}).click();
+    await expect(page.locator('[aria-label="Resumo executivo"] strong').first()).toHaveText('1');
+    await expect(page.getByRole('link').filter({hasText:'UI-PDTI-PROJECT'}).first()).toBeVisible();
+    for (const width of [1440,390]) {
+      await page.setViewportSize({width,height:900});
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      await page.screenshot({path:`/artifacts/planning-portfolio-${width}.png`, fullPage:true});
+    }
+    expect(errors).toEqual([]);
+    console.log('PDTI → portfólio → projeto: preenchimento, confirmação, vínculo e contagem validados.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {console.error(error); process.exit(1);});

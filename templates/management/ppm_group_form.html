@@ -1,0 +1,6 @@
+{% extends "management/form.html" %}{% load static %}
+{% block content %}
+{% if date_suggestion %}<section class="panel mb-3" data-ppm-date-suggestion><p>O período dos projetos vinculados vai de <strong>{{ date_suggestion.start }}</strong> a <strong>{{ date_suggestion.end }}</strong>.</p><button type="button" class="btn btn-outline-primary" data-ppm-fill-dates>Preencher com período dos projetos</button><p role="status" data-ppm-date-status>Você pode revisar as datas antes de salvar.</p></section>{{ date_suggestion|json_script:'ppm-date-suggestion' }}{% endif %}
+<div data-ppm-group-status="{{ form.initial.status|default:'PLANNED' }}">{{ block.super }}</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/ppm-usability.js' %}"></script>{% endblock %}

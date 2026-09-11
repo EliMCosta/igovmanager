@@ -1,0 +1,379 @@
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from core.permissions import has_action_capability
+
+from .models import ManagementMembership
+from .ppm_forms import FilterForm, GroupForm, PortfolioForm, ReportForm
+from .ppm_queries import dashboard_data, record_url, report_data
+from .ppm_services import (
+    CAPABILITIES,
+    add_relation,
+    associate,
+    can_manage,
+    dissociate,
+    graph_key,
+    kind_of,
+    publish_report,
+    relation_rows,
+    remove_relation,
+    resolve,
+    save_group,
+    suggested_group_dates,
+)
+
+
+@login_required
+def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
+    if not any(has_action_capability(request.user, cap, "read") for cap in CAPABILITIES.values()):
+        raise PermissionDenied
+    subject = resolve(request.user, kind, pk) if kind else None
+    selected_view = request.GET.get("view", request.session.get("ppm_view", "list"))
+    selected_view = selected_view if selected_view in {"list", "gantt"} else "list"
+    if request.method == "GET" and request.GET.get("view") in {"list", "gantt"}:
+        request.session["ppm_view"] = selected_view
+    try:
+        data, form, page, groups, payload = dashboard_data(request.user, request.GET, subject)
+    except ValidationError:
+        form = FilterForm(request.GET, actor=request.user)
+        form.is_valid()
+        return render(
+            request,
+            "management/ppm_dashboard.html",
+            {"filter_form": form, "invalid_filters": True},
+            status=400,
+        )
+    context = {
+        "filter_form": form,
+        "data": payload,
+        "page": page,
+        "groups": groups,
+        "subject": subject,
+        "kind": kind,
+        "view": selected_view,
+        "posted_action": request.POST if request.method == "POST" else {},
+        "advanced_filters": any(form.cleaned_data.get(name) for name in form.fields if name != "q"),
+        "has_own_projects": any(
+            obj.manager_id == request.user.pk for obj in data.objects["project"].values()
+        ),
+        "programs": list(data.objects["program"].values()),
+        "portfolios": list(data.objects["portfolio"].values()),
+        "can_create_program": has_action_capability(request.user, CAPABILITIES["program"], "create"),
+        "can_create_portfolio": has_action_capability(request.user, CAPABILITIES["portfolio"], "create"),
+    }
+    context["dashboard_url"] = record_url(subject) if subject else reverse("management:ppm-dashboard")
+    context["action_query"] = request.GET.urlencode()
+    context["standalone_rows"] = [row for row in payload["rows"] if row["kind"] == "project"]
+    query = request.GET.copy()
+    for view in ("list", "gantt"):
+        query["view"] = view
+        context[f"{view}_query"] = query.urlencode()
+    context["page_links"] = [
+        (n, page_query(request.GET, "page", n))
+        for n in page.paginator.get_elided_page_range(page.number)
+        if isinstance(n, int)
+    ]
+    context["group_links"] = [
+        (n, page_query(request.GET, "groups", n))
+        for n in groups.paginator.get_elided_page_range(groups.number)
+        if isinstance(n, int)
+    ]
+    if subject:
+        context.update(
+            subject_row=data.row(subject),
+            can_manage=can_manage(request.user, subject),
+            report_form=action_form if action_form is not None else ReportForm(auto_id="report_%s"),
+            sections=data.detail_sections(data.project_ids(subject)),
+        )
+        if kind == "portfolio" and subject.planning_plan_id:
+            from governance.services.planning import scoped_planning_cycles
+
+            if scoped_planning_cycles(request.user).filter(pk=subject.planning_plan.cycle_id).exists():
+                context["planning_plan"] = subject.planning_plan
+        reports_page = Paginator(subject.executive_reports.select_related("created_by"), 20).get_page(
+            request.GET.get("reports")
+        )
+        context["reports"] = [report_data(report) for report in reports_page]
+        context["report_links"] = [
+            (n, page_query(request.GET, "reports", n))
+            for n in reports_page.paginator.get_elided_page_range(reports_page.number)
+            if isinstance(n, int)
+        ]
+        context["report_page"] = reports_page
+        context["parent_links"] = [
+            (record_url(link.parent), str(link.parent)) for link in data.memberships if link.child == subject
+        ]
+        if kind == "project":
+            context["parent_links"].extend(
+                (
+                    record_url(data.objects["portfolio"][portfolio_id]),
+                    str(data.objects["portfolio"][portfolio_id]),
+                )
+                for portfolio_id, projects in data.planning_projects.items()
+                if subject.pk in projects
+                and not any(
+                    link.portfolio_id == portfolio_id and link.project_id == subject.pk
+                    for link in data.memberships
+                )
+            )
+        context["memberships"] = [link for link in data.memberships if link.parent == subject]
+        existing_children = {graph_key(link.child) for link in context["memberships"]}
+        if kind == "portfolio":
+            existing_children.update(
+                f"project:{project_id}" for project_id in data.planning_projects[subject.pk]
+            )
+        context["association_choices"] = [
+            (graph_key(obj), str(obj))
+            for choice in (
+                ("project",) if kind == "program" else ("project", "program") if kind == "portfolio" else ()
+            )
+            for obj in data.objects[choice].values()
+            if graph_key(obj) not in existing_children
+        ]
+        context["relation_choices"] = [
+            (graph_key(obj), str(obj))
+            for choice in ("project", "program")
+            for obj in data.objects[choice].values()
+            if obj != subject
+        ]
+        context["project_url"] = (
+            reverse("management:project-detail", args=[pk]) if kind == "project" else None
+        )
+        if kind == "project":
+            context["program_context_query"] = f"?context={graph_key(subject)}"
+        if kind == "project" or kind == "program":
+            context["creation_context_query"] = f"?context={graph_key(subject)}"
+        elif kind == "portfolio" and context["can_manage"]:
+            context["program_context_query"] = f"?context={graph_key(subject)}"
+    return render(request, "management/ppm_dashboard.html", context, status=status)
+
+
+def page_query(params, field, value):
+    query = params.copy()
+    query[field] = value
+    return query.urlencode()
+
+
+@login_required
+def group_edit(request, kind, pk=None):
+    if kind not in {"program", "portfolio"}:
+        raise Http404
+    instance = resolve(request.user, kind, pk) if pk else None
+    planning_plan = None
+    initial = {}
+    if request.GET.get("plan"):
+        from core.module_access import require_modules
+
+        from .planning import portfolio_plan_for_user, portfolio_unit_id
+
+        require_modules(request, "planning", "planning-cycles")
+        if kind != "portfolio" or pk or request.GET.get("context"):
+            raise Http404
+        planning_plan = portfolio_plan_for_user(request.user, request.GET["plan"])
+        existing = getattr(planning_plan, "management_portfolio", None)
+        if existing:
+            return redirect("management:planning-portfolio", pk=planning_plan.pk)
+        if not all(
+            has_action_capability(
+                request.user,
+                CAPABILITIES["portfolio"],
+                action,
+                unit_id=str(portfolio_unit_id(planning_plan) or ""),
+            )
+            for action in ("create", "read", "update")
+        ):
+            raise PermissionDenied(
+                "A criação e associação exige permissão para criar, consultar e administrar portfólios em toda a abrangência do PDTI."
+            )
+        revision = planning_plan.current_revision or planning_plan.revisions.order_by("-revision").first()
+        initial = {
+            "title": planning_plan.title,
+            "description": f"Portfólio de execução de {planning_plan}.",
+            "objective": f"Reunir os projetos que executam {planning_plan.title}.",
+            "unit": portfolio_unit_id(planning_plan),
+        }
+        if revision:
+            initial.update(planned_start=revision.start_date, planned_end=revision.end_date)
+    if (
+        instance
+        and not can_manage(request.user, instance)
+        or not instance
+        and not has_action_capability(request.user, CAPABILITIES[kind], "create")
+    ):
+        raise PermissionDenied
+    origin = (
+        choice(request.user, request.GET["context"]) if not instance and request.GET.get("context") else None
+    )
+    if origin is not None and (kind_of(origin), kind) not in {
+        ("project", "program"),
+        ("project", "portfolio"),
+        ("program", "portfolio"),
+        ("portfolio", "program"),
+    }:
+        raise Http404
+    form = (GroupForm if kind == "program" else PortfolioForm)(
+        request.POST or None, instance=instance, actor=request.user, context=origin, initial=initial
+    )
+    if planning_plan:
+        form.initial["unit"] = initial["unit"]
+        form.fields["unit"].disabled = True
+    if request.method == "POST" and form.is_valid():
+        try:
+            values = dict(form.cleaned_data)
+            link_context = values.pop("link_context", False)
+            obj = save_group(
+                actor=request.user,
+                kind=kind,
+                values=values,
+                instance=instance,
+                context=origin if link_context else None,
+                planning_plan=planning_plan,
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc.messages)
+        else:
+            return redirect(record_url(obj))
+    return render(
+        request,
+        "management/ppm_group_form.html",
+        {
+            "form": form,
+            "date_suggestion": suggested_group_dates(request.user, instance) if instance else None,
+            "description": f"Revise os dados sugeridos. Ao salvar, o portfólio será criado e associado a {planning_plan}."
+            if planning_plan
+            else f"Responsável e período preenchidos para revisão. O vínculo com {origin} será feito se a opção abaixo estiver marcada."
+            if origin
+            else "Informe nome, objetivo e período. O código pode ser gerado automaticamente.",
+            "title": ("Editar " if pk else "Novo ") + ("programa" if kind == "program" else "portfólio"),
+            "cancel_url": reverse("management:planning-portfolio", args=[planning_plan.pk])
+            if planning_plan
+            else record_url(instance)
+            if instance
+            else reverse("management:ppm-dashboard"),
+            "submit_label": "Criar e associar portfólio" if planning_plan else "Salvar",
+        },
+    )
+
+
+@login_required
+def planning_portfolio(request, pk):
+    from .planning import link_plan_portfolio, portfolio_plan_for_user, portfolio_unit_id
+    from .ppm_services import visible
+
+    plan = portfolio_plan_for_user(request.user, pk)
+    existing = getattr(plan, "management_portfolio", None)
+    if existing:
+        resolve(request.user, "portfolio", existing.pk)
+        return redirect(record_url(existing))
+    candidates = visible(request.user, "portfolio").filter(
+        planning_plan=None, unit_id=portfolio_unit_id(plan)
+    )
+    candidates = candidates.filter(pk__in=[obj.pk for obj in candidates if can_manage(request.user, obj)])
+    form = forms.Form(request.POST if request.method == "POST" else None)
+    form.fields["portfolio"] = forms.ModelChoiceField(
+        label="Portfólio existente",
+        queryset=candidates,
+        help_text="Ao salvar, este portfólio será associado ao PDTI.",
+    )
+    matches = list(candidates.filter(title=plan.title)[:2])
+    if len(matches) == 1:
+        form.initial["portfolio"] = matches[0].pk
+    if request.method == "POST" and form.is_valid():
+        try:
+            portfolio = link_plan_portfolio(
+                actor=request.user, plan=plan, portfolio=form.cleaned_data["portfolio"]
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc.messages)
+        else:
+            messages.success(request, "PDTI associado ao portfólio.")
+            return redirect(record_url(portfolio))
+    return render(
+        request,
+        "management/planning_portfolio_form.html",
+        {
+            "form": form,
+            "title": f"Portfólio de {plan.code}",
+            "plan": plan,
+            "description": "Associe um portfólio existente ou crie o portfólio do PDTI com os dados do plano.",
+            "submit_label": "Associar ao PDTI",
+            "has_portfolios": candidates.exists(),
+            "can_create_portfolio": all(
+                has_action_capability(
+                    request.user,
+                    CAPABILITIES["portfolio"],
+                    action,
+                    unit_id=str(portfolio_unit_id(plan) or ""),
+                )
+                for action in ("create", "read", "update")
+            ),
+            "cancel_url": reverse("management:planning-cycle-detail", args=[plan.cycle_id]),
+            "navigation_cycle": plan.cycle,
+        },
+    )
+
+
+def choice(actor, value):
+    try:
+        kind, pk = value.split(":", 1)
+    except ValueError as exc:
+        raise ValidationError("Selecione um registro.") from exc
+    return resolve(actor, kind, pk)
+
+
+@login_required
+@require_POST
+def action(request, kind, pk, operation):
+    subject = resolve(request.user, kind, pk)
+    form = None
+    try:
+        if operation == "report":
+            form = ReportForm(request.POST, auto_id="report_%s")
+            if not form.is_valid():
+                raise ValidationError(form.errors)
+            publish_report(actor=request.user, subject=subject, **form.cleaned_data)
+        elif operation == "associate":
+            associate(
+                actor=request.user, parent=subject, child=choice(request.user, request.POST.get("child", ""))
+            )
+        elif operation == "dissociate":
+            membership = get_object_or_404(ManagementMembership, pk=request.POST.get("membership"))
+            if membership.parent != subject:
+                raise PermissionDenied
+            dissociate(actor=request.user, membership=membership)
+        elif operation == "relation":
+            add_relation(
+                actor=request.user,
+                source=subject,
+                target=choice(request.user, request.POST.get("target", "")),
+                kind=request.POST.get("relation_kind"),
+                justification=request.POST.get("justification", ""),
+            )
+        elif operation == "remove-relation":
+            relation = get_object_or_404(relation_rows(), pk=request.POST.get("relation"))
+            if subject not in (relation.source, relation.target):
+                raise PermissionDenied
+            remove_relation(actor=request.user, relation=relation)
+        else:
+            raise Http404
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return dashboard(request, kind, pk, action_form=form, status=400)
+    else:
+        messages.success(request, "Registro atualizado.")
+    anchors = {
+        "report": "ppm-reports",
+        "associate": "ppm-associations",
+        "dissociate": "ppm-associations",
+        "relation": "ppm-relations",
+        "remove-relation": "ppm-relations",
+    }
+    query = f"?{request.GET.urlencode()}" if request.GET else ""
+    return redirect(f"{record_url(subject)}{query}#{anchors[operation]}")

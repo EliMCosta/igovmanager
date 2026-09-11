@@ -842,6 +842,13 @@ class PlanningActionProjectLink(TimeStampedUUIDModel):
 
 
 # Models are kept in a separate module to keep operational tasks focused.
+from .ppm_models import (  # noqa: E402, F401
+    ExecutiveReport,
+    ManagementMembership,
+    ManagementPortfolio,
+    ManagementRelation,
+    Program,
+)
 from .project_models import (  # noqa: E402, F401
     CalendarException,
     KeyResult,

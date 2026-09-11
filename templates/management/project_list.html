@@ -5,6 +5,7 @@
   <div><span class="eyebrow text-primary">Portfólio</span><h1>Projetos</h1><p>Visão consolidada de execução, saúde e progresso do portfólio.</p></div>
   {% if can_create %}{% module_link 'management:project-create' hide %}<a class="btn btn-primary" href="{% url 'management:project-create' %}">Novo projeto</a>{% endmodule_link %}{% endif %}
 </div>
+{% include "management/_project_collection_tabs.html" %}
 <form method="get" class="filter-toolbar mb-3" aria-label="Filtrar projetos">
   <div class="filter-search"><label class="visually-hidden" for="project-q">Pesquisar</label><input class="form-control" id="project-q" name="q" value="{{ query }}" placeholder="Código, título ou descrição"></div>
   <details class="filter-options">

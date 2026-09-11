@@ -1,0 +1,542 @@
+"""Batched, permission-scoped executive summaries shared by HTML and REST."""
+
+from collections import Counter, defaultdict
+from copy import copy
+from datetime import timedelta
+
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db.models import F, Q, Window
+from django.db.models.functions import RowNumber
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import (
+    ExecutiveReport,
+    ManagementMembership,
+    OKRObjective,
+    PlanningActionProjectLink,
+    ProjectCost,
+    ProjectRisk,
+    ProjectStatus,
+    Task,
+    TaskDependency,
+)
+from .permissions import task_queryset_for_user
+from .ppm_forms import FilterForm
+from .ppm_services import graph_key, kind_of, relation_rows, visible
+from .project_services import calculate_rollup, dependency_ready
+
+
+def record_url(obj):
+    return reverse("management:ppm-detail", args=[kind_of(obj), obj.pk])
+
+
+def report_data(report):
+    if report is None:
+        return None
+    return {
+        "id": str(report.pk),
+        "comment": report.comment,
+        "health": report.health,
+        "health_label": report.get_health_display(),
+        "next_steps": report.next_steps,
+        "author": report.created_by.get_full_name() or report.created_by.username,
+        "date": report.created_at.isoformat(),
+        "date_label": timezone.localtime(report.created_at).strftime("%d/%m/%Y %H:%M"),
+    }
+
+
+def ratio(done, total):
+    return round(done * 100 / total) if total else None
+
+
+class ManagementData:
+    def __init__(self, actor):
+        self.actor = actor
+        self.objects = {
+            kind: {obj.pk: obj for obj in visible(actor, kind)}
+            for kind in ("project", "program", "portfolio")
+        }
+        self.by_key = {graph_key(obj): obj for items in self.objects.values() for obj in items.values()}
+        self.program_projects = defaultdict(set)
+        self.portfolio_projects = defaultdict(set)
+        self.portfolio_programs = defaultdict(set)
+        self.memberships = []
+        self.planning_projects = defaultdict(set)
+        from governance.services.planning import can_view_cycle, scoped_planning_cycles
+
+        cycle_ids = {
+            obj.planning_plan.cycle_id
+            for obj in self.objects["portfolio"].values()
+            if obj.planning_plan_id
+        }
+        cycles = {cycle.pk: cycle for cycle in scoped_planning_cycles(actor).filter(pk__in=cycle_ids)}
+        plan_portfolios = {
+            obj.planning_plan_id: obj
+            for obj in self.objects["portfolio"].values()
+            if obj.planning_plan_id and obj.planning_plan.cycle_id in cycles
+        }
+        restricted_cycles = {
+            pk for pk, cycle in cycles.items() if can_view_cycle(actor, cycle, restricted=True)
+        }
+        for link in (
+            PlanningActionProjectLink.objects.filter(
+                action__plan_revision__plan_id__in=plan_portfolios,
+                project_id__in=self.objects["project"],
+            )
+            .filter(
+                ~Q(action__visibility="RESTRICTED")
+                | Q(action__plan_revision__plan__cycle_id__in=restricted_cycles)
+            )
+            .select_related("action__plan_revision")
+        ):
+            portfolio = plan_portfolios[link.action.plan_revision.plan_id]
+            self.planning_projects[portfolio.pk].add(link.project_id)
+            self.portfolio_projects[portfolio.pk].add(link.project_id)
+        for link in ManagementMembership.objects.filter(
+            Q(project_id__in=self.objects["project"]) | Q(program_id__in=self.objects["program"])
+        ).select_related("project", "program", "portfolio"):
+            if link.portfolio_id:
+                if link.portfolio_id not in self.objects["portfolio"]:
+                    continue
+                if link.project_id in self.objects["project"]:
+                    self.portfolio_projects[link.portfolio_id].add(link.project_id)
+                elif link.program_id in self.objects["program"] and not link.project_id:
+                    self.portfolio_programs[link.portfolio_id].add(link.program_id)
+                else:
+                    continue
+            elif link.program_id in self.objects["program"] and link.project_id in self.objects["project"]:
+                self.program_projects[link.program_id].add(link.project_id)
+            else:
+                continue
+            self.memberships.append(link)
+        for portfolio, programs in self.portfolio_programs.items():
+            for program in programs:
+                self.portfolio_projects[portfolio].update(self.program_projects[program])
+        self.reports = {}
+        reports = (
+            ExecutiveReport.objects.filter(
+                Q(project_id__in=self.objects["project"])
+                | Q(program_id__in=self.objects["program"])
+                | Q(portfolio_id__in=self.objects["portfolio"])
+            )
+            .select_related("created_by")
+            .annotate(
+                latest_rank=Window(
+                    expression=RowNumber(),
+                    partition_by=[F("project_id"), F("program_id"), F("portfolio_id")],
+                    order_by=[F("created_at").desc(), F("pk").desc()],
+                )
+            )
+            .filter(latest_rank=1)
+        )
+        for report in reports:
+            kind = "project" if report.project_id else "program" if report.program_id else "portfolio"
+            self.reports.setdefault(f"{kind}:{getattr(report, kind + '_id')}", report_data(report))
+        self.detail_ids = set(
+            visible(actor, "project")
+            .filter(Q(created_by=actor) | Q(manager=actor) | Q(memberships__user=actor))
+            .values_list("pk", flat=True)
+        )
+        self.tasks = defaultdict(list)
+        for task in Task.objects.filter(project_id__in=self.objects["project"]).order_by("position", "pk"):
+            self.tasks[task.project_id].append(task)
+        self.visible_task_ids = set(
+            task_queryset_for_user(actor).filter(project_id__in=self.detail_ids).values_list("pk", flat=True)
+        )
+        self.project_metrics = {}
+        today = timezone.localdate()
+        for pk, project in self.objects["project"].items():
+            tasks = self.tasks[pk]
+            calculate_rollup(tasks)
+            parents = {task.parent_id for task in tasks}
+            leaves = [
+                t
+                for t in tasks
+                if t.structure_type == "ACTIVITY" and t.pk not in parents and t.status != "CANCELLED"
+            ]
+            deliveries = [
+                t
+                for t in tasks
+                if t.structure_type == "PACKAGE" and t.parent_id is None and t.status != "CANCELLED"
+            ]
+            overdue = project.status not in {"COMPLETED", "CANCELLED"} and (
+                project.planned_end < today
+                or any(t.due_date and t.due_date < today and not t.is_terminal for t in tasks)
+            )
+            attention = project.status not in {"COMPLETED", "CANCELLED"} and (
+                any(t.status == "BLOCKED" for t in tasks) or project.planned_end <= today + timedelta(days=14)
+            )
+            self.project_metrics[pk] = {
+                "deliveries_total": len(deliveries),
+                "deliveries_done": sum(t.status == "DONE" for t in deliveries),
+                "tasks_total": len(leaves),
+                "tasks_done": sum(t.status == "DONE" for t in leaves),
+                "overdue": bool(overdue),
+                "automatic_health": "OVERDUE"
+                if overdue
+                else "ATTENTION"
+                if attention
+                else project.status
+                if project.status in {"COMPLETED", "CANCELLED"}
+                else "ON_TRACK",
+            }
+        self.relations = []
+        self.pending = defaultdict(int)
+        for relation in relation_rows():
+            source, target = graph_key(relation.source), graph_key(relation.target)
+            if source not in self.by_key or target not in self.by_key:
+                continue
+            predecessor = relation.target
+            pending = relation.kind == "DEPENDS" and predecessor.status != "COMPLETED"
+            conflict = relation.kind == "DEPENDS" and predecessor.planned_end >= relation.source.planned_start
+            self.pending[source] += int(pending)
+            self.relations.append(
+                {
+                    "id": str(relation.pk),
+                    "source": source,
+                    "target": target,
+                    "source_title": str(relation.source),
+                    "target_title": str(predecessor),
+                    "kind": relation.kind,
+                    "label": relation.get_kind_display(),
+                    "origin": "Gerencial",
+                    "pending": pending,
+                    "conflict": conflict,
+                    "review": relation.kind == "DEPENDS" and predecessor.status == "CANCELLED",
+                    "justification": relation.justification,
+                }
+            )
+        self.operational = []
+        for dep in (
+            TaskDependency.objects.filter(
+                successor_id__in=self.visible_task_ids, predecessor_id__in=self.visible_task_ids
+            )
+            .select_related("predecessor", "successor__project")
+            .prefetch_related("predecessor__activities", "successor__project__calendar_exceptions")
+        ):
+            pending = not dependency_ready(dep)
+            self.pending[f"project:{dep.successor.project_id}"] += int(pending)
+            self.operational.append(
+                {
+                    "id": str(dep.pk),
+                    "source": f"project:{dep.successor.project_id}",
+                    "target": f"project:{dep.predecessor.project_id}",
+                    "source_title": dep.successor.title,
+                    "target_title": dep.predecessor.title,
+                    "kind": dep.dependency_type,
+                    "label": dep.get_dependency_type_display(),
+                    "origin": "Operacional",
+                    "source_task": str(dep.successor_id),
+                    "target_task": str(dep.predecessor_id),
+                    "pending": pending,
+                    "lag": dep.lag,
+                    "justification": f"Intervalo: {dep.lag} dias úteis",
+                }
+            )
+
+    def project_ids(self, obj):
+        if kind_of(obj) == "project":
+            return {obj.pk}
+        return (self.program_projects if kind_of(obj) == "program" else self.portfolio_projects)[obj.pk]
+
+    def metrics(self, ids, programs=()):
+        rows = [self.project_metrics[pk] for pk in ids]
+        result = {
+            name: sum(row[name] for row in rows)
+            for name in ("deliveries_total", "deliveries_done", "tasks_total", "tasks_done", "overdue")
+        }
+        result.update(
+            projects=len(ids),
+            statuses=dict(Counter(self.objects["project"][pk].status for pk in ids)),
+            pending_dependencies=sum(self.pending[f"project:{pk}"] for pk in ids)
+            + sum(self.pending[f"program:{pk}"] for pk in programs),
+        )
+        result["status_counts"] = [
+            {"label": ProjectStatus(value).label, "count": count}
+            for value, count in result["statuses"].items()
+        ]
+        result["progress"] = ratio(result["tasks_done"], result["tasks_total"])
+        return result
+
+    def row(self, obj, ids=None):
+        kind = kind_of(obj)
+        ids = self.project_ids(obj) if ids is None else ids
+        metrics = self.metrics(
+            ids,
+            {obj.pk} if kind == "program" else self.portfolio_programs[obj.pk] if kind == "portfolio" else (),
+        )
+        start = min((self.objects["project"][pk].planned_start for pk in ids), default=None)
+        end = max((self.objects["project"][pk].planned_end for pk in ids), default=None)
+        return {
+            "id": str(obj.pk),
+            "key": graph_key(obj),
+            "kind": kind,
+            "code": obj.code,
+            "title": obj.title,
+            "url": record_url(obj),
+            "manager": obj.manager.get_full_name() or obj.manager.username,
+            "unit": str(obj.unit or "Institucional"),
+            "status": obj.status,
+            "status_label": obj.get_status_display(),
+            "planned_start": obj.planned_start.isoformat(),
+            "planned_end": obj.planned_end.isoformat(),
+            "start": start.isoformat() if start else None,
+            "end": end.isoformat() if end else None,
+            "report": self.reports.get(graph_key(obj)),
+            "metrics": metrics,
+            "pending": self.pending[graph_key(obj)],
+            "automatic_health": self.project_metrics[obj.pk]["automatic_health"]
+            if kind == "project"
+            else "OVERDUE"
+            if metrics["overdue"]
+            else "ATTENTION"
+            if metrics["pending_dependencies"]
+            else "ON_TRACK"
+            if ids
+            else None,
+            "shared": sum(obj.pk in members for members in self.program_projects.values()) > 1
+            if kind == "project"
+            else False,
+        }
+
+    def filter_ids(self, filters):
+        ids = set(self.objects["project"])
+        if filters.get("portfolio"):
+            ids &= self.portfolio_projects[filters["portfolio"].pk]
+        if filters.get("program"):
+            ids &= self.program_projects[filters["program"].pk]
+        if filters.get("unassigned"):
+            ids -= set().union(*self.program_projects.values(), *self.portfolio_projects.values())
+        query = filters.get("q", "").casefold()
+        matched_program_projects = set().union(
+            *(
+                members
+                for program, members in self.program_projects.items()
+                if query in str(self.objects["program"][program]).casefold()
+            )
+        )
+        for pk in list(ids):
+            obj = self.objects["project"][pk]
+            report = self.reports.get(graph_key(obj))
+            if (
+                filters.get("q")
+                and filters["q"].casefold() not in f"{obj.code} {obj.title}".casefold()
+                and pk not in matched_program_projects
+                or filters.get("unit")
+                and obj.unit_id != filters["unit"].pk
+                or filters.get("manager")
+                and obj.manager_id != filters["manager"].pk
+                or filters.get("status")
+                and obj.status != filters["status"]
+                or filters.get("health")
+                and (report or {}).get("health", "NONE") != filters["health"]
+                or filters.get("automatic_health")
+                and self.project_metrics[pk]["automatic_health"] != filters["automatic_health"]
+                or filters.get("start")
+                and obj.planned_end < filters["start"]
+                or filters.get("end")
+                and obj.planned_start > filters["end"]
+            ):
+                ids.remove(pk)
+        return ids
+
+    def gantt_rows(self, rows, period_start=None, period_end=None):
+        output = []
+        for row in rows:
+            output.append(
+                {
+                    **row,
+                    "parent": None,
+                    "name": f"{row['code']} — {row['title']}",
+                    "progress": row["metrics"]["progress"] or 0,
+                }
+            )
+            project_rows = row.get("children", []) if row["kind"] == "program" else [row]
+            for project in project_rows:
+                project_key = f"{row['key']}/{project['key']}" if row["kind"] == "program" else row["key"]
+                if row["kind"] == "program":
+                    output.append(
+                        {
+                            **project,
+                            "key": project_key,
+                            "parent": row["key"],
+                            "name": f"{project['code']} — {project['title']}",
+                            "progress": project["metrics"]["progress"] or 0,
+                        }
+                    )
+                from uuid import UUID
+
+                project_id = UUID(project["id"])
+                if project_id not in self.detail_ids:
+                    continue
+                tasks = [copy(task) for task in self.tasks[project_id] if task.pk in self.visible_task_ids]
+                calculate_rollup(tasks)
+                by_id = {t.pk: t for t in tasks}
+                children = defaultdict(list)
+                for item in tasks:
+                    children[item.parent_id].append(item)
+                for task in tasks:
+                    if task.pk not in self.visible_task_ids or task.status == "CANCELLED":
+                        continue
+                    if task.structure_type == "PACKAGE" and task.parent_id is None:
+                        parent = project_key
+                    elif task.structure_type == "MILESTONE":
+                        root = task
+                        while root.parent_id in by_id:
+                            root = by_id[root.parent_id]
+                        if root.pk not in self.visible_task_ids:
+                            continue
+                        parent = (
+                            f"{project_key}/{root.pk}"
+                            if root.structure_type == "PACKAGE" and root.parent_id is None
+                            else project_key
+                        )
+                    else:
+                        continue
+                    pending = [task]
+                    leaf_total = leaf_done = 0
+                    while pending:
+                        item = pending.pop()
+                        if item.status == "CANCELLED":
+                            continue
+                        if children[item.pk]:
+                            pending.extend(children[item.pk])
+                        elif item.structure_type == "ACTIVITY":
+                            leaf_total += 1
+                            leaf_done += int(item.status == "DONE")
+                    output.append(
+                        {
+                            "key": f"{project_key}/{task.pk}",
+                            "parent": parent,
+                            "kind": "milestone" if task.structure_type == "MILESTONE" else "delivery",
+                            "task_id": str(task.pk),
+                            "name": task.title,
+                            "start": task.start_date.isoformat() if task.start_date else None,
+                            "end": task.due_date.isoformat() if task.due_date else None,
+                            "progress": ratio(leaf_done, leaf_total)
+                            if leaf_total
+                            else 100
+                            if task.status == "DONE"
+                            else 0,
+                            "url": reverse("management:project-workspace", args=[project_id, "gantt"]),
+                        }
+                    )
+        hierarchy = defaultdict(list)
+        for row in output:
+            hierarchy[row["parent"]].append(row)
+        ordered = []
+
+        def append_children(parent):
+            for row in hierarchy[parent]:
+                ordered.append(row)
+                append_children(row["key"])
+
+        append_children(None)
+        output = ordered
+        for row in output:
+            if not row["start"] or not row["end"]:
+                continue
+            row["original_start"], row["original_end"] = row["start"], row["end"]
+            row["outside_period"] = bool(
+                period_start
+                and row["end"] < period_start.isoformat()
+                or period_end
+                and row["start"] > period_end.isoformat()
+            )
+            if not row["outside_period"]:
+                row["start"] = max(row["start"], period_start.isoformat()) if period_start else row["start"]
+                row["end"] = min(row["end"], period_end.isoformat()) if period_end else row["end"]
+        return output
+
+    def detail_sections(self, ids):
+        ids = set(ids) & self.detail_ids
+        costs = [
+            {
+                "project": str(row.project),
+                "description": row.description,
+                "estimated": str(row.estimated),
+                "actual": str(row.actual),
+            }
+            for row in ProjectCost.objects.filter(project_id__in=ids).select_related("project")
+        ]
+        risks = [
+            {
+                "project": str(row.project),
+                "title": row.title,
+                "assessment": row.assessment,
+                "response": row.response,
+            }
+            for row in ProjectRisk.objects.filter(project_id__in=ids).select_related("project")
+        ]
+        okrs = [
+            {
+                "project": str(row.cycle.project),
+                "title": row.title,
+                "progress": row.progress,
+                "coverage": row.measurement_coverage,
+            }
+            for row in OKRObjective.objects.filter(cycle__project_id__in=ids, cycle__state="ACTIVE")
+            .select_related("cycle__project")
+            .prefetch_related("key_results__checkins")
+        ]
+        return {"costs": costs, "risks": risks, "okrs": okrs}
+
+
+def dashboard_data(actor, params, subject=None):
+    form = FilterForm(params, actor=actor)
+    if not form.is_valid():
+        raise ValidationError(form.errors)
+    data = ManagementData(actor)
+    ids = data.filter_ids(form.cleaned_data)
+    if subject:
+        ids &= data.project_ids(subject)
+    ordered = sorted(ids, key=lambda pk: (data.objects["project"][pk].code, str(pk)))
+    page = Paginator(ordered, 25).get_page(params.get("page"))
+    page_ids = set(page.object_list)
+    programs = list(data.objects["program"].values())
+    if subject and kind_of(subject) == "project":
+        programs = []
+    elif subject and kind_of(subject) == "program":
+        programs = [subject]
+    portfolio = subject if subject and kind_of(subject) == "portfolio" else form.cleaned_data.get("portfolio")
+    if portfolio:
+        programs = [p for p in programs if p.pk in data.portfolio_programs[portfolio.pk]]
+    if form.cleaned_data.get("program"):
+        programs = [p for p in programs if p.pk == form.cleaned_data["program"].pk]
+    if form.cleaned_data.get("unassigned"):
+        programs = []
+    has_project_filter = any(
+        form.cleaned_data.get(name)
+        for name in ("q", "unit", "manager", "status", "health", "automatic_health", "start", "end")
+    )
+    if has_project_filter:
+        programs = [p for p in programs if data.program_projects[p.pk] & ids]
+    group_page = Paginator(programs, 20).get_page(params.get("groups"))
+    rows, grouped = [], set()
+    for program in group_page:
+        children = data.program_projects[program.pk] & page_ids
+        grouped |= children
+        row = data.row(program, data.program_projects[program.pk] & ids)
+        row["children"] = [data.row(data.objects["project"][pk]) for pk in ordered if pk in children]
+        rows.append(row)
+    rows += [data.row(data.objects["project"][pk]) for pk in ordered if pk in page_ids - grouped]
+    keys = {row["key"] for row in rows} | {child["key"] for row in rows for child in row.get("children", [])}
+    relations = [
+        {**rel, "outside": rel["source"] not in keys or rel["target"] not in keys}
+        for rel in [*data.relations, *data.operational]
+        if rel["source"] in keys or rel["target"] in keys
+    ]
+    payload = {
+        "summary": data.metrics(ids, {p.pk for p in programs}),
+        "rows": rows,
+        "gantt": data.gantt_rows(rows, form.cleaned_data.get("start"), form.cleaned_data.get("end")),
+        "relations": relations,
+        "page": page.number,
+        "pages": page.paginator.num_pages,
+        "groups_page": group_page.number,
+        "groups_pages": group_page.paginator.num_pages,
+        "scope": "Indicadores do conjunto autorizado e filtrado; projetos contados uma única vez.",
+    }
+    return data, form, page, group_page, payload

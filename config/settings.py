@@ -231,6 +231,8 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {
+        "ProjectStatusEnum": "work.models.ProjectStatus.choices",
+        "ManagementReferenceKindEnum": [("project", "project"), ("program", "program")],
         "SprintStateEnum": "work.scrum_models.SprintState.choices",
         "BacklogStateEnum": "work.scrum_models.BacklogState.choices",
         "PublicationStateEnum": "governance.models.PublicationState.choices",

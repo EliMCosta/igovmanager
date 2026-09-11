@@ -2,6 +2,7 @@
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 
 from governance.models import PlanningAction
@@ -83,3 +84,53 @@ def project_references(action, user):
     return Project.objects.filter(
         planning_action_links__action=action, pk__in=project_queryset_for_user(user).values("pk")
     )
+
+
+def portfolio_plan_for_user(actor, pk):
+    from governance.models import ICTPlan
+
+    try:
+        plan = get_object_or_404(
+            ICTPlan.objects.select_related("cycle", "current_revision"),
+            pk=pk,
+            kind__in=["PDTI", "CONSOLIDATED"],
+            cycle__in=scoped_planning_cycles(actor),
+        )
+    except ValidationError as exc:
+        raise Http404("Plano inexistente.") from exc
+    ensure_cycle_manager(actor, plan.cycle)
+    return plan
+
+
+def portfolio_unit_id(plan):
+    if plan.cycle.scope == "INSTITUTIONAL":
+        return None
+    units = list(plan.cycle.covered_units.values_list("pk", flat=True)[:2])
+    return units[0] if len(units) == 1 else None
+
+
+@transaction.atomic
+def link_plan_portfolio(*, actor, plan, portfolio):
+    from governance.models import ICTPlan
+    from work.models import ManagementPortfolio
+    from work.ppm_services import require_manage, save_audited
+
+    # Lock the plan first so concurrent requests cannot create two associations.
+    plan = ICTPlan.objects.select_for_update().get(pk=plan.pk)
+    portfolio_plan_for_user(actor, plan.pk)
+    portfolio = ManagementPortfolio.objects.select_for_update().get(pk=portfolio.pk)
+    require_manage(actor, portfolio)
+    if portfolio.planning_plan_id == plan.pk:
+        return portfolio
+    if portfolio.planning_plan_id or ManagementPortfolio.objects.filter(planning_plan=plan).exists():
+        raise ValidationError("O PDTI ou o portfólio já possui uma associação. Abra o portfólio associado.")
+    if portfolio.unit_id != portfolio_unit_id(plan):
+        raise ValidationError(
+            "A abrangência do portfólio deve comportar todo o PDTI: use a unidade do ciclo ou um portfólio institucional para ciclos com várias unidades."
+        )
+    portfolio.planning_plan = plan
+    save_audited(actor, portfolio)
+    from governance.services.review_support import record_transition
+
+    record_transition(plan, actor, "PLANNING_PORTFOLIO_LINK", metadata={"portfolio_id": str(portfolio.pk)})
+    return portfolio

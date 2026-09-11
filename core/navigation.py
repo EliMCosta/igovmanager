@@ -411,6 +411,7 @@ _routes(
         "planning-need-disposition",
         "planning-decision-evidence",
         "planning-action-projects",
+        "planning-portfolio",
         "planning-action-project-create",
         "planning-cycle-create",
         "planning-cycle-detail",
@@ -1549,7 +1550,7 @@ def sidebar_navigation(state, *, global_capabilities, compliance_access, availab
     for section, label in SECTIONS.items():
         links = []
         for item in ITEMS.values():
-            if item.section != section or not item.icon:
+            if item.section != section or not item.icon or item.key == "applications":
                 continue
             if item.area == "compliance" and not compliance_access:
                 continue
@@ -1821,3 +1822,6 @@ for _grc_route, _grc_label in (
 _route("compliance", "test-revisions", "compliance", current_label="Revisões do procedimento")
 _route("compliance", "finding-disposition", "compliance", current_label="Destinação do achado")
 _route("compliance", "assessment-rta", "compliance", current_label="Relatório de testes de auditoria")
+
+for _ppm_route in ("ppm-dashboard", "ppm-create", "ppm-detail", "ppm-edit", "ppm-action"):
+    _route("management", _ppm_route, "projects", current_label="Programas e portfólios")

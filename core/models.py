@@ -113,6 +113,8 @@ class CapabilityCode(models.TextChoices):
     SERVICES_MANAGE = "portfolio.services.manage", "Gerenciar serviços"
     PROCESSES_MANAGE = "portfolio.processes.manage", "Gerenciar processos"
     PROJECTS_MANAGE = "portfolio.projects.manage", "Gerenciar projetos"
+    PROGRAMS_MANAGE = "portfolio.programs.manage", "Gerenciar programas de projetos"
+    MANAGEMENT_PORTFOLIOS_MANAGE = "portfolio.management_portfolios.manage", "Gerenciar portfólios de gestão"
     TASKS_MANAGE = "management.tasks.manage", "Gerenciar tarefas"
     TOPOLOGY_MANAGE = "portfolio.topology.manage", "Gerenciar topologia"
     SUPPLIERS_MANAGE = "contracts.suppliers.manage", "Gerenciar fornecedores"
@@ -196,6 +198,8 @@ CAPABILITY_METADATA = {
         CapabilityCategory.PORTFOLIO,
         "Criar e administrar projetos no escopo autorizado.",
     ),
+    CapabilityCode.PROGRAMS_MANAGE: (CapabilityCategory.PORTFOLIO, "Gerenciar programas de projetos."),
+    CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE: (CapabilityCategory.PORTFOLIO, "Gerenciar portfólios de gestão."),
     CapabilityCode.TASKS_MANAGE: (
         CapabilityCategory.MANAGEMENT,
         "Criar, distribuir e reatribuir tarefas e configurar filas de tarefas.",

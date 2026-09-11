@@ -992,3 +992,19 @@ def test_removed_compliance_dashboard_address_returns_not_found(client):
     assert client.get("/gestao/conformidade/").status_code == 404
     with pytest.raises(NoReverseMatch):
         reverse("compliance:compliance-dashboard")
+
+
+@pytest.mark.parametrize('route_name,kwargs', [
+    ('management:ppm-dashboard', {}),
+    ('management:ppm-create', {'kind': 'portfolio'}),
+    ('management:ppm-detail', {'kind': 'portfolio', 'pk': uuid4()}),
+])
+def test_programs_and_portfolios_use_the_existing_projects_menu(route_name, kwargs):
+    state = management_navigation_state(_request_for(route_name, kwargs=kwargs))
+    assert state['item'] == 'projects'
+    sections = sidebar_navigation(state, global_capabilities=(), compliance_access=True)
+    items = [item for section in sections for item in section['items']]
+    assert not any(item['key'] == 'ppm' for item in items)
+    assert [item['key'] for item in items if item['active']] == ['projects']
+    projects = next(item for item in items if item['key'] == 'projects')
+    assert projects['url'] == reverse('management:project-list')

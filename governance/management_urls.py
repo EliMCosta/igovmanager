@@ -21,12 +21,18 @@ from governance.management_views import (
     supplier_evaluations,
     topology,
 )
-from work import board_views, project_views, scrum_views
+from work import board_views, ppm_views, project_views, scrum_views
 from work import views as work_views
 
 app_name = "management"
 
 urlpatterns = [
+    path("planejamento/planos/<uuid:pk>/portfolio/", ppm_views.planning_portfolio, name="planning-portfolio"),
+    path("gestao-portfolios/", ppm_views.dashboard, name="ppm-dashboard"),
+    path("gestao-portfolios/<str:kind>/novo/", ppm_views.group_edit, name="ppm-create"),
+    path("gestao-portfolios/<str:kind>/<uuid:pk>/", ppm_views.dashboard, name="ppm-detail"),
+    path("gestao-portfolios/<str:kind>/<uuid:pk>/editar/", ppm_views.group_edit, name="ppm-edit"),
+    path("gestao-portfolios/<str:kind>/<uuid:pk>/<str:operation>/", ppm_views.action, name="ppm-action"),
     path("projetos/<uuid:pk>/scrum/<str:kind>/novo/", scrum_views.edit, name="project-scrum-create"),
     path(
         "projetos/<uuid:pk>/scrum/<str:kind>/<uuid:record_pk>/editar/",

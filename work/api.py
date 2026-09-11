@@ -66,11 +66,12 @@ def _run(function, /, *args, **kwargs):
         raise ValidationError(_validation_detail(exc)) from exc
 
 
+from .ppm_api import ExecutiveMixin, ManagementRelationsMixin  # noqa: E402
 from .project_api import ProjectWorkspaceMixin  # noqa: E402
 from .scrum_api import ProjectScrumMixin  # noqa: E402
 
 
-class ProjectViewSet(ProjectScrumMixin, ProjectWorkspaceMixin, viewsets.ModelViewSet):
+class ProjectViewSet(ManagementRelationsMixin, ExecutiveMixin, ProjectScrumMixin, ProjectWorkspaceMixin, viewsets.ModelViewSet):
     serializer_class = ProjectSerializer
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
