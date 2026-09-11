@@ -19,7 +19,8 @@ def main():
     from django.test import Client
     from django.utils import timezone
 
-    from core.models import RoleAssignment
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
     from governance.models import ReferenceValue, ReferenceValueKind
     from tests.planning_helpers import plan_execution
     from work.project_services import save_dependency, save_resource, transition_cycle
@@ -29,7 +30,12 @@ def main():
     actor = get_user_model().objects.create_user(
         username=f"projects.browser.{suffix}", password="local-browser-test-only"
     )
-    RoleAssignment.objects.create(user=actor, role_id="ADMIN")
+    role = AccessRole.objects.create(code=f"PROJECT_BROWSER_{suffix}", name="Gestor de projetos de aceitação")
+    role.capabilities.add(*Capability.objects.filter(code__in={
+        *granular_codes_for_capability(CapabilityCode.PROJECTS_MANAGE),
+        *granular_codes_for_capability(CapabilityCode.TASKS_MANAGE),
+    }))
+    RoleAssignment.objects.create(user=actor, role=role)
     today = timezone.localdate()
     project = create_project(
         actor=actor,
@@ -49,10 +55,12 @@ def main():
     start = today
     while start.weekday() != 0:
         start += timedelta(days=1)
+    delivery = project.tasks.get(structure_type="PACKAGE", parent__isnull=True)
     package = create_task(
         actor=actor,
         project=project,
-        title="Entrega do portal",
+        title="Pacote do portal",
+        parent=delivery,
         assignee=actor,
         structure_type="PACKAGE",
         acceptance_criteria="Portal homologado",
@@ -162,6 +170,8 @@ def main():
             {
                 "project": str(project.pk),
                 "a": str(a.pk),
+                "first": str(a.pk),
+                "second": str(b.pk),
                 "b": str(b.pk),
                 "c": str(c.pk),
                 "milestone": str(milestone.pk),

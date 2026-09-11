@@ -92,6 +92,8 @@ def test_disabled_tasks_preserve_project_gantt_without_links_or_editor(project_s
 
 
 def task_for(actor, project, title, **values):
+    if project and values.get("structure_type", "ACTIVITY") != "PACKAGE" and "parent" not in values:
+        values["parent"] = project.tasks.get(title="Entrega principal", structure_type="PACKAGE", parent__isnull=True)
     day = timezone.localdate()
     return create_task(
         actor=actor,
@@ -128,6 +130,7 @@ def test_read_only_project_creator_keeps_detail_access_without_membership(projec
     actor, project = project_setup
     manager = user_factory(role=actor.role_assignments.get().role)
     project = update_project(actor=actor, project=project, manager=manager)
+    project.tasks.filter(structure_type="PACKAGE", assignee=actor).update(assignee=project.manager)
     project.memberships.filter(user=actor).delete()
     actor.role_assignments.get().role.capabilities.set([
         "portfolio.projects.read", "management.tasks.read",
@@ -279,6 +282,31 @@ def test_hierarchy_rollup_and_execution_exclude_groups_and_milestones(project_se
     package.refresh_from_db()
     assert package.status == "DONE"
     assert package.start_date == min(child.start_date, milestone.start_date)
+
+
+def test_work_package_dates_follow_activity_boundaries(project_setup):
+    actor, project = project_setup
+    delivery = project.tasks.get(title="Entrega principal")
+    package = task_for(actor, project, "Pacote", structure_type="PACKAGE", parent=delivery)
+    today = timezone.localdate()
+    first = task_for(actor, project, "Primeira", parent=package, start_date=today, due_date=today + timedelta(days=2))
+    last = task_for(actor, project, "Última", parent=package, start_date=today + timedelta(days=4), due_date=today + timedelta(days=8))
+
+    def assert_boundaries(start, end):
+        package.refresh_from_db()
+        assert (package.start_date, package.due_date) == (start, end)
+        data = workspace_data(project, actor)
+        row = next(row for row in data["tasks"] if row["id"] == str(package.pk))
+        assert (row["start"], row["end"]) == (start.isoformat(), end.isoformat())
+        from work.gantt_services import editor_data
+
+        row = next(row for row in editor_data(actor=actor, project=project)["tasks"] if row["id"] == str(package.pk))
+        assert (row["start"], row["end"]) == (start.isoformat(), end.isoformat())
+
+    assert_boundaries(first.start_date, last.due_date)
+    update_task(actor=actor, task=first, start_date=today + timedelta(days=1))
+    update_task(actor=actor, task=last, due_date=today + timedelta(days=6))
+    assert_boundaries(today + timedelta(days=1), today + timedelta(days=6))
 
 
 def test_hierarchy_rejects_cycles_and_cross_project_parents(project_setup):
@@ -557,8 +585,9 @@ def test_cross_project_and_restricted_dependency_access(project_setup, user_fact
     data = workspace_data(project, viewer)
     assert data["dependencies"] == []
     assert "Segredo" not in str(data)
-    assert data["tasks"][0]["blocked_by_dependency"]
-    assert data["tasks"][0]["pending_dependencies"] == [{"title": "Tarefa restrita"}]
+    row = next(row for row in data["tasks"] if row["id"] == str(b.pk))
+    assert row["blocked_by_dependency"]
+    assert row["pending_dependencies"] == [{"title": "Tarefa restrita"}]
     with pytest.raises(PermissionDenied):
         simulate_schedule(actor=viewer, project=project, changes={})
 
@@ -627,7 +656,7 @@ def test_workspace_pages_and_api(project_setup, client, tab):
     assert response.status_code == 200
     api = client.get(f"/api/v1/projetos/{project.pk}/trabalho/")
     assert api.status_code == 200
-    assert api.json()["tasks"][0]["title"] == "Preparar entrega"
+    assert any(row["title"] == "Preparar entrega" for row in api.json()["tasks"])
 
 
 def test_workspace_summary_uses_filtered_leaves_and_excludes_finished_overdue(project_setup, client):
@@ -1024,7 +1053,7 @@ def test_checkin_preserves_attachment_and_rejects_stale_removed_evidence(project
         planned_end=project.planned_end,
     )
     with pytest.raises(ValidationError, match="evidência"):
-        update_task(actor=actor, task=task, project=other)
+        update_task(actor=actor, task=task, project=other, parent=other.tasks.get(title="Entrega principal"))
     removed = add_attachment(
         actor=actor, task=task, upload=SimpleUploadedFile("rascunho.txt", b"Rascunho descartado")
     )
@@ -1051,7 +1080,7 @@ def test_cancelled_empty_package_stays_cancelled_in_workspace(project_setup):
     actor, project = project_setup
     package = task_for(actor, project, "Entrega cancelada", structure_type="PACKAGE")
     transition_task(actor=actor, task=package, action="cancel", justification="Escopo cancelado")
-    row = workspace_data(project, actor)["tasks"][0]
+    row = next(row for row in workspace_data(project, actor)["tasks"] if row["id"] == str(package.pk))
     assert row["status"] == "CANCELLED"
 
 
@@ -1071,10 +1100,10 @@ def test_moving_task_refreshes_former_project_rollup(project_setup):
         planned_start=project.planned_start,
         planned_end=project.planned_end,
     )
-    update_task(actor=actor, task=last, project=other, parent=None)
+    update_task(actor=actor, task=last, project=other, parent=other.tasks.get(title="Entrega principal"))
     package.refresh_from_db()
     assert package.due_date == first.due_date
-    update_task(actor=actor, task=first, parent=None)
+    update_task(actor=actor, task=first, parent=project.tasks.get(title="Entrega principal"))
     package.refresh_from_db()
     assert package.start_date is None and package.due_date is None
 
@@ -1114,7 +1143,7 @@ def test_task_changes_preserve_delivery_cost_links(project_setup):
         values={"delivery": package, "description": "Serviço", "estimated": Decimal(100)},
     )
     with pytest.raises(ValidationError, match="custo"):
-        update_task(actor=actor, task=package, structure_type="ACTIVITY")
+        update_task(actor=actor, task=package, structure_type="ACTIVITY", parent=project.tasks.get(title="Entrega principal"))
 
 
 def test_checkin_has_no_html_edit_endpoint(project_setup, client):
@@ -1289,7 +1318,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     project.approach = approach
     project.manager_role = "SCRUM_MASTER" if approach == "SCRUM" else "PROJECT_MANAGER"
     project.save(update_fields=["approach", "manager_role"])
-    delivery = task_for(actor, project, "Sistema implantado", structure_type="PACKAGE")
+    delivery = update_task(actor=actor, task=project.tasks.get(title="Entrega principal"), title="Sistema implantado")
     package = task_for(actor, project, "Ambiente homologado", structure_type="PACKAGE", parent=delivery)
     activity = task_for(actor, project, "Configurar ambiente", parent=package)
     child = task_for(actor, project, "Configurar acesso", parent=activity)
@@ -1308,7 +1337,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     scope = response.context["scope_rows"]
     execution = response.context["execution_rows"]
     assert [(row["id"], row["structure_label"]) for row in scope] == [
-        (str(delivery.pk), "Entrega"),
+        (str(delivery.pk), "Entrega/Fase"),
         (str(package.pk), "Pacote de trabalho"),
     ]
     by_id = {row["id"]: row for row in execution}
@@ -1331,7 +1360,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     assert len(response.context["scope_rows"]) == 2
     assert len(response.context["execution_rows"]) == 3
     response = client.get(url, {"q": delivery.title})
-    assert response.context["scope_rows"][0]["structure_label"] == "Entrega"
+    assert response.context["scope_rows"][0]["structure_label"] == "Entrega/Fase"
     assert response.context["execution_rows"] == []
 
 

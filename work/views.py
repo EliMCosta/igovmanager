@@ -516,10 +516,8 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     structure_label = task_structure_label(
         task,
-        delivery_ids={task.pk} if task.children.filter(structure_type="PACKAGE").exists() else set(),
         activity_ids=set(
-            task_queryset_for_user(request.user)
-            .filter(pk=task.parent_id, structure_type="ACTIVITY")
+            Task.objects.filter(pk=task.parent_id, structure_type="ACTIVITY")
             .values_list("pk", flat=True)
         ),
     )

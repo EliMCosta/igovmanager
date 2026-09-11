@@ -59,6 +59,7 @@ class ScrumActionSerializer(serializers.Serializer):
     item = serializers.UUIDField(required=False)
     sprint = serializers.UUIDField(required=False)
     task = serializers.UUIDField(required=False)
+    destination_parent = serializers.UUIDField(required=False)
     direction = serializers.ChoiceField(choices=["up", "down"], required=False)
     justification = serializers.CharField(required=False, allow_blank=True, default="")
     source = serializers.UUIDField(required=False, allow_null=True)
@@ -67,6 +68,8 @@ class ScrumActionSerializer(serializers.Serializer):
     version = serializers.CharField(required=False)
 
     def validate(self, attrs):
+        if attrs["operation"] == "unlink_task" and "destination_parent" not in attrs:
+            raise serializers.ValidationError({"destination_parent": "Selecione o agrupador de destino."})
         if attrs["operation"] == "move":
             for field in ("item", "source", "destination", "version"):
                 if field not in attrs:

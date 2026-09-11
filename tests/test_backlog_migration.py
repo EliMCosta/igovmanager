@@ -13,6 +13,7 @@ CURRENT = ("work", "0007_finish_backlog_deliveries")
 def test_backlog_migration_preserves_history_or_fails_without_changes(project_setup, conflict):  # noqa: F811
     actor, project = project_setup
     executor = MigrationExecutor(connection)
+    leaves = executor.loader.graph.leaf_nodes()
     executor.migrate([PREVIOUS])
     apps = executor.loader.project_state([PREVIOUS]).apps
     Item = apps.get_model("work", "BacklogItem")
@@ -51,7 +52,7 @@ def test_backlog_migration_preserves_history_or_fails_without_changes(project_se
             with pytest.raises(RuntimeError, match=str(root.pk)):
                 MigrationExecutor(connection).migrate([CURRENT])
             assert Item.objects.get(pk=item.pk).title == "Entrega histórica"
-            assert Task.objects.filter(project_id=project.pk).count() == 3
+            assert Task.objects.filter(project_id=project.pk).count() == 4
             assert Task.objects.get(pk=root.pk).parent_id == incompatible.pk
             Task.objects.filter(pk=root.pk).update(parent_id=None)
         MigrationExecutor(connection).migrate([CURRENT])
@@ -68,4 +69,4 @@ def test_backlog_migration_preserves_history_or_fails_without_changes(project_se
     finally:
         if CURRENT not in MigrationExecutor(connection).loader.applied_migrations:
             Task.objects.filter(pk=root.pk).update(parent_id=None)
-        MigrationExecutor(connection).migrate([CURRENT])
+        MigrationExecutor(connection).migrate(leaves)

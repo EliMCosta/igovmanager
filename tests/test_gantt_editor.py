@@ -69,7 +69,7 @@ def test_gantt_execution_does_not_require_task_update_permission(project_setup, 
     task.save()
     actor.role_assignments.get().role.capabilities.remove("management.tasks.update")
     data = editor_data(actor=actor, project=project)
-    permissions = data["tasks"][0]["capabilities"]
+    permissions = next(row for row in data["tasks"] if row["id"] == str(task.pk))["capabilities"]
     assert permissions["execute"]
     assert permissions["dependencies"]
     assert not permissions["manage"]
@@ -334,7 +334,7 @@ def test_api_contract_authorization_and_expiry(project_setup, client, user_facto
     assert response.status_code == 409
     response = api.post(prefix + "aplicar/", {"token": token}, format="json")
     assert response.status_code == 200
-    assert response.json()["workspace"]["tasks"][0]["title"] == "Alterada"
+    assert any(row["title"] == "Alterada" for row in response.json()["workspace"]["tasks"])
     api.force_authenticate(user_factory())
     assert api.post(
         prefix + "simular/", {"version": data["version"], "operations": [operation]}, format="json"
@@ -429,7 +429,7 @@ def test_audit_resolves_temporary_references(project_setup):
         ],
     )
     applied = apply_gantt(actor=actor, project=project, token=result["token"])
-    assert applied["changes"][0]["id"] == applied["ids"]["new:one"]
+    assert any(change["id"] == applied["ids"]["new:one"] for change in applied["changes"])
     assert "new:one" not in str(project.activities.get(event_type="GANTT_APPLIED").metadata)
 
 
@@ -504,7 +504,7 @@ def test_new_child_can_be_completed_then_reopened_in_same_draft(project_setup):
 
 def test_review_reuses_workspace_structure_labels(project_setup):
     actor, project = project_setup
-    delivery = task_for(actor, project, "Escopo", structure_type="PACKAGE")
+    delivery = project.tasks.get(title="Entrega principal")
     package = task_for(actor, project, "Pacote", structure_type="PACKAGE", parent=delivery)
     task = task_for(actor, project, "Execução", parent=package)
     child = task_for(actor, project, "Parte da execução", parent=task)
@@ -519,7 +519,7 @@ def test_review_reuses_workspace_structure_labels(project_setup):
     expected = dict(
         zip(
             (str(item.pk) for item in (delivery, package, task, child, milestone)),
-            ("Entrega", "Pacote de trabalho", "Tarefa", "Subtarefa", "Marco"),
+            ("Entrega/Fase", "Pacote de trabalho", "Tarefa", "Subtarefa", "Marco"),
             strict=True,
         )
     )

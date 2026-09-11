@@ -128,9 +128,10 @@ def test_task_link_and_explicit_completion(scrum_setup):
     assert item.state == "PENDING"
     act(actor, project, "complete", item=item.pk)
     act(actor, project, "reopen", item=item.pk)
-    act(actor, project, "unlink_task", item=item.pk, task=task.pk)
+    destination = project.tasks.get(title="Entrega principal")
+    act(actor, project, "unlink_task", item=item.pk, task=task.pk, destination_parent=destination.pk)
     task.refresh_from_db()
-    assert task.parent_id is None
+    assert task.parent_id == destination.pk
 
 
 def test_cancelled_tasks_not_automatic_completion(scrum_setup):
@@ -322,7 +323,7 @@ def test_cross_project_links_rejected(scrum_setup):
     with pytest.raises(Http404):
         act(actor, project, "link_task", item=item.pk, task=task.pk)
     task.refresh_from_db()
-    assert task.parent_id is None
+    assert task.parent.project_id == other.pk
 
 
 def test_disabled_task_module_blocks_link_actions(scrum_setup, client):
@@ -429,7 +430,7 @@ def test_add_existing_delivery_and_reject_invalid_identity(scrum_setup):
     with pytest.raises(ProjectConflict, match="já pertence"):
         save_scrum(actor=actor, project=project, kind="backlog", values={"delivery_id": delivery.pk})
     with pytest.raises(ValidationError, match="permanecer"):
-        update_task(actor=actor, task=delivery, structure_type="ACTIVITY")
+        update_task(actor=actor, task=delivery, structure_type="ACTIVITY", parent=project.tasks.get(title="Entrega principal"))
     with pytest.raises(ValidationError):
         save_scrum(
             actor=actor,

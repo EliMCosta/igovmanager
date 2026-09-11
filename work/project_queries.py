@@ -46,12 +46,10 @@ def outcomes(project, actor, rows=None):
     }
 
 
-def task_structure_label(task, *, delivery_ids, activity_ids):
-    if task.structure_type == TaskStructure.PACKAGE:
-        return "Entrega" if task.pk in delivery_ids else "Pacote de trabalho"
-    if task.structure_type == TaskStructure.MILESTONE:
-        return "Marco"
-    return "Subtarefa" if task.parent_id in activity_ids else "Tarefa"
+def task_structure_label(task, *, activity_ids):
+    from .hierarchy import STRUCTURE_LABELS, structure_role
+
+    return STRUCTURE_LABELS[structure_role(task, activity_ids=activity_ids)]
 
 
 def workspace_data(project, actor, *, unit_scope=None):
@@ -63,13 +61,8 @@ def workspace_data(project, actor, *, unit_scope=None):
         queryset.filter(project=project).select_related("parent", "assignee").order_by("position", "pk")
     )
     visible_ids = {t.pk for t in tasks}
-    activity_ids = {t.pk for t in tasks if t.structure_type == TaskStructure.ACTIVITY}
+    activity_ids = set(project.tasks.filter(structure_type=TaskStructure.ACTIVITY).values_list("pk", flat=True))
     grouped_ids = set(project.tasks.exclude(parent=None).values_list("parent_id", flat=True))
-    delivery_ids = set(
-        project.tasks.filter(structure_type=TaskStructure.PACKAGE, parent__isnull=False).values_list(
-            "parent_id", flat=True
-        )
-    )
     incoming = list(
         TaskDependency.objects.filter(successor__project=project)
         .select_related("predecessor", "successor__project")
@@ -99,13 +92,15 @@ def workspace_data(project, actor, *, unit_scope=None):
     children = {}
     for task in tasks:
         children.setdefault(task.parent_id if task.parent_id in visible_ids else None, []).append(task)
+    from .hierarchy import structure_role
+
     rows = []
 
     def visit(task, depth=0):
         from .gantt_services import capabilities
 
         structure_label = task_structure_label(
-            task, delivery_ids=delivery_ids, activity_ids=activity_ids
+            task, activity_ids=activity_ids
         )
         rows.append(
             {
@@ -115,7 +110,9 @@ def workspace_data(project, actor, *, unit_scope=None):
                 "parent_title": task.parent.title if task.parent_id in visible_ids else "",
                 "depth": depth,
                 "type": task.structure_type,
+                "structure_type": task.structure_type,
                 "structure_label": structure_label,
+                "structure_role": structure_role(task, activity_ids=activity_ids),
                 "group": task.pk in grouped_ids or task.structure_type == TaskStructure.PACKAGE,
                 "position": task.position,
                 "board_position": task.board_position,
@@ -152,7 +149,7 @@ def workspace_data(project, actor, *, unit_scope=None):
         nested = [by_id[str(child.pk)] for child in children.get(task_ids[row["id"]], [])]
         leaves = [child for child in nested if child["status"] != "CANCELLED"]
         if row["group"]:
-            cancelled_empty = task_ids[row["id"]] not in grouped_ids and row["status"] == TaskStatus.CANCELLED
+            terminal_empty = row["status"] if task_ids[row["id"]] not in grouped_ids and row["status"] in {TaskStatus.DONE, TaskStatus.CANCELLED} else None
             row["start"] = min((child["start"] for child in leaves if child["start"]), default=None)
             row["end"] = max((child["end"] for child in leaves if child["end"]), default=None)
             row["status"] = (
@@ -162,8 +159,10 @@ def workspace_data(project, actor, *, unit_scope=None):
                 if any(child["status"] != "TODO" for child in leaves)
                 else "TODO"
             )
-            if (nested and not leaves) or cancelled_empty:
+            if nested and not leaves:
                 row["status"] = "CANCELLED"
+            elif terminal_empty:
+                row["status"] = terminal_empty
             row["status_label"] = TaskStatus(row["status"]).label
             row["leaf_total"] = sum(child["leaf_total"] for child in leaves)
             row["leaf_done"] = sum(child["leaf_done"] for child in leaves)

@@ -19,7 +19,7 @@ from django.utils import timezone  # noqa: E402
 from core.access_control import granular_codes_for_capability  # noqa: E402
 from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment  # noqa: E402
 from tests.planning_helpers import plan_execution  # noqa: E402
-from work.services import create_project, create_task, transition_project  # noqa: E402
+from work.services import create_project, create_task, transition_project, update_task  # noqa: E402
 
 if not Path(settings.DATABASES["default"]["NAME"]).name.startswith("govtic_scrum_"):
     raise RuntimeError("Use um banco isolado com prefixo govtic_scrum_")
@@ -54,7 +54,7 @@ planning_helpers._counter = int(suffix, 16)
 plan_execution(project=project)
 project = transition_project(actor=actor, project=project, target_status="ACTIVE")
 task = create_task(actor=actor, project=project, title="Implementar atendimento", assignee=actor)
-delivery = create_task(actor=actor, project=project, title="Entrega reutilizada", assignee=actor, structure_type="PACKAGE")
+delivery = update_task(actor=actor, task=project.tasks.get(parent=None, structure_type="PACKAGE"), title="Entrega reutilizada")
 client = Client()
 client.force_login(actor)
 fixture = {

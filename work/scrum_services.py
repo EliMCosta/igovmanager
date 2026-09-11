@@ -213,7 +213,7 @@ def reorder(queryset, obj, direction):
 @transaction.atomic
 def scrum_action(
     *, actor, project, operation, item=None, sprint=None, task=None, direction=None, justification="",
-    source=None, destination=None, before=None, version=None,
+    source=None, destination=None, before=None, version=None, destination_parent=None,
 ):
     project = editable_project(actor, project)
     item = (
@@ -282,7 +282,18 @@ def scrum_action(
         if operation == "unlink_task" and not item.tasks.filter(pk=task.pk).exists():
             raise ValidationError("A tarefa não pertence a este item.")
         previous_parent = task.parent_id
-        task.parent = item.delivery if operation == "link_task" else None
+        if operation == "link_task":
+            task.parent = item.delivery
+        else:
+            if destination_parent is None:
+                raise ValidationError("Selecione o agrupador de destino.")
+            target = get_object_or_404(Task, project=project, pk=destination_parent)
+            if not can_view_task(actor, target) or not can_manage_task(actor, target):
+                raise PermissionDenied("Agrupador de destino restrito.")
+            parents = dict(project.tasks.values_list("pk", "parent_id"))
+            if target.pk in {item.delivery_id, *descendant_ids(parents, item.delivery_id)}:
+                raise ValidationError("Selecione um agrupador fora da entrega atual.")
+            task.parent = target
         task.updated_by = actor
         task.full_clean()
         task.save(update_fields=["parent", "updated_by", "updated_at"])

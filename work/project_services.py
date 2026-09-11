@@ -66,29 +66,19 @@ def record(project, actor, event, description, metadata=None):
 
 
 def validate_structure(task, *, dependencies=None):
+    from .hierarchy import resolve_parent, validate_hierarchy
+
+    resolve_parent(task)
+    validate_hierarchy(task)
+
     def connected(item):
         if dependencies is None:
             return item.incoming_dependencies.exists() or item.outgoing_dependencies.exists()
         return any(dep.predecessor_id == item.pk or dep.successor_id == item.pk for dep in dependencies)
 
-    if task.structure_type != TaskStructure.ACTIVITY and not task.project_id:
-        raise ValidationError("Pacotes e marcos exigem um projeto.")
     if task.parent_id:
-        if not task.project_id or task.parent.project_id != task.project_id:
-            raise ValidationError("O item pai deve pertencer ao mesmo projeto.")
-        if task.parent.structure_type == TaskStructure.MILESTONE or task.parent.source_managed:
-            raise ValidationError("Marcos e tarefas de origem externa não podem agrupar itens.")
-        if (
-            task.parent.structure_type == TaskStructure.ACTIVITY
-            and task.structure_type != TaskStructure.ACTIVITY
-        ):
-            raise ValidationError("Tarefas agrupam somente subtarefas.")
-        visited = {task.pk}
         current = task.parent
         while current:
-            if current.pk in visited:
-                raise ValidationError("A hierarquia não pode conter ciclos.")
-            visited.add(current.pk)
             backlog_package = current.structure_type == TaskStructure.PACKAGE and hasattr(current, "backlog_entry")
             if current.is_terminal and not backlog_package and (
                 task._state.adding
@@ -103,16 +93,7 @@ def validate_structure(task, *, dependencies=None):
     if task.structure_type == TaskStructure.MILESTONE:
         if not task.start_date or task.start_date != task.due_date:
             raise ValidationError("Um marco exige início e término na mesma data.")
-        if task.children.exists():
-            raise ValidationError("Um marco não pode possuir filhos.")
     if not task._state.adding:
-        if (
-            task.structure_type == TaskStructure.ACTIVITY
-            and task.children.exclude(structure_type=TaskStructure.ACTIVITY).exists()
-        ):
-            raise ValidationError("Tarefas agrupam somente subtarefas.")
-        if task.children.exclude(project_id=task.project_id).exists():
-            raise ValidationError("Não mova um agrupador para outro projeto.")
         if task.structure_type == TaskStructure.PACKAGE and connected(task):
             raise ValidationError("Agrupadores não podem possuir dependências.")
         if task.okr_contributions.exclude(key_result__objective__cycle__project_id=task.project_id).exists():
@@ -169,7 +150,7 @@ def calculate_rollup(tasks):
         task.start_date = min(starts) if starts else None
         task.due_date = max(ends) if ends else None
         if not nested:
-            task.status = TaskStatus.CANCELLED if task.status == TaskStatus.CANCELLED else TaskStatus.TODO
+            task.status = task.status if task.is_terminal else TaskStatus.TODO
         elif not active:
             task.status = TaskStatus.CANCELLED
         elif all(child.status == TaskStatus.DONE for child in active):

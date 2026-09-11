@@ -1,18 +1,29 @@
 const { test, expect } = require("@playwright/test");
 
-async function setup(page, overrides = {}) {
+async function setup(page, overrides = {}, edit = true) {
   const tasks = [
     { id: "stage", title: "Planejamento", type: "PACKAGE", group: true, parent: null },
-    { id: "first", title: "Preparar integração", type: "ACTIVITY", parent: "stage" },
-    { id: "second", title: "Validar integração", type: "ACTIVITY", parent: "stage" },
-    { id: "fixed", title: "Em execução", type: "ACTIVITY", parent: null, status: "IN_PROGRESS" },
-    { id: "milestone", title: "Publicação", type: "MILESTONE", parent: null, end: "2026-09-09" },
+    { id: "package", title: "Integração", type: "PACKAGE", group: true, parent: "stage" },
+    { id: "first", title: "Preparar integração", type: "ACTIVITY", parent: "package" },
+    { id: "second", title: "Validar integração", type: "ACTIVITY", parent: "package" },
+    { id: "fixed", title: "Em execução", type: "ACTIVITY", parent: "stage", status: "IN_PROGRESS" },
+    { id: "milestone", title: "Publicação", type: "MILESTONE", parent: "stage", end: "2026-09-09" },
   ].map(item => ({ start: "2026-09-09", end: "2026-09-11", status: "TODO", assignee: 1, assignee_name: "Equipe",
     capabilities: { manage: true, execute: true, cancel: true, assign: true, edit: true, dates: true, reason: "Datas indisponíveis" }, progress: 0, status_label: "A fazer", priority_label: "Normal", priority: "NORMAL", url: "#", dependencies: [], ...item }));
+  if (overrides.groupFixture) {
+    tasks.splice(4, 0, { ...tasks[3], id: "subtask", title: "Conferir validação", parent: "second" });
+    tasks.find(task => task.id === "second").group = true;
+  }
+  for (const task of tasks) {
+    const ancestors = []; let parent = tasks.find(item => item.id === task.parent);
+    while (parent) { ancestors.push(parent.id); parent = tasks.find(item => item.id === parent.parent); }
+    task.ancestors = ancestors.join(" ");
+  }
+  for (const task of tasks) task.structure_role = task.type === "PACKAGE" ? (task.parent ? "WORK_PACKAGE" : "DELIVERY") : task.type === "MILESTONE" ? "MILESTONE" : tasks.find(item => item.id === task.parent)?.type === "ACTIVITY" ? "SUBTASK" : "TASK";
   const data = { project: "test", version: "base-version", actor: 1, can_edit: true, can_create: true, new_task_capabilities: { manage: true, execute: true, cancel: true, assign: true }, start: "2026-09-01", end: "2026-12-31", tasks, dependencies: [],
     users: [{ id: 1, label: "Equipe" }], roles: [], capabilities: [], ...overrides };
   await page.goto("about:blank");
-  await page.setContent(`<section class="project-timeline" data-project-viewport>
+  await page.setContent(`<section class="project-timeline" style="--project-color: #287a73" data-project-viewport>
     <div class="project-view-toolbar"><h2>Cronograma</h2><div class="project-timeline-controls">
     <div data-hierarchy-controls><button data-hierarchy-all="expand">Expandir tudo</button><button data-hierarchy-all="collapse">Recolher tudo</button></div>
     <select data-gantt-scale><option>Day</option><option selected>Week</option><option>Month</option></select><button data-gantt-start>Início</button><button data-gantt-today>Hoje</button>
@@ -22,7 +33,7 @@ async function setup(page, overrides = {}) {
     </div>
     <button class="btn btn-sm btn-icon" data-gantt-expand data-project-expand aria-pressed="false" hidden title="Expandir Gantt" aria-label="Expandir Gantt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/></svg><span class="visually-hidden" data-action-label>Expandir Gantt</span></button><span data-gantt-expand-message data-project-expand-message role="status"></span>
     </div></div>
-    <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tarefas</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.parent || ""}"><button data-hierarchy-toggle="${task.id}" data-title="${task.title}" aria-expanded="true"><span>▾</span></button>${task.title}<button data-gantt-locate="${task.id}">Localizar</button></div>`).join("")}</div><div id="project-gantt" tabindex="0"></div></div>
+    <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tarefas</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.ancestors}"><button data-hierarchy-toggle="${task.id}" data-title="${task.title}" aria-expanded="true"><span>▾</span></button>${task.title}<button data-gantt-locate="${task.id}">Localizar</button></div>`).join("")}</div><div id="project-gantt" tabindex="0"></div></div>
     <div data-gantt-selection></div>
     <script type="application/json" id="project-gantt-data">${JSON.stringify(tasks.map(task => ({ ...task, name: task.title })))}</script>
     <script type="application/json" id="project-calendar-data">[{"date":"2026-09-14","working":false}]</script>
@@ -33,9 +44,10 @@ async function setup(page, overrides = {}) {
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
   await page.addScriptTag({ path: "static/vendor/frappe-gantt.umd.js" });
   await page.addScriptTag({ path: "static/js/gantt-dependencies.js" });
+  await page.addScriptTag({ path: "static/js/gantt-groups.js" });
   await page.addScriptTag({ path: "static/js/project-workspace.js" });
   await page.addScriptTag({ path: "static/js/gantt-editor.js" });
-  await page.getByRole("button", { name: "Editar Gantt", exact: true }).click();
+  if (edit) await page.getByRole("button", { name: "Editar Gantt", exact: true }).click();
   return data;
 }
 
@@ -404,3 +416,41 @@ test("destino que fecha ciclo por outro projeto é recusado durante os cliques",
   await page.keyboard.up("Control");
   await expect(page.locator(".gantt-dependency-target")).toHaveCount(1);
 });
+
+for (const mode of ["consulta", "edição"]) {
+  test(`entrega fina e encapsulamento do pacote em ${mode}`, async ({ page }) => {
+    await setup(page, { groupFixture: true }, mode === "edição");
+    const delivery = page.locator('.bar-wrapper[data-id="stage"]');
+    const shadow = page.locator('[data-package-shadow="package"]');
+    await expect(delivery.locator('.bar')).toHaveAttribute("height", "5");
+    await expect(delivery.locator('.project-delivery-summary')).toHaveCount(1);
+    await expect(shadow).toHaveCount(1);
+    await expect(page.locator("[data-package-shadow]")).toHaveCount(1);
+    const geometry = await shadow.evaluate(element => {
+      const box = element.getBBox();
+      const bar = document.querySelector('.bar-wrapper[data-id="package"] .bar').getBBox();
+      const last = document.querySelector('.bar-wrapper[data-id="subtask"] .bar').getBBox();
+      return { x: box.x, width: box.width, bottom: box.y + box.height, barX: bar.x, barWidth: bar.width, lastBottom: last.y + last.height, pointer: getComputedStyle(element.parentNode).pointerEvents };
+    });
+    expect(geometry.x).toBe(geometry.barX);
+    expect(geometry.width).toBe(geometry.barWidth);
+    expect(geometry.bottom).toBeGreaterThan(geometry.lastBottom);
+    expect(geometry.pointer).toBe("none");
+    await page.locator("svg.gantt").evaluate(svg => svg.setCurrentTime(1));
+    await expect(delivery.locator(".project-delivery-label")).toBeVisible();
+    await expect.poll(() => delivery.evaluate(wrapper => {
+      const label = wrapper.querySelector(".project-delivery-label").getBBox();
+      const bar = wrapper.querySelector(".bar").getBBox();
+      return label.y + label.height <= bar.y;
+    })).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`gantt-grupos-${mode}.png`), fullPage: true });
+    await page.locator('[data-gantt-row="package"] button').first().click();
+    await expect(shadow).toHaveCount(0);
+    await page.locator('[data-gantt-row="package"] button').first().click();
+    await expect(shadow).toHaveCount(1);
+    await page.locator('[data-gantt-scale]').selectOption("Month");
+    await expect(shadow).toHaveCount(1);
+    await expect(delivery.locator('.bar')).toHaveAttribute("height", "5");
+    await expect(page.locator('.project-package-shadows')).toHaveCount(1);
+  });
+}

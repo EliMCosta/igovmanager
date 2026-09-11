@@ -138,8 +138,18 @@ def detail(request, pk, kind, record_pk):
                     else "Raiz do projeto"
                 )
                 available_tasks.append(task)
+        from .scrum_services import descendant_ids
+
+        excluded = {obj.delivery_id, *descendant_ids(dict(project.tasks.values_list("pk", "parent_id")), obj.delivery_id)}
+        destination_parents = [
+            target for target in task_queryset_for_user(request.user).filter(project=project, source_managed=False).exclude(
+                pk__in=excluded
+            ).exclude(structure_type="MILESTONE")
+            if can_view_task(request.user, target) and can_manage_task(request.user, target)
+        ]
         context.update(
             item=obj,
+            destination_parents=destination_parents,
             visible_tasks=[t for t in tasks if can_view_task(request.user, t)],
             available_tasks=available_tasks,
         )

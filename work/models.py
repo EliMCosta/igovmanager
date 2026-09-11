@@ -7,7 +7,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -264,9 +264,18 @@ class Project(TimeStampedUUIDModel):
                     {"status": "Encerre ou desvincule todas as tarefas abertas antes do projeto."}
                 )
 
+    @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
+        creating = self._state.adding
         self.code = self.code.strip().upper()
         super().save(*args, **kwargs)
+        if creating:
+            Task.objects.create(
+                project=self, unit=self.unit, title="Entrega principal", structure_type="PACKAGE",
+                assignee=self.manager, created_by=self.created_by, updated_by=self.updated_by,
+                status="DONE" if self.status == "COMPLETED" else "CANCELLED" if self.status == "CANCELLED" else "TODO",
+                closed_at=self.completed_at or timezone.now() if self.status in TERMINAL_PROJECT_STATUSES else None,
+            )
 
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError("Projetos não podem ser excluídos; encerre o ciclo de vida.")
@@ -559,6 +568,16 @@ class Task(TimeStampedUUIDModel):
             raise ValidationError({"closed_at": "Tarefa encerrada exige data de encerramento."})
         if self.status not in TERMINAL_TASK_STATUSES and self.closed_at:
             raise ValidationError({"closed_at": "Tarefa aberta não pode ter data de encerramento."})
+
+    @transaction.atomic
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        from .hierarchy import resolve_parent, validate_hierarchy
+        from .project_services import lock_graph
+
+        lock_graph()
+        resolve_parent(self)
+        validate_hierarchy(self)
+        super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError("Tarefas não podem ser excluídas; cancele a tarefa.")

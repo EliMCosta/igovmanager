@@ -296,9 +296,9 @@ def test_schedule_uses_actual_events_when_predecessor_executed_early(project_set
     today = timezone.localdate()
     planned = today + timedelta(days=20)
     first = task_for(actor, project, "Origem antecipada", start_date=planned, due_date=planned)
-    first = transition_task(actor=actor, task=first, action="done")
     day = WorkCalendar(project).add(today, 1)
     second = task_for(actor, project, "Destino", start_date=day, due_date=day)
+    first = transition_task(actor=actor, task=first, action="done")
     dep = TaskDependency(predecessor=first, successor=second, dependency_type=kind, created_by=actor)
     changes, conflicts = calculate_schedule(
         projects=[project], tasks={str(t.pk): t for t in [first, second]}, dependencies=[dep], changes={}

@@ -129,6 +129,10 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
         ),
         Task(title="Pool capacidade", required_capability_id="governance.strategy.execute", unit=unit),
     ]
+    delivery = project.tasks.get()
+    for task in tasks:
+        if task.project_id:
+            task.parent = delivery
     Task.objects.bulk_create(tasks)
     TaskFollower.objects.bulk_create([TaskFollower(task=task, user=follower) for task in tasks])
     TaskPoolPolicy.objects.create(unit=unit, required_role=role, self_claim_enabled=True, configured_by=admin)
@@ -138,6 +142,7 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
         self_claim_enabled=True,
         configured_by=admin,
     )
+    tasks.append(delivery)
     for user in (admin, owner, follower, executor, outsider, auditor):
         expected = {task.pk for task in tasks if can_view_task(user, task)}
         assert set(task_queryset_for_user(user).values_list("pk", flat=True)) == expected

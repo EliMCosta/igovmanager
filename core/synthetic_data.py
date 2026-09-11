@@ -273,9 +273,10 @@ from work.services import (
     toggle_checklist_item,
     transition_project,
     transition_task,
+    update_task,
 )
 
-DATASET_VERSION = "2026.2-realistic-v11"
+DATASET_VERSION = "2026.2-realistic-v12"
 DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
 SEED_OPERATOR_USERNAME = "acceptance.seed"
@@ -2231,11 +2232,17 @@ def _seed_work(context: SyntheticContext) -> None:
     for user in (diego, katia):
         add_project_member(actor=admin, project=project, user=user, unit=context.units["TIC"])
     project = transition_project(actor=admin, project=project, target_status="ACTIVE")
+    project_delivery = update_task(
+        actor=admin, task=project.tasks.get(structure_type="PACKAGE", parent__isnull=True),
+        title="Ambiente redundante do portal",
+        acceptance_criteria="Infraestrutura homologada, recuperação validada e transição concluída.",
+    )
     infrastructure = create_task(
         actor=admin,
         project=project,
         assignee=bruno,
         structure_type="PACKAGE",
+        parent=project_delivery,
         title="Implantação da infraestrutura redundante",
         position=1,
         description="Inventário, conectividade e replicação do ambiente do portal.",
@@ -2246,6 +2253,7 @@ def _seed_work(context: SyntheticContext) -> None:
         project=project,
         assignee=katia,
         structure_type="PACKAGE",
+        parent=project_delivery,
         title="Homologação e transição para operação",
         position=2,
         description="Exercício de recuperação, aceite das áreas usuárias e passagem para sustentação.",
@@ -2255,7 +2263,7 @@ def _seed_work(context: SyntheticContext) -> None:
         actor=admin,
         project=project,
         assignee=diego,
-        parent=validation,
+        parent=project_delivery,
         structure_type="PACKAGE",
         title="Validação da recuperação",
         position=1,
@@ -2354,6 +2362,18 @@ def _seed_work(context: SyntheticContext) -> None:
         start_date=context.today,
         due_date=context.today + timedelta(days=5),
     )
+    handover = create_task(
+        actor=admin, project=project, assignee=bruno, parent=project_delivery,
+        title="Preparar transição assistida", position=4,
+        acceptance_criteria="Equipe de sustentação preparada para receber o ambiente.",
+    )
+    handover_task = create_task(
+        actor=admin, project=project, assignee=bruno, parent=handover,
+        title="Revisar orientações com a sustentação", position=1,
+        start_date=context.today, due_date=context.today + timedelta(days=10),
+        acceptance_criteria="Orientações revisadas e dúvidas registradas.",
+    )
+    add_checklist_item(actor=bruno, task=handover_task, title="Confirmar acesso ao roteiro operacional")
     portal_acceptance = create_task(
         actor=admin,
         project=project,
@@ -2393,12 +2413,18 @@ def _seed_work(context: SyntheticContext) -> None:
     )
 
     PlanningActionProjectLink.objects.create(action=action, project=training, created_by=admin)
+    training_delivery = update_task(
+        actor=admin, task=training.tasks.get(structure_type="PACKAGE", parent__isnull=True),
+        title="Equipe capacitada em recuperação de serviços",
+        acceptance_criteria="Oficina realizada e autonomia dos operadores avaliada.",
+    )
     preparation = create_task(
         actor=admin,
         project=training,
         assignee=bruno,
         structure_type="PACKAGE",
         position=1,
+        parent=training_delivery,
         title="Preparação da capacitação",
         description="Organizar instrutor, laboratório, material e participantes.",
         acceptance_criteria="Laboratório testado e material aprovado pela equipe de operação.",
@@ -2409,6 +2435,7 @@ def _seed_work(context: SyntheticContext) -> None:
         assignee=bruno,
         structure_type="PACKAGE",
         position=2,
+        parent=training_delivery,
         title="Execução e avaliação da capacitação",
         description="Realizar oficina prática e avaliar a autonomia dos operadores.",
         acceptance_criteria="Participantes executam o roteiro de recuperação e registram a avaliação.",
@@ -2640,15 +2667,14 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
     deliveries = []
     future_tasks = []
     for title, criteria, implementation, validation, sprint_index, actions in stories:
+        if not deliveries:
+            initial = project.tasks.get(structure_type="PACKAGE", parent__isnull=True)
+            item = save_scrum(actor=admin, project=project, kind="backlog", values={"delivery_id": initial.pk})
+        else:
+            item = None
         item = save_scrum(
-            actor=admin,
-            project=project,
-            kind="backlog",
-            values={
-                "title": title,
-                "description": f"Incremento de software do Portal de Serviços: {title.lower()}.",
-                "acceptance_criteria": criteria,
-            },
+            actor=admin, project=project, kind="backlog", pk=item.pk if item else None,
+            values={"title": title, "description": f"Incremento de software do Portal de Serviços: {title.lower()}.", "acceptance_criteria": criteria},
         )
         deliveries.append(item)
         start = (
@@ -2711,6 +2737,7 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
         project=project,
         assignee=bruno,
         structure_type="MILESTONE",
+        parent=deliveries[-1].delivery,
         title="Aceite da versão integrada do portal",
         start_date=context.today + timedelta(days=40),
         due_date=context.today + timedelta(days=40),

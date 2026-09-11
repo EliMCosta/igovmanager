@@ -323,6 +323,14 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
         raise ValidationError("Transição de projeto inválida.")
     if target_status in {ProjectStatus.CANCELLED, ProjectStatus.PAUSED} and not justification.strip():
         raise ValidationError("Informe a justificativa para esta transição.")
+    if target_status in TERMINAL_PROJECT_STATUSES:
+        # Empty structural records have no executable work to close separately.
+        from .project_services import rollup
+
+        project.tasks.filter(structure_type="PACKAGE", children__isnull=True).exclude(
+            status__in=TERMINAL_TASK_STATUSES
+        ).update(status="DONE" if target_status == ProjectStatus.COMPLETED else "CANCELLED", closed_at=timezone.now())
+        rollup(project)
     if (
         target_status in TERMINAL_PROJECT_STATUSES
         and project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
@@ -453,6 +461,9 @@ def create_task(
         created_by=actor,
         updated_by=actor,
     )
+    from .hierarchy import resolve_parent
+
+    resolve_parent(task, actor)
     task.full_clean()
     task.save()
     _task_activity(task, actor, "CREATED", "Tarefa criada.")
@@ -530,6 +541,9 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     if dates_changed and (task.incoming_dependencies.exists() or task.outgoing_dependencies.exists()):
         raise ValidationError("Use a simulação de cronograma para alterar datas conectadas.")
     task.updated_by = actor
+    from .hierarchy import resolve_parent
+
+    resolve_parent(task, actor)
     task.full_clean()
     task.save()
     if previous_project_id and previous_project_id != task.project_id:

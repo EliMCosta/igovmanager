@@ -92,6 +92,8 @@
     for (const task of tasks) {
       task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : "Fila de tarefas");
       task.status_label = labels[task.status];
+      task.structure_role = task.structure_role || (task.type === "PACKAGE" ? (task.parent ? "WORK_PACKAGE" : "DELIVERY") : task.type === "MILESTONE" ? "MILESTONE" : current(task.parent)?.type === "ACTIVITY" ? "SUBTASK" : "TASK");
+      task.structure_label = { DELIVERY: "Entrega/Fase", WORK_PACKAGE: "Pacote de trabalho", TASK: "Tarefa", SUBTASK: "Subtarefa", MILESTONE: "Marco" }[task.structure_role];
       task.progress = task.leaf_total ? Math.round(task.leaf_done * 100 / task.leaf_total) : task.status === "DONE" ? 100 : 0;
     }
     const ordered = [];
@@ -159,7 +161,7 @@
     heading.append(node("span", "Item do cronograma / responsável"), node("span", "Progresso"));
     list.replaceChildren(heading);
     for (const task of rows) {
-      const row = node("div", null, { class: `project-gantt-row project-status-${task.status.toLowerCase()}${isGroup(task) ? " is-group" : ""}`, "data-gantt-row": task.id });
+      const row = node("div", null, { class: `project-gantt-row project-status-${task.status.toLowerCase()}${isGroup(task) ? " is-group" : ""}`, "data-gantt-row": task.id, "data-structure-role": task.structure_role });
       let depth = 0, parent = current(task.parent);
       while (parent) { depth++; parent = current(parent.parent); }
       row.style.setProperty("--task-depth", depth);
@@ -172,8 +174,14 @@
       } else row.append(node("span", "", { class: "project-hierarchy-spacer" }));
       const copy = node("span", null, { class: "project-gantt-row-copy" });
       const title = node("span", null, { class: "project-gantt-row-title" });
-      title.append(node("span", "", { class: "project-status-dot" }), node("span", `${task.type === "MILESTONE" ? "◆ " : ""}${task.title}`, { class: "gantt-editor-title", title: task.title }));
-      copy.append(title, node("small", [task.structure_label, task.status_label, task.assignee_name || "Fila de tarefas"].filter(Boolean).join(" · ")));
+      title.append(node("span", "", { class: "project-status-dot" }));
+      title.append(node("span", `${task.type === "MILESTONE" ? "◆ " : ""}${task.title}`, { class: "gantt-editor-title", title: task.title }));
+      const description = node("small");
+      if (["DELIVERY", "WORK_PACKAGE"].includes(task.structure_role)) description.append(node("span", "", {
+        class: `project-gantt-kind project-gantt-kind-${task.structure_role.toLowerCase()}`, "aria-hidden": "true", title: task.structure_label,
+      }));
+      description.append([task.structure_label, task.status_label, task.assignee_name || "Fila de tarefas"].filter(Boolean).join(" · "));
+      copy.append(title, description);
       const locate = button(`${task.progress}% →`, () => { choose(task.id, true); chart?.set_scroll_position(task.start); });
       locate.className = "project-gantt-locate"; locate.setAttribute("aria-label", `Localizar ${task.title}`);
       row.append(copy, locate);
@@ -203,7 +211,7 @@
     for (const wrapper of host.querySelectorAll(".bar-wrapper")) {
       const task = current(wrapper.dataset.id), bar = wrapper.querySelector(".bar");
       wrapper.setAttribute("role", "button"); wrapper.setAttribute("tabindex", "0");
-      wrapper.setAttribute("aria-label", `${task.title}, ${task.start} a ${task.end}. Enter para editar.`);
+      wrapper.setAttribute("aria-label", `${task.title}, ${task.structure_label}, ${task.status_label}, ${task.progress}% concluído, ${task.start} a ${task.end}. Enter para editar.`);
       const x = Number(bar.getAttribute("x")), y = Number(bar.getAttribute("y")), width = Number(bar.getAttribute("width"));
       const height = Number(bar.getAttribute("height"));
       if (task.type === "MILESTONE") {
@@ -228,6 +236,7 @@
         "aria-label": `${port === "S" ? "Início" : "Término"} de ${task.title}`, role: "button",
       }));
     }
+    window.GanttGroups.render(host, tasks);
     window.GanttDependencies.render(chart, dependencies, id => current(id)?.title || id);
     list.style.height = `${chart.$container.clientHeight}px`;
     chart.$container.addEventListener("scroll", () => { if (list.scrollTop !== chart.$container.scrollTop) list.scrollTop = chart.$container.scrollTop; }, { passive: true });
@@ -290,7 +299,18 @@
     let type, parent, role, capability, criteria, action;
     if (!task) {
       type = field(form, "Tipo", "structure_type", "ACTIVITY", [{ id: "ACTIVITY", label: "Tarefa" }, { id: "MILESTONE", label: "Marco" }]);
-      parent = field(form, "Agrupador", "parent", "", [{ id: "", label: "Sem agrupador" }, ...base.tasks.filter(item => item.type !== "MILESTONE" && !item.source_managed && !["DONE", "CANCELLED"].includes(item.status)).map(item => ({ id: item.id, label: item.title }))]);
+      const parents = base.tasks.filter(item => item.type !== "MILESTONE" && !item.source_managed && !["DONE", "CANCELLED"].includes(item.status));
+      const deliveries = parents.filter(item => item.structure_role === "DELIVERY");
+      parent = field(form, "Agrupador", "parent", deliveries.length === 1 ? deliveries[0].id : "", [{ id: "", label: "Selecione" }, ...parents.map(item => ({ id: item.id, label: item.title }))]);
+      parent.required = true;
+      form.append(node("p", "Para passos simples de uma tarefa, prefira o checklist. Subtarefas continuam disponíveis.", { class: "small text-muted" }));
+      type.addEventListener("change", () => {
+        for (const option of parent.options) {
+          const candidate = current(option.value);
+          option.disabled = !!candidate && type.value === "MILESTONE" && candidate.type !== "PACKAGE";
+        }
+        if (parent.selectedOptions[0]?.disabled) parent.value = "";
+      });
       role = field(form, "Papel requerido (fila de tarefas)", "required_role", "", [{ id: "", label: "Nenhum" }, ...base.roles]);
       capability = field(form, "Permissão requerida (fila de tarefas)", "required_capability", "", [{ id: "", label: "Nenhuma" }, ...base.capabilities]);
       criteria = field(form, "Critérios de aceite", "acceptance_criteria");

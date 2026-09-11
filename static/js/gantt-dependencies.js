@@ -11,26 +11,77 @@
     if (!bar) return null;
     return { x: Number(bar.getAttribute("x")) + (port === "F" ? Number(bar.getAttribute("width")) : 0), y: Number(bar.getAttribute("y")) + Number(bar.getAttribute("height")) / 2 };
   }
+  function roundedPath(points) {
+    const route = points.filter(([x, y], index) => !index || x !== points[index - 1][0] || y !== points[index - 1][1]);
+    let d = `M ${route[0][0]} ${route[0][1]}`;
+    for (let index = 1; index < route.length - 1; index++) {
+      const [x, y] = route[index], [beforeX, beforeY] = route[index - 1], [afterX, afterY] = route[index + 1];
+      const incoming = Math.hypot(x - beforeX, y - beforeY), outgoing = Math.hypot(afterX - x, afterY - y);
+      if ((x - beforeX) * (afterY - y) === (y - beforeY) * (afterX - x)) {
+        d += ` L ${x} ${y}`;
+        continue;
+      }
+      // Short segments share the available space between their two curves.
+      const radius = Math.min(6, incoming / 2, outgoing / 2);
+      d += ` L ${x - (x - beforeX) / incoming * radius} ${y - (y - beforeY) / incoming * radius}`;
+      d += ` Q ${x} ${y} ${x + (afterX - x) / outgoing * radius} ${y + (afterY - y) / outgoing * radius}`;
+    }
+    const [x, y] = route[route.length - 1];
+    return `${d} L ${x} ${y}`;
+  }
   function render(chart, dependencies, title, provisional = false) {
     if (!chart) return;
     const className = provisional ? "gantt-provisional-links" : "gantt-typed-links";
     chart.$svg.querySelector(`.${className}`)?.remove();
     if (!provisional) chart.$svg.querySelectorAll(".arrow").forEach(item => { item.style.display = "none"; });
     const group = svg("g", { class: className });
+    const wrappers = new Map([...chart.$svg.querySelectorAll(".bar-wrapper")].map(wrapper => [wrapper.dataset.id, wrapper]));
+    if (!provisional) for (const wrapper of wrappers.values()) wrapper.style.removeProperty("--gantt-label-offset");
+    const routes = [];
+    const gaps = new Map();
     for (const dep of dependencies) {
       const type = dep.dependency_type || "FS";
       const from = endpoint(chart, dep.predecessor, type[0]), to = endpoint(chart, dep.successor, type[1]);
       if (!from || !to) continue;
-      const left = from.x + (type[0] === "F" ? 12 : -12), right = to.x + (type[1] === "F" ? 12 : -12);
       const halfRow = (chart.options.bar_height + chart.options.padding) / 2;
       const middle = from.y + (to.y >= from.y ? halfRow : -halfRow);
-      const d = `M ${from.x} ${from.y} H ${left} V ${middle} H ${right} V ${to.y} H ${to.x}`;
+      const route = { dep, type, from, to, middle };
+      routes.push(route);
+      if (!gaps.has(middle)) gaps.set(middle, []);
+      gaps.get(middle).push(route);
+    }
+    // Fan out horizontal runs within the space between rows.
+    for (const siblings of gaps.values()) {
+      const spacing = Math.min(4, Math.max(0, chart.options.padding - 6) / Math.max(1, siblings.length - 1));
+      siblings.forEach((route, index) => { route.middle += (index - (siblings.length - 1) / 2) * spacing; });
+    }
+    const verticals = [];
+    function verticalLane(x, start, end, direction) {
+      const top = Math.min(start, end), bottom = Math.max(start, end);
+      // Reuse a column only when its vertical runs do not overlap.
+      while (verticals.some(lane => Math.abs(lane.x - x) < 5 && lane.top < bottom && lane.bottom > top)) x += direction * 5;
+      verticals.push({ x, top, bottom });
+      return x;
+    }
+    for (const { dep, type, from, to, middle } of routes) {
+      const left = verticalLane(from.x + (type[0] === "F" ? 12 : -12), from.y, middle, type[0] === "F" ? 1 : -1);
+      const right = verticalLane(to.x + (type[1] === "F" ? 12 : -12), middle, to.y, type[1] === "F" ? 1 : -1);
+      if (!provisional) for (const [id, port, point, lane] of [[dep.predecessor, type[0], from, left], [dep.successor, type[1], to, right]]) {
+        if (port !== "F") continue;
+        const wrapper = wrappers.get(id);
+        const offset = Math.max(20, parseFloat(wrapper.style.getPropertyValue("--gantt-label-offset")) || 0, lane - point.x + 8);
+        wrapper.style.setProperty("--gantt-label-offset", `${offset}px`);
+      }
+      const d = roundedPath([[from.x, from.y], [left, from.y], [left, middle], [right, middle], [right, to.y], [to.x, to.y]]);
       const label = `${title(dep.predecessor)} → ${title(dep.successor)} · ${type} · ${dep.lag || 0} dias úteis`;
+      const link = svg("g", { class: "gantt-dependency-link" });
+      link.append(svg("path", { d, class: "gantt-dependency-outline", fill: "none" }));
       const line = svg("path", { d, class: "gantt-typed-line", fill: "none", "aria-label": label });
-      const caption = svg("title", {}); caption.textContent = label; line.append(caption); group.append(line);
+      const caption = svg("title", {}); caption.textContent = label; line.append(caption); link.append(line);
       const direction = type[1] === "F" ? 1 : -1;
-      group.append(svg("path", { d: `M ${to.x + direction * 4} ${to.y - 3} L ${to.x} ${to.y} L ${to.x + direction * 4} ${to.y + 3}`, class: "gantt-typed-line", fill: "none" }));
-      if (!provisional) group.append(svg("path", { d, class: "gantt-dependency-target", fill: "none", "data-dependency": dep.id, tabindex: 0, role: "button", "aria-label": label }));
+      link.append(svg("path", { d: `M ${to.x + direction * 4} ${to.y - 3} L ${to.x} ${to.y} L ${to.x + direction * 4} ${to.y + 3}`, class: "gantt-typed-line", fill: "none" }));
+      if (!provisional) link.append(svg("path", { d, class: "gantt-dependency-target", fill: "none", "data-dependency": dep.id, tabindex: 0, role: "button", "aria-label": label }));
+      group.append(link);
     }
     // Put hit paths below bars so nodes, resizing and labels retain their own hit regions.
     const bars = chart.$svg.querySelector(".bar-wrapper .bar");

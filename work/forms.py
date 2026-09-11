@@ -171,10 +171,10 @@ class TaskForm(StyledModelForm):
         }
         help_texts = {
             "structure_type": (
-                "Entregas decompõem o escopo; uma entrega sem outras entregas abaixo é um pacote de trabalho. "
+                "Entregas ficam na raiz do projeto e contêm pacotes de trabalho, tarefas e marcos. Pacotes não contêm outros pacotes. "
                 "Tarefas correspondem às atividades executáveis do cronograma e marcos indicam eventos de duração zero no cronograma."
             ),
-            "parent": "Selecione a entrega, o pacote de trabalho ou a tarefa a que este item pertence.",
+            "parent": "Selecione a entrega, o pacote de trabalho ou a tarefa a que este item pertence. Para passos simples de uma tarefa, prefira o checklist; subtarefas continuam disponíveis.",
             "acceptance_criteria": "Condições verificáveis para aceitar a entrega ou concluir a tarefa.",
         }
         widgets = {
@@ -184,6 +184,7 @@ class TaskForm(StyledModelForm):
         }
 
     def __init__(self, *args, actor=None, project=None, **kwargs):
+        self.actor = actor
         super().__init__(*args, **kwargs)
         projects = project_queryset_for_user(actor, detail=True) if actor else Project.objects.none()
         self.fields["project"].queryset = projects.exclude(status__in=["COMPLETED", "CANCELLED"]).order_by(
@@ -207,6 +208,18 @@ class TaskForm(StyledModelForm):
             if current_project
             else Task.objects.none()
         )
+        structure_type = self.data.get("structure_type", "ACTIVITY") if self.is_bound else self.instance.structure_type
+        if structure_type == "PACKAGE":
+            self.fields["parent"].queryset = self.fields["parent"].queryset.filter(structure_type="PACKAGE", parent__isnull=True)
+        elif structure_type == "MILESTONE":
+            self.fields["parent"].queryset = self.fields["parent"].queryset.filter(structure_type="PACKAGE")
+        if current_project and self.instance._state.adding and structure_type != "PACKAGE":
+            from .hierarchy import default_delivery
+
+            try:
+                self.fields["parent"].initial = default_delivery(current_project, actor)
+            except forms.ValidationError:
+                pass  # Multiple deliveries require an explicit selection when submitting.
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
         if actor:
             action = "update" if self.instance and not self.instance._state.adding else "create"
@@ -232,6 +245,13 @@ class TaskForm(StyledModelForm):
         project = cleaned.get("project")
         if project and cleaned.get("unit") is None:
             cleaned["unit"] = project.unit
+        if project and cleaned.get("structure_type") != "PACKAGE" and not cleaned.get("parent"):
+            if self.instance._state.adding:
+                from .hierarchy import default_delivery
+
+                cleaned["parent"] = default_delivery(project, self.actor)
+            else:
+                self.add_error("parent", "Selecione um agrupador do projeto.")
         assignee = cleaned.get("assignee")
         role = cleaned.get("required_role")
         capability = cleaned.get("required_capability")

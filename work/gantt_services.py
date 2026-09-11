@@ -174,13 +174,15 @@ def editor_data(*, actor, project):
 
 
 def _task_values_by_ref(tasks):
-    delivery_ids = {task.parent_id for task in tasks.values() if task.structure_type == TaskStructure.PACKAGE}
+    from .hierarchy import structure_role
+
     activity_ids = {task.pk for task in tasks.values() if task.structure_type == TaskStructure.ACTIVITY}
     return {
         ref: {
             **_task_values(task),
+            "structure_role": structure_role(task, activity_ids=activity_ids),
             "structure_label": task_structure_label(
-                task, delivery_ids=delivery_ids, activity_ids=activity_ids
+                task, activity_ids=activity_ids
             ),
         }
         for ref, task in tasks.items()
@@ -195,6 +197,7 @@ def _task_values(task):
         "status": task.status,
         "assignee": task.assignee_id,
         "type": task.structure_type,
+        "structure_type": task.structure_type,
         "parent": str(task.parent_id) if task.parent_id else None,
         "required_role": task.required_role_id,
         "required_capability": task.required_capability_id,
@@ -262,7 +265,9 @@ def _preview(*, actor, project, version, operations):
                     raise PermissionDenied("Você não pode criar tarefas neste projeto.")
                 if not ref.startswith("new:") or ref in tasks:
                     raise ValidationError("Referência de nova tarefa inválida ou duplicada.")
-                parent = _related(Task, op.get("parent"))
+                from .hierarchy import default_delivery
+
+                parent = _related(Task, op.get("parent")) if op.get("parent") else default_delivery(project, actor)
                 if parent and (str(parent.pk) not in tasks or parent.project_id != project.pk):
                     raise PermissionDenied("Agrupador fora do projeto.")
                 if parent:

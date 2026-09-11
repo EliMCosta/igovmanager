@@ -94,7 +94,13 @@
 .project-gantt-row-title { display: flex; gap: .45rem; align-items: center; }
 .project-gantt-row-title a { font-size: .75rem; color: #31445e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
 .project-gantt-row-title a:hover { text-decoration: underline; }
-.project-gantt-row.is-group a { font-weight: 750; }
+.project-gantt-row[data-structure-role="DELIVERY"] .project-gantt-row-title { font-size: .82rem; font-weight: 700; }
+.project-gantt-row[data-structure-role="WORK_PACKAGE"] .project-gantt-row-title { font-size: .75rem; font-weight: 700; }
+.project-gantt-row:is([data-structure-role="DELIVERY"], [data-structure-role="WORK_PACKAGE"]) .project-gantt-row-title :is(a, .gantt-editor-title) { font-size: inherit; font-weight: inherit; }
+.project-gantt-kind { position: relative; display: inline-block; width: 12px; height: 10px; margin-right: 4px; vertical-align: -1px; }
+.project-gantt-kind::before { content: ""; position: absolute; inset: 3px 0 0; }
+.project-gantt-kind-delivery::before { background: #111; clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 45%, 25% 45%, 0 100%); }
+.project-gantt-kind-work_package::before { border: solid #64748b; border-width: 3px 2px 0; }
 .project-gantt-row-copy small { display: block; font-size: .63rem; color: #758197; padding-left: 1rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .project-gantt-locate { border: 0; background: transparent; color: #607088; font-size: .68rem; flex-shrink: 0; border-radius: .3rem; padding: .15rem .2rem; }
 .project-gantt-row .project-hierarchy-toggle { height: 24px; padding-block: 0; }
@@ -105,6 +111,7 @@
 #project-gantt .gantt .bar-wrapper { --g-bar-color: color-mix(in srgb, var(--project-color) 25%, white); --g-progress-color: var(--project-color); }
 #project-gantt .gantt .bar-wrapper .bar { stroke: var(--project-color); stroke-width: 1.2; outline: none; }
 #project-gantt .gantt .bar-label { font-family: inherit; font-size: 12px; font-weight: 550; font-style: italic; }
+#project-gantt .gantt .bar-label.big:not(.project-delivery-label) { transform: translateX(var(--gantt-label-offset, 20px)); }
 #project-gantt .gantt .project-status-done .bar-label:not(.big) { fill: #fff; }
 #project-gantt .gantt .project-group .bar { stroke-width: 2; stroke-dasharray: 4 2; }
 #project-gantt .gantt .project-milestone .bar { fill: var(--project-color); }
@@ -210,6 +217,8 @@
 @media (max-width: 700px) { .gantt-editor-dialog form { grid-template-columns: 1fr; } }
 
 .gantt-typed-line { stroke: #64748b; stroke-width: 1.4; pointer-events: none; }
+.gantt-dependency-outline { stroke: #fff; stroke-width: 4; pointer-events: none; }
+.gantt-dependency-link:hover .gantt-typed-line, .gantt-dependency-link:focus-within .gantt-typed-line { stroke: #2563eb; stroke-width: 2.4; }
 .gantt-provisional-links { pointer-events: none; }
 .gantt-provisional-links .gantt-typed-line { stroke: #2563eb; stroke-width: 2; stroke-dasharray: 4 3; }
 .gantt-is-connecting .gantt-link-target { fill: #fff; stroke: #2563eb; stroke-width: 2; }
@@ -279,3 +288,25 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 @media (max-width: 767.98px) {
   .management-content:has([data-project-viewport]) .project-summary small { flex-basis: auto; }
 }
+
+/* Delivery summaries and work-package envelopes share the same SVG geometry in both modes. */
+#project-gantt .gantt .project-delivery .bar { fill: #111; stroke: none; }
+#project-gantt .gantt .project-delivery .bar-progress,
+#project-gantt .gantt .project-delivery .bar-label:not(.project-delivery-label) { display: none; }
+#project-gantt .gantt .project-delivery-summary { fill: #111; }
+#project-gantt .gantt .project-delivery-label { dominant-baseline: text-after-edge; }
+#project-gantt .gantt .project-delivery .bar-label { fill: #1c2530; font-weight: 650; }
+#project-gantt .gantt .project-delivery.is-selected .project-delivery-summary,
+#project-gantt .gantt .project-delivery:focus .project-delivery-summary { stroke: #2563a0; stroke-width: 2; }
+#project-gantt .gantt .project-work-package .bar { fill: transparent; stroke: none; }
+#project-gantt .gantt .project-work-package .bar-progress,
+#project-gantt .gantt .project-work-package .bar-label:not(.project-package-label) { display: none; }
+#project-gantt .gantt .project-package-summary { fill: none; stroke: #64748b; stroke-width: 3; stroke-linejoin: round; }
+#project-gantt .gantt .project-work-package .project-package-label { fill: #31445e; font-weight: 650; font-style: normal; dominant-baseline: central; }
+#project-gantt .gantt .project-work-package.is-selected .project-package-summary,
+#project-gantt .gantt .project-work-package:focus .project-package-summary { stroke: #2563a0; stroke-width: 3; }
+#project-gantt .gantt .project-package-shadow { fill: #64748b; fill-opacity: .12; stroke: #64748b; stroke-opacity: .22; stroke-width: 1; }
+
+:where(.project-timeline)[data-project-viewport] { height: max(var(--project-gantt-min-height, 22rem), calc(100dvh - var(--project-viewport-top, 22rem) - 1.5rem)); }
+[data-project-viewport] .project-gantt-layout { min-height: 200px; }
+[data-project-viewport] .project-gantt-list, [data-project-viewport] .gantt-container { scroll-padding-top: 76px; }

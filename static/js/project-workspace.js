@@ -78,6 +78,14 @@
     const updateBounds = () => {
       const top = placeholder.hidden ? viewport.getBoundingClientRect().top + window.scrollY : placeholder.getBoundingClientRect().top + window.scrollY;
       viewport.style.setProperty("--project-viewport-top", `${Math.ceil(top)}px`);
+      const layout = viewport.querySelector(".project-gantt-layout");
+      if (layout) {
+        const surrounding = [...viewport.children].filter(child => child !== layout).reduce((height, child) => {
+          const style = getComputedStyle(child);
+          return height + child.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+        }, 0);
+        viewport.style.setProperty("--project-gantt-min-height", `${Math.ceil(surrounding + 202)}px`);
+      }
       const rect = workspace.getBoundingClientRect();
       const bar = document.querySelector(".management-main > .topbar");
       const left = Math.max(0, rect.left);
@@ -129,6 +137,7 @@
     const observer = new ResizeObserver(() => requestAnimationFrame(updateBounds));
     observer.observe(workspace);
     observer.observe(viewport.parentElement);
+    viewport.querySelectorAll(".project-view-toolbar, .project-gantt-legend, .project-gantt-selection").forEach(element => observer.observe(element));
     const topbar = document.querySelector(".management-main > .topbar");
     if (topbar) observer.observe(topbar);
     window.addEventListener("resize", updateBounds);
@@ -271,6 +280,7 @@
             }
           }
         });
+        window.GanttGroups.render(host, rawTasks);
         if (editorData) window.GanttDependencies.render(chart, JSON.parse(editorData.textContent).dependencies, id => rawTasks.find(task => task.id === id)?.name || id);
         list.style.height = `${chart.$container.clientHeight}px`;
         if (selectedId) selectTask(selectedId);
