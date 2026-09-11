@@ -11,4 +11,5 @@
   {% module_link 'management:project-workspace' hide %}<a class="nav-link{% if tab == 'backlog' %} active{% endif %}" {% if tab == 'backlog' %}aria-current="page"{% endif %} href="{% url 'management:project-workspace' project.pk 'backlog' %}">Backlog de Produto</a>{% endmodule_link %}
   {% module_link 'management:project-workspace' hide %}<a class="nav-link{% if tab == 'sprints' %} active{% endif %}" {% if tab == 'sprints' %}aria-current="page"{% endif %} href="{% url 'management:project-workspace' project.pk 'sprints' %}">Sprints</a>{% endmodule_link %}
   {% endif %}
+  {% module_link 'management:release-list' hide %}<a class="nav-link" href="{% url 'management:release-list' %}?project={{ project.pk }}">Versões e releases</a>{% endmodule_link %}
 </nav>

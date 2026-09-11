@@ -165,7 +165,7 @@ FIELD_LABELS = {
     "evaluator": "Avaliador",
     "evidence_url": "Endereço da evidência",
     "exercise_type": "Tipo de exercício",
-    "external_reference": "Referência no GLPI",
+    "external_reference": "Referência da mudança",
     "file": "Arquivo CSV",
     "findings": "Achados",
     "first_name": "Nome",
@@ -427,7 +427,7 @@ FIELD_DESCRIPTIONS = {
     "evaluator": "Selecione a pessoa responsável pela avaliação do fornecedor.",
     "evidence_url": "Informe o endereço onde a evidência pode ser consultada.",
     "exercise_type": "Selecione o tipo de teste realizado para validar o plano.",
-    "external_reference": "Informe o número ou identificador da mudança no GLPI.",
+    "external_reference": "Informe a referência interna ou do GLPI. Deixe vazio para gerar uma referência local.",
     "file": "Selecione o arquivo CSV em UTF-8 que contém os contratos a importar.",
     "findings": "Registre os fatos, problemas e oportunidades identificados na avaliação.",
     "first_name": "Informe o primeiro nome da pessoa.",
@@ -685,6 +685,16 @@ class WorkflowReassignForm(ReviewerAssignmentForm):
 
 
 class ServiceForm(StyledModelForm):
+    def _post_clean(self):
+        super()._post_clean()
+        if not self.errors:
+            from governance.release_signals import protect_catalog_content
+
+            try:
+                protect_catalog_content(type(self.instance), self.instance)
+            except forms.ValidationError as exc:
+                self.add_error(None, exc)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["owner"].queryset = (
@@ -1872,6 +1882,16 @@ class SupplierActionCompletionForm(forms.Form):
 
 
 class TopologyEdgeForm(StyledModelForm):
+    def _post_clean(self):
+        super()._post_clean()
+        if not self.errors:
+            from governance.release_signals import protect_catalog_edges
+
+            try:
+                protect_catalog_edges(type(self.instance), self.instance)
+            except forms.ValidationError as exc:
+                self.add_error(None, exc)
+
     class Meta:
         model = TopologyEdge
         fields = ["source", "relation", "target", "notes"]

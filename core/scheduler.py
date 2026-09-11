@@ -15,6 +15,9 @@ def schedule_periodic_jobs() -> int:
             cursor.execute("SELECT pg_try_advisory_xact_lock(%s)", [734_821_049])
             if not cursor.fetchone()[0]:
                 return 0
+    from governance.services.releases import schedule_releases
+
+    schedule_releases()
     today = timezone.localdate().isoformat()
     created = 0
     _, was_created = BackgroundJob.enqueue(

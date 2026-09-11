@@ -59,6 +59,7 @@ BRANCHES = {
 }
 
 ITEMS = {
+    "releases": NavigationItem("releases", "Versões e releases", "management:release-list", "management", icon="change"),
     "dashboard": NavigationItem("dashboard", "Visão geral", "management:dashboard", icon="dashboard"),
     "guiding_documents": NavigationItem(
         "guiding_documents",
@@ -266,6 +267,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "compliance:program-list",
         "compliance:report-list",
         "compliance:tracking-list",
+        "management:release-list",
         "management:access-role-list",
         "management:segregation-rule-list",
         "management:audit-list",
@@ -1825,3 +1827,6 @@ _route("compliance", "assessment-rta", "compliance", current_label="Relatório d
 
 for _ppm_route in ("ppm-dashboard", "ppm-create", "ppm-detail", "ppm-edit", "ppm-action"):
     _route("management", _ppm_route, "projects", current_label="Programas e portfólios")
+
+for _release_route in ("release-list", "release-workspace", "release-record", "release-detail", "release-create", "release-edit", "release-action", "release-version-create", "release-version-edit", "release-version-download", "release-project-create"):
+    _route("management", _release_route, "releases", current_label="Versões e releases")

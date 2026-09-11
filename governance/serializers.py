@@ -92,7 +92,7 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
-from governance.portfolio_serializers import PortfolioReferencesMixin
+from governance.portfolio_serializers import CatalogueVersionsMixin, PortfolioReferencesMixin
 from governance.services.objectives import resolve_objective_definition
 from governance.services.planning import can_view_cycle
 from governance.services.topology import process_services, set_process_services
@@ -599,14 +599,14 @@ class ScopedProcessesRepresentationMixin:
         return data
 
 
-class ServiceSerializer(ValidatedModelSerializer):
+class ServiceSerializer(CatalogueVersionsMixin, ValidatedModelSerializer):
     class Meta:
         model = Service
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at", "slug"]
 
 
-class ProductSerializer(ValidatedModelSerializer):
+class ProductSerializer(CatalogueVersionsMixin, ValidatedModelSerializer):
     class Meta:
         model = Product
         fields = "__all__"

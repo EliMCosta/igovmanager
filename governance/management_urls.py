@@ -1,7 +1,7 @@
 from django.urls import path
 
 from compliance import views as compliance_views
-from governance import grc_views, pdca_views
+from governance import grc_views, pdca_views, release_views
 from governance.management_views import (
     catalog,
     changes,
@@ -27,6 +27,17 @@ from work import views as work_views
 app_name = "management"
 
 urlpatterns = [
+    path("releases/", release_views.workspace, name="release-list"),
+    path("releases/catalogo/<str:kind>/", release_views.workspace, name="release-workspace"),
+    path("releases/versoes/nova/", release_views.version_edit, name="release-version-create"),
+    path("releases/versoes/<uuid:pk>/editar/", release_views.version_edit, name="release-version-edit"),
+    path("releases/versoes/<uuid:pk>/arquivo/", release_views.version_download, name="release-version-download"),
+    path("releases/versoes/<uuid:pk>/projeto/", release_views.project_create, name="release-project-create"),
+    path("releases/<uuid:pk>/", release_views.record_detail, name="release-detail"),
+    path("releases/registros/<str:kind>/novo/", release_views.edit_record, name="release-create"),
+    path("releases/registros/<str:kind>/<uuid:pk>/", release_views.record_detail, name="release-record"),
+    path("releases/registros/<str:kind>/<uuid:pk>/editar/", release_views.edit_record, name="release-edit"),
+    path("releases/registros/<str:kind>/<uuid:pk>/<str:operation>/", release_views.record_action, name="release-action"),
     path("planejamento/planos/<uuid:pk>/portfolio/", ppm_views.planning_portfolio, name="planning-portfolio"),
     path("gestao-portfolios/", ppm_views.dashboard, name="ppm-dashboard"),
     path("gestao-portfolios/<str:kind>/novo/", ppm_views.group_edit, name="ppm-create"),

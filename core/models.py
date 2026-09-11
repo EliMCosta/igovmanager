@@ -350,6 +350,16 @@ CONFIGURATION_CAPABILITIES = frozenset(
 )
 
 
+CAPABILITY_METADATA.update({
+    "portfolio.versions.manage": (CapabilityCategory.PORTFOLIO, "Gerenciar versões do catálogo"),
+    "portfolio.technical_documents.manage": (CapabilityCategory.PORTFOLIO, "Gerenciar documentos técnicos"),
+    "governance.releases.manage": (CapabilityCategory.GOVERNANCE, "Gerenciar lançamentos"),
+    "governance.release_execution.manage": (CapabilityCategory.GOVERNANCE, "Executar lançamentos"),
+    "governance.release_reversals.manage": (CapabilityCategory.GOVERNANCE, "Reverter lançamentos"),
+    "operation.release_executors.manage": (CapabilityCategory.OPERATION, "Configurar executores de releases"),
+})
+
+
 class Capability(ImmutableIdentityModel):
     id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     # The application owns the catalog, but action-level entries are generated

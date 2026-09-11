@@ -163,3 +163,9 @@ class WebhookEvent(ImmutableIdentityModel):
         constraints = [
             models.UniqueConstraint(fields=["connection", "delivery_id"], name="uniq_webhook_delivery")
         ]
+
+from .release_models import (  # noqa: E402, F401
+    ReleaseCallback,
+    ReleaseExecution,
+    ReleaseExecutor,
+)

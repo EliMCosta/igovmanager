@@ -1,5 +1,6 @@
 {% extends "management/base.html" %}
 {% block title %}{{ project.code }}{% endblock %}
+{% load release_links %}
 {% block content %}
 {% include "management/_project_heading.html" %}
 {% if detailed %}{% include "management/_project_tabs.html" %}{% endif %}
@@ -80,4 +81,5 @@
   </section>
 {% endif %}
 {% include "management/_planning_relations.html" with planning_object=project %}
+{% release_relations project %}
 {% endblock %}

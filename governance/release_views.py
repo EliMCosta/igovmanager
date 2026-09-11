@@ -1,0 +1,690 @@
+"""Server-rendered release workspace using the same services as the API."""
+
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.forms import modelform_factory
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+from rest_framework.exceptions import ValidationError as APIValidationError
+
+from governance import release_api as api
+from governance.forms import FIELD_LABELS
+from governance.release_models import (
+    TARGET_FIELDS,
+    DeploymentTarget,
+    ItemVersion,
+    Release,
+    ReleaseItem,
+    ReleaseStage,
+    StageItem,
+    TechnicalDocument,
+    VersionDependency,
+)
+from governance.services import releases as services
+from integrations.release_models import ReleaseExecution, ReleaseExecutor
+from work.release_models import ReleaseDelivery, VersionProject
+
+RESOURCES = {
+    "releases": (Release, api.ReleaseSerializer, "Lançamentos"),
+    "versoes": (ItemVersion, api.VersionSerializer, "Versões"),
+    "documentos": (TechnicalDocument, api.DocumentSerializer, "Documentos técnicos"),
+    "destinos": (DeploymentTarget, api.TargetSerializer, "Ambientes e públicos"),
+    "executores": (ReleaseExecutor, api.ExecutorSerializer, "Executores"),
+    "itens": (ReleaseItem, api.ReleaseItemSerializer, "Itens do lançamento"),
+    "etapas": (ReleaseStage, api.StageSerializer, "Etapas"),
+    "itens-etapa": (StageItem, api.StageItemSerializer, "Itens da etapa"),
+    "dependencias": (VersionDependency, api.DependencySerializer, "Dependências aceitas"),
+    "projetos": (VersionProject, api.ContributionSerializer, "Projetos contribuintes"),
+    "entregas": (ReleaseDelivery, api.DeliverySerializer, "Entregas e marcos"),
+}
+
+
+def detail_url(kind, obj):
+    return reverse("management:release-record", args=[kind, obj.pk])
+
+
+def row_data(kind, obj):
+    if kind == "itens":
+        label = str(obj.version)
+    elif kind == "itens-etapa":
+        label = str(obj.item.version)
+    elif kind == "dependencias":
+        label = f"{obj.get_relation_display()} {obj.accepted_version}"
+    elif kind == "projetos":
+        label = str(obj.project)
+    elif kind == "entregas":
+        label = str(obj.task)
+    else:
+        label = str(obj)
+    return {
+        "label": label,
+        "url": detail_url(kind, obj),
+        "state": obj.get_state_display() if hasattr(obj, "get_state_display") else "",
+        "object": obj,
+    }
+
+
+@login_required
+def workspace(request, kind="releases"):
+    if kind not in RESOURCES:
+        raise Http404
+    model, _, title = RESOURCES[kind]
+    from core.permissions import has_action_capability
+
+    if not has_action_capability(request.user, api.MODEL_CAPABILITIES[model], "read"):
+        raise PermissionDenied
+    queryset = api.scoped(request.user, model)
+    query = request.GET.get("q", "").strip()
+    if kind == "releases":
+        if query:
+            queryset = queryset.filter(Q(code__icontains=query) | Q(title__icontains=query))
+        if request.GET.get("state") in Release.State.values:
+            queryset = queryset.filter(state=request.GET["state"])
+        if request.GET.get("project"):
+            queryset = queryset.filter(
+                items__version__project_links__project_id=request.GET["project"]
+            ).distinct()
+    if kind == "versoes":
+        if request.GET.get("target"):
+            field, _, pk = request.GET["target"].partition(":")
+            if field not in TARGET_FIELDS:
+                raise Http404
+            queryset = queryset.filter(**{field: pk})
+        if request.GET.get("project"):
+            queryset = queryset.filter(project_links__project_id=request.GET["project"])
+    page = Paginator(queryset.order_by("-created_at"), 30).get_page(request.GET.get("page"))
+    stages = (
+        api.scoped(request.user, ReleaseStage).order_by("planned_start")[:100] if kind == "releases" else []
+    )
+    return render(
+        request,
+        "management/release_list.html",
+        {
+            "kind": kind,
+            "title": title,
+            "rows": [row_data(kind, obj) for obj in page],
+            "page": page,
+            "q": query,
+            "calendar": stages,
+            "tabs": [
+                (key, value[2])
+                for key, value in RESOURCES.items()
+                if key in {"releases", "versoes", "documentos", "destinos", "executores"}
+            ],
+            "states": Release.State.choices,
+            "selected_state": request.GET.get("state", ""),
+            "can_create": has_action_capability(request.user, api.MODEL_CAPABILITIES[model], "create"),
+        },
+    )
+
+
+def edit_form(model, serializer, actor, data=None, files=None, instance=None, initial=None):
+    readonly = set(serializer.Meta.read_only_fields)
+    fields = [name for name in serializer.Meta.fields if name not in readonly]
+    form_class = modelform_factory(model, fields=fields)
+    form = form_class(data, files, instance=instance, initial=initial)
+    for name, field in form.fields.items():
+        field.label = {
+            "release": "Lançamento",
+            "stage": "Etapa",
+            "item": "Item do lançamento",
+            "source": "Versão de origem",
+            "accepted_version": "Versão aceita",
+            "version": "Versão",
+            "contribution": "Contribuição do projeto",
+            "target": "Ambiente e público",
+            "secret": "Segredo compartilhado",
+            "required": "Obrigatória",
+        }.get(name, FIELD_LABELS.get(name, field.label))
+        if hasattr(field, "queryset"):
+            field.queryset = api.scoped(actor, field.queryset.model)
+        if isinstance(field, forms.DateTimeField):
+            field.widget = forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"})
+        if name == "secret":
+            field.widget = forms.PasswordInput(render_value=False)
+            if instance:
+                field.required = False
+                field.help_text = "Deixe vazio para manter o segredo atual."
+        field.widget.attrs["class"] = (
+            "form-check-input"
+            if isinstance(field.widget, forms.CheckboxInput)
+            else "form-select"
+            if isinstance(field.widget, forms.Select)
+            else "form-control"
+        )
+        if isinstance(field.widget, forms.Textarea):
+            field.widget.attrs["rows"] = 3
+    return form
+
+
+@login_required
+def edit_record(request, kind, pk=None):
+    if kind not in RESOURCES or kind == "versoes":
+        raise Http404
+    model, serializer_class, title = RESOURCES[kind]
+    instance = get_object_or_404(api.scoped(request.user, model), pk=pk) if pk else None
+    initial = {name: request.GET[name] for name in serializer_class.Meta.fields if name in request.GET}
+    initial.setdefault("owner", request.user.pk)
+    form = edit_form(
+        model, serializer_class, request.user, request.POST or None, request.FILES or None, instance, initial
+    )
+    # Preserve a write-only secret before ModelForm's model validation.
+    if request.method == "POST" and kind == "executores" and instance and not request.POST.get("secret"):
+        data = request.POST.copy()
+        data["secret"] = instance.secret
+        form = edit_form(model, serializer_class, request.user, data, instance=instance)
+    if request.method == "POST" and form.is_valid():
+        data = {}
+        for name, value in form.cleaned_data.items():
+            data[name] = (
+                [str(v.pk) for v in value]
+                if model._meta.get_field(name).many_to_many
+                else value.pk
+                if hasattr(value, "pk")
+                else value
+            )
+        serializer = serializer_class(instance=instance, data=data, context={"request": request})
+        if serializer.is_valid():
+            try:
+                view = api.ReleaseResourceViewSet(request=request, kwargs={"pk": pk})
+                view.serializer_class = serializer_class
+                view.save_record(serializer, creating=not bool(pk))
+                messages.success(request, "Registro salvo.")
+                return redirect(detail_url(kind, serializer.instance))
+            except (ValidationError, APIValidationError) as exc:
+                form.add_error(None, str(exc))
+        else:
+            form.add_error(None, str(serializer.errors))
+    return render(
+        request,
+        "management/form.html",
+        {
+            "title": f"{'Editar' if pk else 'Novo'} · {title}",
+            "form": form,
+            "cancel_url": detail_url(kind, instance)
+            if instance
+            else reverse("management:release-workspace", args=[kind]),
+        },
+    )
+
+
+@login_required
+def version_edit(request, pk=None):
+    version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk) if pk else None
+    origin = (
+        get_object_or_404(api.scoped(request.user, ItemVersion), pk=request.GET["origin"])
+        if request.GET.get("origin")
+        else None
+    )
+    selection = (
+        version.target_key
+        if version
+        else origin.target_key
+        if origin
+        else request.POST.get("target") or request.GET.get("target") or ""
+    )
+    choices, targets = [], {}
+    for name in TARGET_FIELDS:
+        model = ItemVersion._meta.get_field(name).related_model
+        for target in api.scoped(request.user, model):
+            key = f"{name}:{target.pk}"
+            targets[key] = target
+            label = {
+                "product": "Produto",
+                "service": "Serviço",
+                "application": "Aplicação",
+                "configuration_item": "Item de configuração",
+                "technical_document": "Documento técnico",
+                "guiding_document": "Documento direcionador",
+            }[name]
+            choices.append((key, f"{label} · {target}"))
+
+    class VersionForm(forms.Form):
+        target = forms.ChoiceField(label="Item do catálogo", choices=choices)
+        label = forms.CharField(label="Identificador da versão", max_length=80)
+        notes = forms.CharField(
+            label="Notas de alteração", required=False, widget=forms.Textarea(attrs={"rows": 3})
+        )
+        url = forms.URLField(label="Link do artefato", required=False)
+        file = forms.FileField(label="Arquivo do artefato", required=False)
+
+    target = targets.get(selection)
+    initial = {"target": selection}
+    form = VersionForm(request.POST or None, request.FILES or None, initial=initial)
+    if version or origin:
+        form.fields["target"].disabled = True
+    if target:
+        field_name = selection.split(":")[0]
+        content = (
+            version.content
+            if version
+            else origin.content
+            if origin
+            else services.content_for(target)
+            if field_name != "guiding_document"
+            else {"title": "", "summary": ""}
+        )
+        for name in services.CATALOG_FIELDS[field_name] if field_name != "guiding_document" else ():
+            field = (
+                target._meta.get_field(name).formfield()
+                if field_name != "guiding_document"
+                else forms.CharField(required=True)
+            )
+            field.label = FIELD_LABELS.get(name, field.label)
+            field.initial = content.get(name)
+            form.fields[f"content_{name}"] = field
+        if field_name == "guiding_document":
+            form.fields["guiding_revision"] = forms.ModelChoiceField(
+                label="Revisão direcionadora",
+                queryset=target.revisions.all(),
+                initial=version.guiding_revision_id if version else None,
+            )
+        if version:
+            for name in ("label", "notes", "url"):
+                form.fields[name].initial = getattr(version, name)
+    for field in form.fields.values():
+        field.widget.attrs["class"] = (
+            "form-select" if isinstance(field.widget, forms.Select) else "form-control"
+        )
+        if isinstance(field.widget, forms.Textarea):
+            field.widget.attrs["rows"] = 3
+    if request.method == "POST" and target and form.is_valid():
+        try:
+            from django.db import transaction
+
+            with transaction.atomic():
+                values = form.cleaned_data
+                content = (
+                    {"title": values["guiding_revision"].title, "summary": values["guiding_revision"].summary}
+                    if field_name == "guiding_document"
+                    else {name: values[f"content_{name}"] for name in services.CATALOG_FIELDS[field_name]}
+                )
+                from core.audit import json_value
+
+                if version:
+                    services.require_version(request.user, version, "update")
+                    version.label, version.notes, version.content, version.url = (
+                        values["label"],
+                        values["notes"],
+                        json_value(content),
+                        values["url"],
+                    )
+                    version.save()
+                else:
+                    version = services.create_version(
+                        actor=request.user,
+                        target=target,
+                        label=values["label"],
+                        content=json_value(content),
+                        notes=values["notes"],
+                        origin=origin,
+                        guiding_revision=values.get("guiding_revision"),
+                    )
+                    version.url = values["url"]
+                    version.save()
+                if values.get("file"):
+                    api.upload_artifact(actor=request.user, version=version, upload=values["file"])
+            return redirect(detail_url("versoes", version))
+        except ValidationError as exc:
+            form.add_error(None, str(exc))
+    if not target:
+        return render(request, "management/release_select_target.html", {"choices": choices})
+    return render(
+        request,
+        "management/form.html",
+        {
+            "title": "Editar versão" if pk else "Nova versão",
+            "form": form,
+            "cancel_url": reverse("management:release-workspace", args=["versoes"]),
+        },
+    )
+
+
+@login_required
+def record_detail(request, kind="releases", pk=None):
+    if kind not in RESOURCES:
+        raise Http404
+    model, serializer, title = RESOURCES[kind]
+    obj = get_object_or_404(api.scoped(request.user, model), pk=pk)
+    groups, actions = [], []
+    context = {
+        "kind": kind,
+        "object": obj,
+        "title": row_data(kind, obj)["label"],
+        "groups": groups,
+        "actions": actions,
+    }
+    if kind == "releases":
+        for child_kind, queryset, parameter in (
+            ("itens", api.scoped(request.user, ReleaseItem).filter(release=obj), "release"),
+            ("etapas", api.scoped(request.user, ReleaseStage).filter(release=obj), "release"),
+        ):
+            groups.append(
+                {
+                    "title": RESOURCES[child_kind][2],
+                    "rows": [row_data(child_kind, row) for row in queryset],
+                    "create": reverse("management:release-create", args=[child_kind])
+                    + f"?{parameter}={obj.pk}"
+                    if obj.state == "DRAFT"
+                    else "",
+                }
+            )
+        for relation, label, route in (
+            ("risks", "Riscos relacionados", "management:risk-detail"),
+            ("contracts", "Contratos relacionados", "management:contract-detail"),
+            ("continuity_plans", "Planos de continuidade", "management:continuity-detail"),
+            ("evidence", "Evidências de conformidade", None),
+        ):
+            manager = getattr(obj, relation)
+            records = manager.filter(pk__in=api.scoped(request.user, manager.model).values("pk"))
+            if records.exists():
+                groups.append(
+                    {
+                        "title": label,
+                        "rows": [
+                            {"label": str(row), "url": reverse(route, args=[row.pk]) if route else ""}
+                            for row in records
+                        ],
+                        "create": "",
+                    }
+                )
+        context["events"] = obj.events.select_related("actor", "stage")[:100]
+        if obj.state in {"DRAFT", "APPROVED"} and not obj.stages.filter(actual_start__isnull=False).exists():
+            actions.append(("cancel", "Cancelar lançamento", True))
+        if obj.state == "DRAFT":
+            actions.append(("approve-release", "Aprovar lançamento", False))
+        elif obj.state in {"APPROVED", "RUNNING"}:
+            actions.append(("replan", "Replanejar", True))
+        if (
+            obj.state == "RUNNING"
+            and not obj.stages.filter(required=True)
+            .exclude(state__in=["ACCEPTED", "ROLLED_BACK", "FAILED"])
+            .exists()
+        ):
+            actions.append(("close", "Aceitar resultados e encerrar", True))
+    elif kind == "etapas":
+        context["readiness"] = services.readiness(obj, actor=request.user)
+        context["graph"] = services.version_graph(actor=request.user, stage=obj)
+        groups.append(
+            {
+                "title": "Itens da etapa",
+                "rows": [
+                    row_data("itens-etapa", row)
+                    for row in api.scoped(request.user, StageItem).filter(stage=obj)
+                ],
+                "create": reverse("management:release-create", args=["itens-etapa"]) + f"?stage={obj.pk}"
+                if obj.release.state == "DRAFT"
+                else "",
+            }
+        )
+        context["executions"] = api.scoped(request.user, ReleaseExecution).filter(stage=obj)
+        if obj.state in {"PLANNED", "BLOCKED"} and obj.release.state in {"APPROVED", "RUNNING"}:
+            actions.append(("execute", "Executar na janela", False))
+        if obj.state == "DEPLOYED":
+            actions.append(("accept-stage", "Aceitar e disponibilizar", True))
+        if obj.state in {"DEPLOYED", "ACCEPTED", "FAILED"}:
+            actions.append(("rollback", "Solicitar reversão", True))
+    elif kind == "versoes":
+        context["content"] = [
+            (FIELD_LABELS.get(key, key.replace("_", " ").capitalize()), value)
+            for key, value in obj.content.items()
+        ]
+        context["comparison_choices"] = (
+            api.scoped(request.user, ItemVersion).filter(**obj.target_values()).exclude(pk=obj.pk)
+        )
+        if request.GET.get("other"):
+            other = get_object_or_404(context["comparison_choices"], pk=request.GET["other"])
+            context["comparison"] = [
+                (FIELD_LABELS.get(key, key.replace("_", " ").capitalize()), other.content[key], value)
+                for key, value in obj.content.items()
+                if other.content[key] != value
+            ]
+            context["compared"] = other
+
+        context["graph"] = services.version_graph(actor=request.user, version=obj)
+        for child_kind, queryset, parameter in (
+            ("dependencias", api.scoped(request.user, VersionDependency).filter(source=obj), "source"),
+            ("projetos", api.scoped(request.user, VersionProject).filter(version=obj), "version"),
+        ):
+            groups.append(
+                {
+                    "title": RESOURCES[child_kind][2],
+                    "rows": [row_data(child_kind, row) for row in queryset],
+                    "create": reverse("management:release-create", args=[child_kind])
+                    + f"?{parameter}={obj.pk}"
+                    if child_kind != "dependencias" or obj.state == "DRAFT"
+                    else "",
+                }
+            )
+        groups.append(
+            {
+                "title": "Lançamentos",
+                "rows": [
+                    row_data("releases", row)
+                    for row in api.scoped(request.user, Release).filter(items__version=obj)
+                ],
+                "create": "",
+            }
+        )
+        if obj.state == "DRAFT":
+            actions.append(("approve-version", "Aprovar versão", False))
+        if obj.state != "RETIRED" and not obj.installed_at.exists() and not obj.available_at.exists():
+            actions.append(("retire", "Retirar versão", False))
+        context["new_version_url"] = reverse("management:release-version-create") + f"?origin={obj.pk}"
+        context["new_project_url"] = reverse("management:release-project-create", args=[obj.pk])
+        context["download_url"] = (
+            reverse("management:release-version-download", args=[obj.pk]) if obj.file else ""
+        )
+    elif kind == "documentos":
+        groups.append(
+            {
+                "title": "Versões do documento",
+                "rows": [
+                    row_data("versoes", row)
+                    for row in api.scoped(request.user, ItemVersion).filter(technical_document=obj)
+                ],
+                "create": reverse("management:release-version-create")
+                + f"?target=technical_document:{obj.pk}",
+            }
+        )
+    elif kind == "projetos":
+        groups.append(
+            {
+                "title": "Entregas e marcos",
+                "rows": [
+                    row_data("entregas", row)
+                    for row in api.scoped(request.user, ReleaseDelivery).filter(contribution=obj)
+                ],
+                "create": reverse("management:release-create", args=["entregas"]) + f"?contribution={obj.pk}",
+            }
+        )
+    elif kind == "entregas" and not obj.accepted_at:
+        actions.append(("accept-delivery", "Aceitar entrega", True))
+    elif kind == "destinos":
+        context["graph"] = services.version_graph(actor=request.user, target=obj)
+        context["baseline_versions"] = api.scoped(request.user, ItemVersion).filter(
+            state__in=["LEGACY", "READY"]
+        )
+    from datetime import datetime
+
+    from django.utils import timezone
+
+    from core.permissions import has_action_capability
+
+    permissions = {
+        "close": (services.RELEASE_CAP, "approve"),
+        "cancel": (services.RELEASE_CAP, "delete"),
+        "retire": (services.VERSION_CAP, "update"),
+        "approve-release": (services.RELEASE_CAP, "approve"),
+        "replan": (services.RELEASE_CAP, "update"),
+        "approve-version": (services.VERSION_CAP, "approve"),
+        "execute": (services.EXECUTE_CAP, "execute"),
+        "rollback": (services.ROLLBACK_CAP, "execute"),
+        "accept-stage": (services.RELEASE_CAP, "approve"),
+        "accept-delivery": ("portfolio.projects.manage", "update"),
+    }
+    context["actions"] = [
+        row
+        for row in actions
+        if has_action_capability(request.user, *permissions[row[0]], unit_id=str(api.unit_of(obj) or ""))
+    ]
+    labels = {
+        **FIELD_LABELS,
+        "state": "Situação",
+        "approved_at": "Aprovado em",
+        "completed_at": "Concluído em",
+        "actual_start": "Início real",
+        "actual_end": "Fim real",
+        "accepted_at": "Aceito em",
+        "acceptance_notes": "Evidência do aceite",
+        "blocker": "Pendência",
+        "unit": "Unidade",
+        "owner": "Responsável",
+        "target": "Ambiente e público",
+        "release": "Lançamento",
+        "version": "Versão",
+        "source": "Versão de origem",
+        "accepted_version": "Versão aceita",
+        "change": "Mudança",
+        "executor": "Executor",
+        "project": "Projeto",
+        "task": "Entrega / marco",
+        "origin": "Versão anterior",
+        "guiding_revision": "Revisão documental",
+        "relation": "Relação",
+        "required": "Obrigatória",
+        "url": "Link do artefato",
+        "sha256": "Integridade do arquivo",
+        "original_name": "Arquivo",
+        "size": "Tamanho (bytes)",
+        "approved_by": "Aprovado por",
+        "accepted_by": "Aceito por",
+        "contribution": "Contribuição do projeto",
+    }
+    fields = []
+    for field in obj._meta.fields:
+        if field.name not in serializer.Meta.fields or field.name in {
+            "id",
+            "secret",
+            "content",
+            "created_at",
+            "updated_at",
+        }:
+            continue
+        value = getattr(obj, field.name)
+        if field.choices:
+            value = getattr(obj, f"get_{field.name}_display")()
+        elif isinstance(value, datetime):
+            value = timezone.localtime(value).strftime("%d/%m/%Y %H:%M")
+        elif isinstance(value, bool):
+            value = "Sim" if value else "Não"
+        elif field.is_relation and value:
+            value = (
+                str(value)
+                if api.scoped(request.user, field.related_model).filter(pk=value.pk).exists()
+                else "Sem acesso ao registro"
+            )
+        fields.append((labels.get(field.name, field.verbose_name), value))
+    context["fields"] = fields
+    editable = has_action_capability(
+        request.user, api.MODEL_CAPABILITIES[model], "update", unit_id=str(api.unit_of(obj) or "")
+    )
+    if kind in {"releases", "versoes"}:
+        editable = editable and obj.state == "DRAFT"
+    elif kind == "etapas":
+        editable = editable and obj.release.state == "DRAFT" and not obj.actual_start
+    elif kind == "dependencias":
+        editable = editable and obj.source.state == "DRAFT"
+    elif kind in {"projetos", "destinos"}:
+        editable = False
+    if editable:
+        context["edit_url"] = (
+            reverse("management:release-version-edit", args=[obj.pk])
+            if kind == "versoes"
+            else reverse("management:release-edit", args=[kind, obj.pk])
+        )
+    return render(request, "management/release_detail.html", context)
+
+
+@login_required
+@require_POST
+def record_action(request, kind, pk, operation):
+    if kind not in RESOURCES:
+        raise Http404
+    obj = get_object_or_404(api.scoped(request.user, RESOURCES[kind][0]), pk=pk)
+    allowed = {
+        ("releases", "close"): (services.close_release, "release", True),
+        ("releases", "cancel"): (services.cancel_release, "release", True),
+        ("versoes", "retire"): (services.retire_version, "version", False),
+        ("releases", "approve-release"): (services.approve_release, "release", False),
+        ("releases", "replan"): (services.replan_release, "release", True),
+        ("versoes", "approve-version"): (services.approve_version, "version", False),
+        ("etapas", "execute"): (services.start_execution, "stage", False),
+        ("etapas", "rollback"): (services.start_execution, "stage", True),
+        ("etapas", "accept-stage"): (services.accept_stage, "stage", True),
+        ("entregas", "accept-delivery"): (services.accept_delivery, "delivery", True),
+    }
+    try:
+        if kind == "destinos" and operation == "confirm":
+            version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=request.POST.get("version"))
+            services.confirm_baseline(
+                actor=request.user, target=obj, version=version, notes=request.POST.get("notes", "")
+            )
+        else:
+            if (kind, operation) not in allowed:
+                raise Http404
+            fn, name, notes = allowed[(kind, operation)]
+            kwargs = {"actor": request.user, name: obj}
+            if notes:
+                kwargs["notes"] = request.POST.get("notes", "")
+            if operation == "rollback":
+                kwargs["action"] = "ROLLBACK"
+            fn(**kwargs)
+        messages.success(request, "Operação registrada.")
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return redirect(detail_url(kind, obj))
+
+
+@login_required
+def version_download(request, pk):
+    version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk)
+    if not version.file:
+        raise Http404
+    return FileResponse(
+        version.file.open("rb"),
+        as_attachment=True,
+        filename=version.original_name,
+        content_type="application/octet-stream",
+    )
+
+
+@login_required
+def project_create(request, pk):
+    from django.db import transaction
+
+    from work.forms import ProjectForm
+    from work.services import create_project
+
+    version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk)
+    form = ProjectForm(request.POST or None, actor=request.user)
+    if request.method == "POST" and form.is_valid():
+        try:
+            with transaction.atomic():
+                services.require_version(request.user, version, "update")
+                project = create_project(actor=request.user, **form.cleaned_data)
+                VersionProject.objects.create(version=version, project=project)
+            return redirect("management:project-detail", pk=project.pk)
+        except ValidationError as exc:
+            form.add_error(None, str(exc))
+    return render(
+        request,
+        "management/form.html",
+        {"title": f"Novo projeto · {version}", "form": form, "cancel_url": detail_url("versoes", version)},
+    )

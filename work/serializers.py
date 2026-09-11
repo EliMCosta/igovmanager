@@ -138,6 +138,15 @@ class TaskRequirementSerializer(serializers.Serializer):
 
 
 class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
+    release_summary = serializers.SerializerMethodField()
+
+    def get_release_summary(self, obj) -> list[dict]:
+        request = self.context.get("request")
+        if not request or not can_view_project_detail(request.user, obj):
+            return []
+        from .release_services import project_release_rows
+        return project_release_rows(request.user, {obj.pk})
+
     outcomes = serializers.SerializerMethodField()
 
     def get_outcomes(self, obj) -> dict | None:
@@ -178,6 +187,7 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
             "approach",
             "scrum_enabled",
             "outcomes",
+            "release_summary",
             "progress",
             "health",
             "team",

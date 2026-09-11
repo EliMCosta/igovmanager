@@ -21,4 +21,5 @@ def load_handlers() -> None:
     from compliance import jobs as compliance_jobs  # noqa: F401
     from governance import jobs as governance_jobs  # noqa: F401
     from integrations import jobs as integration_jobs  # noqa: F401
+    from integrations import release_transport  # noqa: F401
     from work import jobs as work_jobs  # noqa: F401

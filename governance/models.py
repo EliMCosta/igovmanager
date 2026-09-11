@@ -5619,7 +5619,7 @@ class ChangeStatus(models.TextChoices):
 
 class ChangeAssessment(TimeStampedUUIDModel):
     external_reference = models.CharField(
-        max_length=80, help_text="Número ou identificador da mudança no GLPI."
+        max_length=80, blank=True, help_text="Referência interna ou identificador da mudança no GLPI. Gerada quando omitida."
     )
     glpi_url = models.URLField(blank=True)
     title = models.CharField(max_length=220)
@@ -5698,7 +5698,7 @@ class ChangeAssessment(TimeStampedUUIDModel):
             raise ValidationError({"planned_end": "O fim planejado deve ser posterior ao início."})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        self.external_reference = self.external_reference.strip().upper()
+        self.external_reference = self.external_reference.strip().upper() or f"MUD-{str(self.pk)[:18].upper()}"
         super().save(*args, **kwargs)
 
     @property
@@ -6657,4 +6657,17 @@ from governance.pdca_models import (  # noqa: E402, F401
     PlanningImprovementProposal,
     PlanningManagementCommitment,
     PlanningManagementReview,
+)
+
+from .release_models import (  # noqa: E402, F401
+    DeploymentState,
+    DeploymentTarget,
+    ItemVersion,
+    Release,
+    ReleaseEvent,
+    ReleaseItem,
+    ReleaseStage,
+    StageItem,
+    TechnicalDocument,
+    VersionDependency,
 )

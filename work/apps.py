@@ -7,6 +7,7 @@ class WorkConfig(AppConfig):
 
     def ready(self) -> None:
         from . import (
+            release_services,  # noqa: F401
             signals,  # noqa: F401
             source_adapters,  # noqa: F401
         )

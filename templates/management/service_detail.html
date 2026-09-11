@@ -1,6 +1,7 @@
 {% extends "management/base.html" %}
 {% block title %}{{ service.name }}{% endblock %}
 {% block content %}
+{% module_link 'management:release-workspace' hide %}<nav class="nav nav-tabs mb-3"><a class="nav-link" href="{% url 'management:release-workspace' 'versoes' %}?target=service:{{ service.pk }}">Versões e releases</a><a class="nav-link" href="{% url 'management:release-version-create' %}?target=service:{{ service.pk }}">Desenvolver nova versão</a></nav>{% endmodule_link %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }}</p></div>
   <div class="d-flex gap-2">

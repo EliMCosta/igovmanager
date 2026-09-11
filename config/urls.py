@@ -7,6 +7,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import IsAuthenticated
 
 from core.forms import TotpAuthenticationForm
+from integrations.release_transport import release_artifact, release_callback
 
 handler403 = "core.views.error_403"
 handler404 = "core.views.error_404"
@@ -15,6 +16,12 @@ handler500 = "core.views.error_500"
 admin.site.login_form = TotpAuthenticationForm
 
 urlpatterns = [
+    path(
+        "integrations/releases/<uuid:execution_id>/artifacts/<uuid:version_id>/",
+        release_artifact,
+        name="release-artifact",
+    ),
+    path("integrations/releases/<uuid:execution_id>/callback/", release_callback, name="release-callback"),
     path(
         "favicon.ico",
         RedirectView.as_view(url=lazy(static, str)("img/favicon.svg"), permanent=False),

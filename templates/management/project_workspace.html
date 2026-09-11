@@ -1,6 +1,7 @@
 {% extends "management/base.html" %}
 {% load static %}
 {% block title %}{{ project.code }} · {{ tab|title }}{% endblock %}
+{% load release_links %}
 {% block content %}
 {% if tab == 'gantt' %}<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}">{% endif %}
 <link rel="stylesheet" href="{% static 'css/project-workspace.css' %}">
@@ -85,5 +86,7 @@
 <div class="table-responsive"><table class="table"><thead><tr><th>Item do cronograma</th><th>Responsável</th><th>Situação</th><th>Início</th><th>Término</th></tr></thead><tbody>{% for row in execution_rows %}<tr data-hierarchy-row="{{ row.id }}" data-ancestors="{{ row.ancestors }}"{% if row.group %} class="project-structure-group"{% endif %}><td><div class="project-structure-item" style="--task-depth: {{ row.depth }}">{% include "management/_project_hierarchy_toggle.html" %}<div><small class="project-structure-label">{{ row.structure_label }}{% if row.parent_title %} · {{ row.parent_title }}{% endif %}</small>{% module_link 'management:task-detail' %}<a href="{% url 'management:task-detail' row.id %}">{{ row.title }}</a>{% endmodule_link %}{% if row.type == 'MILESTONE' %} ◆{% endif %}</div></div></td><td>{{ row.assignee_name }}</td><td>{{ row.status_label }}{% if row.blocked_by_dependency %} · Dependência pendente: {% if row.blocked_start %}início{% endif %}{% if row.blocked_start and row.blocked_finish %} e {% endif %}{% if row.blocked_finish %}conclusão{% endif %}{% endif %}</td><td>{{ row.start|default:'—' }}</td><td>{{ row.end|default:'—' }}</td></tr>{% empty %}<tr><td colspan="5">Nenhum item encontrado.</td></tr>{% endfor %}</tbody></table></div>
 </section>
 {% endif %}
+{% release_relations project %}
 {% endblock %}
-{% block scripts %}{{ block.super }}{% if tab == 'gantt' %}<script src="{% static 'vendor/frappe-gantt.umd.js' %}" defer></script>{% endif %}<script src="{% static 'js/gantt-dependencies.js' %}" defer></script><script src="{% static 'js/gantt-groups.js' %}" defer></script><script src="{% static 'js/project-workspace.js' %}" defer></script><script src="{% static 'js/project-task-dialog.js' %}" defer></script>{% if tab == 'gantt' %}<script src="{% static 'js/gantt-editor.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{{ block.super }}{% if tab == 'gantt' %}<script src="{% static 'vendor/frappe-gantt.umd.js' %}" defer></script>{% endif %}<script src="{% static 'js/gantt-dependencies.js' %}" defer></script><script src="{% static 'js/gantt-groups.js' %}" defer></script><script src="{% static 'js/project-workspace.js' %}" defer></script><script src="{% static 'js/project-task-dialog.js' %}" defer></script>{% if tab == 'gantt' %}<script src="{% static 'js/gantt-editor.js' %}" defer></script>{% endif %}
+{% endblock %}

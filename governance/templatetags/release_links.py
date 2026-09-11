@@ -1,0 +1,32 @@
+from django import template
+from django.utils import timezone
+
+register = template.Library()
+
+
+@register.inclusion_tag("management/_release_relations.html", takes_context=True)
+def release_relations(context, obj):
+    from governance.release_api import scoped
+    from governance.release_models import ReleaseStage
+    from work.release_services import project_release_rows
+
+    request = context.get("request")
+    if not request or not obj:
+        return {}
+    if obj._meta.label_lower == "work.project":
+        rows = project_release_rows(request.user, {obj.pk})
+    elif obj._meta.label_lower == "governance.changeassessment":
+        rows = [
+            {
+                "title": str(stage),
+                "url": f"/gestao/releases/registros/etapas/{stage.pk}/",
+                "start": stage.planned_start,
+                "start_label": timezone.localtime(stage.planned_start).strftime("%d/%m/%Y %H:%M"),
+                "state_label": stage.get_state_display(),
+                "blockers": [stage.blocker] if stage.blocker else [],
+            }
+            for stage in scoped(request.user, ReleaseStage).filter(change=obj).select_related("release")
+        ]
+    else:
+        rows = []
+    return {"release_rows": rows, "request": request}

@@ -1,0 +1,725 @@
+"""REST interfaces shared with the release management screens."""
+
+import hashlib
+from pathlib import Path
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from core.models import OrganizationUnit
+from governance.release_models import (
+    TARGET_FIELDS,
+    DeploymentState,
+    DeploymentTarget,
+    ItemVersion,
+    Release,
+    ReleaseItem,
+    ReleaseStage,
+    StageItem,
+    TechnicalDocument,
+    VersionDependency,
+)
+from governance.services import releases as services
+from integrations.release_models import ReleaseExecution, ReleaseExecutor
+from work.release_models import ReleaseDelivery, VersionProject
+from work.serializers import ProjectSerializer
+
+MODEL_CAPABILITIES = {
+    ItemVersion: services.VERSION_CAP,
+    VersionDependency: services.VERSION_CAP,
+    TechnicalDocument: services.DOCUMENT_CAP,
+    Release: services.RELEASE_CAP,
+    ReleaseItem: services.RELEASE_CAP,
+    ReleaseStage: services.RELEASE_CAP,
+    StageItem: services.RELEASE_CAP,
+    DeploymentTarget: services.RELEASE_CAP,
+    DeploymentState: services.EXECUTE_CAP,
+    ReleaseExecutor: services.EXECUTOR_CAP,
+    ReleaseExecution: services.EXECUTE_CAP,
+    VersionProject: services.VERSION_CAP,
+    ReleaseDelivery: services.VERSION_CAP,
+}
+
+
+def scoped(actor, model):
+    from django.contrib.auth import get_user_model
+
+    from core.models import RoleAssignment
+    from core.permissions import has_action_capability, scope_queryset
+    from governance.models import GuidingDocument, GuidingDocumentRevision
+    from work.models import Project, Task
+    from work.permissions import project_queryset_for_user, task_queryset_for_user
+
+    if model in MODEL_CAPABILITIES and not has_action_capability(actor, MODEL_CAPABILITIES[model], "read"):
+        return model.objects.none()
+    if model is get_user_model():
+        return model.objects.filter(is_active=True, pk__in=RoleAssignment.objects.values("user_id"))
+    if model is OrganizationUnit:
+        from core.permissions import globally_scoped, permitted_unit_ids
+
+        caps = tuple(cap.rsplit(".", 1)[0] + ".read" for cap in MODEL_CAPABILITIES.values())
+        return (
+            model.objects.all()
+            if globally_scoped(actor, caps)
+            else model.objects.filter(pk__in=permitted_unit_ids(actor, caps))
+        )
+    if model is ItemVersion:
+        return services.visible_versions(actor)
+    if model is Release:
+        visible = services.visible(actor, model, services.RELEASE_CAP)
+        return visible.exclude(
+            items__version__in=ItemVersion.objects.exclude(pk__in=services.visible_versions(actor))
+        )
+    if model is ReleaseItem:
+        return model.objects.filter(release__in=scoped(actor, Release))
+    if model is ReleaseStage:
+        return model.objects.filter(release__in=scoped(actor, Release))
+    if model is StageItem:
+        return model.objects.filter(stage__in=scoped(actor, ReleaseStage))
+    if model is VersionDependency:
+        return model.objects.filter(
+            source__in=scoped(actor, ItemVersion), accepted_version__in=scoped(actor, ItemVersion)
+        )
+    if model is VersionProject:
+        return model.objects.filter(
+            version__in=scoped(actor, ItemVersion), project__in=project_queryset_for_user(actor)
+        )
+    if model is ReleaseDelivery:
+        return model.objects.filter(
+            contribution__in=scoped(actor, VersionProject), task__in=task_queryset_for_user(actor)
+        ).filter(Q(stage__isnull=True) | Q(stage__in=scoped(actor, ReleaseStage)))
+    if model is DeploymentState:
+        return (
+            model.objects.filter(target_environment__in=scoped(actor, DeploymentTarget))
+            .filter(Q(installed__isnull=True) | Q(installed__in=scoped(actor, ItemVersion)))
+            .filter(Q(available__isnull=True) | Q(available__in=scoped(actor, ItemVersion)))
+        )
+    if model is ReleaseExecution:
+        return model.objects.filter(stage__in=scoped(actor, ReleaseStage))
+    if model is Project:
+        return project_queryset_for_user(actor)
+    if model is Task:
+        return task_queryset_for_user(actor)
+    if model is GuidingDocument:
+        return services.visible(actor, model, "governance.guiding_documents.manage")
+    if model is GuidingDocumentRevision:
+        return model.objects.filter(document__in=scoped(actor, GuidingDocument))
+    if model in MODEL_CAPABILITIES:
+        return services.visible(actor, model, MODEL_CAPABILITIES[model])
+    if model._meta.label_lower == "compliance.evidenceartifact":
+        from compliance.permissions import scoped_evidence
+
+        return scoped_evidence(actor)
+    return scope_queryset(model.objects.all(), actor)
+
+
+def run(fn, **kwargs):
+    try:
+        return fn(**kwargs)
+    except DjangoValidationError as exc:
+        raise ValidationError(exc.message_dict if hasattr(exc, "message_dict") else exc.messages) from exc
+
+
+class ScopedSerializer(serializers.ModelSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        for field in fields.values():
+            relation = getattr(field, "child_relation", field)
+            if getattr(relation, "queryset", None) is not None:
+                relation.queryset = (
+                    scoped(request.user, relation.queryset.model)
+                    if request and request.user.is_authenticated
+                    else relation.queryset.none()
+                )
+        return fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if not request:
+            return data
+        for field in instance._meta.get_fields():
+            if not field.is_relation or field.name not in data:
+                continue
+            related = getattr(instance, field.name)
+            permitted = scoped(request.user, field.related_model)
+            if field.many_to_many:
+                data[field.name] = [
+                    str(pk)
+                    for pk in related.filter(pk__in=permitted.values("pk")).values_list("pk", flat=True)
+                ]
+            elif related is not None and not permitted.filter(pk=related.pk).exists():
+                data[field.name] = None
+        return data
+
+
+def model_serializer(name, model, fields, readonly=()):
+    meta = type(
+        "Meta",
+        (),
+        {
+            "model": model,
+            "fields": fields,
+            "read_only_fields": ["id", "created_at", "updated_at", *readonly],
+            "extra_kwargs": {"secret": {"write_only": True}} if model is ReleaseExecutor else {},
+        },
+    )
+    return type(name, (ScopedSerializer,), {"Meta": meta, "__module__": __name__})
+
+
+VersionSerializer = model_serializer(
+    "VersionSerializer",
+    ItemVersion,
+    [
+        "id",
+        *TARGET_FIELDS,
+        "label",
+        "unit",
+        "owner",
+        "origin",
+        "content",
+        "notes",
+        "state",
+        "guiding_revision",
+        "url",
+        "original_name",
+        "sha256",
+        "size",
+        "approved_by",
+        "approved_at",
+        "created_at",
+    ],
+    ["unit", "owner", "state", "original_name", "sha256", "size", "approved_by", "approved_at"],
+)
+DependencySerializer = model_serializer(
+    "VersionDependencySerializer", VersionDependency, ["id", "source", "accepted_version", "relation"]
+)
+DocumentSerializer = model_serializer(
+    "DocumentSerializer", TechnicalDocument, ["id", "code", "title", "description", "unit", "owner"]
+)
+ReleaseSerializer = model_serializer(
+    "ReleaseSerializer",
+    Release,
+    [
+        "id",
+        "code",
+        "title",
+        "unit",
+        "owner",
+        "justification",
+        "notes",
+        "acceptance_criteria",
+        "communication",
+        "deployment_plan",
+        "rollback_plan",
+        "state",
+        "risks",
+        "contracts",
+        "continuity_plans",
+        "evidence",
+        "approved_by",
+        "approved_at",
+        "completed_at",
+        "created_at",
+    ],
+    ["state", "approved_by", "approved_at", "completed_at"],
+)
+ReleaseItemSerializer = model_serializer("ReleaseItemSerializer", ReleaseItem, ["id", "release", "version"])
+StageSerializer = model_serializer(
+    "StageSerializer",
+    ReleaseStage,
+    [
+        "id",
+        "release",
+        "position",
+        "title",
+        "target",
+        "executor",
+        "change",
+        "planned_start",
+        "planned_end",
+        "required",
+        "state",
+        "actual_start",
+        "actual_end",
+        "accepted_by",
+        "accepted_at",
+        "acceptance_notes",
+        "blocker",
+    ],
+    ["state", "actual_start", "actual_end", "accepted_by", "accepted_at", "acceptance_notes", "blocker"],
+)
+StageItemSerializer = model_serializer("StageItemSerializer", StageItem, ["id", "stage", "item"])
+TargetSerializer = model_serializer(
+    "TargetSerializer", DeploymentTarget, ["id", "unit", "environment", "audience"]
+)
+StateSerializer = model_serializer(
+    "StateSerializer",
+    DeploymentState,
+    [
+        "id",
+        *TARGET_FIELDS,
+        "target_environment",
+        "installed",
+        "available",
+        "confirmed_at",
+        "confirmed_by",
+        "confirmation_notes",
+    ],
+    [
+        *TARGET_FIELDS,
+        "target_environment",
+        "installed",
+        "available",
+        "confirmed_at",
+        "confirmed_by",
+        "confirmation_notes",
+    ],
+)
+ExecutorSerializer = model_serializer(
+    "ExecutorSerializer",
+    ReleaseExecutor,
+    ["id", "name", "unit", "endpoint", "secret", "enabled", "timeout_minutes"],
+)
+ExecutionSerializer = model_serializer(
+    "ExecutionSerializer",
+    ReleaseExecution,
+    [
+        "id",
+        "stage",
+        "executor",
+        "action",
+        "state",
+        "requested_by",
+        "result",
+        "dispatched_at",
+        "deadline",
+        "completed_at",
+        "error",
+    ],
+    [
+        "stage",
+        "executor",
+        "action",
+        "state",
+        "requested_by",
+        "result",
+        "dispatched_at",
+        "deadline",
+        "completed_at",
+        "error",
+    ],
+)
+ContributionSerializer = model_serializer(
+    "ContributionSerializer", VersionProject, ["id", "version", "project"]
+)
+DeliverySerializer = model_serializer(
+    "DeliverySerializer",
+    ReleaseDelivery,
+    ["id", "contribution", "task", "stage", "required", "accepted_by", "accepted_at", "acceptance_notes"],
+    ["accepted_by", "accepted_at", "acceptance_notes"],
+)
+
+
+class NotesSerializer(serializers.Serializer):
+    notes = serializers.CharField()
+
+
+class ObjectNotesSerializer(NotesSerializer):
+    version = serializers.UUIDField()
+
+
+class ArtifactSerializer(serializers.Serializer):
+    file = serializers.FileField()
+
+
+class ReadinessSerializer(serializers.Serializer):
+    ready = serializers.BooleanField()
+    blockers = serializers.ListField(child=serializers.CharField())
+
+
+class GraphSerializer(serializers.Serializer):
+    nodes = serializers.ListField(child=serializers.DictField())
+    edges = serializers.ListField(child=serializers.DictField())
+
+
+class VersionComparisonSerializer(serializers.Serializer):
+    content = serializers.DictField()
+    dependencies = serializers.DictField()
+
+
+def unit_of(record):
+    if hasattr(record, "unit_id"):
+        return record.unit_id
+    for name in ("release", "stage", "source", "version", "contribution", "target_environment"):
+        if hasattr(record, name):
+            return unit_of(getattr(record, name))
+    raise ValidationError("Não foi possível determinar o escopo do registro.")
+
+
+class ReleaseResourceViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        model = self.serializer_class.Meta.model
+        if getattr(self, "swagger_fake_view", False):
+            return model.objects.none()
+        return scoped(self.request.user, model).order_by(*(model._meta.ordering or ["-created_at"]), "pk")
+
+    @transaction.atomic
+    def save_record(self, serializer, *, creating):
+        services.lock_releases()
+        model = serializer.Meta.model
+        values = serializer.validated_data.copy()
+        relations = {key: values.pop(key) for key in list(values) if model._meta.get_field(key).many_to_many}
+        instance = model(**values) if creating else self.get_object()
+        old_unit = unit_of(instance)
+        for key, value in values.items():
+            setattr(instance, key, value)
+        capability = MODEL_CAPABILITIES[model]
+        for unit_id in {old_unit, unit_of(instance)}:
+            services.require(self.request.user, capability, "create" if creating else "update", unit_id)
+        if model in {VersionProject, ReleaseDelivery}:
+            from work.permissions import can_manage_project
+
+            project = instance.project if model is VersionProject else instance.contribution.project
+            if not can_manage_project(self.request.user, project):
+                raise PermissionDenied("É necessário gerenciar o projeto contribuinte.")
+        instance.save()
+        for key, rows in relations.items():
+            getattr(instance, key).set(rows)
+        serializer.instance = instance
+
+    def perform_create(self, serializer):
+        run(self.save_record, serializer=serializer, creating=True)
+
+    def perform_update(self, serializer):
+        run(self.save_record, serializer=serializer, creating=False)
+
+
+class VersionViewSet(ReleaseResourceViewSet):
+    serializer_class = VersionSerializer
+
+    def perform_create(self, serializer):
+        values = serializer.validated_data.copy()
+        targets = [values.pop(field) for field in TARGET_FIELDS if values.get(field)]
+        if len(targets) != 1:
+            raise ValidationError("Selecione exatamente um item do catálogo.")
+        values = {key: value for key, value in values.items() if key not in TARGET_FIELDS}
+        url = values.pop("url", "")
+        with transaction.atomic():
+            version = run(services.create_version, actor=self.request.user, target=targets[0], **values)
+            version.url = url
+            run(version.save)
+            serializer.instance = version
+
+    @extend_schema(request=ProjectSerializer, responses={201: ProjectSerializer})
+    @action(detail=True, methods=["post"], url_path="create-project")
+    def create_project(self, request, pk=None):
+        from work.serializers import ProjectSerializer
+        from work.services import create_project
+
+        version = self.get_object()
+        services.require_version(request.user, version, "update")
+        serializer = ProjectSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            project = run(create_project, actor=request.user, **serializer.validated_data)
+            VersionProject.objects.create(version=version, project=project)
+        return Response(ProjectSerializer(project, context={"request": request}).data, status=201)
+
+    @extend_schema(request=None, responses=VersionSerializer)
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        version = run(services.approve_version, actor=request.user, version=self.get_object())
+        return Response(self.get_serializer(version).data)
+
+    @extend_schema(request=None, responses=VersionSerializer)
+    @action(detail=True, methods=["post"])
+    def retire(self, request, pk=None):
+        version = run(services.retire_version, actor=request.user, version=self.get_object())
+        return Response(self.get_serializer(version).data)
+
+    @extend_schema(request=ArtifactSerializer, responses=VersionSerializer)
+    @action(detail=True, methods=["post"])
+    def artifact(self, request, pk=None):
+        version = self.get_object()
+        upload = ArtifactSerializer(data=request.data)
+        upload.is_valid(raise_exception=True)
+        version = run(
+            upload_artifact, actor=request.user, version=version, upload=upload.validated_data["file"]
+        )
+        return Response(self.get_serializer(version).data)
+
+    @extend_schema(responses={(200, "application/octet-stream"): bytes})
+    @action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        version = self.get_object()
+        services.require_version(request.user, version)
+        if not version.file:
+            raise ValidationError("Esta versão não possui arquivo.")
+        return FileResponse(
+            version.file.open("rb"),
+            as_attachment=True,
+            filename=version.original_name,
+            content_type="application/octet-stream",
+        )
+
+    @extend_schema(responses=GraphSerializer)
+    @action(detail=True, methods=["get"])
+    def graph(self, request, pk=None):
+        return Response(services.version_graph(actor=request.user, version=self.get_object()))
+
+    @extend_schema(responses=VersionComparisonSerializer)
+    @action(detail=True, methods=["get"])
+    def compare(self, request, pk=None):
+        current = self.get_object()
+        other = get_object_or_404(self.get_queryset(), pk=request.query_params.get("other"))
+        if current.target_key != other.target_key:
+            raise ValidationError("Compare versões do mesmo item.")
+        return Response(
+            {
+                "content": {
+                    key: {"before": other.content[key], "after": value}
+                    for key, value in current.content.items()
+                    if value != other.content[key]
+                },
+                "dependencies": {
+                    "before": DependencySerializer(
+                        scoped(request.user, VersionDependency).filter(source=other), many=True
+                    ).data,
+                    "after": DependencySerializer(
+                        scoped(request.user, VersionDependency).filter(source=current), many=True
+                    ).data,
+                },
+            }
+        )
+
+
+@transaction.atomic
+def upload_artifact(*, actor, version, upload):
+    services.lock_releases()
+    version = ItemVersion.objects.select_for_update().get(pk=version.pk)
+    services.require_version(actor, version, "update")
+    if version.state != "DRAFT" or version.guiding_document_id:
+        raise DjangoValidationError(
+            "Anexe arquivos apenas a versões editáveis; direcionadores usam seu módulo documental."
+        )
+    if not 0 < upload.size <= 25 * 1024 * 1024:
+        raise DjangoValidationError("O arquivo deve ter até 25 MB e não estar vazio.")
+    digest = hashlib.sha256()
+    for chunk in upload.chunks():
+        digest.update(chunk)
+    upload.seek(0)
+    version.file, version.url = upload, ""
+    version.original_name = Path(upload.name).name
+    version.size, version.sha256 = upload.size, digest.hexdigest()
+    version.save()
+    return version
+
+
+class DependencyViewSet(ReleaseResourceViewSet, mixins.DestroyModelMixin):
+    serializer_class = DependencySerializer
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        services.lock_releases()
+        services.require_version(self.request.user, instance.source, "update")
+        run(instance.delete)
+
+
+class TechnicalDocumentViewSet(ReleaseResourceViewSet):
+    serializer_class = DocumentSerializer
+
+
+class ReleaseViewSet(ReleaseResourceViewSet):
+    serializer_class = ReleaseSerializer
+
+    @extend_schema(request=NotesSerializer, responses=ReleaseSerializer)
+    @action(detail=True, methods=["post"])
+    def close(self, request, pk=None):
+        data = NotesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        record = run(
+            services.close_release, actor=request.user, release=self.get_object(), **data.validated_data
+        )
+        return Response(self.get_serializer(record).data)
+
+    @extend_schema(request=None, responses=ReleaseSerializer)
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        record = run(services.approve_release, actor=request.user, release=self.get_object())
+        return Response(self.get_serializer(record).data)
+
+    @extend_schema(request=NotesSerializer, responses=ReleaseSerializer)
+    @action(detail=True, methods=["post"])
+    def replan(self, request, pk=None):
+        data = NotesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        record = run(
+            services.replan_release, actor=request.user, release=self.get_object(), **data.validated_data
+        )
+        return Response(self.get_serializer(record).data)
+
+    @extend_schema(request=NotesSerializer, responses=ReleaseSerializer)
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        data = NotesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        record = run(
+            services.cancel_release, actor=request.user, release=self.get_object(), **data.validated_data
+        )
+        return Response(self.get_serializer(record).data)
+
+
+class ReleaseItemViewSet(ReleaseResourceViewSet):
+    serializer_class = ReleaseItemSerializer
+
+
+class ReleaseStageViewSet(ReleaseResourceViewSet):
+    serializer_class = StageSerializer
+
+    @extend_schema(responses=ReadinessSerializer)
+    @action(detail=True, methods=["get"])
+    def readiness(self, request, pk=None):
+        report = run(services.readiness, stage=self.get_object(), actor=request.user)
+        return Response({"ready": report["ready"], "blockers": report["blockers"]})
+
+    @extend_schema(responses=GraphSerializer)
+    @action(detail=True, methods=["get"])
+    def graph(self, request, pk=None):
+        return Response(services.version_graph(actor=request.user, stage=self.get_object()))
+
+    @extend_schema(request=None, responses=ExecutionSerializer)
+    @action(detail=True, methods=["post"])
+    def execute(self, request, pk=None):
+        result = run(services.start_execution, actor=request.user, stage=self.get_object())
+        return Response(ExecutionSerializer(result).data, status=202)
+
+    @extend_schema(request=NotesSerializer, responses=ExecutionSerializer)
+    @action(detail=True, methods=["post"])
+    def rollback(self, request, pk=None):
+        data = NotesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        result = run(
+            services.start_execution,
+            actor=request.user,
+            stage=self.get_object(),
+            action="ROLLBACK",
+            **data.validated_data,
+        )
+        return Response(ExecutionSerializer(result).data, status=202)
+
+    @extend_schema(request=NotesSerializer, responses=StageSerializer)
+    @action(detail=True, methods=["post"])
+    def accept(self, request, pk=None):
+        data = NotesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        result = run(
+            services.accept_stage, actor=request.user, stage=self.get_object(), **data.validated_data
+        )
+        return Response(self.get_serializer(result).data)
+
+
+class StageItemViewSet(ReleaseResourceViewSet):
+    serializer_class = StageItemSerializer
+
+
+class DeploymentTargetViewSet(ReleaseResourceViewSet):
+    serializer_class = TargetSerializer
+
+    @extend_schema(request=ObjectNotesSerializer, responses=StateSerializer)
+    @action(detail=True, methods=["post"])
+    def confirm(self, request, pk=None):
+        data = ObjectNotesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        version = get_object_or_404(scoped(request.user, ItemVersion), pk=data.validated_data["version"])
+        result = run(
+            services.confirm_baseline,
+            actor=request.user,
+            target=self.get_object(),
+            version=version,
+            notes=data.validated_data["notes"],
+        )
+        return Response(StateSerializer(result).data)
+
+    @extend_schema(responses=GraphSerializer)
+    @action(detail=True, methods=["get"])
+    def graph(self, request, pk=None):
+        return Response(services.version_graph(actor=request.user, target=self.get_object()))
+
+
+class DestinationFilterSerializer(serializers.Serializer):
+    environment = serializers.ChoiceField(choices=DeploymentTarget.Environment.choices, default="PRODUCTION")
+    audience = serializers.CharField(default="Geral", max_length=120)
+    all_destinations = serializers.BooleanField(default=False)
+
+
+class DeploymentStateViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsAuthenticated]
+    serializer_class = StateSerializer
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return self.serializer_class.Meta.model.objects.none()
+        rows = scoped(self.request.user, self.serializer_class.Meta.model).order_by("-created_at", "pk")
+        if self.serializer_class is StateSerializer and self.action == "list":
+            filters = DestinationFilterSerializer(data=self.request.query_params)
+            filters.is_valid(raise_exception=True)
+            values = filters.validated_data
+            if not values["all_destinations"]:
+                rows = rows.filter(
+                    target_environment__environment=values["environment"],
+                    target_environment__audience=values["audience"],
+                )
+        return rows
+
+    @extend_schema(parameters=[DestinationFilterSerializer])
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+
+
+class ReleaseExecutionViewSet(DeploymentStateViewSet):
+    serializer_class = ExecutionSerializer
+
+    @extend_schema(parameters=[])
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+
+
+class ReleaseExecutorViewSet(ReleaseResourceViewSet):
+    serializer_class = ExecutorSerializer
+
+
+class VersionProjectViewSet(ReleaseResourceViewSet):
+    serializer_class = ContributionSerializer
+
+
+class ReleaseDeliveryViewSet(ReleaseResourceViewSet):
+    serializer_class = DeliverySerializer
+
+    @extend_schema(request=NotesSerializer, responses=DeliverySerializer)
+    @action(detail=True, methods=["post"])
+    def accept(self, request, pk=None):
+        data = NotesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        record = run(
+            services.accept_delivery, actor=request.user, delivery=self.get_object(), **data.validated_data
+        )
+        return Response(self.get_serializer(record).data)

@@ -864,4 +864,8 @@ from .project_models import (  # noqa: E402, F401
     ScheduleBaseline,
     TaskDependency,
 )
+from .release_models import (  # noqa: E402, F401
+    ReleaseDelivery,
+    VersionProject,
+)
 from .scrum_models import BacklogItem, Sprint, SprintItem  # noqa: E402, F401

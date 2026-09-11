@@ -122,6 +122,8 @@ API_MODULES = {
 
 API_EXEMPT_VIEWS = frozenset(
     {
+        "integrations.release_transport.release_callback",
+        "integrations.release_transport.release_artifact",
         "rest_framework.routers.APIRootView",
         "drf_spectacular.views.SpectacularAPIView",
         "drf_spectacular.views.SpectacularSwaggerView",
@@ -129,6 +131,7 @@ API_EXEMPT_VIEWS = frozenset(
 )
 
 API_ACTION_REQUIREMENTS = {
+    ("governance.release_api.VersionViewSet", "create_project"): ("projects",),
     ("work.api.ProjectViewSet", "executive_reports"): ("ppm",),
     ("work.api.ProjectViewSet", "executive_summary"): ("ppm",),
     ("work.api.ProjectViewSet", "management_relations"): ("ppm",),
@@ -148,3 +151,19 @@ API_ACTION_REQUIREMENTS = {
 
 # Integration administration and webhooks remain operational independently of menus.
 API_EXEMPT_ROUTES = frozenset({("integrations", "glpi-webhook")})
+
+API_MODULES.update({
+    "governance.release_api.VersionViewSet": ("releases",),
+    "governance.release_api.DependencyViewSet": ("releases",),
+    "governance.release_api.TechnicalDocumentViewSet": ("releases",),
+    "governance.release_api.ReleaseViewSet": ("releases",),
+    "governance.release_api.ReleaseItemViewSet": ("releases",),
+    "governance.release_api.ReleaseStageViewSet": ("releases",),
+    "governance.release_api.StageItemViewSet": ("releases",),
+    "governance.release_api.DeploymentTargetViewSet": ("releases",),
+    "governance.release_api.DeploymentStateViewSet": ("releases",),
+    "governance.release_api.ReleaseExecutionViewSet": ("releases",),
+    "governance.release_api.ReleaseExecutorViewSet": ("releases",),
+    "governance.release_api.VersionProjectViewSet": ("releases",),
+    "governance.release_api.ReleaseDeliveryViewSet": ("releases",),
+})

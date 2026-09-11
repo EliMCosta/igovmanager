@@ -269,7 +269,12 @@ class ManagementData:
         )
         start = min((self.objects["project"][pk].planned_start for pk in ids), default=None)
         end = max((self.objects["project"][pk].planned_end for pk in ids), default=None)
+        from .release_services import project_release_rows
+
+        if not hasattr(self, "_release_rows"):
+            self._release_rows = project_release_rows(self.actor, set(self.objects["project"]))
         return {
+            "releases": [row for row in self._release_rows if ids.intersection(row["project_ids"])],
             "id": str(obj.pk),
             "key": graph_key(obj),
             "kind": kind,
@@ -369,6 +374,19 @@ class ManagementData:
                 from uuid import UUID
 
                 project_id = UUID(project["id"])
+                for release in project.get("releases", []):
+                    output.append(
+                        {
+                            "key": f"{project_key}/release:{release['id']}",
+                            "parent": project_key,
+                            "kind": "release",
+                            "name": f"{release['title']} · {release['destination']}",
+                            "start": release["start"][:10],
+                            "end": release["end"][:10],
+                            "progress": 100 if release["state"] == "ACCEPTED" else 0,
+                            "url": release["url"],
+                        }
+                    )
                 if project_id not in self.detail_ids:
                     continue
                 tasks = [copy(task) for task in self.tasks[project_id] if task.pk in self.visible_task_ids]

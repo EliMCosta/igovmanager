@@ -1,0 +1,2 @@
+{% extends "management/base.html" %}
+{% block content %}<div class="content-heading"><h1>Nova versão</h1></div><section class="panel"><form method="get"><label class="form-label" for="version-target">Selecione o item que receberá a nova versão</label><select class="form-select mb-3" id="version-target" name="target" required>{% for key,label in choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select><button class="btn btn-primary">Continuar</button></form></section>{% endblock %}

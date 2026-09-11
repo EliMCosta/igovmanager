@@ -63,3 +63,44 @@ class PortfolioReferencesMixin:
             ):
                 data[name] = None
         return data
+
+
+class CatalogueVersionsMixin:
+    def get_fields(self):
+        from rest_framework import serializers
+
+        fields = super().get_fields()
+        fields["version_summary"] = serializers.SerializerMethodField()
+        return fields
+
+    def get_version_summary(self, instance) -> dict:
+        from governance.release_api import scoped
+        from governance.release_models import DeploymentState, ItemVersion
+
+        request = self.context.get("request")
+        if not request:
+            return {"versions": [], "deployments": []}
+        field = {
+            "product": "product",
+            "service": "service",
+            "application": "application",
+            "configurationitem": "configuration_item",
+        }[instance._meta.model_name]
+        versions = scoped(request.user, ItemVersion).filter(**{field: instance})
+        deployments = (
+            scoped(request.user, DeploymentState)
+            .filter(**{field: instance})
+            .select_related("target_environment")
+        )
+        return {
+            "versions": [{"id": str(v.pk), "label": v.label, "state": v.state} for v in versions],
+            "deployments": [
+                {
+                    "destination": str(row.target_environment),
+                    "installed": str(row.installed_id) if row.installed_id else None,
+                    "available": str(row.available_id) if row.available_id else None,
+                    "confirmed_at": row.confirmed_at,
+                }
+                for row in deployments
+            ],
+        }

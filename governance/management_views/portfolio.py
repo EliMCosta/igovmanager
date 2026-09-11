@@ -97,6 +97,7 @@ def portfolio_detail(request, pk, *, kind):
     ).select_related("source", "target")
     context = {
         "record": record,
+        "version_target": kind.replace("-", "_"),
         "title": title,
         "is_product": kind == "product",
         "edges": edges,

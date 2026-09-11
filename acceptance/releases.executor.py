@@ -1,0 +1,62 @@
+"""A deterministic executor for the isolated browser acceptance scenario."""
+
+import hashlib
+import json
+import sys
+import time
+from unittest.mock import patch
+
+import django
+
+django.setup()
+
+from django.test import Client  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from governance.release_models import ReleaseStage  # noqa: E402
+from governance.services.releases import start_execution  # noqa: E402
+from integrations.release_transport import dispatch_release, signature  # noqa: E402
+
+stage = ReleaseStage.objects.select_related("release__owner", "executor").get(pk=sys.argv[1])
+operation = start_execution(actor=stage.release.owner, stage=stage)
+with (
+    patch("integrations.release_transport.validate_endpoint"),
+    patch("integrations.release_transport.httpx.post") as post,
+):
+    post.return_value.status_code = 202
+    dispatch_release({"execution_id": str(operation.pk)})
+    call = post.call_args
+    body, headers = call.kwargs["content"], call.kwargs["headers"]
+    assert headers["Idempotency-Key"] == str(operation.pk)
+    assert headers["X-GovTIC-Signature"] == signature(
+        stage.executor.secret, body, headers["X-GovTIC-Timestamp"]
+    )
+operation.refresh_from_db()
+assert operation.state == "RUNNING"
+result = {
+    "schema_version": 1,
+    "operation_id": str(operation.pk),
+    "event_id": "acceptance-result",
+    "sequence": 1,
+    "status": "SUCCEEDED",
+    "items": [
+        {
+            "item_key": item["item_key"],
+            "version_id": item["version_id"],
+            "status": "SUCCEEDED",
+            "evidence": "Executor simulado: implantação e verificações concluídas",
+        }
+        for item in operation.payload["items"]
+    ],
+}
+body = json.dumps(result).encode()
+stamp = str(int(time.time()))
+response = Client().post(
+    reverse("release-callback", args=[operation.pk]),
+    body,
+    content_type="application/json",
+    HTTP_X_GOVTIC_TIMESTAMP=stamp,
+    HTTP_X_GOVTIC_SIGNATURE=signature(stage.executor.secret, body, stamp),
+)
+assert response.status_code == 202, response.content
+print(hashlib.sha256(body).hexdigest())

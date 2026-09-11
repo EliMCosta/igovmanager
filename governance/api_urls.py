@@ -210,4 +210,20 @@ router.register("importacoes", ImportBatchViewSet)
 
 router.register("governanca/planejamento/destinacoes", PlanningNeedDispositionViewSet)
 
+from . import release_api  # noqa: E402
+
+router.register("versoes", release_api.VersionViewSet, basename="versoes")
+router.register("dependencias-versoes", release_api.DependencyViewSet, basename="dependencias-versoes")
+router.register("documentos-tecnicos", release_api.TechnicalDocumentViewSet, basename="documentos-tecnicos")
+router.register("releases", release_api.ReleaseViewSet, basename="releases")
+router.register("itens-release", release_api.ReleaseItemViewSet, basename="itens-release")
+router.register("etapas-release", release_api.ReleaseStageViewSet, basename="etapas-release")
+router.register("itens-etapa-release", release_api.StageItemViewSet, basename="itens-etapa-release")
+router.register("destinos-release", release_api.DeploymentTargetViewSet, basename="destinos-release")
+router.register("situacao-versoes", release_api.DeploymentStateViewSet, basename="situacao-versoes")
+router.register("execucoes-release", release_api.ReleaseExecutionViewSet, basename="execucoes-release")
+router.register("executores-release", release_api.ReleaseExecutorViewSet, basename="executores-release")
+router.register("projetos-versoes", release_api.VersionProjectViewSet, basename="projetos-versoes")
+router.register("entregas-release", release_api.ReleaseDeliveryViewSet, basename="entregas-release")
+
 urlpatterns = router.urls

@@ -1,0 +1,1083 @@
+"""Shared transaction and authorization boundaries for UI, API and worker."""
+
+from collections import defaultdict
+from contextvars import ContextVar
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import connection, transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from core.audit import json_value
+from core.models import AuditEvent, BackgroundJob, Notification
+from core.permissions import has_action_capability, scope_queryset
+from governance.models import Application, ConfigurationItem, Product, Service
+from governance.release_models import (
+    TARGET_FIELDS,
+    DeploymentState,
+    DeploymentTarget,
+    ItemVersion,
+    Release,
+    ReleaseEvent,
+    ReleaseStage,
+    TechnicalDocument,
+    VersionDependency,
+)
+
+VERSION_CAP = "portfolio.versions.manage"
+RELEASE_CAP = "governance.releases.manage"
+EXECUTE_CAP = "governance.release_execution.manage"
+ROLLBACK_CAP = "governance.release_reversals.manage"
+EXECUTOR_CAP = "operation.release_executors.manage"
+DOCUMENT_CAP = "portfolio.technical_documents.manage"
+
+CATALOG_FIELDS = {
+    "product": ("name", "description", "purpose", "audience", "expected_results"),
+    **{
+        name: (
+            "name",
+            "description",
+            "audience",
+            "request_instructions",
+            "request_url",
+            "service_hours",
+            "availability_target",
+            "rto_hours",
+            "rpo_hours",
+            "support_contact",
+        )
+        for name in ("service", "application", "configuration_item")
+    },
+    "technical_document": ("title", "description"),
+    "guiding_document": ("title", "summary"),
+}
+CATALOG_MODELS = {
+    "product": Product,
+    "service": Service,
+    "application": Application,
+    "configuration_item": ConfigurationItem,
+    "technical_document": TechnicalDocument,
+}
+projection_write = ContextVar("release_projection_write", default=False)
+
+
+def require(actor, capability, action, unit_id):
+    if (
+        not actor
+        or not actor.is_active
+        or not has_action_capability(actor, capability, action, unit_id=str(unit_id or ""))
+    ):
+        raise PermissionDenied("Você não possui esta permissão no escopo do registro.")
+
+
+def visible(actor, model, capability, field="unit_id"):
+    return scope_queryset(
+        model.objects.all(), actor, roles=(capability.rsplit(".", 1)[0] + ".read",), field=field
+    )
+
+
+def visible_versions(actor):
+    rows = visible(actor, ItemVersion, VERSION_CAP)
+    allowed = Q(pk__in=[])
+    for name in TARGET_FIELDS:
+        model = ItemVersion._meta.get_field(name).related_model
+        cap = (
+            DOCUMENT_CAP
+            if name == "technical_document"
+            else "governance.guiding_documents.manage"
+            if name == "guiding_document"
+            else None
+        )
+        targets = visible(actor, model, cap) if cap else scope_queryset(model.objects.all(), actor)
+        allowed |= Q(**{f"{name}__in": targets})
+    return rows.filter(allowed)
+
+
+def require_version(actor, version, action="read"):
+    require(actor, VERSION_CAP, action, version.unit_id)
+    if not visible_versions(actor).filter(pk=version.pk).exists():
+        raise PermissionDenied("O item da versão não está disponível no seu escopo.")
+
+
+def lock_releases():
+    # One graph lock also serializes competing releases for the same destination.
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_060])
+
+
+def content_for(target):
+    name = next(key for key, model in CATALOG_MODELS.items() if isinstance(target, model))
+    return json_value({field: getattr(target, field) for field in CATALOG_FIELDS[name]})
+
+
+def validate_version_content(version):
+    name = version.target_field
+    if not isinstance(version.content, dict) or set(version.content) != set(CATALOG_FIELDS[name]):
+        raise ValidationError(
+            {"content": "Informe os campos do conteúdo desta categoria: " + ", ".join(CATALOG_FIELDS[name])}
+        )
+    if name in CATALOG_MODELS:
+        errors = {}
+        for field in CATALOG_FIELDS[name]:
+            try:
+                version.target._meta.get_field(field).clean(version.content[field], version.target)
+            except ValidationError as exc:
+                errors[field] = exc.messages
+        if errors:
+            raise ValidationError({"content": str(errors)})
+    elif not all(isinstance(value, str) for value in version.content.values()):
+        raise ValidationError({"content": "O conteúdo documental deve ser textual."})
+    if version.file and version.url:
+        raise ValidationError("Informe arquivo ou link, não ambos.")
+
+
+@transaction.atomic
+def create_version(*, actor, target, label, content=None, origin=None, notes="", guiding_revision=None):
+    lock_releases()
+    field = (
+        "guiding_document"
+        if guiding_revision
+        else next(key for key, model in CATALOG_MODELS.items() if isinstance(target, model))
+    )
+    candidate = ItemVersion(
+        **{field: target},
+        label=label,
+        unit_id=target.unit_id,
+        owner=actor,
+        origin=origin,
+        notes=notes,
+        guiding_revision=guiding_revision,
+    )
+    require_version(actor, candidate, "create") if not candidate._state.adding else require(
+        actor, VERSION_CAP, "create", target.unit_id
+    )
+    cap = (
+        DOCUMENT_CAP
+        if field == "technical_document"
+        else "governance.guiding_documents.manage"
+        if field == "guiding_document"
+        else None
+    )
+    queryset = visible(actor, type(target), cap) if cap else scope_queryset(type(target).objects.all(), actor)
+    if not queryset.filter(pk=target.pk).exists():
+        raise PermissionDenied("Item fora do escopo de leitura.")
+    if origin and origin.target_key != candidate.target_key:
+        raise ValidationError("A origem deve pertencer ao mesmo item.")
+    candidate.content = (
+        content
+        if content is not None
+        else origin.content.copy()
+        if origin
+        else {"title": guiding_revision.title, "summary": guiding_revision.summary}
+        if guiding_revision
+        else content_for(target)
+    )
+    candidate.save()
+    if origin:
+        for dep in origin.dependencies.all():
+            require_version(actor, dep.accepted_version)
+            VersionDependency.objects.create(
+                source=candidate, accepted_version=dep.accepted_version, relation=dep.relation
+            )
+    return candidate
+
+
+def validate_dependency(dep):
+    previous = VersionDependency.objects.filter(pk=dep.pk).first()
+    if previous and previous.source_id != dep.source_id:
+        raise ValidationError("A origem da dependência é imutável.")
+    if ItemVersion.objects.get(pk=dep.source_id).state != ItemVersion.State.DRAFT:
+        raise ValidationError("Dependências de uma versão aprovada são imutáveis.")
+    if dep.source.target_key == dep.accepted_version.target_key:
+        raise ValidationError("Um item não pode depender de si mesmo.")
+    if dep.relation == "DOCUMENTED_BY":
+        if dep.accepted_version.target_field not in {"guiding_document", "technical_document"}:
+            raise ValidationError("Selecione uma versão documental.")
+    else:
+        from governance.models import RelationKind
+        from governance.services.topology import ALLOWED_RELATIONS
+
+        source = getattr(dep.source.target, "topology_node", None)
+        target = getattr(dep.accepted_version.target, "topology_node", None)
+        if not source or not target:
+            raise ValidationError("Documentos são associados pela relação Documentado por.")
+        allowed_source, allowed_target = ALLOWED_RELATIONS[dep.relation]
+        if source.kind not in allowed_source or target.kind not in allowed_target:
+            raise ValidationError("Combinação de tipos incompatível com a relação.")
+        if (
+            source.kind == "PRODUCT"
+            and dep.relation == RelationKind.COMPOSED_OF
+            and target.kind not in {"APPLICATION", "CI"}
+        ):
+            raise ValidationError("Produtos são compostos por aplicações e itens de configuração.")
+        if target.kind == "PRODUCT" and (
+            dep.relation != RelationKind.DEPENDS_ON
+            or source.kind not in {"BUSINESS_SERVICE", "TECHNICAL_SERVICE"}
+        ):
+            raise ValidationError("Produtos podem ser dependências de serviços.")
+    adjacency = defaultdict(set)
+    for source, target in VersionDependency.objects.exclude(pk=dep.pk).values_list(
+        "source_id", "accepted_version_id"
+    ):
+        adjacency[source].add(target)
+    queue, seen = [dep.accepted_version_id], set()
+    while queue:
+        current = queue.pop()
+        if current == dep.source_id:
+            raise ValidationError("A dependência criaria um ciclo de versões.")
+        if current not in seen:
+            seen.add(current)
+            queue.extend(adjacency[current])
+
+
+@transaction.atomic
+def approve_version(*, actor, version):
+    lock_releases()
+    version = ItemVersion.objects.select_for_update().get(pk=version.pk)
+    require_version(actor, version, "approve")
+    if version.state != ItemVersion.State.DRAFT:
+        raise ValidationError("A versão não está em desenvolvimento.")
+    if version.guiding_revision_id:
+        revision = version.guiding_revision
+        if revision.state != "APPROVED" or version.content != {
+            "title": revision.title,
+            "summary": revision.summary,
+        }:
+            raise ValidationError("A revisão direcionadora deve estar aprovada e corresponder ao conteúdo.")
+    if version.technical_document_id and not (version.file or version.url):
+        raise ValidationError("Anexe o documento técnico ou informe seu link.")
+    for dep in version.dependencies.select_related("accepted_version"):
+        require_version(actor, dep.accepted_version)
+    version.state = ItemVersion.State.READY
+    version.approved_by = actor
+    version.approved_at = timezone.now()
+    version.save()
+    AuditEvent.append(
+        action="VERSION_APPROVED",
+        object_type="governance.itemversion",
+        object_id=str(version.pk),
+        actor=actor,
+    )
+    return version
+
+
+def protect_release_edit(release):
+    old = Release.objects.filter(pk=release.pk).first()
+    if not old:
+        return
+    frozen = (
+        "code",
+        "title",
+        "unit_id",
+        "owner_id",
+        "justification",
+        "notes",
+        "acceptance_criteria",
+        "communication",
+        "deployment_plan",
+        "rollback_plan",
+    )
+    if old.state != Release.State.DRAFT and any(
+        getattr(old, field) != getattr(release, field) for field in frozen
+    ):
+        raise ValidationError("Replaneje o release antes de alterar seu conteúdo.")
+
+
+def event(release, actor, action, notes="", stage=None):
+    ReleaseEvent.objects.create(release=release, stage=stage, actor=actor, action=action, notes=notes)
+    AuditEvent.append(
+        action=f"RELEASE_{action}",
+        object_type="governance.release",
+        object_id=str(release.pk),
+        actor=actor,
+        metadata={"stage": str(stage.pk) if stage else "", "notes": notes},
+    )
+    Notification.objects.get_or_create(
+        dedup_key=f"release:{release.pk}:{action}:{timezone.now().isoformat()}",
+        defaults={
+            "recipient": release.owner,
+            "title": f"{release.code}: {action}",
+            "message": notes or release.title,
+            "link": f"/gestao/releases/{release.pk}/",
+        },
+    )
+
+
+def stage_versions(stage):
+    return list(
+        ItemVersion.objects.filter(releaseitem__stageitem__stage=stage).select_related(*TARGET_FIELDS)
+    )
+
+
+def state_map(target):
+    return {
+        row.target_key: row
+        for row in DeploymentState.objects.filter(target_environment=target).select_related(
+            "installed", "available"
+        )
+    }
+
+
+def resolve_dependencies(versions):
+    bindings, adjacency = {}, defaultdict(set)
+    for key, version in versions.items():
+        groups = defaultdict(list)
+        for dep in version.dependencies.select_related("accepted_version"):
+            groups[(dep.accepted_version.target_key, dep.relation)].append(dep.accepted_version_id)
+        bindings[str(version.pk)] = {}
+        for (target, relation), accepted in groups.items():
+            resolved = versions.get(target)
+            if not resolved or resolved.pk not in accepted:
+                raise ValidationError("Dependência sem versão compatível confirmada no destino.")
+            bindings[str(version.pk)][f"{relation}:{target}"] = str(resolved.pk)
+            adjacency[key].add(target)
+    visited, active = set(), set()
+
+    def walk(key):
+        if key in active:
+            raise ValidationError("A configuração proposta contém um ciclo.")
+        if key in visited:
+            return
+        active.add(key)
+        for child in adjacency[key]:
+            walk(child)
+        active.remove(key)
+        visited.add(key)
+
+    for key in versions:
+        walk(key)
+    return bindings
+
+
+def task_snapshot(task):
+    return json_value(
+        {
+            field: getattr(task, field)
+            for field in ("title", "description", "status", "acceptance_criteria", "start_date", "due_date")
+        }
+    )
+
+
+def delivery_blockers(stage):
+    from work.release_models import ReleaseDelivery
+
+    versions = stage_versions(stage)
+    rows = (
+        ReleaseDelivery.objects.filter(contribution__version__in=versions, required=True)
+        .filter(Q(stage=stage) | Q(stage__isnull=True))
+        .select_related("task", "contribution__project")
+    )
+    errors = []
+    for row in rows:
+        if (
+            not row.accepted_at
+            or row.task.status != "DONE"
+            or row.accepted_task_snapshot != task_snapshot(row.task)
+        ):
+            errors.append("Uma entrega obrigatória está sem aceite válido.")
+        if row.task.due_date and row.task.due_date > timezone.localdate(stage.planned_start):
+            errors.append("Uma entrega ou marco termina após o início da etapa; replaneje a janela.")
+    return list(dict.fromkeys(errors))
+
+
+def impacted_nodes(versions):
+    from governance.models import TopologyReachability
+
+    nodes = {
+        version.target.topology_node.pk for version in versions if hasattr(version.target, "topology_node")
+    }
+    nodes.update(
+        TopologyReachability.objects.filter(descendant_id__in=nodes).values_list("ancestor_id", flat=True)
+    )
+    return nodes
+
+
+def stage_snapshot(stage):
+    return {
+        "id": str(stage.pk),
+        "position": stage.position,
+        "target": str(stage.target_id),
+        "executor": str(stage.executor_id),
+        "executor_endpoint": stage.executor.endpoint,
+        "change": str(stage.change_id or ""),
+        "start": stage.planned_start.isoformat(),
+        "end": stage.planned_end.isoformat(),
+        "required": stage.required,
+        "versions": sorted(str(v.pk) for v in stage_versions(stage)),
+        "deliveries": delivery_fingerprint(stage),
+    }
+
+
+def delivery_fingerprint(stage):
+    from work.release_models import ReleaseDelivery
+
+    return list(
+        ReleaseDelivery.objects.filter(contribution__version__in=stage_versions(stage), required=True)
+        .filter(Q(stage=stage) | Q(stage__isnull=True))
+        .order_by("pk")
+        .values_list("pk", "task_id", "accepted_at")
+        .iterator()
+    )
+
+
+def release_snapshot(release):
+    return json_value(
+        {
+            "items": sorted(str(pk) for pk in release.versions.values_list("pk", flat=True)),
+            "stages": [stage_snapshot(stage) for stage in release.stages.all()],
+            "risks": list(release.risks.order_by("pk").values_list("pk", flat=True)),
+            "contracts": list(release.contracts.order_by("pk").values_list("pk", flat=True)),
+            "continuity": list(release.continuity_plans.order_by("pk").values_list("pk", flat=True)),
+            "evidence": list(release.evidence.order_by("pk").values_list("pk", flat=True)),
+        }
+    )
+
+
+def version_readiness(versions, *, on_date, actor=None):
+    errors = []
+    for version in versions:
+        if actor:
+            require_version(actor, version)
+        if version.state != ItemVersion.State.READY:
+            errors.append("Todas as versões da etapa devem estar prontas.")
+        if version.guiding_revision_id:
+            revision = version.guiding_revision
+            if (
+                revision.state != "APPROVED"
+                or (revision.effective_from and revision.effective_from > on_date)
+                or (revision.effective_to and revision.effective_to < on_date)
+            ):
+                errors.append("Documento direcionador sem aprovação ou vigência aplicável.")
+    return errors
+
+
+def readiness(stage, *, execution=False, actor=None):
+    versions = stage_versions(stage)
+    errors = version_readiness(versions, on_date=timezone.localdate(stage.planned_start), actor=actor)
+    if not versions:
+        errors.append("A etapa não possui itens.")
+    if not stage.executor.enabled:
+        errors.append("Executor desativado.")
+    current = state_map(stage.target)
+    proposed = {key: row.installed for key, row in current.items() if row.confirmed_at and row.installed}
+    # Earlier stages to this same target contribute only during planning.
+    if not execution:
+        for earlier in stage.release.stages.filter(target=stage.target, position__lt=stage.position):
+            proposed.update({v.target_key: v for v in stage_versions(earlier)})
+    proposed.update({v.target_key: v for v in versions})
+    bindings = {}
+    try:
+        if actor:
+            for version in proposed.values():
+                require_version(actor, version)
+        bindings = resolve_dependencies(proposed)
+    except ValidationError as exc:
+        errors.extend(exc.messages)
+    errors.extend(delivery_blockers(stage))
+    if stage.target.environment == DeploymentTarget.Environment.PRODUCTION:
+        change = stage.change
+        if not change or change.status != "APPROVED":
+            errors.append("Produção exige mudança aprovada.")
+        elif change.planned_start > stage.planned_start or change.planned_end < stage.planned_end:
+            errors.append("A janela da mudança não cobre a etapa.")
+        elif not {v.target.topology_node.pk for v in versions if hasattr(v.target, "topology_node")} <= set(
+            change.target_nodes.values_list("pk", flat=True)
+        ):
+            errors.append("O escopo da mudança não cobre os itens da etapa.")
+        tests = stage.release.stages.filter(position__lt=stage.position, target__environment="TEST")
+        if execution:
+            tests = tests.filter(state=ReleaseStage.State.ACCEPTED)
+        tested = set(
+            ItemVersion.objects.filter(releaseitem__stageitem__stage__in=tests).values_list("pk", flat=True)
+        )
+        if not {v.pk for v in versions} <= tested:
+            errors.append("Homologação anterior de todas as versões é obrigatória.")
+    impacts = impacted_nodes(versions)
+    candidates = (
+        ReleaseStage.objects.filter(
+            planned_start__lt=stage.planned_end,
+            planned_end__gt=stage.planned_start,
+            release__state__in=["APPROVED", "RUNNING"],
+        )
+        .exclude(pk=stage.pk)
+        .exclude(state__in=["ACCEPTED", "ROLLED_BACK"])
+    )
+    for other in candidates:
+        if other.release_id == stage.release_id and other.state in {"PLANNED", "BLOCKED"}:
+            continue
+        if other.target.environment == stage.target.environment and impacts & impacted_nodes(
+            stage_versions(other)
+        ):
+            errors.append("Existe conflito operacional com outra etapa de release.")
+            break
+    from governance.models import ChangeAssessment
+
+    for change in ChangeAssessment.objects.filter(
+        status__in=["ASSESSED", "APPROVED"],
+        planned_start__lt=stage.planned_end,
+        planned_end__gt=stage.planned_start,
+    ).exclude(pk__in=stage.release.stages.values("change_id")):
+        if impacts & set(change.target_nodes.values_list("pk", flat=True)):
+            errors.append("Existe conflito operacional com uma mudança.")
+            break
+    if execution:
+        require(stage.release.approved_by, RELEASE_CAP, "approve", stage.unit_id)
+        if stage.release.stages.filter(
+            position__lt=stage.position, executions__state__in=["QUEUED", "RUNNING", "VERIFYING"]
+        ).exists():
+            errors.append("Uma etapa anterior possui execução sem confirmação.")
+        if stage.release.stages.filter(position__gt=stage.position, actual_start__isnull=False).exists():
+            errors.append("Uma etapa posterior já foi iniciada; replaneje a etapa pendente.")
+        if (
+            stage.release.stages.filter(position__lt=stage.position, required=True)
+            .exclude(state="ACCEPTED")
+            .exists()
+        ):
+            errors.append("Uma etapa anterior obrigatória ainda não foi aceita.")
+        now = timezone.now()
+        if not stage.planned_start <= now < stage.planned_end:
+            errors.append("Fora da janela autorizada; replaneje a etapa.")
+        if release_snapshot(stage.release) != stage.release.approval_snapshot:
+            errors.append("O planejamento mudou após a aprovação; replaneje o release.")
+    return {"ready": not errors, "blockers": list(dict.fromkeys(errors)), "bindings": bindings}
+
+
+@transaction.atomic
+def approve_release(*, actor, release):
+    lock_releases()
+    release = Release.objects.select_for_update().get(pk=release.pk)
+    require(actor, RELEASE_CAP, "approve", release.unit_id)
+    if release.owner_id != actor.pk:
+        raise PermissionDenied("Somente o responsável pelo release pode aprová-lo.")
+    require(actor, EXECUTE_CAP, "execute", release.unit_id)
+    if release.state != Release.State.DRAFT or not release.stages.filter(required=True).exists():
+        raise ValidationError("Planeje pelo menos uma etapa antes de aprovar.")
+    covered = set()
+    for stage in release.stages.all():
+        if not stage.actual_start:
+            report = readiness(stage, actor=actor)
+            if report["blockers"]:
+                raise ValidationError(report["blockers"])
+        covered.update(stage.items.values_list("version_id", flat=True))
+    if set(release.versions.values_list("pk", flat=True)) != covered:
+        raise ValidationError("Distribua todos os itens do release nas etapas.")
+    release.approval_snapshot = release_snapshot(release)
+    release.approved_by, release.approved_at = actor, timezone.now()
+    release.state = Release.State.APPROVED
+    release.save()
+    event(release, actor, "APPROVED")
+    return release
+
+
+@transaction.atomic
+def replan_release(*, actor, release, notes):
+    from integrations.release_models import ReleaseExecution
+
+    lock_releases()
+    release = Release.objects.select_for_update().get(pk=release.pk)
+    require(actor, RELEASE_CAP, "update", release.unit_id)
+    if not notes.strip() or release.state in {Release.State.COMPLETED, Release.State.CANCELLED}:
+        raise ValidationError("Informe a justificativa para replanejar um release aberto.")
+    if ReleaseExecution.objects.filter(
+        stage__release=release, state__in=["QUEUED", "RUNNING", "VERIFYING"]
+    ).exists():
+        raise ValidationError("Aguarde a confirmação das execuções pendentes antes de replanejar.")
+    release.state = Release.State.DRAFT
+    release.approval_snapshot = {}
+    release.approved_at = None
+    release.approved_by = None
+    release.save()
+    release.stages.filter(actual_start__isnull=True).update(state="PLANNED", blocker="")
+    event(release, actor, "REPLANNED", notes)
+    return release
+
+
+@transaction.atomic
+def confirm_baseline(*, actor, target, version, notes):
+    lock_releases()
+    version = ItemVersion.objects.select_for_update().get(pk=version.pk)
+    from integrations.release_models import ReleaseExecution
+
+    if ReleaseExecution.objects.filter(
+        stage__target=target, state__in=["QUEUED", "RUNNING", "VERIFYING"]
+    ).exists():
+        raise ValidationError("O destino possui uma operação pendente; aguarde a confirmação.")
+    require(actor, EXECUTE_CAP, "execute", target.unit_id)
+    require_version(actor, version)
+    if not notes.strip() or version.state not in {ItemVersion.State.LEGACY, ItemVersion.State.READY}:
+        raise ValidationError("Confirme uma versão legada ou pronta com evidência da situação inicial.")
+    existing = DeploymentState.objects.filter(target_environment=target, **version.target_values()).first()
+    if existing and existing.confirmed_at:
+        raise ValidationError("A situação já foi confirmada; alterações exigem implantação.")
+    row = existing or DeploymentState(target_environment=target, **version.target_values())
+    row.installed = row.available = version
+    row.confirmed_by, row.confirmed_at, row.confirmation_notes = actor, timezone.now(), notes
+    row.save()
+    AuditEvent.append(
+        action="DEPLOYMENT_BASELINE_CONFIRMED",
+        object_type="governance.deploymentstate",
+        object_id=str(row.pk),
+        actor=actor,
+        metadata={"notes": notes},
+    )
+    return row
+
+
+@transaction.atomic
+def accept_stage(*, actor, stage, notes):
+    lock_releases()
+    stage = ReleaseStage.objects.select_for_update().select_related("release", "target").get(pk=stage.pk)
+    require(actor, RELEASE_CAP, "approve", stage.unit_id)
+    if actor.pk != stage.release.owner_id or stage.state != ReleaseStage.State.DEPLOYED or not notes.strip():
+        raise ValidationError("O responsável deve registrar o aceite de uma etapa implantada.")
+    versions = stage_versions(stage)
+    errors = delivery_blockers(stage) + version_readiness(versions, on_date=timezone.localdate(), actor=actor)
+    if errors:
+        raise ValidationError(errors)
+    states = state_map(stage.target)
+    proposed = {key: row.available for key, row in states.items() if row.confirmed_at and row.available}
+    proposed.update({v.target_key: v for v in versions})
+    resolve_dependencies(proposed)
+    for version in versions:
+        row = states.get(version.target_key)
+        if not row or row.installed_id != version.pk:
+            raise ValidationError("A instalação confirmada não corresponde ao item aprovado.")
+        row.available = version
+        row.save()
+    stage.state = ReleaseStage.State.ACCEPTED
+    stage.accepted_by, stage.accepted_at, stage.acceptance_notes = actor, timezone.now(), notes
+    stage.save()
+    if stage.target.environment == "PRODUCTION" and stage.target.audience == "Geral":
+        project_catalog(versions)
+    event(stage.release, actor, "ACCEPTED", notes, stage)
+    release = stage.release
+    if (
+        not release.stages.filter(required=True).exclude(state="ACCEPTED").exists()
+        and not release.stages.filter(executions__state__in=["QUEUED", "RUNNING", "VERIFYING"]).exists()
+    ):
+        release.state, release.completed_at = Release.State.COMPLETED, timezone.now()
+        release.save()
+        event(release, actor, "COMPLETED")
+    return stage
+
+
+def project_catalog(versions):
+    from governance.models import TopologyEdge
+
+    token = projection_write.set(True)
+    try:
+        versions = [
+            v
+            for v in versions
+            if v.target_field
+            in {"product", "service", "application", "configuration_item", "technical_document"}
+        ]
+        # Remove the previous graph together before validating the replacement graph.
+        TopologyEdge.objects.filter(
+            source__in=[v.target.topology_node for v in versions if hasattr(v.target, "topology_node")],
+            relation__in=["DEPENDS_ON", "COMPOSED_OF", "HOSTED_ON"],
+        ).delete()
+        for version in versions:
+            target = version.target
+            for key, value in version.content.items():
+                setattr(target, key, value)
+            target.save()
+            if not hasattr(target, "topology_node"):
+                continue
+            node = target.topology_node
+            seen = set()
+            for dep in version.dependencies.select_related("accepted_version"):
+                related = getattr(dep.accepted_version.target, "topology_node", None)
+                if related and (related.pk, dep.relation) not in seen:
+                    TopologyEdge.objects.create(source=node, target=related, relation=dep.relation)
+                    seen.add((related.pk, dep.relation))
+    finally:
+        projection_write.reset(token)
+
+
+def validate_rollback(stage, actor):
+    from integrations.release_models import ReleaseExecution
+
+    require(actor, ROLLBACK_CAP, "execute", stage.unit_id)
+    if not stage.planned_start <= timezone.now() < stage.planned_end:
+        raise ValidationError(
+            "Reversão fora da janela autorizada; registre uma nova etapa com mudança aprovada."
+        )
+    if release_snapshot(stage.release) != stage.release.approval_snapshot:
+        raise ValidationError("O planejamento mudou após a aprovação; replaneje o release.")
+    if stage.target.environment == "PRODUCTION":
+        change = stage.change
+        nodes = {
+            v.target.topology_node.pk for v in stage_versions(stage) if hasattr(v.target, "topology_node")
+        }
+        if (
+            not change
+            or change.status != "APPROVED"
+            or change.planned_start > stage.planned_start
+            or change.planned_end < stage.planned_end
+            or not nodes <= set(change.target_nodes.values_list("pk", flat=True))
+        ):
+            raise ValidationError("A reversão exige mudança aprovada cobrindo os itens e a janela.")
+    if (
+        stage.release.stages.filter(
+            position__gt=stage.position, target=stage.target, actual_start__isnull=False
+        )
+        .exclude(state=ReleaseStage.State.ROLLED_BACK)
+        .exists()
+    ):
+        raise ValidationError("Reverta as etapas posteriores deste destino primeiro.")
+    deployment = stage.executions.filter(action="DEPLOY", state__in=["SUCCEEDED", "FAILED"]).latest(
+        "created_at"
+    )
+    # A newer deployment owns its successful items until its stage is fully reverted,
+    # even when it deployed the same version as this stage.
+    later_deployments = ReleaseExecution.objects.filter(
+        stage__target=stage.target,
+        action="DEPLOY",
+        state__in=["SUCCEEDED", "FAILED"],
+        created_at__gt=deployment.created_at,
+    ).exclude(stage__state=ReleaseStage.State.ROLLED_BACK)
+    for later in later_deployments:
+        if any(
+            item["status"] == "SUCCEEDED" and item["item_key"] in deployment.before
+            for item in later.result["items"]
+        ):
+            raise ValidationError("Reverta primeiro a implantação posterior dos itens neste destino.")
+    return deployment
+
+
+@transaction.atomic
+def start_execution(*, actor, stage, action="DEPLOY", notes=""):
+    from integrations.release_models import ReleaseExecution
+
+    lock_releases()
+    stage = (
+        ReleaseStage.objects.select_for_update()
+        .select_related("release", "target", "executor")
+        .get(pk=stage.pk)
+    )
+    require(actor, EXECUTE_CAP if action == "DEPLOY" else ROLLBACK_CAP, "execute", stage.unit_id)
+    if action not in {"DEPLOY", "ROLLBACK"}:
+        raise ValidationError("Ação de execução inválida.")
+    if stage.executions.filter(state__in=["QUEUED", "RUNNING", "VERIFYING"]).exists():
+        raise ValidationError("A etapa já possui execução pendente.")
+    versions = stage_versions(stage)
+    for version in versions:
+        require_version(actor, version)
+    if action == "DEPLOY":
+        if stage.release.state not in {"APPROVED", "RUNNING"} or stage.state not in {"PLANNED", "BLOCKED"}:
+            raise ValidationError("A etapa não está autorizada para execução.")
+        report = readiness(stage, execution=True, actor=actor)
+        if not report["ready"]:
+            raise ValidationError(report["blockers"])
+        bindings = report["bindings"]
+    else:
+        if not notes.strip() or stage.state not in {"DEPLOYED", "ACCEPTED", "FAILED"}:
+            raise ValidationError("Registre a justificativa para reverter uma implantação confirmada.")
+        deployment = validate_rollback(stage, actor)
+        bindings = {}
+    # Check other operations even when planned windows do not intersect.
+    pending = ReleaseExecution.objects.filter(
+        stage__target=stage.target, state__in=["QUEUED", "RUNNING", "VERIFYING"]
+    )
+    if pending.exists():
+        raise ValidationError("O destino possui uma execução sem confirmação.")
+    current = state_map(stage.target)
+    before = {
+        v.target_key: {
+            "installed": str(current[v.target_key].installed_id or ""),
+            "available": str(current[v.target_key].available_id or ""),
+        }
+        if v.target_key in current
+        else {"installed": "", "available": ""}
+        for v in versions
+    }
+    operation = ReleaseExecution(
+        stage=stage,
+        executor=stage.executor,
+        action=action,
+        requested_by=actor,
+        before=before,
+        bindings=bindings,
+    )
+    desired = {v.target_key: str(v.pk) for v in versions}
+    if action == "ROLLBACK":
+        desired = {key: value["installed"] for key, value in deployment.before.items()}
+        operation.bindings = {"restore": deployment.before, "previous_stage_state": stage.state}
+        proposed = {key: row.installed for key, row in current.items() if row.installed}
+        for key, version_id in desired.items():
+            if version_id:
+                proposed[key] = ItemVersion.objects.get(pk=version_id)
+            else:
+                proposed.pop(key, None)
+        resolve_dependencies(proposed)
+    from django.conf import settings
+    from django.urls import reverse
+
+    callback_base = settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
+    if callback_base:
+        from integrations.security import normalized_origin
+
+        normalized_origin(callback_base)
+    if not callback_base:
+        raise ValidationError("Configure a URL pública de callback dos releases.")
+    operation.payload = {
+        "schema_version": 1,
+        "operation_id": str(operation.pk),
+        "release_id": str(stage.release_id),
+        "stage_id": str(stage.pk),
+        "action": action,
+        "destination": {
+            "id": str(stage.target_id),
+            "environment": stage.target.environment,
+            "audience": stage.target.audience,
+        },
+        "items": [
+            {
+                "item_key": v.target_key,
+                "version_id": desired[v.target_key] or None,
+                "label": v.label if action == "DEPLOY" else "",
+                "artifact": artifact_reference(
+                    ItemVersion.objects.get(pk=desired[v.target_key]), operation_id=operation.pk
+                )
+                if desired[v.target_key]
+                else {},
+            }
+            for v in versions
+        ],
+        "dependencies": bindings,
+        "callback_url": callback_base + reverse("release-callback", args=[operation.pk]),
+    }
+    operation.save()
+    BackgroundJob.enqueue(
+        "release.dispatch",
+        {"execution_id": str(operation.pk)},
+        unique_key=f"release-dispatch:{operation.pk}",
+        priority=15,
+    )
+    stage.state = ReleaseStage.State.RUNNING
+    stage.blocker = ""
+    stage.save()
+    stage.release.state = Release.State.RUNNING
+    stage.release.completed_at = None
+    stage.release.save()
+    event(stage.release, actor, action, notes, stage)
+    return operation
+
+
+def artifact_reference(version, operation_id=None):
+    from django.conf import settings
+    from django.urls import reverse
+
+    download = (
+        settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
+        + reverse("release-artifact", args=[operation_id, version.pk])
+        if operation_id
+        else ""
+    )
+    if version.guiding_revision_id:
+        rev = version.guiding_revision
+        return {
+            "document_revision_id": str(rev.pk),
+            "url": rev.url,
+            "sha256": rev.source_sha256,
+            "download_url": download if rev.file else "",
+        }
+    return {
+        "version_id": str(version.pk),
+        "url": version.url,
+        "sha256": version.sha256,
+        "filename": version.original_name,
+        "download_url": download if version.file else "",
+    }
+
+
+@transaction.atomic
+def accept_delivery(*, actor, delivery, notes):
+    from work.permissions import can_manage_project
+    from work.release_models import ReleaseDelivery
+
+    lock_releases()
+    delivery = (
+        ReleaseDelivery.objects.select_for_update()
+        .select_related("task", "contribution__project", "contribution__version")
+        .get(pk=delivery.pk)
+    )
+    require_version(actor, delivery.contribution.version)
+    if not can_manage_project(actor, delivery.contribution.project):
+        raise PermissionDenied("Somente um gestor autorizado do projeto pode aceitar a entrega.")
+    if delivery.task.status != "DONE" or not notes.strip():
+        raise ValidationError("Conclua a entrega e registre a evidência do aceite.")
+    delivery.accepted_at, delivery.accepted_by = timezone.now(), actor
+    delivery.acceptance_notes = notes
+    delivery.accepted_task_snapshot = task_snapshot(delivery.task)
+    delivery.save()
+    AuditEvent.append(
+        action="RELEASE_DELIVERY_ACCEPTED",
+        object_type="work.releasedelivery",
+        object_id=str(delivery.pk),
+        actor=actor,
+        metadata={"notes": notes},
+    )
+    return delivery
+
+
+def schedule_releases():
+    from work.release_services import reconcile_release_tasks
+
+    reconcile_release_tasks()
+    from integrations.release_models import ReleaseExecution
+
+    now = timezone.now()
+    for stage in ReleaseStage.objects.filter(
+        release__state__in=["APPROVED", "RUNNING"], state__in=["PLANNED", "BLOCKED"], planned_start__lte=now
+    ).select_related("release__approved_by"):
+        if stage.planned_end <= now:
+            stage.state, stage.blocker = "BLOCKED", "Janela vencida; replaneje a etapa."
+            stage.save()
+            continue
+        try:
+            start_execution(actor=stage.release.approved_by, stage=stage)
+        except (ValidationError, PermissionDenied) as exc:
+            stage.refresh_from_db()
+            if stage.state not in {"PLANNED", "BLOCKED"}:
+                continue
+            blocker = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
+            if blocker != stage.blocker:
+                stage.state, stage.blocker = "BLOCKED", blocker
+                stage.save()
+                event(stage.release, None, "BLOCKED", blocker, stage)
+    for operation in ReleaseExecution.objects.filter(state="RUNNING", deadline__lte=now):
+        with transaction.atomic():
+            lock_releases()
+            operation = ReleaseExecution.objects.select_for_update().get(pk=operation.pk)
+            if operation.state != "RUNNING":
+                continue
+            operation.state, operation.error = "VERIFYING", "O executor não confirmou o resultado no prazo."
+            operation.save()
+            operation.stage.state = "VERIFYING"
+            operation.stage.save()
+            event(operation.stage.release, None, "VERIFYING", operation.error, operation.stage)
+
+
+def version_graph(*, actor, target=None, stage=None, version=None):
+    permitted = set(visible_versions(actor).values_list("pk", flat=True))
+    current = (
+        {
+            key: row.available
+            for key, row in state_map(target or stage.target).items()
+            if row.available and row.confirmed_at
+        }
+        if target or stage
+        else {}
+    )
+    proposed = dict(current)
+    if stage:
+        proposed.update({v.target_key: v for v in stage_versions(stage)})
+    if version:
+        require_version(actor, version)
+        queue, seen = [version], set()
+        while queue:
+            row = queue.pop()
+            if row.pk in seen or row.pk not in permitted:
+                continue
+            seen.add(row.pk)
+            proposed[row.target_key] = row
+            queue.extend(dep.accepted_version for dep in row.dependencies.select_related("accepted_version"))
+    nodes, edges = [], []
+    for key, row in proposed.items():
+        if row.pk not in permitted:
+            continue
+        nodes.append(
+            {
+                "id": key,
+                "version_id": str(row.pk),
+                "label": str(row),
+                "document": row.target_field.endswith("document"),
+                "changed": key not in current or current[key].pk != row.pk,
+                "previous": current[key].label if key in current and current[key].pk in permitted else None,
+            }
+        )
+        for dep in row.dependencies.select_related("accepted_version"):
+            other = dep.accepted_version
+            if other.pk in permitted and other.target_key in proposed:
+                edges.append(
+                    {
+                        "source": key,
+                        "target": other.target_key,
+                        "relation": dep.relation,
+                        "accepted_version": str(other.pk),
+                        "source_label": str(row),
+                        "target_label": str(other),
+                        "compatible": proposed[other.target_key].pk == other.pk,
+                    }
+                )
+    return {"nodes": nodes, "edges": edges}
+
+
+@transaction.atomic
+def retire_version(*, actor, version):
+    lock_releases()
+    version = ItemVersion.objects.select_for_update().get(pk=version.pk)
+    require_version(actor, version, "update")
+    if version.installed_at.exists() or version.available_at.exists():
+        raise ValidationError("Substitua a versão nos destinos antes de retirá-la.")
+    if version.releases.exclude(state__in=["COMPLETED", "CANCELLED"]).exists():
+        raise ValidationError("A versão integra um lançamento aberto.")
+    version.state = ItemVersion.State.RETIRED
+    version.save()
+    AuditEvent.append(
+        action="VERSION_RETIRED", object_type="governance.itemversion", object_id=str(version.pk), actor=actor
+    )
+    return version
+
+
+@transaction.atomic
+def cancel_release(*, actor, release, notes):
+    from integrations.release_models import ReleaseExecution
+
+    lock_releases()
+    release = Release.objects.select_for_update().get(pk=release.pk)
+    require(actor, RELEASE_CAP, "delete", release.unit_id)
+    if not notes.strip() or release.state not in {"DRAFT", "APPROVED"}:
+        raise ValidationError("Justifique o cancelamento de um lançamento ainda não iniciado.")
+    if (
+        release.stages.filter(actual_start__isnull=False).exists()
+        or ReleaseExecution.objects.filter(
+            stage__release=release, state__in=["QUEUED", "RUNNING", "VERIFYING"]
+        ).exists()
+    ):
+        raise ValidationError("O lançamento possui execuções; confirme o resultado e planeje a reversão.")
+    release.state = Release.State.CANCELLED
+    release.save()
+    event(release, actor, "CANCELLED", notes)
+    return release
+
+
+@transaction.atomic
+def close_release(*, actor, release, notes):
+    """Accept recorded outcomes without pretending a failed deployment succeeded."""
+    from integrations.release_models import ReleaseExecution
+
+    lock_releases()
+    release = Release.objects.select_for_update().get(pk=release.pk)
+    require(actor, RELEASE_CAP, "approve", release.unit_id)
+    if actor.pk != release.owner_id or release.state != "RUNNING" or not notes.strip():
+        raise ValidationError(
+            "O responsável deve registrar o aceite dos resultados do lançamento em execução."
+        )
+    if (
+        release.stages.filter(required=True).exclude(state__in=["ACCEPTED", "ROLLED_BACK", "FAILED"]).exists()
+        or ReleaseExecution.objects.filter(
+            stage__release=release, state__in=["QUEUED", "RUNNING", "VERIFYING"]
+        ).exists()
+    ):
+        raise ValidationError("Confirme os resultados de todas as etapas obrigatórias antes de encerrar.")
+    for stage in release.stages.filter(required=True, state__in=["ROLLED_BACK", "FAILED"]):
+        stage.accepted_by, stage.accepted_at, stage.acceptance_notes = actor, timezone.now(), notes
+        stage.save()
+    release.state, release.completed_at = Release.State.COMPLETED, timezone.now()
+    release.save()
+    event(release, actor, "COMPLETED", notes)
+    return release

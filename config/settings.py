@@ -273,3 +273,8 @@ LOGGING = {
     },
     "root": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO")},
 }
+
+# Destinations for release automation are explicitly provisioned by operations.
+RELEASE_ALLOWED_ORIGINS = set(filter(None, os.getenv("RELEASE_ALLOWED_ORIGINS", "").split(",")))
+RELEASE_ALLOWED_PRIVATE_ORIGINS = set(filter(None, os.getenv("RELEASE_ALLOWED_PRIVATE_ORIGINS", "").split(",")))
+RELEASE_CALLBACK_BASE_URL = os.getenv("RELEASE_CALLBACK_BASE_URL", "")
