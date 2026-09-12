@@ -1,14 +1,15 @@
 {% extends "admin/base_site.html" %}
+{% load i18n %}
 {% load i18n static %}
 
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'admin/css/login.css' %}">{% endblock %}
-{% block bodyclass %}{{ block.super }} login{% endblock %}
+{% block bodyclass %}{{ block.super }} {% translate "login" %}{% endblock %}
 {% block usertools %}{% endblock %}
 {% block nav-global %}{% endblock %}
 {% block nav-sidebar %}{% endblock %}
 
 {% block content %}
-{% if form.errors and not form.non_field_errors %}<p class="errornote">Corrija os erros abaixo.</p>{% endif %}
+{% if form.errors and not form.non_field_errors %}<p class="errornote">{% translate "Correct the errors below." %}</p>{% endif %}
 {% if form.non_field_errors %}{% for error in form.non_field_errors %}<p class="errornote">{{ error }}</p>{% endfor %}{% endif %}
 <div id="content-main">
   <form action="{{ app_path }}" method="post" id="login-form">{% csrf_token %}

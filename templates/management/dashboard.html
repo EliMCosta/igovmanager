@@ -1,26 +1,27 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% load l10n static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
-{% block title %}Visão geral{% endblock %}
+{% block title %}{% translate "Overview" %}{% endblock %}
 {% block content %}
 <div class="content-heading dashboard-heading">
   <div>
-    <span class="eyebrow text-primary">Painel executivo</span>
-    <h1>Visão geral</h1>
-    <p>Saúde integrada da governança, gestão, portfólio e operação de TIC no seu escopo.</p>
+    <span class="eyebrow text-primary">{% translate "Executive panel" %}</span>
+    <h1>{% translate "Overview" %}</h1>
+    <p>{% translate "Integrated health of ICT governance, management, portfolio and operation in its scope." %}</p>
   </div>
 </div>
 
-<div class="dashboard-context" aria-label="Contexto do painel">
+<div class="dashboard-context" aria-label="{% translate "Panel context" %}">
   <span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg> {{ filters.scope_label }}</span>
-  <span>Atualizado em {{ generated_at|date:"d/m/Y \à\s H:i" }}</span>
+  <span>{% translate "Updated" %} {{ generated_at|date:"SHORT_DATETIME_FORMAT" }}</span>
 </div>
 
-<nav class="nav nav-tabs mb-3" aria-label="Abas da Visão geral">
-  <a class="nav-link{% if tab == 'summary' %} active{% endif %}"{% if tab == 'summary' %} aria-current="page"{% endif %} href="?tab=summary">Resumo executivo</a>
-  <a class="nav-link{% if tab == 'planning' %} active{% endif %}"{% if tab == 'planning' %} aria-current="page"{% endif %} href="?tab=planning">Planejamento</a>
-  <a class="nav-link{% if tab == 'risks-contracts' %} active{% endif %}"{% if tab == 'risks-contracts' %} aria-current="page"{% endif %} href="?tab=risks-contracts">Riscos e contratos</a>
-  {% if show_compliance_navigation %}<a class="nav-link{% if tab == 'compliance' %} active{% endif %}"{% if tab == 'compliance' %} aria-current="page"{% endif %} href="?tab=compliance">Conformidade</a>{% endif %}
+<nav class="nav nav-tabs mb-3" aria-label="{% translate "Overview tabs" %}">
+  <a class="nav-link{% if tab == 'summary' %} active{% endif %}"{% if tab == 'summary' %} aria-current="page"{% endif %} href="?tab=summary">{% translate "Executive summary" %}</a>
+  <a class="nav-link{% if tab == 'planning' %} active{% endif %}"{% if tab == 'planning' %} aria-current="page"{% endif %} href="?tab=planning">{% translate "Planning" %}</a>
+  <a class="nav-link{% if tab == 'risks-contracts' %} active{% endif %}"{% if tab == 'risks-contracts' %} aria-current="page"{% endif %} href="?tab=risks-contracts">{% translate "Risks and contracts" %}</a>
+  {% if show_compliance_navigation %}<a class="nav-link{% if tab == 'compliance' %} active{% endif %}"{% if tab == 'compliance' %} aria-current="page"{% endif %} href="?tab=compliance">{% translate "Compliance" %}</a>{% endif %}
 </nav>
 {% if tab == 'summary' %}
   {% include "management/_dashboard_summary.html" %}

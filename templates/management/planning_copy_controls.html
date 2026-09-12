@@ -1,29 +1,30 @@
 {% extends "management/base.html" %}
-{% block title %}Copiar controles do catálogo SCF{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Copy SCF catalog controls" %}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><h1>Copiar controles do catálogo SCF</h1><p>{{ revision.plan.code }} · revisão {{ revision.revision }} · {{ baseline.program }} · SCF {{ baseline.release.version }}</p></div>{% module_link 'management:planning-pdca' hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:planning-pdca' revision.pk %}" title="Voltar ao PDCA" aria-label="Voltar ao PDCA">{% include "_action_icon.html" with name="back" label="Voltar ao PDCA" %}</a>{% endmodule_link %}</div>
-<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
-  <div class="filter-search"><label class="visually-hidden" for="q">Código ou texto</label><input id="q" name="q" type="search" class="form-control" value="{{ request.GET.q }}" placeholder="Código ou texto"></div>
+<div class="content-heading"><div><h1>{% translate "Copy SCF catalog controls" %}</h1><p>{{ revision.plan.code }} {% translate "· review" %} {{ revision.revision }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p></div>{% module_link "management:planning-pdca" hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:planning-pdca' revision.pk %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}</div>
+<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter List" %}">
+  <div class="filter-search"><label class="visually-hidden" for="q">{% translate "Code or text" %}</label><input id="q" name="q" type="search" class="form-control" value="{{ request.GET.q }}" placeholder="{% translate "Code or text" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="form-label" for="domain">Domínio</label><select id="domain" name="domain" class="form-select"><option value="">Todos</option>{% for domain in domains %}<option value="{{ domain.pk }}"{% if request.GET.domain == domain.pk|stringformat:'s' %} selected{% endif %}>{{ domain }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="form-label" for="domain">{% translate "Domain" %}</label><select id="domain" name="domain" class="form-select"><option value="">{% translate "All" %}</option>{% for domain in domains %}<option value="{{ domain.pk }}"{% if request.GET.domain == domain.pk|stringformat:'s' %} selected{% endif %}>{{ domain }}</option>{% endfor %}</select></div>
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-primary" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
+  <button class="btn-icon btn btn-primary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
+  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
 <section class="panel"><form method="post">{% csrf_token %}
 {{ form.non_field_errors }}{{ form.controls.errors }}
-<p>Selecione os controles para esta linha de base. A cópia preserva a origem SCF e as configurações dos controles já adicionados.</p>
-{% for control in page %}<details class="version-row"><summary><label><input type="checkbox" name="controls" value="{{ control.pk }}"> <strong>{{ control.code }}</strong> — {{ control.title }}</label></summary><p class="mt-2 text-preline">{{ control.description }}</p></details>{% empty %}<p>Nenhum controle encontrado.</p>{% endfor %}
+<p>{% translate "Select the controls for this baseline. The copy preserves the SCF source and the settings of the controls already added." %}</p>
+{% for control in page %}<details class="version-row"><summary><label><input type="checkbox" name="controls" value="{{ control.pk }}"> <strong>{{ control.code }}</strong> — {{ control.title }}</label></summary><p class="mt-2 text-preline">{{ control.description }}</p></details>{% empty %}<p>{% translate "No controls found." %}</p>{% endfor %}
 <div class="mt-3"><label for="{{ form.rationale.id_for_label }}" class="form-label">{{ form.rationale.label }}</label>{{ form.rationale }}{{ form.rationale.errors }}</div>
-<button class="btn btn-primary mt-3">Copiar controles selecionados</button>
+<button class="btn btn-primary mt-3">{% translate "Copy selected controls" %}</button>
 </form>
-<nav aria-label="Páginas do catálogo" class="mt-3">{% if page.has_previous %}<a href="?q={{ request.GET.q|urlencode }}&amp;domain={{ request.GET.domain|urlencode }}&amp;page={{ page.previous_page_number }}" class="btn-icon btn btn-sm btn-outline-secondary" aria-label="Anterior" title="Anterior">{% include "_action_icon.html" with name="back" label="Anterior" %}</a>{% endif %} · Página {{ page.number }} de {{ page.paginator.num_pages }} · {% if page.has_next %}<a href="?q={{ request.GET.q|urlencode }}&amp;domain={{ request.GET.domain|urlencode }}&amp;page={{ page.next_page_number }}" class="btn-icon btn btn-sm btn-outline-secondary" aria-label="Próxima" title="Próxima">{% include "_action_icon.html" with name="next" label="Próxima" %}</a>{% endif %}</nav>
-{% module_link 'compliance:baseline-detail' hide %}<a class="btn btn-outline-primary mt-3" href="{% url 'compliance:baseline-detail' baseline.pk %}">Configurar controles, responsáveis e avaliações</a>{% endmodule_link %}
+<nav aria-label="{% translate "Catalog pages" %}" class="mt-3">{% if page.has_previous %}<a href="?q={{ request.GET.q|urlencode }}&amp;domain={{ request.GET.domain|urlencode }}&amp;page={{ page.previous_page_number }}" class="btn-icon btn btn-sm btn-outline-secondary" aria-label="{% translate "Prev" %}" title="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</a>{% endif %} {% translate "· Page" %} {{ page.number }} {% translate "of" %} {{ page.paginator.num_pages }} · {% if page.has_next %}<a href="?q={{ request.GET.q|urlencode }}&amp;domain={{ request.GET.domain|urlencode }}&amp;page={{ page.next_page_number }}" class="btn-icon btn btn-sm btn-outline-secondary" aria-label="{% translate "Next" %}" title="{% translate "Next" %}">{% include "_action_icon.html" with name="next" label=_("Next") %}</a>{% endif %}</nav>
+{% module_link "compliance:baseline-detail" hide %}<a class="btn btn-outline-primary mt-3" href="{% url 'compliance:baseline-detail' baseline.pk %}">{% translate "Configure controls, guardians and evaluations" %}</a>{% endmodule_link %}
 </section>
 {% endblock %}

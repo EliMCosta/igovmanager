@@ -5,6 +5,7 @@ from datetime import date
 from typing import Protocol
 
 from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.utils.translation import gettext
 
 
 @dataclass(frozen=True)
@@ -47,9 +48,11 @@ _REGISTRY: dict[str, SourceAdapter] = {}
 def register_adapter(adapter: SourceAdapter) -> SourceAdapter:
     source_type = adapter.source_type.strip().casefold()
     if not source_type:
-        raise ImproperlyConfigured("Um adaptador de tarefas precisa declarar source_type.")
+        raise ImproperlyConfigured(gettext("A task adapter needs to declare source_type."))
     if source_type in _REGISTRY:
-        raise ImproperlyConfigured(f"Já existe adaptador de tarefas para {source_type}.")
+        raise ImproperlyConfigured(
+            gettext("There is already a task adaptor for {value0}.").format(value0=f"{source_type}")
+        )
     _REGISTRY[source_type] = adapter
     return adapter
 
@@ -77,5 +80,9 @@ def apply_source_assignment(*, task, assignee, actor) -> None:
         return
     adapter = get_adapter(task.source_type)
     if adapter is None:
-        raise ValidationError("A origem desta tarefa não permite alterar o responsável pela lista central.")
+        raise ValidationError(
+            gettext(
+                "The origin of this task does not allow changing the person responsible for the central list."
+            )
+        )
     adapter.apply_assignment(task=task, assignee=assignee, actor=actor)

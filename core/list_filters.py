@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from django.utils.translation import gettext
+
 
 def search_filter(
     name: str,
@@ -39,7 +41,7 @@ def choice_filter(
     value: str,
     choices: Iterable[tuple[object, object]],
     *,
-    empty_label: str = "Todos",
+    empty_label: str = gettext("All"),
     wide: bool = False,
 ) -> dict:
     return {
@@ -65,7 +67,7 @@ def list_filter_context(
     return {
         "filter_controls": list(controls),
         "filter_total": total,
-        "active_filter": " · ".join(label for label in active_labels if label),
+        "active_filter": " · ".join(str(label) for label in active_labels if label),
         "clear_filter_url": clear_url,
         "filter_id": filter_id,
     }

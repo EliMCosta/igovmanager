@@ -7,6 +7,7 @@ import uuid
 from typing import Any
 
 from django.db import models
+from django.utils.functional import Promise
 
 audit_actor_id: contextvars.ContextVar[int | None] = contextvars.ContextVar("audit_actor_id", default=None)
 audit_request_id: contextvars.ContextVar[uuid.UUID | None] = contextvars.ContextVar(
@@ -16,6 +17,8 @@ audit_source: contextvars.ContextVar[str] = contextvars.ContextVar("audit_source
 
 
 def json_value(value: Any) -> Any:
+    if isinstance(value, Promise):
+        return str(value)
     if isinstance(value, bytes):
         return f"<binário: {len(value)} bytes>"
     if isinstance(value, (datetime.date, datetime.datetime, datetime.time, decimal.Decimal, uuid.UUID)):

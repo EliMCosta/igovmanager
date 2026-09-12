@@ -5,6 +5,7 @@ from collections import defaultdict, deque
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.db.models import Q, QuerySet
+from django.utils.translation import gettext
 
 from core.models import CapabilityCode
 from core.permissions import globally_scoped, permitted_unit_ids
@@ -63,19 +64,21 @@ def validate_edge(edge: TopologyEdge) -> None:
     if not edge.source_id or not edge.target_id:
         return
     if edge.source_id == edge.target_id:
-        raise ValidationError("Um nó não pode depender de si mesmo.")
+        raise ValidationError(gettext("A knot can't depend on itself."))
     if (
         edge.source.kind == NodeKind.PRODUCT
         and edge.relation == RelationKind.COMPOSED_OF
         and edge.target.kind not in {NodeKind.APPLICATION, NodeKind.CI}
     ):
-        raise ValidationError({"relation": "Produtos são compostos por aplicações e itens de configuração."})
+        raise ValidationError(
+            {"relation": gettext("Products are composed of applications and configuration items.")}
+        )
     if edge.target.kind == NodeKind.PRODUCT and (
         edge.relation != RelationKind.DEPENDS_ON
         or edge.source.kind not in {NodeKind.BUSINESS_SERVICE, NodeKind.TECHNICAL_SERVICE}
     ):
         raise ValidationError(
-            {"relation": "Um produto pode ser dependência de um serviço de negócio ou técnico."}
+            {"relation": gettext("A product can be dependent on a business or technical service.")}
         )
     allowed_sources, allowed_targets = ALLOWED_RELATIONS[edge.relation]
     process_service_dependency = (
@@ -89,8 +92,11 @@ def validate_edge(edge: TopologyEdge) -> None:
         raise ValidationError(
             {
                 "relation": (
-                    f"Combinação inválida: {edge.source.get_kind_display()} → "
-                    f"{edge.target.get_kind_display()} para {edge.get_relation_display().lower()}."
+                    gettext("Invalid combination: {value0} → {value1} for {value2}.").format(
+                        value0=f"{edge.source.get_kind_display()}",
+                        value1=f"{edge.target.get_kind_display()}",
+                        value2=f"{edge.get_relation_display().lower()}",
+                    )
                 )
             }
         )
@@ -106,7 +112,7 @@ def validate_edge(edge: TopologyEdge) -> None:
             .exists()
         )
     if creates_cycle:
-        raise ValidationError("A relação criaria um ciclo na topologia.")
+        raise ValidationError(gettext("The relationship would create a cycle in topology."))
 
 
 def _rebuild_postgresql() -> None:
@@ -336,7 +342,7 @@ def set_process_services(
         else set(Service.objects.values_list("pk", flat=True))
     )
     if not requested_ids <= editable_ids:
-        raise ValidationError("Um serviço vinculado está fora do seu escopo de unidade.")
+        raise ValidationError(gettext("A linked service is outside your scope of unity."))
 
     source = process.topology_node
     current = TopologyEdge.objects.filter(
@@ -353,7 +359,7 @@ def set_process_services(
     targets = TopologyNode.objects.filter(service_id__in=missing_ids).select_related("service")
     target_by_service = {item.service_id: item for item in targets}
     if set(target_by_service) != missing_ids:
-        raise ValidationError("Todos os serviços selecionados devem possuir um nó de topologia.")
+        raise ValidationError(gettext("All selected services must have a topology node."))
     for service_id in missing_ids:
         TopologyEdge.objects.create(
             source=source,

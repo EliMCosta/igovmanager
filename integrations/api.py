@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import decorators, permissions, response, status, viewsets
 
@@ -49,7 +50,9 @@ class AdminIntegrationPermission(permissions.BasePermission):
                 "read",
                 unit_id="",
             )
-        action = "create" if request.method == "POST" else "delete" if request.method == "DELETE" else "update"
+        action = (
+            "create" if request.method == "POST" else "delete" if request.method == "DELETE" else "update"
+        )
         return has_action_capability(
             request.user,
             CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
@@ -97,7 +100,7 @@ class ExternalMappingViewSet(viewsets.ReadOnlyModelViewSet):
             "execute",
             unit_id="",
         ):
-            return response.Response({"detail": "Sem permissão."}, status=status.HTTP_403_FORBIDDEN)
+            return response.Response({"detail": gettext("No permission.")}, status=status.HTTP_403_FORBIDDEN)
         mapping = self.get_object()
         payload = ReconciliationInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)

@@ -25,6 +25,8 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     AssessmentState,
@@ -141,7 +143,7 @@ def _donut_style(segments: list[dict]) -> str:
         stops.append(f"{CHART_COLORS[item['tone']]} {start}% {min(current, Decimal('100'))}%")
     if current < 100:
         stops.append(f"{CHART_COLORS['neutral']} {current}% 100%")
-    return f"background: conic-gradient({', '.join(stops)})"
+    return "background: conic-gradient({value0})".format(value0=f"{', '.join(stops)}")
 
 
 def _balanced_priorities(items: list[dict], *, limit: int, per_domain: int = 2) -> list[dict]:
@@ -212,9 +214,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
     medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds()
     access = _DashboardAccess(user)
-    selector_unit_ids = set(
-        available_management_units(user).values_list("pk", flat=True)
-    )
+    selector_unit_ids = set(available_management_units(user).values_list("pk", flat=True))
     units, selected_unit = _resolve_unit(raw_unit.strip(), selector_unit_ids, user)
 
     def resource_unit_ids(*capabilities):
@@ -254,9 +254,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         GovernanceRisk.objects.all(),
         selected_unit,
         resource_unit_ids(CapabilityCode.GOVERNANCE_MANAGE),
-    ).exclude(
-        status=RiskStatus.CLOSED
-    )
+    ).exclude(status=RiskStatus.CLOSED)
     risk_queryset = risk_queryset.annotate(
         _dashboard_score=ExpressionWrapper(
             F("residual_probability") * F("residual_impact"),
@@ -413,7 +411,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         today=today,
         settings=renewal_settings,
     )
-    money_field = DecimalField(max_digits=18, decimal_places=2)
+    money_field = DecimalField(max_digits=20, decimal_places=4)
     renewal_rows = active_contract_queryset.values("_dashboard_renewal_state").annotate(
         total=Count("pk"),
         value=Coalesce(Sum("current_value"), Value(Decimal("0")), output_field=money_field),
@@ -618,7 +616,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 indicator_counts[MeasurementResult.MISSED],
                 "danger",
             ),
-            ("NO_DATA", "Sem medição aprovada", indicators_without_data, "neutral"),
+            ("NO_DATA", gettext("No measurement approved"), indicators_without_data, "neutral"),
         ]
     )
     for segment in indicator_segments:
@@ -641,9 +639,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         all_scoped_assessments = all_scoped_assessments.filter(
             unit_scope_query(selected_unit, "campaign__program__unit")
         )
-    compliance_access = access.has_capability_in_scope(CapabilityCode.COMPLIANCE_VIEW, selected_unit) or access.has_capability_in_scope(
-        CapabilityCode.COMPLIANCE_ASSURANCE_READ, selected_unit
-    )
+    compliance_access = access.has_capability_in_scope(
+        CapabilityCode.COMPLIANCE_VIEW, selected_unit
+    ) or access.has_capability_in_scope(CapabilityCode.COMPLIANCE_ASSURANCE_READ, selected_unit)
     programs = ComplianceProgram.objects.select_related(
         "unit", "parent", "current_baseline", "current_baseline__release"
     )
@@ -741,19 +739,19 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     pdca_attention = governance_attention(user, cycles=visible_cycles, today=today)
     planning_overview = [
         {
-            "label": "Ciclos acessíveis",
+            "label": gettext("Accessible cycles"),
             "value": len(visible_cycles),
             "url": reverse("management:planning-list"),
         },
         {
-            "label": "Planos aprovados",
+            "label": gettext("Approved plans"),
             "value": ICTPlan.objects.filter(
                 cycle_id__in=[cycle.pk for cycle in visible_cycles], current_revision__isnull=False
             ).count(),
             "url": _filtered_url("management:planning-list", focus="approved-plans"),
         },
         {
-            "label": "Ciclos em atenção",
+            "label": gettext("Attention Cycles"),
             "value": planning_cycles_in_attention(planning_cycles, today=today).count(),
             "url": _filtered_url("management:planning-list", focus="attention-cycles"),
         },
@@ -764,9 +762,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 "url": _filtered_url("management:dashboard", tab="summary") + "#scope-priorities-title",
             }
             for key, label in [
-                ("pending", "Autorizações pendentes"),
-                ("expired", "Regularizações vencidas"),
-                ("improvements", "Melhorias abertas"),
+                ("pending", gettext("Commitments pending")),
+                ("expired", gettext("Overcome Regulations")),
+                ("improvements", gettext("Open improvements")),
             ]
         ],
     ]
@@ -779,12 +777,19 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         due_date = row["due_date"]
         item = _priority_item(
             identity=revision.pk,
-            domain="PDCA",
-            title=f"{revision.plan.code} · revisão {revision.revision}",
+            domain="pdca",
+            title=format_lazy(
+                gettext_lazy("{value0} · revision {value1}"),
+                value0=f"{revision.plan.code}",
+                value1=f"{revision.revision}",
+            ),
             unit=None,
             state=(
-                f"{row['pending']} autorizações pendentes · "
-                f"{row['expired']} regularizações vencidas · {row['improvements']} melhorias abertas"
+                gettext(
+                    "{value0} outstanding commitments · {value1} expired adjustments · {value2} open improvements"
+                ).format(
+                    value0=f"{row['pending']}", value1=f"{row['expired']}", value2=f"{row['improvements']}"
+                )
             ),
             url=reverse("management:planning-pdca", args=[revision.pk]),
             urgency=0 if due_date and due_date < today else 1,
@@ -797,10 +802,10 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         priorities.append(
             _priority_item(
                 identity=item.pk,
-                domain="Estratégia",
+                domain="estrategia",
                 title=f"{item.code} · {item.title}",
                 unit=item.unit,
-                state="Prazo vencido" if item.is_overdue else item.get_status_display(),
+                state=gettext("Time limit expired") if item.is_overdue else item.get_status_display(),
                 url=reverse("management:objective-detail", args=[item.pk]),
                 urgency=0 if item.is_overdue else 1,
                 due_date=item.target_date,
@@ -814,10 +819,10 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             priorities.append(
                 _priority_item(
                     identity=item.pk,
-                    domain="Decisões",
+                    domain="decisoes",
                     title=f"{item.reference} · {item.title}",
                     unit=item.unit,
-                    state="Prazo vencido" if item.is_overdue else item.get_status_display(),
+                    state=gettext("Time limit expired") if item.is_overdue else item.get_status_display(),
                     url=reverse("management:decision-detail", args=[item.pk]),
                     urgency=0 if item.is_overdue else 2,
                     due_date=item.due_date,
@@ -830,10 +835,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         priorities.append(
             _priority_item(
                 identity=item.pk,
-                domain="Riscos",
+                domain="riscos",
                 title=f"{item.code} · {item.title}",
                 unit=item.unit,
-                state="Revisão vencida" if item.review_overdue else f"Risco {item.residual_level.lower()}",
+                state=gettext("Review overdue")
+                if item.review_overdue
+                else gettext("Risk {value0}").format(value0=f"{item.residual_level.lower()}"),
                 url=reverse("management:risk-detail", args=[item.pk]),
                 urgency=0 if item.review_overdue else 1,
                 due_date=item.next_review,
@@ -845,10 +852,10 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             priorities.append(
                 _priority_item(
                     identity=item.pk,
-                    domain="Indicadores",
+                    domain="indicadores",
                     title=f"{item.code} · {item.name}",
                     unit=item.unit,
-                    state="Sem medição aprovada",
+                    state=gettext("No measurement approved"),
                     url=reverse("management:indicator-detail", args=[item.pk]),
                     urgency=2,
                     assignees=[item.owner_id],
@@ -858,7 +865,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             priorities.append(
                 _priority_item(
                     identity=item.pk,
-                    domain="Indicadores",
+                    domain="indicadores",
                     title=f"{item.code} · {item.name}",
                     unit=item.unit,
                     state=MeasurementResult(item._dashboard_result).label,
@@ -873,8 +880,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         priorities.append(
             _priority_item(
                 identity=item.pk,
-                domain="Contratos",
-                title=f"Contrato {item.display_number}",
+                domain="contratos",
+                title=format_lazy(gettext_lazy("Contract {value0}"), value0=f"{item.display_number}"),
                 unit=item.unit,
                 state=RenewalState(renewal_state).label,
                 url=reverse("management:contract-detail", args=[item.pk]),
@@ -893,10 +900,10 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         priorities.append(
             _priority_item(
                 identity=item.pk,
-                domain="Obrigações",
+                domain="obrigacoes",
                 title=item.title,
                 unit=item.contract.unit,
-                state="Prazo vencido" if item.is_overdue else item.get_status_display(),
+                state=gettext("Time limit expired") if item.is_overdue else item.get_status_display(),
                 url=reverse("management:contract-detail", args=[item.contract_id]),
                 urgency=0 if item.is_overdue else 2,
                 due_date=item.due_date,
@@ -911,10 +918,10 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         priorities.append(
             _priority_item(
                 identity=item.pk,
-                domain="Processos",
+                domain="processos",
                 title=f"{item.code} · {item.name}",
                 unit=item.unit,
-                state="Revisão vencida" if item.review_overdue else "Revisão próxima",
+                state=gettext("Review overdue") if item.review_overdue else gettext("Next revision"),
                 url=reverse("management:process-detail", args=[item.pk]),
                 urgency=0 if item.review_overdue else 2,
                 due_date=item.next_review,
@@ -931,10 +938,10 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         priorities.append(
             _priority_item(
                 identity=item.pk,
-                domain="Continuidade",
+                domain="continuidade",
                 title=f"{item.code} · {item.title}",
                 unit=item.unit,
-                state="Revisão vencida" if item.review_overdue else item.get_status_display(),
+                state=gettext("Review overdue") if item.review_overdue else item.get_status_display(),
                 url=reverse("management:continuity-detail", args=[item.pk]),
                 urgency=0
                 if item.review_overdue
@@ -952,10 +959,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         priorities.append(
             _priority_item(
                 identity=item.pk,
-                domain="Documentos direcionadores",
+                domain="documentos-direcionadores",
                 title=f"{item.code} · {revision.title}",
                 unit=item.unit,
-                state="Vigência expirada" if revision.effective_status == "EXPIRED" else "Revisão vencida",
+                state=gettext("Duration expired")
+                if revision.effective_status == "EXPIRED"
+                else gettext("Review overdue"),
                 url=reverse("management:guiding-document-detail", args=[item.pk]),
                 urgency=0,
                 due_date=revision.effective_to
@@ -970,10 +979,10 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         priorities.append(
             _priority_item(
                 identity=item.pk,
-                domain="Mudanças",
+                domain="mudancas",
                 title=f"{item.external_reference} · {item.title}",
                 unit=item.unit,
-                state="Aguardando decisão",
+                state=gettext("Awaiting decision"),
                 url=reverse("management:change-detail", args=[item.pk]),
                 urgency=1,
                 due_date=timezone.localdate(item.planned_start),
@@ -991,10 +1000,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         priorities.append(
             _priority_item(
                 identity=item.pk,
-                domain="Fornecedores",
-                title=f"Plano de ação · {item.supplier.legal_name}",
+                domain="fornecedores",
+                title=format_lazy(
+                    gettext_lazy("Action plan · {value0}"), value0=f"{item.supplier.legal_name}"
+                ),
                 unit=item.unit,
-                state="Prazo vencido" if item.action_due < today else "Prazo próximo",
+                state=gettext("Time limit expired") if item.action_due < today else gettext("Next deadline"),
                 url=reverse("management:supplier-evaluation-detail", args=[item.pk]),
                 urgency=0 if item.action_due < today else 2,
                 due_date=item.action_due,
@@ -1008,10 +1019,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             priorities.append(
                 _priority_item(
                     identity=item.pk,
-                    domain="Conformidade",
-                    title=f"Avaliação · {item.program_control.control.code}",
+                    domain="conformidade",
+                    title=format_lazy(
+                        gettext_lazy("Evaluation · {value0}"), value0=f"{item.program_control.control.code}"
+                    ),
                     unit=item.campaign.program.unit,
-                    state="Prazo vencido" if item.overdue else item.get_state_display(),
+                    state=gettext("Time limit expired") if item.overdue else item.get_state_display(),
                     url=reverse("compliance:assessment-detail", args=[item.pk]),
                     urgency=0 if item.overdue else 2,
                     due_date=item.due_date,
@@ -1026,8 +1039,8 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             priorities.append(
                 _priority_item(
                     identity=item.pk,
-                    domain="Conformidade",
-                    title=f"Achado · {item.title}",
+                    domain="conformidade",
+                    title=format_lazy(gettext_lazy("Finding · {value0}"), value0=f"{item.title}"),
                     unit=item.program.unit,
                     state=state,
                     url=reverse("compliance:finding-detail", args=[item.pk]),
@@ -1039,9 +1052,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
 
     kpis = [
         {
-            "label": "Objetivos em atenção",
+            "label": gettext("Objectives in attention"),
             "value": attention_objective_count,
-            "detail": f"de {open_objective_count} objetivo(s) aberto(s)",
+            "detail": gettext("of {value0} open target(s)").format(value0=f"{open_objective_count}"),
             "icon": "target",
             "tone": "attention" if attention_objective_count else "default",
             "url": reverse("management:objective-list"),
@@ -1050,9 +1063,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "format": "number",
         },
         {
-            "label": "Riscos altos ou críticos",
+            "label": gettext("High or critical risks"),
             "value": high_risk_count,
-            "detail": f"de {open_risk_count} risco(s) aberto(s)",
+            "detail": gettext("of {value0} open risk(s)").format(value0=f"{open_risk_count}"),
             "icon": "risk",
             "tone": "danger" if high_risk_count else "default",
             "url": reverse("management:risk-list"),
@@ -1061,9 +1074,11 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "format": "number",
         },
         {
-            "label": "Indicadores em atenção",
+            "label": gettext("Indicators at attention"),
             "value": indicators_attention,
-            "detail": f"{indicators_without_data} sem medição aprovada",
+            "detail": gettext("{value0} without approved measurement").format(
+                value0=f"{indicators_without_data}"
+            ),
             "icon": "indicator",
             "tone": "attention" if indicators_attention or indicators_without_data else "default",
             "url": reverse("management:indicator-list"),
@@ -1072,14 +1087,16 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "format": "number",
         },
         {
-            "label": "Cobertura de conformidade",
+            "label": gettext("Conformity coverage"),
             "value": posture["coverage"] if compliance_state != "restricted" else None,
             "detail": (
-                f"{compliance_results['PARCIAL'] + compliance_results['NAO_CONFORME']} resultado(s) em atenção"
+                gettext("{value0} result(s) in attention").format(
+                    value0=f"{compliance_results['PARCIAL'] + compliance_results['NAO_CONFORME']}"
+                )
                 if compliance_state == "ready"
-                else "Sem controles efetivos"
+                else gettext("No effective controls")
                 if compliance_state == "empty"
-                else "Módulo não autorizado"
+                else gettext("Unauthorised module")
             ),
             "icon": "check-circle",
             "tone": "attention"
@@ -1092,9 +1109,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "state": compliance_state,
         },
         {
-            "label": "Continuidade em atenção",
+            "label": gettext("Continuity in attention"),
             "value": attention_plan_count,
-            "detail": f"de {active_plan_count} plano(s) vigente(s)",
+            "detail": gettext("of {value0} existing plan(s)").format(value0=f"{active_plan_count}"),
             "icon": "continuity",
             "tone": "attention" if attention_plan_count else "default",
             "url": reverse("management:continuity-list"),
@@ -1103,12 +1120,14 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "format": "number",
         },
         {
-            "label": "Contratos críticos exigindo ação",
+            "label": gettext("Critical contracts requiring action"),
             "value": critical_action_total,
             "detail": (
-                f"{critical_action_counts[RenewalState.URGENT]} urgente(s) · "
-                f"{critical_action_counts[RenewalState.EXPIRED]} vencido(s) · "
-                f"{critical_action_counts[RenewalState.NO_DATE]} sem data"
+                gettext("{value0} urgent(s) · {value1} expired · {value2} without date").format(
+                    value0=f"{critical_action_counts[RenewalState.URGENT]}",
+                    value1=f"{critical_action_counts[RenewalState.EXPIRED]}",
+                    value2=f"{critical_action_counts[RenewalState.NO_DATE]}",
+                )
             ),
             "icon": "contracts",
             "tone": "danger" if critical_action_total else "default",
@@ -1129,12 +1148,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
 
     domain_overview = [
         {
-            "title": "Direção e governança",
+            "title": gettext_lazy("Directorate and governance"),
             "icon": "governance",
             "url": reverse("management:planning-list"),
             "items": [
                 {
-                    "label": "Decisões abertas",
+                    "label": gettext("Open decisions"),
                     "value": decisions_open,
                     "url": _filtered_url("management:decision-list", focus="open"),
                     "details": [
@@ -1146,12 +1165,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     ],
                 },
                 {
-                    "label": "Documentos direcionadores em atenção",
+                    "label": gettext("Directional documents in attention"),
                     "value": guiding_documents_attention,
                     "url": _filtered_url("management:guiding-document-list", focus="attention"),
                 },
                 {
-                    "label": "Lacunas RASCI",
+                    "label": gettext("RASCI lacunas"),
                     "value": rasci_gaps,
                     "state": compliance_state,
                     "url": _filtered_url("compliance:effective-control-list", issue="rasci-gap"),
@@ -1159,53 +1178,53 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             ],
         },
         {
-            "title": "Portfólio",
+            "title": gettext_lazy("Portfolio"),
             "icon": "briefcase",
             "url": reverse("management:service-list"),
             "items": [
                 {
-                    "label": "Projetos ativos",
+                    "label": gettext("Active projects"),
                     "value": len(active_projects),
                     "url": _filtered_url("management:project-list", status=WorkProjectStatus.ACTIVE),
                 },
                 {
-                    "label": "Projetos em atenção",
+                    "label": gettext("Projects at attention"),
                     "value": sum(project.health in {"OVERDUE", "ATTENTION"} for project in active_projects),
                     "url": _filtered_url(
                         "management:project-list", status=WorkProjectStatus.ACTIVE, health="ACTION_REQUIRED"
                     ),
                 },
                 {
-                    "label": "Serviços ativos",
+                    "label": gettext("Active services"),
                     "value": service_counts["active"],
                     "url": _filtered_url("management:service-list", focus="active"),
                     "details": [
                         {
                             "value": service_counts["critical"],
-                            "label": "críticos/altos",
+                            "label": gettext("critical/high"),
                             "url": _filtered_url("management:service-list", focus="high"),
                         }
                     ],
                 },
                 {
-                    "label": "Processos ativos",
+                    "label": gettext("Active processes"),
                     "value": process_counts["active"],
                     "url": _filtered_url("management:process-list", focus="active"),
                     "details": [
                         {
                             "value": process_counts["critical"],
-                            "label": "críticos/altos",
+                            "label": gettext("critical/high"),
                             "url": _filtered_url("management:process-list", focus="high"),
                         },
                         {
                             "value": process_counts["overdue"],
-                            "label": "revisão(ões) vencida(s)",
+                            "label": gettext("revision(s) expired"),
                             "url": _filtered_url("management:process-list", focus="overdue"),
                         },
                     ],
                 },
                 {
-                    "label": "Fornecedores visíveis",
+                    "label": gettext("Displayed suppliers"),
                     "value": supplier_count,
                     "detail": f"{blocked_supplier_count} impedido(s)",
                     "url": _filtered_url("management:supplier-list", focus="visible"),
@@ -1218,7 +1237,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     ],
                 },
                 {
-                    "label": "Contratos ativos",
+                    "label": gettext("Active contracts"),
                     "value": contract_metrics["total"],
                     "detail": current_value,
                     "detail_format": "currency",
@@ -1227,7 +1246,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                         {
                             "value": current_value,
                             "format": "currency",
-                            "label": "sob gestão",
+                            "label": gettext("under management"),
                             "url": _filtered_url("management:contract-list", focus="active"),
                         }
                     ],
@@ -1235,27 +1254,27 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             ],
         },
         {
-            "title": "Operação e resiliência",
+            "title": gettext_lazy("Operation and resilience"),
             "icon": "continuity",
             "url": reverse("management:continuity-list"),
             "items": [
                 {
-                    "label": "Mudanças aguardando decisão",
+                    "label": gettext("Changes awaiting decision"),
                     "value": changes_waiting,
                     "url": _filtered_url("management:change-list", focus="action-required"),
                 },
                 {
-                    "label": "Planos de continuidade em atenção",
+                    "label": gettext("Continuity Plans in Attention"),
                     "value": attention_plan_count,
                     "url": _filtered_url("management:continuity-list", focus="attention"),
                 },
                 {
-                    "label": "Ações de fornecedores vencidas",
+                    "label": gettext("Actions of unsuccessful suppliers"),
                     "value": supplier_actions_overdue,
                     "url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
                 },
                 {
-                    "label": "Nota média dos fornecedores",
+                    "label": gettext("Average supplier’s note"),
                     "value": average_supplier_score,
                     "format": "decimal",
                     "state": "ready" if average_supplier_score is not None else "empty",
@@ -1270,9 +1289,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "units": units,
             "selected_unit": selected_unit,
             "selected_unit_id": str(selected_unit.pk) if selected_unit else "",
-            "scope_label": f"{selected_unit.code} e unidades subordinadas"
+            "scope_label": gettext("{value0} and subordinated units").format(value0=f"{selected_unit.code}")
             if selected_unit
-            else "Todo o meu escopo",
+            else gettext("All units in my scope"),
         },
         "kpis": kpis,
         "charts": {

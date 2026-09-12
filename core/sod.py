@@ -3,13 +3,14 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from django.db import connection
+from django.utils.translation import gettext
 
 from .models import AccessRole, RoleAssignment, SegregationRule
 
 
 def canonical_pair(role_a: str, role_b: str) -> tuple[str, str]:
     if role_a == role_b:
-        raise ValueError("Um papel não pode ser incompatível consigo mesmo.")
+        raise ValueError(gettext("A role cannot be incompatible with itself."))
     return tuple(sorted((str(role_a), str(role_b))))
 
 
@@ -91,8 +92,15 @@ def validate_assignment_roles(user_id: int, role_ids: Iterable[str]) -> None:
     pairs = conflicting_pairs(role_ids)
     if not pairs:
         return
-    labels = ", ".join(f"{pair.role_a.name} × {pair.role_b.name}" for pair in pairs)
-    raise ValueError(f"A atribuição viola a Matriz de Segregação de Funções: {labels}.")
+    labels = ", ".join(
+        gettext("{value0} × {value1}").format(value0=f"{pair.role_a.name}", value1=f"{pair.role_b.name}")
+        for pair in pairs
+    )
+    raise ValueError(
+        gettext("The assignment violates the Function Segregation Matrix: {value0}.").format(
+            value0=f"{labels}"
+        )
+    )
 
 
 def role_has_configuration_only(role: AccessRole) -> bool:

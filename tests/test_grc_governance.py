@@ -550,7 +550,7 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     )
     save_revision_source(revision, url=revision.url)
 
-    with pytest.raises(ValidationError, match="ao menos um OEI"):
+    with pytest.raises(ValidationError, match="ao menos um objetivo organizacional"):
         submit_revision(revision, author, reviewer)
 
     public_identity = InstitutionalObjective.objects.create(
@@ -621,7 +621,7 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     public_response = client.get(reverse("public:guiding-document-detail", args=[document.slug]))
     assert public_response.status_code == 200
     public_body = public_response.content.decode()
-    assert "Objetivos Estratégicos Institucionais (OEIs)" in public_body
+    assert "Objetivos organizacionais" in public_body
     assert "Elevar a qualidade dos serviços institucionais" in public_body
     assert "Conteúdo não público omitido." in public_body
     assert restricted_objective.title not in public_body
@@ -880,7 +880,10 @@ def test_normative_owner_without_permission_cannot_receive_or_read_document(clie
             visibility=GuidingDocumentVisibility.INTERNAL,
         )
     document = GuidingDocument.objects.create(
-        code="POL-OWNER", kind="POLICY", unit=unit, owner=manager,
+        code="POL-OWNER",
+        kind="POLICY",
+        unit=unit,
+        owner=manager,
         visibility=GuidingDocumentVisibility.INTERNAL,
     )
     revision = _draft_revision(document, release, control, manager)
@@ -890,9 +893,17 @@ def test_normative_owner_without_permission_cannot_receive_or_read_document(clie
     list_response = client.get(reverse("management:guiding-document-list"))
     assert list_response.status_code == 200
     assert "POL-OWNER" not in list_response.content.decode()
-    assert client.get(reverse("management:guiding-document-detail", args=[document.pk])).status_code in {403, 404}
-    assert client.get(f"/api/v1/governanca/documentos-direcionadores/{document.pk}/").status_code in {403, 404}
-    assert client.get(f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/").status_code in {403, 404}
+    assert client.get(reverse("management:guiding-document-detail", args=[document.pk])).status_code in {
+        403,
+        404,
+    }
+    assert client.get(f"/api/v1/governanca/documentos-direcionadores/{document.pk}/").status_code in {
+        403,
+        404,
+    }
+    assert client.get(
+        f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/"
+    ).status_code in {403, 404}
 
 
 @pytest.mark.django_db

@@ -93,7 +93,9 @@ def test_disabled_tasks_preserve_project_gantt_without_links_or_editor(project_s
 
 def task_for(actor, project, title, **values):
     if project and values.get("structure_type", "ACTIVITY") != "PACKAGE" and "parent" not in values:
-        values["parent"] = project.tasks.get(title="Entrega principal", structure_type="PACKAGE", parent__isnull=True)
+        values["parent"] = project.tasks.get(
+            title="Entrega principal", structure_type="PACKAGE", parent__isnull=True
+        )
     day = timezone.localdate()
     return create_task(
         actor=actor,
@@ -124,7 +126,9 @@ def test_kanban_drag_controls_follow_task_availability(project_setup, client, di
         assert (marker in body) is not disabled
 
 
-def test_read_only_project_creator_keeps_detail_access_without_membership(project_setup, client, user_factory):
+def test_read_only_project_creator_keeps_detail_access_without_membership(
+    project_setup, client, user_factory
+):
     from work.services import update_project
 
     actor, project = project_setup
@@ -132,9 +136,12 @@ def test_read_only_project_creator_keeps_detail_access_without_membership(projec
     project = update_project(actor=actor, project=project, manager=manager)
     project.tasks.filter(structure_type="PACKAGE", assignee=actor).update(assignee=project.manager)
     project.memberships.filter(user=actor).delete()
-    actor.role_assignments.get().role.capabilities.set([
-        "portfolio.projects.read", "management.tasks.read",
-    ])
+    actor.role_assignments.get().role.capabilities.set(
+        [
+            "portfolio.projects.read",
+            "management.tasks.read",
+        ]
+    )
     client.force_login(actor)
     response = client.get(reverse("management:project-detail", args=[project.pk]))
     assert response.context["detailed"]
@@ -147,16 +154,20 @@ def test_read_only_project_creator_keeps_detail_access_without_membership(projec
 def test_kanban_execution_without_order_permission(project_setup, client):
     actor, project = project_setup
     task = task_for(actor, project, "Executar sem ordenar")
-    actor.role_assignments.get().role.capabilities.set([
-        "portfolio.projects.read", "management.tasks.read", "management.tasks.execute",
-    ])
+    actor.role_assignments.get().role.capabilities.set(
+        [
+            "portfolio.projects.read",
+            "management.tasks.read",
+            "management.tasks.execute",
+        ]
+    )
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
     assert response.status_code == 200
     html = response.content.decode()
     assert "data-card-handle" in html
     assert '<option value="start">' in html
-    assert 'Mover para o fim da coluna</option>' not in html
+    assert "Mover para o fim da coluna</option>" not in html
     assert not response.context["rows"][0]["can_order"]
     moved = client.post(
         reverse("management:project-card-move", args=[project.pk, task.pk]),
@@ -168,9 +179,13 @@ def test_kanban_execution_without_order_permission(project_setup, client):
 
 def test_team_link_uses_assignment_permission(project_setup, client):
     actor, project = project_setup
-    actor.role_assignments.get().role.capabilities.set([
-        "portfolio.projects.read", "portfolio.projects.assign", "management.tasks.read",
-    ])
+    actor.role_assignments.get().role.capabilities.set(
+        [
+            "portfolio.projects.read",
+            "portfolio.projects.assign",
+            "management.tasks.read",
+        ]
+    )
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "equipe"]))
     assert response.status_code == 200
@@ -182,8 +197,10 @@ def test_closed_project_hides_task_creation(project_setup, client, tab):
     actor, project = project_setup
     project = transition_project(actor=actor, project=project, target_status="CANCELLED", justification="Fim")
     client.force_login(actor)
-    url = reverse("management:project-workspace", args=[project.pk, tab]) if tab else reverse(
-        "management:project-detail", args=[project.pk]
+    url = (
+        reverse("management:project-workspace", args=[project.pk, tab])
+        if tab
+        else reverse("management:project-detail", args=[project.pk])
     )
     response = client.get(url)
     assert response.status_code == 200
@@ -289,8 +306,17 @@ def test_work_package_dates_follow_activity_boundaries(project_setup):
     delivery = project.tasks.get(title="Entrega principal")
     package = task_for(actor, project, "Pacote", structure_type="PACKAGE", parent=delivery)
     today = timezone.localdate()
-    first = task_for(actor, project, "Primeira", parent=package, start_date=today, due_date=today + timedelta(days=2))
-    last = task_for(actor, project, "Última", parent=package, start_date=today + timedelta(days=4), due_date=today + timedelta(days=8))
+    first = task_for(
+        actor, project, "Primeira", parent=package, start_date=today, due_date=today + timedelta(days=2)
+    )
+    last = task_for(
+        actor,
+        project,
+        "Última",
+        parent=package,
+        start_date=today + timedelta(days=4),
+        due_date=today + timedelta(days=8),
+    )
 
     def assert_boundaries(start, end):
         package.refresh_from_db()
@@ -300,7 +326,9 @@ def test_work_package_dates_follow_activity_boundaries(project_setup):
         assert (row["start"], row["end"]) == (start.isoformat(), end.isoformat())
         from work.gantt_services import editor_data
 
-        row = next(row for row in editor_data(actor=actor, project=project)["tasks"] if row["id"] == str(package.pk))
+        row = next(
+            row for row in editor_data(actor=actor, project=project)["tasks"] if row["id"] == str(package.pk)
+        )
         assert (row["start"], row["end"]) == (start.isoformat(), end.isoformat())
 
     assert_boundaries(first.start_date, last.due_date)
@@ -546,7 +574,9 @@ def test_pending_dependencies_include_only_unmet_requirements(project_setup, cli
     ready.status = "DONE"
     ready.closed_at = timezone.now() - timedelta(days=10)
     ready.save()
-    TaskDependency.objects.create(predecessor=ready, successor=successor, dependency_type="FF", created_by=actor)
+    TaskDependency.objects.create(
+        predecessor=ready, successor=successor, dependency_type="FF", created_by=actor
+    )
     rows = workspace_data(project, actor)["tasks"]
     pending = next(row for row in rows if row["id"] == str(successor.pk))["pending_dependencies"]
     assert {item["title"] for item in pending} == {
@@ -713,11 +743,9 @@ def test_card_move_preserves_workspace_filters(project_setup, client, as_json):
         headers={"Accept": "application/json"} if as_json else {},
     )
     assert response.status_code == (200 if as_json else 302)
-    assert (
-        (response.json()["url"] if as_json else response.url)
-        == reverse("management:project-workspace", args=[project.pk, "kanban"])
-        + "?q=Filtrada&priority=NORMAL"
-    )
+    assert (response.json()["url"] if as_json else response.url) == reverse(
+        "management:project-workspace", args=[project.pk, "kanban"]
+    ) + "?q=Filtrada&priority=NORMAL"
 
 
 @pytest.mark.parametrize("as_json", [False, True])
@@ -808,10 +836,13 @@ def test_kanban_manager_can_move_member_card_through_execution(project_setup, cl
         assert task.assignee_id == member.pk
 
 
-@pytest.mark.parametrize("permission,hidden_actions", [
-    ("execute", {"start", "block", "done"}),
-    ("delete", {"cancel"}),
-])
+@pytest.mark.parametrize(
+    "permission,hidden_actions",
+    [
+        ("execute", {"start", "block", "done"}),
+        ("delete", {"cancel"}),
+    ],
+)
 def test_kanban_actions_respect_explicit_permissions(project_setup, client, permission, hidden_actions):
     actor, project = project_setup
     task_for(actor, project, "Permissões granulares")
@@ -840,13 +871,19 @@ def test_kanban_denied_move_returns_to_board_with_reason(project_setup, client, 
     )
     if as_json:
         assert response.status_code == 403
-        assert "Somente o responsável atual ou o gestor do projeto pode executar esta ação." in response.json()["error"]
+        assert (
+            "Somente o responsável atual ou o gestor do projeto pode executar esta ação."
+            in response.json()["error"]
+        )
     else:
         assert response.status_code == 200
         assert response.redirect_chain == [
             (reverse("management:project-workspace", args=[project.pk, "kanban"]) + "?priority=NORMAL", 302)
         ]
-        assert "Somente o responsável atual ou o gestor do projeto pode executar esta ação." in response.content.decode()
+        assert (
+            "Somente o responsável atual ou o gestor do projeto pode executar esta ação."
+            in response.content.decode()
+        )
     task.refresh_from_db()
     assert task.status == "TODO"
 
@@ -1143,7 +1180,12 @@ def test_task_changes_preserve_delivery_cost_links(project_setup):
         values={"delivery": package, "description": "Serviço", "estimated": Decimal(100)},
     )
     with pytest.raises(ValidationError, match="custo"):
-        update_task(actor=actor, task=package, structure_type="ACTIVITY", parent=project.tasks.get(title="Entrega principal"))
+        update_task(
+            actor=actor,
+            task=package,
+            structure_type="ACTIVITY",
+            parent=project.tasks.get(title="Entrega principal"),
+        )
 
 
 def test_checkin_has_no_html_edit_endpoint(project_setup, client):
@@ -1308,7 +1350,7 @@ def test_project_risk_institutional_reference_permissions(project_setup, unit, u
     restricted = actor
     form = record_form("riscos", actor=restricted, project=project)
     assert institutional not in form.fields["institutional_risk"].queryset
-    with pytest.raises(PermissionDenied, match="Referência institucional"):
+    with pytest.raises(PermissionDenied, match="Referência organizacional"):
         save_resource(actor=restricted, project=project, kind="riscos", values=values)
 
 
@@ -1318,7 +1360,9 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     project.approach = approach
     project.manager_role = "SCRUM_MASTER" if approach == "SCRUM" else "PROJECT_MANAGER"
     project.save(update_fields=["approach", "manager_role"])
-    delivery = update_task(actor=actor, task=project.tasks.get(title="Entrega principal"), title="Sistema implantado")
+    delivery = update_task(
+        actor=actor, task=project.tasks.get(title="Entrega principal"), title="Sistema implantado"
+    )
     package = task_for(actor, project, "Ambiente homologado", structure_type="PACKAGE", parent=delivery)
     activity = task_for(actor, project, "Configurar ambiente", parent=package)
     child = task_for(actor, project, "Configurar acesso", parent=activity)
@@ -1378,13 +1422,13 @@ def test_optional_package_costs_can_be_created_edited_and_viewed_from_scope(proj
     form = client.get(create_url, {"delivery": package.pk}).context["form"]
     assert form["delivery"].value() == package.pk
     assert "adjustment_reason" not in form.fields
-    values = {"delivery": str(package.pk), "description": "Licenças", "estimated": "1200.50", "actual": "0"}
+    values = {"delivery": str(package.pk), "description": "Licenças", "estimated": "1200,50", "actual": "0"}
     response = client.post(create_url, values)
     assert response.status_code == 302
     assert response.url == f"{list_url}?delivery={package.pk}"
     cost = package.costs.get()
     edit_url = reverse("management:project-resource-edit", args=[project.pk, "custos", cost.pk])
-    assert client.post(edit_url, {**values, "actual": "350.25"}).status_code == 302
+    assert client.post(edit_url, {**values, "actual": "350,25"}).status_code == 302
     assert (
         client.post(
             create_url, {**values, "description": "Suporte", "estimated": "200", "actual": "50"}
@@ -1481,10 +1525,20 @@ def test_task_dialog_actions_return_partial_errors(project_setup, client):
     actor, project = project_setup
     task = task_for(actor, project, "Ação no diálogo")
     client.force_login(actor)
-    invalid = client.post(reverse("management:task-comment", args=[task.pk]), {"body": ""}, HTTP_X_PROJECT_DIALOG="1", follow=True)
+    invalid = client.post(
+        reverse("management:task-comment", args=[task.pk]),
+        {"body": ""},
+        HTTP_X_PROJECT_DIALOG="1",
+        follow=True,
+    )
     assert b"data-project-task-content" in invalid.content
     assert b"alert-danger" in invalid.content
-    saved = client.post(reverse("management:task-comment", args=[task.pk]), {"body": "Comentário no workspace"}, HTTP_X_PROJECT_DIALOG="1", follow=True)
+    saved = client.post(
+        reverse("management:task-comment", args=[task.pk]),
+        {"body": "Comentário no workspace"},
+        HTTP_X_PROJECT_DIALOG="1",
+        follow=True,
+    )
     assert b"data-project-task-content" in saved.content
     assert task.comments.filter(body="Comentário no workspace").exists()
 
@@ -1524,8 +1578,19 @@ def test_browser_project_view_modes(project_setup, client, live_server, settings
     artifacts.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(
         ["node", "acceptance/project-view-modes.browser.cjs"],
-        input=json.dumps({"base": live_server.url, "session": client.session.session_key, "project": str(project.pk), "task": str(task.pk), "artifacts": str(artifacts)}),
-        cwd=root, text=True, capture_output=True, timeout=180,
+        input=json.dumps(
+            {
+                "base": live_server.url,
+                "session": client.session.session_key,
+                "project": str(project.pk),
+                "task": str(task.pk),
+                "artifacts": str(artifacts),
+            }
+        ),
+        cwd=root,
+        text=True,
+        capture_output=True,
+        timeout=180,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     task.refresh_from_db()

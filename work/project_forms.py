@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from .forms import StyledFormMixin
 from .models import (
@@ -20,7 +21,7 @@ from .project_services import RESOURCE_FIELDS, RESOURCE_MODELS, can_reference
 
 class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
     adjustment_reason = forms.CharField(
-        label="Justificativa de ajuste em ciclo ativo",
+        label=gettext_lazy("Asset cycle adjustment justification"),
         required=False,
         widget=forms.Textarea(attrs={"rows": 2}),
     )
@@ -65,11 +66,11 @@ class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
         if isinstance(self.instance, (ProjectRisk, ProjectCost)):
             self.fields.pop("adjustment_reason")
         if isinstance(self.instance, ProjectCost):
-            self.fields["delivery"].label = "Entrega ou pacote de trabalho"
-            self.fields["estimated"].help_text = "Valor previsto para este item de custo."
-            self.fields[
-                "actual"
-            ].help_text = "Valor realizado até o momento; informe zero se ainda não houve gasto."
+            self.fields["delivery"].label = gettext("Delivery or work package")
+            self.fields["estimated"].help_text = gettext("Estimated value for this cost item.")
+            self.fields["actual"].help_text = gettext(
+                "Value so far; report zero if there has been no expense."
+            )
         self._style_fields()
         if isinstance(self.instance, OKRCycle) and self.instance._state.adding and not self.is_bound:
             today = min(max(timezone.localdate(), project.planned_start), project.planned_end)
@@ -100,13 +101,13 @@ def record_form(kind, *, actor, project, data=None, instance=None):
 
 class DependencyForm(StyledFormMixin, forms.Form):
     dependency_type = forms.ChoiceField(
-        label="Tipo", choices=TaskDependency.Type.choices, initial=TaskDependency.Type.FS
+        label=gettext_lazy("Type"), choices=TaskDependency.Type.choices, initial=TaskDependency.Type.FS
     )
-    predecessor = forms.ModelChoiceField(label="Predecessora", queryset=Task.objects.none())
-    successor = forms.ModelChoiceField(label="Sucessora", queryset=Task.objects.none())
-    lag = forms.IntegerField(label="Intervalo em dias úteis", min_value=0, initial=0)
-    justification = forms.CharField(label="Justificativa de alteração / remoção", required=False)
-    remove = forms.BooleanField(label="Remover dependência", required=False)
+    predecessor = forms.ModelChoiceField(label=gettext_lazy("Predecessor"), queryset=Task.objects.none())
+    successor = forms.ModelChoiceField(label=gettext_lazy("Successor"), queryset=Task.objects.none())
+    lag = forms.IntegerField(label=gettext_lazy("Interval in business days"), min_value=0, initial=0)
+    justification = forms.CharField(label=gettext_lazy("Justification of change/removal"), required=False)
+    remove = forms.BooleanField(label=gettext_lazy("Remove Dependency"), required=False)
 
     def __init__(self, *args, actor, project, **kwargs):
         super().__init__(*args, **kwargs)
@@ -120,16 +121,16 @@ class DependencyForm(StyledFormMixin, forms.Form):
 
 
 class ScheduleForm(StyledFormMixin, forms.Form):
-    task = forms.ModelChoiceField(label="Tarefa", queryset=Task.objects.none())
-    start = forms.DateField(label="Novo início", widget=forms.DateInput(attrs={"type": "date"}))
-    end = forms.DateField(label="Novo término", widget=forms.DateInput(attrs={"type": "date"}))
+    task = forms.ModelChoiceField(label=gettext_lazy("Task"), queryset=Task.objects.none())
+    start = forms.DateField(label=gettext_lazy("New Start"), widget=forms.DateInput(attrs={"type": "date"}))
+    end = forms.DateField(label=gettext_lazy("New End"), widget=forms.DateInput(attrs={"type": "date"}))
     project_start = forms.DateField(
-        label="Novo início do projeto (opcional)",
+        label=gettext_lazy("New start of project (optional)"),
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
     )
     project_end = forms.DateField(
-        label="Novo término do projeto (opcional)",
+        label=gettext_lazy("New project termination (optional)"),
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
     )
@@ -145,7 +146,7 @@ class ScheduleForm(StyledFormMixin, forms.Form):
             from .project_services import require_manager
 
             require_manager(actor, linked)
-            for suffix, label in [("start", "início"), ("end", "término")]:
+            for suffix, label in [("start", gettext("start")), ("end", gettext("end"))]:
                 self.fields[f"connected_{linked.pk}_{suffix}"] = forms.DateField(
                     label=f"{linked.code}: novo {label} (opcional)",
                     required=False,
@@ -164,5 +165,5 @@ class ScheduleForm(StyledFormMixin, forms.Form):
 
 
 class BaselineForm(StyledFormMixin, forms.Form):
-    title = forms.CharField(label="Título", max_length=160)
-    justification = forms.CharField(label="Justificativa", widget=forms.Textarea(attrs={"rows": 3}))
+    title = forms.CharField(label=gettext_lazy("Title"), max_length=160)
+    justification = forms.CharField(label=gettext_lazy("Reason"), widget=forms.Textarea(attrs={"rows": 3}))

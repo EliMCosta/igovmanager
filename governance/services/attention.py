@@ -16,6 +16,7 @@ from django.db.models import (
     When,
 )
 from django.http import Http404
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     FindingResponse,
@@ -52,30 +53,37 @@ ATTENTION_HORIZON_DAYS = 30
 
 
 PERSONAL_TASK_DOMAINS = (
-    ("estrategia", "Estratégia"),
-    ("planejamento", "Planejamento de TIC"),
-    ("decisoes", "Decisões"),
-    ("riscos", "Riscos"),
-    ("indicadores", "Indicadores"),
-    ("contratos", "Contratos"),
-    ("obrigacoes", "Obrigações"),
-    ("processos", "Processos"),
-    ("continuidade", "Continuidade"),
-    ("documentos-direcionadores", "Documentos direcionadores"),
-    ("mudancas", "Mudanças"),
-    ("fornecedores", "Fornecedores"),
-    ("publicacoes", "Publicações"),
-    ("conformidade", "Conformidade"),
+    ("estrategia", gettext_lazy("Strategy")),
+    ("planejamento", gettext_lazy("IT planning")),
+    ("decisoes", gettext_lazy("Decisions")),
+    ("riscos", gettext_lazy("Risks")),
+    ("indicadores", gettext_lazy("Indicators")),
+    ("contratos", gettext_lazy("Contracts")),
+    ("obrigacoes", gettext_lazy("Obligations")),
+    ("processos", gettext_lazy("Processes")),
+    ("continuidade", gettext_lazy("Continuity")),
+    ("documentos-direcionadores", gettext_lazy("Guiding documents")),
+    ("mudancas", gettext_lazy("Changes")),
+    ("fornecedores", gettext_lazy("Suppliers")),
+    ("publicacoes", gettext_lazy("Publications")),
+    ("conformidade", gettext_lazy("Compliance")),
 )
 
 
-PERSONAL_TASK_DOMAIN_KEYS = {label: key for key, label in PERSONAL_TASK_DOMAINS}
+PERSONAL_TASK_DOMAIN_LABELS = {
+    **dict(PERSONAL_TASK_DOMAINS),
+    "releases": gettext_lazy("Releases"),
+    "processamento": gettext_lazy("Processing queue"),
+    "integracoes": gettext_lazy("Integrations"),
+    "importacoes": gettext_lazy("Imports"),
+    "pdca": "PDCA",
+}
 
 
 PERSONAL_TASK_GROUPS = (
-    ("execute", "Executar/corrigir"),
-    ("review", "Revisar/aprovar"),
-    ("follow", "Acompanhando"),
+    ("execute", gettext_lazy("Execute/correct")),
+    ("review", gettext_lazy("Review/approve")),
+    ("follow", gettext_lazy("Accompanying")),
 )
 
 
@@ -85,7 +93,7 @@ PERSONAL_TASK_GROUP_LABELS = dict(PERSONAL_TASK_GROUPS)
 PERSONAL_TASK_ACTION_LABELS = {
     "execute": "Executar/corrigir",
     "review": "Revisar/aprovar",
-    "follow": "Acompanhar",
+    "follow": gettext_lazy("Track"),
 }
 
 
@@ -195,7 +203,7 @@ def _resolve_unit(raw_unit: str, unit_ids: set[str] | None, user):
         except (ValidationError, ValueError):
             selected = None
         if selected is None:
-            raise Http404("Unidade fora do escopo disponível.")
+            raise Http404(gettext("Unit out of range available."))
     return units, selected
 
 
@@ -220,7 +228,7 @@ def _scoped_guiding_documents(user, selected_unit, access: _DashboardAccess):
 
 
 def _unit_label(value) -> str:
-    return value.code if value is not None else "Institucional"
+    return value.code if value is not None else gettext("Organizational")
 
 
 def _priority_item(
@@ -243,8 +251,8 @@ def _priority_item(
     return {
         "_key": f"{domain}:{identity}",
         "_unit_id": str(unit.pk) if unit is not None else None,
-        "domain_key": PERSONAL_TASK_DOMAIN_KEYS.get(domain, ""),
-        "domain": domain,
+        "domain_key": domain,
+        "domain": str(PERSONAL_TASK_DOMAIN_LABELS[domain]),
         "title": title,
         "unit": unit_label,
         "state": state,
@@ -283,13 +291,13 @@ def _dashboard_findings(queryset):
 def _finding_priority_details(item, *, today: date) -> tuple[str, int, date | None]:
     deadlines = []
     if item.response_due_date and not item._dashboard_response_sent:
-        deadlines.append((item.response_due_date, "Resposta"))
+        deadlines.append((item.response_due_date, gettext("Response")))
     if deadlines:
         due_date, kind = min(deadlines)
         if due_date < today:
             return f"{kind} vencida", 0, due_date
         return item.get_severity_display(), 1, due_date
-    return "Vincular riscos", 1, None
+    return gettext("Link risks"), 1, None
 
 
 def _priority_sort(item: dict):

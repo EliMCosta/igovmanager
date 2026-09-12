@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.core.mail import send_mail
+from django.utils.translation import gettext
 
 from core.jobs import job_handler
 from core.models import EmailState, Notification
@@ -46,7 +47,9 @@ def send_notification_email(payload: dict) -> dict:
     if not notification.recipient.is_active or not notification.recipient.email:
         notification.email_state = EmailState.SKIPPED
         notification.email_error = (
-            "Usuário inativo." if not notification.recipient.is_active else "Usuário sem endereço de e-mail."
+            gettext("Inactive user.")
+            if not notification.recipient.is_active
+            else gettext("User without e-mail address.")
         )
         notification.save(update_fields=["email_state", "email_error", "updated_at"])
         return {"skipped": True}
@@ -59,7 +62,7 @@ def send_notification_email(payload: dict) -> dict:
             fail_silently=False,
         )
         if sent != 1:
-            raise RuntimeError("O servidor de e-mail não confirmou o envio da mensagem.")
+            raise RuntimeError(gettext("The e-mail server did not confirm sending the message."))
     except Exception as exc:
         notification.email_state = EmailState.FAILED
         notification.email_error = str(exc)[:8000]

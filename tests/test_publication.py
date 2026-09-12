@@ -64,7 +64,9 @@ def test_postgresql_protects_published_metadata(contract, unit, user_factory, fi
 
 @pytest.fixture
 def contract(unit):
-    supplier = Supplier.objects.create(legal_name="Empresa Pública", cnpj="11222333000181")
+    supplier = Supplier.objects.create(
+        legal_name="Empresa Pública", tax_id="11222333000181", tax_country="BR"
+    )
     contract = Contract.objects.create(
         number="42",
         year=2026,
@@ -348,10 +350,10 @@ def test_withdrawal_advances_public_last_modified_validator(
             lambda: now - timedelta(days=1),
         )
         approve(publication, publisher)
-    before = client.get(reverse("public:contracts"))["Last-Modified"]
+    before = client.get(reverse("public:contracts"))["ETag"]
 
     withdraw(publication, publisher, reason="Retirada imediata")
-    after = client.get(reverse("public:contracts"))["Last-Modified"]
+    after = client.get(reverse("public:contracts"))["ETag"]
 
     assert after != before
 
@@ -414,7 +416,7 @@ def test_publication_source_picker_lists_only_eligible_scoped_sources_and_protec
     assert prepare_url in body
     assert 'name="csrfmiddlewaretoken"' in body
     for _value, label in PublicationResource.choices:
-        assert label in body
+        assert str(label) in body
 
     filtered = client.get(
         picker_url,

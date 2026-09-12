@@ -12,8 +12,11 @@ from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 from weasyprint import HTML
 
+from core.localization import localized_date
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
 from core.spreadsheets import safe_csv_writer
@@ -22,43 +25,43 @@ from governance.services.institutional_risks import central_manager
 from governance.services.review_support import notify, record_transition
 
 RISK_COLUMNS = {
-    "event": "Evento de risco",
-    "id": "ID do risco",
-    "factors": "Fatores de risco",
-    "owner": "Dono do risco",
-    "due_date": "Data planejada de mitigação",
-    "plan": "Plano de mitigação",
-    "status": "Situação",
-    "observations": "Observação",
-    "unit": "Unidade responsável",
-    "origins": "Unidades de origem",
-    "category": "Categoria",
-    "response": "Estratégia de resposta",
-    "controls": "Controles MCR",
-    "probability": "Probabilidade inerente",
-    "impact": "Impacto inerente",
-    "inherent": "Nível inerente",
-    "residual_probability": "Probabilidade residual",
-    "residual_impact": "Impacto residual",
-    "residual": "Nível residual",
-    "overdue": "Prazo vencido",
-    "next_review": "Próxima revisão",
-    "accepted_until": "Validade da aceitação",
-    "progress": "Ações de mitigação",
-    "external_status": "Encaminhamento externo",
-    "decision": "Referência da decisão",
-    "updated_at": "Última atualização",
-    "findings": "Achados de origem",
-    "history": "Disponibilidade histórica",
+    "event": gettext_lazy("Risk Event"),
+    "id": gettext_lazy("Risk ID"),
+    "factors": gettext_lazy("Risk factors"),
+    "owner": gettext_lazy("Risk owner"),
+    "due_date": gettext_lazy("Planned mitigating date"),
+    "plan": gettext_lazy("Mitigation plan"),
+    "status": gettext_lazy("Status"),
+    "observations": gettext_lazy("Observation"),
+    "unit": gettext_lazy("Responsible unit"),
+    "origins": gettext_lazy("Units of origin"),
+    "category": gettext_lazy("Category"),
+    "response": gettext_lazy("Response strategy"),
+    "controls": gettext_lazy("MCR Controls"),
+    "probability": gettext_lazy("Inherent probability"),
+    "impact": gettext_lazy("Inherent impact"),
+    "inherent": gettext_lazy("Inherited level"),
+    "residual_probability": gettext_lazy("Residual probability"),
+    "residual_impact": gettext_lazy("Residual impact"),
+    "residual": gettext_lazy("Residual level"),
+    "overdue": gettext_lazy("Time limit expired"),
+    "next_review": gettext_lazy("Next revision"),
+    "accepted_until": gettext_lazy("Validity of acceptance"),
+    "progress": gettext_lazy("Mitigation actions"),
+    "external_status": gettext_lazy("External forwarding"),
+    "decision": gettext_lazy("Decision reference"),
+    "updated_at": gettext_lazy("Last updated"),
+    "findings": gettext_lazy("Findings of origin"),
+    "history": gettext_lazy("Historical availability"),
 }
 PERFORMANCE_COLUMNS = {
-    "type": "Tipo",
-    "id": "Identificação",
-    "event": "Descrição",
-    "owner": "Responsável",
-    "status": "Situação",
-    "due_date": "Prazo / período",
-    "observations": "Resultado / observação",
+    "type": gettext_lazy("Type"),
+    "id": gettext_lazy("Identification"),
+    "event": gettext_lazy("Description"),
+    "owner": gettext_lazy("Owner"),
+    "status": gettext_lazy("Status"),
+    "due_date": gettext_lazy("Time limit/period"),
+    "observations": gettext_lazy("Result / observation"),
 }
 DEFAULT_COLUMNS = list(RISK_COLUMNS)[:8]
 NARRATIVE = {"event", "factors", "plan", "observations", "findings", "origins"}
@@ -67,7 +70,7 @@ FILTERS = {"unit", "status", "owner"}
 
 def columns_for(kind):
     if kind not in {"RISKS", "PERFORMANCE"}:
-        raise ValidationError("Tipo de relatório desconhecido.")
+        raise ValidationError(gettext("Type of report unknown."))
     return RISK_COLUMNS if kind == "RISKS" else PERFORMANCE_COLUMNS
 
 
@@ -96,7 +99,7 @@ def can_report(user, *, kind, unit_id=None):
 
 def ensure_report_access(user, report):
     if not can_report(user, kind=report.kind, unit_id=report.unit_id):
-        raise PermissionDenied("É necessário acesso integral ao escopo deste relatório.")
+        raise PermissionDenied(gettext("Full access to the scope of this report is required."))
 
 
 def validate_parameters(report):
@@ -107,27 +110,27 @@ def validate_parameters(report):
         or any(not isinstance(c, str) or c not in allowed for c in report.columns)
         or len(set(report.columns)) != len(report.columns)
     ):
-        raise ValidationError("Selecione uma ou mais colunas válidas, sem repetições.")
+        raise ValidationError(gettext("Select one or more valid columns without repetitions."))
     if not isinstance(report.filters, dict) or set(report.filters) - FILTERS:
-        raise ValidationError("Filtros desconhecidos.")
+        raise ValidationError(gettext("Unknown filters."))
     if any(not isinstance(value, (str, int)) or isinstance(value, bool) for value in report.filters.values()):
-        raise ValidationError("Valores de filtro inválidos.")
+        raise ValidationError(gettext("Invalid filter values."))
     for key in ("unit", "owner"):
         value = report.filters.get(key)
         if value:
             try:
                 UUID(str(value)) if key == "unit" else int(value)
             except (ValueError, TypeError, AttributeError) as exc:
-                raise ValidationError("Identificador de filtro inválido.") from exc
+                raise ValidationError(gettext("Invalid filter identifier.")) from exc
     if report.kind == "PERFORMANCE" and report.filters:
-        raise ValidationError("Filtros de risco não se aplicam ao relatório de conformidade e desempenho.")
+        raise ValidationError(gettext("Risk filters do not apply to the compliance and performance report."))
     if report.filters.get("status") and report.filters["status"] not in {
         "OPEN",
         "TREATING",
         "MONITORING",
         "CLOSED",
     }:
-        raise ValidationError("Situação de risco inválida.")
+        raise ValidationError(gettext("Invalid risk situation."))
     if (
         not report.period_start
         or not report.period_end
@@ -135,19 +138,21 @@ def validate_parameters(report):
         or report.period_end < report.period_start
         or report.as_of > timezone.localdate()
     ):
-        raise ValidationError("Período ou data-base inválidos.")
+        raise ValidationError(gettext("Invalid period or base date."))
     if report.layout not in {"AUTO", "TABLE", "CARDS"} or report.cadence not in {
         "MONTHLY",
         "QUARTERLY",
         "ANNUAL",
     }:
-        raise ValidationError("Apresentação ou periodicidade inválida.")
+        raise ValidationError(gettext("Invalid presentation or periodicity."))
     if (report.kind == "RISKS" and (not report.program_id or report.unit_id)) or (
         report.kind == "PERFORMANCE" and (not report.unit_id or report.program_id)
     ):
-        raise ValidationError("Selecione o programa institucional para riscos ou a unidade para desempenho.")
+        raise ValidationError(
+            gettext("Select the organizational program for risks or the unit for performance.")
+        )
     if report.kind == "PERFORMANCE" and report.cadence != "QUARTERLY":
-        raise ValidationError("O relatório de conformidade e desempenho é trimestral.")
+        raise ValidationError(gettext("The conformity and performance report shall be quarterly."))
 
 
 def digest(payload):
@@ -176,7 +181,7 @@ def risk_rows(report):
         ):
             continue
         source = history if historical else risk
-        missing = "Sem histórico suficiente"
+        missing = gettext("Not enough history")
 
         def historical_value(field, current, old=old, missing=missing):
             return old.get(field, missing) if historical else current
@@ -191,13 +196,15 @@ def risk_rows(report):
                 "unit": historical_value("unit", risk.unit.name),
                 "category": historical_value("category", str(risk.category)),
                 "observations": historical_value("observations", risk.observations),
-                "history": "Histórico incompleto" if historical and not old else "Posição na data-base",
+                "history": gettext("Incomplete history")
+                if historical and not old
+                else gettext("Baseline position"),
             }
         )
         if source:
             row.update(
                 {
-                    "due_date": str(source.due_date or "Não informada"),
+                    "due_date": str(source.due_date or gettext("Not informed")),
                     "plan": source.treatment_plan,
                     "status": source.get_status_display(),
                     "response": source.get_response_display(),
@@ -206,9 +213,9 @@ def risk_rows(report):
                     "residual_probability": source.residual_probability,
                     "residual_impact": source.residual_impact,
                     "next_review": str(source.next_review),
-                    "overdue": "Sim"
+                    "overdue": gettext("Yes")
                     if source.due_date and source.due_date < report.as_of and source.status != "CLOSED"
-                    else "Não",
+                    else gettext("No"),
                     "updated_at": source.created_at.isoformat()
                     if historical
                     else source.updated_at.isoformat(),
@@ -222,7 +229,10 @@ def risk_rows(report):
         )
         row["origins"] = "; ".join(
             sorted(
-                {o.finding.program.unit.name if o.finding.program.unit else "Institucional" for o in origins}
+                {
+                    o.finding.program.unit.name if o.finding.program.unit else gettext("Organizational")
+                    for o in origins
+                }
             )
         )
         row["findings"] = "; ".join(o.finding.title for o in origins)
@@ -246,7 +256,9 @@ def risk_rows(report):
         )
         if not historical:
             tasks = risk.treatment_actions.all()
-            row["progress"] = f"{tasks.filter(task__status='DONE').count()}/{tasks.count()} concluídas"
+            row["progress"] = gettext("{completed}/{total} completed").format(
+                completed=tasks.filter(task__status="DONE").count(), total=tasks.count()
+            )
         referral = risk.referrals.filter(created_at__date__lte=report.as_of).first()
         if referral and (not historical or referral.updated_at.date() <= report.as_of):
             row["external_status"] = referral.get_outcome_display()
@@ -255,11 +267,9 @@ def risk_rows(report):
                 from governance.services.institutional_risks import treatment_hash
 
                 if referral.treatment_hash != treatment_hash(risk):
-                    row["external_status"] = (
-                        "Aprovação de tratamento anterior; novo encaminhamento necessário"
-                    )
+                    row["external_status"] = gettext("Approval of previous treatment; new referral required")
         else:
-            row["external_status"] = "Sem retorno registrado na data-base"
+            row["external_status"] = gettext("No return recorded on the base date")
             row["decision"] = "—"
         yield row
 
@@ -275,7 +285,7 @@ def performance_rows(report):
     ).select_related("program_control__control", "executor")
     for a in assessments:
         yield {
-            "type": "Avaliação",
+            "type": gettext("Evaluation"),
             "id": a.program_control.control.code,
             "event": a.snapshot.get("control_title", ""),
             "owner": a.executor.get_username(),
@@ -294,28 +304,28 @@ def performance_rows(report):
     for finding in findings:
         historical_missing = finding.updated_at.date() > report.as_of
         yield {
-            "type": "Achado",
+            "type": gettext("Found"),
             "id": str(finding.pk),
-            "event": finding.title if not historical_missing else "Sem histórico suficiente",
-            "owner": str(finding.owner) if not historical_missing else "Sem histórico suficiente",
-            "status": "Constatação histórica",
+            "event": finding.title if not historical_missing else gettext("Not enough history"),
+            "owner": str(finding.owner) if not historical_missing else gettext("Not enough history"),
+            "status": gettext("Historical finding"),
             "due_date": str(finding.remediation_due_date or "—")
             if not historical_missing
-            else "Sem histórico suficiente",
-            "observations": finding.description if not historical_missing else "Sem histórico suficiente",
+            else gettext("Not enough history"),
+            "observations": finding.description if not historical_missing else gettext("Not enough history"),
         }
         for action in finding.actions.filter(created_at__date__lte=report.as_of).select_related("owner"):
             missing = action.updated_at.date() > report.as_of
             yield {
-                "type": "Providência",
+                "type": gettext("Action"),
                 "id": str(action.pk),
-                "event": action.title if not missing else "Sem histórico suficiente",
-                "owner": action.owner.get_username() if not missing else "Sem histórico suficiente",
-                "status": action.get_status_display() if not missing else "Sem histórico suficiente",
-                "due_date": str(action.due_date) if not missing else "Sem histórico suficiente",
-                "observations": "Posição disponível na data-base"
+                "event": action.title if not missing else gettext("Not enough history"),
+                "owner": action.owner.get_username() if not missing else gettext("Not enough history"),
+                "status": action.get_status_display() if not missing else gettext("Not enough history"),
+                "due_date": str(action.due_date) if not missing else gettext("Not enough history"),
+                "observations": gettext("Position available at base date")
                 if not missing
-                else "Sem histórico suficiente",
+                else gettext("Not enough history"),
             }
     for m in IndicatorMeasurement.objects.filter(
         indicator__unit_id=report.unit_id,
@@ -325,11 +335,11 @@ def performance_rows(report):
         approved_at__date__lte=report.as_of,
     ).select_related("indicator"):
         yield {
-            "type": "Indicador",
+            "type": gettext("Indicator"),
             "id": m.indicator.code,
             "event": m.indicator.name,
             "owner": "—",
-            "status": "Aprovado",
+            "status": gettext("Approved"),
             "due_date": str(m.period_end),
             "observations": str(m.actual_value),
         }
@@ -341,13 +351,13 @@ def performance_rows(report):
         period_end__gte=report.period_start,
     ).distinct():
         yield {
-            "type": "Planejamento",
+            "type": gettext("Planning"),
             "id": str(p.pk),
             "event": p.plan_revision.plan.code,
             "owner": "—",
-            "status": "Aprovado",
+            "status": gettext("Approved"),
             "due_date": str(p.period_end),
-            "observations": "Acompanhamento periódico disponível",
+            "observations": gettext("Periodic monitoring available"),
         }
     risks = (
         GovernanceRisk.objects.filter(program__isnull=False, institutionalized_at__date__lte=report.as_of)
@@ -356,19 +366,19 @@ def performance_rows(report):
     )
     for risk in risks:
         yield {
-            "type": "Risco institucional",
+            "type": gettext("Organisational risk"),
             "id": risk.institutional_id,
-            "event": risk.title if risk.updated_at.date() <= report.as_of else "Sem histórico suficiente",
+            "event": risk.title if risk.updated_at.date() <= report.as_of else gettext("Not enough history"),
             "owner": risk.owner.get_username()
             if risk.updated_at.date() <= report.as_of
-            else "Sem histórico suficiente",
+            else gettext("Not enough history"),
             "status": risk.get_status_display()
             if risk.updated_at.date() <= report.as_of
-            else "Sem histórico suficiente",
+            else gettext("Not enough history"),
             "due_date": str(risk.due_date or "—")
             if risk.updated_at.date() <= report.as_of
-            else "Sem histórico suficiente",
-            "observations": "Referência ao cadastro institucional",
+            else gettext("Not enough history"),
+            "observations": gettext("Reference to the organisational register"),
         }
 
 
@@ -381,7 +391,7 @@ def build_snapshot(report):
             {
                 "title": str(report.program)
                 if report.kind == "RISKS"
-                else f"Conformidade e desempenho — {report.unit}",
+                else gettext("Conformity and performance — {value0}").format(value0=f"{report.unit}"),
                 "kind": report.kind,
                 "program_id": report.program_id,
                 "unit_id": report.unit_id,
@@ -396,7 +406,8 @@ def build_snapshot(report):
                 "columns": report.columns,
                 "headers": [labels[c] for c in report.columns],
                 "rows": [
-                    [r[c] if r.get(c) is not None else "Sem informação" for c in report.columns] for r in rows
+                    [r[c] if r.get(c) is not None else gettext("No information") for c in report.columns]
+                    for r in rows
                 ],
                 "layout": (
                     "CARDS" if len(report.columns) > 6 or NARRATIVE.intersection(report.columns) else "TABLE"
@@ -414,9 +425,9 @@ def submit_report(report, actor, reviewer):
     report = GRCReport.objects.select_for_update().get(pk=report.pk)
     ensure_report_access(actor, report)
     if report.state not in {"DRAFT", "RETURNED"} or actor.pk != report.created_by_id:
-        raise ValidationError("Somente o elaborador pode submeter um relatório em elaboração.")
+        raise ValidationError(gettext("Only the drafter may submit a report in preparation."))
     if not reviewer or not reviewer.is_active or reviewer.pk == actor.pk:
-        raise ValidationError("Selecione outro usuário ativo para revisar.")
+        raise ValidationError(gettext("Select another active user to review."))
     ensure_report_access(reviewer, report)
     report.reviewer = reviewer
     report.snapshot = build_snapshot(report)
@@ -426,7 +437,7 @@ def submit_report(report, actor, reviewer):
     notify(
         reviewer,
         key=f"grc-report-review:{report.pk}:{report.updated_at.isoformat()}",
-        title="Relatório aguardando revisão",
+        title=gettext_lazy("Report pending review"),
         message=report.recipients,
         link=f"/gestao/governanca/relatorios-grc/{report.pk}/",
     )
@@ -435,7 +446,7 @@ def submit_report(report, actor, reviewer):
     pending_task(
         report,
         assignee=reviewer,
-        title="Revisar relatório periódico",
+        title=gettext_lazy("Review Periodic Report"),
         url=f"/gestao/governanca/relatorios-grc/{report.pk}/",
         unit_id=report.unit_id,
         due_date=report.due_date,
@@ -450,11 +461,11 @@ def review_report(report, actor, *, approve, notes=""):
     report = GRCReport.objects.select_for_update().get(pk=report.pk)
     ensure_report_access(actor, report)
     if report.state != "REVIEW" or report.reviewer_id != actor.pk or report.created_by_id == actor.pk:
-        raise PermissionDenied("Somente o revisor designado pode decidir.")
+        raise PermissionDenied(gettext("Only the designated reviewer can decide."))
     if not approve and not notes.strip():
-        raise ValidationError("Justifique a devolução.")
+        raise ValidationError(gettext("Justify the return."))
     if digest(report.snapshot) != report.content_hash:
-        raise ValidationError("O conteúdo submetido falhou na verificação de integridade.")
+        raise ValidationError(gettext("The submitted content failed to check integrity."))
     report.state = "VALIDATED" if approve else "RETURNED"
     report.review_notes = notes
     if approve:
@@ -467,7 +478,7 @@ def review_report(report, actor, *, approve, notes=""):
     notify(
         report.created_by,
         key=f"grc-report-result:{report.pk}:{report.updated_at.isoformat()}",
-        title="Relatório validado" if approve else "Relatório devolvido",
+        title=gettext_lazy("Validated report") if approve else gettext_lazy("Report returned"),
         message=notes,
         link=f"/gestao/governanca/relatorios-grc/{report.pk}/",
     )
@@ -479,7 +490,7 @@ def review_report(report, actor, *, approve, notes=""):
         pending_task(
             report,
             assignee=report.created_by,
-            title="Ajustar relatório devolvido",
+            title=gettext_lazy("Adjust returned report"),
             url=f"/gestao/governanca/relatorios-grc/{report.pk}/",
             unit_id=report.unit_id,
             due_date=report.due_date,
@@ -518,7 +529,7 @@ def generate_report(report):
     with transaction.atomic():
         report = GRCReport.objects.select_for_update().get(pk=report.pk)
         if report.state != "VALIDATED" or digest(report.snapshot) != report.content_hash:
-            raise ValidationError("Somente conteúdo validado e íntegro pode ser exportado.")
+            raise ValidationError(gettext("Only content validated and intact can be exported."))
         if report.generation_state == "READY":
             return report
         report.generation_state = "PROCESSING"
@@ -556,9 +567,9 @@ def revise_report(report, actor):
     ensure_report_access(actor, report)
     report = GRCReport.objects.select_for_update().get(pk=report.pk)
     if report.state != "VALIDATED":
-        raise ValidationError("Crie nova versão somente a partir de relatório validado.")
+        raise ValidationError(gettext("Create new version only from validated report."))
     if GRCReport.objects.filter(predecessor=report).exists():
-        raise ValidationError("Já existe uma revisão deste relatório.")
+        raise ValidationError(gettext("There is already a review of this report."))
     values = {
         f: getattr(report, f)
         for f in (
@@ -631,7 +642,7 @@ def schedule_reports():
             pending_task(
                 report,
                 assignee=profile.owner,
-                title=f"Preparar relatório: {profile.name}",
+                title=format_lazy(gettext_lazy("Prepare report: {value0}"), value0=f"{profile.name}"),
                 url=f"/gestao/governanca/relatorios-grc/{report.pk}/",
                 unit_id=report.unit_id,
                 due_date=report.due_date,
@@ -640,8 +651,12 @@ def schedule_reports():
             notify(
                 profile.owner,
                 key=f"grc-report-due:{report.pk}",
-                title="Preparar relatório periódico",
-                message=f"{profile.name} — prazo {report.due_date:%d/%m/%Y}",
+                title=gettext_lazy("Prepare periodic report"),
+                message=format_lazy(
+                    gettext_lazy("{name} — due {date}"),
+                    name=profile.name,
+                    date=localized_date(report.due_date),
+                ),
                 link=f"/gestao/governanca/relatorios-grc/{report.pk}/",
             )
     from governance.services.institutional_risks import schedule_referral_followups
@@ -663,12 +678,14 @@ def record_correspondence(
         or not reference.strip()
         or occurred_on > timezone.localdate()
     ):
-        raise ValidationError("Informe dados válidos de envio ou retorno de relatório validado.")
+        raise ValidationError(
+            gettext("Please provide valid data on the submission or return of validated report.")
+        )
     if task:
         from work.permissions import can_view_task
 
         if not can_view_task(actor, task) or (report.unit_id and task.unit_id != report.unit_id):
-            raise PermissionDenied("A tarefa está fora do escopo.")
+            raise PermissionDenied(gettext("The task is out of scope."))
     sha = inspect_safe_pdf(document)[3] if document else ""
     item = GRCReportCorrespondence.objects.create(
         report=report,

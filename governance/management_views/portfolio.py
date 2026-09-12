@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext, gettext_lazy
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
@@ -21,20 +22,26 @@ from governance.models import (
 from governance.services.topology import scoped_topology_nodes
 
 CATALOGS = {
-    "product": (Product, ProductForm, CapabilityCode.PRODUCTS_MANAGE, "Produtos", "Novo produto"),
+    "product": (
+        Product,
+        ProductForm,
+        CapabilityCode.PRODUCTS_MANAGE,
+        gettext_lazy("Products"),
+        gettext_lazy("New product"),
+    ),
     "application": (
         Application,
         ApplicationForm,
         CapabilityCode.APPLICATIONS_MANAGE,
-        "Aplicações",
-        "Nova aplicação",
+        gettext_lazy("Applications"),
+        gettext_lazy("New application"),
     ),
     "configuration-item": (
         ConfigurationItem,
         ConfigurationItemForm,
         CapabilityCode.CONFIGURATION_ITEMS_MANAGE,
-        "Itens de configuração",
-        "Novo item de configuração",
+        gettext_lazy("Configuration Items"),
+        gettext_lazy("New Configuration Item"),
     ),
 }
 
@@ -57,8 +64,10 @@ def portfolio_list(request, *, kind):
         total=page.paginator.count,
         filter_id=f"{kind}-filters",
         controls=[
-            search_filter("q", "Pesquisar", query, placeholder="Nome ou descrição"),
-            choice_filter("lifecycle", "Ciclo de vida", lifecycle, Lifecycle.choices, empty_label="Todos"),
+            search_filter("q", gettext("Search"), query, placeholder=gettext("Name or description")),
+            choice_filter(
+                "lifecycle", gettext("Lifecycle"), lifecycle, Lifecycle.choices, empty_label=gettext("All")
+            ),
         ],
         active_labels=[query or None, dict(Lifecycle.choices).get(lifecycle)],
     )
@@ -141,14 +150,14 @@ def portfolio_form(request, pk=None, *, kind):
     _limit_form_units(form, request.user, capability, action=action)
     if request.method == "POST" and form.is_valid():
         record = form.save()
-        messages.success(request, "Cadastro salvo.")
+        messages.success(request, gettext("Register saved."))
         return redirect(f"management:{kind}-detail", pk=record.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": f"Editar {record.name}" if record else create_label,
+            "title": gettext("Edit {value0}").format(value0=f"{record.name}") if record else create_label,
             "cancel_url": reverse(f"management:{kind}-detail", args=[pk])
             if pk
             else reverse(f"management:{kind}-list"),

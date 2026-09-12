@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -130,7 +131,7 @@ class ImmutableParentSerializerMixin(PortfolioReferencesMixin):
             value = attrs[field_name]
             value_id = value.pk if value is not None else None
             if current_id != value_id:
-                errors[field_name] = "Este vínculo não pode ser alterado."
+                errors[field_name] = gettext("This bond cannot be changed.")
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
@@ -458,13 +459,13 @@ class ICTStrategicObjectiveVersionSerializer(ImmutableParentSerializerMixin, ser
         attrs = super().validate(attrs)
         if self.instance is not None:
             if "new_code" in attrs or "new_unit" in attrs:
-                raise serializers.ValidationError("O código e o escopo da identidade são imutáveis.")
+                raise serializers.ValidationError(gettext("The code and scope of identity are immutable."))
             return attrs
         objective = attrs.get("objective")
         code = attrs.pop("new_code", "").strip().upper()
         unit = attrs.pop("new_unit", None)
         if bool(objective) == bool(code):
-            raise serializers.ValidationError("Informe um objetivo existente ou exatamente um novo código.")
+            raise serializers.ValidationError(gettext("Report an existing goal or exactly a new code."))
         self.new_objective_values = {"code": code, "unit": unit} if code else None
         return attrs
 
@@ -626,8 +627,8 @@ class ConfigurationItemSerializer(ServiceSerializer):
 @extend_schema_field(serializers.ListField(child=serializers.UUIDField()))
 class ProcessServicesField(serializers.Field):
     default_error_messages = {
-        "not_list": "Informe uma lista de identificadores de serviços.",
-        "invalid": "Um ou mais serviços informados não existem.",
+        "not_list": gettext_lazy("Please provide a list of service identifiers."),
+        "invalid": gettext_lazy("One or more informed services do not exist."),
     }
 
     def get_attribute(self, instance):
@@ -693,9 +694,10 @@ class ITProcessSerializer(ValidatedModelSerializer):
 
 
 class SupplierSerializer(ValidatedModelSerializer):
-    formatted_cnpj = serializers.CharField(read_only=True)
-
     class Meta:
+        # Model validation checks the conditional country/identifier constraint
+        # without turning the two optional fields into required API inputs.
+        validators = []
         model = Supplier
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
@@ -733,9 +735,9 @@ class ContractObligationSerializer(ValidatedModelSerializer):
 
 class ContractPerformanceReviewSerializer(ValidatedModelSerializer):
     deduction_amount = serializers.DecimalField(
-        source="calculated_deduction_amount", max_digits=18, decimal_places=2, read_only=True
+        source="calculated_deduction_amount", max_digits=20, decimal_places=4, read_only=True
     )
-    accepted_amount = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
+    accepted_amount = serializers.DecimalField(max_digits=20, decimal_places=4, read_only=True)
 
     def validate(self, attrs):
         if self.instance is None:
@@ -770,7 +772,7 @@ class ContractSerializer(ValidatedModelSerializer):
     unit_name = serializers.CharField(source="unit.name", read_only=True)
     renewal_state = serializers.CharField(read_only=True)
     days_to_expiry = serializers.IntegerField(read_only=True)
-    value_at_risk = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
+    value_at_risk = serializers.DecimalField(max_digits=20, decimal_places=4, read_only=True)
     quality_issues = serializers.SerializerMethodField()
 
     class Meta:
@@ -892,7 +894,7 @@ class ResponsibleSerializer(serializers.ModelSerializer):
             synchronized = {"username", "first_name", "last_name", "email"}
             if synchronized & set(validated_data):
                 raise serializers.ValidationError(
-                    "Campos de identidade sincronizados pelo LDAP são somente leitura."
+                    gettext("Identity fields synchronized by LDAP are read-only.")
                 )
         for key, value in validated_data.items():
             setattr(instance, key, value)
@@ -918,12 +920,18 @@ class RoleAssignmentSerializer(ValidatedModelSerializer):
             role_ids = set(existing.values_list("role_id", flat=True)) | {role.pk}
             conflicts = conflicting_pairs(role_ids)
             if conflicts:
-                labels = ", ".join(f"{item.role_a.name} × {item.role_b.name}" for item in conflicts)
+                labels = ", ".join(
+                    gettext("{value0} × {value1}").format(
+                        value0=f"{item.role_a.name}", value1=f"{item.role_b.name}"
+                    )
+                    for item in conflicts
+                )
                 raise serializers.ValidationError(
                     {
                         "role": (
-                            f"A atribuição viola a Matriz de Segregação de Funções: {labels}; "
-                            "papéis incompatíveis não podem ser atribuídos à mesma pessoa."
+                            gettext(
+                                "The assignment violates the Function Segregation Matrix: {value0}; incompatible roles cannot be attributed to the same person."
+                            ).format(value0=f"{labels}")
                         ),
                         "users": [user.username],
                         "pairs": [{"role_a": item.role_a_id, "role_b": item.role_b_id} for item in conflicts],
@@ -957,7 +965,9 @@ class SegregationRuleSerializer(ValidatedModelSerializer):
         role_a = attrs.get("role_a", getattr(self.instance, "role_a", None))
         role_b = attrs.get("role_b", getattr(self.instance, "role_b", None))
         if role_a and role_b and role_a.pk == role_b.pk:
-            raise serializers.ValidationError({"role_b": "Um papel não pode ser incompatível consigo mesmo."})
+            raise serializers.ValidationError(
+                {"role_b": gettext("A role cannot be incompatible with itself.")}
+            )
         if role_a and role_b and role_a.pk > role_b.pk:
             attrs["role_a"], attrs["role_b"] = role_b, role_a
             role_a, role_b = role_b, role_a
@@ -967,7 +977,7 @@ class SegregationRuleSerializer(ValidatedModelSerializer):
                 duplicate = duplicate.exclude(pk=self.instance.pk)
             if duplicate.exists():
                 raise serializers.ValidationError(
-                    {"non_field_errors": ["Esta incompatibilidade já existe na matriz."]}
+                    {"non_field_errors": [gettext("This incompatibility already exists in the matrix.")]}
                 )
         # SegregationRule.save() performs the final validation inside the
         # transaction so the view can return HTTP 409 with the conflicting
@@ -976,6 +986,8 @@ class SegregationRuleSerializer(ValidatedModelSerializer):
 
 
 class CapabilitySerializer(serializers.ModelSerializer):
+    display_name = serializers.CharField(read_only=True)
+    display_description = serializers.CharField(read_only=True)
     category_label = serializers.CharField(source="get_category_display", read_only=True)
     resource = serializers.CharField(read_only=True)
     action = serializers.CharField(read_only=True)
@@ -988,6 +1000,8 @@ class CapabilitySerializer(serializers.ModelSerializer):
             "code",
             "name",
             "description",
+            "display_name",
+            "display_description",
             "category",
             "category_label",
             "resource",
@@ -998,6 +1012,8 @@ class CapabilitySerializer(serializers.ModelSerializer):
 
 
 class AccessRoleSerializer(ValidatedModelSerializer):
+    display_name = serializers.CharField(read_only=True)
+    display_description = serializers.CharField(read_only=True)
     capabilities = serializers.SlugRelatedField(
         many=True,
         slug_field="code",
@@ -1013,6 +1029,8 @@ class AccessRoleSerializer(ValidatedModelSerializer):
             "code",
             "name",
             "description",
+            "display_name",
+            "display_description",
             "active",
             "protected",
             "capabilities",
@@ -1026,17 +1044,19 @@ class AccessRoleSerializer(ValidatedModelSerializer):
         if "code" in attrs:
             code = attrs["code"].strip().upper()
             if not code.replace("_", "").isalnum():
-                raise serializers.ValidationError({"code": "Use somente letras, números e sublinhado."})
+                raise serializers.ValidationError(
+                    {"code": gettext("Use only letters, numbers and underlined.")}
+                )
             existing = AccessRole.objects.filter(code__iexact=code)
             if self.instance is not None:
                 existing = existing.exclude(pk=self.instance.pk)
             if existing.exists():
-                raise serializers.ValidationError({"code": "Já existe um papel com este código."})
+                raise serializers.ValidationError({"code": gettext("There's already a role with this code.")})
             attrs["code"] = code
         if self.instance:
             supplied_code = self.initial_data.get("code")
             if supplied_code is not None and str(supplied_code).strip().upper() != self.instance.code:
-                raise serializers.ValidationError({"code": "O código do papel é imutável."})
+                raise serializers.ValidationError({"code": gettext("The role code is unchangeable.")})
             capabilities = attrs.get("capabilities")
             if capabilities is None:
                 capabilities = self.instance.capabilities.all()
@@ -1046,7 +1066,7 @@ class AccessRoleSerializer(ValidatedModelSerializer):
         if missing:
             raise serializers.ValidationError(
                 {
-                    "capabilities": "As permissões de escrita exigem leitura explícita: "
+                    "capabilities": gettext("Writing permissions require explicit reading:")
                     + ", ".join(sorted(missing))
                     + "."
                 }
@@ -1060,7 +1080,9 @@ class AccessRoleSerializer(ValidatedModelSerializer):
                 ):
                     raise serializers.ValidationError(
                         {
-                            "capabilities": "O papel Administrador pode conter somente permissões de configuração."
+                            "capabilities": gettext(
+                                "The Administrator role can only contain configuration permissions."
+                            )
                         }
                     )
         # AccessRole.save() performs the final model validation while holding
@@ -1071,6 +1093,8 @@ class AccessRoleSerializer(ValidatedModelSerializer):
 
 
 class ReferenceValueSerializer(ValidatedModelSerializer):
+    display_label = serializers.CharField(read_only=True)
+
     class Meta:
         model = ReferenceValue
         fields = "__all__"
@@ -1178,7 +1202,7 @@ class GovernanceBodySerializer(ValidatedModelSerializer):
         ]
         if invalid:
             raise serializers.ValidationError(
-                {"members": "Presidência e membros devem atuar no escopo da instância."}
+                {"members": gettext("Chair and members shall act within the scope of the body.")}
             )
         return attrs
 
@@ -1201,7 +1225,9 @@ class GuidingDocumentSerializer(ValidatedModelSerializer):
             scope |= Q(role_assignments__unit=unit)
         scope &= Q(role_assignments__role__active=True)
         if owner and not owner.__class__.objects.filter(Q(pk=owner.pk) & scope).exists():
-            raise serializers.ValidationError({"owner": "O responsável deve atuar no escopo do documento."})
+            raise serializers.ValidationError(
+                {"owner": gettext("The person responsible shall act within the scope of the document.")}
+            )
         return attrs
 
     class Meta:
@@ -1225,16 +1251,16 @@ class GuidingDocumentRevisionSerializer(ValidatedModelSerializer):
             controls = self.instance.controls.all()
         if release and controls and any(item.release_id != release.pk for item in controls):
             raise serializers.ValidationError(
-                {"controls": "Todos os controles devem pertencer ao catálogo selecionado."}
+                {"controls": gettext("All controls must belong to the selected catalog.")}
             )
         if document and document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
             if release or controls:
                 raise serializers.ValidationError(
-                    "Planos institucionais não utilizam catálogo ou controles SCF."
+                    gettext("Organizational plans do not use catalogues or SCF controls.")
                 )
         elif document and not release:
             raise serializers.ValidationError(
-                {"catalog_release": "Selecione o catálogo SCF aplicável ao documento."}
+                {"catalog_release": gettext("Select the SCF catalogue applicable to the document.")}
             )
         return attrs
 
@@ -1289,16 +1315,24 @@ class InstitutionalObjectiveVersionSerializer(ImmutableParentSerializerMixin, se
         attrs = super().validate(attrs)
         if self.instance is not None:
             if "new_code" in attrs:
-                raise serializers.ValidationError("O código do OEI é imutável.")
+                raise serializers.ValidationError(
+                    gettext("The code of the organizational goal is unchangeable.")
+                )
             return attrs
         objective = attrs.get("objective")
         code = attrs.pop("new_code", "").strip().upper()
         if bool(objective) == bool(code):
-            raise serializers.ValidationError("Informe um OEI existente ou exatamente um novo código.")
+            raise serializers.ValidationError(
+                gettext("Report an existing organizational goal or exactly a new code.")
+            )
         revision = attrs.get("document_revision")
         if objective and revision and objective.document_id != revision.document_id:
             raise serializers.ValidationError(
-                {"objective": "O OEI deve pertencer ao mesmo plano institucional."}
+                {
+                    "objective": gettext(
+                        "The organizational objective must belong to the same organizational plan."
+                    )
+                }
             )
         self.new_code = code
         return attrs

@@ -68,8 +68,8 @@ test("importação rejeita arquivo inválido, importa CSV e exporta pelo worker"
   await page.getByRole("button", { name: "Enviar para validação" }).click();
   await expect(page.locator(".error-summary")).toContainText("CSV");
   const csv = [
-    "Nº CONTRATO;ANO;EMPRESA;CNPJ;OBJETO;ÁREA DO GESTOR;INICIAL;FINAL;VALOR ORIGINAL",
-    `REV-${suffix};2026;Fornecedor de revisão;11222333000181;Entrega ${suffix};TIC;2026-01-01;2027-12-31;1000`,
+    "number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value",
+    `REV-${suffix};2026;Fornecedor de revisão;11222333000181;BR;Entrega ${suffix};TIC;2026-01-01;2027-12-31;1000`,
   ].join("\n");
   await page.getByLabel("Arquivo CSV").setInputFiles({ name: `review-${suffix}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
   await page.getByRole("button", { name: "Enviar para validação" }).click();

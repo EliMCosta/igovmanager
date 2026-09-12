@@ -1,69 +1,70 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
-{% block title %}Preparar conteúdo{% endblock %}
+{% block title %}{% translate "Prepare content" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
   <div>
-    <span class="eyebrow text-primary">Publicações</span>
-    <h1>Preparar conteúdo</h1>
-    <p>Selecione uma fonte elegível no seu escopo editorial. A preparação cria ou atualiza um rascunho com os campos públicos autorizados.</p>
+    <span class="eyebrow text-primary">{% translate "Publications" %}</span>
+    <h1>{% translate "Prepare content" %}</h1>
+    <p>{% translate "Select an eligible source within your editorial scope. The preparation creates or updates a draft with the authorized public fields." %}</p>
   </div>
 </div>
 
-<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
-  <label class="visually-hidden" for="publication-source-search">Pesquisar fontes</label>
+<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter List" %}">
+  <label class="visually-hidden" for="publication-source-search">{% translate "Search Fonts" %}</label>
   <div class="filter-search search-input-wrap">
     <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
-    <input class="form-control" id="publication-source-search" type="search" name="q" value="{{ query }}" placeholder="Código, nome, número ou título">
+    <input class="form-control" id="publication-source-search" type="search" name="q" value="{{ query }}" placeholder="{% translate "Code, name, number or title" %}">
   </div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="form-label" for="publication-source-type">Tipo</label>
+        <div class="filter-field"><label class="form-label" for="publication-source-type">{% translate "Type" %}</label>
           <select class="form-select" id="publication-source-type" name="type">
-          <option value="">Todos os tipos</option>
+          <option value="">{% translate "All types" %}</option>
           {% for value, label in type_choices %}<option value="{{ value }}"{% if selected_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></div>
-        <div class="filter-field"><label class="form-label" for="publication-source-unit">Unidade</label>
+        <div class="filter-field"><label class="form-label" for="publication-source-unit">{% translate "Unit" %}</label>
           <select class="form-select" id="publication-source-unit" name="unit">
-          <option value="">Todas as unidades</option>
+          <option value="">{% translate "All units" %}</option>
           {% for value, label in unit_options %}<option value="{{ value }}"{% if selected_unit == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></div>
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
+  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
 
 <div class="panel table-responsive operational-table">
   <table class="table align-middle">
-    <thead><tr><th>Fonte</th><th>Tipo</th><th>Escopo</th><th>Situação editorial</th><th>Ação</th></tr></thead>
+    <thead><tr><th>{% translate "Source" %}</th><th>{% translate "Type" %}</th><th>{% translate "Scope" %}</th><th>{% translate "Editorial status" %}</th><th>{% translate "Action" %}</th></tr></thead>
     <tbody>
       {% for item in page %}
         <tr>
-          <td data-label="Fonte"><strong>{{ item.title }}</strong></td>
-          <td data-label="Tipo">{{ item.type_label }}</td>
-          <td data-label="Escopo">{{ item.unit_label }}</td>
-          <td data-label="Situação editorial">
-            {% if item.publication %}<span class="badge text-bg-{{ item.publication.state|status_class }}">{{ item.publication.get_state_display }}</span>{% else %}<span class="text-muted">Ainda não preparada</span>{% endif %}
+          <td data-label="{% translate "Source" %}"><strong>{{ item.title }}</strong></td>
+          <td data-label="{% translate "Type" %}">{{ item.type_label }}</td>
+          <td data-label="{% translate "Scope" %}">{{ item.unit_label }}</td>
+          <td data-label="{% translate "Editorial status" %}">
+            {% if item.publication %}<span class="badge text-bg-{{ item.publication.state|status_class }}">{{ item.publication.get_state_display }}</span>{% else %}<span class="text-muted">{% translate "Not yet prepared" %}</span>{% endif %}
           </td>
-          <td data-label="Ação">
+          <td data-label="{% translate "Action" %}">
             {% if item.publication.state == 'REVIEW' %}
-              {% module_link 'management:publication-detail' hide %}<a class="btn-icon btn btn-sm btn-outline-primary" title="Abrir revisão" aria-label="Abrir revisão: {{ item.title }}" href="{% url 'management:publication-detail' item.publication.pk %}">{% include "_action_icon.html" with name="open" label="Abrir revisão" %}</a>{% endmodule_link %}
+              {% module_link "management:publication-detail" hide %}<a class="btn-icon btn btn-sm btn-outline-primary" title="{% translate "Open revision" %}" aria-label="{% blocktranslate with value0=item.title %}Open review: {{ value0 }}{% endblocktranslate %}" href="{% url 'management:publication-detail' item.publication.pk %}">{% include "_action_icon.html" with name="open" label=_("Open revision") %}</a>{% endmodule_link %}
             {% else %}
-              {% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' item.resource_type item.resource_id %}">
+              {% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' item.resource_type item.resource_id %}">
                 {% csrf_token %}
-                <button class="btn btn-sm btn-primary" type="submit">{% if item.publication %}Atualizar rascunho{% else %}Preparar{% endif %}</button>
+                <button class="btn btn-sm btn-primary" type="submit">{% if item.publication %}{% translate "Update draft" %}{% else %}{% translate "Ready" %}{% endif %}</button>
               </form>{% endmodule_link %}
             {% endif %}
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="5">Nenhuma fonte elegível corresponde aos filtros selecionados.</td></tr>
+        <tr><td colspan="5">{% translate "No eligible source matches the selected filters." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

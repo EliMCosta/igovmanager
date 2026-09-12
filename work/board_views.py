@@ -9,6 +9,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.dateparse import parse_datetime
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.module_access import require_modules
@@ -22,11 +23,11 @@ from .services import transition_task
 
 ACTION_LABELS = {
     "start": "Iniciar / retomar",
-    "wait": "Aguardar",
-    "block": "Bloquear",
-    "done": "Concluir",
-    "cancel": "Cancelar",
-    "reopen": "Reabrir",
+    "wait": gettext_lazy("Wait"),
+    "block": gettext_lazy("Block"),
+    "done": gettext_lazy("Finish"),
+    "cancel": gettext_lazy("Cancel"),
+    "reopen": gettext_lazy("Reopen"),
 }
 
 
@@ -88,7 +89,7 @@ def move_task(*, actor, task, version, action, justification=""):
     except (TypeError, ValueError):
         expected = None
     if expected is None or expected != task.updated_at:
-        raise ProjectConflict("O cartão mudou; o quadro precisa ser atualizado.")
+        raise ProjectConflict(gettext("The card has changed; the frame needs to be updated."))
     return transition_task(actor=actor, task=task, action=action, justification=justification)
 
 
@@ -112,12 +113,12 @@ def task_move(request, pk):
             action=request.POST.get("action", ""),
             justification=request.POST.get("justification", ""),
         )
-        message = "Situação da tarefa atualizada."
+        message = gettext("Task status updated.")
     except ValidationError as exc:
         status = 409 if isinstance(exc, ProjectConflict) else 400
         message = " ".join(exc.messages)
     except PermissionDenied:
-        status, message = 403, "Você não tem permissão para esta movimentação."
+        status, message = 403, gettext("You're not allowed to move.")
     if request.headers.get("X-Board-Request") == "1":
         return JsonResponse({"message": message}, status=status)
     (messages.success if status == 200 else messages.error)(request, message)

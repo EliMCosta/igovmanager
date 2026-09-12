@@ -1,34 +1,40 @@
-{% load static govtic %}
+{% load i18n %}
+{% load static govtic i18n %}
 {% static 'img/icons.svg' as icon_sprite %}
 <!doctype html>
-<html lang="pt-BR">
+{% get_current_language as current_language %}
+<html lang="{{ current_language }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c302d">
-  <title>{% block title %}Gestão{% endblock %} · GovTIC</title>
+  <title>{% block title %}{% translate "Management" %}{% endblock %} {% translate "· GovTIC" %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
+  {{ locale_config|json_script:"locale-config" }}
+  <script src="{% url 'javascript-catalog' %}"></script>
+  <script src="{% static 'js/localization.js' %}"></script>
 </head>
 <body class="management-body">
-  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <a class="skip-link" href="#conteudo">{% translate "Go to content" %}</a>
   <div class="management-shell">
-    <aside class="sidebar" id="managementSidebar" aria-label="Menu da gestão" tabindex="-1">
+    <aside class="sidebar" id="managementSidebar" aria-label="{% translate "Management menu" %}" tabindex="-1">
       <div class="sidebar-head">
         <a class="sidebar-brand" href="{% url 'management:dashboard' %}">
           <span class="brand-mark" aria-hidden="true">G</span>
-          <span><strong>GovTIC</strong><small>Área de gestão</small></span>
+          <span><strong>GovTIC</strong><small>{% translate "Management area" %}</small></span>
         </a>
-        <button class="sidebar-close" type="button" data-sidebar-dismiss aria-label="Fechar menu">
+        <button class="sidebar-close" type="button" data-sidebar-dismiss aria-label="{% translate "Close Menu" %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg>
         </button>
       </div>
 
-      <nav aria-label="Seções da gestão">
+      {% include "_language_selector.html" %}
+      <nav aria-label="{% translate "Management sections" %}">
         <a {% management_nav_attrs 'dashboard' %} href="{% url 'management:dashboard' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#dashboard"></use></svg>
-          <span>Visão geral</span>
+          <span>{% translate "Overview" %}</span>
         </a>
         {% for section in management_sidebar %}
           <details class="sidebar-section{% if section.active %} current-branch{% endif %}" name="management-sections"{% if section.active %} open{% endif %}>
@@ -47,62 +53,62 @@
 
       <div class="sidebar-footer">
         {% if show_settings_navigation %}
-        <a class="sidebar-settings{% if management_navigation.section == 'settings' %} active{% endif %}" href="{% url 'management:settings-overview' %}" aria-label="Configurações"{% if management_navigation.section == 'settings' %} aria-current="{% if management_navigation.item == 'settings-overview' %}page{% else %}location{% endif %}"{% endif %} data-bs-toggle="tooltip" data-bs-placement="top" title="Configurações">
+        <a class="sidebar-settings{% if management_navigation.section == 'settings' %} active{% endif %}" href="{% url 'management:settings-overview' %}" aria-label="{% translate "Settings" %}"{% if management_navigation.section == 'settings' %} aria-current="{% if management_navigation.item == 'settings-overview' %}page{% else %}location{% endif %}"{% endif %} data-bs-toggle="tooltip" data-bs-placement="top" title="{% translate "Settings" %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
-          <span>Configurações</span>
+          <span>{% translate "Settings" %}</span>
         </a>
         {% endif %}
         <hr class="sidebar-divider">
         <a href="{% url 'public:home' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#eye"></use></svg>
-          <span>Ver portal público</span>
+          <span>{% translate "See public portal" %}</span>
           <svg class="icon ms-auto" aria-hidden="true"><use href="{{ icon_sprite }}#external-link"></use></svg>
         </a>
       </div>
     </aside>
 
-    <button class="sidebar-overlay" type="button" tabindex="-1" data-sidebar-dismiss aria-label="Fechar menu"></button>
+    <button class="sidebar-overlay" type="button" tabindex="-1" data-sidebar-dismiss aria-label="{% translate "Close Menu" %}"></button>
 
     <div class="management-main">
       <header class="topbar">
-        <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="managementSidebar" aria-expanded="false" aria-label="Abrir menu">
+        <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="managementSidebar" aria-expanded="false" aria-label="{% translate "Open Menu" %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#menu"></use></svg>
         </button>
         <div class="topbar-context">
-          <strong>Área de gestão</strong>
-          <span>Governança de TIC</span>
+          <strong>{% translate "Management area" %}</strong>
+          <span>{% translate "ICT Governance" %}</span>
         </div>
 
-        <form class="management-scope-form" method="post" action="{% url 'management:unit-scope-select' %}" aria-label="Selecionar unidade analisada">
+        <form class="management-scope-form" method="post" action="{% url 'management:unit-scope-select' %}" aria-label="{% translate "Select analyzed unit" %}">
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
-          <label for="management-unit-scope">Unidade analisada</label>
-          <select class="form-select form-select-sm" id="management-unit-scope" name="unit" data-auto-submit title="Inclui unidades subordinadas, respeitando suas permissões">
-            <option value="">Todo o meu escopo</option>
+          <label for="management-unit-scope">{% translate "Selected unit" %}</label>
+          <select class="form-select form-select-sm" id="management-unit-scope" name="unit" data-auto-submit title="{% translate "Includes subordinate units, respecting their permissions" %}">
+            <option value="">{% translate "All units in my scope" %}</option>
             {% for unit in management_unit_scope.units %}
-              <option value="{{ unit.pk }}"{% if unit == management_unit_scope.selected %} selected{% endif %}>{{ unit.code }} — {{ unit.name }} (inclui subordinadas)</option>
+              <option value="{{ unit.pk }}"{% if unit == management_unit_scope.selected %} selected{% endif %}>{{ unit.code }} — {{ unit.name }} {% translate "(includes subordinates)" %}</option>
             {% endfor %}
           </select>
         </form>
 
         {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">
-          <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% url 'management:help' %}" aria-label="Ajuda" title="Ajuda">
+          <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% url 'management:help' %}" aria-label="{% translate "Help" %}" title="{% translate "Help" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#help"></use></svg>
           </a>
-          <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% url 'management:notification-list' %}" aria-label="Notificações: {{ unread_notifications }} não lida{{ unread_notifications|pluralize }}" title="Notificações">
+          <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% url 'management:notification-list' %}" aria-label="{% blocktranslate count count=unread_notifications|default:0 %}{{ count }} unread notification{% plural %}{{ count }} unread notifications{% endblocktranslate %}" title="{% translate "Notifications" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#bell"></use></svg>
             {% if unread_notifications %}<span class="notification-pill" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}
           </a>
           <div class="user-summary">
             <span class="user-avatar" aria-hidden="true">{{ user_name|slice:':1' }}</span>
-            <span class="user-copy"><strong>{{ user_name }}</strong><span>Sessão ativa</span></span>
+            <span class="user-copy"><strong>{{ user_name }}</strong><span>{% translate "Active session" %}</span></span>
           </div>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
-            <button class="btn btn-outline-secondary logout-button" type="submit" title="Sair da plataforma">
+            <button class="btn btn-outline-secondary logout-button" type="submit" title="{% translate "Exit the platform" %}">
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#logout"></use></svg>
-              <span class="visually-hidden">Sair</span>
+              <span class="visually-hidden">{% translate "Sign out" %}</span>
             </button>
           </form>
         </div>
@@ -120,11 +126,11 @@
 
   <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
-  <template data-action-icon="more">{% include "_action_icon.html" with name="more" label="Mais ações" %}</template>
-  <template data-action-icon="download">{% include "_action_icon.html" with name="download" label="Exportar" %}</template>
-  <template data-action-icon="close">{% include "_action_icon.html" with name="clear" label="Fechar" %}</template>
-  <template data-action-icon="fullscreen">{% include "_action_icon.html" with name="fullscreen" label="Tela cheia" %}</template>
-  <template data-action-icon="exit_fullscreen">{% include "_action_icon.html" with name="exit_fullscreen" label="Voltar ao projeto" %}</template>
+  <template data-action-icon="more">{% include "_action_icon.html" with name="more" label=_("More actions") %}</template>
+  <template data-action-icon="download">{% include "_action_icon.html" with name="download" label=_("Export") %}</template>
+  <template data-action-icon="close">{% include "_action_icon.html" with name="clear" label=_("Close") %}</template>
+  <template data-action-icon="fullscreen">{% include "_action_icon.html" with name="fullscreen" label=_("Full screen") %}</template>
+  <template data-action-icon="exit_fullscreen">{% include "_action_icon.html" with name="exit_fullscreen" label=_("Back to project") %}</template>
   <script src="{% static 'js/action-ui.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
   {% block scripts %}{% endblock %}

@@ -10,7 +10,9 @@ from typing import Any
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
+from core.localization import validate_money, validate_tax_identity
 from core.models import OrganizationUnit
 from governance.models import (
     Contract,
@@ -25,25 +27,11 @@ from governance.models import (
     ImportStatus,
     InstrumentType,
     Supplier,
-    normalize_cnpj,
-    validate_cnpj,
 )
 
-STATUS_MAP = {
-    "ANDAMENTO NORMAL": ContractStatus.NORMAL,
-    "EM RENOVAÇÃO": ContractStatus.RENEWING,
-    "NOVA CONTRATAÇÃO": ContractStatus.NEW_PROCUREMENT,
-    "NÃO IRÁ RENOVAR": ContractStatus.WILL_NOT_RENEW,
-    "NÃO RENOVAR": ContractStatus.WILL_NOT_RENEW,
-    "ENCERRADO": ContractStatus.CLOSED,
-}
-PHASE_MAP = {
-    "PLANEJAMENTO": ContractPhase.PLANNING,
-    "CONTRATAÇÃO": ContractPhase.PROCUREMENT,
-    "EXECUÇÃO": ContractPhase.EXECUTION,
-    "CONCLUÍDO": ContractPhase.CLOSED,
-}
-REQUIRED_HEADERS = {"Nº CONTRATO", "ANO", "EMPRESA", "CNPJ", "OBJETO"}
+STATUS_MAP = {code: code for code in ContractStatus.values}
+PHASE_MAP = {code: code for code in ContractPhase.values}
+REQUIRED_HEADERS = {"number", "year", "supplier_name", "object"}
 
 
 def _json_value(value: Any) -> Any:
@@ -68,35 +56,26 @@ def _date(value: Any) -> str | None:
     if not value:
         return None
     value = str(value).strip()
-    for date_format in (None, "%d/%m/%Y"):
-        try:
-            parsed = (
-                date.fromisoformat(value)
-                if date_format is None
-                else datetime.strptime(value, date_format).date()
-            )
-        except ValueError:
-            continue
-        return parsed.isoformat()
-    raise ValidationError("Data inválida; use DD/MM/AAAA ou AAAA-MM-DD.")
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError as exc:
+        raise ValidationError(gettext("Invalid date; use YYYY-MM-DD.")) from exc
 
 
 def _decimal(value: Any) -> str | None:
     if value in (None, ""):
         return None
-    value = str(value).strip().replace(" ", "")
-    if "," in value:
-        if "." in value and value.rfind(".") > value.rfind(","):
-            value = value.replace(",", "")
-        else:
-            value = value.replace(".", "").replace(",", ".")
+    value = str(value).strip()
     try:
-        amount = Decimal(value).quantize(Decimal("0.01"))
+        amount = Decimal(value)
         if not amount.is_finite() or amount < 0 or amount >= Decimal("10000000000000000"):
             raise ValueError
+        validate_money(amount)
         return str(amount)
     except (InvalidOperation, ValueError) as exc:
-        raise ValidationError("Valor monetário inválido.") from exc
+        raise ValidationError(
+            gettext("Invalid monetary amount; use a decimal point without grouping separators.")
+        ) from exc
 
 
 def _instrument(data: dict[str, Any], instrument_type: str, sequence: int, labels: tuple[str, str, str]):
@@ -123,33 +102,35 @@ def _instrument(data: dict[str, Any], instrument_type: str, sequence: int, label
 
 def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool]:
     messages: list[str] = []
-    cnpj = normalize_cnpj(_text(raw.get("CNPJ")))
+    tax_id = _text(raw.get("tax_id"))
+    tax_country = _text(raw.get("tax_country")).upper()
     fatal = False
     try:
-        validate_cnpj(cnpj)
-    except ValidationError:
-        messages.append("CNPJ inválido")
+        validate_tax_identity(tax_id, tax_country)
+        Supplier._meta.get_field("tax_id").clean(tax_id, None)
+    except ValidationError as exc:
+        messages.extend(exc.messages)
         fatal = True
-    number = _text(raw.get("Nº CONTRATO")) or "SEM"
+    number = _text(raw.get("number")) or "SEM"
     if number.upper() == "SEM":
         number = "SEM"
-        messages.append("Número do contrato pendente")
+        messages.append(gettext("Contract number pending"))
     try:
-        year = int(raw.get("ANO"))
+        year = int(raw.get("year"))
     except (TypeError, ValueError):
         year = 0
-        messages.append("Ano inválido")
+        messages.append(gettext("Invalid year"))
         fatal = True
-    company = _text(raw.get("EMPRESA"))
+    company = _text(raw.get("supplier_name"))
     if not company:
-        messages.append("Empresa ausente")
+        messages.append(gettext("Absent company"))
         fatal = True
-    unit = _text(raw.get("ÁREA DO GESTOR")).upper() or "SEM-AREA"
+    unit = _text(raw.get("unit")).upper() or "SEM-AREA"
     if unit == "SEM-AREA":
-        messages.append("Unidade pendente")
-    object_text = _text(raw.get("OBJETO"))
+        messages.append(gettext("Pending unit"))
+    object_text = _text(raw.get("object"))
     if not object_text:
-        messages.append("Objeto ausente")
+        messages.append(gettext("Absent object"))
         fatal = True
 
     def instrument(*args):
@@ -161,70 +142,75 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
             fatal = True
             return None
 
-    for label, choices in (("STATUS", STATUS_MAP), ("FASE DO CONTRATO", PHASE_MAP)):
+    for label, choices in (("status", STATUS_MAP), ("phase", PHASE_MAP)):
         value = _text(raw.get(label)).upper()
         if value and value not in choices:
-            messages.append(f"{label}: opção inválida ({value}).")
+            messages.append(
+                gettext("{value0}: invalid option ({value1}).").format(value0=f"{label}", value1=f"{value}")
+            )
             fatal = True
 
     instruments = [
-        instrument(raw, InstrumentType.ORIGINAL, 0, ("INICIAL", "FINAL", "VALOR ORIGINAL")),
+        instrument(raw, InstrumentType.ORIGINAL, 0, ("start_date", "end_date", "value")),
     ]
     for sequence in range(1, 5):
-        ordinal = f"{sequence}º"
+        ordinal = f"addendum_{sequence}"
         instruments.append(
             instrument(
                 raw,
                 InstrumentType.ADDENDUM,
                 sequence,
-                (f"INICIAL {ordinal}", f"FINAL {ordinal}", f"VALOR {ordinal}"),
+                (f"{ordinal}_start_date", f"{ordinal}_end_date", f"{ordinal}_value"),
             )
         )
     for sequence in range(1, 3):
-        ordinal = f"{sequence}ºA"
+        ordinal = f"amendment_{sequence}"
         instruments.append(
             instrument(
                 raw,
                 InstrumentType.APOSTILLE,
                 sequence,
-                (f"INICIAL {ordinal}", f"FINAL {ordinal}", f"VALOR {ordinal}"),
+                (f"{ordinal}_start_date", f"{ordinal}_end_date", f"{ordinal}_value"),
             )
         )
     instruments = [item for item in instruments if item]
     for item in instruments:
         if item["start_date"] and item["end_date"] and item["end_date"] < item["start_date"]:
-            messages.append(f"Cronologia inválida no instrumento {item['sequence']}")
+            messages.append(
+                gettext("Invalid Chronology in instrument {value0}").format(value0=f"{item['sequence']}")
+            )
             fatal = True
 
     normalized = {
         "number": number,
         "year": year,
-        "status": STATUS_MAP.get(_text(raw.get("STATUS")).upper(), ContractStatus.NORMAL),
-        "phase": PHASE_MAP.get(_text(raw.get("FASE DO CONTRATO")).upper(), ContractPhase.EXECUTION),
+        "status": STATUS_MAP.get(_text(raw.get("status")).upper(), ContractStatus.NORMAL),
+        "phase": PHASE_MAP.get(_text(raw.get("phase")).upper(), ContractPhase.EXECUTION),
         "company": company,
-        "cnpj": cnpj,
-        "procurement_process": _text(raw.get("PROCESSO SEI CONTRATAÇÃO")),
-        "payment_process": _text(raw.get("PROCESSO SEI PAGAMENTO")),
+        "tax_id": tax_id,
+        "tax_country": tax_country,
+        "procurement_process": _text(raw.get("procurement_process")),
+        "payment_process": _text(raw.get("payment_process")),
         "object": object_text,
         "unit": unit,
-        "manager": _text(raw.get("GESTOR")),
-        "manager_registration": _text(raw.get("MATRÍCULA GESTOR")),
-        "inspector": _text(raw.get("FISCAL")),
-        "inspector_registration": _text(raw.get("MATRÍCULA DO FISCAL")),
-        "renewal_started": _text(raw.get("INICIADO")).upper() == "SIM",
+        "manager": _text(raw.get("manager")),
+        "manager_registration": _text(raw.get("manager_registration")),
+        "inspector": _text(raw.get("technical_reviewer")),
+        "inspector_registration": _text(raw.get("technical_reviewer_registration")),
+        "renewal_started": _text(raw.get("renewal_started")).upper() == "TRUE",
         "instruments": instruments,
     }
     for model, field_name, key, label in (
-        (Contract, "number", "number", "Nº CONTRATO"),
-        (Contract, "year", "year", "ANO"),
-        (Contract, "procurement_process", "procurement_process", "PROCESSO SEI CONTRATAÇÃO"),
-        (Contract, "payment_process", "payment_process", "PROCESSO SEI PAGAMENTO"),
-        (Supplier, "legal_name", "company", "EMPRESA"),
-        (OrganizationUnit, "code", "unit", "ÁREA DO GESTOR"),
-        (ContractAssignment, "name", "manager", "GESTOR"),
-        (ContractAssignment, "registration", "manager_registration", "MATRÍCULA GESTOR"),
-        (ContractAssignment, "name", "inspector", "FISCAL"),
-        (ContractAssignment, "registration", "inspector_registration", "MATRÍCULA DO FISCAL"),
+        (Contract, "number", "number", "number"),
+        (Contract, "year", "year", "year"),
+        (Contract, "procurement_process", "procurement_process", "procurement_process"),
+        (Contract, "payment_process", "payment_process", "payment_process"),
+        (Supplier, "legal_name", "company", "supplier_name"),
+        (OrganizationUnit, "code", "unit", "unit"),
+        (ContractAssignment, "name", "manager", "manager"),
+        (ContractAssignment, "registration", "manager_registration", "manager_registration"),
+        (ContractAssignment, "name", "inspector", "technical_reviewer"),
+        (ContractAssignment, "registration", "inspector_registration", "technical_reviewer_registration"),
     ):
         if normalized[key] == "":
             continue
@@ -234,11 +220,9 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
             messages.extend(f"{label}: {message}" for message in exc.messages)
             fatal = True
     if not normalized["manager"]:
-        messages.append("Gestor pendente")
-    if not normalized["inspector"]:
-        messages.append("Fiscal pendente")
+        messages.append(gettext("Pending Manager"))
     if not instruments:
-        messages.append("Vigência e valor pendentes")
+        messages.append(gettext("Duration and outstanding value"))
     return normalized, messages, fatal
 
 
@@ -246,7 +230,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
 def create_import_upload(content: bytes, filename: str, user) -> ImportBatch:
     digest = hashlib.sha256(content).hexdigest()
     if ImportBatch.objects.filter(source_hash=digest).exists():
-        raise ValidationError("Este arquivo já foi enviado anteriormente.")
+        raise ValidationError(gettext("This file has already been sent before."))
     return ImportBatch.objects.create(
         original_name=filename[:255],
         source_hash=digest,
@@ -259,11 +243,11 @@ def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
-        raise ValidationError("O CSV deve usar codificação UTF-8.") from exc
+        raise ValidationError(gettext("CSV should use UTF-8 encoding.")) from exc
     if "\x00" in text:
-        raise ValidationError("O CSV contém bytes NUL inválidos para texto UTF-8.")
+        raise ValidationError(gettext("CSV contains invalid bytes NUL for UTF-8 text."))
     if not text.strip():
-        raise ValidationError("O arquivo não contém um cabeçalho CSV válido.")
+        raise ValidationError(gettext("The file does not contain a valid CSV header."))
 
     for delimiter in (";", ","):
         reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
@@ -274,7 +258,7 @@ def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
         if not REQUIRED_HEADERS.issubset(headers):
             continue
         if len(headers) != len(set(headers)):
-            raise ValidationError("O cabeçalho CSV contém colunas duplicadas.")
+            raise ValidationError(gettext("The CSV header contains duplicate columns."))
         rows: list[tuple[int, list[str]]] = []
         try:
             for row_number, values in enumerate(reader, start=2):
@@ -282,19 +266,22 @@ def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
                     continue
                 if len(values) != len(headers):
                     raise ValidationError(
-                        f"A linha {row_number} possui {len(values)} campos; eram esperados {len(headers)}."
+                        gettext("The {value0} line has {value1} fields; {value2} were expected.").format(
+                            value0=f"{row_number}", value1=f"{len(values)}", value2=f"{len(headers)}"
+                        )
                     )
                 rows.append((row_number, values))
         except csv.Error as exc:
-            raise ValidationError(f"CSV estruturalmente inválido próximo à linha {reader.line_num}.") from exc
+            raise ValidationError(
+                gettext("Structurally invalid CSV near line {value0}.").format(value0=f"{reader.line_num}")
+            ) from exc
         return headers, rows
 
-    raise ValidationError("O cabeçalho CSV não contém as colunas contratuais esperadas.")
+    raise ValidationError(gettext("The CSV header does not contain the expected contractual columns."))
 
 
 def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
     headers, rows = _csv_rows(content)
-    batch.parameters = {}
     counts = {ImportRowStatus.VALID: 0, ImportRowStatus.WARNING: 0, ImportRowStatus.INVALID: 0}
     for row_number, values in rows:
         raw = dict(zip(headers, values, strict=False))
@@ -327,7 +314,7 @@ def stage_import_batch(batch: ImportBatch) -> ImportBatch:
     if batch.status == ImportStatus.VALIDATED:
         return batch
     if batch.status != ImportStatus.UPLOADED or not batch.source_content:
-        raise ValidationError("O lote não possui conteúdo pendente para validação.")
+        raise ValidationError(gettext("The batch does not have pending content for validation."))
     content = bytes(batch.source_content)
     batch.status = ImportStatus.PROCESSING
     batch.save(update_fields=["status", "updated_at"])
@@ -354,9 +341,9 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     if batch.status == ImportStatus.COMPLETED:
         return batch
     if batch.status != ImportStatus.VALIDATED:
-        raise ValidationError("O lote não está pronto para confirmação.")
+        raise ValidationError(gettext("The batch is not ready for confirmation."))
     if batch.rows.filter(status=ImportRowStatus.INVALID).exists():
-        raise ValidationError("Corrija ou remova as linhas inválidas antes de confirmar.")
+        raise ValidationError(gettext("Correct or remove invalid lines before confirming."))
     batch.status = ImportStatus.PROCESSING
     batch.confirmed_at = timezone.now()
     batch.save(update_fields=["status", "confirmed_at", "updated_at"])
@@ -364,8 +351,11 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     for row in batch.rows.select_for_update().order_by("row_number"):
         data = row.normalized_data
         unit, _ = OrganizationUnit.objects.get_or_create(code=data["unit"], defaults={"name": data["unit"]})
+        supplier_lookup = {"tax_id": data["tax_id"], "tax_country": data["tax_country"]}
+        if not data["tax_id"]:
+            supplier_lookup["legal_name"] = data["company"]
         supplier, _ = Supplier.objects.update_or_create(
-            cnpj=data["cnpj"],
+            **supplier_lookup,
             defaults={"legal_name": data["company"]},
         )
         lookup = {"number": data["number"], "year": data["year"]}

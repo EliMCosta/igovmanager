@@ -285,7 +285,7 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
         ">Visão geral<",
         "<summary>Governança</summary>",
         ">Documentos direcionadores<",
-        ">Planejamento de TIC<",
+        ">Planejamento de TI<",
         ">Decisões e supervisão<",
         ">Organização<",
         "<summary>Gestão</summary>",

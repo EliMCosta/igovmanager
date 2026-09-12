@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.text import slugify
+from django.utils.translation import gettext
 
 from compliance.models import (
     CatalogImportStatus,
@@ -123,7 +124,9 @@ def _csv_rows(reader):
             return
         except csv.Error as exc:
             raise CatalogParseError(
-                f"CSV estruturalmente inválido próximo à linha {reader.line_num}: {exc}."
+                gettext("Structurally invalid CSV near line {value0}: {value1}.").format(
+                    value0=f"{reader.line_num}", value1=f"{exc}"
+                )
             ) from exc
 
 
@@ -132,14 +135,14 @@ def _required_index(headers: list[str], expected: str) -> int:
     for index, header in enumerate(headers):
         if _header_key(header) == expected_key:
             return index
-    raise CatalogParseError(f"Coluna obrigatória ausente: {expected}.")
+    raise CatalogParseError(gettext("Compulsory column absent: {value0}.").format(value0=f"{expected}"))
 
 
 def _find_index(headers: list[str], predicate, description: str) -> int:
     for index, header in enumerate(headers):
         if predicate(_header_key(header)):
             return index
-    raise CatalogParseError(f"Coluna obrigatória ausente: {description}.")
+    raise CatalogParseError(gettext("Compulsory column absent: {value0}.").format(value0=f"{description}"))
 
 
 def _cadence(raw: str, row_number: int, warnings: list[str]) -> str:
@@ -154,10 +157,14 @@ def _cadence(raw: str, row_number: int, warnings: list[str]) -> str:
         "on-demand": ControlCadence.ON_DEMAND,
     }
     if not value:
-        warnings.append(f"Linha {row_number}: cadência de validação não definida.")
+        warnings.append(gettext("Row {value0}: validation cadence is not defined.").format(value0=row_number))
         return ControlCadence.UNSPECIFIED
     if value not in mapping:
-        warnings.append(f"Linha {row_number}: cadência desconhecida preservada como não definida: {raw!r}.")
+        warnings.append(
+            gettext("Row {value0}: unknown cadence preserved as unspecified: {value1}.").format(
+                value0=row_number, value1=repr(raw)
+            )
+        )
         return ControlCadence.UNSPECIFIED
     return mapping[value]
 
@@ -166,17 +173,19 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
-        raise CatalogParseError("O CSV deve usar codificação UTF-8.") from exc
+        raise CatalogParseError(gettext("CSV should use UTF-8 encoding.")) from exc
     if "\x00" in text:
-        raise CatalogParseError("O CSV contém bytes NUL inválidos para texto UTF-8.")
+        raise CatalogParseError(gettext("CSV contains invalid bytes NUL for UTF-8 text."))
     try:
         reader = csv.reader(io.StringIO(text, newline=""), strict=True)
         rows = _csv_rows(reader)
         headers = next(rows)
     except StopIteration as exc:
-        raise CatalogParseError("O arquivo não contém um cabeçalho CSV válido.") from exc
+        raise CatalogParseError(gettext("The file does not contain a valid CSV header.")) from exc
     if len(headers) < 24:
-        raise CatalogParseError("O CSV não contém as colunas estruturais esperadas do SCF.")
+        raise CatalogParseError(
+            gettext("The CSV does not contain the expected structural columns of the SCF.")
+        )
 
     indexes = {
         "domain": _required_index(headers, "SCF Domain"),
@@ -206,7 +215,7 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
         elif "enterprise" in key:
             solution_indexes["enterprise"] = index
     if set(solution_indexes) != {"micro_small", "small", "medium", "large", "enterprise"}:
-        raise CatalogParseError("As cinco colunas de soluções por porte não foram encontradas.")
+        raise CatalogParseError(gettext("The five columns of solutions per size were not found."))
 
     tier_indexes: list[int] = []
     for tier in ("tier 1 strategic", "tier 2 operational", "tier 3 tactical"):
@@ -237,7 +246,7 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
         None,
     )
     if external_start is None:
-        raise CatalogParseError("Não foi possível localizar o início dos mapeamentos externos.")
+        raise CatalogParseError(gettext("Unable to locate start of external mappings."))
     minimum_requirements_index = _find_index(
         headers,
         lambda value: value.startswith("minimum security requirements"),
@@ -256,10 +265,10 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
         for index, header in enumerate(headers)
         if _header_key(header).startswith(("threat nt-", "threat mt-"))
     ]
-    errata_index = _find_index(headers, lambda value: value.startswith("errata "), "Errata <versão>")
+    errata_index = _find_index(headers, lambda value: value.startswith("errata "), "Errata <version>")
     version_match = re.search(r"\b(20\d{2})[.\-](\d+)\b", _header_key(headers[errata_index]))
     if not version_match:
-        raise CatalogParseError("Não foi possível identificar a versão no cabeçalho Errata.")
+        raise CatalogParseError(gettext("Unable to identify version in Errata header."))
     version = f"{version_match.group(1)}.{int(version_match.group(2))}"
 
     sources: list[ParsedSource] = []
@@ -272,10 +281,14 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
         for index in source_indexes:
             header_lines = _lines(headers[index])
             if not header_lines:
-                raise CatalogParseError(f"Cabeçalho de fonte vazio na coluna {index + 1}.")
+                raise CatalogParseError(
+                    gettext("Empty fonthead in column {value0}.").format(value0=f"{index + 1}")
+                )
             source_key = _source_key(kind, headers[index])
             if source_key in source_keys:
-                raise CatalogParseError(f"Cabeçalho de fonte duplicado: {headers[index]!r}.")
+                raise CatalogParseError(
+                    gettext("Duplicate source header: {value0}.").format(value0=f"{headers[index]!r}")
+                )
             source_keys.add(source_key)
             source = ParsedSource(
                 key=source_key,
@@ -304,7 +317,9 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
             continue
         if len(row) != len(headers):
             raise CatalogParseError(
-                f"Linha {row_number}: esperadas {len(headers)} colunas, recebidas {len(row)}."
+                gettext("Line {value0}: expected {value1} columns, received {value2}.").format(
+                    value0=f"{row_number}", value1=f"{len(headers)}", value2=f"{len(row)}"
+                )
             )
         code = row[indexes["code"]].strip()
         title = row[indexes["title"]]
@@ -312,28 +327,50 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
         description = row[indexes["description"]]
         if not code or not title.strip() or not domain_name.strip() or not description.strip():
             raise CatalogParseError(
-                f"Linha {row_number}: domínio, código, nome e descrição do controle são obrigatórios."
+                gettext(
+                    "Line {value0}: domain, code, name and description of the control are required."
+                ).format(value0=f"{row_number}")
             )
         if code in seen_codes:
-            raise CatalogParseError(f"Linha {row_number}: código SCF duplicado: {code}.")
+            raise CatalogParseError(
+                gettext("Line {value0}: duplicate SCF code: {value1}.").format(
+                    value0=f"{row_number}", value1=f"{code}"
+                )
+            )
         seen_codes.add(code)
         if "-" not in code:
-            raise CatalogParseError(f"Linha {row_number}: código SCF inválido: {code}.")
+            raise CatalogParseError(
+                gettext("Line {value0}: invalid SCF code: {value1}.").format(
+                    value0=f"{row_number}", value1=f"{code}"
+                )
+            )
         domain_code = code.split("-", 1)[0]
         canonical_domain_name = domain_name.strip()
         if domain_code in domains and domains[domain_code] != canonical_domain_name:
             warnings.append(
-                f"Linha {row_number} ({code}): o rótulo de domínio {domain_name!r} diverge de "
-                f"{domains[domain_code]!r}; o valor da linha foi preservado no controle."
+                gettext(
+                    "Row {value0} ({value1}): domain label {value2} differs from {value3}; the row value was preserved in the control."
+                ).format(
+                    value0=row_number,
+                    value1=code,
+                    value2=repr(domain_name),
+                    value3=repr(domains[domain_code]),
+                )
             )
         domains.setdefault(domain_code, canonical_domain_name)
         parent_code = code.rsplit(".", 1)[0] if "." in code else ""
         try:
             weight = int(row[indexes["weight"]].strip())
         except ValueError as exc:
-            raise CatalogParseError(f"Linha {row_number}: peso relativo inválido.") from exc
+            raise CatalogParseError(
+                gettext("Line {value0}: Invalid relative weight.").format(value0=f"{row_number}")
+            ) from exc
         if not 0 <= weight <= 10:
-            raise CatalogParseError(f"Linha {row_number}: o peso relativo deve estar entre 0 e 10.")
+            raise CatalogParseError(
+                gettext("Line {value0}: relative weight should be between 0 and 10.").format(
+                    value0=f"{row_number}"
+                )
+            )
 
         mappings: dict[str, list[str]] = {}
         for index, source in source_by_index.items():
@@ -361,13 +398,15 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
         threat_summary = set(_unique_lines(row[threat_summary_index]))
         if risk_summary != set(risk_codes):
             warnings.append(
-                f"Linha {row_number} ({code}): resumo de riscos diverge das colunas individuais; "
-                "as colunas individuais foram preservadas."
+                gettext(
+                    "Row {value0} ({value1}): risk summary differs from individual columns; the individual columns were preserved."
+                ).format(value0=row_number, value1=code)
             )
         if threat_summary != set(threat_codes):
             warnings.append(
-                f"Linha {row_number} ({code}): resumo de ameaças diverge das colunas individuais; "
-                "as colunas individuais foram preservadas."
+                gettext(
+                    "Row {value0} ({value1}): threat summary differs from individual columns; the individual columns were preserved."
+                ).format(value0=row_number, value1=code)
             )
         erl_codes = _unique_lines(row[indexes["erl"]])
         risk_mapping_count += len(risk_codes)
@@ -430,12 +469,12 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
         )
 
     if not controls:
-        raise CatalogParseError("O CSV não contém controles SCF.")
+        raise CatalogParseError(gettext("The CSV does not contain SCF controls."))
     missing_parents = sorted(
         {item.parent_code for item in controls if item.parent_code and item.parent_code not in seen_codes}
     )
     if missing_parents:
-        raise CatalogParseError("Controles pai ausentes: " + ", ".join(missing_parents[:20]))
+        raise CatalogParseError(gettext("Absent parent controls:") + ", ".join(missing_parents[:20]))
     active_external_sources = sum(
         bool(source_mapping_counts[source.key])
         for source in sources
@@ -512,15 +551,15 @@ def catalog_diff(parsed: ParsedCatalog) -> dict[str, int | str]:
 @transaction.atomic
 def create_catalog_import(content: bytes, filename: str, user) -> SCFCatalogImport:
     if not content:
-        raise ValidationError("O CSV do SCF está vazio.")
+        raise ValidationError(gettext("SCF's CSV is empty."))
     if len(content) > MAX_CATALOG_SIZE:
-        raise ValidationError("O CSV do SCF excede o limite de 20 MiB.")
+        raise ValidationError(gettext("The SCF CSV exceeds the 20 MiB limit."))
     digest = hashlib.sha256(content).hexdigest()
     if (
         SCFCatalogImport.objects.filter(source_hash=digest).exists()
         or SCFCatalogRelease.objects.filter(source_hash=digest).exists()
     ):
-        raise ValidationError("Este arquivo SCF já foi enviado anteriormente.")
+        raise ValidationError(gettext("This SCF file has already been sent before."))
     return SCFCatalogImport.objects.create(
         original_name=filename[:255],
         source_hash=digest,
@@ -535,14 +574,18 @@ def stage_catalog_import(batch: SCFCatalogImport) -> SCFCatalogImport:
     if batch.status == CatalogImportStatus.VALIDATED:
         return batch
     if batch.status != CatalogImportStatus.UPLOADED or not batch.source_content:
-        raise ValidationError("A importação não possui um CSV pendente para validação.")
+        raise ValidationError(gettext("Import does not have a CSV pending for validation."))
     content = bytes(batch.source_content)
     batch.status = CatalogImportStatus.VALIDATING
     batch.save(update_fields=["status", "updated_at"])
     try:
         parsed = parse_scf_csv(content)
         if SCFCatalogRelease.objects.filter(version=parsed.version).exists():
-            raise CatalogParseError(f"A versão SCF {parsed.version} já foi importada.")
+            raise CatalogParseError(
+                gettext("The SCF {value0} version has already been imported.").format(
+                    value0=f"{parsed.version}"
+                )
+            )
         diff = catalog_diff(parsed)
     except ValidationError as exc:
         batch.status = CatalogImportStatus.FAILED
@@ -717,12 +760,14 @@ def confirm_catalog_import(batch: SCFCatalogImport) -> SCFCatalogRelease:
     if batch.status == CatalogImportStatus.COMPLETED:
         return SCFCatalogRelease.objects.get(source_hash=batch.source_hash)
     if batch.status != CatalogImportStatus.VALIDATED or not batch.source_content:
-        raise ValidationError("A importação não está pronta para confirmação.")
+        raise ValidationError(gettext("The import is not ready for confirmation."))
     parsed = parse_scf_csv(bytes(batch.source_content))
     if parsed.version != batch.detected_version:
-        raise ValidationError("A versão do CSV mudou depois da validação.")
+        raise ValidationError(gettext("The CSV version changed after validation."))
     if SCFCatalogRelease.objects.filter(version=parsed.version).exists():
-        raise ValidationError(f"A versão SCF {parsed.version} já foi importada.")
+        raise ValidationError(
+            gettext("The SCF {value0} version has already been imported.").format(value0=f"{parsed.version}")
+        )
     batch.status = CatalogImportStatus.PROCESSING
     batch.confirmed_at = timezone.now()
     batch.save(update_fields=["status", "confirmed_at", "updated_at"])

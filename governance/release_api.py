@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -364,7 +365,7 @@ def unit_of(record):
     for name in ("release", "stage", "source", "version", "contribution", "target_environment"):
         if hasattr(record, name):
             return unit_of(getattr(record, name))
-    raise ValidationError("Não foi possível determinar o escopo do registro.")
+    raise ValidationError(gettext("Could not determine the scope of the record."))
 
 
 class ReleaseResourceViewSet(
@@ -400,7 +401,7 @@ class ReleaseResourceViewSet(
 
             project = instance.project if model is VersionProject else instance.contribution.project
             if not can_manage_project(self.request.user, project):
-                raise PermissionDenied("É necessário gerenciar o projeto contribuinte.")
+                raise PermissionDenied(gettext("It is necessary to manage the contributing project."))
         instance.save()
         for key, rows in relations.items():
             getattr(instance, key).set(rows)
@@ -420,7 +421,7 @@ class VersionViewSet(ReleaseResourceViewSet):
         values = serializer.validated_data.copy()
         targets = [values.pop(field) for field in TARGET_FIELDS if values.get(field)]
         if len(targets) != 1:
-            raise ValidationError("Selecione exatamente um item do catálogo.")
+            raise ValidationError(gettext("Select exactly one item from the catalog."))
         values = {key: value for key, value in values.items() if key not in TARGET_FIELDS}
         url = values.pop("url", "")
         with transaction.atomic():
@@ -473,7 +474,7 @@ class VersionViewSet(ReleaseResourceViewSet):
         version = self.get_object()
         services.require_version(request.user, version)
         if not version.file:
-            raise ValidationError("Esta versão não possui arquivo.")
+            raise ValidationError(gettext("This version has no file."))
         return FileResponse(
             version.file.open("rb"),
             as_attachment=True,
@@ -492,7 +493,7 @@ class VersionViewSet(ReleaseResourceViewSet):
         current = self.get_object()
         other = get_object_or_404(self.get_queryset(), pk=request.query_params.get("other"))
         if current.target_key != other.target_key:
-            raise ValidationError("Compare versões do mesmo item.")
+            raise ValidationError(gettext("Compare versions of the same item."))
         return Response(
             {
                 "content": {
@@ -519,10 +520,10 @@ def upload_artifact(*, actor, version, upload):
     services.require_version(actor, version, "update")
     if version.state != "DRAFT" or version.guiding_document_id:
         raise DjangoValidationError(
-            "Anexe arquivos apenas a versões editáveis; direcionadores usam seu módulo documental."
+            gettext("Attach files only to editable versions; drivers use their document module.")
         )
     if not 0 < upload.size <= 25 * 1024 * 1024:
-        raise DjangoValidationError("O arquivo deve ter até 25 MB e não estar vazio.")
+        raise DjangoValidationError(gettext("The file must be up to 25 MB and not empty."))
     digest = hashlib.sha256()
     for chunk in upload.chunks():
         digest.update(chunk)
@@ -667,7 +668,7 @@ class DeploymentTargetViewSet(ReleaseResourceViewSet):
 
 class DestinationFilterSerializer(serializers.Serializer):
     environment = serializers.ChoiceField(choices=DeploymentTarget.Environment.choices, default="PRODUCTION")
-    audience = serializers.CharField(default="Geral", max_length=120)
+    audience = serializers.CharField(default=gettext_lazy("General"), max_length=120)
     all_destinations = serializers.BooleanField(default=False)
 
 

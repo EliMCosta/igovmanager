@@ -2,13 +2,14 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.query_utils import DeferredAttribute
 from django.db.models.signals import pre_save
+from django.utils.translation import gettext
 
 
 def validate_identifiers(instance):
     for name, original in instance.__dict__.get("_original_identifiers", {}).items():
         field = instance._meta.get_field(name)
         if field.to_python(getattr(instance, name)) != field.to_python(original):
-            raise ValidationError({name: "O identificador de um registro existente é imutável."})
+            raise ValidationError({name: gettext("The identifier of an existing record is unchangeable.")})
 
 
 def remember_identifier(instance, name):

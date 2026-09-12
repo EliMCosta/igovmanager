@@ -9,7 +9,10 @@ from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
+from core.localization import localized_date
 from core.models import (
     BackgroundJob,
     CapabilityCode,
@@ -44,7 +47,7 @@ GUIDING_DOCUMENT_REVIEW_ROLES = (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,)
 
 
 def inspect_guiding_document_pdf(upload) -> tuple[str, int, str, str]:
-    return inspect_safe_pdf(upload, document_label="documento direcionador")
+    return inspect_safe_pdf(upload, document_label=gettext("directing document"))
 
 
 def revision_content_hash(revision: GuidingDocumentRevision) -> str:
@@ -117,7 +120,7 @@ def save_revision_source(
     url: str = "",
 ) -> GuidingDocumentRevision:
     if revision.state != GuidingDocumentRevisionState.DRAFT:
-        raise ValidationError("Somente rascunhos aceitam alteração da fonte.")
+        raise ValidationError(gettext("Only drafts accept change of source."))
     if upload:
         original_name, size, mime_type, digest = inspect_guiding_document_pdf(upload)
         revision.source_kind = GuidingDocumentSourceKind.FILE
@@ -136,7 +139,7 @@ def save_revision_source(
         revision.mime_type = "text/uri-list"
         revision.source_sha256 = hashlib.sha256(url.encode()).hexdigest()
     else:
-        raise ValidationError("Informe um arquivo PDF ou link oficial.")
+        raise ValidationError(gettext("Inform a PDF file or official link."))
     revision.full_clean(exclude=["content_hash"])
     revision.save()
     return revision
@@ -145,15 +148,17 @@ def save_revision_source(
 def validate_revision_content(revision: GuidingDocumentRevision) -> None:
     if revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
         if revision.catalog_release_id or revision.controls.exists():
-            raise ValidationError("Planos institucionais não utilizam catálogo ou controles SCF.")
+            raise ValidationError(gettext("Organizational plans do not use catalogues or SCF controls."))
         if not revision.institutional_objective_versions.exists():
-            raise ValidationError("Cadastre ao menos um OEI antes de submeter o plano institucional.")
+            raise ValidationError(
+                gettext("List at least one organizational goal before submitting the organizational plan.")
+            )
         return
     controls = revision.controls.all()
     if not controls.exists():
-        raise ValidationError("Mapeie ao menos um controle SCF antes de submeter a revisão.")
+        raise ValidationError(gettext("Map at least one SCF control before submitting a review."))
     if controls.exclude(release_id=revision.catalog_release_id).exists():
-        raise ValidationError("Todos os controles devem pertencer ao catálogo SCF selecionado.")
+        raise ValidationError(gettext("All controls must belong to the selected SCF catalogue."))
 
 
 def clone_institutional_content(
@@ -161,9 +166,9 @@ def clone_institutional_content(
     target: GuidingDocumentRevision,
 ) -> None:
     if source.document_id != target.document_id:
-        raise ValidationError("As revisões devem pertencer ao mesmo plano institucional.")
+        raise ValidationError(gettext("The revisions shall belong to the same organisational plan."))
     if target.state != GuidingDocumentRevisionState.DRAFT:
-        raise ValidationError("O conteúdo institucional só pode ser clonado para uma revisão em rascunho.")
+        raise ValidationError(gettext("Organizational content can only be cloned for a draft review."))
     theme_map: dict = {}
     for theme in source.institutional_themes.all():
         theme_map[theme.pk] = InstitutionalTheme.objects.create(
@@ -214,9 +219,9 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
         "publish",
         unit_id=unit_id,
     ):
-        raise PermissionDenied("Você não possui permissão para submeter este documento para publicação.")
+        raise PermissionDenied(gettext("You do not have permission to submit this document for publication."))
     if revision.state not in {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}:
-        raise ValidationError("Somente revisões editáveis podem ser enviadas para revisão.")
+        raise ValidationError(gettext("Only editable revisions can be sent for review."))
     validate_reviewer(
         reviewer,
         roles=GUIDING_DOCUMENT_REVIEW_ROLES,
@@ -242,8 +247,14 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
     notify(
         reviewer,
         key=f"guiding-document-submitted:{revision.pk}:{revision.submitted_at.isoformat()}",
-        title=f"Documento direcionador aguardando decisão: {revision.document.code}",
-        message=f"{actor.get_username()} submeteu a revisão {revision.revision}.",
+        title=format_lazy(
+            gettext_lazy("Steering document pending decision: {value0}"), value0=f"{revision.document.code}"
+        ),
+        message=format_lazy(
+            gettext_lazy("{value0} submitted revision {value1}."),
+            value0=f"{actor.get_username()}",
+            value1=f"{revision.revision}",
+        ),
         link=f"/gestao/governanca/documentos-direcionadores/{revision.document_id}/",
     )
     record_transition(revision, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
@@ -258,7 +269,7 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         .get(pk=revision.pk)
     )
     if revision.state != GuidingDocumentRevisionState.REVIEW:
-        raise ValidationError("Somente uma revisão em análise pode ser devolvida.")
+        raise ValidationError(gettext("Only a review under review can be returned."))
     unit_id = "" if revision.document.unit_id is None else str(revision.document.unit_id)
     if not has_action_capability(
         actor,
@@ -266,7 +277,7 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         "review",
         unit_id=unit_id,
     ):
-        raise PermissionDenied("Você não possui permissão para revisar este documento.")
+        raise PermissionDenied(gettext("You do not have permission to review this document."))
     require_assigned_reviewer(
         revision.reviewer,
         actor,
@@ -276,7 +287,7 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da devolução.")
+        raise ValidationError(gettext("Tell me why you returned it."))
     revision.state = GuidingDocumentRevisionState.RETURNED
     revision.returned_by = actor
     revision.returned_at = timezone.now()
@@ -285,7 +296,9 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
     notify(
         revision.submitted_by,
         key=f"guiding-document-returned:{revision.pk}:{revision.returned_at.isoformat()}",
-        title=f"Documento direcionador devolvido: {revision.document.code}",
+        title=format_lazy(
+            gettext_lazy("Returned driving document: {value0}"), value0=f"{revision.document.code}"
+        ),
         message=reason,
         link=f"/gestao/governanca/documentos-direcionadores/{revision.document_id}/",
         severity=NotificationSeverity.WARNING,
@@ -303,7 +316,7 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
         .get(pk=revision.pk)
     )
     if revision.state != GuidingDocumentRevisionState.REVIEW:
-        raise ValidationError("A revisão não está aguardando aprovação.")
+        raise ValidationError(gettext("The review is not awaiting approval."))
     unit_id = "" if revision.document.unit_id is None else str(revision.document.unit_id)
     if not has_action_capability(
         actor,
@@ -311,7 +324,7 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
         "approve",
         unit_id=unit_id,
     ):
-        raise PermissionDenied("Você não possui permissão para aprovar este documento.")
+        raise PermissionDenied(gettext("You do not have permission to approve this document."))
     require_assigned_reviewer(
         revision.reviewer,
         actor,
@@ -324,10 +337,10 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
         state=GuidingDocumentRevisionState.APPROVED,
         revision__gt=revision.revision,
     ).exists():
-        raise ValidationError("Uma revisão mais recente já foi aprovada.")
+        raise ValidationError(gettext("A more recent review has already been approved."))
     validate_revision_content(revision)
     if revision.content_hash != revision_content_hash(revision):
-        raise ValidationError("O conteúdo submetido não corresponde ao hash registrado.")
+        raise ValidationError(gettext("The submitted content does not match the registered hash."))
     now = timezone.now()
     GuidingDocumentRevision.objects.filter(
         document=revision.document,
@@ -342,8 +355,13 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
     notify(
         revision.submitted_by,
         key=f"guiding-document-approved:{revision.pk}",
-        title=f"Documento direcionador aprovado: {revision.document.code}",
-        message=f"A revisão {revision.revision} foi aprovada e tornou-se imutável.",
+        title=format_lazy(
+            gettext_lazy("Guiding document approved: {value0}"), value0=f"{revision.document.code}"
+        ),
+        message=format_lazy(
+            gettext_lazy("The review {value0} has been approved and has become immutable."),
+            value0=f"{revision.revision}",
+        ),
         link=f"/gestao/governanca/documentos-direcionadores/{revision.document_id}/",
     )
     if document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
@@ -362,16 +380,16 @@ def reassign_revision(
         .get(pk=revision.pk)
     )
     if revision.state != GuidingDocumentRevisionState.REVIEW:
-        raise ValidationError("Somente uma revisão em análise pode ser reatribuída.")
+        raise ValidationError(gettext("Only a review under review can be reassigned."))
     unit_id = "" if revision.document.unit_id is None else str(revision.document.unit_id)
     if not any(
         has_action_capability(actor, role, "reassign", unit_id=unit_id)
         for role in GUIDING_DOCUMENT_REVIEW_ROLES
     ):
-        raise ValidationError("Você não possui a permissão para reatribuir a revisão.")
+        raise ValidationError(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da reatribuição.")
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=GUIDING_DOCUMENT_REVIEW_ROLES,
@@ -380,13 +398,15 @@ def reassign_revision(
     )
     previous_id = revision.reviewer_id
     if previous_id == reviewer.pk:
-        raise ValidationError("Selecione um revisor diferente do atual.")
+        raise ValidationError(gettext("Select a different reviewer from the current one."))
     revision.reviewer = reviewer
     revision.save(update_fields=["reviewer", "updated_at"])
     notify(
         reviewer,
         key=f"guiding-document-reassigned:{revision.pk}:{revision.updated_at.isoformat()}:{reviewer.pk}",
-        title=f"Documento direcionador atribuído: {revision.document.code}",
+        title=format_lazy(
+            gettext_lazy("Assigned driving document: {value0}"), value0=f"{revision.document.code}"
+        ),
         message=reason,
         link=f"/gestao/governanca/documentos-direcionadores/{revision.document_id}/",
     )
@@ -410,12 +430,12 @@ def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         "publish",
         unit_id=unit_id,
     ):
-        raise PermissionDenied("Você não possui permissão para retirar este documento.")
+        raise PermissionDenied(gettext("You do not have permission to withdraw this document."))
     if revision.state != GuidingDocumentRevisionState.APPROVED:
-        raise ValidationError("Somente a revisão aprovada atual pode ser revogada.")
+        raise ValidationError(gettext("Only the current approved review can be revoked."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da revogação.")
+        raise ValidationError(gettext("Inform the reason for the revocation."))
     now = timezone.now()
     GuidingDocumentRevision.objects.filter(pk=revision.pk).update(
         state=GuidingDocumentRevisionState.REVOKED,
@@ -436,7 +456,9 @@ def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         publication.state = PublicationState.WITHDRAWN
         publication.withdrawn_by = actor
         publication.withdrawn_at = now
-        publication.withdraw_reason = f"Revogação de documento direcionador: {reason}"
+        publication.withdraw_reason = gettext("Repeal of driving document: {value0}").format(
+            value0=f"{reason}"
+        )
         publication.save(
             update_fields=[
                 "state",
@@ -486,10 +508,17 @@ def _notify_planning_realignment(revision: GuidingDocumentRevision) -> None:
         notify(
             cycle.owner,
             key=f"planning-realignment:{cycle.pk}:{revision.pk}",
-            title=f"Realinhamento estratégico pendente: {cycle.code}",
+            title=format_lazy(
+                gettext_lazy("Strategic realignment pending: {value0}"), value0=f"{cycle.code}"
+            ),
             message=(
-                f"A revisão {revision.revision} de {revision.document.code} foi aprovada. "
-                "Atualize os OEIs usados nas próximas submissões do planejamento de TIC."
+                format_lazy(
+                    gettext_lazy(
+                        "The {value0} review of {value1} was approved. Update the organizational objectives used in the next ICT planning submissions."
+                    ),
+                    value0=f"{revision.revision}",
+                    value1=f"{revision.document.code}",
+                )
             ),
             link=(reverse("management:planning-cycle-detail", args=[cycle.pk]) + "?tab=preparation"),
             severity=NotificationSeverity.WARNING,
@@ -507,9 +536,9 @@ def schedule_guiding_document_alerts() -> dict[str, int]:
     for revision in revisions:
         events = []
         if revision.next_review and revision.next_review <= horizon:
-            events.append(("review", revision.next_review, "Revisão do documento próxima"))
+            events.append(("review", revision.next_review, gettext("Review of the next document")))
         if revision.effective_to and revision.effective_to <= horizon:
-            events.append(("expiry", revision.effective_to, "Vigência do documento próxima do fim"))
+            events.append(("expiry", revision.effective_to, gettext("Duration of near-end document")))
         for event, due_date, title in events:
             for recipient in _notification_recipients(revision.document):
                 dedup_key = f"guiding-document-{event}:{revision.pk}:{due_date.isoformat()}:{recipient.pk}"
@@ -518,7 +547,9 @@ def schedule_guiding_document_alerts() -> dict[str, int]:
                     defaults={
                         "recipient": recipient,
                         "title": f"{title}: {revision.document.code}",
-                        "message": f"A data programada é {due_date:%d/%m/%Y}.",
+                        "message": format_lazy(
+                            gettext_lazy("The scheduled date is {value0}."), value0=localized_date(due_date)
+                        ),
                         "severity": NotificationSeverity.WARNING,
                         "link": reverse(
                             "management:guiding-document-detail",

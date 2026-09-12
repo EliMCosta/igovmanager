@@ -1,10 +1,11 @@
 {% extends task_dialog_base|default:"management/base.html" %}
+{% load i18n %}
 {% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">{{ eyebrow|default:"Cadastro" }}</span><h1>{{ title }}</h1><p>{{ description|default:"Preencha os dados abaixo." }} Campos marcados com <span aria-hidden="true">*</span><span class="visually-hidden">asterisco</span> são obrigatórios.</p></div>
+  <div><span class="eyebrow text-primary">{{ eyebrow|default:_("Register") }}</span><h1>{{ title }}</h1><p>{{ description|default:_("Fill out the data below.") }} {% translate "Fields marked with" %} <span aria-hidden="true">*</span><span class="visually-hidden">{% translate "asterisk" %}</span> {% translate "They're mandatory." %}</p></div>
 </div>
 <div class="panel form-panel">
   <form method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if form_kind == 'glpi' %} data-glpi-form data-version="{{ form_version }}"{% endif %}>
@@ -18,16 +19,16 @@
       {% endfor %}
     {% else %}
     <section class="form-section" aria-labelledby="form-main-title">
-      <h2 id="form-main-title">Dados principais</h2>
+      <h2 id="form-main-title">{% translate "Main data" %}</h2>
       <div class="form-fields-grid">
         {% for field in form %}{% include "management/_form_field.html" %}{% endfor %}
       </div>
     </section>
     {% endif %}
     <div class="form-actions-sticky">
-      <button class="btn btn-primary" type="submit"{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ submit_label|default:"Salvar" }}</button>
-      {% module_link cancel_url hide %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</a>{% endmodule_link %}
-      <span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span>
+      <button class="btn btn-primary" type="submit"{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ submit_label|default:_("Save") }}</button>
+      {% module_link cancel_url hide %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> {% translate "Cancel" %}</a>{% endmodule_link %}
+      <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
     </div>
   </form>
 </div>

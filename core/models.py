@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError
 from django.db import connection, models, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from .identity import ImmutableIdentityModel
 
@@ -21,10 +22,14 @@ logger = logging.getLogger(__name__)
 
 
 class ModuleConfiguration(ImmutableIdentityModel):
-    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
-    disabled_keys = models.JSONField(default=list, blank=True)
+    id = models.PositiveSmallIntegerField(
+        primary_key=True, default=1, editable=False, verbose_name=gettext_lazy("Id")
+    )
+    disabled_keys = models.JSONField(default=list, blank=True, verbose_name=gettext_lazy("Disabled keys"))
 
     class Meta:
+        verbose_name = gettext_lazy("Module configuration")
+        verbose_name_plural = gettext_lazy("Module configurations")
         constraints = [models.CheckConstraint(condition=Q(id=1), name="module_configuration_singleton")]
 
     def save(self, *args, **kwargs):
@@ -35,31 +40,55 @@ class ModuleConfiguration(ImmutableIdentityModel):
         from core.module_access import MODULES
 
         if self.pk != 1:
-            raise ValidationError("A configuração de módulos deve ser global e única.")
+            raise ValidationError(gettext("The module configuration must be global and unique."))
         if not isinstance(self.disabled_keys, list) or any(
             not isinstance(key, str) or key not in MODULES for key in self.disabled_keys
         ):
-            raise ValidationError({"disabled_keys": "Selecione apenas módulos configuráveis válidos."})
+            raise ValidationError({"disabled_keys": gettext("Select only valid configurable modules.")})
 
 
 class TimeStampedUUIDModel(ImmutableIdentityModel):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    id = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False, verbose_name=gettext_lazy("Id")
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=gettext_lazy("Created at"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=gettext_lazy("Updated at"))
 
     class Meta:
         abstract = True
 
+    def save(self, *args, **kwargs):
+        from core.localization import monetary_fields, organization_locale
+
+        if not monetary_fields(type(self)):
+            return super().save(*args, **kwargs)
+        from django.utils.translation import get_language
+
+        from governance.models import GovernanceSettings
+
+        with transaction.atomic():
+            GovernanceSettings.load()
+            profile = GovernanceSettings.objects.select_for_update().get(singleton=1)
+            with organization_locale(profile, language=get_language()):
+                return super().save(*args, **kwargs)
+
 
 class OrganizationUnit(TimeStampedUUIDModel):
-    code = models.CharField(max_length=32, unique=True)
-    name = models.CharField(max_length=180)
+    code = models.CharField(max_length=32, unique=True, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
     parent = models.ForeignKey(
-        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="children"
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="children",
+        verbose_name=gettext_lazy("Upper unit"),
     )
-    active = models.BooleanField(default=True)
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
 
     class Meta:
+        verbose_name = gettext_lazy("Organization unit")
+        verbose_name_plural = gettext_lazy("Organization units")
         ordering = ["code"]
 
     def __str__(self) -> str:
@@ -72,261 +101,330 @@ class OrganizationUnit(TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         if self.parent_id and self.parent_id == self.pk:
-            raise ValidationError({"parent": "Uma unidade não pode ser subordinada a si mesma."})
+            raise ValidationError({"parent": gettext("A unit cannot be subordinated to itself.")})
         ancestor = self.parent
         visited = {self.pk}
         while ancestor is not None:
             if ancestor.pk in visited:
-                raise ValidationError({"parent": "A hierarquia de unidades não pode conter ciclos."})
+                raise ValidationError({"parent": gettext("The unit hierarchy cannot contain cycles.")})
             visited.add(ancestor.pk)
             ancestor = ancestor.parent
 
 
 class Role(models.TextChoices):
-    ADMIN = "ADMIN", "Administrador"
-    GOVERNANCE_MANAGER = "GOVERNANCE_MANAGER", "Gestor de governança"
-    COMPLIANCE_MANAGER = "COMPLIANCE_MANAGER", "Gestor de conformidade"
-    SERVICE_ARCHITECT = "SERVICE_ARCHITECT", "Arquiteto de serviços"
-    CONTRACT_MANAGER = "CONTRACT_MANAGER", "Gestor de contrato"
-    CONTRACT_INSPECTOR = "CONTRACT_INSPECTOR", "Fiscal de contrato"
-    EDITOR = "EDITOR", "Editor"
-    PUBLISHER = "PUBLISHER", "Publicador"
-    AUDITOR = "AUDITOR", "Auditor"
-    VIEWER = "VIEWER", "Leitor"
+    ADMIN = "ADMIN", gettext_lazy("Administrator")
+    GOVERNANCE_MANAGER = "GOVERNANCE_MANAGER", gettext_lazy("Governance manager")
+    COMPLIANCE_MANAGER = "COMPLIANCE_MANAGER", gettext_lazy("Compliance manager")
+    SERVICE_ARCHITECT = "SERVICE_ARCHITECT", gettext_lazy("Service Architect")
+    CONTRACT_MANAGER = "CONTRACT_MANAGER", gettext_lazy("Contract manager")
+    CONTRACT_INSPECTOR = "CONTRACT_INSPECTOR", gettext_lazy("Contract reviewer")
+    EDITOR = "EDITOR", gettext_lazy("Editor")
+    PUBLISHER = "PUBLISHER", gettext_lazy("Publisher")
+    AUDITOR = "AUDITOR", gettext_lazy("Auditor")
+    VIEWER = "VIEWER", gettext_lazy("Reader")
 
 
 class CapabilityCategory(models.TextChoices):
-    PORTFOLIO = "PORTFOLIO", "Portfólio e arquitetura"
-    MANAGEMENT = "MANAGEMENT", "Gestão do trabalho"
-    CONTRACTS = "CONTRACTS", "Contratos e fornecedores"
-    GOVERNANCE = "GOVERNANCE", "Governança"
-    PUBLICATION = "PUBLICATION", "Publicação"
-    COMPLIANCE = "COMPLIANCE", "Conformidade"
-    OPERATION = "OPERATION", "Operação"
-    SETTINGS = "SETTINGS", "Configurações"
+    PORTFOLIO = "PORTFOLIO", gettext_lazy("Portfolio and architecture")
+    MANAGEMENT = "MANAGEMENT", gettext_lazy("Management of work")
+    CONTRACTS = "CONTRACTS", gettext_lazy("Contracts and suppliers")
+    GOVERNANCE = "GOVERNANCE", gettext_lazy("Governance")
+    PUBLICATION = "PUBLICATION", gettext_lazy("Publication")
+    COMPLIANCE = "COMPLIANCE", gettext_lazy("Compliance")
+    OPERATION = "OPERATION", gettext_lazy("Operation")
+    SETTINGS = "SETTINGS", gettext_lazy("Settings")
 
 
 class CapabilityCode(models.TextChoices):
-    PRODUCTS_MANAGE = "portfolio.products.manage", "Gerenciar produtos"
-    APPLICATIONS_MANAGE = "portfolio.applications.manage", "Gerenciar aplicações"
-    CONFIGURATION_ITEMS_MANAGE = "portfolio.configuration_items.manage", "Gerenciar itens de configuração"
-    SERVICES_MANAGE = "portfolio.services.manage", "Gerenciar serviços"
-    PROCESSES_MANAGE = "portfolio.processes.manage", "Gerenciar processos"
-    PROJECTS_MANAGE = "portfolio.projects.manage", "Gerenciar projetos"
-    PROGRAMS_MANAGE = "portfolio.programs.manage", "Gerenciar programas de projetos"
-    MANAGEMENT_PORTFOLIOS_MANAGE = "portfolio.management_portfolios.manage", "Gerenciar portfólios de gestão"
-    TASKS_MANAGE = "management.tasks.manage", "Gerenciar tarefas"
-    TOPOLOGY_MANAGE = "portfolio.topology.manage", "Gerenciar topologia"
-    SUPPLIERS_MANAGE = "contracts.suppliers.manage", "Gerenciar fornecedores"
-    CONTRACTS_MANAGE = "contracts.records.manage", "Gerenciar contratos"
-    CONTRACTS_INSPECT = "contracts.inspection.manage", "Fiscalizar contratos"
-    CONTRACTS_INSPECT_REVIEW = "contracts.inspection.review", "Revisar fiscalizações contratuais"
-    GOVERNANCE_MANAGE = "governance.strategy.manage", "Gerenciar estratégia e governança"
-    PLANNING_MANAGE = "governance.planning.manage", "Elaborar planejamento de TIC"
-    PLANNING_CONTRIBUTE = "governance.planning.contribute", "Contribuir com o planejamento de TIC"
-    PLANNING_APPROVE = "governance.planning.approve", "Aprovar planejamento de TIC"
-    PLANNING_MONITOR = "governance.planning.monitor", "Monitorar planejamento de TIC"
+    PRODUCTS_MANAGE = "portfolio.products.manage", gettext_lazy("Manage Products")
+    APPLICATIONS_MANAGE = "portfolio.applications.manage", gettext_lazy("Manage applications")
+    CONFIGURATION_ITEMS_MANAGE = (
+        "portfolio.configuration_items.manage",
+        gettext_lazy("Manage configuration items"),
+    )
+    SERVICES_MANAGE = "portfolio.services.manage", gettext_lazy("Manage Services")
+    PROCESSES_MANAGE = "portfolio.processes.manage", gettext_lazy("Manage processes")
+    PROJECTS_MANAGE = "portfolio.projects.manage", gettext_lazy("Manage Projects")
+    PROGRAMS_MANAGE = "portfolio.programs.manage", gettext_lazy("Manage project programs")
+    MANAGEMENT_PORTFOLIOS_MANAGE = (
+        "portfolio.management_portfolios.manage",
+        gettext_lazy("Manage management portfolios"),
+    )
+    TASKS_MANAGE = "management.tasks.manage", gettext_lazy("Manage tasks")
+    TOPOLOGY_MANAGE = "portfolio.topology.manage", gettext_lazy("Manage topology")
+    SUPPLIERS_MANAGE = "contracts.suppliers.manage", gettext_lazy("Manage Suppliers")
+    CONTRACTS_MANAGE = "contracts.records.manage", gettext_lazy("Manage contracts")
+    CONTRACTS_INSPECT = "contracts.inspection.manage", gettext_lazy("Supervise contracts")
+    CONTRACTS_INSPECT_REVIEW = "contracts.inspection.review", gettext_lazy("Review contractual reviews")
+    GOVERNANCE_MANAGE = "governance.strategy.manage", gettext_lazy("Managing strategy and governance")
+    PLANNING_MANAGE = "governance.planning.manage", gettext_lazy("Elaborate ICT planning")
+    PLANNING_CONTRIBUTE = "governance.planning.contribute", gettext_lazy("Contribute to ICT planning")
+    PLANNING_APPROVE = "governance.planning.approve", gettext_lazy("Approving ICT Planning")
+    PLANNING_MONITOR = "governance.planning.monitor", gettext_lazy("Monitor ICT Planning")
     GUIDING_DOCUMENTS_MANAGE = (
         "governance.guiding_documents.manage",
-        "Gerenciar documentos direcionadores",
+        gettext_lazy("Manage guiding documents"),
     )
     GUIDING_DOCUMENTS_REVIEW = (
         "governance.guiding_documents.review",
-        "Revisar documentos direcionadores",
+        gettext_lazy("Review guiding documents"),
     )
-    INDICATORS_MANAGE = "governance.indicators.manage", "Gerenciar indicadores"
-    INDICATORS_REVIEW = "governance.indicators.review", "Revisar indicadores"
-    CHANGES_MANAGE = "governance.changes.manage", "Gerenciar mudanças"
-    CHANGES_REVIEW = "governance.changes.review", "Revisar mudanças"
-    CONTINUITY_MANAGE = "governance.continuity.manage", "Gerenciar continuidade"
-    CONTINUITY_REVIEW = "governance.continuity.review", "Revisar continuidade"
+    INDICATORS_MANAGE = "governance.indicators.manage", gettext_lazy("Manage Indicators")
+    INDICATORS_REVIEW = "governance.indicators.review", gettext_lazy("Review indicators")
+    CHANGES_MANAGE = "governance.changes.manage", gettext_lazy("Manage changes")
+    CHANGES_REVIEW = "governance.changes.review", gettext_lazy("Review changes")
+    CONTINUITY_MANAGE = "governance.continuity.manage", gettext_lazy("Manage continuity")
+    CONTINUITY_REVIEW = "governance.continuity.review", gettext_lazy("Review Continuity")
     SUPPLIER_EVALUATIONS_MANAGE = (
         "governance.supplier-evaluations.manage",
-        "Gerenciar avaliações de fornecedores",
+        gettext_lazy("Manage supplier reviews"),
     )
     SUPPLIER_EVALUATIONS_REVIEW = (
         "governance.supplier-evaluations.review",
-        "Revisar avaliações de fornecedores",
+        gettext_lazy("Review supplier reviews"),
     )
-    PAGES_MANAGE = "publication.pages.manage", "Gerenciar páginas institucionais"
-    PUBLICATIONS_PREPARE = "publication.content.prepare", "Preparar publicações"
-    PUBLICATIONS_REVIEW = "publication.content.review", "Revisar e publicar conteúdo"
-    COMPLIANCE_VIEW = "compliance.access", "Acessar conformidade"
-    COMPLIANCE_ASSURANCE_READ = "compliance.assurance.read", "Consultar evidências de conformidade"
-    COMPLIANCE_PROGRAMS_MANAGE = "compliance.programs.manage", "Gerenciar programas e linhas de base"
-    COMPLIANCE_PROGRAMS_REVIEW = "compliance.programs.review", "Revisar programas e avaliações"
+    PAGES_MANAGE = "publication.pages.manage", gettext_lazy("Manage organizational pages")
+    PUBLICATIONS_PREPARE = "publication.content.prepare", gettext_lazy("Prepare publications")
+    PUBLICATIONS_REVIEW = "publication.content.review", gettext_lazy("Review and publish content")
+    COMPLIANCE_VIEW = "compliance.access", gettext_lazy("Access compliance")
+    COMPLIANCE_ASSURANCE_READ = "compliance.assurance.read", gettext_lazy("Consult evidence of compliance")
+    COMPLIANCE_PROGRAMS_MANAGE = "compliance.programs.manage", gettext_lazy("Manage programs and baselines")
+    COMPLIANCE_PROGRAMS_REVIEW = "compliance.programs.review", gettext_lazy("Review programs and evaluations")
     COMPLIANCE_EXTERNAL_AUDIT_MANAGE = (
         "compliance.external-audits.manage",
-        "Gerenciar auditorias externas",
+        gettext_lazy("Manage external audits"),
     )
-    COMPLIANCE_FINDINGS_MANAGE = "compliance.findings.manage", "Coordenar achados e providências"
-    SCF_CATALOG_IMPORT = "compliance.catalog.import", "Importar catálogo SCF"
-    CONTRACT_IMPORT_VIEW = "operation.contract-imports.view", "Consultar importações contratuais"
-    CONTRACT_IMPORT_MANAGE = "operation.contract-imports.manage", "Executar importações contratuais"
-    JOBS_VIEW = "operation.jobs.view", "Consultar fila de processamento"
-    JOBS_RETRY = "operation.jobs.retry", "Repetir trabalhos com erro"
-    AUDIT_VIEW = "operation.audit.view", "Consultar trilha de auditoria"
-    SYNCED_DATA_VIEW = "operation.synced-data.view", "Consultar dados sincronizados"
-    SYNCED_DATA_MANAGE = "operation.synced-data.manage", "Operar dados sincronizados"
-    SETTINGS_UNITS_MANAGE = "settings.units.manage", "Gerenciar unidades organizacionais"
+    COMPLIANCE_FINDINGS_MANAGE = (
+        "compliance.findings.manage",
+        gettext_lazy("Coordinate findings and arrangements"),
+    )
+    SCF_CATALOG_IMPORT = "compliance.catalog.import", gettext_lazy("Import SCF catalog")
+    CONTRACT_IMPORT_VIEW = "operation.contract-imports.view", gettext_lazy("Consult contractual imports")
+    CONTRACT_IMPORT_MANAGE = "operation.contract-imports.manage", gettext_lazy("Execute contractual imports")
+    JOBS_VIEW = "operation.jobs.view", gettext_lazy("Consult processing queue")
+    JOBS_RETRY = "operation.jobs.retry", gettext_lazy("Repeat jobs with error")
+    AUDIT_VIEW = "operation.audit.view", gettext_lazy("Consult audit trail")
+    SYNCED_DATA_VIEW = "operation.synced-data.view", gettext_lazy("View Synchronized Data")
+    SYNCED_DATA_MANAGE = "operation.synced-data.manage", gettext_lazy("Operate synchronized data")
+    SETTINGS_UNITS_MANAGE = "settings.units.manage", gettext_lazy("Manage organizational units")
     SETTINGS_REFERENCE_DATA_MANAGE = (
         "settings.reference-data.manage",
-        "Gerenciar listas auxiliares",
+        gettext_lazy("Manage auxiliary lists"),
     )
-    SETTINGS_INTEGRATIONS_VIEW = "settings.integrations.view", "Consultar integrações"
-    SETTINGS_INTEGRATIONS_MANAGE = "settings.integrations.manage", "Gerenciar integrações"
-    SETTINGS_ACCESS_CATALOG_VIEW = "settings.access-catalog.view", "Consultar catálogo de permissões"
-    SETTINGS_ACCESS_ROLES_MANAGE = "settings.access-roles.manage", "Administrar papéis e permissões"
+    SETTINGS_INTEGRATIONS_VIEW = "settings.integrations.view", gettext_lazy("See Integrations")
+    SETTINGS_INTEGRATIONS_MANAGE = "settings.integrations.manage", gettext_lazy("Manage Integrations")
+    SETTINGS_ACCESS_CATALOG_VIEW = "settings.access-catalog.view", gettext_lazy("View permissions catalogue")
+    SETTINGS_ACCESS_ROLES_MANAGE = (
+        "settings.access-roles.manage",
+        gettext_lazy("Administer roles and permissions"),
+    )
     SETTINGS_ACCESS_ASSIGNMENTS_MANAGE = (
         "settings.access-assignments.manage",
-        "Administrar atribuições de papéis",
+        gettext_lazy("Administer role assignments"),
     )
-    SETTINGS_SOD_MANAGE = "settings.sod.manage", "Administrar matriz de segregação"
-    SETTINGS_USERS_MANAGE = "settings.users.manage", "Administrar usuários"
+    SETTINGS_SOD_MANAGE = "settings.sod.manage", gettext_lazy("Administer segregation matrix")
+    SETTINGS_USERS_MANAGE = "settings.users.manage", gettext_lazy("Administer Users")
 
 
 CAPABILITY_METADATA = {
-    CapabilityCode.PRODUCTS_MANAGE: (CapabilityCategory.PORTFOLIO, "Gerenciar produtos."),
-    CapabilityCode.APPLICATIONS_MANAGE: (CapabilityCategory.PORTFOLIO, "Gerenciar aplicações."),
+    CapabilityCode.PRODUCTS_MANAGE: (CapabilityCategory.PORTFOLIO, gettext_lazy("Manage products.")),
+    CapabilityCode.APPLICATIONS_MANAGE: (CapabilityCategory.PORTFOLIO, gettext_lazy("Manage applications.")),
     CapabilityCode.CONFIGURATION_ITEMS_MANAGE: (
         CapabilityCategory.PORTFOLIO,
-        "Gerenciar itens de configuração.",
+        gettext_lazy("Manage configuration items."),
     ),
-    CapabilityCode.SERVICES_MANAGE: (CapabilityCategory.PORTFOLIO, "Criar e alterar serviços."),
-    CapabilityCode.PROCESSES_MANAGE: (CapabilityCategory.PORTFOLIO, "Criar e alterar processos."),
+    CapabilityCode.SERVICES_MANAGE: (
+        CapabilityCategory.PORTFOLIO,
+        gettext_lazy("Create and change services."),
+    ),
+    CapabilityCode.PROCESSES_MANAGE: (
+        CapabilityCategory.PORTFOLIO,
+        gettext_lazy("Create and change processes."),
+    ),
     CapabilityCode.PROJECTS_MANAGE: (
         CapabilityCategory.PORTFOLIO,
-        "Criar e administrar projetos no escopo autorizado.",
+        gettext_lazy("Create and manage projects within the authorized scope."),
     ),
-    CapabilityCode.PROGRAMS_MANAGE: (CapabilityCategory.PORTFOLIO, "Gerenciar programas de projetos."),
-    CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE: (CapabilityCategory.PORTFOLIO, "Gerenciar portfólios de gestão."),
+    CapabilityCode.PROGRAMS_MANAGE: (CapabilityCategory.PORTFOLIO, gettext_lazy("Manage project programs.")),
+    CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE: (
+        CapabilityCategory.PORTFOLIO,
+        gettext_lazy("Manage management portfolios."),
+    ),
     CapabilityCode.TASKS_MANAGE: (
         CapabilityCategory.MANAGEMENT,
-        "Criar, distribuir e reatribuir tarefas e configurar filas de tarefas.",
+        gettext_lazy("Create, distribute and reassign tasks and configure to-do queues."),
     ),
-    CapabilityCode.TOPOLOGY_MANAGE: (CapabilityCategory.PORTFOLIO, "Alterar nós, escopos e relações."),
-    CapabilityCode.SUPPLIERS_MANAGE: (CapabilityCategory.CONTRACTS, "Criar e alterar fornecedores."),
-    CapabilityCode.CONTRACTS_MANAGE: (CapabilityCategory.CONTRACTS, "Criar e alterar contratos."),
+    CapabilityCode.TOPOLOGY_MANAGE: (
+        CapabilityCategory.PORTFOLIO,
+        gettext_lazy("Change us, scopes and relationships."),
+    ),
+    CapabilityCode.SUPPLIERS_MANAGE: (
+        CapabilityCategory.CONTRACTS,
+        gettext_lazy("Create and change suppliers."),
+    ),
+    CapabilityCode.CONTRACTS_MANAGE: (
+        CapabilityCategory.CONTRACTS,
+        gettext_lazy("Create and amend contracts."),
+    ),
     CapabilityCode.CONTRACTS_INSPECT: (
         CapabilityCategory.CONTRACTS,
-        "Registrar instrumentos, responsáveis, medições e fiscalização.",
+        gettext_lazy("Register instruments, guardians, measurements and contractual review."),
     ),
     CapabilityCode.CONTRACTS_INSPECT_REVIEW: (
         CapabilityCategory.CONTRACTS,
-        "Revisar e aprovar fiscalizações contratuais.",
+        gettext_lazy("Review and approve contractual reviews."),
     ),
     CapabilityCode.GOVERNANCE_MANAGE: (
         CapabilityCategory.GOVERNANCE,
-        "Gerenciar objetivos, decisões, riscos e instâncias de governança.",
+        gettext_lazy("Manage objectives, decisions, risks and governance instances."),
     ),
     CapabilityCode.PLANNING_MANAGE: (
         CapabilityCategory.GOVERNANCE,
-        "Configurar ciclos, elaborar PETI/PDTI e manter suas revisões.",
+        gettext_lazy("Configure cycles, develop strategic/tactical IT plan and maintain its revisions."),
     ),
     CapabilityCode.PLANNING_CONTRIBUTE: (
         CapabilityCategory.GOVERNANCE,
-        "Submeter necessidades e atualizar itens sob sua responsabilidade.",
+        gettext_lazy("Submit needs and update items under your responsibility."),
     ),
     CapabilityCode.PLANNING_APPROVE: (
         CapabilityCategory.GOVERNANCE,
-        "Registrar deliberações colegiadas do planejamento de TIC.",
+        gettext_lazy("Register collegiate deliberations of ICT planning."),
     ),
     CapabilityCode.PLANNING_MONITOR: (
         CapabilityCategory.GOVERNANCE,
-        "Consolidar e acompanhar a execução de PETI/PDTI.",
+        gettext_lazy("Consolidate and monitor the implementation of a strategic/tactical IT plan."),
     ),
     CapabilityCode.GUIDING_DOCUMENTS_MANAGE: (
         CapabilityCategory.GOVERNANCE,
-        "Elaborar documentos direcionadores e suas revisões.",
+        gettext_lazy("Elaborate guiding documents and their reviews."),
     ),
     CapabilityCode.GUIDING_DOCUMENTS_REVIEW: (
         CapabilityCategory.GOVERNANCE,
-        "Revisar e aprovar documentos direcionadores.",
+        gettext_lazy("Review and approve guiding documents."),
     ),
-    CapabilityCode.INDICATORS_MANAGE: (CapabilityCategory.GOVERNANCE, "Criar indicadores e medições."),
-    CapabilityCode.INDICATORS_REVIEW: (CapabilityCategory.GOVERNANCE, "Revisar medições."),
-    CapabilityCode.CHANGES_MANAGE: (CapabilityCategory.GOVERNANCE, "Registrar e avaliar mudanças."),
-    CapabilityCode.CHANGES_REVIEW: (CapabilityCategory.GOVERNANCE, "Decidir avaliações de mudança."),
-    CapabilityCode.CONTINUITY_MANAGE: (CapabilityCategory.GOVERNANCE, "Elaborar planos e exercícios."),
-    CapabilityCode.CONTINUITY_REVIEW: (CapabilityCategory.GOVERNANCE, "Revisar planos de continuidade."),
+    CapabilityCode.INDICATORS_MANAGE: (
+        CapabilityCategory.GOVERNANCE,
+        gettext_lazy("Create indicators and measurements."),
+    ),
+    CapabilityCode.INDICATORS_REVIEW: (CapabilityCategory.GOVERNANCE, gettext_lazy("Review measurements.")),
+    CapabilityCode.CHANGES_MANAGE: (
+        CapabilityCategory.GOVERNANCE,
+        gettext_lazy("Register and evaluate changes."),
+    ),
+    CapabilityCode.CHANGES_REVIEW: (
+        CapabilityCategory.GOVERNANCE,
+        gettext_lazy("Deciding change assessments."),
+    ),
+    CapabilityCode.CONTINUITY_MANAGE: (
+        CapabilityCategory.GOVERNANCE,
+        gettext_lazy("Elaborate plans and exercises."),
+    ),
+    CapabilityCode.CONTINUITY_REVIEW: (
+        CapabilityCategory.GOVERNANCE,
+        gettext_lazy("Review continuity plans."),
+    ),
     CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE: (
         CapabilityCategory.GOVERNANCE,
-        "Elaborar avaliações de fornecedores.",
+        gettext_lazy("Elaborate supplier reviews."),
     ),
     CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW: (
         CapabilityCategory.GOVERNANCE,
-        "Revisar avaliações de fornecedores.",
+        gettext_lazy("Review supplier reviews."),
     ),
-    CapabilityCode.PAGES_MANAGE: (CapabilityCategory.PUBLICATION, "Gerenciar páginas institucionais."),
-    CapabilityCode.PUBLICATIONS_PREPARE: (CapabilityCategory.PUBLICATION, "Preparar conteúdo público."),
-    CapabilityCode.PUBLICATIONS_REVIEW: (CapabilityCategory.PUBLICATION, "Aprovar e retirar publicações."),
-    CapabilityCode.COMPLIANCE_VIEW: (CapabilityCategory.COMPLIANCE, "Consultar o módulo de conformidade."),
+    CapabilityCode.PAGES_MANAGE: (
+        CapabilityCategory.PUBLICATION,
+        gettext_lazy("Manage organizational pages."),
+    ),
+    CapabilityCode.PUBLICATIONS_PREPARE: (
+        CapabilityCategory.PUBLICATION,
+        gettext_lazy("Prepare public content."),
+    ),
+    CapabilityCode.PUBLICATIONS_REVIEW: (
+        CapabilityCategory.PUBLICATION,
+        gettext_lazy("Approve and withdraw publications."),
+    ),
+    CapabilityCode.COMPLIANCE_VIEW: (
+        CapabilityCategory.COMPLIANCE,
+        gettext_lazy("Consult the compliance module."),
+    ),
     CapabilityCode.COMPLIANCE_ASSURANCE_READ: (
         CapabilityCategory.COMPLIANCE,
-        "Consultar registros, evidências e relatórios de conformidade para asseguração independente.",
+        gettext_lazy("Consult records, evidence and compliance reports for independent assurance."),
     ),
     CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE: (
         CapabilityCategory.COMPLIANCE,
-        "Configurar programas, linhas de base, campanhas e controles.",
+        gettext_lazy("Configure programs, baselines, campaigns and controls."),
     ),
     CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW: (
         CapabilityCategory.COMPLIANCE,
-        "Executar a segunda linha e decidir revisões.",
+        gettext_lazy("Run the second line and decide revisions."),
     ),
     CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE: (
         CapabilityCategory.COMPLIANCE,
-        "Registrar auditorias, diligências e relatórios externos.",
+        gettext_lazy("Register external audits, diligence and reports."),
     ),
     CapabilityCode.COMPLIANCE_FINDINGS_MANAGE: (
         CapabilityCategory.COMPLIANCE,
-        "Coordenar achados, respostas e prorrogações.",
+        gettext_lazy("Coordinate findings, responses, and extensions."),
     ),
-    CapabilityCode.SCF_CATALOG_IMPORT: (CapabilityCategory.COMPLIANCE, "Importar versões do catálogo SCF."),
-    CapabilityCode.CONTRACT_IMPORT_VIEW: (CapabilityCategory.OPERATION, "Consultar lotes de contratos."),
-    CapabilityCode.CONTRACT_IMPORT_MANAGE: (CapabilityCategory.OPERATION, "Importar dados contratuais."),
-    CapabilityCode.JOBS_VIEW: (CapabilityCategory.OPERATION, "Consultar trabalhos e erros."),
-    CapabilityCode.JOBS_RETRY: (CapabilityCategory.OPERATION, "Reenfileirar trabalhos mortos."),
-    CapabilityCode.AUDIT_VIEW: (CapabilityCategory.OPERATION, "Consultar a trilha de auditoria."),
+    CapabilityCode.SCF_CATALOG_IMPORT: (
+        CapabilityCategory.COMPLIANCE,
+        gettext_lazy("Import SCF catalog versions."),
+    ),
+    CapabilityCode.CONTRACT_IMPORT_VIEW: (
+        CapabilityCategory.OPERATION,
+        gettext_lazy("Consult lots of contracts."),
+    ),
+    CapabilityCode.CONTRACT_IMPORT_MANAGE: (
+        CapabilityCategory.OPERATION,
+        gettext_lazy("Import contractual data."),
+    ),
+    CapabilityCode.JOBS_VIEW: (CapabilityCategory.OPERATION, gettext_lazy("Consult work and errors.")),
+    CapabilityCode.JOBS_RETRY: (CapabilityCategory.OPERATION, gettext_lazy("Line up dead jobs.")),
+    CapabilityCode.AUDIT_VIEW: (CapabilityCategory.OPERATION, gettext_lazy("Consult the audit trail.")),
     CapabilityCode.SYNCED_DATA_VIEW: (
         CapabilityCategory.OPERATION,
-        "Consultar conteúdo de negócio recebido por integrações.",
+        gettext_lazy("Consult business content received by integrations."),
     ),
     CapabilityCode.SYNCED_DATA_MANAGE: (
         CapabilityCategory.OPERATION,
-        "Conciliar e operar conteúdo de negócio recebido por integrações.",
+        gettext_lazy("Conciliate and operate business content received by integrations."),
     ),
-    CapabilityCode.SETTINGS_UNITS_MANAGE: (CapabilityCategory.SETTINGS, "Manter a estrutura de unidades."),
+    CapabilityCode.SETTINGS_UNITS_MANAGE: (
+        CapabilityCategory.SETTINGS,
+        gettext_lazy("Maintain unit structure."),
+    ),
     CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE: (
         CapabilityCategory.SETTINGS,
-        "Manter valores utilizados em campos de seleção.",
+        gettext_lazy("Maintain values used in selection fields."),
     ),
     CapabilityCode.SETTINGS_INTEGRATIONS_VIEW: (
         CapabilityCategory.SETTINGS,
-        "Consultar conexões, sincronizações e conflitos.",
+        gettext_lazy("Consult connections, synchronizations and conflicts."),
     ),
     CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE: (
         CapabilityCategory.SETTINGS,
-        "Configurar e operar conexões externas.",
+        gettext_lazy("Configure and operate external connections."),
     ),
     CapabilityCode.SETTINGS_ACCESS_CATALOG_VIEW: (
         CapabilityCategory.SETTINGS,
-        "Consultar o catálogo de permissões disponíveis.",
+        gettext_lazy("Please refer to the available permissions catalogue."),
     ),
     CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE: (
         CapabilityCategory.SETTINGS,
-        "Criar, editar, ativar e desativar papéis e suas permissões.",
+        gettext_lazy("Create, edit, activate and disable roles and their permissions."),
     ),
     CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE: (
         CapabilityCategory.SETTINGS,
-        "Atribuir e remover papéis de usuários.",
+        gettext_lazy("Assign and remove user roles."),
     ),
     CapabilityCode.SETTINGS_SOD_MANAGE: (
         CapabilityCategory.SETTINGS,
-        "Editar a matriz de incompatibilidade entre papéis.",
+        gettext_lazy("Edit the role incompatibility matrix."),
     ),
     CapabilityCode.SETTINGS_USERS_MANAGE: (
         CapabilityCategory.SETTINGS,
-        "Administrar usuários e seus dados de referência.",
+        gettext_lazy("Administer users and their reference data."),
     ),
 }
 
@@ -350,31 +448,62 @@ CONFIGURATION_CAPABILITIES = frozenset(
 )
 
 
-CAPABILITY_METADATA.update({
-    "portfolio.versions.manage": (CapabilityCategory.PORTFOLIO, "Gerenciar versões do catálogo"),
-    "portfolio.technical_documents.manage": (CapabilityCategory.PORTFOLIO, "Gerenciar documentos técnicos"),
-    "governance.releases.manage": (CapabilityCategory.GOVERNANCE, "Gerenciar lançamentos"),
-    "governance.release_execution.manage": (CapabilityCategory.GOVERNANCE, "Executar lançamentos"),
-    "governance.release_reversals.manage": (CapabilityCategory.GOVERNANCE, "Reverter lançamentos"),
-    "operation.release_executors.manage": (CapabilityCategory.OPERATION, "Configurar executores de releases"),
-})
+CAPABILITY_METADATA.update(
+    {
+        "portfolio.versions.manage": (CapabilityCategory.PORTFOLIO, gettext_lazy("Manage catalog versions")),
+        "portfolio.technical_documents.manage": (
+            CapabilityCategory.PORTFOLIO,
+            gettext_lazy("Manage technical documents"),
+        ),
+        "governance.releases.manage": (CapabilityCategory.GOVERNANCE, gettext_lazy("Manage launches")),
+        "governance.release_execution.manage": (CapabilityCategory.GOVERNANCE, gettext_lazy("Run Launches")),
+        "governance.release_reversals.manage": (
+            CapabilityCategory.GOVERNANCE,
+            gettext_lazy("Revert Releases"),
+        ),
+        "operation.release_executors.manage": (
+            CapabilityCategory.OPERATION,
+            gettext_lazy("Configure Release Executors"),
+        ),
+    }
+)
 
 
 class Capability(ImmutableIdentityModel):
-    id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name=gettext_lazy("Id"))
     # The application owns the catalog, but action-level entries are generated
     # from the resource catalog and therefore are intentionally not constrained
     # by a static enum at the database/model validation layer.
-    code = models.CharField(primary_key=True, max_length=80)
-    name = models.CharField(max_length=160)
-    description = models.TextField()
-    category = models.CharField(max_length=20, choices=CapabilityCategory.choices)
+    code = models.CharField(primary_key=True, max_length=80, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=160, verbose_name=gettext_lazy("Name"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    category = models.CharField(
+        max_length=20, choices=CapabilityCategory.choices, verbose_name=gettext_lazy("Category")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Capability")
+        verbose_name_plural = gettext_lazy("Capabilities")
         ordering = ["category", "name"]
 
     def __str__(self) -> str:
-        return self.name
+        return self.display_name
+
+    @property
+    def display_name(self):
+        from django.utils.translation import get_language
+
+        from core.localization import builtin_capabilities
+
+        return builtin_capabilities(get_language() or "en").get(self.code, ("", self.name, ""))[1]
+
+    @property
+    def display_description(self):
+        from django.utils.translation import get_language
+
+        from core.localization import builtin_capabilities
+
+        return builtin_capabilities(get_language() or "en").get(self.code, ("", "", self.description))[2]
 
     @property
     def resource(self) -> str:
@@ -392,38 +521,56 @@ class Capability(ImmutableIdentityModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("O catálogo de permissões é imutável.")
+            raise ValidationError(gettext("The permission catalogue is unchangeable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("O catálogo de permissões é imutável.")
+        raise ValidationError(gettext("The permission catalogue is unchangeable."))
 
 
 class AccessRole(ImmutableIdentityModel):
-    id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    code = models.CharField(primary_key=True, max_length=32)
-    name = models.CharField(max_length=120)
-    description = models.TextField(blank=True)
-    active = models.BooleanField(default=True)
-    protected = models.BooleanField(default=False)
-    capabilities = models.ManyToManyField(Capability, blank=True, related_name="roles")
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name=gettext_lazy("Id"))
+    code = models.CharField(primary_key=True, max_length=32, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=120, verbose_name=gettext_lazy("Name"))
+    description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+    protected = models.BooleanField(default=False, verbose_name=gettext_lazy("Protected"))
+    capabilities = models.ManyToManyField(
+        Capability, blank=True, related_name="roles", verbose_name=gettext_lazy("Capabilities")
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=gettext_lazy("Created at"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=gettext_lazy("Updated at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Access role")
+        verbose_name_plural = gettext_lazy("Access roles")
         ordering = ["name", "code"]
 
     def __str__(self) -> str:
-        return self.name
+        return self.display_name
+
+    @property
+    def display_name(self):
+        from core.localization import builtin_role_label
+
+        return builtin_role_label(self, 0)
+
+    @property
+    def display_description(self):
+        from core.localization import builtin_role_label
+
+        return builtin_role_label(self, 1)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         original_code = getattr(self, "_original_code", self.code)
         if not self._state.adding and self.code != original_code:
-            raise ValidationError({"code": "O código do papel é imutável."})
+            raise ValidationError({"code": gettext("The role code is unchangeable.")})
         if not self._state.adding and getattr(self, "_original_protected", self.protected):
             if not self.protected:
-                raise ValidationError({"protected": "Papéis padrão protegidos não podem ser desprotegidos."})
+                raise ValidationError(
+                    {"protected": gettext("Protected standard roles cannot be unprotected.")}
+                )
         from .sod import lock_access_changes
 
         with transaction.atomic():
@@ -434,8 +581,8 @@ class AccessRole(ImmutableIdentityModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.protected:
-            raise ValidationError("Papéis padrão protegidos não podem ser excluídos.")
-        raise ValidationError("Desative o papel para preservar o histórico.")
+            raise ValidationError(gettext("Protected standard roles cannot be deleted."))
+        raise ValidationError(gettext("Disable the role to preserve the history."))
 
     def clean(self) -> None:
         # Capability changes are validated by the M2M access-control signal,
@@ -448,8 +595,9 @@ class AccessRole(ImmutableIdentityModel):
                 raise ValidationError(
                     {
                         "active": (
-                            "O papel não pode ser reativado enquanto houver usuários "
-                            f"em conflito ({', '.join(conflict_users[:10])})."
+                            gettext(
+                                "The role cannot be reactivated as long as there are users in conflict ({value0})."
+                            ).format(value0=f"{', '.join(conflict_users[:10])}")
                         )
                     }
                 )
@@ -466,25 +614,39 @@ class AccessRole(ImmutableIdentityModel):
 class SegregationRule(TimeStampedUUIDModel):
     """An editable, organization-wide incompatibility between two roles."""
 
-    role_a = models.ForeignKey(AccessRole, on_delete=models.PROTECT, related_name="segregation_rules_a")
-    role_b = models.ForeignKey(AccessRole, on_delete=models.PROTECT, related_name="segregation_rules_b")
-    reason = models.TextField()
-    active = models.BooleanField(default=True)
+    role_a = models.ForeignKey(
+        AccessRole,
+        on_delete=models.PROTECT,
+        related_name="segregation_rules_a",
+        verbose_name=gettext_lazy("Role a"),
+    )
+    role_b = models.ForeignKey(
+        AccessRole,
+        on_delete=models.PROTECT,
+        related_name="segregation_rules_b",
+        verbose_name=gettext_lazy("Role b"),
+    )
+    reason = models.TextField(verbose_name=gettext_lazy("Reason"))
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
 
     class Meta:
+        verbose_name = gettext_lazy("Segregation rule")
+        verbose_name_plural = gettext_lazy("Segregation rules")
         ordering = ["role_a__name", "role_b__name"]
         constraints = [
             models.UniqueConstraint(fields=["role_a", "role_b"], name="uniq_segregation_role_pair"),
         ]
 
     def __str__(self) -> str:
-        return f"{self.role_a.name} × {self.role_b.name}"
+        return gettext("{value0} × {value1}").format(
+            value0=f"{self.role_a.name}", value1=f"{self.role_b.name}"
+        )
 
     def clean(self) -> None:
         if not self.role_a_id or not self.role_b_id:
             return
         if self.role_a_id == self.role_b_id:
-            raise ValidationError({"role_b": "Um papel não pode ser incompatível consigo mesmo."})
+            raise ValidationError({"role_b": gettext("A role cannot be incompatible with itself.")})
         if self.role_a_id > self.role_b_id:
             self.role_a_id, self.role_b_id = self.role_b_id, self.role_a_id
         duplicate = type(self).objects.filter(
@@ -494,7 +656,7 @@ class SegregationRule(TimeStampedUUIDModel):
         if self.pk:
             duplicate = duplicate.exclude(pk=self.pk)
         if duplicate.exists():
-            raise ValidationError("Esta incompatibilidade já existe na matriz.")
+            raise ValidationError(gettext("This incompatibility already exists in the matrix."))
         if self.active:
             from .sod import users_with_conflict
 
@@ -504,8 +666,9 @@ class SegregationRule(TimeStampedUUIDModel):
                 raise ValidationError(
                     {
                         "active": (
-                            "A matriz não pode criar este conflito enquanto os usuários "
-                            f"{usernames} possuem os dois papéis."
+                            gettext(
+                                "The matrix cannot create this conflict while users {value0} have both roles."
+                            ).format(value0=f"{usernames}")
                         )
                     }
                 )
@@ -532,7 +695,7 @@ RoleIncompatibility = SegregationRule
 
 
 class AssignmentSource(models.TextChoices):
-    LOCAL = "LOCAL", "Local"
+    LOCAL = "LOCAL", gettext_lazy("Local")
     LDAP = "LDAP", "LDAP"
 
 
@@ -561,13 +724,17 @@ class RoleAssignmentManager(models.Manager):
 
 class RoleAssignment(TimeStampedUUIDModel):
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="role_assignments"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="role_assignments",
+        verbose_name=gettext_lazy("User"),
     )
     role = models.ForeignKey(
         AccessRole,
         on_delete=models.PROTECT,
         related_name="assignments",
         db_column="role",
+        verbose_name=gettext_lazy("Role"),
     )
     unit = models.ForeignKey(
         OrganizationUnit,
@@ -575,13 +742,21 @@ class RoleAssignment(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="role_assignments",
-        help_text="Vazio indica escopo global para o papel.",
+        help_text=gettext_lazy("Empty indicates global scope for role."),
+        verbose_name=gettext_lazy("Unit"),
     )
-    source = models.CharField(max_length=12, choices=AssignmentSource.choices, default=AssignmentSource.LOCAL)
+    source = models.CharField(
+        max_length=12,
+        choices=AssignmentSource.choices,
+        default=AssignmentSource.LOCAL,
+        verbose_name=gettext_lazy("Origin"),
+    )
 
     objects = RoleAssignmentManager()
 
     class Meta:
+        verbose_name = gettext_lazy("Role assignment")
+        verbose_name_plural = gettext_lazy("Role assignments")
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "role", "unit"],
@@ -629,7 +804,7 @@ class RoleAssignment(TimeStampedUUIDModel):
         other_assignments = type(self).objects.filter(user_id=self.user_id).exclude(pk=self.pk)
         role_id = self.role_id or ""
         if role_id == Role.ADMIN and self.unit_id is not None:
-            raise ValidationError({"unit": "O papel Administrador é somente global."})
+            raise ValidationError({"unit": gettext("The Administrator role is only global.")})
         from .sod import assignment_conflicts
 
         existing_role_ids = set(other_assignments.filter(role__active=True).values_list("role_id", flat=True))
@@ -644,17 +819,21 @@ class RoleAssignment(TimeStampedUUIDModel):
                 and rule.role_b_id in existing_role_ids | {self.role_id}
             ]
             if conflicts:
-                labels = ", ".join(f"{item.role_a.name} × {item.role_b.name}" for item in conflicts)
-                message = (
-                    f"A atribuição viola a Matriz de Segregação de Funções: {labels}; "
-                    "papéis incompatíveis não podem ser atribuídos à mesma pessoa."
+                labels = ", ".join(
+                    gettext("{value0} × {value1}").format(
+                        value0=f"{item.role_a.name}", value1=f"{item.role_b.name}"
+                    )
+                    for item in conflicts
                 )
+                message = gettext(
+                    "The assignment violates the Function Segregation Matrix: {value0}; incompatible roles cannot be attributed to the same person."
+                ).format(value0=f"{labels}")
                 raise ValidationError({"role": message})
 
 
 class UserIdentitySource(models.TextChoices):
-    REFERENCE = "REFERENCE", "Referência local"
-    LDAP = "LDAP", "Diretório LDAP"
+    REFERENCE = "REFERENCE", gettext_lazy("Local reference")
+    LDAP = "LDAP", gettext_lazy("LDAP directory")
 
 
 class UserIdentity(TimeStampedUUIDModel):
@@ -662,17 +841,29 @@ class UserIdentity(TimeStampedUUIDModel):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="identity_metadata",
+        verbose_name=gettext_lazy("User"),
     )
     source = models.CharField(
         max_length=12,
         choices=UserIdentitySource.choices,
         default=UserIdentitySource.REFERENCE,
+        verbose_name=gettext_lazy("Origin"),
     )
-    provider = models.CharField(max_length=255, blank=True)
-    subject = models.CharField(max_length=255, blank=True)
-    last_directory_sync_at = models.DateTimeField(null=True, blank=True)
+    provider = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Provider"))
+    subject = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Subject"))
+    last_directory_sync_at = models.DateTimeField(
+        null=True, blank=True, verbose_name=gettext_lazy("Last directory sync at")
+    )
+    preferred_language = models.CharField(
+        max_length=7,
+        choices=[("default", gettext_lazy("Organization default")), *settings.LANGUAGES],
+        blank=True,
+        verbose_name=gettext_lazy("Preferred language"),
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("User identity")
+        verbose_name_plural = gettext_lazy("User identities")
         constraints = [
             models.UniqueConstraint(
                 fields=["provider", "subject"],
@@ -690,26 +881,33 @@ class TotpCredential(TimeStampedUUIDModel):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="totp_credential",
+        verbose_name=gettext_lazy("User"),
     )
-    secret = models.CharField(max_length=64, editable=False)
-    confirmed_at = models.DateTimeField(editable=False)
-    last_counter = models.BigIntegerField(default=-1, editable=False)
+    secret = models.CharField(max_length=64, editable=False, verbose_name=gettext_lazy("Secret"))
+    confirmed_at = models.DateTimeField(editable=False, verbose_name=gettext_lazy("Confirmed at"))
+    last_counter = models.BigIntegerField(
+        default=-1, editable=False, verbose_name=gettext_lazy("Last counter")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Totp credential")
+        verbose_name_plural = gettext_lazy("Totp credentials")
         ordering = ["user__username"]
 
     def __str__(self) -> str:
-        return f"TOTP de {self.user.get_username()}"
+        return gettext("TOTP {value0}").format(value0=f"{self.user.get_username()}")
 
 
 class AuthenticationThrottle(ImmutableIdentityModel):
-    key = models.CharField(max_length=64, primary_key=True, editable=False)
-    failures = models.PositiveIntegerField(default=0)
-    window_started_at = models.DateTimeField()
-    blocked_until = models.DateTimeField(null=True, blank=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    key = models.CharField(max_length=64, primary_key=True, editable=False, verbose_name=gettext_lazy("Key"))
+    failures = models.PositiveIntegerField(default=0, verbose_name=gettext_lazy("Failures"))
+    window_started_at = models.DateTimeField(verbose_name=gettext_lazy("Window started at"))
+    blocked_until = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Blocked until"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=gettext_lazy("Updated at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Authentication throttle")
+        verbose_name_plural = gettext_lazy("Authentication throttles")
         indexes = [models.Index(fields=["blocked_until"], name="auth_throttle_block_idx")]
 
 
@@ -718,18 +916,25 @@ class TotpEnrollmentAuthorization(TimeStampedUUIDModel):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="totp_enrollment_authorization",
+        verbose_name=gettext_lazy("User"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Totp enrollment authorization")
+        verbose_name_plural = gettext_lazy("Totp enrollment authorizations")
         ordering = ["user__username"]
 
     def __str__(self) -> str:
-        return f"Cadastro TOTP autorizado para {self.user.get_username()}"
+        return gettext("TOTP registration authorised for {value0}").format(
+            value0=f"{self.user.get_username()}"
+        )
 
 
 class AuditEvent(ImmutableIdentityModel):
-    id = models.BigAutoField(primary_key=True)
-    occurred_at = models.DateTimeField(default=timezone.now, editable=False, db_index=True)
+    id = models.BigAutoField(primary_key=True, verbose_name=gettext_lazy("Id"))
+    occurred_at = models.DateTimeField(
+        default=timezone.now, editable=False, db_index=True, verbose_name=gettext_lazy("Occurred at")
+    )
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -737,29 +942,50 @@ class AuditEvent(ImmutableIdentityModel):
         blank=True,
         editable=False,
         related_name="audit_events",
+        verbose_name=gettext_lazy("Actor"),
     )
-    actor_identifier = models.CharField(max_length=150, blank=True, editable=False)
-    action = models.CharField(max_length=64, editable=False, db_index=True)
-    object_type = models.CharField(max_length=160, editable=False, db_index=True)
-    object_id = models.CharField(max_length=64, blank=True, editable=False, db_index=True)
-    source = models.CharField(max_length=32, default="WEB", editable=False)
-    request_id = models.UUIDField(null=True, blank=True, editable=False, db_index=True)
-    before = models.JSONField(default=dict, blank=True, editable=False)
-    after = models.JSONField(default=dict, blank=True, editable=False)
-    metadata = models.JSONField(default=dict, blank=True, editable=False)
-    previous_hash = models.CharField(max_length=64, blank=True, editable=False)
-    entry_hash = models.CharField(max_length=64, unique=True, editable=False)
+    actor_identifier = models.CharField(
+        max_length=150, blank=True, editable=False, verbose_name=gettext_lazy("Actor identifier")
+    )
+    action = models.CharField(
+        max_length=64, editable=False, db_index=True, verbose_name=gettext_lazy("Plan action")
+    )
+    object_type = models.CharField(
+        max_length=160, editable=False, db_index=True, verbose_name=gettext_lazy("Object type")
+    )
+    object_id = models.CharField(
+        max_length=64, blank=True, editable=False, db_index=True, verbose_name=gettext_lazy("Object id")
+    )
+    source = models.CharField(
+        max_length=32, default="WEB", editable=False, verbose_name=gettext_lazy("Origin")
+    )
+    request_id = models.UUIDField(
+        null=True, blank=True, editable=False, db_index=True, verbose_name=gettext_lazy("Request id")
+    )
+    before = models.JSONField(default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Before"))
+    after = models.JSONField(default=dict, blank=True, editable=False, verbose_name=gettext_lazy("After"))
+    metadata = models.JSONField(
+        default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Metadata")
+    )
+    previous_hash = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Previous hash")
+    )
+    entry_hash = models.CharField(
+        max_length=64, unique=True, editable=False, verbose_name=gettext_lazy("Entry hash")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Audit event")
+        verbose_name_plural = gettext_lazy("Audit events")
         ordering = ["-id"]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("Eventos de auditoria são imutáveis.")
+            raise ValidationError(gettext("Audit events are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
-        raise ValidationError("Eventos de auditoria não podem ser excluídos.")
+        raise ValidationError(gettext("Audit events cannot be excluded."))
 
     @classmethod
     def append(
@@ -816,71 +1042,102 @@ class AuditEvent(ImmutableIdentityModel):
 
 
 class NotificationSeverity(models.TextChoices):
-    INFO = "INFO", "Informação"
-    WARNING = "WARNING", "Atenção"
-    CRITICAL = "CRITICAL", "Crítico"
+    INFO = "INFO", gettext_lazy("Information")
+    WARNING = "WARNING", gettext_lazy("Warning")
+    CRITICAL = "CRITICAL", gettext_lazy("Critical")
 
 
 class EmailState(models.TextChoices):
-    PENDING = "PENDING", "Pendente"
-    SENT = "SENT", "Enviado"
-    FAILED = "FAILED", "Falhou"
-    SKIPPED = "SKIPPED", "Ignorado"
+    PENDING = "PENDING", gettext_lazy("Pending")
+    SENT = "SENT", gettext_lazy("Sent")
+    FAILED = "FAILED", gettext_lazy("Failed")
+    SKIPPED = "SKIPPED", gettext_lazy("Ignored")
 
 
 class Notification(TimeStampedUUIDModel):
     recipient = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+        verbose_name=gettext_lazy("Recipient"),
     )
-    title = models.CharField(max_length=180)
-    message = models.TextField()
+    title = models.CharField(max_length=180, verbose_name=gettext_lazy("Title"))
+    message = models.TextField(verbose_name=gettext_lazy("Message"))
     severity = models.CharField(
-        max_length=12, choices=NotificationSeverity.choices, default=NotificationSeverity.INFO
+        max_length=12,
+        choices=NotificationSeverity.choices,
+        default=NotificationSeverity.INFO,
+        verbose_name=gettext_lazy("Severity"),
     )
-    link = models.CharField(max_length=500, blank=True)
-    dedup_key = models.CharField(max_length=255, unique=True)
-    read_at = models.DateTimeField(null=True, blank=True)
-    email_state = models.CharField(max_length=12, choices=EmailState.choices, default=EmailState.PENDING)
-    email_error = models.TextField(blank=True)
+    link = models.CharField(max_length=500, blank=True, verbose_name=gettext_lazy("Link"))
+    dedup_key = models.CharField(max_length=255, unique=True, verbose_name=gettext_lazy("Dedup key"))
+    read_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Read at"))
+    email_state = models.CharField(
+        max_length=12,
+        choices=EmailState.choices,
+        default=EmailState.PENDING,
+        verbose_name=gettext_lazy("Email state"),
+    )
+    email_error = models.TextField(blank=True, verbose_name=gettext_lazy("Email error"))
 
     class Meta:
+        verbose_name = gettext_lazy("Notification")
+        verbose_name_plural = gettext_lazy("Notifications")
         ordering = ["-created_at"]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        from core.localization import organization_locale, user_language
+
+        if self._state.adding:
+            with organization_locale(language=user_language(self.recipient)):
+                self.title = str(self.title)
+                self.message = str(self.message)
         max_length = self._meta.get_field("title").max_length
         self.title = self.title[:max_length]
         super().save(*args, **kwargs)
 
 
 class JobStatus(models.TextChoices):
-    PENDING = "PENDING", "Pendente"
-    RUNNING = "RUNNING", "Executando"
-    RETRY = "RETRY", "Nova tentativa"
-    SUCCEEDED = "SUCCEEDED", "Concluído"
-    DEAD = "DEAD", "Erro definitivo"
+    PENDING = "PENDING", gettext_lazy("Pending")
+    RUNNING = "RUNNING", gettext_lazy("Executing")
+    RETRY = "RETRY", gettext_lazy("New attempt")
+    SUCCEEDED = "SUCCEEDED", gettext_lazy("Completed")
+    DEAD = "DEAD", gettext_lazy("Definitive error")
 
 
 class BackgroundJob(ImmutableIdentityModel):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    job_type = models.CharField(max_length=100, db_index=True)
-    payload = models.JSONField(default=dict)
-    priority = models.SmallIntegerField(default=100, db_index=True)
-    status = models.CharField(
-        max_length=12, choices=JobStatus.choices, default=JobStatus.PENDING, db_index=True
+    id = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False, verbose_name=gettext_lazy("Id")
     )
-    run_at = models.DateTimeField(default=timezone.now, db_index=True)
-    attempts = models.PositiveSmallIntegerField(default=0)
-    max_attempts = models.PositiveSmallIntegerField(default=settings.JOB_MAX_ATTEMPTS)
-    locked_at = models.DateTimeField(null=True, blank=True)
-    locked_by = models.CharField(max_length=120, blank=True)
-    last_error = models.TextField(blank=True)
-    result = models.JSONField(default=dict, blank=True)
-    unique_key = models.CharField(max_length=255, null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    finished_at = models.DateTimeField(null=True, blank=True)
+    job_type = models.CharField(max_length=100, db_index=True, verbose_name=gettext_lazy("Job type"))
+    payload = models.JSONField(default=dict, verbose_name=gettext_lazy("Payload"))
+    priority = models.SmallIntegerField(default=100, db_index=True, verbose_name=gettext_lazy("Priority"))
+    status = models.CharField(
+        max_length=12,
+        choices=JobStatus.choices,
+        default=JobStatus.PENDING,
+        db_index=True,
+        verbose_name=gettext_lazy("Status"),
+    )
+    run_at = models.DateTimeField(default=timezone.now, db_index=True, verbose_name=gettext_lazy("Run at"))
+    attempts = models.PositiveSmallIntegerField(default=0, verbose_name=gettext_lazy("Attempts"))
+    max_attempts = models.PositiveSmallIntegerField(
+        default=settings.JOB_MAX_ATTEMPTS, verbose_name=gettext_lazy("Max attempts")
+    )
+    locked_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Locked at"))
+    locked_by = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Locked by"))
+    last_error = models.TextField(blank=True, verbose_name=gettext_lazy("Last error"))
+    result = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Result"))
+    unique_key = models.CharField(
+        max_length=255, null=True, blank=True, verbose_name=gettext_lazy("Unique key")
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=gettext_lazy("Created at"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=gettext_lazy("Updated at"))
+    finished_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Finished at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Background job")
+        verbose_name_plural = gettext_lazy("Background jobs")
         ordering = ["priority", "run_at", "created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -899,6 +1156,10 @@ class BackgroundJob(ImmutableIdentityModel):
         run_at: Any | None = None,
         priority: int = 100,
     ) -> tuple[BackgroundJob, bool]:
+        if job_type in {"planning.generate_artifacts", "grc.report.generate", "compliance.report.generate"}:
+            from core.localization import locale_snapshot
+
+            payload = {**(payload or {}), "_locale": locale_snapshot()}
         defaults = {
             "job_type": job_type,
             "payload": payload or {},
@@ -923,9 +1184,9 @@ class BackgroundJob(ImmutableIdentityModel):
             job.locked_by = ""
             job.run_at = now
             job.last_error = (
-                "Trava expirada; limite de tentativas atingido."
+                gettext("Lock expired; limit of attempts reached.")
                 if exhausted
-                else "Trava expirada; trabalho recuperado automaticamente."
+                else gettext("Lock expired; work recovered automatically.")
             )
             job.save(
                 update_fields=[
@@ -970,7 +1231,7 @@ class BackgroundJob(ImmutableIdentityModel):
             and current.locked_at == self.locked_at
         )
         if not owns_attempt:
-            logger.warning("Resultado descartado para tentativa expirada do trabalho %s.", self.pk)
+            logger.warning(gettext("Result discarded for expired attempt of work %s."), self.pk)
         return owns_attempt
 
     @transaction.atomic

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
-{% block title %}Portal de Governança de TIC{% endblock %}
+{% block title %}{% translate "ICT Governance Portal" %}{% endblock %}
 {% block body_class %}public-body home-body{% endblock %}
 {% block content %}
 <section class="hero-public">
@@ -9,31 +10,31 @@
     <div class="row align-items-center g-5">
       <div class="col-lg-7">
         <div class="hero-content">
-          <span class="eyebrow">Transparência e valor público</span>
-          <h1>Tecnologia que sustenta os serviços da organização</h1>
-          <p class="lead">{% if institutional %}{{ institutional.payload.summary|default:institutional.payload.body|truncatewords:35 }}{% else %}Consulte processos, serviços, fornecedores e contratos de TIC em uma visão clara, rastreável e atualizada.{% endif %}</p>
+          <span class="eyebrow">{% translate "Transparency and public value" %}</span>
+          <h1>{% translate "Technology that supports the services of the organization" %}</h1>
+          <p class="lead">{% if institutional %}{{ institutional.payload.summary|default:institutional.payload.body|truncatewords:35 }}{% else %}{% translate "Consult processes, services, suppliers and ICT contracts in a clear, traceable and up-to-date view." %}{% endif %}</p>
           <div class="hero-actions">
             <a class="btn btn-light btn-lg" href="{% url 'public:services' %}">
-              Explorar serviços
+              {% translate "Explore Services" %}
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
             </a>
           </div>
           <span class="hero-trust">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg>
-            Dados consolidados e aprovados para publicação
+            {% translate "Consolidated and approved data for publication" %}
           </span>
         </div>
       </div>
       <div class="col-lg-5">
         <div class="hero-panel">
           <div>
-            <span class="hero-panel-label">Portfólio público</span>
-            <strong class="hero-panel-value">{{ portfolio_value|brl }}</strong>
-            <span class="hero-panel-copy">Valor vigente dos contratos disponíveis para consulta.</span>
+            <span class="hero-panel-label">{% translate "Public portfolio" %}</span>
+            <strong class="hero-panel-value">{{ portfolio_value|money }}</strong>
+            <span class="hero-panel-copy">{% translate "Existing value of contracts available for consultation." %}</span>
           </div>
           <div class="hero-panel-stats">
-            <div class="hero-panel-stat"><strong>{{ counts.contracts }}</strong><span>contrato{{ counts.contracts|pluralize }} publicado{{ counts.contracts|pluralize }}</span></div>
-            <div class="hero-panel-stat"><strong>{{ counts.services }}</strong><span>serviço{{ counts.services|pluralize }} no catálogo</span></div>
+            <div class="hero-panel-stat"><strong>{{ counts.contracts }}</strong><span>{% blocktranslate count count=counts.contracts %}published contract{% plural %}published contracts{% endblocktranslate %}</span></div>
+            <div class="hero-panel-stat"><strong>{{ counts.services }}</strong><span>{% blocktranslate count count=counts.services %}service in the catalog{% plural %}services in the catalog{% endblocktranslate %}</span></div>
           </div>
         </div>
       </div>
@@ -46,12 +47,12 @@
   <div class="institutional-callout">
     <span class="callout-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#governance"></use></svg></span>
     <div>
-      <span class="eyebrow text-primary">Sobre a governança</span>
+      <span class="eyebrow text-primary">{% translate "About governance" %}</span>
       <h2>{{ institutional.payload.title }}</h2>
       <p>{{ institutional.payload.body|truncatewords:38 }}</p>
     </div>
     <a class="btn btn-outline-primary" href="{{ institutional.get_absolute_url }}">
-      Conhecer
+      {% translate "Know" %}
       <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
     </a>
   </div>
@@ -60,36 +61,36 @@
 
 <section class="container section-space" aria-labelledby="resumo-title">
   <div class="section-heading">
-    <div><span class="eyebrow text-primary">Painel executivo</span><h2 id="resumo-title">Governança em números</h2></div>
+    <div><span class="eyebrow text-primary">{% translate "Executive panel" %}</span><h2 id="resumo-title">{% translate "Number Governance" %}</h2></div>
   </div>
   <div class="row g-4">
     <div class="col-sm-6 col-lg">
       <article class="metric-card">
-        <div class="metric-card-top"><span>Serviços em destaque</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#services"></use></svg></span></div>
+        <div class="metric-card-top"><span>{% translate "Featured services" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#services"></use></svg></span></div>
         <strong>{{ counts.services }}</strong>
       </article>
     </div>
     <div class="col-sm-6 col-lg">
       <article class="metric-card">
-        <div class="metric-card-top"><span>Processos publicados</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#processes"></use></svg></span></div>
+        <div class="metric-card-top"><span>{% translate "Published cases" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#processes"></use></svg></span></div>
         <strong>{{ counts.processes }}</strong>
       </article>
     </div>
     <div class="col-sm-6 col-lg">
       <article class="metric-card">
-        <div class="metric-card-top"><span>Fornecedores publicados</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#suppliers"></use></svg></span></div>
+        <div class="metric-card-top"><span>{% translate "Published suppliers" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#suppliers"></use></svg></span></div>
         <strong>{{ counts.suppliers }}</strong>
       </article>
     </div>
     <div class="col-sm-6 col-lg">
       <article class="metric-card">
-        <div class="metric-card-top"><span>Contratos publicados</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#contracts"></use></svg></span></div>
+        <div class="metric-card-top"><span>{% translate "Published contracts" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#contracts"></use></svg></span></div>
         <strong>{{ counts.contracts }}</strong>
       </article>
     </div>
     <div class="col-sm-6 col-lg">
       <article class="metric-card metric-attention">
-        <div class="metric-card-top"><span>Vigências em atenção</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#risk"></use></svg></span></div>
+        <div class="metric-card-top"><span>{% translate "Durations in attention" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#risk"></use></svg></span></div>
         <strong>{{ risk_count }}</strong>
       </article>
     </div>
@@ -99,22 +100,22 @@
 <section class="services-band">
   <div class="container section-space" aria-labelledby="services-title">
     <div class="section-heading">
-      <div><span class="eyebrow text-primary">Catálogo</span><h2 id="services-title">Serviços para você</h2></div>
-      <a href="{% url 'public:services' %}">Ver todo o catálogo <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
+      <div><span class="eyebrow text-primary">{% translate "Catalog" %}</span><h2 id="services-title">{% translate "Services for you" %}</h2></div>
+      <a href="{% url 'public:services' %}">{% translate "View all catalog" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
     </div>
     <div class="row g-4">
       {% for snapshot in services %}
       <div class="col-md-6 col-lg-4">
         <a class="service-card" href="{{ snapshot.get_absolute_url }}">
-          <span class="service-type">{{ snapshot.payload.service_type }}</span>
+          <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
           <h3>{{ snapshot.payload.name }}</h3>
           <p>{{ snapshot.payload.description|truncatewords:24 }}</p>
-          <span class="card-link">Conhecer serviço <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
+          <span class="card-link">{% translate "Know Service" %} <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
         </a>
       </div>
       {% empty %}
       <div class="col-12">
-        <div class="empty-state"><div class="empty-state-content"><span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#services"></use></svg></span><p class="mb-0">Nenhum serviço foi publicado ainda.</p></div></div>
+        <div class="empty-state"><div class="empty-state-content"><span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#services"></use></svg></span><p class="mb-0">{% translate "No service has been published yet." %}</p></div></div>
       </div>
       {% endfor %}
     </div>

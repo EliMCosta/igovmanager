@@ -10,6 +10,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext
 
 from .audit import audit_actor_id, audit_request_id, audit_source
 from .mfa import MFA_ENROLLMENT_NEXT_SESSION_KEY, is_totp_verified, requires_totp
@@ -33,7 +34,7 @@ class ModuleAvailabilityMiddleware:
             return None
         requirements = route_requirements(request.resolver_match)
         if requirements and not availability_for_request(request).allows(requirements):
-            message = "Este módulo foi desabilitado pelo Administrador."
+            message = gettext("This module has been disabled by the Administrator.")
             if request.path.startswith("/api/"):
                 return JsonResponse({"detail": message}, status=403)
             return render(request, "management/module_disabled.html", {"message": message}, status=403)
@@ -88,6 +89,8 @@ class TotpEnforcementMiddleware:
     def _allowed_path(request: HttpRequest) -> bool:
         return request.path in {
             reverse("health"),
+            reverse("set-language"),
+            reverse("javascript-catalog"),
             reverse("logout"),
             reverse("admin:logout"),
             reverse("totp-setup"),
@@ -110,10 +113,10 @@ class TotpEnforcementMiddleware:
             auth_logout(request)
             if is_api:
                 return JsonResponse(
-                    {"detail": "Confirmação TOTP obrigatória."},
+                    {"detail": gettext("TOTP confirmation is required.")},
                     status=403,
                 )
-            messages.warning(request, "Entre novamente e confirme o código TOTP.")
+            messages.warning(request, gettext("Sign in again and confirm your TOTP code."))
             login_url = reverse("login")
             if next_url:
                 login_url = f"{login_url}?{urlencode({'next': next_url})}"
@@ -123,15 +126,15 @@ class TotpEnforcementMiddleware:
             auth_logout(request)
             if is_api:
                 return JsonResponse(
-                    {"detail": "Redefinição administrativa do MFA obrigatória."},
+                    {"detail": gettext("An administrator must reset MFA enrollment.")},
                     status=403,
                 )
-            messages.error(request, "Redefina a conta administrativa antes de cadastrar o MFA.")
+            messages.error(request, gettext("An administrator must reset the account before MFA enrollment."))
             return redirect("login")
 
         if is_api:
             return JsonResponse(
-                {"detail": "Configuração do MFA obrigatória."},
+                {"detail": gettext("MFA setup is required.")},
                 status=403,
             )
         if next_url := self._safe_target(request, target):
@@ -166,4 +169,81 @@ class SecurityHeadersMiddleware:
         )
         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         response.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        return response
+
+
+class OrganizationLocaleMiddleware:
+    """Resolve the account, browser and organization locale for one request."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.conf import settings
+        from django.utils import translation
+        from django.utils.cache import patch_vary_headers
+        from django.utils.translation.trans_real import parse_accept_lang_header
+
+        from core.localization import organization_locale
+        from core.models import UserIdentity
+        from governance.models import GovernanceSettings
+
+        if request.path in {reverse("health"), "/favicon.ico"}:
+            return self.get_response(request)
+        profile = GovernanceSettings.load()
+        preference = ""
+        if request.user.is_authenticated:
+            preference = (
+                UserIdentity.objects.filter(user=request.user)
+                .values_list("preferred_language", flat=True)
+                .first()
+                or ""
+            )
+        request.locale_preference = preference or request.COOKIES.get(settings.LANGUAGE_COOKIE_NAME, "")
+        candidates = [preference, request.COOKIES.get(settings.LANGUAGE_COOKIE_NAME, "")]
+        candidates += [
+            code
+            for code, quality in parse_accept_lang_header(request.headers.get("Accept-Language", ""))
+            if quality > 0
+        ]
+        candidates += [profile.default_language, "en"]
+        for candidate in candidates:
+            if candidate == "default":
+                language = profile.default_language
+                break
+            if not candidate:
+                continue
+            try:
+                language = translation.get_supported_language_variant(candidate)
+                break
+            except LookupError:
+                continue
+        request.LANGUAGE_CODE = language
+        request.organization_settings = profile
+        with organization_locale(profile, language=language):
+            response = self.get_response(request)
+        if response.streaming:
+            content = response.streaming_content
+
+            def localized_stream():
+                with organization_locale(profile, language=language):
+                    yield from content
+
+            response.streaming_content = localized_stream()
+        if not response.streaming and response.get("Content-Type", "").startswith("text/html"):
+            import hashlib
+            import re
+
+            # CSRF masks change on every render. A weak validator compares the
+            # translated representation while retaining the browser's CSRF identity.
+            content = re.sub(
+                rb'(name="csrfmiddlewaretoken" value=")[^"]+',
+                lambda match: match[1] + request.META.get("CSRF_COOKIE", "").encode(),
+                response.content,
+            )
+            response["ETag"] = 'W/"' + hashlib.sha256(content).hexdigest() + '"'
+            if response.has_header("Last-Modified"):
+                del response["Last-Modified"]
+        response.setdefault("Content-Language", language)
+        patch_vary_headers(response, ("Accept-Language", "Cookie"))
         return response

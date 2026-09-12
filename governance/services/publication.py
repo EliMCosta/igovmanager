@@ -10,8 +10,10 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Max, Q
 from django.utils import timezone
-from django.utils.text import slugify
+from django.utils.text import format_lazy, slugify
+from django.utils.translation import gettext, gettext_lazy
 
+from core.audit import json_value
 from core.models import CapabilityCode, NotificationSeverity
 from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
 from core.unit_scope import active_unit_scope
@@ -160,9 +162,9 @@ def _validate_publication_reviewer(reviewer, publication: Publication, *, exclud
         )
         return
     if reviewer is None or not reviewer.is_active or reviewer.pk == excluded_id:
-        raise ValidationError("Selecione um publicador ativo e diferente do editor.")
+        raise ValidationError(gettext("Select an active and different publisher from the editor."))
     if not has_publication_capability(reviewer, CapabilityCode.PUBLICATIONS_REVIEW, publication):
-        raise ValidationError("O publicador não cobre toda a abrangência do plano.")
+        raise ValidationError(gettext("The publisher does not cover the full scope of the plan."))
 
 
 def _require_publication_reviewer(publication: Publication, user) -> None:
@@ -176,7 +178,7 @@ def _require_publication_reviewer(publication: Publication, user) -> None:
         )
         return
     if publication.reviewer_id != user.pk:
-        raise PermissionDenied("Somente o publicador designado pode concluir esta análise.")
+        raise PermissionDenied(gettext("Only the designated publisher can complete this analysis."))
     _validate_publication_reviewer(user, publication, excluded_id=publication.submitted_by_id)
 
 
@@ -254,10 +256,10 @@ def resource_payload(
         resource = ICTPlan.objects.select_related("current_revision", "cycle").get(pk=resource.pk)
         revision = resource.current_revision
         if revision is None or revision.state != ICTPlanRevisionState.APPROVED:
-            raise ValidationError("Somente uma revisão aprovada do plano pode ser preparada.")
+            raise ValidationError(gettext("Only an approved revision of the plan can be prepared."))
         artifact = preferred_public_artifact(revision)
         if artifact is None:
-            raise ValidationError("O PDF público precisa estar pronto antes da preparação.")
+            raise ValidationError(gettext("The public PDF needs to be ready before preparation."))
         return (
             PublicationResource.PLAN,
             resource.slug,
@@ -287,7 +289,7 @@ def resource_payload(
             or revision.state != GuidingDocumentRevisionState.APPROVED
         ):
             raise ValidationError(
-                "Somente uma revisão aprovada de documento direcionador publicável pode ser preparada."
+                gettext("Only an approved review of a publicizable guiding document can be prepared.")
             )
         public_theme_codes = {
             theme.pk: theme.code
@@ -329,7 +331,7 @@ def resource_payload(
                         if theme.visibility == PlanningVisibility.PUBLIC
                         else {
                             "redacted": True,
-                            "marker": "Conteúdo não público omitido.",
+                            "marker": gettext("Non-public content omitted."),
                             "sort_order": theme.sort_order,
                         }
                     )
@@ -349,7 +351,7 @@ def resource_payload(
                                     "indicator_name": target.indicator.name,
                                     "fiscal_year": target.fiscal_year,
                                     "target_value": _json_value(target.target_value),
-                                    "unit": target.indicator.unit_of_measure.label,
+                                    "unit": target.indicator.unit_of_measure.display_label,
                                 }
                                 for target in item.indicator_targets.select_related(
                                     "indicator__unit_of_measure"
@@ -360,7 +362,7 @@ def resource_payload(
                         if item.visibility == PlanningVisibility.PUBLIC
                         else {
                             "redacted": True,
-                            "marker": "Conteúdo não público omitido.",
+                            "marker": gettext("Non-public content omitted."),
                             "sort_order": item.sort_order,
                         }
                     )
@@ -385,19 +387,25 @@ def resource_payload(
             .first()
         )
         if latest is None:
-            raise ValidationError("O indicador precisa de ao menos uma medição aprovada para ser publicado.")
+            raise ValidationError(
+                gettext("The indicator needs at least one approved measurement to be published.")
+            )
         if resource.product_id or resource.application_id or resource.configuration_item_id:
-            raise ValidationError("Indicadores de produtos e componentes técnicos são internos.")
+            raise ValidationError(gettext("Product indicators and technical components are internal."))
         if resource.service_id:
-            scope = f"Serviço: {resource.service.name}"
+            scope = gettext("Service: {value0}").format(value0=f"{resource.service.name}")
         elif resource.process_id:
-            scope = f"Processo: {resource.process.name}"
+            scope = gettext("Case: {value0}").format(value0=f"{resource.process.name}")
         elif resource.contract_id:
-            scope = f"Contrato: {resource.contract.display_number}"
+            scope = gettext("Contract: {value0}").format(value0=f"{resource.contract.display_number}")
         elif resource.institutional_objective_id:
-            scope = f"Objetivo institucional: {resource.institutional_objective.code}"
+            scope = gettext("Organisational objective: {value0}").format(
+                value0=f"{resource.institutional_objective.code}"
+            )
         else:
-            scope = f"Objetivo: {resource.objective.code} — {resource.objective.title}"
+            scope = gettext("Objective: {value0} — {value1}").format(
+                value0=f"{resource.objective.code}", value1=f"{resource.objective.title}"
+            )
         return (
             PublicationResource.INDICATOR,
             (f"indicador-{slugify(resource.code)[:40]}-{slugify(resource.name)[:120]}-{resource.pk}"),
@@ -406,8 +414,8 @@ def resource_payload(
                 "name": resource.name,
                 "description": resource.description,
                 "scope": scope,
-                "unit": resource.unit.code if resource.unit_id else "Institucional",
-                "unit_of_measure": resource.unit_of_measure.label,
+                "unit": resource.unit.code if resource.unit_id else gettext("Organizational"),
+                "unit_of_measure": resource.unit_of_measure.display_label,
                 "management_level": {
                     "code": resource.management_level,
                     "label": resource.get_management_level_display(),
@@ -455,7 +463,7 @@ def resource_payload(
                 "name": resource.name,
                 "description": resource.description,
                 "purpose": resource.purpose,
-                "category": resource.category.label,
+                "category": resource.category.display_label,
                 "criticality": resource.get_criticality_display(),
                 "lifecycle": resource.get_lifecycle_display(),
                 "inputs": resource.inputs,
@@ -469,14 +477,14 @@ def resource_payload(
             },
         )
     if isinstance(resource, Supplier):
-        slug = f"{slugify(resource.legal_name)[:180]}-{resource.cnpj[-6:]}"
+        slug = f"{slugify(resource.legal_name)[:180]}-{resource.pk}"
         return (
             PublicationResource.SUPPLIER,
             slug,
             {
                 "legal_name": resource.legal_name,
                 "trade_name": resource.trade_name,
-                "cnpj": resource.formatted_cnpj,
+                "cnpj": resource.tax_id,
                 "status": resource.get_status_display(),
             },
         )
@@ -489,7 +497,7 @@ def resource_payload(
                 "number": resource.display_number,
                 "object": resource.object,
                 "supplier": resource.supplier.legal_name,
-                "supplier_cnpj": resource.supplier.formatted_cnpj,
+                "supplier_cnpj": resource.supplier.tax_id,
                 "start_date": _json_value(
                     resource.instruments.filter(start_date__isnull=False)
                     .order_by("start_date")
@@ -501,10 +509,10 @@ def resource_payload(
                 "status": resource.get_status_display(),
                 "renewal_state": resource.get_renewal_state_display()
                 if hasattr(resource, "get_renewal_state_display")
-                else resource.renewal_state.label,
+                else str(resource.renewal_state.label),
             },
         )
-    raise TypeError(f"Recurso não publicável: {type(resource)!r}")
+    raise TypeError(gettext("Unpublished appeal: {value0}").format(value0=f"{type(resource)!r}"))
 
 
 def can_prepare_resource(user, resource, *, action: str = "update") -> bool:
@@ -542,6 +550,7 @@ def prepare_draft(
     editor,
 ) -> Publication:
     resource_type, slug, payload = resource_payload(resource)
+    payload = json_value(payload)
     publication, created = Publication.objects.select_for_update(of=("self",)).get_or_create(
         resource_type=resource_type,
         resource_id=resource.pk,
@@ -555,18 +564,20 @@ def prepare_draft(
     )
     action = "create" if created else "update"
     if not can_prepare_resource(editor, resource, action=action):
-        raise PermissionDenied("Você não possui permissão para preparar conteúdo neste escopo.")
+        raise PermissionDenied(gettext("You do not have permission to prepare content in this scope."))
     if not created:
         if publication.state == PublicationState.REVIEW:
             raise ValidationError(
-                "A publicação está em revisão; devolva ou conclua a análise antes de preparar novo rascunho."
+                gettext(
+                    "The publication is under review; return or complete the analysis before preparing a new draft."
+                )
             )
         if (
             publication.state in {PublicationState.DRAFT, PublicationState.RETURNED}
             and publication.updated_by_id != editor.pk
             and not is_publication_administrator(editor, publication)
         ):
-            raise PermissionDenied("Somente o editor atual pode substituir este rascunho.")
+            raise PermissionDenied(gettext("Only the current editor can replace this draft."))
         publication.slug = slug
         publication.title = str(resource)
         publication.draft_payload = payload
@@ -594,11 +605,11 @@ def submit_for_review(publication: Publication, editor, reviewer) -> Publication
         )
         for unit_id in _publication_scope_ids(publication)
     ):
-        raise PermissionDenied("Você não possui permissão para submeter neste escopo.")
+        raise PermissionDenied(gettext("You do not have permission to submit in this scope."))
     if publication.updated_by_id != editor.pk and not is_publication_administrator(editor, publication):
-        raise PermissionDenied("Somente o editor atual pode enviar este rascunho para revisão.")
+        raise PermissionDenied(gettext("Only the current editor can submit this draft for review."))
     if publication.state not in {PublicationState.DRAFT, PublicationState.RETURNED}:
-        raise ValidationError("Apenas publicações editáveis podem ser enviadas para revisão.")
+        raise ValidationError(gettext("Only editable publications can be sent for review."))
     _validate_portfolio_publication(publication)
     _validate_publication_reviewer(reviewer, publication, excluded_id=editor.pk)
     publication.state = PublicationState.REVIEW
@@ -609,8 +620,12 @@ def submit_for_review(publication: Publication, editor, reviewer) -> Publication
     notify(
         reviewer,
         key=f"publication-submitted:{publication.pk}:{publication.submitted_at.isoformat()}",
-        title=f"Publicação aguardando revisão: {publication.title}",
-        message=f"{editor.get_username()} enviou o conteúdo para publicação.",
+        title=format_lazy(
+            gettext_lazy("Publication awaiting review: {value0}"), value0=f"{publication.title}"
+        ),
+        message=format_lazy(
+            gettext_lazy("{value0} sent the content for publication."), value0=f"{editor.get_username()}"
+        ),
         link=f"/gestao/publicacoes/{publication.pk}/",
     )
     record_transition(publication, editor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
@@ -625,7 +640,7 @@ def return_for_revision(publication: Publication, publisher, *, reason: str) -> 
         .get(pk=publication.pk)
     )
     if publication.state != PublicationState.REVIEW:
-        raise ValidationError("Somente uma publicação em revisão pode ser devolvida.")
+        raise ValidationError(gettext("Only a review publication can be returned."))
     if not all(
         has_action_capability(
             publisher,
@@ -635,11 +650,11 @@ def return_for_revision(publication: Publication, publisher, *, reason: str) -> 
         )
         for unit_id in _publication_scope_ids(publication)
     ):
-        raise PermissionDenied("Você não possui permissão para revisar neste escopo.")
+        raise PermissionDenied(gettext("You do not have permission to review in this scope."))
     _require_publication_reviewer(publication, publisher)
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da devolução.")
+        raise ValidationError(gettext("Tell me why you returned it."))
     publication.state = PublicationState.RETURNED
     publication.returned_by = publisher
     publication.returned_at = timezone.now()
@@ -648,7 +663,7 @@ def return_for_revision(publication: Publication, publisher, *, reason: str) -> 
     notify(
         publication.submitted_by,
         key=f"publication-returned:{publication.pk}:{publication.returned_at.isoformat()}",
-        title=f"Publicação devolvida: {publication.title}",
+        title=format_lazy(gettext_lazy("Publication returned: {value0}"), value0=f"{publication.title}"),
         message=reason,
         link=f"/gestao/publicacoes/{publication.pk}/",
         severity=NotificationSeverity.WARNING,
@@ -667,7 +682,9 @@ def _validate_portfolio_publication(publication):
         )
         if technical.exists():
             raise ValidationError(
-                "Aplicações e itens de configuração são internos; o histórico publicado permanece disponível."
+                gettext(
+                    "Applications and configuration items are internal; the published history remains available."
+                )
             )
     if (
         publication.resource_type == PublicationResource.INDICATOR
@@ -675,7 +692,7 @@ def _validate_portfolio_publication(publication):
         .filter(Q(product__isnull=False) | Q(application__isnull=False) | Q(configuration_item__isnull=False))
         .exists()
     ):
-        raise ValidationError("Indicadores de produtos e componentes técnicos são internos.")
+        raise ValidationError(gettext("Product indicators and technical components are internal."))
 
 
 def _validate_guiding_document_publication(publication: Publication) -> None:
@@ -696,7 +713,9 @@ def _validate_guiding_document_publication(publication: Publication) -> None:
         or revision.document.current_revision_id != revision.pk
         or revision.source_sha256 != publication.draft_payload.get("source_sha256")
     ):
-        raise ValidationError("A revisão deste documento foi revogada ou deixou de ser publicável.")
+        raise ValidationError(
+            gettext("The review of this document has been revoked or is no longer publicable.")
+        )
 
 
 def _validate_plan_publication(publication: Publication) -> None:
@@ -721,7 +740,7 @@ def _validate_plan_publication(publication: Publication) -> None:
         or str(artifact.pk) != artifact_id
         or artifact.sha256 != publication.draft_payload.get("artifact_sha256")
     ):
-        raise ValidationError("A revisão ou o PDF público deste rascunho deixou de ser publicável.")
+        raise ValidationError(gettext("The public review or PDF of this draft is no longer publicable."))
 
 
 @transaction.atomic
@@ -732,7 +751,7 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
         .get(pk=publication.pk)
     )
     if publication.state != PublicationState.REVIEW:
-        raise ValidationError("A publicação não está em revisão.")
+        raise ValidationError(gettext("The publication is not under review."))
     if not all(
         has_action_capability(
             publisher,
@@ -743,7 +762,7 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
         for unit_id in _publication_scope_ids(publication)
         for action in ("approve", "publish")
     ):
-        raise PermissionDenied("Você não possui permissão para aprovar e publicar neste escopo.")
+        raise PermissionDenied(gettext("You do not have permission to approve and publish in this scope."))
     _require_publication_reviewer(publication, publisher)
     _validate_portfolio_publication(publication)
     _validate_guiding_document_publication(publication)
@@ -765,8 +784,10 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
     notify(
         publication.submitted_by,
         key=f"publication-approved:{publication.pk}:{snapshot.revision}",
-        title=f"Publicação aprovada: {publication.title}",
-        message=f"A versão {snapshot.revision} foi publicada no portal.",
+        title=format_lazy(gettext_lazy("Adopted publication: {value0}"), value0=f"{publication.title}"),
+        message=format_lazy(
+            gettext_lazy("Version {value0} was published on the portal."), value0=f"{snapshot.revision}"
+        ),
         link=f"/gestao/publicacoes/{publication.pk}/",
     )
     record_transition(publication, publisher, "APPROVE", metadata={"revision": snapshot.revision})
@@ -779,13 +800,13 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
         Publication.objects.select_for_update(of=("self",)).select_related("reviewer").get(pk=publication.pk)
     )
     if publication.state != PublicationState.REVIEW:
-        raise ValidationError("Somente uma publicação em revisão pode ser reatribuída.")
+        raise ValidationError(gettext("Only a review publication can be reassigned."))
     is_admin = is_publication_administrator(actor, publication)
     if not is_admin:
-        raise ValidationError("Somente um administrador do escopo pode reatribuir a revisão.")
+        raise ValidationError(gettext("Only one scope administrator can reassign the review."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da reatribuição.")
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
     _validate_publication_reviewer(
         reviewer,
         publication,
@@ -793,13 +814,15 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
     )
     previous_id = publication.reviewer_id
     if previous_id == reviewer.pk:
-        raise ValidationError("Selecione um revisor diferente do atual.")
+        raise ValidationError(gettext("Select a different reviewer from the current one."))
     publication.reviewer = reviewer
     publication.save(update_fields=["reviewer", "updated_at"])
     notify(
         reviewer,
         key=f"publication-reassigned:{publication.pk}:{publication.updated_at.isoformat()}:{reviewer.pk}",
-        title=f"Publicação atribuída para revisão: {publication.title}",
+        title=format_lazy(
+            gettext_lazy("Publication allocated for revision: {value0}"), value0=f"{publication.title}"
+        ),
         message=reason,
         link=f"/gestao/publicacoes/{publication.pk}/",
     )
@@ -824,13 +847,13 @@ def withdraw(publication: Publication, publisher, *, reason: str) -> Publication
         )
         for unit_id in _publication_scope_ids(publication)
     ):
-        raise PermissionDenied("Você não possui papel de publicador.")
+        raise PermissionDenied(gettext("You don't have a publishing role."))
     active_snapshots = publication.snapshots.filter(withdrawn_at__isnull=True)
     if not active_snapshots.exists():
-        raise ValidationError("Somente uma publicação vigente pode ser retirada.")
+        raise ValidationError(gettext("Only a current publication can be withdrawn."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da retirada.")
+        raise ValidationError(gettext("Report the reason for the withdrawal."))
     now = timezone.now()
     for current in active_snapshots:
         current.withdrawn_at = now

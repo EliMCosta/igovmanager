@@ -4,14 +4,15 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
 from governance.models import ICTPlanRevisionContent, PlanningMonitoringPeriod
 
 
 class PlanningAnnex(ICTPlanRevisionContent):
-    title = models.CharField("Título", max_length=220)
-    purpose = models.TextField("Finalidade")
+    title = models.CharField(gettext_lazy("Title"), max_length=220)
+    purpose = models.TextField(gettext_lazy("Purpose"))
 
     def __str__(self):
         return self.title
@@ -23,12 +24,20 @@ class PlanningAnnex(ICTPlanRevisionContent):
             ]
             if self.actions.filter(visibility__in=excluded).exists():
                 raise ValidationError(
-                    {"visibility": "Ajuste a visibilidade das ações antes de restringir o anexo."}
+                    {
+                        "visibility": gettext(
+                            "Adjust the visibility of the actions before restricting the attachment."
+                        )
+                    }
                 )
 
     def save(self, *args, **kwargs):
         self.full_clean()
         return super().save(*args, **kwargs)
+
+    class Meta:
+        verbose_name = gettext_lazy("Planning annex")
+        verbose_name_plural = gettext_lazy("Planning annexes")
 
 
 class PlanningManagementCommitment(ICTPlanRevisionContent):
@@ -36,7 +45,7 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
         "governance.PlanningAction",
         on_delete=models.PROTECT,
         related_name="management_commitments",
-        verbose_name="Ação planejada",
+        verbose_name=gettext_lazy("Planned Action"),
     )
     baseline = models.ForeignKey(
         "compliance.BaselineRevision",
@@ -44,7 +53,7 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
         null=True,
         blank=True,
         related_name="planning_commitments",
-        verbose_name="Linha de base de controles",
+        verbose_name=gettext_lazy("Control Baseline"),
     )
     continuity_plan = models.ForeignKey(
         "governance.ContinuityPlan",
@@ -52,14 +61,16 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
         null=True,
         blank=True,
         related_name="planning_commitments",
-        verbose_name="Plano de continuidade",
+        verbose_name=gettext_lazy("Continuity plan"),
     )
-    scope = models.TextField("Escopo")
-    expected_result = models.TextField("Resultado esperado")
-    verification_method = models.TextField("Como avaliar o resultado")
-    resources = models.TextField("Recursos ou justificativa de dispensa")
+    scope = models.TextField(gettext_lazy("Scope"))
+    expected_result = models.TextField(gettext_lazy("Expected result"))
+    verification_method = models.TextField(gettext_lazy("How to evaluate the result"))
+    resources = models.TextField(gettext_lazy("Resources or justification for waiver"))
 
     class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Planning management commitment")
+        verbose_name_plural = gettext_lazy("Planning management commitments")
         constraints = [
             models.CheckConstraint(
                 condition=(
@@ -78,22 +89,24 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
 
     def clean(self):
         if bool(self.baseline_id) == bool(self.continuity_plan_id):
-            raise ValidationError("Selecione uma linha de base ou um plano de continuidade.")
+            raise ValidationError(gettext("Select a baseline or a continuity plan."))
         if not self.plan_revision_id or not self.action_id:
             return
         if self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"action": "A ação deve pertencer à mesma revisão."})
+            raise ValidationError({"action": gettext("The action must belong to the same review.")})
         if self.plan_revision.plan.kind == "PETI":
-            raise ValidationError("Compromissos de execução pertencem ao PDTI ou plano consolidado.")
+            raise ValidationError(
+                gettext("Implementing commitments are part of the IT Tactical Plan or consolidated plan.")
+            )
         unit_id = self.baseline.program.unit_id if self.baseline_id else self.continuity_plan.unit_id
         cycle = self.plan_revision.plan.cycle
         if cycle.scope != "INSTITUTIONAL" and (
             unit_id is None or not cycle.covered_units.filter(pk=unit_id).exists()
         ):
-            raise ValidationError("O compromisso está fora da abrangência do ciclo.")
+            raise ValidationError(gettext("The commitment is beyond the scope of the cycle."))
         if self.visibility == "PUBLIC":
             raise ValidationError(
-                {"visibility": "O detalhamento de controles e continuidade deve ser interno ou restrito."}
+                {"visibility": gettext("Control detailing and continuity should be internal or restricted.")}
             )
 
     def save(self, *args, **kwargs):
@@ -106,13 +119,19 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
 
 class PlanningExecutionAuthorization(TimeStampedUUIDModel):
     action = models.ForeignKey(
-        "governance.PlanningAction", on_delete=models.PROTECT, related_name="execution_authorizations"
+        "governance.PlanningAction",
+        on_delete=models.PROTECT,
+        related_name="execution_authorizations",
+        verbose_name=gettext_lazy("Plan action"),
     )
-    justification = models.TextField("Justificativa da urgência")
-    scope = models.TextField("Escopo autorizado")
-    regularize_by = models.DateField("Regularizar até")
+    justification = models.TextField(gettext_lazy("Justification of urgency"))
+    scope = models.TextField(gettext_lazy("Authorized Scope"))
+    regularize_by = models.DateField(gettext_lazy("Regularize up to"))
     requested_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="requested_planning_authorizations"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="requested_planning_authorizations",
+        verbose_name=gettext_lazy("Requested by"),
     )
     recorded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -120,77 +139,98 @@ class PlanningExecutionAuthorization(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="recorded_planning_authorizations",
+        verbose_name=gettext_lazy("Recorded by"),
     )
-    reference = models.CharField("Referência da deliberação", max_length=180, blank=True)
-    evidence_url = models.URLField("Evidência da deliberação", blank=True)
-    decided_at = models.DateTimeField(null=True, blank=True, editable=False)
-    snapshot = models.JSONField(default=dict, editable=False)
+    reference = models.CharField(gettext_lazy("Decision reference"), max_length=180, blank=True)
+    evidence_url = models.URLField(gettext_lazy("Evidence of deliberation"), blank=True)
+    decided_at = models.DateTimeField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Decided at")
+    )
+    snapshot = models.JSONField(default=dict, editable=False, verbose_name=gettext_lazy("Snapshot"))
     decision = models.CharField(
         max_length=12,
-        choices=[("PENDING", "Pendente"), ("APPROVED", "Autorizado"), ("REJECTED", "Recusado")],
+        choices=[
+            ("PENDING", gettext_lazy("Pending")),
+            ("APPROVED", gettext_lazy("Authorized")),
+            ("REJECTED", gettext_lazy("Denied")),
+        ],
         default="PENDING",
         editable=False,
+        verbose_name=gettext_lazy("Decision"),
     )
 
     def clean(self):
         if self.recorded_by_id and self.recorded_by_id == self.requested_by_id:
-            raise ValidationError("O registrador deve ser diferente do solicitante.")
+            raise ValidationError(gettext("The register must be different from the requester."))
         if self._state.adding and self.regularize_by and self.regularize_by < timezone.localdate():
-            raise ValidationError({"regularize_by": "O prazo de regularização já venceu."})
+            raise ValidationError(
+                {"regularize_by": gettext("The regularization deadline has already expired.")}
+            )
 
     def save(self, *args, **kwargs):
         if (
             not self._state.adding
             and type(self).objects.filter(pk=self.pk).exclude(decision="PENDING").exists()
         ):
-            raise ValidationError("Autorizações deliberadas são imutáveis.")
+            raise ValidationError(gettext("Deliberate authorizations are immutable."))
         self.full_clean()
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Preserve o histórico das autorizações.")
+        raise ValidationError(gettext("Preserve authorization history."))
+
+    class Meta:
+        verbose_name = gettext_lazy("Planning execution authorization")
+        verbose_name_plural = gettext_lazy("Planning execution authorizations")
 
 
 class PlanningManagementReview(TimeStampedUUIDModel):
     period = models.ForeignKey(
-        "governance.PlanningMonitoringPeriod", on_delete=models.PROTECT, related_name="management_reviews"
+        "governance.PlanningMonitoringPeriod",
+        on_delete=models.PROTECT,
+        related_name="management_reviews",
+        verbose_name=gettext_lazy("Period"),
     )
     action = models.ForeignKey(
         "governance.PlanningAction",
         on_delete=models.PROTECT,
         related_name="management_reviews",
-        verbose_name="Ação planejada",
+        verbose_name=gettext_lazy("Planned Action"),
     )
-    analysis = models.TextField("Análise dos resultados e evidências")
-    has_deviation = models.BooleanField("Há desvio", default=False)
+    analysis = models.TextField(gettext_lazy("Analysis of results and evidence"))
+    has_deviation = models.BooleanField(gettext_lazy("There's detour."), default=False)
     disposition = models.CharField(
-        "Decisão",
+        gettext_lazy("Decision"),
         max_length=12,
         blank=True,
         choices=[
-            ("KEEP", "Manter"),
-            ("CORRECT", "Corrigir"),
-            ("REPLAN", "Replanejar"),
-            ("CLOSE", "Encerrar"),
+            ("KEEP", gettext_lazy("Keep")),
+            ("CORRECT", gettext_lazy("Correct")),
+            ("REPLAN", gettext_lazy("Replan")),
+            ("CLOSE", gettext_lazy("Close")),
         ],
     )
-    rationale = models.TextField("Justificativa da decisão", blank=True)
-    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    rationale = models.TextField(gettext_lazy("Justification of the decision"), blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Updated by")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning management review")
+        verbose_name_plural = gettext_lazy("Planning management reviews")
         constraints = [
             models.UniqueConstraint(fields=["period", "action"], name="planning_management_review_unique")
         ]
 
     def clean(self):
         if self.period_id and self.action_id and self.period.plan_revision_id != self.action.plan_revision_id:
-            raise ValidationError("A ação deve pertencer à revisão acompanhada.")
+            raise ValidationError(gettext("The action must be part of the accompanying review."))
 
     @transaction.atomic
     def save(self, *args, **kwargs):
         period = PlanningMonitoringPeriod.objects.select_for_update().get(pk=self.period_id)
         if period.state not in {"OPEN", "RETURNED"}:
-            raise ValidationError("A análise só pode ser alterada em período aberto ou devolvido.")
+            raise ValidationError(gettext("The analysis may only be changed in open or returned time."))
         self.full_clean()
         return super().save(*args, **kwargs)
 
@@ -198,31 +238,34 @@ class PlanningManagementReview(TimeStampedUUIDModel):
     def delete(self, *args, **kwargs):
         period = PlanningMonitoringPeriod.objects.select_for_update().get(pk=self.period_id)
         if period.state not in {"OPEN", "RETURNED"}:
-            raise ValidationError("A análise deste período é imutável.")
+            raise ValidationError(gettext("The analysis of this period is unchangeable."))
         return super().delete(*args, **kwargs)
 
 
 class PlanningImprovement(TimeStampedUUIDModel):
     review = models.ForeignKey(
-        PlanningManagementReview, on_delete=models.PROTECT, related_name="improvements"
+        PlanningManagementReview,
+        on_delete=models.PROTECT,
+        related_name="improvements",
+        verbose_name=gettext_lazy("Review"),
     )
-    description = models.TextField("Correção ou proposta de melhoria")
+    description = models.TextField(gettext_lazy("Correction or improvement proposal"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="planning_improvements",
-        verbose_name="Responsável",
+        verbose_name=gettext_lazy("Owner"),
     )
-    due_date = models.DateField("Prazo")
+    due_date = models.DateField(gettext_lazy("Time limit"))
     task = models.ForeignKey(
         "work.Task",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="planning_improvements",
-        verbose_name="Tarefa de execução",
+        verbose_name=gettext_lazy("Execution task"),
     )
-    verification = models.TextField("Verificação do resultado", blank=True)
+    verification = models.TextField(gettext_lazy("Checking the result"), blank=True)
     verified_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -230,21 +273,24 @@ class PlanningImprovement(TimeStampedUUIDModel):
         blank=True,
         related_name="verified_planning_improvements",
         editable=False,
+        verbose_name=gettext_lazy("Verified by"),
     )
-    completed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    completed_at = models.DateTimeField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Completed at")
+    )
 
     def clean(self):
         if self.owner_id and not self.owner.is_active:
-            raise ValidationError({"owner": "Selecione um responsável ativo."})
+            raise ValidationError({"owner": gettext("Select an active guardian.")})
         if self.task_id and self.review_id:
             cycle = self.review.period.plan_revision.plan.cycle
             if (
                 cycle.scope != "INSTITUTIONAL"
                 and not cycle.covered_units.filter(pk=self.task.unit_id).exists()
             ):
-                raise ValidationError({"task": "A tarefa está fora da abrangência do ciclo."})
+                raise ValidationError({"task": gettext("The task is beyond the scope of the cycle.")})
         if self.completed_at and (not self.verification.strip() or not self.verified_by_id):
-            raise ValidationError("A conclusão exige verificação do resultado.")
+            raise ValidationError(gettext("The conclusion requires verification of the result."))
 
     @transaction.atomic
     def save(self, *args, **kwargs):
@@ -256,15 +302,19 @@ class PlanningImprovement(TimeStampedUUIDModel):
                 frozen += ("task_id",)
             if previous is None or any(getattr(previous, f) != getattr(self, f) for f in frozen):
                 raise ValidationError(
-                    "A destinação submetida é imutável; registre nova deliberação para replanejar."
+                    gettext("The intended destination is immutable; register new deliberation to replan.")
                 )
         if previous and previous.completed_at:
-            raise ValidationError("A verificação concluída é imutável.")
+            raise ValidationError(gettext("Check complete is unchangeable."))
         self.full_clean()
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Preserve o histórico das melhorias.")
+        raise ValidationError(gettext("Preserve improvement history."))
+
+    class Meta:
+        verbose_name = gettext_lazy("Planning improvement")
+        verbose_name_plural = gettext_lazy("Planning improvements")
 
 
 class PlanningImprovementProposal(ICTPlanRevisionContent):
@@ -272,50 +322,56 @@ class PlanningImprovementProposal(ICTPlanRevisionContent):
         PlanningImprovement,
         on_delete=models.PROTECT,
         related_name="planning_proposals",
-        verbose_name="Melhoria de origem",
+        verbose_name=gettext_lazy("Improvement of origin"),
     )
-    description = models.TextField("Proposta recebida")
+    description = models.TextField(gettext_lazy("Proposal received"))
     disposition = models.CharField(
-        "Destinação",
+        gettext_lazy("Destination"),
         max_length=12,
         choices=[
-            ("PENDING", "Reavaliar"),
-            ("INCLUDE", "Incluir no plano"),
-            ("DEFER", "Adiar"),
-            ("DISMISS", "Não incluir"),
+            ("PENDING", gettext_lazy("Re-evaluate")),
+            ("INCLUDE", gettext_lazy("Include in plan")),
+            ("DEFER", gettext_lazy("Postpone")),
+            ("DISMISS", gettext_lazy("Do not include")),
         ],
         default="PENDING",
     )
-    rationale = models.TextField("Justificativa", blank=True)
+    rationale = models.TextField(gettext_lazy("Reason"), blank=True)
     action = models.ForeignKey(
         "governance.PlanningAction",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="improvement_proposals",
-        verbose_name="Ação que atenderá a melhoria",
+        verbose_name=gettext_lazy("Action that will cater for improvement"),
     )
 
     def clean(self):
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError("A ação deve pertencer à mesma revisão.")
+            raise ValidationError(gettext("The action must belong to the same review."))
         if (
             self.improvement_id
             and self.plan_revision_id
             and self.improvement.review.period.plan_revision.plan_id != self.plan_revision.plan_id
         ):
-            raise ValidationError("A melhoria deve pertencer ao mesmo plano.")
+            raise ValidationError(gettext("The improvement must belong to the same plan."))
         if self.disposition == "INCLUDE" and not self.action_id:
-            raise ValidationError({"action": "Indique a ação que atenderá a melhoria."})
+            raise ValidationError({"action": gettext("Enter the action that will meet the improvement.")})
         if self.disposition != "PENDING" and not self.rationale.strip():
-            raise ValidationError({"rationale": "Justifique a destinação da proposta."})
+            raise ValidationError({"rationale": gettext("Justify the destination of the tender.")})
 
     def save(self, *args, **kwargs):
         self.full_clean()
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Preserve a proposta de melhoria e registre sua destinação com justificativa.")
+        raise ValidationError(
+            gettext("Preserve the proposal for improvement and register your destination with justification.")
+        )
 
     def __str__(self):
         return self.description
+
+    class Meta:
+        verbose_name = gettext_lazy("Planning improvement proposal")
+        verbose_name_plural = gettext_lazy("Planning improvement proposals")

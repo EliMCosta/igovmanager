@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import (
     AccessRole,
@@ -21,58 +22,58 @@ from core.models import (
 
 
 class WorkPriority(models.TextChoices):
-    LOW = "LOW", "Baixa"
-    NORMAL = "NORMAL", "Normal"
-    HIGH = "HIGH", "Alta"
-    URGENT = "URGENT", "Urgente"
+    LOW = "LOW", gettext_lazy("Low")
+    NORMAL = "NORMAL", gettext_lazy("Normal")
+    HIGH = "HIGH", gettext_lazy("High")
+    URGENT = "URGENT", gettext_lazy("Urgent")
 
 
 class ProjectStatus(models.TextChoices):
-    PLANNED = "PLANNED", "Planejado"
-    ACTIVE = "ACTIVE", "Ativo"
-    PAUSED = "PAUSED", "Pausado"
-    COMPLETED = "COMPLETED", "Concluído"
-    CANCELLED = "CANCELLED", "Cancelado"
+    PLANNED = "PLANNED", gettext_lazy("Planned")
+    ACTIVE = "ACTIVE", gettext_lazy("Active")
+    PAUSED = "PAUSED", gettext_lazy("Paused")
+    COMPLETED = "COMPLETED", gettext_lazy("Completed")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class ProjectApproach(models.TextChoices):
-    TRADITIONAL = "TRADITIONAL", "Tradicional"
-    HYBRID = "HYBRID", "Tradicional + OKR"
-    SCRUM = "SCRUM", "Ágil"
+    TRADITIONAL = "TRADITIONAL", gettext_lazy("Traditional")
+    HYBRID = "HYBRID", gettext_lazy("Traditional + OKR")
+    SCRUM = "SCRUM", gettext_lazy("Agile")
 
 
 class ProjectManagerRole(models.TextChoices):
-    PROJECT_MANAGER = "PROJECT_MANAGER", "Gestor de projeto"
-    SCRUM_MASTER = "SCRUM_MASTER", "Scrum Master"
-    TECHNICAL_LEAD = "TECHNICAL_LEAD", "Líder técnico"
+    PROJECT_MANAGER = "PROJECT_MANAGER", gettext_lazy("Project manager")
+    SCRUM_MASTER = "SCRUM_MASTER", gettext_lazy("Scrum Master")
+    TECHNICAL_LEAD = "TECHNICAL_LEAD", gettext_lazy("Technical leader")
 
 
 class TaskStructure(models.TextChoices):
-    PACKAGE = "PACKAGE", "Entrega ou pacote de trabalho"
-    ACTIVITY = "ACTIVITY", "Tarefa"
-    MILESTONE = "MILESTONE", "Marco"
+    PACKAGE = "PACKAGE", gettext_lazy("Delivery or work package")
+    ACTIVITY = "ACTIVITY", gettext_lazy("Task")
+    MILESTONE = "MILESTONE", gettext_lazy("Milestone")
 
 
 class TaskStatus(models.TextChoices):
-    TODO = "TODO", "A fazer"
-    IN_PROGRESS = "IN_PROGRESS", "Em andamento"
-    WAITING = "WAITING", "Aguardando"
-    BLOCKED = "BLOCKED", "Bloqueada"
-    DONE = "DONE", "Concluída"
-    CANCELLED = "CANCELLED", "Cancelada"
+    TODO = "TODO", gettext_lazy("To do")
+    IN_PROGRESS = "IN_PROGRESS", gettext_lazy("In progress")
+    WAITING = "WAITING", gettext_lazy("Waiting")
+    BLOCKED = "BLOCKED", gettext_lazy("Blocked")
+    DONE = "DONE", gettext_lazy("Completed")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class TaskOrigin(models.TextChoices):
-    MANUAL = "MANUAL", "Manual"
-    MODULE = "MODULE", "Módulo"
-    OPERATION = "OPERATION", "Operação"
+    MANUAL = "MANUAL", gettext_lazy("Manual")
+    MODULE = "MODULE", gettext_lazy("Module")
+    OPERATION = "OPERATION", gettext_lazy("Operation")
 
 
 class TaskKind(models.TextChoices):
-    EXECUTE = "EXECUTE", "Executar"
-    REVIEW = "REVIEW", "Revisar"
-    FOLLOW_UP = "FOLLOW_UP", "Acompanhar"
-    ALERT = "ALERT", "Tratar alerta"
+    EXECUTE = "EXECUTE", gettext_lazy("Run")
+    REVIEW = "REVIEW", gettext_lazy("Review")
+    FOLLOW_UP = "FOLLOW_UP", gettext_lazy("Track")
+    ALERT = "ALERT", gettext_lazy("Treat Alert")
 
 
 TERMINAL_TASK_STATUSES = {TaskStatus.DONE, TaskStatus.CANCELLED}
@@ -92,31 +93,37 @@ def _user_acts_in_scope(user, unit_id) -> bool:
 
 class Project(TimeStampedUUIDModel):
     products = models.ManyToManyField(
-        "governance.Product", blank=True, related_name="projects", verbose_name="Produtos"
+        "governance.Product", blank=True, related_name="projects", verbose_name=gettext_lazy("Products")
     )
-    scrum_enabled = models.BooleanField("Habilitar recursos Scrum", default=False)
+    scrum_enabled = models.BooleanField(gettext_lazy("Enable Scrum resources"), default=False)
     approach = models.CharField(
-        "Abordagem", max_length=16, choices=ProjectApproach.choices, default=ProjectApproach.TRADITIONAL
+        gettext_lazy("Approach"),
+        max_length=16,
+        choices=ProjectApproach.choices,
+        default=ProjectApproach.TRADITIONAL,
     )
-    legacy_unplanned = models.BooleanField(default=False, editable=False)
-    code = models.CharField(max_length=40)
-    title = models.CharField(max_length=220)
-    description = models.TextField()
+    legacy_unplanned = models.BooleanField(
+        default=False, editable=False, verbose_name=gettext_lazy("Legacy unplanned")
+    )
+    code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
     unit = models.ForeignKey(
         OrganizationUnit,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="work_projects",
+        verbose_name=gettext_lazy("Unit"),
     )
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="managed_work_projects",
-        verbose_name="Responsável principal",
+        verbose_name=gettext_lazy("Lead owner"),
     )
     manager_role = models.CharField(
-        "Papel do responsável principal",
+        gettext_lazy("Role of the principal"),
         max_length=16,
         choices=ProjectManagerRole.choices,
         default=ProjectManagerRole.PROJECT_MANAGER,
@@ -127,34 +134,40 @@ class Project(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="product_managed_work_projects",
-        verbose_name="Gestor de produto",
+        verbose_name=gettext_lazy("Product Manager"),
     )
     priority = models.CharField(
         max_length=12,
         choices=WorkPriority.choices,
         default=WorkPriority.NORMAL,
+        verbose_name=gettext_lazy("Priority"),
     )
-    planned_start = models.DateField()
-    planned_end = models.DateField()
+    planned_start = models.DateField(verbose_name=gettext_lazy("Planned Start"))
+    planned_end = models.DateField(verbose_name=gettext_lazy("Planned End"))
     status = models.CharField(
         max_length=12,
         choices=ProjectStatus.choices,
         default=ProjectStatus.PLANNED,
+        verbose_name=gettext_lazy("Status"),
     )
-    status_note = models.TextField(blank=True)
-    completed_at = models.DateTimeField(null=True, blank=True)
+    status_note = models.TextField(blank=True, verbose_name=gettext_lazy("Status note"))
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Completed at"))
     institutional_objective = models.ForeignKey(
         "governance.InstitutionalObjective",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="work_projects",
-        help_text="OEI preponderante atendido pelo projeto (portfólio estratégico do PEI).",
+        help_text=gettext_lazy(
+            "The main organizational objective supported by the project."
+        ),
+        verbose_name=gettext_lazy("Organizational objective"),
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="created_work_projects",
+        verbose_name=gettext_lazy("Created by"),
     )
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -162,9 +175,12 @@ class Project(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="updated_work_projects",
+        verbose_name=gettext_lazy("Updated by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Project")
+        verbose_name_plural = gettext_lazy("Projects")
         ordering = ["status", "planned_end", "code"]
         constraints = [
             models.UniqueConstraint(
@@ -210,13 +226,17 @@ class Project(TimeStampedUUIDModel):
                 ProjectManagerRole.SCRUM_MASTER,
                 ProjectManagerRole.TECHNICAL_LEAD,
             }:
-                raise ValidationError({"manager_role": "Selecione Scrum Master ou Líder técnico para Ágil."})
+                raise ValidationError(
+                    {"manager_role": gettext("Select Scrum Master or Technical Leader for Agile.")}
+                )
         elif self.manager_role != ProjectManagerRole.PROJECT_MANAGER:
-            raise ValidationError({"manager_role": "As abordagens tradicionais exigem um gestor de projeto."})
+            raise ValidationError(
+                {"manager_role": gettext("Traditional approaches require a project manager.")}
+            )
         if not self._state.adding:
             if self.approach == ProjectApproach.TRADITIONAL and self.okr_cycles.exists():
                 raise ValidationError(
-                    "Um projeto com ciclos OKR deve manter abordagem Tradicional + OKR ou Ágil."
+                    gettext("A project with OKR cycles must maintain Traditional + OKR or Agile approach.")
                 )
             if (
                 self.planned_start
@@ -225,26 +245,32 @@ class Project(TimeStampedUUIDModel):
                     Q(start_date__lt=self.planned_start) | Q(end_date__gt=self.planned_end)
                 ).exists()
             ):
-                raise ValidationError("O período deixaria ciclos OKR fora do projeto.")
+                raise ValidationError(gettext("The period would leave OKR cycles out of the project."))
         self.code = self.code.strip().upper()
         if self.planned_start and self.planned_end and self.planned_end < self.planned_start:
-            raise ValidationError({"planned_end": "O fim planejado não pode anteceder o início."})
+            raise ValidationError({"planned_end": gettext("The planned end cannot precede the beginning.")})
         if self.manager_id and not _user_acts_in_scope(self.manager, self.unit_id):
             raise ValidationError(
-                {"manager": "O responsável principal deve estar ativo e atuar no escopo da unidade líder."}
+                {
+                    "manager": gettext(
+                        "The principal must be active and act within the scope of the leading unit."
+                    )
+                }
             )
         if self.product_manager_id and not _user_acts_in_scope(self.product_manager, self.unit_id):
             raise ValidationError(
                 {
-                    "product_manager": "O gestor de produto deve estar ativo e atuar no escopo da unidade líder."
+                    "product_manager": gettext(
+                        "The product manager shall be active and act within the scope of the leading unit."
+                    )
                 }
             )
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("code", "unit_id").first()
             if previous and previous.code != self.code:
-                raise ValidationError({"code": "O código do projeto é imutável."})
+                raise ValidationError({"code": gettext("The project code is unchangeable.")})
             if previous and previous.unit_id != self.unit_id:
-                raise ValidationError({"unit": "A unidade líder do projeto é imutável."})
+                raise ValidationError({"unit": gettext("The project's leading unit is immutable.")})
             if (
                 self.planned_start
                 and self.planned_end
@@ -255,13 +281,15 @@ class Project(TimeStampedUUIDModel):
                     | Q(due_date__gt=self.planned_end)
                 ).exists()
             ):
-                raise ValidationError("O novo período deixaria tarefas fora das datas planejadas do projeto.")
+                raise ValidationError(
+                    gettext("The new period would leave tasks outside the planned dates of the project.")
+                )
             if (
                 self.status in TERMINAL_PROJECT_STATUSES
                 and self.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
             ):
                 raise ValidationError(
-                    {"status": "Encerre ou desvincule todas as tarefas abertas antes do projeto."}
+                    {"status": gettext("Close or unlink all open tasks before the project.")}
                 )
 
     @transaction.atomic
@@ -271,14 +299,25 @@ class Project(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
         if creating:
             Task.objects.create(
-                project=self, unit=self.unit, title="Entrega principal", structure_type="PACKAGE",
-                assignee=self.manager, created_by=self.created_by, updated_by=self.updated_by,
-                status="DONE" if self.status == "COMPLETED" else "CANCELLED" if self.status == "CANCELLED" else "TODO",
-                closed_at=self.completed_at or timezone.now() if self.status in TERMINAL_PROJECT_STATUSES else None,
+                project=self,
+                unit=self.unit,
+                title=gettext_lazy("Main delivery"),
+                structure_type="PACKAGE",
+                assignee=self.manager,
+                created_by=self.created_by,
+                updated_by=self.updated_by,
+                status="DONE"
+                if self.status == "COMPLETED"
+                else "CANCELLED"
+                if self.status == "CANCELLED"
+                else "TODO",
+                closed_at=self.completed_at or timezone.now()
+                if self.status in TERMINAL_PROJECT_STATUSES
+                else None,
             )
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Projetos não podem ser excluídos; encerre o ciclo de vida.")
+        raise ValidationError(gettext("Projects cannot be excluded; end the life cycle."))
 
     @property
     def progress_percent(self) -> int:
@@ -306,11 +345,14 @@ class Project(TimeStampedUUIDModel):
 
 
 class ProjectMember(TimeStampedUUIDModel):
-    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="memberships")
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name="memberships", verbose_name=gettext_lazy("Project")
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="work_project_memberships",
+        verbose_name=gettext_lazy("User"),
     )
     unit = models.ForeignKey(
         OrganizationUnit,
@@ -318,20 +360,26 @@ class ProjectMember(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="work_project_memberships",
+        verbose_name=gettext_lazy("Unit"),
     )
     added_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="added_work_project_memberships",
+        verbose_name=gettext_lazy("Added by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Project member")
+        verbose_name_plural = gettext_lazy("Project members")
         ordering = ["project", "user__first_name", "user__username"]
         constraints = [models.UniqueConstraint(fields=["project", "user"], name="uniq_work_project_member")]
 
     def clean(self) -> None:
         if self.user_id and not _user_acts_in_scope(self.user, self.unit_id):
-            raise ValidationError({"user": "O membro deve estar ativo e atuar na unidade que representa."})
+            raise ValidationError(
+                {"user": gettext("The member must be active and act in the unit it represents.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -339,13 +387,15 @@ class ProjectMember(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.user_id in {self.project.manager_id, self.project.product_manager_id}:
-            raise ValidationError("Altere o responsável no projeto antes de removê-lo da equipe.")
+            raise ValidationError(
+                gettext("Change the person responsible for the project before removing it from the team.")
+            )
         if (
             self.project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
             .filter(assignee_id=self.user_id)
             .exists()
         ):
-            raise ValidationError("Reatribua as tarefas abertas antes de remover o membro.")
+            raise ValidationError(gettext("Reassign open tasks before removing the member."))
         return super().delete(*args, **kwargs)
 
 
@@ -356,20 +406,26 @@ class Task(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="children",
-        verbose_name="Item pai",
+        verbose_name=gettext_lazy("Parent Item"),
     )
     structure_type = models.CharField(
-        "Estrutura", max_length=16, choices=TaskStructure.choices, default=TaskStructure.ACTIVITY
+        gettext_lazy("Structure"),
+        max_length=16,
+        choices=TaskStructure.choices,
+        default=TaskStructure.ACTIVITY,
     )
-    position = models.PositiveIntegerField("Ordem na hierarquia", default=0)
-    board_position = models.PositiveIntegerField(default=0, editable=False)
-    acceptance_criteria = models.TextField("Critérios de aceite", blank=True)
+    position = models.PositiveIntegerField(gettext_lazy("Order in hierarchy"), default=0)
+    board_position = models.PositiveIntegerField(
+        default=0, editable=False, verbose_name=gettext_lazy("Board position")
+    )
+    acceptance_criteria = models.TextField(gettext_lazy("Acceptance criteria"), blank=True)
     project = models.ForeignKey(
         Project,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="tasks",
+        verbose_name=gettext_lazy("Project"),
     )
     unit = models.ForeignKey(
         OrganizationUnit,
@@ -377,30 +433,41 @@ class Task(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="work_tasks",
+        verbose_name=gettext_lazy("Unit"),
     )
-    title = models.CharField(max_length=240)
-    description = models.TextField(blank=True)
+    title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
     priority = models.CharField(
         max_length=12,
         choices=WorkPriority.choices,
         default=WorkPriority.NORMAL,
+        verbose_name=gettext_lazy("Priority"),
     )
     status = models.CharField(
         max_length=16,
         choices=TaskStatus.choices,
         default=TaskStatus.TODO,
+        verbose_name=gettext_lazy("Status"),
     )
-    kind = models.CharField(max_length=16, choices=TaskKind.choices, default=TaskKind.EXECUTE)
-    origin = models.CharField(max_length=16, choices=TaskOrigin.choices, default=TaskOrigin.MANUAL)
-    domain = models.CharField(max_length=80, blank=True)
-    start_date = models.DateField(null=True, blank=True)
-    due_date = models.DateField(null=True, blank=True)
+    kind = models.CharField(
+        max_length=16, choices=TaskKind.choices, default=TaskKind.EXECUTE, verbose_name=gettext_lazy("List")
+    )
+    origin = models.CharField(
+        max_length=16,
+        choices=TaskOrigin.choices,
+        default=TaskOrigin.MANUAL,
+        verbose_name=gettext_lazy("Origin"),
+    )
+    domain = models.CharField(max_length=80, blank=True, verbose_name=gettext_lazy("Domain"))
+    start_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Start date"))
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit"))
     assignee = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="assigned_work_tasks",
+        verbose_name=gettext_lazy("Assignee"),
     )
     required_role = models.ForeignKey(
         AccessRole,
@@ -408,6 +475,7 @@ class Task(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="required_work_tasks",
+        verbose_name=gettext_lazy("Required role"),
     )
     required_capability = models.ForeignKey(
         Capability,
@@ -415,22 +483,28 @@ class Task(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="required_work_tasks",
+        verbose_name=gettext_lazy("Required capability"),
     )
-    status_note = models.TextField(blank=True)
-    claimed_at = models.DateTimeField(null=True, blank=True)
-    closed_at = models.DateTimeField(null=True, blank=True)
-    source_type = models.CharField(max_length=120, blank=True)
-    source_object_id = models.CharField(max_length=80, blank=True)
-    source_key = models.CharField(max_length=255, unique=True, null=True, blank=True)
-    source_url = models.CharField(max_length=500, blank=True)
-    source_managed = models.BooleanField(default=False)
-    source_snapshot = models.JSONField(default=dict, blank=True)
+    status_note = models.TextField(blank=True, verbose_name=gettext_lazy("Status note"))
+    claimed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Claimed at"))
+    closed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Closing date"))
+    source_type = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Source type"))
+    source_object_id = models.CharField(
+        max_length=80, blank=True, verbose_name=gettext_lazy("Source object id")
+    )
+    source_key = models.CharField(
+        max_length=255, unique=True, null=True, blank=True, verbose_name=gettext_lazy("Source key")
+    )
+    source_url = models.CharField(max_length=500, blank=True, verbose_name=gettext_lazy("Source url"))
+    source_managed = models.BooleanField(default=False, verbose_name=gettext_lazy("Source managed"))
+    source_snapshot = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Source snapshot"))
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="created_work_tasks",
+        verbose_name=gettext_lazy("Created by"),
     )
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -438,9 +512,12 @@ class Task(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="updated_work_tasks",
+        verbose_name=gettext_lazy("Updated by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Task")
+        verbose_name_plural = gettext_lazy("Tasks")
         ordering = [
             "status",
             models.Case(
@@ -522,17 +599,23 @@ class Task(TimeStampedUUIDModel):
 
         validate_backlog_structure(self)
         if self.required_role_id and self.required_capability_id:
-            raise ValidationError("Selecione um papel ou uma permissão, nunca ambos.")
+            raise ValidationError(gettext("Select a role or permission, never both."))
         if self.required_role_id and not self.required_role.active:
-            raise ValidationError({"required_role": "O papel requerido deve estar ativo."})
+            raise ValidationError({"required_role": gettext("The required role must be active.")})
         if not self.assignee_id and not (self.required_role_id or self.required_capability_id):
-            raise ValidationError("Informe um responsável ou uma função requerida.")
+            raise ValidationError(gettext("Inform a responsible person or a required function."))
         if self.assignee_id and not self.assignee.is_active:
-            raise ValidationError({"assignee": "O responsável deve estar ativo."})
+            raise ValidationError({"assignee": gettext("The person responsible must be active.")})
         if not self._assignee_meets_requirement():
-            raise ValidationError({"assignee": "O responsável não possui a função requerida neste escopo."})
+            raise ValidationError(
+                {
+                    "assignee": gettext(
+                        "The person responsible does not have the function required in this scope."
+                    )
+                }
+            )
         if self.start_date and self.due_date and self.due_date < self.start_date:
-            raise ValidationError({"due_date": "O prazo não pode anteceder a data inicial."})
+            raise ValidationError({"due_date": gettext("The time limit shall not precede the initial date.")})
         if self.project_id:
             allowed_units = {
                 self.project.unit_id,
@@ -540,34 +623,38 @@ class Task(TimeStampedUUIDModel):
             }
             if self.unit_id not in allowed_units:
                 raise ValidationError(
-                    {"unit": "A unidade executora deve estar representada na equipe do projeto."}
+                    {"unit": gettext("The execution unit must be represented on the project team.")}
                 )
             if self.status not in TERMINAL_TASK_STATUSES and self.project.status in TERMINAL_PROJECT_STATUSES:
-                raise ValidationError({"project": "Projeto encerrado não pode possuir tarefa aberta."})
+                raise ValidationError({"project": gettext("Closed project cannot have open task.")})
             if self.start_date and not (
                 self.project.planned_start <= self.start_date <= self.project.planned_end
             ):
                 raise ValidationError(
-                    {"start_date": "A data inicial deve estar dentro do período do projeto."}
+                    {"start_date": gettext("The initial date shall be within the project period.")}
                 )
             if self.due_date and not (
                 self.project.planned_start <= self.due_date <= self.project.planned_end
             ):
-                raise ValidationError({"due_date": "O prazo deve estar dentro do período do projeto."})
+                raise ValidationError(
+                    {"due_date": gettext("The deadline should be within the project period.")}
+                )
             if (
                 self.assignee_id
                 and self.assignee_id != self.project.manager_id
                 and not self.project.memberships.filter(user_id=self.assignee_id).exists()
             ):
-                raise ValidationError({"assignee": "O responsável deve integrar a equipe do projeto."})
+                raise ValidationError(
+                    {"assignee": gettext("The person responsible must be part of the project team.")}
+                )
         if self.source_managed and not self.source_key:
-            raise ValidationError({"source_key": "Tarefa gerenciada por módulo exige chave de origem."})
+            raise ValidationError({"source_key": gettext("Module-managed task requires source key.")})
         if self.origin == TaskOrigin.MANUAL and self.source_managed:
-            raise ValidationError({"origin": "Tarefa manual não pode ter ciclo de vida externo."})
+            raise ValidationError({"origin": gettext("Manual task cannot have an external life cycle.")})
         if self.status in TERMINAL_TASK_STATUSES and not self.closed_at:
-            raise ValidationError({"closed_at": "Tarefa encerrada exige data de encerramento."})
+            raise ValidationError({"closed_at": gettext("Closed task requires closing date.")})
         if self.status not in TERMINAL_TASK_STATUSES and self.closed_at:
-            raise ValidationError({"closed_at": "Tarefa aberta não pode ter data de encerramento."})
+            raise ValidationError({"closed_at": gettext("Open task cannot have closing date.")})
 
     @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -580,7 +667,7 @@ class Task(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Tarefas não podem ser excluídas; cancele a tarefa.")
+        raise ValidationError(gettext("Tasks cannot be deleted; cancel the task."))
 
 
 class TaskPoolPolicy(TimeStampedUUIDModel):
@@ -590,6 +677,7 @@ class TaskPoolPolicy(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="task_pool_policies",
+        verbose_name=gettext_lazy("Unit"),
     )
     required_role = models.ForeignKey(
         AccessRole,
@@ -597,6 +685,7 @@ class TaskPoolPolicy(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="task_pool_policies",
+        verbose_name=gettext_lazy("Required role"),
     )
     required_capability = models.ForeignKey(
         Capability,
@@ -604,15 +693,19 @@ class TaskPoolPolicy(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="task_pool_policies",
+        verbose_name=gettext_lazy("Required capability"),
     )
-    self_claim_enabled = models.BooleanField(default=False)
+    self_claim_enabled = models.BooleanField(default=False, verbose_name=gettext_lazy("Self claim enabled"))
     configured_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="configured_task_pool_policies",
+        verbose_name=gettext_lazy("Configured by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Task pool policy")
+        verbose_name_plural = gettext_lazy("Task pool policies")
         ordering = ["unit__code", "required_role__name", "required_capability__name"]
         constraints = [
             models.CheckConstraint(
@@ -646,9 +739,9 @@ class TaskPoolPolicy(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if bool(self.required_role_id) == bool(self.required_capability_id):
-            raise ValidationError("Selecione exatamente um papel ou uma permissão.")
+            raise ValidationError(gettext("Select exactly a role or permission."))
         if self.required_role_id and not self.required_role.active:
-            raise ValidationError({"required_role": "O papel da fila deve estar ativo."})
+            raise ValidationError({"required_role": gettext("The role of the queue must be active.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -656,19 +749,24 @@ class TaskPoolPolicy(TimeStampedUUIDModel):
 
 
 class TaskChecklistItem(TimeStampedUUIDModel):
-    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="checklist")
-    title = models.CharField(max_length=240)
-    position = models.PositiveSmallIntegerField(default=0)
-    completed_at = models.DateTimeField(null=True, blank=True)
+    task = models.ForeignKey(
+        Task, on_delete=models.CASCADE, related_name="checklist", verbose_name=gettext_lazy("Task")
+    )
+    title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
+    position = models.PositiveSmallIntegerField(default=0, verbose_name=gettext_lazy("Position"))
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Completed at"))
     completed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="completed_task_checklist_items",
+        verbose_name=gettext_lazy("Completed by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Task checklist item")
+        verbose_name_plural = gettext_lazy("Task checklist items")
         ordering = ["position", "created_at"]
         constraints = [models.UniqueConstraint(fields=["task", "position"], name="uniq_task_check_position")]
 
@@ -678,9 +776,11 @@ class TaskChecklistItem(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.task_id and self.task.is_terminal:
-            raise ValidationError("O checklist de uma tarefa encerrada é imutável.")
+            raise ValidationError(gettext("The checklist of a closed task is unchangeable."))
         if bool(self.completed_at) != bool(self.completed_by_id):
-            raise ValidationError("Conclusão e autor do checklist devem ser registrados juntos.")
+            raise ValidationError(
+                gettext("Conclusion and author of the checklist should be registered together.")
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -688,44 +788,54 @@ class TaskChecklistItem(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.task.is_terminal:
-            raise ValidationError("O checklist de uma tarefa encerrada é imutável.")
+            raise ValidationError(gettext("The checklist of a closed task is unchangeable."))
         return super().delete(*args, **kwargs)
 
 
 class TaskFollower(TimeStampedUUIDModel):
-    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="followers")
+    task = models.ForeignKey(
+        Task, on_delete=models.CASCADE, related_name="followers", verbose_name=gettext_lazy("Task")
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="followed_work_tasks",
+        verbose_name=gettext_lazy("User"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Task follower")
+        verbose_name_plural = gettext_lazy("Task followers")
         constraints = [models.UniqueConstraint(fields=["task", "user"], name="uniq_work_task_follower")]
 
 
 class TaskComment(TimeStampedUUIDModel):
-    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="comments")
+    task = models.ForeignKey(
+        Task, on_delete=models.CASCADE, related_name="comments", verbose_name=gettext_lazy("Task")
+    )
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="work_task_comments",
+        verbose_name=gettext_lazy("Author"),
     )
-    body = models.TextField()
+    body = models.TextField(verbose_name=gettext_lazy("Content"))
 
     class Meta:
+        verbose_name = gettext_lazy("Task comment")
+        verbose_name_plural = gettext_lazy("Task comments")
         ordering = ["created_at"]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("Comentários são imutáveis.")
+            raise ValidationError(gettext("Comments are immutable."))
         self.body = self.body.strip()
         if not self.body:
-            raise ValidationError({"body": "Escreva o comentário."})
+            raise ValidationError({"body": gettext("Write the comment.")})
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Comentários pertencem ao histórico e não podem ser excluídos.")
+        raise ValidationError(gettext("Comments belong to the history and cannot be deleted."))
 
 
 def task_attachment_upload_path(instance: TaskAttachment, filename: str) -> str:
@@ -734,34 +844,46 @@ def task_attachment_upload_path(instance: TaskAttachment, filename: str) -> str:
 
 
 class TaskAttachment(TimeStampedUUIDModel):
-    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="attachments")
+    task = models.ForeignKey(
+        Task, on_delete=models.CASCADE, related_name="attachments", verbose_name=gettext_lazy("Task")
+    )
     comment = models.ForeignKey(
         TaskComment,
         on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name="attachments",
+        verbose_name=gettext_lazy("Comment"),
     )
-    file = models.FileField(upload_to=task_attachment_upload_path, max_length=500, blank=True)
-    original_name = models.CharField(max_length=255)
-    mime_type = models.CharField(max_length=120)
-    size = models.PositiveBigIntegerField()
-    sha256 = models.CharField(max_length=64)
+    file = models.FileField(
+        upload_to=task_attachment_upload_path,
+        max_length=500,
+        blank=True,
+        verbose_name=gettext_lazy("CSV File"),
+    )
+    original_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Original name"))
+    mime_type = models.CharField(max_length=120, verbose_name=gettext_lazy("Mime type"))
+    size = models.PositiveBigIntegerField(verbose_name=gettext_lazy("Size"))
+    sha256 = models.CharField(max_length=64, verbose_name=gettext_lazy("Sha256"))
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="uploaded_work_task_attachments",
+        verbose_name=gettext_lazy("Uploaded by"),
     )
-    removed_at = models.DateTimeField(null=True, blank=True)
+    removed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Removed at"))
     removed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="removed_work_task_attachments",
+        verbose_name=gettext_lazy("Removed by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Task attachment")
+        verbose_name_plural = gettext_lazy("Task attachments")
         ordering = ["created_at"]
 
     @property
@@ -770,72 +892,96 @@ class TaskAttachment(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.comment_id and self.comment.task_id != self.task_id:
-            raise ValidationError({"comment": "O comentário deve pertencer à mesma tarefa."})
+            raise ValidationError({"comment": gettext("The comment must belong to the same task.")})
         if bool(self.removed_at) != bool(self.removed_by_id):
-            raise ValidationError("Retirada e autor da retirada devem ser registrados juntos.")
+            raise ValidationError(
+                gettext("Withdrawal and author of the withdrawal must be recorded together.")
+            )
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Anexos devem ser retirados para preservar seus metadados.")
+        raise ValidationError(gettext("Attachments must be removed to preserve their metadata."))
 
 
 class TaskActivity(TimeStampedUUIDModel):
-    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="activities")
+    task = models.ForeignKey(
+        Task, on_delete=models.CASCADE, related_name="activities", verbose_name=gettext_lazy("Task")
+    )
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="work_task_activities",
+        verbose_name=gettext_lazy("Actor"),
     )
-    event_type = models.CharField(max_length=40)
-    description = models.CharField(max_length=500)
-    metadata = models.JSONField(default=dict, blank=True)
+    event_type = models.CharField(max_length=40, verbose_name=gettext_lazy("Event type"))
+    description = models.CharField(max_length=500, verbose_name=gettext_lazy("Description"))
+    metadata = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Metadata"))
 
     class Meta:
+        verbose_name = gettext_lazy("Task activity")
+        verbose_name_plural = gettext_lazy("Task activities")
         ordering = ["created_at"]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("Eventos do histórico são imutáveis.")
+            raise ValidationError(gettext("History events are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Eventos do histórico não podem ser excluídas.")
+        raise ValidationError(gettext("History events cannot be deleted."))
 
 
 class ProjectActivity(TimeStampedUUIDModel):
-    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="activities")
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name="activities", verbose_name=gettext_lazy("Project")
+    )
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="work_project_activities",
+        verbose_name=gettext_lazy("Actor"),
     )
-    event_type = models.CharField(max_length=40)
-    description = models.CharField(max_length=500)
-    metadata = models.JSONField(default=dict, blank=True)
+    event_type = models.CharField(max_length=40, verbose_name=gettext_lazy("Event type"))
+    description = models.CharField(max_length=500, verbose_name=gettext_lazy("Description"))
+    metadata = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Metadata"))
 
     class Meta:
+        verbose_name = gettext_lazy("Project activity")
+        verbose_name_plural = gettext_lazy("Project activities")
         ordering = ["created_at"]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("Eventos do histórico são imutáveis.")
+            raise ValidationError(gettext("History events are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Eventos do histórico não podem ser excluídas.")
+        raise ValidationError(gettext("History events cannot be deleted."))
 
 
 class PlanningActionProjectLink(TimeStampedUUIDModel):
     action = models.ForeignKey(
-        "governance.PlanningAction", on_delete=models.PROTECT, related_name="project_links"
+        "governance.PlanningAction",
+        on_delete=models.PROTECT,
+        related_name="project_links",
+        verbose_name=gettext_lazy("Plan action"),
     )
-    project = models.ForeignKey(Project, on_delete=models.PROTECT, related_name="planning_action_links")
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.PROTECT,
+        related_name="planning_action_links",
+        verbose_name=gettext_lazy("Project"),
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning action project link")
+        verbose_name_plural = gettext_lazy("Planning action project links")
         constraints = [
             models.UniqueConstraint(fields=["action", "project"], name="uniq_planning_action_project")
         ]

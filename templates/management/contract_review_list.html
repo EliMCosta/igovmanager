@@ -1,22 +1,23 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% load govtic %}
-{% block title %}Fiscalizações contratuais{% endblock %}
+{% block title %}{% translate "Contractual reviews" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
   <div>
-    <span class="eyebrow text-primary">Contratos</span>
-    <h1>Fiscalizações contratuais</h1>
-    <p>Acompanhe medições, glosas, recomendações e aprovações entre todos os contratos do seu escopo.</p>
+    <span class="eyebrow text-primary">{% translate "Contracts" %}</span>
+    <h1>{% translate "Contractual reviews" %}</h1>
+    <p>{% translate "Follow measurements, deductions, recommendations and approvals among all contracts of your scope." %}</p>
   </div>
   {% if eligible_contracts %}
     <details class="creation-menu">
-      <summary class="btn btn-primary">Nova fiscalização</summary>
+      <summary class="btn btn-primary">{% translate "New contractual review" %}</summary>
       <div class="creation-menu-popover">
-        <strong>Escolha o contrato</strong>
-        <span>A fiscalização será criada no contexto do contrato selecionado.</span>
+        <strong>{% translate "Choose the contract" %}</strong>
+        <span>{% translate "The contractual review will be created in the context of the selected contract." %}</span>
         <div class="creation-menu-options">
           {% for contract in eligible_contracts %}
-            {% module_link 'management:contract-review-create' %}<a href="{% url 'management:contract-review-create' contract.pk %}">
+            {% module_link "management:contract-review-create" %}<a href="{% url 'management:contract-review-create' contract.pk %}">
               <strong>{{ contract.display_number }}</strong>
               <span>{{ contract.supplier.legal_name }} · {{ contract.unit.code }}</span>
             </a>{% endmodule_link %}
@@ -27,7 +28,7 @@
   {% endif %}
 </div>
 
-<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
+<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter List" %}">
   <input type="hidden" name="mine" value="0">
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -35,48 +36,48 @@
       <div class="filter-fields">
         <div class="form-check filter-checkbox">
           <input class="form-check-input" id="review-mine" type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}>
-          <label class="form-check-label" for="review-mine">Minha atuação</label>
+          <label class="form-check-label" for="review-mine">{% translate "My acting" %}</label>
         </div>
-        <div class="filter-field"><label class="form-label" for="review-state">Situação</label>
+        <div class="filter-field"><label class="form-label" for="review-state">{% translate "Status" %}</label>
           <select class="form-select" id="review-state" name="state">
-          <option value="">Todas as situações</option>
+          <option value="">{% translate "All situations" %}</option>
           {% for value, label in state_choices %}<option value="{{ value }}"{% if selected_state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></div>
-        <div class="filter-field"><label class="form-label" for="review-unit">Unidade</label>
+        <div class="filter-field"><label class="form-label" for="review-unit">{% translate "Unit" %}</label>
           <select class="form-select" id="review-unit" name="unit">
-          <option value="">Todas as unidades</option>
+          <option value="">{% translate "All units" %}</option>
           {% for unit in units %}<option value="{{ unit.pk }}"{% if selected_unit == unit.pk|stringformat:'s' %} selected{% endif %}>{{ unit.code }} — {{ unit.name }}</option>{% endfor %}
           </select></div>
-        <div class="filter-field"><label class="form-label" for="review-contract">Contrato</label>
+        <div class="filter-field"><label class="form-label" for="review-contract">{% translate "Contract" %}</label>
           <select class="form-select" id="review-contract" name="contract">
-          <option value="">Todos os contratos</option>
+          <option value="">{% translate "All contracts" %}</option>
           {% for contract in contracts %}<option value="{{ contract.pk }}"{% if selected_contract == contract.pk|stringformat:'s' %} selected{% endif %}>{{ contract.display_number }} — {{ contract.supplier.legal_name }}</option>{% endfor %}
           </select></div>
         <div class="filter-field">
-          <label class="form-label" for="review-month">Mês de referência</label>
+          <label class="form-label" for="review-month">{% translate "Reference month" %}</label>
           <input class="form-control" id="review-month" type="month" name="month" value="{{ selected_month }}">
         </div>
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
+  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
 
 <div class="panel table-responsive operational-table">
   <table class="table align-middle">
-    <thead><tr><th>Referência</th><th>Contrato</th><th>Unidade</th><th>Responsáveis</th><th>Valor aceito</th><th>Situação</th><th>Ações</th></tr></thead>
+    <thead><tr><th>{% translate "Reference" %}</th><th>{% translate "Contract" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Responsible" %}</th><th>{% translate "Accepted value" %}</th><th>{% translate "Status" %}</th><th>{% translate "Actions" %}</th></tr></thead>
     <tbody>
       {% for item in page %}
         <tr>
-          <td data-label="Referência">{{ item.reference_month|date:"m/Y" }}</td>
-          <td data-label="Contrato">{% module_link 'management:contract-detail' %}<a href="{% url 'management:contract-detail' item.contract_id %}">{{ item.contract.display_number }}</a>{% endmodule_link %}<span class="d-block small text-muted">{{ item.contract.supplier.legal_name }}</span></td>
-          <td data-label="Unidade">{{ item.contract.unit.code }}</td>
-          <td data-label="Responsáveis">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}{% if item.reviewer %}<span class="d-block small text-muted">Revisão: {{ item.reviewer.get_full_name|default:item.reviewer.username }}</span>{% endif %}</td>
-          <td data-label="Valor aceito">{{ item.accepted_amount|brl }}{% if item.calculated_deduction_amount %}<span class="d-block small text-muted">Glosa {{ item.calculated_deduction_amount|brl }}</span>{% endif %}</td>
-          <td data-label="Situação"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
-          <td data-label="Ações">
+          <td data-label="{% translate "Reference" %}">{{ item.reference_month|date:"m/Y" }}</td>
+          <td data-label="{% translate "Contract" %}">{% module_link "management:contract-detail" %}<a href="{% url 'management:contract-detail' item.contract_id %}">{{ item.contract.display_number }}</a>{% endmodule_link %}<span class="d-block small text-muted">{{ item.contract.supplier.legal_name }}</span></td>
+          <td data-label="{% translate "Unit" %}">{{ item.contract.unit.code }}</td>
+          <td data-label="{% translate "Responsible" %}">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}{% if item.reviewer %}<span class="d-block small text-muted">{% translate "== sync, corrected by elderman ==" %} {{ item.reviewer.get_full_name|default:item.reviewer.username }}</span>{% endif %}</td>
+          <td data-label="{% translate "Accepted value" %}">{{ item.accepted_amount|money }}{% if item.calculated_deduction_amount %}<span class="d-block small text-muted">{% translate "Deduction" %} {{ item.calculated_deduction_amount|money }}</span>{% endif %}</td>
+          <td data-label="{% translate "Status" %}"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
+          <td data-label="{% translate "Actions" %}">
             {% url 'management:contract-review-edit' item.contract_id item.pk as edit_url %}
             {% url 'management:contract-review-submit' item.pk as submit_url %}
             {% url 'management:contract-review-return' item.pk as return_url %}
@@ -86,7 +87,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="7">Nenhuma fiscalização corresponde aos filtros selecionados.</td></tr>
+        <tr><td colspan="7">{% translate "No contractual revision matches the selected filters." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -1,6 +1,7 @@
 """Planning coverage shared by interactive, API and scheduled execution."""
 
 import json
+from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
@@ -8,7 +9,10 @@ from django.db import transaction
 from django.db.models import Count, Min, Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
+from core.localization import localized_date
 from governance import models as m
 
 
@@ -142,7 +146,7 @@ def planning_issues(revision):
         except ValidationError as exc:
             errors.extend(exc.messages)
     if m.PlanningImprovementProposal.objects.filter(plan_revision=revision, disposition="PENDING").exists():
-        errors.append("Reavalie as propostas de melhoria recebidas da revisão anterior.")
+        errors.append(gettext("Review the improvement proposals received from the previous review."))
     for commitment in m.PlanningManagementCommitment.objects.filter(plan_revision=revision).select_related(
         "baseline", "action"
     ):
@@ -153,7 +157,7 @@ def planning_issues(revision):
         if commitment.baseline_id:
             for item in baseline_readiness(commitment.baseline, include_planning=False):
                 parent_is_planned = (
-                    item["label"] == "Revisão institucional ativa"
+                    item["key"] == "parent_revision"
                     and m.PlanningManagementCommitment.objects.filter(
                         plan_revision=revision, baseline_id=commitment.baseline.parent_revision_id
                     ).exists()
@@ -224,6 +228,16 @@ def action_definition(action):
     )
 
 
+def same_action_definition(snapshot, definition):
+    # Decimal scale does not change an approved amount. Keep historical snapshots intact.
+    original = dict(snapshot)
+    current = dict(definition)
+    for value in (original, current):
+        if "cost" in value:
+            value["cost"] = Decimal(str(value["cost"]))
+    return original == current
+
+
 def action_authorized(action, *, on_date=None):
     today = timezone.localdate()
     on_date = on_date or today
@@ -236,7 +250,7 @@ def action_authorized(action, *, on_date=None):
         return False
     definition = action_definition(action)
     return any(
-        auth.snapshot == definition
+        same_action_definition(auth.snapshot, definition)
         for auth in action.execution_authorizations.filter(
             decision="APPROVED", regularize_by__gte=max(today, on_date)
         )
@@ -248,7 +262,9 @@ def require_actions(actions, *, on_date=None):
         if action_authorized(action, on_date=on_date):
             return action
     raise ValidationError(
-        "O início exige compromisso em plano aprovado e vigente ou autorização urgente válida. Regularize o planejamento."
+        gettext(
+            "The start requires commitment in approved plan and current or valid urgent authorization. Regularize the planning."
+        )
     )
 
 
@@ -257,7 +273,7 @@ def action_coverage(action):
         return {
             "action_id": str(action.pk),
             "authorized": False,
-            "reason": "Planejamento ou autorização vigente pendente.",
+            "reason": gettext("Planning or authorization pending."),
         }
     try:
         for commitment in action.management_commitments.select_related("baseline", "continuity_plan"):
@@ -289,7 +305,9 @@ def require_baseline(baseline, *, on_date=None):
                 continue
         return commitment
     raise ValidationError(
-        "A linha de base exige configuração correspondente ao planejamento aprovado e vigente ou autorização urgente válida."
+        gettext(
+            "The baseline requires configuration corresponding to approved and current planning or valid urgent authorization."
+        )
     )
 
 
@@ -317,7 +335,7 @@ def require_continuity(plan, *, on_date=None):
                 continue
         return commitment
     raise ValidationError(
-        "O exercício exige compromisso de continuidade aprovado ou autorização urgente válida."
+        gettext("The exercise requires an approved continuity commitment or valid urgent authorisation.")
     )
 
 
@@ -345,7 +363,7 @@ def require_indicator(indicator, *, monitoring_period=None):
         ):
             return commitment
         raise ValidationError(
-            "A medição exige compromisso em planejamento aprovado para o período acompanhado."
+            gettext("The measurement requires commitment in approved planning for the monitored period.")
         )
     for commitment in m.PlanningIndicatorCommitment.objects.filter(indicator=indicator).select_related(
         "plan_revision__plan"
@@ -367,17 +385,19 @@ def copy_catalog_controls(*, actor, revision, baseline, control_ids, rationale):
     baseline = BaselineRevision.objects.select_for_update().select_related("program").get(pk=baseline.pk)
     ensure_cycle_manager(actor, revision.plan.cycle)
     if not can_manage_program(actor, baseline.program):
-        raise PermissionDenied("Você não pode elaborar a linha de base neste escopo.")
+        raise PermissionDenied(gettext("You cannot elaborate the baseline in this scope."))
     if revision.state not in {"DRAFT", "RETURNED"} or baseline.state != "DRAFT":
-        raise ValidationError("A cópia exige plano e linha de base em elaboração.")
+        raise ValidationError(gettext("The copy requires plan and baseline in preparation."))
     if not m.PlanningManagementCommitment.objects.filter(plan_revision=revision, baseline=baseline).exists():
-        raise ValidationError("Vincule a linha de base a um compromisso desta revisão antes de copiar controles.")
+        raise ValidationError(
+            gettext("Link the baseline to a commitment of this review before copying controls.")
+        )
     if not rationale.strip():
-        raise ValidationError("Informe a justificativa de adoção dos controles.")
+        raise ValidationError(gettext("Inform the justification for the adoption of the controls."))
     selected = {str(pk) for pk in control_ids}
     controls = list(SCFControl.objects.filter(pk__in=selected, release_id=baseline.release_id))
     if not selected or {str(item.pk) for item in controls} != selected:
-        raise ValidationError("Selecione controles da mesma versão SCF da linha de base.")
+        raise ValidationError(gettext("Select controls from the same SCF version of the baseline."))
     created = 0
     for control in controls:
         _, added = BaselineDirectControl.objects.get_or_create(
@@ -406,7 +426,7 @@ def request_authorization(*, actor, action, justification, scope, regularize_by)
     )
     ensure_cycle_manager(actor, action.plan_revision.plan.cycle)
     if action.plan_revision.state not in {"DRAFT", "RETURNED"}:
-        raise ValidationError("A autorização urgente exige compromisso em rascunho.")
+        raise ValidationError(gettext("Urgent authorization requires commitment in draft."))
     item = m.PlanningExecutionAuthorization.objects.create(
         action=action,
         justification=justification,
@@ -432,11 +452,15 @@ def decide_authorization(*, actor, authorization, approve, reference, evidence_u
     cycle = item.action.plan_revision.plan.cycle
     _validate_decision_recorder(actor, item.requested_by, cycle, cycle.final_body)
     if item.decision != "PENDING":
-        raise ValidationError("A autorização já foi deliberada.")
-    if item.regularize_by < timezone.localdate() or item.snapshot != action_definition(item.action):
-        raise ValidationError("A solicitação venceu ou o compromisso mudou. Registre nova solicitação.")
+        raise ValidationError(gettext("The authorization has already been deliberate."))
+    if item.regularize_by < timezone.localdate() or not same_action_definition(
+        item.snapshot, action_definition(item.action)
+    ):
+        raise ValidationError(
+            gettext("The request has expired or the commitment has changed. Register new request.")
+        )
     if not reference.strip() or not evidence_url.strip():
-        raise ValidationError("Informe referência e evidência da deliberação.")
+        raise ValidationError(gettext("Inform reference and evidence of deliberation."))
     item.decision = "APPROVED" if approve else "REJECTED"
     item.recorded_by = actor
     item.reference = reference
@@ -544,15 +568,21 @@ def validate_monitoring(period):
         plan_revision=period.plan_revision, management_commitments__isnull=False
     ).distinct()
     if required.exclude(pk__in=period.management_reviews.values("action_id")).exists():
-        raise ValidationError("Registre a análise PDCA de todos os compromissos de controles e continuidade.")
+        raise ValidationError(gettext("Register PDCA analysis of all control commitments and continuity."))
     for review in period.management_reviews.all():
         if not review.disposition or not review.rationale.strip():
-            raise ValidationError("Toda análise PDCA exige decisão e justificativa.")
+            raise ValidationError(gettext("All PDCA analysis requires decision and justification."))
         if review.disposition in {"CORRECT", "REPLAN"} and not review.improvements.exists():
-            raise ValidationError("Correções e replanejamentos exigem providência com responsável e prazo.")
+            raise ValidationError(
+                gettext("Corrections and replanning require action with responsibility and deadline.")
+            )
     for update in period.action_updates.filter(status="AT_RISK"):
         if not period.management_reviews.filter(action=update.action, has_deviation=True).exists():
-            raise ValidationError(f"Registre a destinação do desvio da ação {update.action.code}.")
+            raise ValidationError(
+                gettext("Register the destination of the detour of the action {value0}.").format(
+                    value0=f"{update.action.code}"
+                )
+            )
     for row in monitoring_evidence(period):
         failed = any(
             item["state"] == AssessmentState.APPROVED
@@ -569,7 +599,9 @@ def validate_monitoring(period):
             and not period.management_reviews.filter(action_id=row["action_id"], has_deviation=True).exists()
         ):
             raise ValidationError(
-                f"Registre a destinação dos resultados insatisfatórios de {row['action_code']}."
+                gettext("Record the destination of the unsatisfactory results of {value0}.").format(
+                    value0=f"{row['action_code']}"
+                )
             )
 
 
@@ -585,7 +617,7 @@ def verify_improvement(*, actor, improvement, verification):
     )
     ensure_cycle_monitor(actor, item.review.period.plan_revision.plan.cycle)
     if item.review.period.state != "APPROVED":
-        raise ValidationError("A verificação exige deliberação aprovada do acompanhamento.")
+        raise ValidationError(gettext("The verification requires approved deliberation of the monitoring."))
     item.verification = verification.strip()
     item.verified_by = actor
     item.completed_at = timezone.now()
@@ -616,8 +648,15 @@ def schedule_authorization_alerts():
                 notify(
                     recipient,
                     key=f"planning-urgency-expired:{item.pk}:{today}",
-                    title=f"Regularização de planejamento: {item.action.code}",
-                    message=f"Prazo de regularização: {item.regularize_by:%d/%m/%Y}. Novos inícios dependem de autorização vigente.",
+                    title=format_lazy(
+                        gettext_lazy("Planning regularization: {value0}"), value0=f"{item.action.code}"
+                    ),
+                    message=format_lazy(
+                        gettext_lazy(
+                            "Regularization period: {value0}. New beginnings depend on current authorization."
+                        ),
+                        value0=localized_date(item.regularize_by),
+                    ),
                     link=reverse("management:planning-pdca", args=[item.action.plan_revision_id]),
                 )
         count += 1

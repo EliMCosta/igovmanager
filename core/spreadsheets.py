@@ -5,11 +5,15 @@ import unicodedata
 from collections.abc import Iterable
 from typing import Any
 
+from django.utils.functional import Promise
+
 FORMULA_PREFIXES = ("=", "+", "-", "@")
 
 
 def neutralize_spreadsheet_cell(value: Any) -> Any:
     """Keep untrusted text literal when CSV/XLSX files are opened in office suites."""
+    if isinstance(value, Promise):
+        value = str(value)
     if not isinstance(value, str):
         return value
     index = 0

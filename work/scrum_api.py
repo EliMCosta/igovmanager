@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.decorators import action
@@ -69,13 +70,12 @@ class ScrumActionSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         if attrs["operation"] == "unlink_task" and "destination_parent" not in attrs:
-            raise serializers.ValidationError({"destination_parent": "Selecione o agrupador de destino."})
+            raise serializers.ValidationError({"destination_parent": gettext("Select the target grouper.")})
         if attrs["operation"] == "move":
             for field in ("item", "source", "destination", "version"):
                 if field not in attrs:
-                    raise serializers.ValidationError({field: "Campo obrigatório para movimentação."})
+                    raise serializers.ValidationError({field: gettext("Mandatory field for movement.")})
         return attrs
-
 
 
 class ScrumTaskSerializer(serializers.Serializer):

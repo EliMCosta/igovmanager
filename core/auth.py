@@ -11,6 +11,7 @@ from django.contrib.auth.backends import BaseBackend
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 from ldap3 import ALL, SUBTREE, Connection, Server, Tls
 from ldap3.core.exceptions import LDAPException
 from ldap3.utils.conv import escape_filter_chars
@@ -53,7 +54,9 @@ class LDAPBackend(BaseBackend):
                     size_limit=2,
                 )
                 if (service_connection.result or {}).get("result") != 0:
-                    raise LDAPException("A busca do usuário LDAP falhou ou retornou resultado incompleto.")
+                    raise LDAPException(
+                        gettext("The LDAP user search failed or returned an incomplete result.")
+                    )
                 if not found or len(service_connection.entries) != 1:
                     return None
                 entry = service_connection.entries[0]
@@ -68,7 +71,7 @@ class LDAPBackend(BaseBackend):
             ):
                 pass
         except (LDAPException, ImproperlyConfigured):
-            logger.exception("LDAP authentication failed for %s", username)
+            logger.exception(gettext("LDAP authentication failed for %s"), username)
             return None
 
         try:
@@ -98,7 +101,7 @@ class LDAPBackend(BaseBackend):
                 )
                 self._sync_roles(user, groups)
         except ImproperlyConfigured:
-            logger.exception("LDAP identity could not be resolved for %s", username)
+            logger.exception(gettext("LDAP identity could not be resolved for %s"), username)
             return None
         return user
 
@@ -116,11 +119,11 @@ class LDAPBackend(BaseBackend):
         try:
             connection.open()
             if connection.closed:
-                raise LDAPException("Não foi possível abrir a conexão LDAP.")
+                raise LDAPException(gettext("Could not open LDAP connection."))
             if settings.LDAP_START_TLS and not connection.start_tls():
-                raise LDAPException("Não foi possível proteger a conexão LDAP com StartTLS.")
+                raise LDAPException(gettext("Unable to secure the LDAP connection with StartTLS."))
             if not connection.bind():
-                raise LDAPException("O bind LDAP foi recusado.")
+                raise LDAPException(gettext("LDAP bind was refused."))
             yield connection
         finally:
             connection.unbind()
@@ -146,10 +149,10 @@ class LDAPBackend(BaseBackend):
             attributes=[],
         )
         if (connection.result or {}).get("result") != 0:
-            raise LDAPException("A busca dos grupos LDAP falhou ou retornou resultado incompleto.")
+            raise LDAPException(gettext("The search for LDAP groups failed or returned incomplete results."))
         groups = [entry.entry_dn.strip().casefold() for entry in connection.entries]
         if len(groups) != len(set(groups)):
-            raise ImproperlyConfigured("A busca LDAP retornou grupos com DN ambíguo.")
+            raise ImproperlyConfigured(gettext("The LDAP search returned groups with ambiguous DNs."))
         return groups
 
     @staticmethod
@@ -169,10 +172,12 @@ class LDAPBackend(BaseBackend):
         subject = str(value or "").strip()
         if not subject:
             raise ImproperlyConfigured(
-                f"A entrada LDAP não informa o identificador imutável {settings.LDAP_SUBJECT_ATTRIBUTE}."
+                gettext("The LDAP entry does not inform the unchangeable identifier {value0}.").format(
+                    value0=f"{settings.LDAP_SUBJECT_ATTRIBUTE}"
+                )
             )
         if len(subject) > 255:
-            raise ImproperlyConfigured("O identificador imutável LDAP excede 255 caracteres.")
+            raise ImproperlyConfigured(gettext("The immutable LDAP identifier exceeds 255 characters."))
         return subject
 
     @staticmethod
@@ -192,7 +197,9 @@ class LDAPBackend(BaseBackend):
         for attribute in ("sAMAccountName", "uid"):
             remember(LDAPBackend._first(attributes, attribute))
         if not create_candidates:
-            raise ImproperlyConfigured("A entrada LDAP autenticada não informa uid nem sAMAccountName.")
+            raise ImproperlyConfigured(
+                gettext("The authenticated LDAP entry does not inform uid or sAMAccountName.")
+            )
 
         identity = (
             UserIdentity.objects.select_for_update()
@@ -207,7 +214,7 @@ class LDAPBackend(BaseBackend):
         if identity:
             if identity.user.is_superuser:
                 raise ImproperlyConfigured(
-                    "Contas locais de contingência não podem ser vinculadas ao diretório."
+                    gettext("Local contingency accounts cannot be linked to the directory.")
                 )
             return identity.user, False
 
@@ -228,7 +235,9 @@ class LDAPBackend(BaseBackend):
 
         if User.objects.select_for_update().filter(username__iexact=create_candidates[0]).exists():
             raise ImproperlyConfigured(
-                "O identificador LDAP conflita com uma conta local e exige conciliação administrativa."
+                gettext(
+                    "The LDAP identifier conflicts with a local account and requires administrative conciliation."
+                )
             )
         return User.objects.get_or_create(username=create_candidates[0])
 
@@ -238,7 +247,9 @@ class LDAPBackend(BaseBackend):
         for configured_group, mapping in settings.LDAP_GROUP_ROLE_MAP.items():
             group_dn = configured_group.strip().casefold()
             if not group_dn or group_dn in normalized_map:
-                raise ImproperlyConfigured("O mapeamento LDAP contém DNs de grupo inválidos ou duplicados.")
+                raise ImproperlyConfigured(
+                    gettext("The LDAP mapping contains invalid or duplicate group DNs.")
+                )
             normalized_map[group_dn] = mapping
         desired_assignments = []
         for group in groups:
@@ -255,21 +266,25 @@ class LDAPBackend(BaseBackend):
                     unit_code = entry.get("unit")
                 else:
                     raise ImproperlyConfigured(
-                        f"Mapeamento LDAP inválido para o grupo {group!r}: informe um papel ou objeto."
+                        gettext("Invalid LDAP mapping for group {value0}: report a role or object.").format(
+                            value0=f"{group!r}"
+                        )
                     )
                 access_role = AccessRole.objects.filter(pk=role, active=True).first()
                 if access_role is None:
                     raise ImproperlyConfigured(
-                        f"Mapeamento LDAP inválido para o grupo {group!r}: "
-                        f"papel {role!r} inexistente ou inativo."
+                        gettext(
+                            "Invalid LDAP mapping for group {value0}: nonexistent or inactive role {value1}."
+                        ).format(value0=f"{group!r}", value1=f"{role!r}")
                     )
                 unit = None
                 if unit_code:
                     unit = OrganizationUnit.objects.filter(code=unit_code).first()
                     if unit is None:
                         raise ImproperlyConfigured(
-                            f"Mapeamento LDAP inválido para o grupo {group!r}: "
-                            f"unidade {unit_code!r} inexistente."
+                            gettext("Invalid LDAP mapping for group {value0}: missing unit {value1}.").format(
+                                value0=f"{group!r}", value1=f"{unit_code!r}"
+                            )
                         )
                 desired_assignments.append((access_role.pk, unit))
         with transaction.atomic():
@@ -297,8 +312,9 @@ class LDAPBackend(BaseBackend):
                     )
             except ValidationError as exc:
                 raise ImproperlyConfigured(
-                    "Mapeamento LDAP inválido: os papéis sincronizados são incompatíveis "
-                    "ou sustentam responsabilidades abertas."
+                    gettext(
+                        "Invalid LDAP mapping: Synchronized roles are incompatible or sustain open responsibilities."
+                    )
                 ) from exc
 
     def get_user(self, user_id: int):

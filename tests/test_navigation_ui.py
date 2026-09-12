@@ -20,6 +20,7 @@ from core.navigation import (
     management_navigation_state,
     sidebar_navigation,
 )
+from governance.models import GovernanceSettings
 from governance.templatetags.govtic import management_nav_attrs, nav_attrs
 
 
@@ -28,6 +29,7 @@ def _request_for(route_name, *, kwargs=None, query=None):
     request = RequestFactory().get(path, query or {})
     request.resolver_match = resolve(path)
     request.user = AnonymousUser()
+    request.organization_settings = GovernanceSettings()
     return request
 
 
@@ -284,12 +286,12 @@ def test_planning_uses_one_navigation_entry_for_cycles_and_objectives(route_name
     assert sidebar.count('aria-current="page"') == 1
     assert f'<a class="active" aria-current="page" href="{reverse("management:planning-list")}">' in sidebar
     assert "Ciclos PETI/PDTI" not in sidebar
-    assert "Objetivos Estratégicos de TIC" not in sidebar
+    assert "Objetivos estratégicos de TI" not in sidebar
     assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
     breadcrumbs = _breadcrumbs(body)
-    assert "Planejamento de TIC" in breadcrumbs
+    assert "Planejamento de TI" in breadcrumbs
     if route_name.startswith("management:objective"):
-        assert "Objetivos Estratégicos de TIC" in breadcrumbs
+        assert "Objetivos estratégicos de TI" in breadcrumbs
 
 
 def test_notification_page_marks_the_topbar_destination_as_current():
@@ -371,7 +373,7 @@ def test_planning_local_navigation_connects_cycles_and_objectives():
     assert f'href="{reverse("management:planning-list")}">Ciclos e planos</a>' in body
     assert (
         f'class="active" aria-current="page" href="{reverse("management:objective-list")}">'
-        "Objetivos Estratégicos de TIC</a>"
+        "Objetivos estratégicos de TI</a>"
     ) in body
     assert '<details class="module-navigation-mobile">' in body
 
@@ -877,7 +879,7 @@ def test_compliance_breadcrumbs_show_the_full_nested_path():
         "Área de gestão",
         "Gestão",
         "Conformidade",
-        "Avaliação de controles",
+        "Avaliação de controle",
         "Avaliações",
         "AC-01",
     )
@@ -968,7 +970,7 @@ def test_governance_navigation_starts_with_documents_and_has_one_current_item(ro
     labels = re.findall(r"<span>([^<]+)</span>", branch)
     assert labels == [
         "Documentos direcionadores",
-        "Planejamento de TIC",
+        "Planejamento de TI",
         "Decisões e supervisão",
         "Organização",
     ]
@@ -978,6 +980,7 @@ def test_governance_navigation_starts_with_documents_and_has_one_current_item(ro
     assert 'href="/gestao/governanca/"' not in sidebar
 
 
+@pytest.mark.django_db
 def test_removed_governance_dashboard_address_returns_not_found(client):
     from django.urls import NoReverseMatch
 
@@ -986,6 +989,7 @@ def test_removed_governance_dashboard_address_returns_not_found(client):
         reverse("management:governance-dashboard")
 
 
+@pytest.mark.django_db
 def test_removed_compliance_dashboard_address_returns_not_found(client):
     from django.urls import NoReverseMatch
 
@@ -994,17 +998,20 @@ def test_removed_compliance_dashboard_address_returns_not_found(client):
         reverse("compliance:compliance-dashboard")
 
 
-@pytest.mark.parametrize('route_name,kwargs', [
-    ('management:ppm-dashboard', {}),
-    ('management:ppm-create', {'kind': 'portfolio'}),
-    ('management:ppm-detail', {'kind': 'portfolio', 'pk': uuid4()}),
-])
+@pytest.mark.parametrize(
+    "route_name,kwargs",
+    [
+        ("management:ppm-dashboard", {}),
+        ("management:ppm-create", {"kind": "portfolio"}),
+        ("management:ppm-detail", {"kind": "portfolio", "pk": uuid4()}),
+    ],
+)
 def test_programs_and_portfolios_use_the_existing_projects_menu(route_name, kwargs):
     state = management_navigation_state(_request_for(route_name, kwargs=kwargs))
-    assert state['item'] == 'projects'
+    assert state["item"] == "projects"
     sections = sidebar_navigation(state, global_capabilities=(), compliance_access=True)
-    items = [item for section in sections for item in section['items']]
-    assert not any(item['key'] == 'ppm' for item in items)
-    assert [item['key'] for item in items if item['active']] == ['projects']
-    projects = next(item for item in items if item['key'] == 'projects')
-    assert projects['url'] == reverse('management:project-list')
+    items = [item for section in sections for item in section["items"]]
+    assert not any(item["key"] == "ppm" for item in items)
+    assert [item["key"] for item in items if item["active"]] == ["projects"]
+    projects = next(item for item in items if item["key"] == "projects")
+    assert projects["url"] == reverse("management:project-list")

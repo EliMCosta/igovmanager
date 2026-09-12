@@ -15,6 +15,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -67,14 +68,16 @@ SIGNED_HEADERS = [
         str,
         OpenApiParameter.HEADER,
         required=True,
-        description="Unix timestamp; tolerância de 300 segundos.",
+        description=gettext_lazy("Unix timestamp; 300-second tolerance."),
     ),
     OpenApiParameter(
         "X-GovTIC-Signature",
         str,
         OpenApiParameter.HEADER,
         required=True,
-        description="sha256=HMAC-SHA256(secret, timestamp + '.' + corpo exato). Para download GET, usar o caminho da URL como corpo.",
+        description=gettext_lazy(
+            "sha256=HMAC-SHA256(secret, timestamp + '.' + exact body). To download GET, use the URL path as body."
+        ),
     ),
 ]
 
@@ -84,7 +87,7 @@ def validate_endpoint(endpoint, *, resolve=True):
     allowed = {normalized_origin(value) for value in settings.RELEASE_ALLOWED_ORIGINS}
     private = {normalized_origin(value) for value in settings.RELEASE_ALLOWED_PRIVATE_ORIGINS}
     if origin not in allowed | private:
-        raise ValidationError("A origem do executor não está autorizada pela operação.")
+        raise ValidationError(gettext("The origin of the executioner is not authorized by the operation."))
     if resolve:
         parsed = urlsplit(endpoint)
         try:
@@ -93,9 +96,9 @@ def validate_endpoint(endpoint, *, resolve=True):
                 for item in socket.getaddrinfo(parsed.hostname, parsed.port or 443, type=socket.SOCK_STREAM)
             }
         except (OSError, ValueError) as exc:
-            raise ValidationError("Não foi possível resolver o executor autorizado.") from exc
+            raise ValidationError(gettext("Unable to resolve the authorized executor.")) from exc
         if not addresses or (origin not in private and any(not address.is_global for address in addresses)):
-            raise ValidationError("O executor resolveu para uma rede não autorizada.")
+            raise ValidationError(gettext("The executor solved it for an unauthorized network."))
 
 
 def signature(secret, body, timestamp):
@@ -124,13 +127,15 @@ def dispatch_release(payload):
             )
             validate_endpoint(operation.executor.endpoint)
             if not operation.executor.enabled:
-                raise ValidationError("Executor desativado.")
+                raise ValidationError(gettext("Executioner disabled."))
             if operation.action == "DEPLOY":
                 report = readiness(stage, execution=True, actor=operation.requested_by)
                 if report["blockers"]:
                     raise ValidationError(report["blockers"])
                 if report["bindings"] != operation.bindings:
-                    raise ValidationError("As dependências mudaram desde a autorização da operação.")
+                    raise ValidationError(
+                        gettext("The facilities have changed since the operation was cleared.")
+                    )
             else:
                 validate_rollback(stage, operation.requested_by)
         except (PermissionDenied, ValidationError) as exc:
@@ -168,7 +173,9 @@ def dispatch_release(payload):
         )
         if response.status_code not in {200, 202}:
             raise ValidationError(
-                f"Executor respondeu HTTP {response.status_code}; confirme o resultado antes de prosseguir."
+                gettext("Executor replied HTTP {value0}; confirm the result before proceeding.").format(
+                    value0=f"{response.status_code}"
+                )
             )
     except (httpx.HTTPError, ValidationError) as exc:
         with transaction.atomic():
@@ -179,7 +186,7 @@ def dispatch_release(payload):
                 operation.error = (
                     str(exc)
                     if isinstance(exc, ValidationError)
-                    else "Falha de comunicação; a execução pode ter sido recebida."
+                    else gettext("Communication failure; execution may have been received.")
                 )
                 operation.save()
                 operation.stage.state = "VERIFYING"
@@ -204,9 +211,9 @@ def apply_callback(*, execution_id, data, digest):
         "status",
         "items",
     }:
-        raise ValidationError("Callback inválido.")
+        raise ValidationError(gettext("Invalid callback."))
     if data.get("schema_version") != 1 or data.get("operation_id") != str(operation.pk):
-        raise ValidationError("Versão de contrato ou operação inválida.")
+        raise ValidationError(gettext("Invalid contract version or operation."))
     event_id, sequence, status = data.get("event_id"), data.get("sequence"), data.get("status")
     if (
         not isinstance(event_id, str)
@@ -216,16 +223,16 @@ def apply_callback(*, execution_id, data, digest):
         or not 0 < sequence < 2**63
         or status not in {"RUNNING", "SUCCEEDED", "FAILED"}
     ):
-        raise ValidationError("Identificação, sequência ou estado inválido.")
+        raise ValidationError(gettext("Invalid identification, sequence or status."))
     prior = operation.callbacks.filter(event_id=event_id).first()
     if prior:
         if prior.digest != digest:
-            raise ValidationError("O identificador do evento já foi usado para outro conteúdo.")
+            raise ValidationError(gettext("The event identifier has already been used for other content."))
         return {"duplicate": True}
     if sequence <= operation.last_sequence:
         return {"ignored": True, "reason": "stale_sequence"}
     if operation.state not in {"RUNNING", "VERIFYING"}:
-        raise ValidationError("A operação não aceita novos resultados.")
+        raise ValidationError(gettext("The operation does not accept new results."))
     items = data.get("items", [])
     if status in {"SUCCEEDED", "FAILED"}:
         expected = {item["item_key"]: item for item in operation.payload["items"]}
@@ -234,9 +241,9 @@ def apply_callback(*, execution_id, data, digest):
             or len(items) != len(expected)
             or any(not isinstance(row, dict) for row in items)
         ):
-            raise ValidationError("O resultado final deve confirmar cada item da operação.")
+            raise ValidationError(gettext("The final result must confirm each item of the operation."))
         if len({row.get("item_key") for row in items}) != len(expected):
-            raise ValidationError("Itens duplicados no resultado.")
+            raise ValidationError(gettext("Duplicate items in the result."))
         for row in items:
             item = expected.get(row.get("item_key"))
             if (
@@ -245,18 +252,18 @@ def apply_callback(*, execution_id, data, digest):
                 or row.get("status") not in {"SUCCEEDED", "FAILED"}
                 or row.get("version_id") != item["version_id"]
             ):
-                raise ValidationError("Item, versão ou resultado incompatível com a operação.")
+                raise ValidationError(gettext("Item, version or result incompatible with the operation."))
             if (
                 not isinstance(row.get("evidence"), str)
                 or not row["evidence"].strip()
                 or len(row["evidence"]) > 8000
             ):
-                raise ValidationError("Informe evidência textual de até 8000 caracteres por item.")
+                raise ValidationError(gettext("Report textual evidence of up to 8000 characters per item."))
         all_success = all(row["status"] == "SUCCEEDED" for row in items)
         if (status == "SUCCEEDED") != all_success:
-            raise ValidationError("O resultado agregado não corresponde aos resultados dos itens.")
+            raise ValidationError(gettext("The aggregate result does not match the results of the items."))
     elif items:
-        raise ValidationError("Resultados por item são enviados na confirmação final.")
+        raise ValidationError(gettext("Results per item are sent in the final confirmation."))
     ReleaseCallback.objects.create(execution=operation, event_id=event_id, sequence=sequence, digest=digest)
     operation.last_sequence = sequence
     if status == "RUNNING":
@@ -301,7 +308,7 @@ def apply_callback(*, execution_id, data, digest):
         and stage.target.audience == "Geral"
     ):
         project_catalog(restored_versions)
-    event(stage.release, None, stage.state, "Resultado confirmado pelo executor.", stage)
+    event(stage.release, None, stage.state, gettext("Result confirmed by the executioner."), stage)
     return {"accepted": True}
 
 
@@ -310,7 +317,7 @@ def apply_callback(*, execution_id, data, digest):
     responses={202: CallbackAcknowledgementSerializer},
     parameters=SIGNED_HEADERS,
     auth=[],
-    tags=["Releases"],
+    tags=[gettext("Releases")],
 )
 @api_view(["POST"])
 @authentication_classes([])
@@ -318,19 +325,19 @@ def apply_callback(*, execution_id, data, digest):
 def release_callback(request, execution_id):
     operation = ReleaseExecution.objects.select_related("executor").filter(pk=execution_id).first()
     if not operation:
-        return JsonResponse({"error": "Operação indisponível."}, status=404)
+        return JsonResponse({"error": gettext("Operation unavailable.")}, status=404)
     if len(request.body) > 1024 * 1024:
-        return JsonResponse({"error": "Callback excede o limite."}, status=413)
+        return JsonResponse({"error": gettext("Callback's out of line.")}, status=413)
     timestamp = request.headers.get("X-GovTIC-Timestamp", "")
     try:
         if abs(int(time.time()) - int(timestamp)) > 300:
             raise ValueError
     except ValueError:
-        return JsonResponse({"error": "Timestamp inválido ou expirado."}, status=401)
+        return JsonResponse({"error": gettext("Timestamp invalid or expired.")}, status=401)
     provided = request.headers.get("X-GovTIC-Signature", "")
     expected = signature(operation.executor.secret, request.body, timestamp)
     if not provided.isascii() or not hmac.compare_digest(provided, expected):
-        return JsonResponse({"error": "Assinatura inválida."}, status=401)
+        return JsonResponse({"error": gettext("Invalid signature.")}, status=401)
     try:
         result = apply_callback(
             execution_id=execution_id,
@@ -338,7 +345,7 @@ def release_callback(request, execution_id):
             digest=hashlib.sha256(request.body).hexdigest(),
         )
     except (ValueError, UnicodeDecodeError):
-        return JsonResponse({"error": "JSON inválido."}, status=400)
+        return JsonResponse({"error": gettext("Invalid JSON.")}, status=400)
     except ValidationError as exc:
         return JsonResponse({"error": exc.messages}, status=409)
     return JsonResponse(result, status=202)
@@ -348,7 +355,7 @@ def release_callback(request, execution_id):
     responses={(200, "application/octet-stream"): bytes},
     parameters=SIGNED_HEADERS,
     auth=[],
-    tags=["Releases"],
+    tags=[gettext("Releases")],
 )
 @api_view(["GET"])
 @authentication_classes([])
@@ -368,7 +375,7 @@ def release_artifact(request, execution_id, version_id):
     if not operation or str(version_id) not in {
         item["version_id"] for item in operation.payload.get("items", [])
     }:
-        return JsonResponse({"error": "Artefato indisponível."}, status=404)
+        return JsonResponse({"error": gettext("Artifact unavailable.")}, status=404)
     stamp = request.headers.get("X-GovTIC-Timestamp", "")
     provided = request.headers.get("X-GovTIC-Signature", "")
     try:
@@ -382,11 +389,11 @@ def release_artifact(request, execution_id, version_id):
             provided, signature(operation.executor.secret, request.path.encode(), stamp)
         )
     ):
-        return JsonResponse({"error": "Assinatura inválida."}, status=401)
+        return JsonResponse({"error": gettext("Invalid signature.")}, status=401)
     version = ItemVersion.objects.get(pk=version_id)
     artifact = version.guiding_revision if version.guiding_revision_id else version
     if not artifact.file:
-        return JsonResponse({"error": "Esta versão não possui arquivo."}, status=404)
+        return JsonResponse({"error": gettext("This version has no file.")}, status=404)
     return FileResponse(
         artifact.file.open("rb"),
         as_attachment=True,

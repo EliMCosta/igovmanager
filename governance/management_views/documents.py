@@ -14,6 +14,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from compliance.models import (
@@ -121,7 +123,7 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
     latest_scf_catalog = (
         SCFCatalogRelease.objects.select_related("imported_by").first() if scf_catalog_is_eligible else None
     )
-    catalog_search_text = "scf catálogo scf catalogo scf secure controls framework"
+    catalog_search_text = gettext("scf catalog scf catalog scf secure controls framework")
     if latest_scf_catalog:
         catalog_search_text = f"{catalog_search_text} scf {latest_scf_catalog.version}"
     show_scf_catalog = scf_catalog_is_eligible and (
@@ -134,35 +136,35 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Código, título ou referência",
+                placeholder=gettext("Code, title or reference"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
-                [("attention", "Em atenção")],
-                empty_label="Todos os documentos",
+                [("attention", gettext("In Attention"))],
+                empty_label=gettext("All documents"),
             ),
             choice_filter(
                 "kind",
-                "Tipo",
+                gettext("Type"),
                 kind,
                 GuidingDocument._meta.get_field("kind").choices,
-                empty_label="Todos os tipos",
+                empty_label=gettext("All types"),
             ),
             choice_filter(
                 "status",
-                "Fluxo",
+                gettext("Workflow"),
                 status_filter,
                 GuidingDocumentRevisionState.choices,
-                empty_label="Todos os estados",
+                empty_label=gettext("All states"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
-            "documentos direcionadores em atenção" if focus else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            gettext("directing documents in attention") if focus else None,
             dict(GuidingDocument._meta.get_field("kind").choices).get(kind),
             dict(GuidingDocumentRevisionState.choices).get(status_filter),
         ],
@@ -277,7 +279,7 @@ def guiding_document_edit(request: HttpRequest, pk=None) -> HttpResponse:
         document = form.save(commit=False)
         document.full_clean()
         document.save()
-        messages.success(request, "Documento direcionador salvo.")
+        messages.success(request, gettext("Directing document saved."))
         if item is None:
             target = reverse("management:guiding-document-revision-create", args=[document.pk])
             if source_id:
@@ -289,7 +291,7 @@ def guiding_document_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": "Documento direcionador",
+            "title": gettext_lazy("Reference document"),
             "cancel_url": (
                 reverse("management:guiding-document-detail", args=[item.pk])
                 if item
@@ -343,7 +345,7 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
     if request.GET.get("revision"):
         selected_revision = next((r for r in revisions if str(r.pk) == request.GET["revision"]), None)
         if selected_revision is None:
-            raise Http404("Revisão inexistente neste documento.")
+            raise Http404(gettext("Revision missing in this document."))
         revisions = [selected_revision]
     if item.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
         objective_ids = {
@@ -466,7 +468,7 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
     revision = None if creating else get_object_or_404(document.revisions, pk=pk)
     editable_states = {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}
     if revision and revision.state not in editable_states:
-        raise PermissionDenied("Somente revisões editáveis podem ser alteradas.")
+        raise PermissionDenied(gettext("Only editable revisions can be changed."))
     if (
         revision is None
         and document.revisions.filter(
@@ -477,7 +479,7 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
             ]
         ).exists()
     ):
-        messages.error(request, "O documento já possui uma revisão em andamento.")
+        messages.error(request, gettext("The document already has a review in progress."))
         return redirect("management:guiding-document-detail", pk=document.pk)
     initial = {}
     if revision is None and request.GET.get("source"):
@@ -486,7 +488,7 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
         try:
             source = get_object_or_404(SCFReferenceSource, pk=request.GET["source"])
         except ValidationError as exc:
-            raise BadRequest("Fonte de referência inválida.") from exc
+            raise BadRequest(gettext("Invalid reference source.")) from exc
         initial = {
             "title": source.name,
             "summary": source.raw_header,
@@ -541,7 +543,7 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
                             GuidingDocumentRevisionState.RETURNED,
                         ]
                     ).exists():
-                        messages.error(request, "O documento já possui uma revisão em andamento.")
+                        messages.error(request, gettext("The document already has a review in progress."))
                         return redirect("management:guiding-document-detail", pk=document.pk)
                 else:
                     locked_state = (
@@ -550,7 +552,7 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
                         .get(pk=revision.pk)
                     )
                     if locked_state not in editable_states:
-                        raise PermissionDenied("Somente revisões editáveis podem ser alteradas.")
+                        raise PermissionDenied(gettext("Only editable revisions can be changed."))
                 saved = form.save(commit=False)
                 if creating:
                     saved.document = document
@@ -592,14 +594,14 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
                     clone_institutional_content(document.current_revision, saved)
                 if previous_file and saved.file.name != previous_file:
                     transaction.on_commit(lambda: previous_storage.delete(previous_file))
-            messages.success(request, "Revisão do documento salva como rascunho.")
+            messages.success(request, gettext("Review of the document saved as draft."))
             return redirect("management:guiding-document-detail", pk=document.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": f"Revisão de {document.code}",
+            "title": format_lazy(gettext_lazy("Review of {value0}"), value0=f"{document.code}"),
             "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
         },
     )
@@ -620,7 +622,7 @@ def guiding_document_revision_submit(request: HttpRequest, pk) -> HttpResponse:
     except (ValidationError, PermissionDenied) as exc:
         messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
     else:
-        messages.success(request, "Revisão enviada para aprovação independente.")
+        messages.success(request, gettext("Review sent for independent approval."))
     return redirect("management:guiding-document-detail", pk=revision.document_id)
 
 
@@ -633,7 +635,7 @@ def guiding_document_revision_return(request: HttpRequest, pk) -> HttpResponse:
     except (ValidationError, PermissionDenied) as exc:
         messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
     else:
-        messages.success(request, "Revisão do documento devolvida para correção.")
+        messages.success(request, gettext("Review of the returned document for correction."))
     return redirect("management:guiding-document-detail", pk=revision.document_id)
 
 
@@ -646,7 +648,7 @@ def guiding_document_revision_approve(request: HttpRequest, pk) -> HttpResponse:
     except (ValidationError, PermissionDenied) as exc:
         messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
     else:
-        messages.success(request, "Revisão do documento aprovada.")
+        messages.success(request, gettext("Review of the approved document."))
     return redirect("management:guiding-document-detail", pk=revision.document_id)
 
 
@@ -668,7 +670,7 @@ def guiding_document_revision_reassign(request: HttpRequest, pk) -> HttpResponse
             exclude_user_ids={revision.created_by_id, revision.submitted_by_id},
         )
         reassign_revision(revision, request.user, reviewer, reason=reason)
-        messages.success(request, "Revisor da revisão do documento alterado.")
+        messages.success(request, gettext("Reviewer of the revised document."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:guiding-document-detail", pk=revision.document_id)
@@ -683,7 +685,7 @@ def guiding_document_revision_revoke(request: HttpRequest, pk) -> HttpResponse:
     except (ValidationError, PermissionDenied) as exc:
         messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
     else:
-        messages.success(request, "Revisão do documento revogada e publicação retirada.")
+        messages.success(request, gettext("Revision of the revoked document and publication withdrawn."))
     return redirect("management:guiding-document-detail", pk=revision.document_id)
 
 
@@ -730,7 +732,7 @@ def institutional_objective_version_edit(
         GuidingDocumentRevisionState.DRAFT,
         GuidingDocumentRevisionState.RETURNED,
     }:
-        raise PermissionDenied("Os OEIs desta revisão são imutáveis.")
+        raise PermissionDenied(gettext("The organizational objectives of this review are immutable."))
     item = (
         get_object_or_404(
             InstitutionalObjectiveVersion,
@@ -764,14 +766,14 @@ def institutional_objective_version_edit(
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Objetivo Estratégico Institucional salvo.")
+            messages.success(request, gettext("Organizational Strategic Goal saved."))
             return redirect("management:guiding-document-detail", pk=document.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Objetivo Estratégico Institucional (OEI)",
+            "title": gettext_lazy("Organizational Strategic Objective (organizational objective)"),
             "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
         },
     )
@@ -794,7 +796,7 @@ def institutional_objective_version_delete(request: HttpRequest, pk) -> HttpResp
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Objetivo Estratégico Institucional removido.")
+        messages.success(request, gettext("Strategic Organizational objective removed."))
     return redirect("management:guiding-document-detail", pk=document.pk)
 
 
@@ -814,7 +816,7 @@ def institutional_theme_edit(request: HttpRequest, revision_pk, pk=None) -> Http
         GuidingDocumentRevisionState.DRAFT,
         GuidingDocumentRevisionState.RETURNED,
     }:
-        raise PermissionDenied("Os temas desta revisão são imutáveis.")
+        raise PermissionDenied(gettext("The themes of this review are unchangeable."))
     item = get_object_or_404(InstitutionalTheme, pk=pk, document_revision=revision) if pk else None
     form = InstitutionalThemeForm(request.POST or None, instance=item)
     if request.method == "POST" and form.is_valid():
@@ -825,14 +827,14 @@ def institutional_theme_edit(request: HttpRequest, revision_pk, pk=None) -> Http
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Tema estratégico salvo.")
+            messages.success(request, gettext("Strategic theme saved."))
             return redirect("management:guiding-document-detail", pk=document.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Tema ou eixo estratégico do PEI",
+            "title": gettext_lazy("The EIP’s strategic theme or axis"),
             "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
         },
     )
@@ -857,10 +859,10 @@ def institutional_theme_delete(request: HttpRequest, pk) -> HttpResponse:
     except ProtectedError:
         messages.error(
             request,
-            "O tema possui OEIs vinculados; desvincule-os antes de excluir.",
+            gettext("The theme has linked organizational objectives; unlink them before excluding."),
         )
     else:
-        messages.success(request, "Tema estratégico removido.")
+        messages.success(request, gettext("Strategic theme removed."))
     return redirect("management:guiding-document-detail", pk=document.pk)
 
 
@@ -884,7 +886,7 @@ def institutional_indicator_target_edit(
         GuidingDocumentRevisionState.DRAFT,
         GuidingDocumentRevisionState.RETURNED,
     }:
-        raise PermissionDenied("As metas desta revisão são imutáveis.")
+        raise PermissionDenied(gettext("The goals of this review are immutable."))
     item = (
         get_object_or_404(
             InstitutionalIndicatorTarget,
@@ -907,14 +909,17 @@ def institutional_indicator_target_edit(
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Meta anual do indicador salva.")
+            messages.success(request, gettext("Annual indicator target saved."))
             return redirect("management:guiding-document-detail", pk=document.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": f"Meta anual (KR) do OEI {version.objective.code}",
+            "title": format_lazy(
+                gettext_lazy("Annual target (KR) of the organisational objective {value0}"),
+                value0=f"{version.objective.code}",
+            ),
             "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
         },
     )
@@ -939,5 +944,5 @@ def institutional_indicator_target_delete(request: HttpRequest, pk) -> HttpRespo
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Meta anual do indicador removida.")
+        messages.success(request, gettext("Annual indicator target removed."))
     return redirect("management:guiding-document-detail", pk=document.pk)

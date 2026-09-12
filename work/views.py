@@ -13,6 +13,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
@@ -112,7 +114,7 @@ def _task_for_user(user, pk) -> Task:
         raise PermissionDenied
     scope = active_unit_scope(user)
     if scope is not None and not scope.contains(task.unit_id):
-        raise Http404("Tarefa fora da unidade analisada.")
+        raise Http404(gettext("Task outside the analyzed unit."))
     return task
 
 
@@ -165,7 +167,11 @@ def project_list(request: HttpRequest) -> HttpResponse:
         "can_create": has_action_capability(request.user, CapabilityCode.PROJECTS_MANAGE, "create"),
         "can_view_ppm": any(
             has_action_capability(request.user, capability, "read")
-            for capability in (CapabilityCode.PROJECTS_MANAGE, CapabilityCode.PROGRAMS_MANAGE, CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE)
+            for capability in (
+                CapabilityCode.PROJECTS_MANAGE,
+                CapabilityCode.PROGRAMS_MANAGE,
+                CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE,
+            )
         ),
     }
     return render(request, "management/project_list.html", context)
@@ -182,16 +188,16 @@ def project_create(request: HttpRequest) -> HttpResponse:
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
-            messages.success(request, "Projeto criado.")
+            messages.success(request, gettext("Project created."))
             return redirect("management:project-detail", pk=project.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Novo projeto",
-            "eyebrow": "Portfólio",
-            "description": "Defina o escopo, a abordagem, os responsáveis e o período planejado.",
+            "title": gettext_lazy("New Project"),
+            "eyebrow": gettext("Portfolio"),
+            "description": gettext("Define the scope, the approach, the responsible and the planned period."),
             "cancel_url": reverse("management:project-list"),
         },
     )
@@ -213,7 +219,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     scope = active_unit_scope(request.user)
     if scope is not None and not scope.contains(project.unit_id):
-        raise Http404("Projeto fora da unidade analisada.")
+        raise Http404(gettext("Project outside the unit analyzed."))
     detailed = can_view_project_detail(request.user, project)
     visible_tasks = (
         [
@@ -256,15 +262,15 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
-            messages.success(request, "Projeto atualizado.")
+            messages.success(request, gettext("Project updated."))
             return redirect("management:project-detail", pk=project.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": f"Editar {project.code}",
-            "eyebrow": "Projeto",
+            "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{project.code}"),
+            "eyebrow": gettext("Project"),
             "cancel_url": reverse("management:project-detail", args=[project.pk]),
         },
     )
@@ -293,7 +299,7 @@ def project_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
     else:
-        messages.success(request, "Situação do projeto atualizada.")
+        messages.success(request, gettext("Status of updated project."))
     return redirect("management:project-detail", pk=project.pk)
 
 
@@ -308,9 +314,9 @@ def project_member_add(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
         else:
-            messages.success(request, "Participante adicionado.")
+            messages.success(request, gettext("Participant added."))
     else:
-        messages.error(request, "Revise os dados do participante.")
+        messages.error(request, gettext("Review the participant's data."))
     return redirect("management:project-detail", pk=project.pk)
 
 
@@ -324,7 +330,7 @@ def project_member_remove(request: HttpRequest, pk, member_pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
     else:
-        messages.success(request, "Participante removido.")
+        messages.success(request, gettext("Participant removed."))
     return redirect("management:project-detail", pk=project.pk)
 
 
@@ -374,7 +380,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         try:
             project_id = str(UUID(project_id))
         except ValueError as exc:
-            raise BadRequest("Projeto inválido.") from exc
+            raise BadRequest(gettext("Invalid project.")) from exc
         tasks = tasks.filter(project_id=project_id)
     if domain:
         tasks = tasks.filter(domain=domain)
@@ -455,12 +461,14 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
     parent = None
     if project and request.GET.get("parent"):
         parent = get_object_or_404(
-            task_queryset_for_user(request.user), pk=request.GET["parent"], project=project,
+            task_queryset_for_user(request.user),
+            pk=request.GET["parent"],
+            project=project,
             structure_type="PACKAGE",
         )
     form = TaskForm(request.POST or None, actor=request.user, project=project)
     if not project or parent:
-        form.fields["structure_type"].choices = [("ACTIVITY", "Tarefa")]
+        form.fields["structure_type"].choices = [("ACTIVITY", gettext("Task"))]
         form.fields["structure_type"].initial = "ACTIVITY"
     if parent:
         form.fields["parent"].initial = parent
@@ -474,7 +482,7 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
-            messages.success(request, "Tarefa criada.")
+            messages.success(request, gettext("Job created."))
             return redirect("management:task-detail", pk=task.pk)
     cancel_url = (
         reverse("management:project-detail", args=[project.pk])
@@ -486,12 +494,12 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": "Novo item do projeto" if project else "Nova tarefa",
-            "eyebrow": "Gestão",
+            "title": gettext("New Project Item") if project else gettext("New Task"),
+            "eyebrow": gettext("Management"),
             "description": (
-                "Cadastre uma entrega, um pacote de trabalho, uma tarefa ou um marco."
+                gettext("Register a delivery, a work package, a task or a milestone.")
                 if project
-                else "A tarefa pode ser pessoal, distribuída ou destinada a uma fila de tarefas."
+                else gettext("The task may be personal, distributed or intended for a queue of tasks.")
             ),
             "cancel_url": cancel_url,
         },
@@ -521,8 +529,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     structure_label = task_structure_label(
         task,
         activity_ids=set(
-            Task.objects.filter(pk=task.parent_id, structure_type="ACTIVITY")
-            .values_list("pk", flat=True)
+            Task.objects.filter(pk=task.parent_id, structure_type="ACTIVITY").values_list("pk", flat=True)
         ),
     )
     context = {
@@ -554,10 +561,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             "create",
             unit_id=str(task.unit_id or ""),
         )
-        and (
-            task.assignee_id == request.user.pk
-            or can_manage_task(request.user, task, action="create")
-        ),
+        and (task.assignee_id == request.user.pk or can_manage_task(request.user, task, action="create")),
         "can_comment": has_action_capability(
             request.user,
             CapabilityCode.TASKS_MANAGE,
@@ -635,12 +639,16 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
         and task.created_by_id == request.user.pk
         and task.assignee_id == request.user.pk
     )
-    if task.source_managed or not has_action_capability(
-        request.user,
-        CapabilityCode.TASKS_MANAGE,
-        "update",
-        unit_id=str(task.unit_id or ""),
-    ) or (not self_owned and not can_manage_task(request.user, task)):
+    if (
+        task.source_managed
+        or not has_action_capability(
+            request.user,
+            CapabilityCode.TASKS_MANAGE,
+            "update",
+            unit_id=str(task.unit_id or ""),
+        )
+        or (not self_owned and not can_manage_task(request.user, task))
+    ):
         raise PermissionDenied
     form = TaskForm(request.POST or None, instance=task, actor=request.user)
     for field in ("assignee", "required_role", "required_capability"):
@@ -656,7 +664,7 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
-            messages.success(request, "Tarefa atualizada.")
+            messages.success(request, gettext("Task updated."))
             return redirect("management:task-detail", pk=task.pk)
     return render(
         request,
@@ -668,8 +676,8 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
                 if request.headers.get("X-Project-Dialog") == "1"
                 else "management/base.html"
             ),
-            "title": "Editar tarefa",
-            "eyebrow": "Gestão",
+            "title": gettext_lazy("Edit Task"),
+            "eyebrow": gettext("Management"),
             "cancel_url": reverse("management:task-detail", args=[task.pk]),
         },
     )
@@ -689,7 +697,7 @@ def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
     else:
-        messages.success(request, "Situação da tarefa atualizada.")
+        messages.success(request, gettext("Task status updated."))
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -702,7 +710,7 @@ def task_claim(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
     else:
-        messages.success(request, "Tarefa assumida.")
+        messages.success(request, gettext("Job taken."))
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -717,9 +725,9 @@ def task_assign(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
         else:
-            messages.success(request, "Responsável atualizado.")
+            messages.success(request, gettext("Responsible updated."))
     else:
-        messages.error(request, "Selecione um responsável válido.")
+        messages.error(request, gettext("Select a valid guardian."))
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -738,9 +746,9 @@ def task_return(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
         else:
-            messages.success(request, "Tarefa devolvida à fila.")
+            messages.success(request, gettext("Job returned to the queue."))
     else:
-        messages.error(request, "Informe a justificativa da devolução.")
+        messages.error(request, gettext("Please state the justification for the return."))
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -750,7 +758,7 @@ def task_follow(request: HttpRequest, pk) -> HttpResponse:
     task = _task_for_user(request.user, pk)
     enabled = request.POST.get("enabled", "1") == "1"
     follow_task(actor=request.user, task=task, enabled=enabled)
-    messages.success(request, "Acompanhamento atualizado.")
+    messages.success(request, gettext("Follow-up updated."))
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -761,9 +769,9 @@ def task_comment(request: HttpRequest, pk) -> HttpResponse:
     form = CommentForm(request.POST)
     if form.is_valid():
         add_comment(actor=request.user, task=task, body=form.cleaned_data["body"])
-        messages.success(request, "Comentário adicionado.")
+        messages.success(request, gettext("Comment added."))
     else:
-        messages.error(request, "Escreva um comentário.")
+        messages.error(request, gettext("Write a comment."))
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -778,7 +786,7 @@ def task_checklist_add(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
     else:
-        messages.error(request, "Informe um título válido para o item.")
+        messages.error(request, gettext("Enter a valid title for the item."))
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -805,7 +813,7 @@ def task_attachment_add(request: HttpRequest, pk) -> HttpResponse:
             try:
                 comment_id = UUID(request.POST["comment"])
             except ValueError as exc:
-                raise BadRequest("Comentário inválido.") from exc
+                raise BadRequest(gettext("Invalid comment.")) from exc
             comment = get_object_or_404(
                 TaskComment,
                 pk=comment_id,
@@ -821,9 +829,9 @@ def task_attachment_add(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
         else:
-            messages.success(request, "Anexo adicionado.")
+            messages.success(request, gettext("Attachment added."))
     else:
-        messages.error(request, "Selecione um arquivo válido.")
+        messages.error(request, gettext("Select a valid file."))
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -866,7 +874,7 @@ def task_attachment_remove(request: HttpRequest, pk, attachment_pk) -> HttpRespo
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
     else:
-        messages.success(request, "Anexo retirado.")
+        messages.success(request, gettext("Annex withdrawn."))
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -926,15 +934,15 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
-            messages.success(request, "Política de fila de tarefas salva.")
+            messages.success(request, gettext("Task queue policy saved."))
             return redirect("management:pool-policy-list")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Política de fila de tarefas",
-            "eyebrow": "Tarefas",
+            "title": gettext_lazy("Task queue policy"),
+            "eyebrow": gettext("Tasks"),
             "cancel_url": reverse("management:pool-policy-list"),
         },
     )
@@ -958,7 +966,7 @@ def planning_action_projects(request, pk):
 
     class LinkForm(forms.Form):
         project = forms.ModelChoiceField(
-            label="Projeto",
+            label=gettext("Project"),
             queryset=eligible_projects(action, request.user),
             widget=forms.Select(attrs={"class": "form-select"}),
         )
@@ -975,7 +983,7 @@ def planning_action_projects(request, pk):
         except ValidationError as exc:
             form.add_error(None, _validation_text(exc))
         else:
-            messages.success(request, "Vínculos de execução atualizados.")
+            messages.success(request, gettext("Execution links updated."))
             return redirect("management:planning-action-projects", pk=action.pk)
     predecessors = (
         project_references(action.predecessor_action, request.user) if action.predecessor_action_id else []
@@ -1023,7 +1031,7 @@ def planning_action_project_create(request, pk):
     global_creation = globally_scoped(request.user, project_create_capabilities)
     unit_ids = permitted_unit_ids(request.user, project_create_capabilities)
     if not global_creation and not unit_ids:
-        raise PermissionDenied("Você não possui permissão para criar projetos.")
+        raise PermissionDenied(gettext("You do not have permission to create projects."))
     initial = {
         "title": action.title,
         "description": action.description,
@@ -1082,9 +1090,11 @@ def planning_action_project_create(request, pk):
         "management/form.html",
         {
             "form": form,
-            "title": "Criar projeto para " + action.code,
-            "description": "Dados preenchidos a partir da ação do plano. Revise os responsáveis, o período e os produtos. Ao salvar, o projeto será criado e vinculado à ação.",
-            "submit_label": "Criar e vincular projeto",
+            "title": gettext("Create project for") + action.code,
+            "description": gettext(
+                "Data filled out from the action of the plan. Review those responsible, the period and the products. When saving, the project will be created and linked to the action."
+            ),
+            "submit_label": gettext("Create and bind project"),
             "cancel_url": reverse("management:planning-action-projects", args=[action.pk]),
             "navigation_cycle": cycle,
         },

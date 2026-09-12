@@ -1,8 +1,9 @@
-<section data-work-board="tasks" aria-label="Kanban de tarefas">
-<p>Arraste um cartão para alterar sua situação ou use Ações da tarefa. Cartões ordenados por prioridade e prazo.</p>
+{% load i18n %}
+<section data-work-board="tasks" aria-label="{% translate "Task Kanban" %}">
+<p>{% translate "Drag a card to change your situation or use Task Actions. Cards sorted by priority and deadline." %}</p>
 <p data-work-announcement role="status" aria-live="polite"></p>
-<button type="button" class="btn btn-outline-secondary mb-2" data-work-refresh hidden>Atualizar quadro</button>
-<div class="project-board" tabindex="0" role="region" aria-label="Tarefas por situação">
+<button type="button" class="btn btn-outline-secondary mb-2" data-work-refresh hidden>{% translate "Update Frame" %}</button>
+<div class="project-board" tabindex="0" role="region" aria-label="{% translate "Situation Tasks" %}">
 {% for column in columns %}
 <section class="project-column project-status-{{ column.id|lower }}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">
 <header class="project-column-heading"><h2 class="h6">{{ column.label }}</h2><span class="project-column-count">{{ column.total }}</span></header>
@@ -10,23 +11,23 @@
 {% for task in column.cards %}
 <article class="project-card" data-work-card="{{ task.pk }}" {% if task.board_actions %}draggable="true"{% endif %}>
 <div class="project-card-top"><span class="project-priority project-priority-{{ task.priority|lower }}">{{ task.get_priority_display }}</span>{% if task.board_actions %}<span aria-hidden="true">⠿</span>{% endif %}</div>
-<h3 class="h6">{% module_link 'management:task-detail' %}<a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a>{% endmodule_link %}</h3>
-<p>{% if task.project %}{{ task.project.code }}{% else %}Avulsa{% endif %}</p>
-<p>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% elif task.required_role %}{{ task.required_role.name }}{% elif task.required_capability %}{{ task.required_capability.name }}{% else %}Sem responsável{% endif %}</p>
-<p{% if task.is_overdue %} class="text-danger"{% endif %}>{% if task.due_date %}<time datetime="{{ task.due_date|date:'Y-m-d' }}">{{ task.due_date|date:'d/m/Y' }}</time>{% else %}Sem prazo{% endif %}</p>
-{% if task.source_managed %}<p class="project-source-note">Controlada pelo módulo de origem.</p>{% endif %}
+<h3 class="h6">{% module_link "management:task-detail" %}<a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a>{% endmodule_link %}</h3>
+<p>{% if task.project %}{{ task.project.code }}{% else %}{% translate "Standalone" %}{% endif %}</p>
+<p>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% elif task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Unaccountable" %}{% endif %}</p>
+<p{% if task.is_overdue %} class="text-danger"{% endif %}>{% if task.due_date %}<time datetime="{{ task.due_date|date:'Y-m-d' }}">{{ task.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}{% translate "No deadline" %}{% endif %}</p>
+{% if task.source_managed %}<p class="project-source-note">{% translate "Controlled by the source module." %}</p>{% endif %}
 {% if task.board_actions %}
-<details class="project-card-actions"><summary>Ações da tarefa</summary>
+<details class="project-card-actions"><summary>{% translate "Task actions" %}</summary>
 <form method="post" action="{% url 'management:task-board-move' task.pk %}?{{ request.GET.urlencode }}" data-work-form>
 {% csrf_token %}<input type="hidden" name="version" value="{{ task.updated_at|date:'c' }}">
-<label for="action-{{ task.pk }}">Ação</label><select class="form-select form-select-sm" id="action-{{ task.pk }}" name="action">{% for value,label in task.board_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
-<div data-work-reason><label for="reason-{{ task.pk }}">Justificativa</label><textarea class="form-control form-control-sm" id="reason-{{ task.pk }}" name="justification"></textarea></div>
-<button class="btn btn-sm btn-outline-primary mt-2" type="submit">Aplicar</button>
+<label for="action-{{ task.pk }}">{% translate "Action" %}</label><select class="form-select form-select-sm" id="action-{{ task.pk }}" name="action">{% for value,label in task.board_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+<div data-work-reason><label for="reason-{{ task.pk }}">{% translate "Reason" %}</label><textarea class="form-control form-control-sm" id="reason-{{ task.pk }}" name="justification"></textarea></div>
+<button class="btn btn-sm btn-outline-primary mt-2" type="submit">{% translate "Apply" %}</button>
 </form></details>
-{% else %}<p class="small text-muted">Nenhuma movimentação disponível.</p>{% endif %}
+{% else %}<p class="small text-muted">{% translate "No movement available." %}</p>{% endif %}
 </article>
-{% empty %}<p class="project-column-empty">Nenhuma tarefa encontrada.</p>{% endfor %}
-{% if column.more_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ column.more_url }}" data-work-more>Carregar mais — {{ column.label }}</a>{% endif %}
+{% empty %}<p class="project-column-empty">{% translate "No assignments found." %}</p>{% endfor %}
+{% if column.more_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ column.more_url }}" data-work-more>{% translate "Load more —" %} {{ column.label }}</a>{% endif %}
 </div></section>
 {% endfor %}
 </div>

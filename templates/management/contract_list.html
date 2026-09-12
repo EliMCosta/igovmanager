@@ -1,24 +1,25 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% load govtic %}
-{% block title %}Contratos{% endblock %}
+{% block title %}{% translate "Contracts" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><h1>Contratos</h1><p>Vigências, valores, responsáveis e riscos do portfólio.</p></div>
+  <div><h1>{% translate "Contracts" %}</h1><p>{% translate "Durations, values, liability and portfolio risks." %}</p></div>
   <div class="d-flex gap-2 flex-wrap">
     <div class="dropdown">
-      <button class="btn-icon btn btn-outline-primary" data-bs-toggle="dropdown" data-action-tooltip title="Exportar contratos" aria-label="Exportar contratos" aria-expanded="false" type="button">{% include "_action_icon.html" with name="download" label="Exportar contratos" %}</button>
+      <button class="btn-icon btn btn-outline-primary" data-bs-toggle="dropdown" data-action-tooltip title="{% translate "Export contracts" %}" aria-label="{% translate "Export contracts" %}" aria-expanded="false" type="button">{% include "_action_icon.html" with name="download" label=_("Export contracts") %}</button>
       <ul class="dropdown-menu">
-        <li>{% module_link 'management:export-create' hide %}<form method="post" action="{% url 'management:export-create' 'CSV' %}">{% csrf_token %}<button class="dropdown-item" type="submit">CSV completo</button></form>{% endmodule_link %}</li>
-        <li>{% module_link 'management:export-create' hide %}<form method="post" action="{% url 'management:export-create' 'XLSX' %}">{% csrf_token %}<button class="dropdown-item" type="submit">XLSX completo</button></form>{% endmodule_link %}</li>
-        <li>{% module_link 'management:export-create' hide %}<form method="post" action="{% url 'management:export-create' 'PDF' %}">{% csrf_token %}<button class="dropdown-item" type="submit">PDF completo</button></form>{% endmodule_link %}</li>
+        <li>{% module_link "management:export-create" hide %}<form method="post" action="{% url 'management:export-create' 'CSV' %}">{% csrf_token %}<button class="dropdown-item" type="submit">{% translate "Full CSV" %}</button></form>{% endmodule_link %}</li>
+        <li>{% module_link "management:export-create" hide %}<form method="post" action="{% url 'management:export-create' 'XLSX' %}">{% csrf_token %}<button class="dropdown-item" type="submit">{% translate "XLSX complete" %}</button></form>{% endmodule_link %}</li>
+        <li>{% module_link "management:export-create" hide %}<form method="post" action="{% url 'management:export-create' 'PDF' %}">{% csrf_token %}<button class="dropdown-item" type="submit">{% translate "Full PDF" %}</button></form>{% endmodule_link %}</li>
       </ul>
     </div>
-    {% if 'contracts.records.create' in capabilities %}{% module_link 'management:contract-create' hide %}<a class="btn btn-primary" href="{% url 'management:contract-create' %}">Novo contrato</a>{% endmodule_link %}{% endif %}
+    {% if 'contracts.records.create' in capabilities %}{% module_link "management:contract-create" hide %}<a class="btn btn-primary" href="{% url 'management:contract-create' %}">{% translate "New contract" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </div>
 {% include "management/_list_filters.html" %}
-<div class="panel table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Contrato</th><th>Fornecedor</th><th>Unidade</th><th>Vigência</th><th>Renovação</th><th class="text-end">Valor vigente</th></tr></thead><tbody>
-{% for contract in page %}<tr><td>{% module_link 'management:contract-detail' %}<a href="{% url 'management:contract-detail' contract.pk %}">{{ contract.display_number }}</a>{% endmodule_link %}</td><td>{{ contract.supplier.legal_name }}</td><td>{{ contract.unit.code }}</td><td>{{ contract.current_end_date|date:"d/m/Y"|default:"—" }}</td><td><span class="badge text-bg-{{ contract.renewal_state|status_class }}">{{ contract.renewal_state.label }}</span></td><td class="text-end">{{ contract.current_value|brl }}</td></tr>{% empty %}<tr><td colspan="6">Nenhum contrato encontrado.</td></tr>{% endfor %}
+<div class="panel table-responsive"><table class="table table-hover align-middle"><thead><tr><th>{% translate "Contract" %}</th><th>{% translate "Supplier" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Duration" %}</th><th>{% translate "Renewal" %}</th><th class="text-end">{% translate "Current value" %}</th></tr></thead><tbody>
+{% for contract in page %}<tr><td>{% module_link "management:contract-detail" %}<a href="{% url 'management:contract-detail' contract.pk %}">{{ contract.display_number }}</a>{% endmodule_link %}</td><td>{{ contract.supplier.legal_name }}</td><td>{{ contract.unit.code }}</td><td>{{ contract.current_end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td><td><span class="badge text-bg-{{ contract.renewal_state|status_class }}">{{ contract.renewal_state.label }}</span></td><td class="text-end">{{ contract.current_value|money }}</td></tr>{% empty %}<tr><td colspan="6">{% translate "No contract found." %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% include "management/_pagination.html" %}
 {% endblock %}

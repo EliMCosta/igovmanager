@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 
 from core.audit import audit_actor_id
 from core.models import CapabilityCode, OrganizationUnit, Role, RoleAssignment
@@ -36,7 +37,7 @@ def kind_of(obj):
 def visible(actor, kind):
     model = MODELS.get(kind)
     if model is None:
-        raise ValidationError("Tipo de registro inválido.")
+        raise ValidationError(gettext("Invalid registration type."))
     if not actor.is_authenticated or not actor.is_active:
         return model.objects.none()
     if kind == "project":
@@ -50,7 +51,7 @@ def visible(actor, kind):
 
 def resolve(actor, kind, pk):
     if kind not in MODELS:
-        raise Http404("Tipo de registro inexistente.")
+        raise Http404(gettext("Type of non-existent record."))
     return get_object_or_404(visible(actor, kind), pk=pk)
 
 
@@ -66,7 +67,7 @@ def can_manage(actor, obj, action="update"):
 
 def require_manage(actor, obj):
     if not visible(actor, kind_of(obj)).filter(pk=obj.pk).exists() or not can_manage(actor, obj):
-        raise PermissionDenied("Você não pode administrar este registro.")
+        raise PermissionDenied(gettext("You can't run this record."))
 
 
 def save_audited(actor, obj):
@@ -95,7 +96,7 @@ def group_creation_units(actor, kind):
 @transaction.atomic
 def save_group(*, actor, kind, values, instance=None, context=None, planning_plan=None):
     if kind not in {"program", "portfolio"}:
-        raise ValidationError("Agrupamento inválido.")
+        raise ValidationError(gettext("Invalid grouping."))
     allowed = {
         "code",
         "title",
@@ -108,16 +109,16 @@ def save_group(*, actor, kind, values, instance=None, context=None, planning_pla
         "status",
     }
     if set(values) - allowed:
-        raise ValidationError("Campo de agrupamento inválido.")
+        raise ValidationError(gettext("Invalid grouping field."))
     if instance and context is not None:
-        raise ValidationError("O vínculo de criação só pode ser usado em um novo registro.")
+        raise ValidationError(gettext("The creation bond can only be used in a new record."))
     if instance:
         instance = MODELS[kind].objects.select_for_update().get(pk=instance.pk)
         require_manage(actor, instance)
         if "unit" in values and values["unit"] != instance.unit:
-            raise ValidationError("A unidade do agrupamento é imutável.")
+            raise ValidationError(gettext("The unit of the grouping is unchangeable."))
         if "code" in values and values["code"].strip().upper() != instance.code:
-            raise ValidationError("O código do agrupamento é imutável.")
+            raise ValidationError(gettext("The grouping code is unchangeable."))
     else:
         if "unit" not in values:
             units, global_access = group_creation_units(actor, kind)
@@ -126,7 +127,9 @@ def save_group(*, actor, kind, values, instance=None, context=None, planning_pla
                 if len(candidates) == 1:
                     values = {**values, "unit": candidates[0]}
                 elif candidates:
-                    raise ValidationError({"unit": "Selecione a unidade responsável pelo registro."})
+                    raise ValidationError(
+                        {"unit": gettext("Select the unit responsible for the registration.")}
+                    )
         unit = values.get("unit")
         if not actor.is_active or not has_action_capability(
             actor, CAPABILITIES[kind], "create", unit_id=str(unit.pk if unit else "")
@@ -143,11 +146,13 @@ def save_group(*, actor, kind, values, instance=None, context=None, planning_pla
     if not instance.manager.is_active or not has_action_capability(
         instance.manager, CAPABILITIES[kind], "read", unit_id=str(instance.unit_id or "")
     ):
-        raise ValidationError({"manager": "O responsável deve estar ativo e ter leitura neste escopo."})
+        raise ValidationError(
+            {"manager": gettext("The person responsible must be active and have reading in this scope.")}
+        )
     group = save_audited(actor, instance)
     if planning_plan is not None:
         if kind != "portfolio":
-            raise ValidationError("Somente portfólios podem ser associados ao PDTI.")
+            raise ValidationError(gettext("Only portfolios can be associated with the IT tactical plan."))
         from .planning import link_plan_portfolio
 
         group = link_plan_portfolio(actor=actor, plan=planning_plan, portfolio=group)
@@ -178,7 +183,9 @@ def validate_relation_membership(program, project):
         )
         .exists()
     ):
-        raise ValidationError("Remova a dependência entre programa e projeto antes de associá-los.")
+        raise ValidationError(
+            gettext("Remove the dependency between program and project before associating them.")
+        )
 
 
 @transaction.atomic
@@ -189,7 +196,7 @@ def associate(*, actor, parent, child):
         raise PermissionDenied
     pair = (kind_of(parent), kind_of(child))
     if pair not in {("portfolio", "program"), ("portfolio", "project"), ("program", "project")}:
-        raise ValidationError("Associação inválida.")
+        raise ValidationError(gettext("Invalid association."))
     if pair == ("program", "project"):
         validate_relation_membership(parent, child)
     return save_audited(actor, ManagementMembership(**{pair[0]: parent, pair[1]: child}, created_by=actor))
@@ -215,19 +222,19 @@ def add_relation(*, actor, source, target, kind, justification):
     if not visible(actor, kind_of(target)).filter(pk=target.pk).exists():
         raise PermissionDenied
     if kind_of(source) == "portfolio" or kind_of(target) == "portfolio" or source == target:
-        raise ValidationError("Selecione projetos ou programas distintos.")
+        raise ValidationError(gettext("Select distinct projects or programs."))
     if kind not in {"RELATED", "DEPENDS"} or not justification.strip():
-        raise ValidationError("Informe uma relação válida e sua justificativa.")
+        raise ValidationError(gettext("Report a valid relationship and your justification."))
     if kind == "DEPENDS" and {kind_of(source), kind_of(target)} == {"project", "program"}:
         pair = {kind_of(source): source, kind_of(target): target}
         if ManagementMembership.objects.filter(portfolio=None, **pair).exists():
-            raise ValidationError("Um programa não pode depender de seu próprio projeto, nem o inverso.")
+            raise ValidationError(gettext("A program cannot depend on its own project, nor on the reverse."))
     left, right = graph_key(source), graph_key(target)
     edges = {}
     for row in relation_rows():
         a, b = graph_key(row.source), graph_key(row.target)
         if row.kind == kind and ((a, b) == (left, right) or kind == "RELATED" and (a, b) == (right, left)):
-            raise ValidationError("Esta relação já existe.")
+            raise ValidationError(gettext("This relationship already exists."))
         if row.kind == "DEPENDS":
             edges.setdefault(a, []).append(b)
     if kind == "DEPENDS":
@@ -235,7 +242,7 @@ def add_relation(*, actor, source, target, kind, justification):
         while pending:
             item = pending.pop()
             if item == left:
-                raise ValidationError("A dependência criaria um ciclo.")
+                raise ValidationError(gettext("Dependency would create a cycle."))
             if item not in seen:
                 seen.add(item)
                 pending.extend(edges.get(item, []))

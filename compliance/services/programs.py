@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     AssessmentCampaign,
@@ -61,18 +62,18 @@ def add_normative_requirement(
         .get(pk=revision.pk)
     )
     if baseline.state != BaselineState.DRAFT:
-        raise ValidationError("Somente linhas de base em rascunho aceitam requisitos.")
+        raise ValidationError(gettext("Only draft baselines accept requirements."))
     if revision.state != GuidingDocumentRevisionState.APPROVED:
-        raise ValidationError("Selecione uma revisão normativa aprovada.")
+        raise ValidationError(gettext("Select a approved normative review."))
     if revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
-        raise ValidationError("Planos institucionais não são requisitos de conformidade.")
+        raise ValidationError(gettext("Organizational plans are not compliance requirements."))
     if revision.catalog_release_id != baseline.release_id:
-        raise ValidationError("O normativo deve usar a mesma versão SCF da linha de base.")
+        raise ValidationError(gettext("The standard shall use the same SCF version of the baseline."))
     if revision.document.unit_id not in {None, baseline.program.unit_id}:
-        raise ValidationError("O normativo está fora do escopo do programa.")
+        raise ValidationError(gettext("The regulation is out of the scope of the program."))
     controls = list(revision.controls.all())
     if not controls or any(item.release_id != baseline.release_id for item in controls):
-        raise ValidationError("O normativo não possui mapeamento válido para esta linha de base.")
+        raise ValidationError(gettext("The normative does not have valid mapping for this baseline."))
     snapshot = BaselineRequirementSnapshot(
         baseline=baseline,
         source_revision=revision,
@@ -102,9 +103,9 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
         .get(pk=baseline.pk)
     )
     if baseline.state != BaselineState.DRAFT:
-        raise ValidationError("Somente linhas de base em rascunho podem ser recalculados.")
+        raise ValidationError(gettext("Only draft baselines can be recalculated."))
     if baseline.campaigns.exists():
-        raise ValidationError("Uma linha de base com campanha não pode ser recalculada.")
+        raise ValidationError(gettext("A base line with a campaign cannot be recalculated."))
 
     effective: OrderedDict[str, dict] = OrderedDict()
 
@@ -147,7 +148,11 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
     for requirement in baseline.requirements.prefetch_related("controls"):
         for control in requirement.controls.all():
             if control.release_id != baseline.release_id:
-                raise ValidationError(f"O requisito {requirement.reference} aponta para outra versão SCF.")
+                raise ValidationError(
+                    gettext("The requirement {value0} points to another SCF version.").format(
+                        value0=f"{requirement.reference}"
+                    )
+                )
             _merge_requirement(
                 ensure(control),
                 classification=requirement.classification,
@@ -165,7 +170,11 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
 
     for direct in baseline.direct_controls.select_related("control"):
         if direct.control.release_id != baseline.release_id:
-            raise ValidationError(f"O controle {direct.control.code} pertence a outra versão SCF.")
+            raise ValidationError(
+                gettext("Control {value0} belongs to another SCF version.").format(
+                    value0=f"{direct.control.code}"
+                )
+            )
         _merge_requirement(
             ensure(direct.control),
             classification=RequirementClass.DSR,
@@ -230,15 +239,19 @@ def _validate_link_scope(item: ProgramControl) -> None:
     if unit_id is None:
         return
     for relation, label in (
-        (item.services, "serviço"),
+        (item.services, gettext("service")),
         (item.products, "produto"),
-        (item.applications, "aplicação"),
-        (item.configuration_items, "item de configuração"),
+        (item.applications, gettext("application")),
+        (item.configuration_items, gettext("configuration item")),
         (item.processes, "processo"),
         (item.contracts, "contrato"),
     ):
         if relation.exclude(unit_id=unit_id).exists():
-            raise ValidationError(f"O controle {item.control.code} possui {label} fora do escopo da unidade.")
+            raise ValidationError(
+                gettext("Control {value0} has {value1} out of the scope of the unit.").format(
+                    value0=f"{item.control.code}", value1=f"{label}"
+                )
+            )
 
 
 def _snapshot_hash(items: list[ProgramControl]) -> str:
@@ -356,19 +369,50 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
         bool(baseline.parent_revision_id) and baseline.parent_revision.state != BaselineState.ACTIVE
     )
     definitions = [
-        ("Fontes normativas aprovadas", invalid_sources, "Revise fontes revogadas ou indisponíveis."),
-        ("Ao menos um controle", int(not items), "Adicione um requisito ou controle DSR."),
-        ("Revisão institucional ativa", parent_issue, "Adote uma revisão institucional ativa."),
-        ("Exceções decididas", pending_exceptions, "Decida solicitações de exceção pendentes."),
-        ("Responsáveis ativos", owner_issues, "Defina um responsável ativo em cada controle."),
         (
-            "Matriz RASCI válida",
-            rasci_issues,
-            "Cada controle exige seu responsável como R e exatamente um A.",
+            "sources",
+            gettext("Approved normative sources"),
+            invalid_sources,
+            gettext("Review revoked or unavailable sources."),
         ),
-        ("Vínculos no escopo", link_scope_issues, "Revise serviços, processos e contratos relacionados."),
-        ("Maturidade-alvo definida", maturity_issues, "Defina a maturidade-alvo de cada controle."),
-        ("Cadência definida", cadence_issues, "Resolva as cadências ainda não definidas."),
+        (
+            "controls",
+            gettext("At least one control"),
+            int(not items),
+            gettext("Add a requirement or DSR control."),
+        ),
+        (
+            "parent_revision",
+            gettext("Active organizational review"),
+            parent_issue,
+            gettext("Adopt an active organizational review."),
+        ),
+        (
+            "exceptions",
+            gettext("Decided exceptions"),
+            pending_exceptions,
+            gettext("Decide pending exception requests."),
+        ),
+        ("owners", gettext("Assets"), owner_issues, gettext("Set an active guardian at each control.")),
+        (
+            "rasci",
+            gettext("Valid RASCI matrix"),
+            rasci_issues,
+            gettext("Each control requires its responsible as R and exactly an A."),
+        ),
+        (
+            "scope",
+            gettext("Links in the scope"),
+            link_scope_issues,
+            gettext("Review related services, processes and contracts."),
+        ),
+        (
+            "maturity",
+            gettext("Target maturity defined"),
+            maturity_issues,
+            gettext("Define the target maturity of each control."),
+        ),
+        ("cadence", gettext("Determined cadence"), cadence_issues, gettext("Solve the undefined cadences.")),
     ]
     if include_planning:
         from governance.services.pdca import require_baseline
@@ -380,19 +424,23 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
             planning_issue = 1
         definitions.append(
             (
-                "Planejamento aprovado ou início urgente autorizado",
+                "planning",
+                gettext("Approved planning or early authorisation"),
                 planning_issue,
-                "Vincule a linha de base a um compromisso e aprove o plano ou registre autorização urgente.",
+                gettext(
+                    "Link the baseline to a compromise and approve the plan or register urgent authorisation."
+                ),
             )
         )
     return [
         {
+            "key": key,
             "label": label,
             "ready": issue_count == 0,
             "issue_count": issue_count,
             "guidance": guidance,
         }
-        for label, issue_count, guidance in definitions
+        for key, label, issue_count, guidance in definitions
     ]
 
 
@@ -404,9 +452,9 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         .get(pk=baseline.pk)
     )
     if not can_manage_program(actor, baseline.program, action="execute"):
-        raise ValidationError("O usuário não pode ativar linhas de base neste escopo.")
+        raise ValidationError(gettext("The user cannot activate baselines in this scope."))
     if baseline.program.status == ProgramStatus.ARCHIVED:
-        raise ValidationError("Programas arquivados não podem ativar revisões.")
+        raise ValidationError(gettext("Filed programs cannot activate revisions."))
     normative_revision_ids = list(
         baseline.requirements.select_for_update()
         .filter(source_type="NORMATIVE")
@@ -422,21 +470,27 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         or len(normative_states) != len(normative_revision_ids)
         or any(state != GuidingDocumentRevisionState.APPROVED for state in normative_states)
     ):
-        raise ValidationError("Revise os requisitos normativos: todas as fontes devem permanecer aprovadas.")
+        raise ValidationError(
+            gettext("Review the regulatory requirements: all sources must remain approved.")
+        )
     items = rebuild_baseline_controls(baseline)
     for requirement in baseline.requirements.select_related("source_revision__document"):
         requirement.clean()
     if not items:
-        raise ValidationError("Selecione ao menos uma fonte, obrigação ou controle.")
+        raise ValidationError(gettext("Select at least one source, obligation or control."))
     if baseline.parent_revision_id and baseline.parent_revision.state != BaselineState.ACTIVE:
-        raise ValidationError("A revisão institucional adotada precisa estar ativa.")
+        raise ValidationError(gettext("The adopted organizational review needs to be active."))
     if baseline.controls.filter(exceptions__status=ExceptionStatus.REQUESTED).exists():
-        raise ValidationError("Decida todas as solicitações de exceção antes de ativar a linha de base.")
+        raise ValidationError(gettext("Decide all exception requests before activating the baseline."))
     for item in items:
         if item.owner_id is None:
-            raise ValidationError(f"Defina o responsável do controle {item.control.code}.")
+            raise ValidationError(
+                gettext("Define the controller {value0}.").format(value0=f"{item.control.code}")
+            )
         if not item.owner.is_active:
-            raise ValidationError(f"O responsável do controle {item.control.code} está inativo.")
+            raise ValidationError(
+                gettext("The controller {value0} is inactive.").format(value0=f"{item.control.code}")
+            )
         responsibilities = list(item.responsibilities.all())
         responsible_ids = {
             assignment.user_id
@@ -450,21 +504,35 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         ]
         if item.owner_id not in responsible_ids:
             raise ValidationError(
-                f"O responsável operacional do controle {item.control.code} deve possuir papel R."
+                gettext("The operational controller {value0} must have R role.").format(
+                    value0=f"{item.control.code}"
+                )
             )
         if len(accountable) != 1:
-            raise ValidationError(f"Defina exatamente um papel A para o controle {item.control.code}.")
+            raise ValidationError(
+                gettext("Define exactly an A-role for control {value0}.").format(
+                    value0=f"{item.control.code}"
+                )
+            )
         for assignment in responsibilities:
             try:
                 assignment.full_clean()
             except ValidationError as exc:
                 raise ValidationError(
-                    f"Matriz RASCI inválida no controle {item.control.code}: {' '.join(exc.messages)}"
+                    gettext("Invalid RASCI matrix in control {value0}: {value1}").format(
+                        value0=f"{item.control.code}", value1=f"{' '.join(exc.messages)}"
+                    )
                 ) from exc
         if item.target_maturity is None:
-            raise ValidationError(f"Defina a maturidade-alvo do controle {item.control.code}.")
+            raise ValidationError(
+                gettext("Define the target maturity of control {value0}.").format(
+                    value0=f"{item.control.code}"
+                )
+            )
         if item.cadence == ControlCadence.UNSPECIFIED:
-            raise ValidationError(f"Resolva a cadência do controle {item.control.code}.")
+            raise ValidationError(
+                gettext("Solve the cadence of control {value0}.").format(value0=f"{item.control.code}")
+            )
         _validate_link_scope(item)
         if item.next_due is None and item.cadence != ControlCadence.ON_DEMAND:
             item.next_due = timezone.localdate()
@@ -526,7 +594,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         notify(
             user,
             key=f"baseline-planned:{baseline.pk}:{user.pk}",
-            title="Controles de TI planejados",
+            title=gettext_lazy("Planned IT controls"),
             message=f"{program.name}: {', '.join(sorted(set(codes)))}",
             link=f"/gestao/conformidade/baselines/{baseline.pk}/",
         )
@@ -542,18 +610,18 @@ def archive_program(
 ) -> ComplianceProgram:
     program = ComplianceProgram.objects.select_for_update(of=("self",)).get(pk=program.pk)
     if not can_manage_program(actor, program, action="delete"):
-        raise ValidationError("O usuário não pode arquivar este programa.")
+        raise ValidationError(gettext("The user cannot archive this program."))
     if program.status == ProgramStatus.ARCHIVED:
-        raise ValidationError("O programa já está arquivado.")
+        raise ValidationError(gettext("The program's already on file."))
     active_campaigns = AssessmentCampaign.objects.select_for_update(of=("self",)).filter(
         program=program,
         status=CampaignStatus.ACTIVE,
     )
     if active_campaigns.exists():
-        raise ValidationError("Cancele ou conclua as campanhas ativas antes de arquivar o programa.")
+        raise ValidationError(gettext("Cancel or complete active campaigns before archiving the program."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo do arquivamento.")
+        raise ValidationError(gettext("Tell me why you're filing."))
     program.status = ProgramStatus.ARCHIVED
     program.archived_by = actor
     program.archived_at = timezone.now()
@@ -592,18 +660,18 @@ def create_next_baseline(
 ) -> tuple[BaselineRevision, list[str]]:
     program = ComplianceProgram.objects.select_for_update(of=("self",)).get(pk=program.pk)
     if not can_manage_program(actor, program, action="create"):
-        raise ValidationError("O usuário não pode criar revisões neste escopo.")
+        raise ValidationError(gettext("The user cannot create revisions in this scope."))
     if program.status == ProgramStatus.ARCHIVED:
-        raise ValidationError("Programas arquivados não recebem novas revisões.")
+        raise ValidationError(gettext("Filed programs do not receive new revisions."))
     if program.baselines.filter(state=BaselineState.DRAFT).exists():
-        raise ValidationError("O programa já possui uma revisão em rascunho.")
+        raise ValidationError(gettext("The program already has a revision in draft."))
     if program.parent_id:
         if parent_revision is None:
-            raise ValidationError("Selecione a revisão institucional a adotar.")
+            raise ValidationError(gettext("Select the organizational review to adopt."))
         if parent_revision.program_id != program.parent_id or parent_revision.release_id != release.pk:
-            raise ValidationError("A revisão institucional selecionada não é compatível.")
+            raise ValidationError(gettext("The selected organizational review is not compatible."))
     elif parent_revision is not None:
-        raise ValidationError("Programa institucional não adota uma revisão pai.")
+        raise ValidationError(gettext("Organizational program does not adopt a parent review."))
     source = program.current_baseline
     baseline = BaselineRevision.objects.create(
         program=program,
@@ -623,15 +691,21 @@ def create_next_baseline(
                     baseline=baseline, control=mapped, rationale=old.rationale
                 )
             else:
-                warnings.append(f"Controle retirado: {old.control.code}")
+                warnings.append(gettext("Control withdrawn: {value0}").format(value0=f"{old.control.code}"))
         for old in source.requirements.select_related("source_revision").prefetch_related("controls"):
             source_revision = old.source_revision
             if source_revision and source_revision.state != GuidingDocumentRevisionState.APPROVED:
-                warnings.append(f"Normativo {old.reference} não está mais aprovado e deve ser reavaliado.")
+                warnings.append(
+                    gettext("Standard {value0} is no longer approved and should be reassessed.").format(
+                        value0=f"{old.reference}"
+                    )
+                )
                 continue
             if source_revision and source_revision.catalog_release_id != release.pk:
                 warnings.append(
-                    f"Normativo {old.reference} exige nova revisão mapeada para SCF {release.version}."
+                    gettext("Normative {value0} requires further mapping for SCF {value1}.").format(
+                        value0=f"{old.reference}", value1=f"{release.version}"
+                    )
                 )
                 continue
             copied = BaselineRequirementSnapshot.objects.create(
@@ -654,7 +728,11 @@ def create_next_baseline(
                 if target:
                     mapped.append(target)
                 else:
-                    warnings.append(f"Controle {control.code} retirado do requisito {old.reference}.")
+                    warnings.append(
+                        gettext("Control {value0} removed from requirement {value1}.").format(
+                            value0=f"{control.code}", value1=f"{old.reference}"
+                        )
+                    )
             copied.controls.set(mapped)
     rebuild_baseline_controls(baseline)
     if source:
@@ -678,8 +756,9 @@ def create_next_baseline(
                 item.owner = None
                 item.full_clean(exclude=["services", "processes", "contracts"])
                 warnings.append(
-                    f"Responsável de {item.control.code} não foi copiado; "
-                    "selecione uma pessoa ativa no escopo."
+                    gettext(
+                        "Responsible for {value0} was not copied; select an active person in the scope."
+                    ).format(value0=f"{item.control.code}")
                 )
             item.save()
             item.services.set(old.services.all())
@@ -705,8 +784,9 @@ def create_next_baseline(
             ControlResponsibility.objects.bulk_create(copied_responsibilities)
             if skipped_responsibilities:
                 warnings.append(
-                    f"Responsabilidades inválidas de {item.control.code} não foram copiadas: "
-                    f"{', '.join(skipped_responsibilities)}."
+                    gettext("Invalid liabilities of {value0} were not copied: {value1}.").format(
+                        value0=f"{item.control.code}", value1=f"{', '.join(skipped_responsibilities)}"
+                    )
                 )
     test_source = source or parent_revision
     if test_source:

@@ -78,12 +78,13 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.middleware.http.ConditionalGetMiddleware",
+    "core.middleware.OrganizationLocaleMiddleware",
     "core.middleware.RequestContextMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "core.middleware.TotpEnforcementMiddleware",
     "core.middleware.ModuleAvailabilityMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "django.middleware.http.ConditionalGetMiddleware",
     "core.middleware.SecurityHeadersMiddleware",
 ]
 
@@ -100,7 +101,8 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.navigation_context",
-            ]
+                "core.context_processors.localization_context",
+            ],
         },
     }
 ]
@@ -141,7 +143,9 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
 ]
 
-LANGUAGE_CODE = "pt-br"
+LANGUAGE_CODE = "en"
+LANGUAGES = [("en", "English"), ("es", "Español"), ("pt-br", "Português (Brasil)")]
+LOCALE_PATHS = [BASE_DIR / "locale"]
 TIME_ZONE = os.getenv("TZ", "America/Sao_Paulo")
 USE_I18N = True
 USE_TZ = True
@@ -246,11 +250,8 @@ SPECTACULAR_SETTINGS = {
         "DeadlineExtensionStatusEnum": "compliance.models.DeadlineExtensionStatus.choices",
         "CapabilityCodeEnum": "core.models.CapabilityCode.choices",
         "ControlCadenceEnum": "compliance.models.ControlCadence.choices",
-        "GRCReportCadenceEnum": [("MONTHLY", "Mensal"), ("QUARTERLY", "Trimestral"), ("ANNUAL", "Anual")],
-        "GRCReportKindEnum": [
-            ("RISKS", "Gestão institucional de riscos"),
-            ("PERFORMANCE", "Conformidade e desempenho"),
-        ],
+        "GRCReportCadenceEnum": "governance.grc_models.REPORT_CADENCES",
+        "GRCReportKindEnum": "governance.grc_models.REPORT_KINDS",
         "TaskActionEnum": ["start", "wait", "block", "done", "cancel", "reopen"],
         "FindingDispositionDecisionEnum": ["CORRECT", "REPLAN", "KEEP"],
     },
@@ -276,5 +277,7 @@ LOGGING = {
 
 # Destinations for release automation are explicitly provisioned by operations.
 RELEASE_ALLOWED_ORIGINS = set(filter(None, os.getenv("RELEASE_ALLOWED_ORIGINS", "").split(",")))
-RELEASE_ALLOWED_PRIVATE_ORIGINS = set(filter(None, os.getenv("RELEASE_ALLOWED_PRIVATE_ORIGINS", "").split(",")))
+RELEASE_ALLOWED_PRIVATE_ORIGINS = set(
+    filter(None, os.getenv("RELEASE_ALLOWED_PRIVATE_ORIGINS", "").split(","))
+)
 RELEASE_CALLBACK_BASE_URL = os.getenv("RELEASE_CALLBACK_BASE_URL", "")

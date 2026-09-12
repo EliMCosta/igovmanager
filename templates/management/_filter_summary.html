@@ -1,7 +1,8 @@
+{% load i18n %}
 {% load govtic %}
 {% if active_filter %}
   <div class="mb-3 filter-summary" role="status">
-    <div><strong>Filtro aplicado:</strong> {{ active_filter }} · <strong>{{ filter_total }}</strong> encontrado{{ filter_total|pluralize }}</div>
-    {% if has_filter_summary %}<div><strong>{{ filter_summary_label }}:</strong> {% if filter_summary_format == 'currency' %}{{ filter_summary|default:0|brl }}{% elif filter_summary_format == 'decimal' %}{{ filter_summary|floatformat:2 }}{% elif filter_summary_format == 'percent' %}{{ filter_summary }}%{% else %}{{ filter_summary }}{% endif %}</div>{% endif %}
+    <div><strong>{% translate "Filter applied:" %}</strong> {{ active_filter }} · <strong>{{ filter_total }}</strong> {% blocktranslate count count=filter_total|default:0 %}found{% plural %}found{% endblocktranslate %}</div>
+    {% if has_filter_summary %}<div><strong>{{ filter_summary_label }}:</strong> {% if filter_summary_format == 'currency' %}{{ filter_summary|default:0|money }}{% elif filter_summary_format == 'decimal' %}{{ filter_summary|floatformat:2 }}{% elif filter_summary_format == 'percent' %}{{ filter_summary }}%{% else %}{{ filter_summary }}{% endif %}</div>{% endif %}
   </div>
 {% endif %}

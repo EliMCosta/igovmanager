@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from django.urls import reverse
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
 
@@ -41,103 +43,141 @@ class RouteOwner:
 
 
 SECTIONS = {
-    "governance": "Governança",
-    "management": "Gestão",
-    "portfolio": "Portfólio",
-    "operation": "Operação",
-    "settings": "Configurações",
+    "governance": gettext_lazy("Governance"),
+    "management": gettext_lazy("Management"),
+    "portfolio": gettext_lazy("Portfolio"),
+    "operation": gettext_lazy("Operation"),
+    "settings": gettext_lazy("Settings"),
 }
 
 AREAS = {
-    "compliance": ("Conformidade", "compliance:program-list"),
+    "compliance": (gettext_lazy("Compliance"), "compliance:program-list"),
 }
 
 BRANCHES = {
-    "compliance-assessment": "Avaliação de controles",
-    "compliance-external-audit": "Auditoria",
-    "compliance-results": "Resultados",
+    "compliance-assessment": gettext_lazy("Control assessment"),
+    "compliance-external-audit": gettext_lazy("Audit"),
+    "compliance-results": gettext_lazy("Results"),
 }
 
 ITEMS = {
-    "releases": NavigationItem("releases", "Versões e releases", "management:release-list", "management", icon="change"),
-    "dashboard": NavigationItem("dashboard", "Visão geral", "management:dashboard", icon="dashboard"),
+    "releases": NavigationItem(
+        "releases",
+        gettext_lazy("Versions and releases"),
+        "management:release-list",
+        "management",
+        icon="change",
+    ),
+    "dashboard": NavigationItem(
+        "dashboard", gettext_lazy("Overview"), "management:dashboard", icon="dashboard"
+    ),
     "guiding_documents": NavigationItem(
         "guiding_documents",
-        "Documentos direcionadores",
+        gettext_lazy("Guiding documents"),
         "management:guiding-document-list",
         "governance",
         icon="normative",
     ),
     "planning": NavigationItem(
-        "planning", "Planejamento de TIC", "management:planning-list", "governance", icon="target"
+        "planning", gettext_lazy("IT planning"), "management:planning-list", "governance", icon="target"
     ),
     "decisions": NavigationItem(
-        "decisions", "Decisões e supervisão", "management:decision-list", "governance", icon="decision"
+        "decisions",
+        gettext_lazy("Decisions and supervision"),
+        "management:decision-list",
+        "governance",
+        icon="decision",
     ),
     "organization": NavigationItem(
-        "organization", "Organização", "management:organization", "governance", icon="organization"
+        "organization",
+        gettext_lazy("Organization"),
+        "management:organization",
+        "governance",
+        icon="organization",
     ),
-    "tasks": NavigationItem("tasks", "Tarefas", "management:task-list", "management", icon="briefcase"),
+    "tasks": NavigationItem(
+        "tasks", gettext_lazy("Tasks"), "management:task-list", "management", icon="briefcase"
+    ),
     "compliance": NavigationItem(
         "compliance",
-        "Conformidade",
+        gettext_lazy("Compliance"),
         "compliance:program-list",
         "management",
         "compliance",
         icon="check-circle",
     ),
-    "risks": NavigationItem("risks", "Riscos", "management:risk-list", "management", icon="risk"),
-    "indicators": NavigationItem(
-        "indicators", "Indicadores e IMR", "management:indicator-list", "management", icon="indicator"
+    "risks": NavigationItem(
+        "risks", gettext_lazy("Risks"), "management:risk-list", "management", icon="risk"
     ),
-    "changes": NavigationItem("changes", "Mudanças", "management:change-list", "management", icon="change"),
+    "indicators": NavigationItem(
+        "indicators",
+        gettext_lazy("Indicators and IMR"),
+        "management:indicator-list",
+        "management",
+        icon="indicator",
+    ),
+    "changes": NavigationItem(
+        "changes", gettext_lazy("Changes"), "management:change-list", "management", icon="change"
+    ),
     "continuity": NavigationItem(
-        "continuity", "Continuidade", "management:continuity-list", "management", icon="continuity"
+        "continuity",
+        gettext_lazy("Continuity"),
+        "management:continuity-list",
+        "management",
+        icon="continuity",
     ),
     "supplier-performance": NavigationItem(
         "supplier-performance",
-        "Desempenho de fornecedores",
+        gettext_lazy("Performance of suppliers"),
         "management:supplier-evaluation-list",
         "management",
         icon="supplier-score",
     ),
     "topology": NavigationItem(
-        "topology", "Topologia e impacto", "management:topology", "management", icon="topology"
+        "topology", gettext_lazy("Topology and impact"), "management:topology", "management", icon="topology"
     ),
     "projects": NavigationItem(
-        "projects", "Projetos", "management:project-list", "portfolio", icon="briefcase"
+        "projects", gettext_lazy("Projects"), "management:project-list", "portfolio", icon="briefcase"
     ),
     "services": NavigationItem(
-        "services", "Serviços", "management:service-list", "portfolio", icon="services"
+        "services", gettext_lazy("Services"), "management:service-list", "portfolio", icon="services"
     ),
     "products": NavigationItem(
-        "products", "Produtos", "management:product-list", "portfolio", icon="services"
+        "products", gettext_lazy("Products"), "management:product-list", "portfolio", icon="services"
     ),
     "applications": NavigationItem(
-        "applications", "Aplicações", "management:application-list", "portfolio", icon="services"
+        "applications",
+        gettext_lazy("Applications"),
+        "management:application-list",
+        "portfolio",
+        icon="services",
     ),
     "configuration-items": NavigationItem(
         "configuration-items",
-        "Itens de configuração",
+        gettext_lazy("Configuration Items"),
         "management:configuration-item-list",
         "portfolio",
         icon="services",
     ),
     "processes": NavigationItem(
-        "processes", "Processos", "management:process-list", "portfolio", icon="processes"
+        "processes", gettext_lazy("Processes"), "management:process-list", "portfolio", icon="processes"
     ),
     "suppliers": NavigationItem(
-        "suppliers", "Fornecedores", "management:supplier-list", "portfolio", icon="suppliers"
+        "suppliers", gettext_lazy("Suppliers"), "management:supplier-list", "portfolio", icon="suppliers"
     ),
     "contracts": NavigationItem(
-        "contracts", "Contratos", "management:contract-list", "portfolio", icon="contracts"
+        "contracts", gettext_lazy("Contracts"), "management:contract-list", "portfolio", icon="contracts"
     ),
     "publications": NavigationItem(
-        "publications", "Publicações", "management:publication-list", "operation", icon="publication"
+        "publications",
+        gettext_lazy("Publications"),
+        "management:publication-list",
+        "operation",
+        icon="publication",
     ),
     "pages": NavigationItem(
         "pages",
-        "Páginas institucionais",
+        gettext_lazy("Organizational pages"),
         "management:page-list",
         "operation",
         icon="pages",
@@ -145,7 +185,7 @@ ITEMS = {
     ),
     "imports": NavigationItem(
         "imports",
-        "Importações",
+        gettext_lazy("Imports"),
         "management:import-list",
         "operation",
         icon="import",
@@ -156,11 +196,15 @@ ITEMS = {
         ),
     ),
     "exports": NavigationItem(
-        "exports", "Exportações e relatórios", "management:export-list", "operation", icon="contracts"
+        "exports",
+        gettext_lazy("Exports and reports"),
+        "management:export-list",
+        "operation",
+        icon="contracts",
     ),
     "jobs": NavigationItem(
         "jobs",
-        "Fila de processamento",
+        gettext_lazy("Processing queue"),
         "management:job-list",
         "operation",
         icon="queue",
@@ -168,24 +212,26 @@ ITEMS = {
     ),
     "audit": NavigationItem(
         "audit",
-        "Trilha de auditoria",
+        gettext_lazy("Audit trail"),
         "management:audit-list",
         "operation",
         icon="audit",
         global_capabilities=(CapabilityCode.AUDIT_VIEW,),
     ),
-    "notifications": NavigationItem("notifications", "Notificações", "management:notification-list"),
-    "help": NavigationItem("help", "Ajuda", "management:help"),
+    "notifications": NavigationItem(
+        "notifications", gettext_lazy("Notifications"), "management:notification-list"
+    ),
+    "help": NavigationItem("help", gettext_lazy("Help"), "management:help"),
     "compliance-programs": NavigationItem(
         "compliance-programs",
-        "Programas e linhas de base",
+        gettext_lazy("Programs and baselines"),
         "compliance:program-list",
         "management",
         "compliance",
     ),
     "compliance-campaigns": NavigationItem(
         "compliance-campaigns",
-        "Campanhas",
+        gettext_lazy("Campaigns"),
         "compliance:campaign-list",
         "management",
         "compliance",
@@ -193,7 +239,7 @@ ITEMS = {
     ),
     "compliance-assessments": NavigationItem(
         "compliance-assessments",
-        "Avaliações",
+        gettext_lazy("Evaluations"),
         "compliance:assessment-list",
         "management",
         "compliance",
@@ -201,7 +247,7 @@ ITEMS = {
     ),
     "compliance-evidence": NavigationItem(
         "compliance-evidence",
-        "Evidências",
+        gettext_lazy("Evidence"),
         "compliance:evidence-list",
         "management",
         "compliance",
@@ -209,7 +255,7 @@ ITEMS = {
     ),
     "compliance-external-audits": NavigationItem(
         "compliance-external-audits",
-        "Auditorias e diligências",
+        gettext_lazy("Audits and diligence"),
         "compliance:external-audit-engagement-list",
         "management",
         "compliance",
@@ -217,7 +263,7 @@ ITEMS = {
     ),
     "compliance-external-reports": NavigationItem(
         "compliance-external-reports",
-        "Relatórios recebidos",
+        gettext_lazy("Reports received"),
         "compliance:external-report-list",
         "management",
         "compliance",
@@ -225,28 +271,32 @@ ITEMS = {
     ),
     "compliance-findings": NavigationItem(
         "compliance-findings",
-        "Achados e providências",
+        gettext_lazy("Findings and Provisions"),
         "compliance:finding-list",
         "management",
         "compliance",
         "compliance-results",
     ),
     "settings-overview": NavigationItem(
-        "settings-overview", "Visão geral", "management:settings-overview", "settings"
+        "settings-overview", gettext_lazy("Overview"), "management:settings-overview", "settings"
     ),
     "settings-modules": NavigationItem(
-        "settings-modules", "Módulos e menus", "management:module-settings", "settings"
+        "settings-modules", gettext_lazy("Modules and menus"), "management:module-settings", "settings"
     ),
-    "settings-users": NavigationItem("settings-users", "Usuários", "management:user-list", "settings"),
+    "settings-users": NavigationItem(
+        "settings-users", gettext_lazy("Users"), "management:user-list", "settings"
+    ),
     "settings-roles": NavigationItem(
-        "settings-roles", "Papéis e permissões", "management:access-role-list", "settings"
+        "settings-roles", gettext_lazy("roles and permissions"), "management:access-role-list", "settings"
     ),
     "settings-units": NavigationItem(
-        "settings-units", "Unidades organizacionais", "management:unit-list", "settings"
+        "settings-units", gettext_lazy("Organizational units"), "management:unit-list", "settings"
     ),
-    "integrations": NavigationItem("integrations", "Integrações", "management:integration-list", "settings"),
+    "integrations": NavigationItem(
+        "integrations", gettext_lazy("Integrations"), "management:integration-list", "settings"
+    ),
     "reference-values": NavigationItem(
-        "reference-values", "Listas auxiliares", "management:reference-value-list", "settings"
+        "reference-values", gettext_lazy("Auxiliary lists"), "management:reference-value-list", "settings"
     ),
 }
 
@@ -346,9 +396,9 @@ def _routes(
 _route("management", "dashboard", "dashboard")
 _route("management", "unit-scope-select", "dashboard")
 _route("management", "task-list", "tasks")
-_route("management", "task-create", "tasks", "Nova tarefa")
-_route("management", "task-detail", "tasks", "Tarefa", label_source="task.title")
-_route("management", "task-edit", "tasks", "Editar tarefa")
+_route("management", "task-create", "tasks", gettext_lazy("New Task"))
+_route("management", "task-detail", "tasks", gettext_lazy("Task"), label_source="task.title")
+_route("management", "task-edit", "tasks", gettext_lazy("Edit Task"))
 _routes(
     "management",
     "tasks",
@@ -367,13 +417,13 @@ _routes(
         "task-attachment-remove",
     ),
 )
-_route("management", "pool-policy-list", "tasks", "Políticas de filas de tarefas")
-_route("management", "pool-policy-create", "tasks", "Nova política de fila de tarefas")
-_route("management", "pool-policy-edit", "tasks", "Editar política de fila de tarefas")
+_route("management", "pool-policy-list", "tasks", gettext_lazy("Task queue policies"))
+_route("management", "pool-policy-create", "tasks", gettext_lazy("New task queue policy"))
+_route("management", "pool-policy-edit", "tasks", gettext_lazy("Edit Task Queue Policy"))
 _route("management", "project-list", "projects")
-_route("management", "project-create", "projects", "Novo projeto")
-_route("management", "project-detail", "projects", "Projeto", label_source="project.code")
-_route("management", "project-edit", "projects", "Editar projeto")
+_route("management", "project-create", "projects", gettext_lazy("New Project"))
+_route("management", "project-detail", "projects", gettext_lazy("Project"), label_source="project.code")
+_route("management", "project-edit", "projects", gettext_lazy("Edit Project"))
 _routes(
     "management",
     "projects",
@@ -394,7 +444,7 @@ _routes(
         "project-card-move",
     ),
 )
-_route("management", "project-task-create", "projects", "Nova tarefa")
+_route("management", "project-task-create", "projects", gettext_lazy("New Task"))
 _routes(
     "management",
     "projects",
@@ -402,7 +452,7 @@ _routes(
 )
 _routes("management", "notifications", ("notification-list", "notification-read"))
 _route("management", "notification-list", "notifications")
-_route("management", "notification-read", "notifications", "Notificação")
+_route("management", "notification-read", "notifications", gettext_lazy("Notification"))
 _route("management", "help", "help")
 
 _route("management", "planning-list", "planning", local_item="planning-cycles")
@@ -456,41 +506,41 @@ _routes(
     local_item="planning-cycles",
 )
 _planning_cycle_parent = BreadcrumbSpec(
-    "Ciclo",
+    gettext_lazy("Cycle"),
     "management:planning-cycle-detail",
     label_source="navigation_cycle.code",
     url_arg_sources=("navigation_cycle.pk",),
 )
 _planning_strategy_plan_parent = BreadcrumbSpec(
-    "Plano",
+    gettext_lazy("Plan"),
     "management:planning-cycle-detail",
     label_source="navigation_plan.code",
     url_arg_sources=("navigation_cycle.pk",),
     url_query="?tab=plan&section=strategy",
 )
 _planning_approval_plan_parent = BreadcrumbSpec(
-    "Plano",
+    gettext_lazy("Plan"),
     "management:planning-cycle-detail",
     label_source="navigation_plan.code",
     url_arg_sources=("navigation_cycle.pk",),
     url_query="?tab=plan&section=approvals",
 )
 _planning_versions_plan_parent = BreadcrumbSpec(
-    "Plano",
+    gettext_lazy("Plan"),
     "management:planning-cycle-detail",
     label_source="navigation_plan.code",
     url_arg_sources=("navigation_cycle.pk",),
     url_query="?tab=versions",
 )
 _planning_monitoring_parent = BreadcrumbSpec(
-    "Período",
+    gettext_lazy("Period"),
     "management:planning-monitoring-detail",
     label_source="navigation_period_label",
-    label_prefix="Período ",
+    label_prefix=gettext_lazy("Period"),
     url_arg_sources=("navigation_period.pk",),
 )
 _planning_monitoring_plan_parent = BreadcrumbSpec(
-    "Plano",
+    gettext_lazy("Plan"),
     "management:planning-cycle-detail",
     label_source="navigation_period.plan_revision.plan.code",
     url_arg_sources=("navigation_period.plan_revision.plan.cycle_id",),
@@ -500,14 +550,14 @@ _route(
     "management",
     "planning-cycle-create",
     "planning",
-    "Novo ciclo",
+    gettext_lazy("New Cycle"),
     local_item="planning-cycles",
 )
 _route(
     "management",
     "planning-cycle-detail",
     "planning",
-    "Ciclo",
+    gettext_lazy("Cycle"),
     label_source="cycle.code",
     local_item="planning-cycles",
 )
@@ -515,25 +565,25 @@ _route(
     "management",
     "planning-cycle-edit",
     "planning",
-    "Editar ciclo",
+    gettext_lazy("Edit Cycle"),
     local_item="planning-cycles",
     context_parents=(_planning_cycle_parent,),
 )
 for _route_name, _label in (
-    ("planning-team-member-create", "Novo integrante"),
-    ("planning-team-member-edit", "Editar integrante"),
-    ("planning-foundation-create", "Nova base comum"),
-    ("planning-foundation-edit", "Editar base comum"),
-    ("planning-campaign-edit", "Campanha de necessidades"),
-    ("planning-content-create", "Novo conteúdo"),
-    ("planning-content-edit", "Editar conteúdo"),
-    ("planning-need-create", "Nova necessidade"),
-    ("planning-need-edit", "Editar necessidade"),
-    ("planning-need-alignment-create", "Vincular necessidade a OEI"),
-    ("planning-need-alignment-edit", "Editar vínculo da necessidade ao OEI"),
-    ("planning-ict-alignment-create", "Vincular OETIC a OEI"),
-    ("planning-ict-alignment-edit", "Editar alinhamento OEI → OETIC"),
-    ("planning-foundation-decide", "Deliberação da base"),
+    ("planning-team-member-create", gettext_lazy("New member")),
+    ("planning-team-member-edit", gettext_lazy("Edit integral")),
+    ("planning-foundation-create", gettext_lazy("New common base")),
+    ("planning-foundation-edit", gettext_lazy("Edit Common Base")),
+    ("planning-campaign-edit", gettext_lazy("Needs campaign")),
+    ("planning-content-create", gettext_lazy("New content")),
+    ("planning-content-edit", gettext_lazy("Edit Content")),
+    ("planning-need-create", gettext_lazy("New Need")),
+    ("planning-need-edit", gettext_lazy("Edit Need")),
+    ("planning-need-alignment-create", gettext_lazy("Link need to organizational goal")),
+    ("planning-need-alignment-edit", gettext_lazy("Edit Need Link to Organizational Objective")),
+    ("planning-ict-alignment-create", gettext_lazy("Link IT strategic goal to organizational goal")),
+    ("planning-ict-alignment-edit", gettext_lazy("Edit organizational goal alignment → IT strategic goal")),
+    ("planning-foundation-decide", gettext_lazy("Deliberation of the base")),
 ):
     _route(
         "management",
@@ -546,23 +596,23 @@ for _route_name, _label in (
 for _route_name, _label, _plan_parent in (
     (
         "planning-plan-revision-create",
-        "Nova revisão do plano",
+        gettext_lazy("New revision of the plan"),
         _planning_strategy_plan_parent,
     ),
     (
         "planning-plan-revision-edit",
-        "Editar revisão do plano",
+        gettext_lazy("Edit Plan Review"),
         _planning_strategy_plan_parent,
     ),
-    ("planning-plan-decide", "Deliberação do plano", _planning_approval_plan_parent),
+    ("planning-plan-decide", gettext_lazy("Deliberation of the plan"), _planning_approval_plan_parent),
     (
         "planning-plan-history-register",
-        "Registrar plano histórico",
+        gettext_lazy("Log History Plane"),
         _planning_versions_plan_parent,
     ),
     (
         "planning-artifact-upload",
-        "Anexar plano assinado",
+        gettext_lazy("Attach signed plan"),
         _planning_versions_plan_parent,
     ),
 ):
@@ -578,18 +628,18 @@ _route(
     "management",
     "planning-monitoring-detail",
     "planning",
-    "Período de monitoramento",
+    gettext_lazy("Monitoring period"),
     label_source="navigation_period_label",
     local_item="planning-cycles",
     context_parents=(
         BreadcrumbSpec(
-            "Ciclo",
+            gettext_lazy("Cycle"),
             "management:planning-cycle-detail",
             label_source="period.plan_revision.plan.cycle.code",
             url_arg_sources=("period.plan_revision.plan.cycle_id",),
         ),
         BreadcrumbSpec(
-            "Plano",
+            gettext_lazy("Plan"),
             "management:planning-cycle-detail",
             label_source="period.plan_revision.plan.code",
             url_arg_sources=("period.plan_revision.plan.cycle_id",),
@@ -598,9 +648,9 @@ _route(
     ),
 )
 for _route_name, _label in (
-    ("planning-monitoring-update-create", "Nova atualização"),
-    ("planning-monitoring-update-edit", "Editar atualização"),
-    ("planning-monitoring-decide", "Deliberação do acompanhamento"),
+    ("planning-monitoring-update-create", gettext_lazy("New Update")),
+    ("planning-monitoring-update-edit", gettext_lazy("Edit Update")),
+    ("planning-monitoring-decide", gettext_lazy("Deliberation of follow-up")),
 ):
     _route(
         "management",
@@ -618,92 +668,92 @@ _route(
     "management",
     "objective-list",
     "planning",
-    "Objetivos Estratégicos de TIC",
+    gettext_lazy("Strategic IT objectives"),
     local_item="planning-objectives",
 )
 _route(
     "management",
     "objective-detail",
     "planning",
-    "Objetivo Estratégico de TIC",
+    gettext_lazy("Strategic ICT Goal"),
     label_source="objective.title",
-    parents=(("Objetivos Estratégicos de TIC", "management:objective-list"),),
+    parents=((gettext_lazy("Strategic IT objectives"), "management:objective-list"),),
     local_item="planning-objectives",
 )
 _route("management", "decision-list", "decisions")
-_route("management", "decision-create", "decisions", "Nova decisão")
-_route("management", "decision-detail", "decisions", "Decisão", label_source="decision.title")
-_route("management", "decision-edit", "decisions", "Editar decisão")
+_route("management", "decision-create", "decisions", gettext_lazy("New decision"))
+_route("management", "decision-detail", "decisions", gettext_lazy("Decision"), label_source="decision.title")
+_route("management", "decision-edit", "decisions", gettext_lazy("Edit decision"))
 _route("management", "organization", "organization")
-_route("management", "governance-profile-edit", "organization", "Editar perfil institucional")
-_route("management", "governance-body-create", "organization", "Nova instância de governança")
-_route("management", "governance-body-edit", "organization", "Editar instância de governança")
+_route("management", "governance-profile-edit", "organization", gettext_lazy("Edit Organization Profile"))
+_route("management", "governance-body-create", "organization", gettext_lazy("New governance instance"))
+_route("management", "governance-body-edit", "organization", gettext_lazy("Edit Governance instance"))
 _route("management", "guiding-document-list", "guiding_documents")
 _route("management", "control-search", "guiding_documents")
-_route("management", "guiding-document-create", "guiding_documents", "Novo documento direcionador")
+_route("management", "guiding-document-create", "guiding_documents", gettext_lazy("New guiding document"))
 _route(
     "management",
     "guiding-document-detail",
     "guiding_documents",
-    "Documento direcionador",
+    gettext_lazy("Reference document"),
     label_source="item.code",
 )
-_route("management", "guiding-document-edit", "guiding_documents", "Editar documento")
-_route("management", "guiding-document-revision-create", "guiding_documents", "Nova revisão")
-_route("management", "guiding-document-revision-edit", "guiding_documents", "Editar revisão")
+_route("management", "guiding-document-edit", "guiding_documents", gettext_lazy("Edit Document"))
+_route("management", "guiding-document-revision-create", "guiding_documents", gettext_lazy("New revision"))
+_route("management", "guiding-document-revision-edit", "guiding_documents", gettext_lazy("Edit Review"))
 _route(
     "management",
     "institutional-objective-create",
     "guiding_documents",
-    "Novo Objetivo Estratégico Institucional",
+    gettext_lazy("New Strategic Organizational Goal"),
 )
 _route(
     "management",
     "institutional-objective-edit",
     "guiding_documents",
-    "Editar Objetivo Estratégico Institucional",
+    gettext_lazy("Edit Organizational Strategic Goal"),
 )
 _route(
     "management",
     "institutional-objective-delete",
     "guiding_documents",
-    "Excluir Objetivo Estratégico Institucional",
+    gettext_lazy("Delete Organizational Strategic Goal"),
 )
 _route(
     "management",
     "institutional-theme-create",
     "guiding_documents",
-    "Novo tema estratégico do PEI",
+    gettext_lazy("New strategic theme of the EIP"),
 )
 _route(
     "management",
     "institutional-theme-edit",
     "guiding_documents",
-    "Editar tema estratégico do PEI",
+    gettext_lazy("Edit organizational strategic theme"),
 )
 _route(
     "management",
     "institutional-theme-delete",
     "guiding_documents",
-    "Excluir tema estratégico do PEI",
+    gettext_lazy("Exclude strategic theme of the EIP"),
 )
 _route(
     "management",
     "institutional-target-create",
     "guiding_documents",
-    "Nova meta anual de indicador do PEI",
+    gettext_lazy("New annual organizational indicator target"),
 )
 _route(
     "management",
     "institutional-target-edit",
     "guiding_documents",
-    "Editar meta anual de indicador do PEI",
+    gettext_lazy("Edit annual organizational indicator target"),
 )
 _route(
     "management",
     "institutional-target-delete",
     "guiding_documents",
-    "Excluir meta anual de indicador do PEI",
+    gettext_lazy("Delete annual EIP indicator target"),
 )
 _routes(
     "management",
@@ -719,18 +769,20 @@ _routes(
 )
 
 _route("management", "risk-list", "risks")
-_route("management", "risk-create", "risks", "Novo risco")
-_route("management", "risk-detail", "risks", "Risco", label_source="risk.title")
-_route("management", "risk-edit", "risks", "Editar risco")
-_route("management", "risk-policy-list", "risks", "Políticas de risco")
-_route("management", "risk-policy-create", "risks", "Nova política")
-_route("management", "risk-policy-edit", "risks", "Editar política")
-_route("management", "risk-policy-approve", "risks", "Aprovar política")
+_route("management", "risk-create", "risks", gettext_lazy("New risk"))
+_route("management", "risk-detail", "risks", gettext_lazy("Risk"), label_source="risk.title")
+_route("management", "risk-edit", "risks", gettext_lazy("Edit Risk"))
+_route("management", "risk-policy-list", "risks", gettext_lazy("Risk policies"))
+_route("management", "risk-policy-create", "risks", gettext_lazy("New policy"))
+_route("management", "risk-policy-edit", "risks", gettext_lazy("Edit Policy"))
+_route("management", "risk-policy-approve", "risks", gettext_lazy("Approving Policy"))
 _route("management", "indicator-list", "indicators")
-_route("management", "indicator-create", "indicators", "Novo indicador")
-_route("management", "indicator-detail", "indicators", "Indicador", label_source="indicator.name")
+_route("management", "indicator-create", "indicators", gettext_lazy("New indicator"))
+_route(
+    "management", "indicator-detail", "indicators", gettext_lazy("Indicator"), label_source="indicator.name"
+)
 _indicator_parent = BreadcrumbSpec(
-    "Indicador",
+    gettext_lazy("Indicator"),
     "management:indicator-detail",
     label_source="indicator.name",
     url_arg_sources=("indicator.pk",),
@@ -739,21 +791,21 @@ _route(
     "management",
     "indicator-edit",
     "indicators",
-    "Editar indicador",
+    gettext_lazy("Edit indicator"),
     context_parents=(_indicator_parent,),
 )
 _route(
     "management",
     "measurement-create",
     "indicators",
-    "Nova medição",
+    gettext_lazy("New measurement"),
     context_parents=(_indicator_parent,),
 )
 _route(
     "management",
     "measurement-edit",
     "indicators",
-    "Medição",
+    gettext_lazy("Measurement"),
     label_source="navigation_measurement_label",
     context_parents=(_indicator_parent,),
 )
@@ -768,19 +820,19 @@ _routes(
     ),
 )
 _route("management", "change-list", "changes")
-_route("management", "change-create", "changes", "Nova avaliação de mudança")
-_route("management", "change-detail", "changes", "Mudança", label_source="change.title")
-_route("management", "change-edit", "changes", "Editar mudança")
+_route("management", "change-create", "changes", gettext_lazy("New Change Assessment"))
+_route("management", "change-detail", "changes", gettext_lazy("Change"), label_source="change.title")
+_route("management", "change-edit", "changes", gettext_lazy("Edit Change"))
 _routes(
     "management",
     "changes",
     ("change-assess", "change-return", "change-decide", "change-reassign", "change-close"),
 )
 _route("management", "continuity-list", "continuity")
-_route("management", "continuity-create", "continuity", "Novo plano")
-_route("management", "continuity-detail", "continuity", "Plano", label_source="plan.title")
+_route("management", "continuity-create", "continuity", gettext_lazy("New plan"))
+_route("management", "continuity-detail", "continuity", gettext_lazy("Plan"), label_source="plan.title")
 _continuity_parent = BreadcrumbSpec(
-    "Plano",
+    gettext_lazy("Plan"),
     "management:continuity-detail",
     label_source="plan.title",
     url_arg_sources=("plan.pk",),
@@ -789,21 +841,21 @@ _route(
     "management",
     "continuity-edit",
     "continuity",
-    "Editar plano",
+    gettext_lazy("Edit Flat"),
     context_parents=(_continuity_parent,),
 )
 _route(
     "management",
     "continuity-exercise-create",
     "continuity",
-    "Novo exercício",
+    gettext_lazy("New year"),
     context_parents=(_continuity_parent,),
 )
 _route(
     "management",
     "continuity-exercise-edit",
     "continuity",
-    "Exercício",
+    gettext_lazy("Financial year"),
     label_source="navigation_exercise_label",
     context_parents=(_continuity_parent,),
 )
@@ -811,7 +863,7 @@ _route(
     "management",
     "continuity-exercise-complete",
     "continuity",
-    "Exercício",
+    gettext_lazy("Financial year"),
     label_source="navigation_exercise_label",
     context_parents=(_continuity_parent,),
 )
@@ -832,19 +884,19 @@ _route(
     "management",
     "supplier-evaluation-create",
     "supplier-performance",
-    "Nova avaliação",
+    gettext_lazy("New evaluation"),
 )
 _route(
     "management",
     "supplier-evaluation-edit",
     "supplier-performance",
-    "Editar avaliação",
+    gettext_lazy("Edit Evaluation"),
 )
 _route(
     "management",
     "supplier-evaluation-detail",
     "supplier-performance",
-    "Avaliação",
+    gettext_lazy("Evaluation"),
     label_source="evaluation.supplier.legal_name",
 )
 _routes(
@@ -859,30 +911,30 @@ _routes(
     ),
 )
 _route("management", "topology", "topology")
-_route("management", "topology-inventory-list", "topology", "Inventário de topologia")
-_route("management", "topology-matrix", "topology", "Matriz consumidor × dependência")
-_route("management", "topology-matrix-export", "topology", "Exportar matriz")
+_route("management", "topology-inventory-list", "topology", gettext_lazy("Topology Inventory"))
+_route("management", "topology-matrix", "topology", gettext_lazy("Consumer matrix × dependence"))
+_route("management", "topology-matrix-export", "topology", gettext_lazy("Export matrix"))
 _route("management", "topology-graph", "topology")
-_route("management", "topology-node-scope", "topology", "Definir unidade", label_source="title")
-_route("management", "edge-create", "topology", "Nova relação", label_source="title")
-_route("management", "edge-edit", "topology", "Editar relação", label_source="title")
-_route("management", "edge-delete", "topology", "Remover relação", label_source="title")
+_route("management", "topology-node-scope", "topology", gettext_lazy("Set Unit"), label_source="title")
+_route("management", "edge-create", "topology", gettext_lazy("New Relationship"), label_source="title")
+_route("management", "edge-edit", "topology", gettext_lazy("Edit Relationship"), label_source="title")
+_route("management", "edge-delete", "topology", gettext_lazy("Remove relation"), label_source="title")
 
 for _item, _route_prefix, _singular, _source in (
-    ("services", "service", "Serviço", "service.name"),
-    ("products", "product", "Produto", "record.name"),
-    ("applications", "application", "Aplicação", "record.name"),
-    ("configuration-items", "configuration-item", "Item de configuração", "record.name"),
-    ("processes", "process", "Processo", "process.name"),
-    ("suppliers", "supplier", "Fornecedor", "supplier.legal_name"),
-    ("contracts", "contract", "Contrato", "contract.display_number"),
+    ("services", "service", gettext_lazy("Service"), "service.name"),
+    ("products", "product", gettext_lazy("Product"), "record.name"),
+    ("applications", "application", gettext_lazy("Application"), "record.name"),
+    ("configuration-items", "configuration-item", gettext_lazy("Configuration Item"), "record.name"),
+    ("processes", "process", gettext_lazy("Process"), "process.name"),
+    ("suppliers", "supplier", gettext_lazy("Supplier"), "supplier.legal_name"),
+    ("contracts", "contract", gettext_lazy("Contract"), "contract.display_number"),
 ):
     _route("management", f"{_route_prefix}-list", _item)
     _route(
         "management",
         f"{_route_prefix}-create",
         _item,
-        f"Novo {_singular.lower()}",
+        format_lazy(gettext_lazy("New {value0}"), value0=f"{_singular.lower()}"),
         label_source="title",
     )
     _route("management", f"{_route_prefix}-detail", _item, _singular, label_source=_source)
@@ -890,12 +942,12 @@ for _item, _route_prefix, _singular, _source in (
         "management",
         f"{_route_prefix}-edit",
         _item,
-        f"Editar {_singular.lower()}",
+        format_lazy(gettext_lazy("Edit {value0}"), value0=f"{_singular.lower()}"),
         label_source="title",
     )
 
 _contract_parent = BreadcrumbSpec(
-    "Contrato",
+    gettext_lazy("Contract"),
     "management:contract-detail",
     label_source="contract.display_number",
     url_arg_sources=("contract.pk",),
@@ -904,7 +956,7 @@ _route(
     "management",
     "contract-edit",
     "contracts",
-    "Editar contrato",
+    gettext_lazy("Edit Contract"),
     context_parents=(_contract_parent,),
 )
 
@@ -926,17 +978,17 @@ _routes(
     ),
 )
 for _route_name, _label in (
-    ("instrument-create", "Adicionar instrumento"),
-    ("assignment-create", "Adicionar responsável"),
-    ("financial-create", "Adicionar lançamento financeiro"),
-    ("obligation-create", "Adicionar obrigação"),
-    ("instrument-edit", "Editar instrumento"),
-    ("assignment-edit", "Editar responsável"),
-    ("financial-edit", "Editar lançamento financeiro"),
-    ("obligation-edit", "Atualizar cumprimento da obrigação"),
-    ("contract-review-create", "Nova fiscalização mensal"),
-    ("contract-review-edit", "Editar fiscalização mensal"),
-    ("export-create", "Exportar contratos"),
+    ("instrument-create", gettext_lazy("Add instrument")),
+    ("assignment-create", gettext_lazy("Add responsible")),
+    ("financial-create", gettext_lazy("Add Financial Release")),
+    ("obligation-create", gettext_lazy("Add obligation")),
+    ("instrument-edit", gettext_lazy("Edit instrument")),
+    ("assignment-edit", gettext_lazy("Edit responsible")),
+    ("financial-edit", gettext_lazy("Edit financial release")),
+    ("obligation-edit", gettext_lazy("Updating compliance with obligation")),
+    ("contract-review-create", gettext_lazy("New monthly contract review")),
+    ("contract-review-edit", gettext_lazy("Edit Monthly Contract Review")),
+    ("export-create", gettext_lazy("Export contracts")),
 ):
     _route(
         "management",
@@ -950,14 +1002,14 @@ _route(
     "management",
     "contract-review-list",
     "contracts",
-    "Fiscalizações",
+    gettext_lazy("Contract reviews"),
     local_item="contract-reviews",
 )
 _route(
     "management",
     "contract-review-edit",
     "contracts",
-    "Fiscalização",
+    gettext_lazy("Contract review"),
     label_source="navigation_review_label",
     local_item="contract-reviews",
     context_parents=(_contract_parent,),
@@ -969,13 +1021,13 @@ for _route_name in (
     "contract-review-reassign",
 ):
     _route("management", _route_name, "contracts", local_item="contract-reviews")
-_route("management", "export-list", "exports", "Contratos")
+_route("management", "export-list", "exports", gettext_lazy("Contracts"))
 _route(
     "management",
     "export-detail",
     "exports",
-    "Exportação de contratos",
-    parents=(("Contratos", "management:export-list"),),
+    gettext_lazy("Export of contracts"),
+    parents=((gettext_lazy("Contracts"), "management:export-list"),),
 )
 _route("management", "export-download", "exports")
 
@@ -984,11 +1036,17 @@ _route(
     "management",
     "publication-source-list",
     "publications",
-    "Preparar conteúdo",
+    gettext_lazy("Prepare content"),
     local_item="publication-sources",
 )
-_route("management", "publication-prepare", "publications", "Preparar publicação")
-_route("management", "publication-detail", "publications", "Publicação", label_source="publication.title")
+_route("management", "publication-prepare", "publications", gettext_lazy("Prepare publication"))
+_route(
+    "management",
+    "publication-detail",
+    "publications",
+    gettext_lazy("Publication"),
+    label_source="publication.title",
+)
 _routes(
     "management",
     "publications",
@@ -1002,50 +1060,58 @@ _routes(
     ),
 )
 _route("management", "page-list", "pages")
-_route("management", "page-create", "pages", "Nova página")
-_route("management", "page-edit", "pages", "Editar página")
+_route("management", "page-create", "pages", gettext_lazy("New Page"))
+_route("management", "page-edit", "pages", gettext_lazy("Edit Page"))
 _route("management", "import-list", "imports")
-_route("management", "import-upload", "imports", "Nova importação", label_source="title")
-_route("management", "import-detail", "imports", "Importação", label_source="batch.original_name")
+_route("management", "import-upload", "imports", gettext_lazy("New import"), label_source="title")
+_route("management", "import-detail", "imports", gettext_lazy("Import"), label_source="batch.original_name")
 _route("management", "import-confirm", "imports")
-_route("management", "scf-import-upload", "imports", "Importar Catálogo SCF", label_source="title")
+_route("management", "scf-import-upload", "imports", gettext_lazy("Import SCF Catalog"), label_source="title")
 _route(
     "management",
     "scf-import-detail",
     "imports",
-    "Importação do Catálogo SCF",
+    gettext_lazy("Import of the SCF Catalogue"),
     label_source="batch.original_name",
 )
 _route("management", "scf-import-confirm", "imports")
 _route("management", "job-list", "jobs")
-_route("management", "job-detail", "jobs", "Detalhe do trabalho")
+_route("management", "job-detail", "jobs", gettext_lazy("Work Detail"))
 _route("management", "job-retry", "jobs")
 _route("management", "settings-overview", "settings-overview")
 _route("management", "module-settings", "settings-modules")
 _route("management", "user-list", "settings-users")
-_route("management", "user-detail", "settings-users", "Usuário", label_source="managed_user.username")
-_route("management", "responsible-create", "settings-users", "Novo usuário")
-_route("management", "responsible-edit", "settings-users", "Editar usuário")
+_route(
+    "management", "user-detail", "settings-users", gettext_lazy("User"), label_source="managed_user.username"
+)
+_route("management", "responsible-create", "settings-users", gettext_lazy("New user"))
+_route("management", "responsible-edit", "settings-users", gettext_lazy("Edit User"))
 _route("management", "access-role-list", "settings-roles")
-_route("management", "access-role-create", "settings-roles", "Novo papel")
-_route("management", "access-role-detail", "settings-roles", "Papel", label_source="access_role.name")
-_route("management", "access-role-edit", "settings-roles", "Editar papel")
-_route("management", "access-role-clone", "settings-roles", "Clonar papel")
+_route("management", "access-role-create", "settings-roles", gettext_lazy("New role"))
+_route(
+    "management",
+    "access-role-detail",
+    "settings-roles",
+    gettext_lazy("Role"),
+    label_source="access_role.name",
+)
+_route("management", "access-role-edit", "settings-roles", gettext_lazy("Edit role"))
+_route("management", "access-role-clone", "settings-roles", gettext_lazy("Cloning role"))
 _route("management", "access-role-deactivate", "settings-roles")
-_route("management", "segregation-rule-list", "settings-roles", "Matriz de segregação")
-_route("management", "segregation-rule-create", "settings-roles", "Nova incompatibilidade")
-_route("management", "segregation-rule-edit", "settings-roles", "Editar incompatibilidade")
+_route("management", "segregation-rule-list", "settings-roles", gettext_lazy("Segregation matrix"))
+_route("management", "segregation-rule-create", "settings-roles", gettext_lazy("New incompatibility"))
+_route("management", "segregation-rule-edit", "settings-roles", gettext_lazy("Edit incompatibility"))
 _route("management", "segregation-rule-delete", "settings-roles")
-_route("management", "role-assignment-create", "settings-users", "Nova atribuição de papel")
-_route("management", "role-assignment-edit", "settings-users", "Editar atribuição de papel")
+_route("management", "role-assignment-create", "settings-users", gettext_lazy("New role assignment"))
+_route("management", "role-assignment-edit", "settings-users", gettext_lazy("Edit role Assignment"))
 _route("management", "role-assignment-delete", "settings-users")
 _route("management", "unit-list", "settings-units")
 _route("management", "reference-data", "settings-units")
-_route("management", "unit-create", "settings-units", "Nova unidade")
-_route("management", "unit-edit", "settings-units", "Editar unidade")
+_route("management", "unit-create", "settings-units", gettext_lazy("New Unit"))
+_route("management", "unit-edit", "settings-units", gettext_lazy("Edit drive"))
 _route("management", "integration-list", "integrations")
-_route("management", "integration-create", "integrations", "Nova integração")
-_route("management", "integration-edit", "integrations", "Editar integração")
+_route("management", "integration-create", "integrations", gettext_lazy("New integration"))
+_route("management", "integration-edit", "integrations", gettext_lazy("Edit Integration"))
 _routes(
     "management",
     "integrations",
@@ -1058,40 +1124,46 @@ _routes(
 )
 _route("management", "reference-value-list", "reference-values")
 for _route_name, _label in (
-    ("reference-value-create", "Novo valor de seleção"),
-    ("reference-value-edit", "Editar valor de seleção"),
+    ("reference-value-create", gettext_lazy("New selection value")),
+    ("reference-value-edit", gettext_lazy("Edit Selection Value")),
 ):
     _route("management", _route_name, "reference-values", _label)
 _route("management", "audit-list", "audit")
 
-_route("compliance", "catalog-list", "guiding_documents", "Catálogo SCF")
+_route("compliance", "catalog-list", "guiding_documents", gettext_lazy("SCF Catalogue"))
 _route(
     "compliance",
     "catalog-detail",
     "guiding_documents",
-    "Catálogo SCF",
+    gettext_lazy("SCF Catalogue"),
     label_source="release.version",
     label_prefix="SCF ",
-    parents=(("Catálogo SCF", "compliance:catalog-list"),),
+    parents=((gettext_lazy("SCF Catalogue"), "compliance:catalog-list"),),
 )
 _route(
     "compliance",
     "control-detail",
     "guiding_documents",
-    "Controle SCF",
+    gettext_lazy("SCF Control"),
     label_source="control.code",
-    parents=(("Catálogo SCF", "compliance:catalog-list"),),
+    parents=((gettext_lazy("SCF Catalogue"), "compliance:catalog-list"),),
 )
 
-_route("compliance", "effective-control-list", "compliance-programs", "Controles efetivos")
-_route("compliance", "tracking-list", "compliance-findings", "Pendências de conformidade")
+_route("compliance", "effective-control-list", "compliance-programs", gettext_lazy("Effective controls"))
+_route("compliance", "tracking-list", "compliance-findings", gettext_lazy("Conformity trends"))
 _route("compliance", "program-list", "compliance-programs")
-_route("compliance", "program-create", "compliance-programs", "Novo programa")
-_route("compliance", "program-detail", "compliance-programs", "Programa", label_source="program.code")
-_route("compliance", "program-edit", "compliance-programs", "Editar programa")
+_route("compliance", "program-create", "compliance-programs", gettext_lazy("New Program"))
+_route(
+    "compliance",
+    "program-detail",
+    "compliance-programs",
+    gettext_lazy("Program"),
+    label_source="program.code",
+)
+_route("compliance", "program-edit", "compliance-programs", gettext_lazy("Edit Program"))
 _route("compliance", "program-archive", "compliance-programs")
 _program_parent = BreadcrumbSpec(
-    "Programa",
+    gettext_lazy("Program"),
     "compliance:program-detail",
     label_source="program.code",
     url_arg_sources=("program.pk",),
@@ -1100,26 +1172,26 @@ _route(
     "compliance",
     "program-edit",
     "compliance-programs",
-    "Editar programa",
+    gettext_lazy("Edit Program"),
     context_parents=(_program_parent,),
 )
 _route(
     "compliance",
     "baseline-create",
     "compliance-programs",
-    "Nova revisão",
+    gettext_lazy("New revision"),
     context_parents=(_program_parent,),
 )
 _route(
     "compliance",
     "baseline-detail",
     "compliance-programs",
-    "Linha de base",
+    gettext_lazy("Baseline"),
     label_source="baseline.revision",
-    label_prefix="Linha de base r",
+    label_prefix=gettext_lazy("Baseline r"),
     context_parents=(
         BreadcrumbSpec(
-            "Programa",
+            gettext_lazy("Program"),
             "compliance:program-detail",
             label_source="baseline.program.code",
             url_arg_sources=("baseline.program_id",),
@@ -1142,17 +1214,29 @@ _routes(
     ),
 )
 _route(
-    "compliance", "program-control-edit", "compliance-programs", "Configurar controle", label_source="title"
+    "compliance",
+    "program-control-edit",
+    "compliance-programs",
+    gettext_lazy("Configure Control"),
+    label_source="title",
 )
-_route("compliance", "control-test-create", "compliance-programs", "Novo teste", label_source="title")
-_route("compliance", "exception-create", "compliance-programs", "Nova exceção", label_source="title")
+_route(
+    "compliance", "control-test-create", "compliance-programs", gettext_lazy("New test"), label_source="title"
+)
+_route(
+    "compliance",
+    "exception-create",
+    "compliance-programs",
+    gettext_lazy("New exception"),
+    label_source="title",
+)
 
 _route("compliance", "campaign-list", "compliance-campaigns")
 _route(
     "compliance",
     "campaign-create",
     "compliance-campaigns",
-    "Nova campanha",
+    gettext_lazy("New campaign"),
     context_parents=(_program_parent,),
 )
 _route("compliance", "program-control-search", "compliance-campaigns")
@@ -1160,20 +1244,20 @@ _route(
     "compliance",
     "campaign-detail",
     "compliance-campaigns",
-    "Campanha",
+    gettext_lazy("Campaign"),
     label_source="campaign.name",
     context_parents=(
         BreadcrumbSpec(
-            "Programa",
+            gettext_lazy("Program"),
             "compliance:program-detail",
             label_source="campaign.program.code",
             url_arg_sources=("campaign.program_id",),
         ),
         BreadcrumbSpec(
-            "Linha de base",
+            gettext_lazy("Baseline"),
             "compliance:baseline-detail",
             label_source="campaign.baseline.revision",
-            label_prefix="Linha de base r",
+            label_prefix=gettext_lazy("Baseline r"),
             url_arg_sources=("campaign.baseline_id",),
         ),
     ),
@@ -1184,24 +1268,24 @@ _route(
     "compliance",
     "assessment-detail",
     "compliance-assessments",
-    "Avaliação",
+    gettext_lazy("Evaluation"),
     label_source="assessment.program_control.control.code",
     context_parents=(
         BreadcrumbSpec(
-            "Programa",
+            gettext_lazy("Program"),
             "compliance:program-detail",
             label_source="assessment.campaign.program.code",
             url_arg_sources=("assessment.campaign.program_id",),
         ),
         BreadcrumbSpec(
-            "Linha de base",
+            gettext_lazy("Baseline"),
             "compliance:baseline-detail",
             label_source="assessment.campaign.baseline.revision",
-            label_prefix="Linha de base r",
+            label_prefix=gettext_lazy("Baseline r"),
             url_arg_sources=("assessment.campaign.baseline_id",),
         ),
         BreadcrumbSpec(
-            "Campanha",
+            gettext_lazy("Campaign"),
             "compliance:campaign-detail",
             label_source="assessment.campaign.name",
             url_arg_sources=("assessment.campaign_id",),
@@ -1212,25 +1296,25 @@ _route(
     "compliance",
     "assessment-execute",
     "compliance-assessments",
-    "Executar avaliação",
+    gettext_lazy("Execute evaluation"),
     label_source="assessment.program_control.control.code",
-    label_prefix="Executar ",
+    label_prefix=gettext_lazy("Run"),
     context_parents=(
         BreadcrumbSpec(
-            "Programa",
+            gettext_lazy("Program"),
             "compliance:program-detail",
             label_source="assessment.campaign.program.code",
             url_arg_sources=("assessment.campaign.program_id",),
         ),
         BreadcrumbSpec(
-            "Linha de base",
+            gettext_lazy("Baseline"),
             "compliance:baseline-detail",
             label_source="assessment.campaign.baseline.revision",
-            label_prefix="Linha de base r",
+            label_prefix=gettext_lazy("Baseline r"),
             url_arg_sources=("assessment.campaign.baseline_id",),
         ),
         BreadcrumbSpec(
-            "Campanha",
+            gettext_lazy("Campaign"),
             "compliance:campaign-detail",
             label_source="assessment.campaign.name",
             url_arg_sources=("assessment.campaign_id",),
@@ -1254,7 +1338,7 @@ _route(
     "compliance",
     "external-audit-engagement-create",
     "compliance-external-audits",
-    "Nova auditoria externa",
+    gettext_lazy("New external audit"),
     label_source="title",
     context_parents=(_program_parent,),
 )
@@ -1262,11 +1346,11 @@ _route(
     "compliance",
     "external-audit-engagement-detail",
     "compliance-external-audits",
-    "Auditoria externa",
+    gettext_lazy("External audit"),
     label_source="engagement.reference",
     context_parents=(
         BreadcrumbSpec(
-            "Programa",
+            gettext_lazy("Program"),
             "compliance:program-detail",
             label_source="engagement.program.code",
             url_arg_sources=("engagement.program_id",),
@@ -1275,13 +1359,13 @@ _route(
 )
 _route("compliance", "external-audit-engagement-close", "compliance-external-audits")
 _external_audit_parent = BreadcrumbSpec(
-    "Auditoria",
+    gettext_lazy("Audit"),
     "compliance:external-audit-engagement-detail",
     label_source="engagement.reference",
     url_arg_sources=("engagement.pk",),
 )
 _external_audit_program_parent = BreadcrumbSpec(
-    "Programa",
+    gettext_lazy("Program"),
     "compliance:program-detail",
     label_source="engagement.program.code",
     url_arg_sources=("engagement.program_id",),
@@ -1290,7 +1374,7 @@ _route(
     "compliance",
     "external-audit-diligence-create",
     "compliance-external-audits",
-    "Nova diligência",
+    gettext_lazy("New diligence"),
     label_source="title",
     context_parents=(_external_audit_program_parent, _external_audit_parent),
 )
@@ -1298,17 +1382,17 @@ _route(
     "compliance",
     "external-audit-diligence-detail",
     "compliance-external-audits",
-    "Diligência",
+    gettext_lazy("Diligence"),
     label_source="diligence.reference",
     context_parents=(
         BreadcrumbSpec(
-            "Programa",
+            gettext_lazy("Program"),
             "compliance:program-detail",
             label_source="diligence.engagement.program.code",
             url_arg_sources=("diligence.engagement.program_id",),
         ),
         BreadcrumbSpec(
-            "Auditoria",
+            gettext_lazy("Audit"),
             "compliance:external-audit-engagement-detail",
             label_source="diligence.engagement.reference",
             url_arg_sources=("diligence.engagement_id",),
@@ -1319,23 +1403,23 @@ _route(
     "compliance",
     "external-audit-diligence-extension-request",
     "compliance-external-audits",
-    "Solicitar prorrogação",
+    gettext_lazy("Request extension"),
     label_source="title",
     context_parents=(
         BreadcrumbSpec(
-            "Programa",
+            gettext_lazy("Program"),
             "compliance:program-detail",
             label_source="diligence.engagement.program.code",
             url_arg_sources=("diligence.engagement.program_id",),
         ),
         BreadcrumbSpec(
-            "Auditoria",
+            gettext_lazy("Audit"),
             "compliance:external-audit-engagement-detail",
             label_source="diligence.engagement.reference",
             url_arg_sources=("diligence.engagement_id",),
         ),
         BreadcrumbSpec(
-            "Diligência",
+            gettext_lazy("Diligence"),
             "compliance:external-audit-diligence-detail",
             label_source="diligence.reference",
             url_arg_sources=("diligence.pk",),
@@ -1360,7 +1444,7 @@ _route(
     "compliance",
     "external-report-create",
     "compliance-external-reports",
-    "Novo relatório recebido",
+    gettext_lazy("New report received"),
     label_source="title",
     context_parents=(_external_audit_program_parent, _external_audit_parent),
 )
@@ -1368,17 +1452,17 @@ _route(
     "compliance",
     "external-report-detail",
     "compliance-external-reports",
-    "Relatório recebido",
+    gettext_lazy("Report received"),
     label_source="report.reference",
     context_parents=(
         BreadcrumbSpec(
-            "Programa",
+            gettext_lazy("Program"),
             "compliance:program-detail",
             label_source="report.program.code",
             url_arg_sources=("report.program_id",),
         ),
         BreadcrumbSpec(
-            "Auditoria",
+            gettext_lazy("Audit"),
             "compliance:external-audit-engagement-detail",
             label_source="report.engagement.reference",
             url_arg_sources=("report.engagement_id",),
@@ -1394,23 +1478,23 @@ _route(
     "compliance",
     "external-finding-create",
     "compliance-external-reports",
-    "Novo achado",
+    gettext_lazy("New Find"),
     label_source="title",
     context_parents=(
         BreadcrumbSpec(
-            "Programa",
+            gettext_lazy("Program"),
             "compliance:program-detail",
             label_source="report.program.code",
             url_arg_sources=("report.program_id",),
         ),
         BreadcrumbSpec(
-            "Auditoria",
+            gettext_lazy("Audit"),
             "compliance:external-audit-engagement-detail",
             label_source="report.engagement.reference",
             url_arg_sources=("report.engagement_id",),
         ),
         BreadcrumbSpec(
-            "Relatório",
+            gettext_lazy("Report"),
             "compliance:external-report-detail",
             label_source="report.reference",
             url_arg_sources=("report.pk",),
@@ -1423,23 +1507,23 @@ _route(
     "compliance",
     "finding-detail",
     "compliance-findings",
-    "Achado",
+    gettext_lazy("Found"),
     label_source="finding.title",
     context_parents=(
         BreadcrumbSpec(
-            "Programa",
+            gettext_lazy("Program"),
             "compliance:program-detail",
             label_source="finding.program.code",
             url_arg_sources=("finding.program_id",),
         ),
         BreadcrumbSpec(
-            "Auditoria",
+            gettext_lazy("Audit"),
             "compliance:external-audit-engagement-detail",
             label_source="finding.external_report.engagement.reference",
             url_arg_sources=("finding.external_report.engagement_id",),
         ),
         BreadcrumbSpec(
-            "Relatório",
+            gettext_lazy("Report"),
             "compliance:external-report-detail",
             label_source="finding.external_report.reference",
             url_arg_sources=("finding.external_report_id",),
@@ -1447,7 +1531,7 @@ _route(
     ),
 )
 _finding_parent = BreadcrumbSpec(
-    "Achado",
+    gettext_lazy("Found"),
     "compliance:finding-detail",
     label_source="finding.title",
     url_arg_sources=("finding.pk",),
@@ -1456,23 +1540,23 @@ _route(
     "compliance",
     "finding-reassess",
     "compliance-campaigns",
-    "Reavaliar controle",
+    gettext_lazy("Reevaluate control"),
     context_parents=(_program_parent, _finding_parent),
 )
 _finding_program_parent = BreadcrumbSpec(
-    "Programa",
+    gettext_lazy("Program"),
     "compliance:program-detail",
     label_source="finding.program.code",
     url_arg_sources=("finding.program_id",),
 )
 _finding_audit_parent = BreadcrumbSpec(
-    "Auditoria",
+    gettext_lazy("Audit"),
     "compliance:external-audit-engagement-detail",
     label_source="finding.external_report.engagement.reference",
     url_arg_sources=("finding.external_report.engagement_id",),
 )
 _finding_report_parent = BreadcrumbSpec(
-    "Relatório",
+    gettext_lazy("Report"),
     "compliance:external-report-detail",
     label_source="finding.external_report.reference",
     url_arg_sources=("finding.external_report_id",),
@@ -1481,7 +1565,7 @@ _route(
     "compliance",
     "finding-edit",
     "compliance-findings",
-    "Editar achado",
+    gettext_lazy("Edit Found"),
     label_source="title",
     context_parents=(
         _finding_program_parent,
@@ -1494,7 +1578,7 @@ _route(
     "compliance",
     "finding-action-create",
     "compliance-findings",
-    "Nova providência",
+    gettext_lazy("New action"),
     label_source="title",
     context_parents=(
         _finding_program_parent,
@@ -1507,7 +1591,7 @@ _route(
     "compliance",
     "finding-deadline-extension-request",
     "compliance-findings",
-    "Solicitar prorrogação",
+    gettext_lazy("Request extension"),
     label_source="title",
     context_parents=(
         _finding_program_parent,
@@ -1530,15 +1614,15 @@ _routes(
         "finding-deadline-extension-decide",
     ),
 )
-_route("compliance", "report-list", "exports", "Conformidade", local_item="compliance-reports")
+_route("compliance", "report-list", "exports", gettext_lazy("Compliance"), local_item="compliance-reports")
 _route(
     "compliance",
     "report-request",
     "exports",
-    "Nova exportação",
+    gettext_lazy("New export"),
     label_source="title",
     local_item="compliance-reports",
-    parents=(("Conformidade", "compliance:report-list"),),
+    parents=((gettext_lazy("Compliance"), "compliance:report-list"),),
     context_parents=(_program_parent,),
 )
 _route("compliance", "report-download", "exports", local_item="compliance-reports")
@@ -1597,15 +1681,17 @@ def _empty_state() -> dict[str, object]:
 
 
 LOCAL_ITEMS = {
-    "compliance-reports": NavigationItem("compliance-reports", "Conformidade", "compliance:report-list"),
+    "compliance-reports": NavigationItem(
+        "compliance-reports", gettext_lazy("Compliance"), "compliance:report-list"
+    ),
     "planning-objectives": NavigationItem(
-        "planning-objectives", "Objetivos Estratégicos de TIC", "management:objective-list"
+        "planning-objectives", gettext_lazy("Strategic IT objectives"), "management:objective-list"
     ),
     "contract-reviews": NavigationItem(
-        "contract-reviews", "Fiscalizações", "management:contract-review-list"
+        "contract-reviews", gettext_lazy("Contract reviews"), "management:contract-review-list"
     ),
     "publication-sources": NavigationItem(
-        "publication-sources", "Preparar conteúdo", "management:publication-source-list"
+        "publication-sources", gettext_lazy("Prepare content"), "management:publication-source-list"
     ),
 }
 
@@ -1637,7 +1723,7 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
 
     if item == "exports":
         primary = [
-            _local_link("exports", label="Contratos", active=local_item == "exports"),
+            _local_link("exports", label=gettext("Contracts"), active=local_item == "exports"),
         ]
         if compliance_access:
             primary.append(_local_link("compliance-reports", active=local_item == "compliance-reports"))
@@ -1645,12 +1731,12 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
 
     if item == "planning":
         return {
-            "label": "Planejamento",
+            "label": gettext("Planning"),
             "primary": [
                 _local_link(
                     "planning-cycles",
                     item_key="planning",
-                    label="Ciclos e planos",
+                    label=gettext("Cycles and plans"),
                     active=local_item == "planning-cycles",
                 ),
                 _local_link("planning-objectives", active=local_item == "planning-objectives"),
@@ -1660,7 +1746,7 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
 
     if area == "compliance":
         local_labels = {
-            "compliance-external-audits": "Auditorias",
+            "compliance-external-audits": gettext("Audits"),
         }
         secondary = [
             _local_link(entry.key, label=local_labels.get(entry.key), active=local_item == entry.key)
@@ -1677,7 +1763,7 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
         primary = [
             _local_link(
                 "compliance-programs",
-                label="Programas",
+                label=gettext("Programs"),
                 active=local_item == "compliance-programs",
             ),
         ]
@@ -1728,7 +1814,7 @@ def management_navigation_state(request, *, compliance_access: bool = False) -> 
         return state
 
     breadcrumbs: list[dict[str, str | bool]] = [
-        {"label": "Área de gestão", "url": reverse("management:dashboard")}
+        {"label": gettext("Management area"), "url": reverse("management:dashboard")}
     ]
     if item.section:
         breadcrumbs.append({"label": SECTIONS[item.section]})
@@ -1802,31 +1888,45 @@ for _pdca_route in (
     "planning-improvement-create",
     "planning-improvement-verify",
 ):
-    _route("management", _pdca_route, "planning", current_label="PDCA e compromissos")
+    _route("management", _pdca_route, "planning", current_label=gettext_lazy("PDCA and commitments"))
 
 
 for _grc_route, _grc_label in (
-    ("risk-program", "Programa institucional"),
-    ("risk-admit", "Incluir no programa institucional"),
-    ("risk-treatment", "Tratamento do risco"),
-    ("risk-referral-download", "Documento de deliberação"),
-    ("grc-report-list", "Relatórios periódicos de TI"),
-    ("grc-profile-edit", "Configurar modelo de relatório"),
-    ("grc-report-create", "Preparar relatório"),
-    ("grc-report-edit", "Editar relatório"),
-    ("grc-report-detail", "Relatório periódico"),
-    ("grc-report-download", "Arquivo do relatório"),
-    ("grc-report-action", "Acompanhar relatório"),
-    ("grc-correspondence-download", "Documento de comunicação"),
+    ("risk-program", gettext_lazy("Organisational programme")),
+    ("risk-admit", gettext_lazy("Include in organizational programme")),
+    ("risk-treatment", gettext_lazy("Risk treatment")),
+    ("risk-referral-download", gettext_lazy("Deliberation document")),
+    ("grc-report-list", gettext_lazy("Periodic IT reports")),
+    ("grc-profile-edit", gettext_lazy("Configure Report Template")),
+    ("grc-report-create", gettext_lazy("Prepare Report")),
+    ("grc-report-edit", gettext_lazy("Edit Report")),
+    ("grc-report-detail", gettext_lazy("Periodic report")),
+    ("grc-report-download", gettext_lazy("Report file")),
+    ("grc-report-action", gettext_lazy("Track report")),
+    ("grc-correspondence-download", gettext_lazy("Communication document")),
 ):
     _route("management", _grc_route, "risks", current_label=_grc_label)
 
-_route("compliance", "test-revisions", "compliance", current_label="Revisões do procedimento")
-_route("compliance", "finding-disposition", "compliance", current_label="Destinação do achado")
-_route("compliance", "assessment-rta", "compliance", current_label="Relatório de testes de auditoria")
+_route("compliance", "test-revisions", "compliance", current_label=gettext_lazy("Review of the procedure"))
+_route(
+    "compliance", "finding-disposition", "compliance", current_label=gettext_lazy("Destination of the Find")
+)
+_route("compliance", "assessment-rta", "compliance", current_label=gettext_lazy("Audit test report"))
 
 for _ppm_route in ("ppm-dashboard", "ppm-create", "ppm-detail", "ppm-edit", "ppm-action"):
-    _route("management", _ppm_route, "projects", current_label="Programas e portfólios")
+    _route("management", _ppm_route, "projects", current_label=gettext_lazy("Programs and portfolios"))
 
-for _release_route in ("release-list", "release-workspace", "release-record", "release-detail", "release-create", "release-edit", "release-action", "release-version-create", "release-version-edit", "release-version-download", "release-project-create"):
-    _route("management", _release_route, "releases", current_label="Versões e releases")
+for _release_route in (
+    "release-list",
+    "release-workspace",
+    "release-record",
+    "release-detail",
+    "release-create",
+    "release-edit",
+    "release-action",
+    "release-version-create",
+    "release-version-edit",
+    "release-version-download",
+    "release-project-create",
+):
+    _route("management", _release_route, "releases", current_label=gettext_lazy("Versions and releases"))

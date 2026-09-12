@@ -1,30 +1,31 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% block content %}
 <div class="container py-4">
   <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-      <h1 class="h3 mb-1">Matriz de segregação de funções</h1>
-      <p class="text-muted mb-0">Papéis incompatíveis não podem ser acumulados por uma mesma pessoa.</p>
+      <h1 class="h3 mb-1">{% translate "Function segregation matrix" %}</h1>
+      <p class="text-muted mb-0">{% translate "Incompatible roles cannot be accumulated by the same person." %}</p>
     </div>
-    <a class="btn btn-primary" href="{% url 'management:segregation-rule-create' %}">Nova incompatibilidade</a>
+    <a class="btn btn-primary" href="{% url 'management:segregation-rule-create' %}">{% translate "New incompatibility" %}</a>
   </div>
   {% include "management/_list_filters.html" %}
   <div class="table-responsive mb-3">
     <table class="table table-sm table-bordered align-middle text-center">
-      <caption class="caption-top">Visão simétrica das incompatibilidades ativas</caption>
+      <caption class="caption-top">{% translate "Symmetric view of active incompatibilities" %}</caption>
       <thead>
         <tr>
-          <th scope="col" class="text-start">Papel</th>
-          {% for role in roles %}<th scope="col" title="{{ role.name }}">{{ role.code }}</th>{% endfor %}
+          <th scope="col" class="text-start">{% translate "Role" %}</th>
+          {% for role in roles %}<th scope="col" title="{{ role.display_name }}">{{ role.code }}</th>{% endfor %}
         </tr>
       </thead>
       <tbody>
       {% for row in matrix %}
         <tr>
-          <th scope="row" class="text-start">{{ row.role.name }}</th>
+          <th scope="row" class="text-start">{{ row.role.display_name }}</th>
           {% for cell in row.cells %}
             <td class="{% if cell.diagonal %}table-light{% elif cell.incompatible %}table-danger{% else %}table-success{% endif %}">
-              {% if cell.diagonal %}—{% elif cell.incompatible %}×{% else %}✓{% endif %}
+              {% if cell.diagonal %}—{% elif cell.incompatible %}{% translate "×" %}{% else %}✓{% endif %}
             </td>
           {% endfor %}
         </tr>
@@ -34,23 +35,23 @@
   </div>
   <div class="table-responsive">
     <table class="table align-middle">
-      <thead><tr><th>Papel</th><th>Incompatível com</th><th>Motivo</th><th>Situação</th><th></th></tr></thead>
+      <thead><tr><th>{% translate "Role" %}</th><th>{% translate "Incompatible with" %}</th><th>{% translate "Reason" %}</th><th>{% translate "Status" %}</th><th></th></tr></thead>
       <tbody>
       {% for rule in rules %}
         <tr>
           <td>{{ rule.role_a.name }}</td>
           <td>{{ rule.role_b.name }}</td>
           <td>{{ rule.reason }}</td>
-          <td>{{ rule.active|yesno:"Ativa,Inativa" }}</td>
+          <td>{{ rule.active|yesno:_("Active, Inactive") }}</td>
           <td class="text-end">
-            <a class="btn-icon btn btn-sm btn-outline-secondary" title="Editar incompatibilidade" aria-label="Editar incompatibilidade entre {{ rule.role_a.name }} e {{ rule.role_b.name }}" href="{% url 'management:segregation-rule-edit' rule.pk %}">{% include "_action_icon.html" with name="edit" label="Editar incompatibilidade" %}</a>
+            <a class="btn-icon btn btn-sm btn-outline-secondary" title="{% translate "Edit incompatibility" %}" aria-label="{% blocktranslate with value0=rule.role_a.name value1=rule.role_b.name %}Edit incompatibility between {{ value0 }} and {{ value1 }}{% endblocktranslate %}" href="{% url 'management:segregation-rule-edit' rule.pk %}">{% include "_action_icon.html" with name="edit" label=_("Edit incompatibility") %}</a>
             <form method="post" class="d-inline" action="{% url 'management:segregation-rule-delete' rule.pk %}">
-              {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remover</button>
+              {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">{% translate "Remove" %}</button>
             </form>
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="5" class="text-muted">Nenhuma incompatibilidade configurada.</td></tr>
+        <tr><td colspan="5" class="text-muted">{% translate "No incompatibilities configured." %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

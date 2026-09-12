@@ -62,24 +62,25 @@ def test_duplicate_contract_child_preserves_form_and_existing_record(client, use
 
 def test_import_rejects_invalid_dates_money_and_status():
     data = {
-        "Nº CONTRATO": "REVIEW",
-        "ANO": "2026",
-        "EMPRESA": "Fornecedor",
-        "CNPJ": "11222333000181",
-        "OBJETO": "Objeto",
-        "ÁREA DO GESTOR": "TIC",
-        "GESTOR": "Gestor",
-        "FISCAL": "Fiscal",
-        "INICIAL": "2026-01-01",
-        "FINAL": "31/02/2027",
-        "VALOR ORIGINAL": "mil reais",
-        "STATUS": "NÃO RENOVARR",
+        "number": "REVIEW",
+        "year": "2026",
+        "supplier_name": "Fornecedor",
+        "tax_id": "11222333000181",
+        "tax_country": "BR",
+        "object": "Objeto",
+        "unit": "TIC",
+        "manager": "Gestor",
+        "technical_reviewer": "Fiscal",
+        "start_date": "2026-01-01",
+        "end_date": "31/02/2027",
+        "value": "mil reais",
+        "status": "NÃO RENOVARR",
     }
     normalized, messages, fatal = _normalize_row(data)
     assert fatal
-    assert any("FINAL" in message for message in messages)
-    assert any("VALOR ORIGINAL" in message for message in messages)
-    assert any("STATUS" in message for message in messages)
+    assert any("end_date" in message for message in messages)
+    assert any("value" in message for message in messages)
+    assert any("status" in message for message in messages)
 
 
 def test_export_preserves_selected_unit_in_worker(client, user_factory, contract, other_unit):
@@ -505,7 +506,7 @@ def test_completed_continuity_exercise_exposes_full_result(client, unit, user_fa
         led_by=manager,
         outcome="SUCCESS",
         findings="ACHADO COMPLETO DO EXERCÍCIO",
-        corrective_actions="Uma ação corretiva com mais de doze palavras para demonstrar a leitura integral até o MARCADOR_FINAL",
+        corrective_actions="Uma ação corretiva com mais de doze palavras para demonstrar a leitura integral até o MARCADOR_end_date",
         action_due=date(2026, 1, 15),
         legacy_unplanned=True,
     )
@@ -534,7 +535,7 @@ def test_invalid_csv_cannot_overwrite_existing_contract(user_factory, contract):
 
     actor = user_factory(role=Role.CONTRACT_MANAGER)
     original_object = contract.object
-    csv = f"Nº CONTRATO;ANO;EMPRESA;CNPJ;OBJETO;ÁREA DO GESTOR;INICIAL;FINAL;VALOR ORIGINAL\n{contract.number};{contract.year};Fornecedor;11222333000181;Objeto alterado;TIC;2026-01-01;31/02/2027;mil reais\n"
+    csv = f"number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value\n{contract.number};{contract.year};Fornecedor;11222333000181;BR;Objeto alterado;TIC;2026-01-01;31/02/2027;mil reais\n"
     batch = stage_csv(csv.encode(), "invalid.csv", actor)
     assert batch.summary["INVALID"] == 1
     with pytest.raises(ValidationError, match="linhas inválidas"):

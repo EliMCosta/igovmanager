@@ -11,6 +11,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.services.evidence import inspect_evidence_file
 from core.models import (
@@ -166,21 +167,21 @@ def _project_activity(
 
 def _require_task_access(actor, task: Task) -> None:
     if not can_view_task(actor, task):
-        raise PermissionDenied("Você não pode acessar esta tarefa.")
+        raise PermissionDenied(gettext("You can't access this task."))
 
 
 def _require_task_editor(actor, task: Task, *, action: str = "update") -> None:
     if task.is_terminal:
-        raise ValidationError("Tarefas encerradas são imutáveis.")
+        raise ValidationError(gettext("Closed tasks are immutable."))
     if not has_action_capability(
         actor,
         CapabilityCode.TASKS_MANAGE,
         action,
         unit_id=_scope_value(task.unit_id),
     ):
-        raise PermissionDenied("Você não possui permissão para editar esta tarefa.")
+        raise PermissionDenied(gettext("You do not have permission to edit this task."))
     if task.assignee_id != actor.pk and not can_manage_task(actor, task, action=action):
-        raise PermissionDenied("Você não pode alterar esta tarefa.")
+        raise PermissionDenied(gettext("You can't change this task."))
 
 
 def _set_project_products(actor, project, products):
@@ -190,7 +191,7 @@ def _set_project_products(actor, project, products):
     products = list(products)
     visible = scope_queryset(Product.objects.all(), actor)
     if any(not visible.filter(pk=product.pk).exists() for product in products):
-        raise PermissionDenied("Um produto vinculado está fora do seu escopo.")
+        raise PermissionDenied(gettext("A linked product is out of its scope."))
     # Preserve links outside the editor's scope instead of silently deleting them.
     project.products.remove(*project.products.filter(pk__in=visible.values("pk")))
     project.products.add(*products)
@@ -224,7 +225,7 @@ def create_project(
         "create",
         unit_id=_scope_value(getattr(unit, "pk", unit)),
     ):
-        raise PermissionDenied("Você não pode criar projetos neste escopo.")
+        raise PermissionDenied(gettext("You cannot create projects in this scope."))
     project = Project(
         code=code,
         title=title,
@@ -250,7 +251,7 @@ def create_project(
         user=manager,
         defaults={"unit": unit, "added_by": actor},
     )
-    _project_activity(project, actor, "CREATED", "Projeto criado.")
+    _project_activity(project, actor, "CREATED", gettext("Project created."))
     return project
 
 
@@ -261,7 +262,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="update"):
-        raise PermissionDenied("Você não pode administrar este projeto.")
+        raise PermissionDenied(gettext("You can't run this project."))
     controlled = {
         "title",
         "description",
@@ -290,7 +291,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
             user=project.manager,
             defaults={"unit": project.unit, "added_by": actor},
         )
-    _project_activity(project, actor, "UPDATED", "Dados do projeto atualizados.")
+    _project_activity(project, actor, "UPDATED", gettext("Project data updated."))
     return project
 
 
@@ -301,13 +302,13 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
     lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="execute"):
-        raise PermissionDenied("Você não pode administrar este projeto.")
+        raise PermissionDenied(gettext("You can't run this project."))
     if target_status == ProjectStatus.COMPLETED:
         charter = getattr(project, "charter", None)
         if charter and not (charter.acceptance.strip() and charter.lessons_learned.strip()):
-            raise ValidationError("Registre o aceite e as lições aprendidas no termo de encerramento.")
+            raise ValidationError(gettext("Register the accepted and lessons learned at the closing term."))
         if project.okr_cycles.filter(state="ACTIVE").exists():
-            raise ValidationError("Encerre os ciclos OKR ativos antes de concluir o projeto.")
+            raise ValidationError(gettext("Close the active OKR cycles before completing the project."))
     transitions = {
         ProjectStatus.PLANNED: {ProjectStatus.ACTIVE, ProjectStatus.CANCELLED},
         ProjectStatus.ACTIVE: {
@@ -320,22 +321,25 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
         ProjectStatus.CANCELLED: set(),
     }
     if target_status not in transitions[project.status]:
-        raise ValidationError("Transição de projeto inválida.")
+        raise ValidationError(gettext("Invalid project transition."))
     if target_status in {ProjectStatus.CANCELLED, ProjectStatus.PAUSED} and not justification.strip():
-        raise ValidationError("Informe a justificativa para esta transição.")
+        raise ValidationError(gettext("Please state the justification for this transition."))
     if target_status in TERMINAL_PROJECT_STATUSES:
         # Empty structural records have no executable work to close separately.
         from .project_services import rollup
 
         project.tasks.filter(structure_type="PACKAGE", children__isnull=True).exclude(
             status__in=TERMINAL_TASK_STATUSES
-        ).update(status="DONE" if target_status == ProjectStatus.COMPLETED else "CANCELLED", closed_at=timezone.now())
+        ).update(
+            status="DONE" if target_status == ProjectStatus.COMPLETED else "CANCELLED",
+            closed_at=timezone.now(),
+        )
         rollup(project)
     if (
         target_status in TERMINAL_PROJECT_STATUSES
         and project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
     ):
-        raise ValidationError("Encerre todas as tarefas antes de encerrar o projeto.")
+        raise ValidationError(gettext("Close all tasks before closing the project."))
     previous = project.status
     project.status = target_status
     project.status_note = justification.strip()
@@ -347,7 +351,9 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
         project,
         actor,
         "STATUS_CHANGED",
-        f"Situação alterada de {ProjectStatus(previous).label} para {project.get_status_display()}.",
+        gettext("Situation changed from {value0} to {value1}.").format(
+            value0=f"{ProjectStatus(previous).label}", value1=f"{project.get_status_display()}"
+        ),
         metadata={"from": previous, "to": target_status, "justification": justification.strip()},
     )
     return project
@@ -357,18 +363,18 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
 def add_project_member(*, actor, project: Project, user, unit) -> ProjectMember:
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="assign"):
-        raise PermissionDenied("Você não pode administrar a equipe deste projeto.")
+        raise PermissionDenied(gettext("You cannot manage the team of this project."))
     member = ProjectMember(project=project, user=user, unit=unit, added_by=actor)
     member.full_clean()
     try:
         member.save()
     except IntegrityError as exc:
-        raise ValidationError("Este usuário já integra o projeto.") from exc
+        raise ValidationError(gettext("This user already integrates the project.")) from exc
     _project_activity(
         project,
         actor,
         "MEMBER_ADDED",
-        f"{user.get_username()} foi incluído na equipe.",
+        gettext("{value0} was included in the team.").format(value0=f"{user.get_username()}"),
         metadata={"user_id": user.pk, "unit_id": str(getattr(unit, "pk", "") or "")},
     )
     return member
@@ -378,11 +384,16 @@ def add_project_member(*, actor, project: Project, user, unit) -> ProjectMember:
 def remove_project_member(*, actor, member: ProjectMember) -> None:
     member = ProjectMember.objects.select_for_update().select_related("project", "user").get(pk=member.pk)
     if not can_manage_project(actor, member.project, action="assign"):
-        raise PermissionDenied("Você não pode administrar a equipe deste projeto.")
+        raise PermissionDenied(gettext("You cannot manage the team of this project."))
     project = member.project
     username = member.user.get_username()
     member.delete()
-    _project_activity(project, actor, "MEMBER_REMOVED", f"{username} foi removido da equipe.")
+    _project_activity(
+        project,
+        actor,
+        "MEMBER_REMOVED",
+        gettext("{value0} has been removed from the team.").format(value0=f"{username}"),
+    )
 
 
 def _can_create_task_for(actor, *, project, unit, assignee, pooled: bool) -> bool:
@@ -435,12 +446,12 @@ def create_task(
     if project:
         project = Project.objects.select_for_update().get(pk=project.pk)
         if project.status in TERMINAL_PROJECT_STATUSES:
-            raise ValidationError("Não é possível criar tarefas em projeto encerrado.")
+            raise ValidationError(gettext("Tasks cannot be created in a closed project."))
         if unit is None:
             unit = project.unit
     pooled = assignee is None
     if not _can_create_task_for(actor, project=project, unit=unit, assignee=assignee, pooled=pooled):
-        raise PermissionDenied("Você não pode criar esta tarefa.")
+        raise PermissionDenied(gettext("You can't create this task."))
     task = Task(
         project=project,
         unit=unit,
@@ -466,12 +477,14 @@ def create_task(
     resolve_parent(task, actor)
     task.full_clean()
     task.save()
-    _task_activity(task, actor, "CREATED", "Tarefa criada.")
+    _task_activity(task, actor, "CREATED", gettext("Job created."))
     if task.structure_type == "ACTIVITY" and assignee and assignee.pk != actor.pk:
         _notify(
             assignee,
-            key=f"work:task:{task.pk}:assigned:{task.updated_at.isoformat()}",
-            title="Nova tarefa atribuída",
+            key="work:task:{value0}:assigned:{value1}".format(
+                value0=f"{task.pk}", value1=f"{task.updated_at.isoformat()}"
+            ),
+            title=gettext_lazy("New assigned task"),
             message=task.title,
             link=_task_link(task),
         )
@@ -485,9 +498,9 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     if task.is_terminal and task.structure_type != "PACKAGE":
-        raise ValidationError("Tarefas encerradas são imutáveis.")
+        raise ValidationError(gettext("Closed tasks are immutable."))
     if task.source_managed:
-        raise ValidationError("Campos desta tarefa são controlados pelo módulo de origem.")
+        raise ValidationError(gettext("Fields of this task are controlled by the source module."))
     self_owned = bool(
         task.project_id is None and task.created_by_id == actor.pk and task.assignee_id == actor.pk
     )
@@ -497,9 +510,9 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         "update",
         unit_id=_scope_value(task.unit_id),
     ):
-        raise PermissionDenied("Você não possui permissão para editar esta tarefa.")
+        raise PermissionDenied(gettext("You do not have permission to edit this task."))
     if not self_owned and not can_manage_task(actor, task):
-        raise PermissionDenied("Você não pode editar esta tarefa.")
+        raise PermissionDenied(gettext("You cannot edit this task."))
     editable = {
         "project",
         "unit",
@@ -530,16 +543,16 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         assignee=task.assignee,
         pooled=task.assignee_id is None,
     ):
-        raise PermissionDenied("Você não pode mover esta tarefa para esse escopo.")
+        raise PermissionDenied(gettext("You cannot move this task to that scope."))
     from .project_services import is_group, rollup
 
     dates_changed = any(
         field in changes and changes[field] != value for field, value in previous_dates.items()
     )
     if is_group(task) and dates_changed:
-        raise ValidationError("Datas de agrupadores são calculadas pelos filhos.")
+        raise ValidationError(gettext("Group dates are calculated by the children."))
     if dates_changed and (task.incoming_dependencies.exists() or task.outgoing_dependencies.exists()):
-        raise ValidationError("Use a simulação de cronograma para alterar datas conectadas.")
+        raise ValidationError(gettext("Use the schedule simulation to change connected dates."))
     task.updated_by = actor
     from .hierarchy import resolve_parent
 
@@ -548,7 +561,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     task.save()
     if previous_project_id and previous_project_id != task.project_id:
         rollup(Project.objects.get(pk=previous_project_id))
-    _task_activity(task, actor, "UPDATED", "Dados da tarefa atualizados.")
+    _task_activity(task, actor, "UPDATED", gettext("Task data updated."))
     return task
 
 
@@ -563,11 +576,13 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
         .get(pk=task.pk)
     )
     if task.is_terminal:
-        raise ValidationError("Não é possível atribuir tarefa encerrada.")
+        raise ValidationError(gettext("Unable to assign completed task."))
     if not can_reassign_task(actor, task):
-        raise PermissionDenied("Você não pode atribuir esta tarefa.")
+        raise PermissionDenied(gettext("You can't assign this task."))
     if assignee is None:
-        raise ValidationError("Use a ação de devolução à fila e informe a justificativa.")
+        raise ValidationError(
+            gettext("Use the action of returning to the queue and inform the justification.")
+        )
     previous = task.assignee
     task.assignee = assignee
     task.claimed_at = None
@@ -579,7 +594,7 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
         task,
         actor,
         "ASSIGNED" if assignee else "UNASSIGNED",
-        f"Responsável alterado para {assignee or 'fila de tarefas'}.",
+        gettext("Responsible person changed to {value0}.").format(value0=f"{assignee or 'fila de tarefas'}"),
         metadata={
             "from": getattr(previous, "pk", None),
             "to": getattr(assignee, "pk", None),
@@ -588,8 +603,10 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
     if assignee and assignee != previous:
         _notify(
             assignee,
-            key=f"work:task:{task.pk}:assigned:{task.updated_at.isoformat()}",
-            title="Tarefa atribuída",
+            key="work:task:{value0}:assigned:{value1}".format(
+                value0=f"{task.pk}", value1=f"{task.updated_at.isoformat()}"
+            ),
+            title=gettext_lazy("Task assigned"),
             message=task.title,
             link=_task_link(task),
         )
@@ -607,18 +624,18 @@ def claim_task(*, actor, task: Task) -> Task:
         .get(pk=task.pk)
     )
     if task.assignee_id:
-        raise TaskClaimConflict("Esta tarefa já foi assumida por outra pessoa.")
+        raise TaskClaimConflict(gettext("This task has already been taken on by someone else."))
     if not can_claim_task(actor, task):
-        raise PermissionDenied("Você não pode assumir esta tarefa.")
+        raise PermissionDenied(gettext("You can't take on this task."))
     if not user_meets_task_requirement(actor, task):
-        raise PermissionDenied("Você não possui a função requerida.")
+        raise PermissionDenied(gettext("You do not have the required function."))
     task.assignee = actor
     task.claimed_at = timezone.now()
     task.updated_by = actor
     task.full_clean()
     task.save()
     apply_source_assignment(task=task, assignee=actor, actor=actor)
-    _task_activity(task, actor, "CLAIMED", "Tarefa assumida da fila.")
+    _task_activity(task, actor, "CLAIMED", gettext("Job taken from the queue."))
     return task
 
 
@@ -629,14 +646,14 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
     lock_graph()
     justification = justification.strip()
     if not justification:
-        raise ValidationError("Informe a justificativa da devolução.")
+        raise ValidationError(gettext("Please state the justification for the return."))
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     if task.is_terminal:
-        raise ValidationError("Tarefa encerrada não pode voltar à fila.")
+        raise ValidationError(gettext("Job done can't go back in line."))
     if not (task.required_role_id or task.required_capability_id):
-        raise ValidationError("Esta tarefa não possui função de fila de tarefas registrada.")
+        raise ValidationError(gettext("This task has no registered task queue function."))
     if task.assignee_id != actor.pk and not can_reassign_task(actor, task):
-        raise PermissionDenied("Você não pode devolver esta tarefa.")
+        raise PermissionDenied(gettext("You can't return this task."))
     from .project_services import guard_execution_reset
 
     guard_execution_reset(task)
@@ -654,7 +671,7 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         task,
         actor,
         "RETURNED_TO_POOL",
-        "Tarefa devolvida à fila.",
+        gettext("Job returned to the queue."),
         metadata={"from": getattr(previous, "pk", None), "justification": justification},
     )
     return task
@@ -662,7 +679,9 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
 
 def _require_task_executor(actor, task: Task) -> None:
     if not can_execute_task(actor, task):
-        raise PermissionDenied("Somente o responsável atual ou o gestor do projeto pode executar esta ação.")
+        raise PermissionDenied(
+            gettext("Only the current person responsible or the project manager can perform this action.")
+        )
 
 
 def _require_task_planning(task: Task) -> None:
@@ -683,7 +702,7 @@ def _require_task_planning(task: Task) -> None:
         from governance.services.pdca import require_project
 
         if task.project.status != ProjectStatus.ACTIVE:
-            raise ValidationError("Ative o projeto antes de executar a tarefa.")
+            raise ValidationError(gettext("Activate the project before performing the task."))
         require_project(task.project)
 
 
@@ -705,7 +724,7 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
         permission_action,
         unit_id=_scope_value(task.unit_id),
     ):
-        raise PermissionDenied("Você não possui a permissão para esta ação da tarefa.")
+        raise PermissionDenied(gettext("You do not have the permission for this task action."))
     from .project_services import guard_transition
 
     guard_transition(task, action, dependencies=dependencies, grouped=grouped)
@@ -724,75 +743,75 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
     if action == "start":
         _require_task_executor(actor, task)
         if task.project_id and task.project.status != ProjectStatus.ACTIVE:
-            raise ValidationError("Ative o projeto antes de iniciar a tarefa.")
+            raise ValidationError(gettext("Activate the project before starting the task."))
         if task.status not in {TaskStatus.TODO, TaskStatus.WAITING, TaskStatus.BLOCKED}:
-            raise ValidationError("Somente tarefas pendentes podem ser iniciadas ou retomadas.")
+            raise ValidationError(gettext("Only pending tasks can be started or resumed."))
         _require_task_planning(task)
         task.status = TaskStatus.IN_PROGRESS
         task.status_note = ""
     elif action == "wait":
         _require_task_executor(actor, task)
         if task.status != TaskStatus.IN_PROGRESS:
-            raise ValidationError("Somente tarefa em andamento pode ficar aguardando.")
+            raise ValidationError(gettext("Only task in progress can stand by."))
         if not justification:
-            raise ValidationError("Informe o motivo da espera.")
+            raise ValidationError(gettext("Tell me why you're waiting."))
         task.status = TaskStatus.WAITING
         task.status_note = justification
     elif action == "block":
         _require_task_executor(actor, task)
         if task.status not in {TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.WAITING}:
-            raise ValidationError("Esta tarefa não pode ser bloqueada.")
+            raise ValidationError(gettext("This task cannot be blocked."))
         if not justification:
-            raise ValidationError("Informe o impedimento.")
+            raise ValidationError(gettext("Report the hindrance."))
         task.status = TaskStatus.BLOCKED
         task.status_note = justification
     elif action == "done":
         _require_task_executor(actor, task)
         if task.source_managed:
-            raise ValidationError("Conclua esta tarefa no módulo de origem.")
+            raise ValidationError(gettext("Complete this task in the source module."))
         if task.project_id and task.status == TaskStatus.TODO and task.project.status != ProjectStatus.ACTIVE:
-            raise ValidationError("Ative o projeto antes de executar a tarefa.")
+            raise ValidationError(gettext("Activate the project before performing the task."))
         if task.status not in {
             TaskStatus.IN_PROGRESS,
             TaskStatus.WAITING,
             TaskStatus.BLOCKED,
             TaskStatus.TODO,
         }:
-            raise ValidationError("Esta tarefa não pode ser concluída.")
+            raise ValidationError(gettext("This task cannot be completed."))
         if task.checklist.filter(completed_at__isnull=True).exists():
-            raise ValidationError("Conclua todos os itens do checklist.")
+            raise ValidationError(gettext("Complete all items in the checklist."))
         _require_task_planning(task)
         task.status = TaskStatus.DONE
         task.closed_at = timezone.now()
         task.status_note = justification
     elif action == "cancel":
         if not can_manage_task(actor, task, action="delete"):
-            raise PermissionDenied("Você não pode cancelar esta tarefa.")
+            raise PermissionDenied(gettext("You can't cancel this task."))
         if task.source_managed:
-            raise ValidationError("Cancele esta tarefa no módulo de origem.")
+            raise ValidationError(gettext("Cancel this task in the source module."))
         if task.is_terminal:
-            raise ValidationError("A tarefa já está encerrada.")
+            raise ValidationError(gettext("The task is already over."))
         if not justification:
-            raise ValidationError("Informe o motivo do cancelamento.")
+            raise ValidationError(gettext("Inform the reason for the cancellation."))
         task.status = TaskStatus.CANCELLED
         task.closed_at = timezone.now()
         task.status_note = justification
     elif action == "reopen":
         if not can_manage_task(actor, task):
-            raise PermissionDenied("Você não pode reabrir esta tarefa.")
+            raise PermissionDenied(gettext("You can't reopen this task."))
         if task.source_managed:
-            raise ValidationError("A reabertura deve ocorrer no módulo de origem.")
+            raise ValidationError(gettext("The reopening shall occur in the source module."))
         if not task.is_terminal:
-            raise ValidationError("Somente tarefa encerrada pode ser reaberta.")
+            raise ValidationError(gettext("Only completed task can be reopened."))
         if task.project_id and task.project.status in TERMINAL_PROJECT_STATUSES:
-            raise ValidationError("Não é possível reabrir tarefa de projeto encerrado.")
+            raise ValidationError(gettext("Unable to reopen closed project task."))
         if not justification:
-            raise ValidationError("Informe o motivo da reabertura.")
+            raise ValidationError(gettext("Tell me why it's reopened."))
         task.status = TaskStatus.TODO
         task.closed_at = None
         task.status_note = justification
     else:
-        raise ValidationError("Ação de tarefa inválida.")
+        raise ValidationError(gettext("Invalid task action."))
 
     if dependencies is not None:
         task._gantt_execution_unstarted = action == "reopen" or (
@@ -829,7 +848,9 @@ def transition_task(*, actor, task: Task, action: str, justification: str = "") 
         task,
         actor,
         "STATUS_CHANGED",
-        f"Situação alterada de {TaskStatus(previous).label} para {task.get_status_display()}.",
+        gettext("Situation changed from {value0} to {value1}.").format(
+            value0=f"{TaskStatus(previous).label}", value1=f"{task.get_status_display()}"
+        ),
         metadata={"from": previous, "to": task.status, "justification": justification},
     )
     if task.status == TaskStatus.BLOCKED:
@@ -840,8 +861,12 @@ def transition_task(*, actor, task: Task, action: str, justification: str = "") 
                 continue
             _notify(
                 recipient,
-                key=(f"work:task:{task.pk}:blocked:{task.updated_at.isoformat()}:{recipient.pk}"),
-                title="Tarefa bloqueada",
+                key=(
+                    "work:task:{value0}:blocked:{value1}:{value2}".format(
+                        value0=f"{task.pk}", value1=f"{task.updated_at.isoformat()}", value2=f"{recipient.pk}"
+                    )
+                ),
+                title=gettext_lazy("Task blocked"),
                 message=f"{task.title}: {justification}",
                 link=_task_link(task),
                 severity=NotificationSeverity.WARNING,
@@ -856,10 +881,12 @@ def add_checklist_item(*, actor, task: Task, title: str) -> TaskChecklistItem:
     position = (task.checklist.order_by("-position").values_list("position", flat=True).first() or 0) + 1
     item = TaskChecklistItem(task=task, title=title.strip(), position=position)
     if not item.title:
-        raise ValidationError("Informe o item do checklist.")
+        raise ValidationError(gettext("Inform the checklist item."))
     item.full_clean()
     item.save()
-    _task_activity(task, actor, "CHECKLIST_ADDED", f"Item adicionado: {item.title}")
+    _task_activity(
+        task, actor, "CHECKLIST_ADDED", gettext("Item added: {value0}").format(value0=f"{item.title}")
+    )
     return item
 
 
@@ -870,11 +897,11 @@ def toggle_checklist_item(*, actor, item: TaskChecklistItem) -> TaskChecklistIte
     if item.completed_at:
         item.completed_at = None
         item.completed_by = None
-        description = f"Item reaberto: {item.title}"
+        description = gettext("Item reopened: {value0}").format(value0=f"{item.title}")
     else:
         item.completed_at = timezone.now()
         item.completed_by = actor
-        description = f"Item concluído: {item.title}"
+        description = gettext("Item completed: {value0}").format(value0=f"{item.title}")
     item.full_clean()
     item.save()
     _task_activity(item.task, actor, "CHECKLIST_TOGGLED", description)
@@ -901,11 +928,11 @@ def add_comment(*, actor, task: Task, body: str) -> TaskComment:
         "create",
         unit_id=_scope_value(task.unit_id),
     ):
-        raise PermissionDenied("Você não possui permissão para comentar nesta tarefa.")
+        raise PermissionDenied(gettext("You are not allowed to comment on this task."))
     comment = TaskComment(task=task, author=actor, body=body)
     comment.save()
     TaskFollower.objects.get_or_create(task=task, user=actor)
-    _task_activity(task, actor, "COMMENTED", "Comentário adicionado.")
+    _task_activity(task, actor, "COMMENTED", gettext("Comment added."))
 
     usernames = set(MENTION_RE.findall(comment.body))
     mentioned = get_user_model().objects.filter(username__in=usernames, is_active=True)
@@ -916,8 +943,10 @@ def add_comment(*, actor, task: Task, body: str) -> TaskComment:
         mentioned_ids.add(user.pk)
         _notify(
             user,
-            key=f"work:task:{task.pk}:comment:{comment.pk}:mention:{user.pk}",
-            title="Você foi mencionado em uma tarefa",
+            key="work:task:{value0}:comment:{value1}:mention:{value2}".format(
+                value0=f"{task.pk}", value1=f"{comment.pk}", value2=f"{user.pk}"
+            ),
+            title=gettext_lazy("You were mentioned in a task"),
             message=f"{actor.get_username()}: {comment.body[:300]}",
             link=_task_link(task),
         )
@@ -929,8 +958,10 @@ def add_comment(*, actor, task: Task, body: str) -> TaskComment:
             continue
         _notify(
             follower.user,
-            key=f"work:task:{task.pk}:comment:{comment.pk}:follower:{follower.user_id}",
-            title="Novo comentário em tarefa acompanhada",
+            key="work:task:{value0}:comment:{value1}:follower:{value2}".format(
+                value0=f"{task.pk}", value1=f"{comment.pk}", value2=f"{follower.user_id}"
+            ),
+            title=gettext_lazy("New comment on task accompanied"),
             message=f"{actor.get_username()}: {comment.body[:300]}",
             link=_task_link(task),
         )
@@ -941,7 +972,7 @@ def add_comment(*, actor, task: Task, body: str) -> TaskComment:
 def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = None) -> TaskAttachment:
     task = Task.objects.select_for_update().get(pk=task.pk)
     if task.is_terminal:
-        raise ValidationError("Anexos de tarefa encerrada são imutáveis.")
+        raise ValidationError(gettext("Closed task attachments are immutable."))
     _require_task_access(actor, task)
     if not has_action_capability(
         actor,
@@ -949,9 +980,9 @@ def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = N
         "create",
         unit_id=_scope_value(task.unit_id),
     ):
-        raise PermissionDenied("Você não possui permissão para anexar arquivos nesta tarefa.")
+        raise PermissionDenied(gettext("You do not have permission to attach files to this task."))
     if comment and comment.task_id != task.pk:
-        raise ValidationError("O comentário não pertence a esta tarefa.")
+        raise ValidationError(gettext("The comment does not belong to this task."))
     if comment is None or (
         comment.author_id != actor.pk and task.assignee_id != actor.pk and not can_manage_task(actor, task)
     ):
@@ -969,7 +1000,9 @@ def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = N
     )
     attachment.full_clean()
     attachment.save()
-    _task_activity(task, actor, "ATTACHMENT_ADDED", f"Anexo adicionado: {original_name}")
+    _task_activity(
+        task, actor, "ATTACHMENT_ADDED", gettext("Annex added: {value0}").format(value0=f"{original_name}")
+    )
     return attachment
 
 
@@ -981,24 +1014,24 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
     attachment = TaskAttachment.objects.select_for_update().select_related("task").get(pk=attachment.pk)
     task = attachment.task
     if task.is_terminal:
-        raise ValidationError("Anexos de tarefa encerrada são imutáveis.")
+        raise ValidationError(gettext("Closed task attachments are immutable."))
     if attachment.removed_at:
-        raise ValidationError("Este anexo já foi retirado.")
+        raise ValidationError(gettext("This annex has already been removed."))
     if not has_action_capability(
         actor,
         CapabilityCode.TASKS_MANAGE,
         "delete",
         unit_id=_scope_value(task.unit_id),
     ):
-        raise PermissionDenied("Você não possui permissão para retirar anexos desta tarefa.")
+        raise PermissionDenied(gettext("You do not have permission to remove attachments from this task."))
     if attachment.uploaded_by_id != actor.pk and not can_manage_task(
         actor,
         task,
         action="delete",
     ):
-        raise PermissionDenied("Você não pode retirar este anexo.")
+        raise PermissionDenied(gettext("You can't remove this annex."))
     if attachment.okrcheckin_set.exists():
-        raise ValidationError("Este anexo é evidência de um check-in e deve ser preservado.")
+        raise ValidationError(gettext("This annex is evidence of a check-in and should be preserved."))
     storage = attachment.file.storage
     stored_name = attachment.file.name
     attachment.removed_at = timezone.now()
@@ -1007,7 +1040,12 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
     attachment.full_clean()
     attachment.save()
     transaction.on_commit(lambda: storage.delete(stored_name))
-    _task_activity(task, actor, "ATTACHMENT_REMOVED", f"Anexo retirado: {attachment.original_name}")
+    _task_activity(
+        task,
+        actor,
+        "ATTACHMENT_REMOVED",
+        gettext("Annex withdrawn: {value0}").format(value0=f"{attachment.original_name}"),
+    )
     return attachment
 
 
@@ -1021,14 +1059,14 @@ def configure_pool_policy(
         "update",
         unit_id=_scope_value(getattr(unit, "pk", unit)),
     ):
-        raise PermissionDenied("Você não pode configurar filas de tarefas neste escopo.")
+        raise PermissionDenied(gettext("You cannot configure task queues in this scope."))
     lookup = {"unit": unit}
     if required_role:
         lookup["required_role"] = required_role
     elif required_capability:
         lookup["required_capability"] = required_capability
     else:
-        raise ValidationError("Selecione um papel ou uma permissão.")
+        raise ValidationError(gettext("Select a role or a permission."))
     policy, _ = TaskPoolPolicy.objects.select_for_update().get_or_create(
         **lookup,
         defaults={"configured_by": actor, "self_claim_enabled": self_claim_enabled},
@@ -1041,6 +1079,8 @@ def configure_pool_policy(
 
 
 def _source_defaults(spec: SourceTaskSpec) -> dict:
+    from core.audit import json_value
+
     return {
         "title": spec.title[:240],
         "description": spec.description,
@@ -1057,7 +1097,7 @@ def _source_defaults(spec: SourceTaskSpec) -> dict:
         "source_object_id": spec.source_object_id,
         "source_url": spec.source_url,
         "source_managed": True,
-        "source_snapshot": spec.snapshot,
+        "source_snapshot": json_value(spec.snapshot),
     }
 
 
@@ -1067,16 +1107,16 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
 
     lock_graph()
     if spec.required_role_id and spec.required_capability_id:
-        raise ValidationError("A responsabilidade exige papel ou permissão, nunca ambos.")
+        raise ValidationError(gettext("Responsibility requires role or permission, never both."))
     if not spec.assignee_id and not (spec.required_role_id or spec.required_capability_id):
-        raise ValidationError("A responsabilidade de origem não possui destinatário.")
+        raise ValidationError(gettext("The origin responsibility has no addressee."))
     task = Task.objects.select_for_update().filter(source_key=spec.source_key).first()
     defaults = _source_defaults(spec)
     if task is None:
         task = Task(source_key=spec.source_key, created_by=actor, updated_by=actor, **defaults)
         task.full_clean()
         task.save()
-        _task_activity(task, actor, "SOURCE_CREATED", "Tarefa materializada pelo módulo de origem.")
+        _task_activity(task, actor, "SOURCE_CREATED", gettext("Task materialized by the source module."))
         return task, "created"
     was_terminal = task.is_terminal
     same_open_pool = bool(
@@ -1128,17 +1168,17 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
     task.full_clean()
     task.save()
     if was_terminal:
-        _task_activity(task, actor, "SOURCE_REOPENED", "Responsabilidade reaberta na origem.")
+        _task_activity(task, actor, "SOURCE_REOPENED", gettext("Liability reopened at source."))
         return task, "reopened"
     if responsibility_changed:
         _task_activity(
             task,
             actor,
             "SOURCE_REASSIGNED",
-            "Responsabilidade seguinte sincronizada pelo módulo de origem.",
+            gettext("Next responsibility synchronized by the source module."),
         )
         return task, "updated"
-    _task_activity(task, actor, "SOURCE_UPDATED", "Tarefa sincronizada com o módulo de origem.")
+    _task_activity(task, actor, "SOURCE_UPDATED", gettext("Task synchronized with source module."))
     return task, "updated"
 
 
@@ -1153,7 +1193,7 @@ def close_source_task(*, source_key: str, cancelled: bool = False, actor=None) -
     previous = task.status
     task.status = TaskStatus.CANCELLED if cancelled else TaskStatus.DONE
     task.closed_at = timezone.now()
-    task.status_note = "Encerrada pelo módulo de origem."
+    task.status_note = gettext("Closed by the source module.")
     task.updated_by = actor
     task.full_clean()
     task.save()
@@ -1197,9 +1237,9 @@ def emit_deadline_alerts(*, today=None) -> dict[str, int]:
         delta = (task.due_date - today).days
         moment = "D-3" if delta == 3 else "DUE" if delta == 0 else "D+1"
         title = {
-            "D-3": "Prazo de tarefa em três dias",
-            "DUE": "Prazo de tarefa vence hoje",
-            "D+1": "Tarefa em atraso",
+            "D-3": gettext_lazy("Task time in three days"),
+            "DUE": gettext_lazy("Task deadline expires today"),
+            "D+1": gettext_lazy("Delayed task"),
         }[moment]
         recipients = (
             [task.assignee]
@@ -1207,7 +1247,12 @@ def emit_deadline_alerts(*, today=None) -> dict[str, int]:
             else list(_task_managers(task))
         )
         for recipient in recipients:
-            dedup_key = f"work:deadline:{task.pk}:{task.due_date.isoformat()}:{moment}:{recipient.pk}"
+            dedup_key = "work:deadline:{value0}:{value1}:{value2}:{value3}".format(
+                value0=f"{task.pk}",
+                value1=f"{task.due_date.isoformat()}",
+                value2=f"{moment}",
+                value3=f"{recipient.pk}",
+            )
             existed = Notification.objects.filter(dedup_key=dedup_key).exists()
             notification = _notify(
                 recipient,

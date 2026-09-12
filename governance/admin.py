@@ -169,8 +169,8 @@ class ITProcessAdmin(CapabilityAdminMixin, admin.ModelAdmin):
 @admin.register(Supplier)
 class SupplierAdmin(CapabilityAdminMixin, admin.ModelAdmin):
     configuration_capability = CapabilityCode.SUPPLIERS_MANAGE
-    list_display = ["legal_name", "cnpj", "status"]
-    search_fields = ["legal_name", "trade_name", "cnpj"]
+    list_display = ["legal_name", "tax_id", "status"]
+    search_fields = ["legal_name", "trade_name", "tax_id"]
     list_filter = ["status"]
 
 

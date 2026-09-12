@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import connections
 from django.db.models.signals import m2m_changed, post_delete, post_migrate, post_save, pre_save
 from django.dispatch import receiver
+from django.utils.translation import gettext
 
 from .access_control import ensure_access_catalog
 from .audit import audit_actor_id, audit_request_id, audit_source, serialize_instance
@@ -53,7 +54,9 @@ def validate_role_capabilities(sender, instance, action, reverse, pk_set, **kwar
             if value not in CONFIGURATION_CAPABILITIES and not str(value).startswith("settings.")
         }
         if invalid:
-            raise ValidationError("O papel Administrador pode conter somente permissões de configuração.")
+            raise ValidationError(
+                gettext("The Administrator role can only contain configuration permissions.")
+            )
     if action in {"pre_add", "pre_remove"} and not reverse and pk_set:
         # ModelForms and serializers validate the final set as well, but the
         # relation is public and is frequently changed directly by imports or
@@ -70,9 +73,7 @@ def validate_role_capabilities(sender, instance, action, reverse, pk_set, **kwar
         missing = missing_read_capabilities(current)
         if missing:
             raise ValidationError(
-                "As permissões de escrita exigem leitura explícita: "
-                + ", ".join(sorted(missing))
-                + "."
+                gettext("Writing permissions require explicit reading:") + ", ".join(sorted(missing)) + "."
             )
 
 

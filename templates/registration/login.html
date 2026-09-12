@@ -1,32 +1,33 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load static %}
 {% static 'img/icons.svg' as icon_sprite %}
-{% block title %}Entrar · Governança de TIC{% endblock %}
+{% block title %}{% translate "Login · ICT Governance" %}{% endblock %}
 {% block content %}
 <section class="login-section">
   <div class="container">
     <div class="login-shell">
-      <aside class="login-context" aria-label="Informações de acesso">
+      <aside class="login-context" aria-label="{% translate "Access information" %}">
         <div>
           <span class="brand-mark" aria-hidden="true">G</span>
-          <h2>Gestão segura do portfólio de TIC</h2>
-          <p>Ambiente para acompanhamento de contratos, serviços, riscos e decisões de governança.</p>
+          <h2>{% translate "Safe ICT portfolio management" %}</h2>
+          <p>{% translate "Environment for monitoring contracts, services, risks and governance decisions." %}</p>
         </div>
-        <span class="login-context-note"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> Acesso restrito a pessoas autorizadas</span>
+        <span class="login-context-note"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Access restricted to authorised persons" %}</span>
       </aside>
       <div class="login-card">
-        <span class="eyebrow text-primary">Área restrita</span>
-        <h1>Entrar na gestão</h1>
-        <p>Use suas credenciais institucionais para continuar.</p>
+        <span class="eyebrow text-primary">{% translate "Restricted area" %}</span>
+        <h1>{% translate "Join management" %}</h1>
+        <p>{% translate "Use your organizational credentials to continue." %}</p>
         <form method="post" novalidate>
           {% csrf_token %}
           {% include "management/_form_errors.html" %}
           {% for field in form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}
           <button class="btn btn-primary btn-lg w-100 mt-2" type="submit">
-            Entrar
+            {% translate "Sign in" %}
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
           </button>
-          <p class="form-text mt-3 mb-0">O TOTP protege exclusivamente a conta local de contingência e será configurado pela interface no primeiro acesso.</p>
+          <p class="form-text mt-3 mb-0">{% translate "TOTP exclusively protects the local contingency account and will be configured by the interface in the first access." %}</p>
         </form>
       </div>
     </div>

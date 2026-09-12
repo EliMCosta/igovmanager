@@ -66,10 +66,10 @@ def test_sync_pagination_failure_is_recorded_and_client_closed(glpi_connection, 
     client.list.return_value = [{"id": n} for n in range(1, 201)]
     monkeypatch.setattr(jobs, "client_for", lambda _: client)
     monkeypatch.setattr(jobs, "sync_external_item", Mock())
-    with pytest.raises(GLPIError, match="não avançou"):
+    with pytest.raises(GLPIError, match="did not advance"):
         jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
     glpi_connection.refresh_from_db()
-    assert "não avançou" in glpi_connection.last_error
+    assert "did not advance" in glpi_connection.last_error
     client.close.assert_called_once()
 
 
@@ -149,7 +149,7 @@ def test_email_without_confirmed_delivery_is_failed_and_can_be_retried(user_fact
     send = Mock(side_effect=[0, 1])
     monkeypatch.setattr(jobs, "send_mail", send)
     payload = {"notification_id": str(notification.pk)}
-    with pytest.raises(RuntimeError, match="não confirmou"):
+    with pytest.raises(RuntimeError, match="did not confirm"):
         jobs.send_notification_email(payload)
     notification.refresh_from_db()
     assert notification.email_state == EmailState.FAILED

@@ -486,7 +486,7 @@ def test_exports_both_formats_in_campaign_context_and_polls_until_ready(client, 
     assert set(reports.values_list("format", flat=True)) == {"PDF", "CSV"}
     assert all(
         BackgroundJob.objects.filter(
-            job_type="compliance.report.generate", payload={"report_id": str(report.pk)}
+            job_type="compliance.report.generate", payload__report_id=str(report.pk)
         ).exists()
         for report in reports
     )

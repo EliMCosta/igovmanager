@@ -12,6 +12,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
@@ -113,9 +114,9 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
     average_score = sum(sum(values) / 4 for values in score_rows) / len(score_rows) if score_rows else None
     page = _page(request, queryset)
     labels = {
-        "action-required": "avaliações aprovadas com ação pendente",
-        "overdue": "ações de fornecedores vencidas",
-        "latest-approved": "última avaliação aprovada por fornecedor e unidade",
+        "action-required": gettext("Approved evaluations pending action"),
+        "overdue": gettext("shares of expired suppliers"),
+        "latest-approved": gettext("last assessment approved by supplier and unit"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:supplier-evaluation-list"),
@@ -124,31 +125,31 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Fornecedor, unidade ou avaliador",
+                placeholder=gettext("Supplier, unit or appraiser"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
                 [
-                    ("action-required", "Ação pendente"),
-                    ("overdue", "Ação vencida"),
-                    ("latest-approved", "Última aprovada por fornecedor e unidade"),
+                    ("action-required", gettext("Pending action")),
+                    ("overdue", gettext("Deferred Action")),
+                    ("latest-approved", gettext("Last approved by supplier and unit")),
                 ],
-                empty_label="Histórico completo",
+                empty_label=gettext("Full History"),
             ),
             choice_filter(
                 "state",
-                "Situação",
+                gettext("Status"),
                 state,
                 EvaluationState.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
             dict(EvaluationState.choices).get(state),
         ],
@@ -162,7 +163,7 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
             "focus": focus,
             "state": state,
             "filter_summary": average_score,
-            "filter_summary_label": "Nota média do conjunto",
+            "filter_summary_label": gettext("Average score of the set"),
             "filter_summary_format": "decimal",
             "has_filter_summary": focus == "latest-approved",
             **filters,
@@ -212,9 +213,7 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
         and not evaluation.action_completed_at
         and (
             any(
-                has_action_capability(
-                    request.user, role, "execute", unit_id=str(evaluation.unit_id)
-                )
+                has_action_capability(request.user, role, "execute", unit_id=str(evaluation.unit_id))
                 for role in SUPPLIER_EVALUATION_REVIEW_ROLES
             )
         )
@@ -239,10 +238,7 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*SUPPLIER_EVALUATION_ROLES)
 def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
-    if not any(
-        has_action_capability(request.user, role, action)
-        for role in SUPPLIER_EVALUATION_ROLES
-    ):
+    if not any(has_action_capability(request.user, role, action) for role in SUPPLIER_EVALUATION_ROLES):
         raise PermissionDenied
     evaluation = get_object_or_404(SupplierEvaluation, pk=pk) if pk else None
     if evaluation:
@@ -253,9 +249,9 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
             *SUPPLIER_EVALUATION_ROLES,
         )
         if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
-            raise PermissionDenied("Somente avaliações editáveis podem ser alteradas.")
+            raise PermissionDenied(gettext("Only editable evaluations can be changed."))
         if evaluation.evaluator_id != request.user.pk:
-            raise PermissionDenied("Somente o avaliador responsável pode alterar a avaliação.")
+            raise PermissionDenied(gettext("Only the responsible evaluator can change the evaluation."))
     form = SupplierEvaluationForm(request.POST or None, instance=evaluation)
     _limit_form_units(
         form,
@@ -266,14 +262,14 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     form.fields["supplier"].queryset = scoped_suppliers(request.user)
     if request.method == "POST" and form.is_valid():
         saved = form.save()
-        messages.success(request, "Avaliação de fornecedor salva como rascunho.")
+        messages.success(request, gettext("Supplier evaluation saved as draft."))
         return redirect("management:supplier-evaluation-detail", pk=saved.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Avaliação de fornecedor",
+            "title": gettext_lazy("Supplier assessment"),
             "cancel_url": (
                 reverse("management:supplier-evaluation-detail", args=[evaluation.pk])
                 if evaluation
@@ -301,7 +297,7 @@ def supplier_evaluation_submit(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={evaluation.evaluator_id},
         )
         submit_supplier_evaluation(evaluation, request.user, reviewer)
-        messages.success(request, "Avaliação enviada ao revisor responsável.")
+        messages.success(request, gettext("Evaluation sent to the responsible reviewer."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:supplier-evaluation-detail", pk=pk)
@@ -319,7 +315,7 @@ def supplier_evaluation_return(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         return_supplier_evaluation(evaluation, request.user, reason=_posted_reason(request))
-        messages.success(request, "Avaliação devolvida para correção.")
+        messages.success(request, gettext("Evaluation returned for correction."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:supplier-evaluation-detail", pk=pk)
@@ -337,7 +333,7 @@ def supplier_evaluation_approve(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         approve_supplier_evaluation(evaluation, request.user)
-        messages.success(request, "Avaliação aprovada.")
+        messages.success(request, gettext("Approved evaluation."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:supplier-evaluation-detail", pk=pk)
@@ -361,7 +357,7 @@ def supplier_evaluation_reassign(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={evaluation.evaluator_id},
         )
         reassign_supplier_evaluation(evaluation, request.user, reviewer, reason=reason)
-        messages.success(request, "Revisor da avaliação alterado.")
+        messages.success(request, gettext("Reviewer of the amended assessment."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:supplier-evaluation-detail", pk=pk)
@@ -396,7 +392,7 @@ def supplier_evaluation_complete_action(request: HttpRequest, pk) -> HttpRespons
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Plano de ação concluído com evidência registrada.")
+            messages.success(request, gettext("Action plan completed with registered evidence."))
     else:
         messages.error(request, _form_error_message(form))
     return redirect("management:supplier-evaluation-detail", pk=pk)

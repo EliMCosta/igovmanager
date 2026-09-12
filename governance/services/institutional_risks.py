@@ -7,6 +7,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
@@ -37,7 +39,7 @@ def editable_risk(actor, risk):
     from governance.services.risks import can_manage_risk
 
     if not can_manage_risk(actor, risk) or actor.pk != risk.owner_id:
-        raise PermissionDenied("Somente o dono autorizado pode manter o tratamento do risco.")
+        raise PermissionDenied(gettext("Only the authorized owner can maintain the treatment of risk."))
 
 
 def is_confirmed_mcr(finding):
@@ -54,7 +56,7 @@ def is_confirmed_mcr(finding):
 @transaction.atomic
 def institutionalize(risk, actor, *, finding=None):
     if finding is None and not central_manager(actor):
-        raise PermissionDenied("Somente a gestão institucional pode incluir riscos manualmente.")
+        raise PermissionDenied(gettext("Only organizational management can include risks manually."))
     if finding is not None and not is_confirmed_mcr(finding) and not risk.program_id:
         return risk
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
@@ -89,8 +91,10 @@ def institutionalize(risk, actor, *, finding=None):
             notify(
                 user,
                 key=f"risk-institutional:{risk.pk}:{user.pk}",
-                title=f"Risco no programa institucional: {risk.code}",
-                message="Acompanhe o tratamento e a próxima mitigação.",
+                title=format_lazy(
+                    gettext_lazy("Risk in the organisational programme: {value0}"), value0=f"{risk.code}"
+                ),
+                message=gettext_lazy("Follow the treatment and the next mitigation."),
                 link=f"/gestao/governanca/riscos/{risk.pk}/",
             )
     return risk
@@ -141,7 +145,9 @@ def treatment_issues(risk):
         or latest.treatment_hash != treatment_hash(risk)
     ):
         return [
-            "O tratamento vigente exige decisão externa aprovada e anexada. Registre o envio e o retorno no risco."
+            gettext(
+                "The current treatment requires approved and attached external decision. Register sending and return at risk."
+            )
         ]
     return []
 
@@ -165,9 +171,11 @@ def send_treatment(risk, actor, *, authority, reference, expected_on, sent_on=No
         or expected_on < sent_on
         or sent_on > timezone.localdate()
     ):
-        raise ValidationError("Informe instância, protocolo e datas válidas de envio e retorno esperado.")
+        raise ValidationError(
+            gettext("Report instance, protocol and valid shipping dates and expected return.")
+        )
     if risk.referrals.filter(outcome="PENDING", treatment_hash=treatment_hash(risk)).exists():
-        raise ValidationError("Este tratamento já aguarda retorno externo.")
+        raise ValidationError(gettext("This treatment is already awaiting external return."))
     sent_name, sent_sha = "", ""
     if sent_document:
         sent_name, _, _, sent_sha = inspect_safe_pdf(sent_document)
@@ -195,11 +203,11 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
 
     _ensure_risk_manager(actor, referral.risk)
     if referral.outcome != "PENDING" or outcome not in {"APPROVED", "RETURNED", "REJECTED"}:
-        raise ValidationError("Retorno indisponível ou resultado inválido.")
+        raise ValidationError(gettext("Unavailable return or invalid result."))
     if not notes.strip() or decided_on is None or not referral.sent_on <= decided_on <= timezone.localdate():
-        raise ValidationError("Informe orientação e data válida da decisão.")
+        raise ValidationError(gettext("Inform guidance and valid date of decision."))
     if outcome == "APPROVED" and not document:
-        raise ValidationError("A aprovação exige documento PDF.")
+        raise ValidationError(gettext("Approval requires PDF document."))
     if document:
         name, _, _, digest = inspect_safe_pdf(document)
         referral.document = document
@@ -224,7 +232,7 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
     notify(
         referral.risk.owner,
         key=f"risk-return:{referral.pk}",
-        title=f"Retorno externo: {referral.risk.code}",
+        title=format_lazy(gettext_lazy("External return: {value0}"), value0=f"{referral.risk.code}"),
         message=notes,
         link=f"/gestao/governanca/riscos/{referral.risk_id}/",
     )
@@ -237,7 +245,7 @@ def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
 
     editable_risk(actor, risk)
     if not assignee.is_active or not due_date:
-        raise ValidationError("Informe responsável ativo e prazo.")
+        raise ValidationError(gettext("Report responsibly active and deadline."))
     task = create_task(
         actor=actor,
         title=title,
@@ -257,9 +265,11 @@ def validate_risk_progress(risk, *, previous=None, rationale=""):
         require_treatment(risk)
     if risk.status == "CLOSED" and changed_state:
         if risk.treatment_actions.exclude(task__status="DONE").exists():
-            raise ValidationError("Conclua todas as ações de mitigação antes de encerrar o risco.")
+            raise ValidationError(gettext("Complete all mitigation actions before closing the risk."))
         if not rationale.strip():
-            raise ValidationError("Justifique o encerramento e registre a avaliação residual atualizada.")
+            raise ValidationError(
+                gettext("Justify the closure and register the updated residual assessment.")
+            )
 
 
 def schedule_referral_followups():
@@ -272,7 +282,9 @@ def schedule_referral_followups():
         pending_task(
             referral,
             assignee=referral.risk.owner,
-            title=f"Cobrar retorno externo: {referral.reference}",
+            title=format_lazy(
+                gettext_lazy("Charge external return: {value0}"), value0=f"{referral.reference}"
+            ),
             url=f"/gestao/governanca/riscos/{referral.risk_id}/tratamento/",
             unit_id=referral.risk.unit_id,
             due_date=referral.expected_on,

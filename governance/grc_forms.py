@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import OrganizationUnit
 from governance.forms import StyledModelForm
@@ -9,10 +10,10 @@ from governance.services.grc_reports import DEFAULT_COLUMNS, validate_parameters
 
 class ReferralForm(StyledModelForm):
     field_descriptions = {
-        "authority": "Informe a instância à qual o tratamento foi encaminhado.",
-        "sent_on": "Informe a data da formalização externa.",
-        "expected_on": "Defina o prazo para acompanhar o retorno.",
-        "sent_document": "Anexe, se disponível, o PDF do tratamento enviado.",
+        "authority": gettext_lazy("Inform the instance to which the treatment was referred."),
+        "sent_on": gettext_lazy("Inform the date of external formalisation."),
+        "expected_on": gettext_lazy("Set the deadline to follow the return."),
+        "sent_document": gettext_lazy("Attach, if available, the PDF of the sent treatment."),
     }
 
     class Meta:
@@ -22,7 +23,9 @@ class ReferralForm(StyledModelForm):
 
 
 class ReturnForm(StyledModelForm):
-    field_descriptions = {"document": "Anexe o PDF da deliberação; obrigatório para aprovação."}
+    field_descriptions = {
+        "document": gettext_lazy("Attach the PDF of the deliberation; required for approval.")
+    }
 
     class Meta:
         model = RiskTreatmentReferral
@@ -52,36 +55,40 @@ class OrderedColumnsField(forms.Field):
 
 class GRCReportForm(StyledModelForm):
     field_descriptions = {
-        "cadence": "Escolha a frequência da prestação de informações.",
-        "as_of": "Defina a data-limite dos dados disponíveis para consolidação.",
-        "recipients": "Identifique DIGER e demais instâncias destinatárias.",
-        "layout": "Escolha tabela paisagem ou fichas com continuidade dos textos.",
-        "columns": "Selecione e ordene as informações dos dois formatos.",
-        "filter_status": "Restrinja os riscos pela situação.",
-        "filter_unit": "Restrinja os riscos pela unidade responsável.",
-        "filter_owner": "Restrinja os riscos pelo dono.",
-        "save_profile": "Dê um nome para reutilizar periodicidade, destinatários, filtros e colunas.",
+        "cadence": gettext_lazy("Choose the frequency of reporting."),
+        "as_of": gettext_lazy("Set the deadline for the data available for consolidation."),
+        "recipients": gettext_lazy("Identify DIGER and other target bodies."),
+        "layout": gettext_lazy("Choose landscape table or tokens with text continuity."),
+        "columns": gettext_lazy("Select and order information from both formats."),
+        "filter_status": gettext_lazy("Restrict the risks by the situation."),
+        "filter_unit": gettext_lazy("Restrict the risks for the unit responsible."),
+        "filter_owner": gettext_lazy("Restrict the risks for the owner."),
+        "save_profile": gettext_lazy("Give a name to reuse periodicity, recipients, filters and columns."),
     }
 
-    columns = OrderedColumnsField(label="Colunas selecionadas")
+    columns = OrderedColumnsField(label=gettext_lazy("Selected columns"))
     filter_status = forms.ChoiceField(
-        label="Situação do risco",
+        label=gettext_lazy("Risk situation"),
         required=False,
         choices=[
-            ("", "Todas"),
-            ("OPEN", "Aberto"),
-            ("TREATING", "Em tratamento"),
-            ("MONITORING", "Em monitoramento"),
-            ("CLOSED", "Encerrado"),
+            ("", gettext_lazy("All")),
+            ("OPEN", gettext_lazy("Open")),
+            ("TREATING", gettext_lazy("Under treatment")),
+            ("MONITORING", gettext_lazy("In monitoring")),
+            ("CLOSED", gettext_lazy("Closed")),
         ],
     )
     filter_unit = forms.ModelChoiceField(
-        label="Unidade responsável pelo risco", queryset=OrganizationUnit.objects.all(), required=False
+        label=gettext_lazy("Unit responsible for risk"),
+        queryset=OrganizationUnit.objects.all(),
+        required=False,
     )
     filter_owner = forms.ModelChoiceField(
-        label="Dono do risco", queryset=get_user_model().objects.filter(is_active=True), required=False
+        label=gettext_lazy("Risk owner"),
+        queryset=get_user_model().objects.filter(is_active=True),
+        required=False,
     )
-    save_profile = forms.CharField(label="Salvar como modelo (nome opcional)", required=False)
+    save_profile = forms.CharField(label=gettext_lazy("Save as template (optional name)"), required=False)
 
     class Meta:
         model = GRCReport
@@ -98,10 +105,10 @@ class GRCReportForm(StyledModelForm):
             "columns",
         ]
         labels = {
-            "kind": "Tipo de relatório",
-            "unit": "Unidade",
-            "cadence": "Periodicidade",
-            "layout": "Apresentação do PDF",
+            "kind": gettext_lazy("Reporting type"),
+            "unit": gettext_lazy("Unit"),
+            "cadence": gettext_lazy("Frequency"),
+            "layout": gettext_lazy("PDF presentation"),
         }
         widgets = {
             f: forms.DateInput(attrs={"type": "date"})
@@ -132,11 +139,11 @@ class GRCReportForm(StyledModelForm):
 
         kind = data.get("kind", "RISKS")
         if not can_report(self.actor, kind=kind, unit_id=getattr(data.get("unit"), "pk", None)):
-            raise forms.ValidationError("Você não possui acesso integral ao escopo selecionado.")
+            raise forms.ValidationError(gettext("You do not have full access to the selected scope."))
         if kind == "RISKS":
             self.instance.program = RiskManagementProgram.objects.get(code="RISCOS-TI")
             if data.get("unit"):
-                self.add_error("unit", "Use o filtro de unidade para restringir o relatório institucional.")
+                self.add_error("unit", gettext("Use the drive filter to restrict the organizational report."))
         else:
             self.instance.program = None
         self.instance.filters = {
@@ -157,8 +164,8 @@ class GRCReportForm(StyledModelForm):
 
 class CorrespondenceForm(StyledModelForm):
     field_descriptions = {
-        "authority": "Identifique a instância destinatária ou remetente.",
-        "document": "Anexe o PDF que comprova a comunicação externa.",
+        "authority": gettext_lazy("Identify the receiving body or sender."),
+        "document": gettext_lazy("Attach the PDF that proves external communication."),
     }
 
     class Meta:
@@ -175,12 +182,16 @@ class CorrespondenceForm(StyledModelForm):
 
 
 class TreatmentTaskForm(forms.Form):
-    title = forms.CharField(label="Ação de mitigação", max_length=240)
-    description = forms.CharField(label="Descrição", widget=forms.Textarea(attrs={"rows": 3}), required=False)
-    assignee = forms.ModelChoiceField(
-        label="Responsável", queryset=get_user_model().objects.filter(is_active=True)
+    title = forms.CharField(label=gettext_lazy("Mitigation action"), max_length=240)
+    description = forms.CharField(
+        label=gettext_lazy("Description"), widget=forms.Textarea(attrs={"rows": 3}), required=False
     )
-    due_date = forms.DateField(label="Prazo", widget=forms.DateInput(attrs={"type": "date"}))
+    assignee = forms.ModelChoiceField(
+        label=gettext_lazy("Owner"), queryset=get_user_model().objects.filter(is_active=True)
+    )
+    due_date = forms.DateField(
+        label=gettext_lazy("Time limit"), widget=forms.DateInput(attrs={"type": "date"})
+    )
 
 
 class GRCReportProfileForm(GRCReportForm):
@@ -190,11 +201,11 @@ class GRCReportProfileForm(GRCReportForm):
         model = GRCReportProfile
         fields = ["name", "kind", "unit", "cadence", "recipients", "active", "columns"]
         labels = {
-            "name": "Nome do modelo",
-            "kind": "Tipo de relatório",
-            "unit": "Unidade",
-            "cadence": "Periodicidade",
-            "active": "Gerar pendências nos próximos períodos",
+            "name": gettext_lazy("Template name"),
+            "kind": gettext_lazy("Reporting type"),
+            "unit": gettext_lazy("Unit"),
+            "cadence": gettext_lazy("Frequency"),
+            "active": gettext_lazy("Generate to-dos in the coming periods"),
         }
 
     def _post_clean(self):

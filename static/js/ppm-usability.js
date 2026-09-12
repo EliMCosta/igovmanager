@@ -11,15 +11,15 @@
         input.dispatchEvent(new Event('input', {bubbles:true}));
         input.dispatchEvent(new Event('change', {bubbles:true}));
       }
-      document.querySelector('[data-ppm-date-status]').textContent = 'Datas preenchidas. Revise e salve para confirmar a alteração.';
+      document.querySelector('[data-ppm-date-status]').textContent = gettext("Dates filled in. Review and save to confirm the change.");
     });
   }
   document.querySelectorAll('[data-ppm-search]').forEach(input => {
     const select = document.getElementById(input.dataset.ppmSearch);
     input.addEventListener('input', () => {
-      const query = input.value.trim().toLocaleLowerCase('pt-BR');
+      const query = input.value.trim().toLocaleLowerCase(window.govticLocale.language);
       for (const option of select.options) {
-        option.hidden = !!option.value && !option.textContent.toLocaleLowerCase('pt-BR').includes(query);
+        option.hidden = !!option.value && !option.textContent.toLocaleLowerCase(window.govticLocale.language).includes(query);
         option.disabled = option.hidden;
       }
       if (select.selectedOptions[0]?.hidden) select.value = '';
@@ -30,7 +30,7 @@
     const status = document.getElementById('id_status');
     if (status.value !== group.dataset.ppmGroupStatus && ['COMPLETED', 'CANCELLED'].includes(status.value)) {
       const title = document.getElementById('id_title').value;
-      if (!window.confirm(`Confirmar a situação ${status.selectedOptions[0].textContent} para ${title}?`)) {event.preventDefault(); event.stopPropagation();}
+      if (!window.confirm(interpolate(gettext("Set %(value1)s to %(value0)s?"), {value0: status.selectedOptions[0].textContent, value1: title}, true))) {event.preventDefault(); event.stopPropagation();}
     }
   });
 })();

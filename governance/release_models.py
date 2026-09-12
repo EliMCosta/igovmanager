@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
 
@@ -41,13 +42,19 @@ class ValidatedRecord(TimeStampedUUIDModel):
 
 
 class TechnicalDocument(ValidatedRecord):
-    code = models.CharField("Código", max_length=80)
-    title = models.CharField("Título", max_length=240)
-    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT)
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    description = models.TextField("Descrição", blank=True)
+    code = models.CharField(gettext_lazy("Code"), max_length=80)
+    title = models.CharField(gettext_lazy("Title"), max_length=240)
+    unit = models.ForeignKey(
+        "core.OrganizationUnit", on_delete=models.PROTECT, verbose_name=gettext_lazy("Unit")
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Owner")
+    )
+    description = models.TextField(gettext_lazy("Description"), blank=True)
 
     class Meta:
+        verbose_name = gettext_lazy("Technical document")
+        verbose_name_plural = gettext_lazy("Technical documents")
         ordering = ["code"]
         constraints = [models.UniqueConstraint(fields=["unit", "code"], name="release_document_code")]
 
@@ -56,15 +63,47 @@ class TechnicalDocument(ValidatedRecord):
 
 
 class VersionTarget(models.Model):
-    product = models.ForeignKey("governance.Product", on_delete=models.PROTECT, null=True, blank=True)
-    service = models.ForeignKey("governance.Service", on_delete=models.PROTECT, null=True, blank=True)
-    application = models.ForeignKey("governance.Application", on_delete=models.PROTECT, null=True, blank=True)
-    configuration_item = models.ForeignKey(
-        "governance.ConfigurationItem", on_delete=models.PROTECT, null=True, blank=True
+    product = models.ForeignKey(
+        "governance.Product",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Product"),
     )
-    technical_document = models.ForeignKey(TechnicalDocument, on_delete=models.PROTECT, null=True, blank=True)
+    service = models.ForeignKey(
+        "governance.Service",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Service"),
+    )
+    application = models.ForeignKey(
+        "governance.Application",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Application"),
+    )
+    configuration_item = models.ForeignKey(
+        "governance.ConfigurationItem",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Configuration Item"),
+    )
+    technical_document = models.ForeignKey(
+        TechnicalDocument,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Technical document"),
+    )
     guiding_document = models.ForeignKey(
-        "governance.GuidingDocument", on_delete=models.PROTECT, null=True, blank=True
+        "governance.GuidingDocument",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Guiding document"),
     )
 
     class Meta:
@@ -74,7 +113,7 @@ class VersionTarget(models.Model):
     def target_field(self):
         fields = [name for name in TARGET_FIELDS if getattr(self, f"{name}_id")]
         if len(fields) != 1:
-            raise ValidationError("Selecione exatamente um item do catálogo.")
+            raise ValidationError(gettext("Select exactly one item from the catalog."))
         return fields[0]
 
     @property
@@ -91,38 +130,66 @@ class VersionTarget(models.Model):
 
 class ItemVersion(VersionTarget, ValidatedRecord):
     class State(models.TextChoices):
-        DRAFT = "DRAFT", "Em desenvolvimento"
-        READY = "READY", "Pronta para lançamento"
-        LEGACY = "LEGACY", "Legado — confirmar situação"
-        RETIRED = "RETIRED", "Retirada"
+        DRAFT = "DRAFT", gettext_lazy("Developing")
+        READY = "READY", gettext_lazy("Ready for launch")
+        LEGACY = "LEGACY", gettext_lazy("Legacy — Confirmation")
+        RETIRED = "RETIRED", gettext_lazy("Withdrawn")
 
-    label = models.CharField("Versão", max_length=80)
-    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT, null=True, blank=True)
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
+    label = models.CharField(gettext_lazy("Version"), max_length=80)
+    unit = models.ForeignKey(
+        "core.OrganizationUnit",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Unit"),
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Owner"),
+    )
     origin = models.ForeignKey(
-        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="successors"
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="successors",
+        verbose_name=gettext_lazy("Origin"),
     )
-    content = models.JSONField("Conteúdo", default=dict)
-    notes = models.TextField("Notas de alteração", blank=True)
-    state = models.CharField(max_length=12, choices=State.choices, default=State.DRAFT)
+    content = models.JSONField(gettext_lazy("Content"), default=dict)
+    notes = models.TextField(gettext_lazy("Amendment notes"), blank=True)
+    state = models.CharField(
+        max_length=12, choices=State.choices, default=State.DRAFT, verbose_name=gettext_lazy("Status")
+    )
     guiding_revision = models.OneToOneField(
-        "governance.GuidingDocumentRevision", on_delete=models.PROTECT, null=True, blank=True
+        "governance.GuidingDocumentRevision",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Guiding revision"),
     )
-    file = models.FileField(upload_to=artifact_path, max_length=500, blank=True)
-    url = models.URLField("Link do artefato", blank=True)
-    original_name = models.CharField(max_length=255, blank=True)
-    sha256 = models.CharField(max_length=64, blank=True)
-    size = models.PositiveBigIntegerField(default=0)
+    file = models.FileField(
+        upload_to=artifact_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV File")
+    )
+    url = models.URLField(gettext_lazy("Artefact Link"), blank=True)
+    original_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Original name"))
+    sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Sha256"))
+    size = models.PositiveBigIntegerField(default=0, verbose_name=gettext_lazy("Size"))
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="approved_item_versions",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Item version")
+        verbose_name_plural = gettext_lazy("Item versions")
         ordering = ["-created_at"]
         constraints = [
             models.CheckConstraint(condition=one_target(), name="version_one_target"),
@@ -145,21 +212,21 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         self.label = self.label.strip()
         if self.url:
             if self.file:
-                raise ValidationError("Selecione arquivo ou link para o artefato.")
+                raise ValidationError(gettext("Select file or link to the artifact."))
             self.sha256 = hashlib.sha256(self.url.encode()).hexdigest()
         if self.unit_id != self.target.unit_id:
-            raise ValidationError("A unidade da versão deve corresponder ao item.")
+            raise ValidationError(gettext("The version unit must match the item."))
         if self.origin_id and (self.origin_id == self.pk or self.origin.target_key != self.target_key):
-            raise ValidationError("A origem deve ser outra versão do mesmo item.")
+            raise ValidationError(gettext("The origin must be another version of the same item."))
         if bool(self.guiding_document_id) != bool(self.guiding_revision_id):
-            raise ValidationError("Documento direcionador exige a revisão original.")
+            raise ValidationError(gettext("Directing document requires the original revision."))
         if self.guiding_revision_id and self.guiding_revision.document_id != self.guiding_document_id:
-            raise ValidationError("A revisão pertence a outro documento.")
+            raise ValidationError(gettext("The revision belongs to another document."))
         validate_version_content(self)
         old = type(self).objects.filter(pk=self.pk).first()
         if old:
             if old.target_key != self.target_key or old.label != self.label:
-                raise ValidationError("Item e identificador da versão são imutáveis.")
+                raise ValidationError(gettext("Version item and identifier are immutable."))
             if old.state != self.State.DRAFT:
                 frozen = (
                     "content",
@@ -173,29 +240,42 @@ class ItemVersion(VersionTarget, ValidatedRecord):
                     "guiding_revision_id",
                 )
                 if any(getattr(old, field) != getattr(self, field) for field in frozen):
-                    raise ValidationError("A versão é imutável; crie uma nova versão.")
+                    raise ValidationError(gettext("The version is immutable; create a new version."))
                 if self.state not in {old.state, self.State.RETIRED}:
-                    raise ValidationError("Uma versão aprovada não pode voltar ao desenvolvimento.")
+                    raise ValidationError(gettext("An approved version cannot go back to development."))
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Versões são preservadas no histórico; retire a versão.")
+        raise ValidationError(gettext("Versions are preserved in the history; remove the version."))
 
 
 class VersionDependency(ValidatedRecord):
-    source = models.ForeignKey(ItemVersion, on_delete=models.PROTECT, related_name="dependencies")
-    accepted_version = models.ForeignKey(ItemVersion, on_delete=models.PROTECT, related_name="consumers")
+    source = models.ForeignKey(
+        ItemVersion,
+        on_delete=models.PROTECT,
+        related_name="dependencies",
+        verbose_name=gettext_lazy("Origin"),
+    )
+    accepted_version = models.ForeignKey(
+        ItemVersion,
+        on_delete=models.PROTECT,
+        related_name="consumers",
+        verbose_name=gettext_lazy("Accepted version"),
+    )
     relation = models.CharField(
         max_length=20,
         choices=[
-            ("DEPENDS_ON", "Depende de"),
-            ("COMPOSED_OF", "Composto por"),
-            ("HOSTED_ON", "Hospedado em"),
-            ("DOCUMENTED_BY", "Documentado por"),
+            ("DEPENDS_ON", gettext_lazy("Depends on")),
+            ("COMPOSED_OF", gettext_lazy("Composed of")),
+            ("HOSTED_ON", gettext_lazy("Hosted on")),
+            ("DOCUMENTED_BY", gettext_lazy("Documented by")),
         ],
         default="DEPENDS_ON",
+        verbose_name=gettext_lazy("Relationship"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Version dependency")
+        verbose_name_plural = gettext_lazy("Version dependencies")
         constraints = [
             models.UniqueConstraint(
                 fields=["source", "accepted_version", "relation"], name="version_dependency_unique"
@@ -214,20 +294,24 @@ class VersionDependency(ValidatedRecord):
 
     def delete(self, *args, **kwargs):
         if ItemVersion.objects.get(pk=self.source_id).state != ItemVersion.State.DRAFT:
-            raise ValidationError("Dependências de uma versão aprovada são imutáveis.")
+            raise ValidationError(gettext("Dependencies of an approved version are immutable."))
         return super().delete(*args, **kwargs)
 
 
 class DeploymentTarget(ValidatedRecord):
     class Environment(models.TextChoices):
-        TEST = "TEST", "Homologação"
-        PRODUCTION = "PRODUCTION", "Produção"
+        TEST = "TEST", gettext_lazy("Approval")
+        PRODUCTION = "PRODUCTION", gettext_lazy("Production")
 
-    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT)
-    environment = models.CharField("Ambiente", max_length=12, choices=Environment.choices)
-    audience = models.CharField("Público", max_length=120, default="Geral")
+    unit = models.ForeignKey(
+        "core.OrganizationUnit", on_delete=models.PROTECT, verbose_name=gettext_lazy("Unit")
+    )
+    environment = models.CharField(gettext_lazy("Environment"), max_length=12, choices=Environment.choices)
+    audience = models.CharField(gettext_lazy("Public"), max_length=120, default=gettext_lazy("General"))
 
     class Meta:
+        verbose_name = gettext_lazy("Deployment target")
+        verbose_name_plural = gettext_lazy("Deployment targets")
         ordering = ["environment", "audience"]
         constraints = [
             models.UniqueConstraint(fields=["unit", "environment", "audience"], name="release_target_unique")
@@ -242,45 +326,68 @@ class DeploymentTarget(ValidatedRecord):
         if old and any(
             getattr(old, field) != getattr(self, field) for field in ("unit_id", "environment", "audience")
         ):
-            raise ValidationError("O destino é estável; cadastre outro ambiente ou público.")
+            raise ValidationError(
+                gettext("The destination is stable; register another environment or public.")
+            )
 
 
 class Release(ValidatedRecord):
     class State(models.TextChoices):
-        DRAFT = "DRAFT", "Em planejamento"
-        APPROVED = "APPROVED", "Aprovado"
-        RUNNING = "RUNNING", "Em execução"
-        COMPLETED = "COMPLETED", "Concluído"
-        CANCELLED = "CANCELLED", "Cancelado"
+        DRAFT = "DRAFT", gettext_lazy("Planning")
+        APPROVED = "APPROVED", gettext_lazy("Approved")
+        RUNNING = "RUNNING", gettext_lazy("Running")
+        COMPLETED = "COMPLETED", gettext_lazy("Completed")
+        CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
-    code = models.CharField("Código", max_length=80)
-    title = models.CharField("Título", max_length=240)
-    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT)
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    justification = models.TextField("Justificativa")
-    notes = models.TextField("Notas do lançamento", blank=True)
-    acceptance_criteria = models.TextField("Critérios de aceite")
-    communication = models.TextField("Plano de comunicação")
-    deployment_plan = models.TextField("Plano de implantação")
-    rollback_plan = models.TextField("Plano de reversão")
-    state = models.CharField(max_length=12, choices=State.choices, default=State.DRAFT)
-    versions = models.ManyToManyField(ItemVersion, through="ReleaseItem", related_name="releases")
-    risks = models.ManyToManyField("governance.GovernanceRisk", blank=True)
-    contracts = models.ManyToManyField("governance.Contract", blank=True)
-    continuity_plans = models.ManyToManyField("governance.ContinuityPlan", blank=True)
-    evidence = models.ManyToManyField("compliance.EvidenceArtifact", blank=True)
-    approval_snapshot = models.JSONField(default=dict, blank=True)
+    code = models.CharField(gettext_lazy("Code"), max_length=80)
+    title = models.CharField(gettext_lazy("Title"), max_length=240)
+    unit = models.ForeignKey(
+        "core.OrganizationUnit", on_delete=models.PROTECT, verbose_name=gettext_lazy("Unit")
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Owner")
+    )
+    justification = models.TextField(gettext_lazy("Reason"))
+    notes = models.TextField(gettext_lazy("Release Notes"), blank=True)
+    acceptance_criteria = models.TextField(gettext_lazy("Acceptance criteria"))
+    communication = models.TextField(gettext_lazy("Communication plan"))
+    deployment_plan = models.TextField(gettext_lazy("Implementation plan"))
+    rollback_plan = models.TextField(gettext_lazy("Reversion plan"))
+    state = models.CharField(
+        max_length=12, choices=State.choices, default=State.DRAFT, verbose_name=gettext_lazy("Status")
+    )
+    versions = models.ManyToManyField(
+        ItemVersion, through="ReleaseItem", related_name="releases", verbose_name=gettext_lazy("Versions")
+    )
+    risks = models.ManyToManyField(
+        "governance.GovernanceRisk", blank=True, verbose_name=gettext_lazy("Risks")
+    )
+    contracts = models.ManyToManyField(
+        "governance.Contract", blank=True, verbose_name=gettext_lazy("Contracts")
+    )
+    continuity_plans = models.ManyToManyField(
+        "governance.ContinuityPlan", blank=True, verbose_name=gettext_lazy("Continuity plans")
+    )
+    evidence = models.ManyToManyField(
+        "compliance.EvidenceArtifact", blank=True, verbose_name=gettext_lazy("Evidence")
+    )
+    approval_snapshot = models.JSONField(
+        default=dict, blank=True, verbose_name=gettext_lazy("Approval snapshot")
+    )
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="approved_releases",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    approved_at = models.DateTimeField(null=True, blank=True)
-    completed_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Completed at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Release")
+        verbose_name_plural = gettext_lazy("Releases")
         ordering = ["-created_at"]
         constraints = [models.UniqueConstraint(fields=["unit", "code"], name="release_code_unique")]
 
@@ -294,10 +401,16 @@ class Release(ValidatedRecord):
 
 
 class ReleaseItem(ValidatedRecord):
-    release = models.ForeignKey(Release, on_delete=models.PROTECT, related_name="items")
-    version = models.ForeignKey(ItemVersion, on_delete=models.PROTECT)
+    release = models.ForeignKey(
+        Release, on_delete=models.PROTECT, related_name="items", verbose_name=gettext_lazy("Release")
+    )
+    version = models.ForeignKey(
+        ItemVersion, on_delete=models.PROTECT, verbose_name=gettext_lazy("GLPI Version")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Release item")
+        verbose_name_plural = gettext_lazy("Release items")
         constraints = [models.UniqueConstraint(fields=["release", "version"], name="release_item_unique")]
 
     def __str__(self):
@@ -308,56 +421,80 @@ class ReleaseItem(ValidatedRecord):
             return
         previous = type(self).objects.filter(pk=self.pk).first()
         if previous and previous.release_id != self.release_id:
-            raise ValidationError("O vínculo ao release é imutável.")
+            raise ValidationError(gettext("The bond to release is unchangeable."))
         if (
             previous
             and previous.version_id != self.version_id
             and self.stages.filter(actual_start__isnull=False).exists()
         ):
-            raise ValidationError("Um item já executado é imutável; registre outro lançamento.")
+            raise ValidationError(
+                gettext("An item already executed is unchangeable; register another release.")
+            )
         if Release.objects.get(pk=self.release_id).state != Release.State.DRAFT:
-            raise ValidationError("Replaneje o release antes de alterar os itens.")
+            raise ValidationError(gettext("Replan the release before changing the items."))
         others = type(self).objects.filter(release=self.release).exclude(pk=self.pk).select_related("version")
         if any(row.version.target_key == self.version.target_key for row in others):
-            raise ValidationError("Um release contém uma única versão de cada item.")
+            raise ValidationError(gettext("A release contains a single version of each item."))
 
 
 class ReleaseStage(ValidatedRecord):
     class State(models.TextChoices):
-        PLANNED = "PLANNED", "Planejada"
-        BLOCKED = "BLOCKED", "Bloqueada"
-        RUNNING = "RUNNING", "Em execução"
-        VERIFYING = "VERIFYING", "Aguardando confirmação"
-        DEPLOYED = "DEPLOYED", "Implantada — aguarda aceite"
-        ACCEPTED = "ACCEPTED", "Disponibilizada"
-        FAILED = "FAILED", "Falhou"
-        ROLLED_BACK = "ROLLED_BACK", "Revertida"
+        PLANNED = "PLANNED", gettext_lazy("Planned")
+        BLOCKED = "BLOCKED", gettext_lazy("Blocked")
+        RUNNING = "RUNNING", gettext_lazy("Running")
+        VERIFYING = "VERIFYING", gettext_lazy("Awaiting confirmation")
+        DEPLOYED = "DEPLOYED", gettext_lazy("Implanted — Waits Accepted")
+        ACCEPTED = "ACCEPTED", gettext_lazy("Available")
+        FAILED = "FAILED", gettext_lazy("Failed")
+        ROLLED_BACK = "ROLLED_BACK", gettext_lazy("Reverted")
 
-    release = models.ForeignKey(Release, on_delete=models.PROTECT, related_name="stages")
-    position = models.PositiveIntegerField("Ordem")
-    title = models.CharField("Etapa", max_length=180)
-    target = models.ForeignKey(DeploymentTarget, on_delete=models.PROTECT, related_name="stages")
-    executor = models.ForeignKey("integrations.ReleaseExecutor", on_delete=models.PROTECT)
+    release = models.ForeignKey(
+        Release, on_delete=models.PROTECT, related_name="stages", verbose_name=gettext_lazy("Release")
+    )
+    position = models.PositiveIntegerField(gettext_lazy("Order"))
+    title = models.CharField(gettext_lazy("Step"), max_length=180)
+    target = models.ForeignKey(
+        DeploymentTarget,
+        on_delete=models.PROTECT,
+        related_name="stages",
+        verbose_name=gettext_lazy("Destination"),
+    )
+    executor = models.ForeignKey(
+        "integrations.ReleaseExecutor", on_delete=models.PROTECT, verbose_name=gettext_lazy("Executor")
+    )
     change = models.ForeignKey(
         "governance.ChangeAssessment",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="release_stages",
+        verbose_name=gettext_lazy("Change"),
     )
-    planned_start = models.DateTimeField("Início autorizado")
-    planned_end = models.DateTimeField("Fim autorizado")
-    state = models.CharField(max_length=16, choices=State.choices, default=State.PLANNED)
-    required = models.BooleanField("Obrigatória", default=True)
-    actual_start = models.DateTimeField(null=True, blank=True)
-    actual_end = models.DateTimeField(null=True, blank=True)
-    accepted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
-    accepted_at = models.DateTimeField(null=True, blank=True)
-    acceptance_notes = models.TextField(blank=True)
-    blocker = models.TextField(blank=True)
-    items = models.ManyToManyField(ReleaseItem, through="StageItem", related_name="stages")
+    planned_start = models.DateTimeField(gettext_lazy("Authorised start"))
+    planned_end = models.DateTimeField(gettext_lazy("Authorised end"))
+    state = models.CharField(
+        max_length=16, choices=State.choices, default=State.PLANNED, verbose_name=gettext_lazy("Status")
+    )
+    required = models.BooleanField(gettext_lazy("Mandatory"), default=True)
+    actual_start = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Actual start"))
+    actual_end = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Actual end"))
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Accepted by"),
+    )
+    accepted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Accepted at"))
+    acceptance_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Acceptance notes"))
+    blocker = models.TextField(blank=True, verbose_name=gettext_lazy("Blocker"))
+    items = models.ManyToManyField(
+        ReleaseItem, through="StageItem", related_name="stages", verbose_name=gettext_lazy("Items")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Release stage")
+        verbose_name_plural = gettext_lazy("Release stages")
         ordering = ["position"]
         constraints = [
             models.UniqueConstraint(fields=["release", "position"], name="release_stage_order"),
@@ -375,9 +512,11 @@ class ReleaseStage(ValidatedRecord):
         if not all((self.target_id, self.release_id, self.executor_id)):
             return
         if self.target.unit_id != self.release.unit_id or self.executor.unit_id != self.release.unit_id:
-            raise ValidationError("Destino, executor e release devem pertencer à mesma unidade.")
+            raise ValidationError(
+                gettext("Destination, executioner and release must belong to the same unit.")
+            )
         if self.change_id and self.change.unit_id != self.release.unit_id:
-            raise ValidationError("A mudança deve pertencer à unidade do release.")
+            raise ValidationError(gettext("The change must belong to the release unit."))
         old = type(self).objects.filter(pk=self.pk).first()
         fields = (
             "release_id",
@@ -392,19 +531,23 @@ class ReleaseStage(ValidatedRecord):
         )
         if (old and any(getattr(old, f) != getattr(self, f) for f in fields)) or not old:
             if Release.objects.get(pk=self.release_id).state != Release.State.DRAFT:
-                raise ValidationError("Replaneje o release antes de alterar as etapas.")
+                raise ValidationError(gettext("Replan the release before changing the steps."))
             if old and old.actual_start:
-                raise ValidationError("Etapas executadas são imutáveis; acrescente outra etapa.")
+                raise ValidationError(gettext("Steps performed are immutable; add another step."))
 
     def __str__(self):
         return f"{self.release.code} · {self.title}"
 
 
 class StageItem(ValidatedRecord):
-    stage = models.ForeignKey(ReleaseStage, on_delete=models.PROTECT, related_name="stage_items")
-    item = models.ForeignKey(ReleaseItem, on_delete=models.PROTECT)
+    stage = models.ForeignKey(
+        ReleaseStage, on_delete=models.PROTECT, related_name="stage_items", verbose_name=gettext_lazy("Stage")
+    )
+    item = models.ForeignKey(ReleaseItem, on_delete=models.PROTECT, verbose_name=gettext_lazy("Item"))
 
     class Meta:
+        verbose_name = gettext_lazy("Stage item")
+        verbose_name_plural = gettext_lazy("Stage items")
         constraints = [models.UniqueConstraint(fields=["stage", "item"], name="release_stage_item_unique")]
 
     def __str__(self):
@@ -415,33 +558,52 @@ class StageItem(ValidatedRecord):
             return
         previous = type(self).objects.filter(pk=self.pk).first()
         if previous and previous.stage_id != self.stage_id:
-            raise ValidationError("A etapa do item é imutável.")
+            raise ValidationError(gettext("The item step is unchangeable."))
         if self.stage.release_id != self.item.release_id:
-            raise ValidationError("O item não pertence ao release da etapa.")
+            raise ValidationError(gettext("The item does not belong to the release of the step."))
         if (
             Release.objects.get(pk=self.stage.release_id).state != Release.State.DRAFT
             or self.stage.actual_start
         ):
-            raise ValidationError("Replaneje uma etapa ainda não executada para alterar seus itens.")
+            raise ValidationError(gettext("Replan a step not yet executed to change your items."))
 
 
 class DeploymentState(VersionTarget, ValidatedRecord):
     target_environment = models.ForeignKey(
-        DeploymentTarget, on_delete=models.PROTECT, related_name="deployed_items"
+        DeploymentTarget,
+        on_delete=models.PROTECT,
+        related_name="deployed_items",
+        verbose_name=gettext_lazy("Target environment"),
     )
     installed = models.ForeignKey(
-        ItemVersion, on_delete=models.PROTECT, null=True, blank=True, related_name="installed_at"
+        ItemVersion,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="installed_at",
+        verbose_name=gettext_lazy("Installed"),
     )
     available = models.ForeignKey(
-        ItemVersion, on_delete=models.PROTECT, null=True, blank=True, related_name="available_at"
+        ItemVersion,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="available_at",
+        verbose_name=gettext_lazy("Available"),
     )
     confirmed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Confirmed by"),
     )
-    confirmed_at = models.DateTimeField(null=True, blank=True)
-    confirmation_notes = models.TextField(blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Confirmed at"))
+    confirmation_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Confirmation notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Deployment state")
+        verbose_name_plural = gettext_lazy("Deployment states")
         constraints = [
             models.CheckConstraint(condition=one_target(), name="deployment_one_target"),
             *[
@@ -457,40 +619,52 @@ class DeploymentState(VersionTarget, ValidatedRecord):
     def clean(self):
         for version in (self.installed, self.available):
             if version and version.target_key != self.target_key:
-                raise ValidationError("A versão não corresponde ao item do destino.")
+                raise ValidationError(gettext("The version does not match the destination item."))
 
 
 class ReleaseEvent(ValidatedRecord):
-    release = models.ForeignKey(Release, on_delete=models.PROTECT, related_name="events")
-    stage = models.ForeignKey(ReleaseStage, on_delete=models.PROTECT, null=True, blank=True)
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
-    action = models.CharField(max_length=40)
-    notes = models.TextField(blank=True)
+    release = models.ForeignKey(
+        Release, on_delete=models.PROTECT, related_name="events", verbose_name=gettext_lazy("Release")
+    )
+    stage = models.ForeignKey(
+        ReleaseStage, on_delete=models.PROTECT, null=True, blank=True, verbose_name=gettext_lazy("Stage")
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Actor"),
+    )
+    action = models.CharField(max_length=40, verbose_name=gettext_lazy("Plan action"))
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Release event")
+        verbose_name_plural = gettext_lazy("Release events")
         ordering = ["-created_at"]
 
     @property
     def action_label(self):
         return {
-            "APPROVED": "Lançamento aprovado",
-            "DEPLOY": "Implantação solicitada",
-            "DEPLOYED": "Implantação confirmada",
-            "ACCEPTED": "Aceite e disponibilização",
-            "COMPLETED": "Lançamento concluído",
-            "REPLANNED": "Lançamento replanejado",
-            "ROLLBACK": "Reversão solicitada",
-            "ROLLED_BACK": "Reversão confirmada",
-            "FAILED": "Falha confirmada",
-            "BLOCKED": "Etapa bloqueada",
-            "VERIFYING": "Aguardando confirmação",
-            "CANCELLED": "Lançamento cancelado",
+            "APPROVED": gettext("Launch approved"),
+            "DEPLOY": gettext("Deployment requested"),
+            "DEPLOYED": gettext("Deployment confirmed"),
+            "ACCEPTED": gettext("Accept and make available"),
+            "COMPLETED": gettext("Launch complete"),
+            "REPLANNED": gettext("Replanned launch"),
+            "ROLLBACK": gettext("Reversion requested"),
+            "ROLLED_BACK": gettext("Reversion confirmed."),
+            "FAILED": gettext("Failed confirmed"),
+            "BLOCKED": gettext("Step blocked"),
+            "VERIFYING": gettext("Awaiting confirmation"),
+            "CANCELLED": gettext("Launch cancelled"),
         }.get(self.action, self.action)
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
-            raise ValidationError("O histórico de releases é imutável.")
+            raise ValidationError(gettext("Release history is unchangeable."))
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("O histórico de releases é imutável.")
+        raise ValidationError(gettext("Release history is unchangeable."))

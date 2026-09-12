@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.db.models.signals import m2m_changed, post_delete, post_migrate, post_save, pre_save
 from django.dispatch import receiver
+from django.utils.translation import gettext
 
 from core.models import RoleAssignment
 from governance.models import (
@@ -94,7 +95,7 @@ def sync_contract_node(sender, instance: Contract, **kwargs) -> None:
         contract=instance,
         defaults={
             "kind": NodeKind.CONTRACT,
-            "label": f"Contrato {instance.display_number}",
+            "label": gettext("Contract {value0}").format(value0=f"{instance.display_number}"),
             "unit": instance.unit,
             "active": instance.active,
         },
@@ -149,7 +150,7 @@ def protect_assessed_change_scope(sender, instance: ChangeAssessment, action: st
         ChangeStatus.DRAFT,
         ChangeStatus.RETURNED,
     }:
-        raise ValidationError("O escopo de uma mudança avaliada é imutável.")
+        raise ValidationError(gettext("The scope of an evaluated change is unchangeable."))
 
 
 @receiver(m2m_changed, sender=ContractPerformanceReview.measurements.through)
@@ -165,7 +166,9 @@ def protect_approved_review_measurements(
         reviews = reviews.filter(pk=instance.pk)
     states = reviews.select_for_update().values_list("state", flat=True)
     if any(state in {MeasurementState.REVIEW, MeasurementState.APPROVED} for state in states):
-        raise ValidationError("As medições de uma fiscalização submetida ou aprovada são imutáveis.")
+        raise ValidationError(
+            gettext("Measurements of a contractual review submitted or approved shall be immutable.")
+        )
 
 
 @receiver(m2m_changed, sender=GuidingDocumentRevision.controls.through)
@@ -176,7 +179,7 @@ def protect_guiding_document_control_mapping(
         return
     state = GuidingDocumentRevision.objects.values_list("state", flat=True).get(pk=instance.pk)
     if state not in {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}:
-        raise ValidationError("O mapeamento SCF de uma revisão submetida é imutável.")
+        raise ValidationError(gettext("The SCF mapping of a submitted review is unchangeable."))
 
 
 @receiver(m2m_changed, sender=GovernanceBody.members.through)
@@ -193,14 +196,14 @@ def validate_governance_body_members(
         get_user_model().objects.filter(pk__in=pk_set).exclude(Q(is_active=True) & Q(pk__in=scoped_user_ids))
     )
     if invalid.exists():
-        raise ValidationError("Todos os membros devem estar ativos e atuar no escopo da instância.")
+        raise ValidationError(gettext("All members must be active and act within the scope of the instance."))
 
 
 def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs) -> None:
     if action not in {"pre_add", "pre_remove", "pre_clear"}:
         return
     if reverse:
-        raise ValidationError("Edite esses vínculos a partir da minuta do plano.")
+        raise ValidationError(gettext("Edit these links from the draft of the plan."))
     if isinstance(instance, ICTStrategicObjectiveVersion):
         if not instance.plan_revision_id:
             return
@@ -212,7 +215,7 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
         ICTPlanRevisionState.DRAFT,
         ICTPlanRevisionState.RETURNED,
     }:
-        raise ValidationError("Os vínculos de uma minuta submetida são imutáveis.")
+        raise ValidationError(gettext("The bonds of a submitted draft are immutable."))
     if isinstance(instance, PlanningGoal) and action == "pre_add":
         allowed_revision_ids = {instance.plan_revision_id}
         if instance.plan_revision.strategic_plan_revision_id:
@@ -222,7 +225,9 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
             .exclude(plan_revision_id__in=allowed_revision_ids)
             .exists()
         ):
-            raise ValidationError("Os indicadores da meta devem pertencer ao plano ou ao PETI vinculado.")
+            raise ValidationError(
+                gettext("The target indicators shall belong to the linked IT plan or strategic plan.")
+            )
 
 
 for planning_sender in (
@@ -253,10 +258,10 @@ def _protect_need_mapping(instance, action: str, reverse: bool, **kwargs) -> Non
     if action not in {"pre_add", "pre_remove", "pre_clear"}:
         return
     if reverse:
-        raise ValidationError("Edite esses vínculos a partir da necessidade.")
+        raise ValidationError(gettext("Edit these links from the need."))
     need_state = PlanningNeed.objects.values_list("state", flat=True).get(pk=instance.pk)
     if need_state not in {PlanningNeedState.DRAFT, PlanningNeedState.RETURNED}:
-        raise ValidationError("Os vínculos de uma necessidade submetida são imutáveis.")
+        raise ValidationError(gettext("The bonds of a submitted need are unchangeable."))
 
 
 for need_sender in (
@@ -281,9 +286,9 @@ def protect_planning_cycle_scope(
     if action not in {"pre_add", "pre_remove", "pre_clear"}:
         return
     if reverse:
-        raise ValidationError("Edite a abrangência a partir do ciclo de planejamento.")
+        raise ValidationError(gettext("Edit the coverage from the planning cycle."))
     if instance.plans.exists():
-        raise ValidationError("A abrangência do ciclo é imutável após inicializar os planos.")
+        raise ValidationError(gettext("The range of the cycle is immutable after initializing the plans."))
 
 
 @receiver(pre_save, sender="work.Project")

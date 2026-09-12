@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
@@ -47,7 +48,7 @@ from .project_services import (
 
 class Conflict(APIException):
     status_code = 409
-    default_detail = "O registro mudou; atualize a página."
+    default_detail = gettext_lazy("Registration changed; update the page.")
 
 
 def run(function, **kwargs):
@@ -100,7 +101,7 @@ class ProjectWorkspaceMixin:
         payload = MoveCardSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         if payload.validated_data["task"].project_id != project.pk:
-            raise PermissionDenied("Tarefa de outro projeto.")
+            raise PermissionDenied(gettext("Job of another project."))
         run(move_card, actor=request.user, **payload.validated_data)
         return Response(workspace_data(project, request.user))
 
@@ -129,7 +130,7 @@ class ProjectWorkspaceMixin:
         require_detail(request.user, project)
         # Snapshots retain historical access-sensitive titles, so only expose to viewers of every task.
         if any(not can_view_task(request.user, task) for task in project.tasks.all()):
-            raise PermissionDenied("A linha de base contém tarefas restritas.")
+            raise PermissionDenied(gettext("The baseline contains restricted tasks."))
         if request.method == "POST":
             payload = BaselineInputSerializer(data=request.data)
             payload.is_valid(raise_exception=True)
@@ -150,7 +151,7 @@ class ProjectWorkspaceMixin:
             payload = DependencySerializer(data=request.data)
             payload.is_valid(raise_exception=True)
             if payload.validated_data["successor"].project_id != project.pk:
-                raise ValidationError("A sucessora deve pertencer ao projeto.")
+                raise ValidationError(gettext("The successor must belong to the project."))
             run(save_dependency, actor=request.user, **payload.validated_data)
         records = [
             d
@@ -181,7 +182,7 @@ class ProjectWorkspaceMixin:
             **payload.validated_data,
         }
         if values["successor"].project_id != instance.successor.project_id:
-            raise ValidationError("A sucessora deve permanecer neste projeto.")
+            raise ValidationError(gettext("The successor must remain in this project."))
         obj = run(
             save_dependency,
             actor=request.user,
@@ -248,7 +249,7 @@ def record_endpoint(kind, *, detail=False):
         if request.method == "DELETE":
             reason = request.data.get("justification", "")
             if not isinstance(reason, str):
-                raise ValidationError("Justificativa inválida.")
+                raise ValidationError(gettext("Invalid justification."))
             run(
                 remove_resource,
                 actor=request.user,

@@ -25,7 +25,8 @@ from governance.services.contracts import dashboard_summary, schedule_renewal_al
 def supplier():
     return Supplier.objects.create(
         legal_name="Fornecedor Exemplo S.A.",
-        cnpj="11222333000181",
+        tax_id="11222333000181",
+        tax_country="BR",
     )
 
 
@@ -85,7 +86,9 @@ def test_current_value_uses_latest_instrument_and_validity_uses_latest_addendum(
     ],
 )
 def test_renewal_rules(contract, days, status, expected):
-    GovernanceSettings.objects.create(singleton=1, start_renewal_days=180, urgent_renewal_days=120)
+    GovernanceSettings.objects.update_or_create(
+        singleton=1, defaults={"start_renewal_days": 180, "urgent_renewal_days": 120}
+    )
     contract.current_end_date = timezone.localdate() + timedelta(days=days)
     contract.status = status
     contract.save(update_fields=["current_end_date", "status", "updated_at"])

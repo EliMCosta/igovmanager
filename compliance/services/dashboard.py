@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from compliance.models import (
     AssessmentState,
@@ -109,9 +110,9 @@ def effective_control_rows(programs) -> list[dict]:
         for origin in item.origins:
             label = origin.get("source") or origin.get("reference")
             if not label and origin.get("type") == "DIRECT":
-                label = "Inclusão direta"
+                label = gettext("Direct inclusion")
             elif not label and origin.get("type") == "INHERITED":
-                label = "Linha de base institucional herdada"
+                label = gettext("Inherited organisational baseline")
             if label and label not in origin_labels:
                 origin_labels.append(label)
         effective_exception = next(
@@ -228,10 +229,10 @@ def compliance_chart(posture, *, state=None) -> dict:
             "url": _filtered_url("compliance:effective-control-list", result=key),
         }
         for key, label, tone in [
-            ("CONFORME", "Conforme", "success"),
-            ("PARCIAL", "Parcialmente conforme", "warning"),
-            ("NAO_CONFORME", "Não conforme", "danger"),
-            ("NAO_APLICAVEL", "Não aplicável", "neutral"),
+            ("CONFORME", gettext("According to"), "success"),
+            ("PARCIAL", gettext("Partially compliant"), "warning"),
+            ("NAO_CONFORME", gettext("Not conforming"), "danger"),
+            ("NAO_APLICAVEL", gettext("Not applicable"), "neutral"),
         ]
     ]
     return {
@@ -363,41 +364,45 @@ def build_compliance_dashboard(user) -> dict:
 
 
 def diligence_next_action(diligence) -> dict:
-    reviewer = "Gestor de conformidade da 2ª linha"
+    reviewer = gettext("2nd row compliance manager")
     guidance = {
         ExternalAuditDiligenceStatus.RECEIVED: (
-            "Reunir documentos e preparar a resposta",
+            gettext("Gather documents and prepare the answer"),
             diligence.owner,
             1,
         ),
-        ExternalAuditDiligenceStatus.IN_PROGRESS: ("Complementar e submeter a resposta", diligence.owner, 2),
-        ExternalAuditDiligenceStatus.UNDER_REVIEW: ("Revisar a resposta", reviewer, 3),
+        ExternalAuditDiligenceStatus.IN_PROGRESS: (
+            gettext("Complement and submit the answer"),
+            diligence.owner,
+            2,
+        ),
+        ExternalAuditDiligenceStatus.UNDER_REVIEW: (gettext("Review the answer"), reviewer, 3),
         ExternalAuditDiligenceStatus.RESPONDED: (
-            "Confirmar recebimento e encerrar a diligência",
+            gettext("Confirm receipt and terminate diligence"),
             reviewer,
             5,
         ),
-        ExternalAuditDiligenceStatus.CLOSED: ("Consultar histórico", "Histórico encerrado", 5),
+        ExternalAuditDiligenceStatus.CLOSED: (gettext("Consult History"), gettext("History terminated"), 5),
     }
     action, responsible, step = guidance[diligence.status]
     if diligence.status == ExternalAuditDiligenceStatus.UNDER_REVIEW and any(
         response.status == DiligenceResponseStatus.APPROVED for response in diligence.responses.all()
     ):
-        action, step = "Registrar o envio externo da resposta aprovada", 4
+        action, step = gettext("Register the external submission of the approved response"), 4
     return {"action": action, "responsible": responsible, "step": step}
 
 
 def external_audit_followups(engagement) -> list[dict]:
     """Use only the scoped relations loaded by the engagement view."""
     rows = []
-    reviewer = "Gestor de conformidade da 2ª linha"
+    reviewer = gettext("2nd row compliance manager")
     for diligence in engagement.diligences.all():
         url = reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
         if diligence.status != ExternalAuditDiligenceStatus.CLOSED:
             rows.append(
                 {
                     "title": diligence.title,
-                    "kind": "Diligência",
+                    "kind": gettext("Diligence"),
                     "url": url + "#diligence-response",
                     "due_date": diligence.response_due_date,
                     **diligence_next_action(diligence),
@@ -408,9 +413,9 @@ def external_audit_followups(engagement) -> list[dict]:
                 rows.append(
                     {
                         "title": diligence.title,
-                        "kind": "Prorrogação",
+                        "kind": gettext("Extension"),
                         "url": url + "#diligence-extensions",
-                        "action": "Decidir a prorrogação pendente",
+                        "action": gettext("Deciding the pending extension"),
                         "responsible": reviewer,
                         "due_date": diligence.response_due_date,
                     }
@@ -421,15 +426,15 @@ def external_audit_followups(engagement) -> list[dict]:
             responses = list(finding.responses.all())
             statuses = {response.status for response in responses}
             if FindingResponseStatus.SENT not in statuses:
-                action, responsible = "Preparar e submeter resposta formal", finding.owner
+                action, responsible = gettext("Prepare and submit formal response"), finding.owner
                 if FindingResponseStatus.APPROVED in statuses:
-                    action, responsible = "Registrar o envio da resposta aprovada", reviewer
+                    action, responsible = gettext("Register sent approved reply"), reviewer
                 elif FindingResponseStatus.SUBMITTED in statuses:
-                    action, responsible = "Revisar resposta formal", reviewer
+                    action, responsible = gettext("Review formal response"), reviewer
                 rows.append(
                     {
                         "title": finding.title,
-                        "kind": "Resposta ao achado",
+                        "kind": gettext("Response to the finding"),
                         "url": url + "#finding-response",
                         "action": action,
                         "responsible": responsible,
@@ -440,9 +445,9 @@ def external_audit_followups(engagement) -> list[dict]:
                 rows.append(
                     {
                         "title": finding.title,
-                        "kind": "Riscos",
+                        "kind": gettext("Risks"),
                         "url": url + "#finding-risks",
-                        "action": "Vincular riscos",
+                        "action": gettext("Link risks"),
                         "responsible": reviewer,
                     }
                 )
@@ -451,9 +456,9 @@ def external_audit_followups(engagement) -> list[dict]:
                 rows.append(
                     {
                         "title": finding.title,
-                        "kind": "Correção",
+                        "kind": gettext("Correction"),
                         "url": url + "#finding-actions",
-                        "action": "Definir providências",
+                        "action": gettext("Define Arrangements"),
                         "responsible": finding.owner,
                         "due_date": finding.remediation_due_date,
                     }
@@ -463,9 +468,9 @@ def external_audit_followups(engagement) -> list[dict]:
                     rows.append(
                         {
                             "title": action.title,
-                            "kind": "Providência",
+                            "kind": gettext("Action"),
                             "url": url + "#finding-actions",
-                            "action": "Executar e comprovar a correção",
+                            "action": gettext("Run and check correction"),
                             "responsible": action.owner,
                             "due_date": action.due_date,
                         }
@@ -475,9 +480,9 @@ def external_audit_followups(engagement) -> list[dict]:
                     rows.append(
                         {
                             "title": finding.title,
-                            "kind": "Prorrogação",
+                            "kind": gettext("Extension"),
                             "url": url + "#finding-extensions",
-                            "action": "Decidir a prorrogação pendente",
+                            "action": gettext("Deciding the pending extension"),
                             "responsible": reviewer,
                             "due_date": extension.previous_due_date,
                         }

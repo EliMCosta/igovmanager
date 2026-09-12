@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import OrganizationUnit
 from core.permissions import active_unit_scope_id
@@ -34,7 +35,7 @@ class GroupForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance._state.adding:
             self.fields["code"].required = False
-            self.fields["code"].help_text = "Deixe em branco para gerar automaticamente."
+            self.fields["code"].help_text = gettext("Leave blank to generate automatically.")
             if actor is not None:
                 self.initial.setdefault("manager", actor.pk)
                 self.initial.setdefault("unit", active_unit_scope_id(actor) or None)
@@ -43,7 +44,9 @@ class GroupForm(forms.ModelForm):
                     unit=context.unit_id, planned_start=context.planned_start, planned_end=context.planned_end
                 )
                 self.fields["link_context"] = forms.BooleanField(
-                    label=f"Vincular a {context} ao salvar", required=False, initial=True
+                    label=gettext("Link to {value0} when saving").format(value0=f"{context}"),
+                    required=False,
+                    initial=True,
                 )
 
         if actor is not None and self.instance._state.adding:
@@ -76,31 +79,48 @@ class ReportForm(forms.ModelForm):
 
 
 class FilterForm(forms.Form):
-    q = forms.CharField(label="Pesquisar código ou nome", required=False)
+    q = forms.CharField(label=gettext_lazy("Search code or name"), required=False)
     portfolio = forms.ModelChoiceField(
-        label="Portfólio", queryset=ManagementPortfolio.objects.none(), required=False
+        label=gettext_lazy("Portfolio"), queryset=ManagementPortfolio.objects.none(), required=False
     )
-    program = forms.ModelChoiceField(label="Programa", queryset=Program.objects.none(), required=False)
-    unit = forms.ModelChoiceField(label="Unidade", queryset=OrganizationUnit.objects.all(), required=False)
+    program = forms.ModelChoiceField(
+        label=gettext_lazy("Program"), queryset=Program.objects.none(), required=False
+    )
+    unit = forms.ModelChoiceField(
+        label=gettext_lazy("Unit"), queryset=OrganizationUnit.objects.all(), required=False
+    )
     manager = forms.ModelChoiceField(
-        label="Responsável", queryset=get_user_model().objects.none(), required=False
+        label=gettext_lazy("Owner"), queryset=get_user_model().objects.none(), required=False
     )
     status = forms.ChoiceField(
-        label="Situação", choices=[("", "Todas"), *ProjectStatus.choices], required=False
+        label=gettext_lazy("Status"),
+        choices=[("", gettext_lazy("All")), *ProjectStatus.choices],
+        required=False,
     )
     health = forms.ChoiceField(
-        label="Avaliação do gestor",
-        choices=[("", "Todas"), *ExecutiveReport._meta.get_field("health").choices, ("NONE", "Sem informe")],
+        label=gettext_lazy("Assessment of the manager"),
+        choices=[
+            ("", gettext_lazy("All")),
+            *ExecutiveReport._meta.get_field("health").choices,
+            ("NONE", gettext_lazy("No report")),
+        ],
         required=False,
     )
     automatic_health = forms.ChoiceField(
-        label="Sinais automáticos",
-        choices=[("", "Todos"), ("OVERDUE", "Atrasado"), ("ATTENTION", "Atenção"), ("ON_TRACK", "Em dia")],
+        label=gettext_lazy("Automatic signals"),
+        choices=[
+            ("", gettext_lazy("All")),
+            ("OVERDUE", gettext_lazy("Late")),
+            ("ATTENTION", gettext_lazy("Warning")),
+            ("ON_TRACK", gettext_lazy("On track")),
+        ],
         required=False,
     )
-    start = forms.DateField(label="De", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    end = forms.DateField(label="Até", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    unassigned = forms.BooleanField(label="Somente projetos sem agrupamento", required=False)
+    start = forms.DateField(label=gettext_lazy("From"), required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    end = forms.DateField(
+        label=gettext_lazy("Until"), required=False, widget=forms.DateInput(attrs={"type": "date"})
+    )
+    unassigned = forms.BooleanField(label=gettext_lazy("Only projects without grouping"), required=False)
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
@@ -113,5 +133,5 @@ class FilterForm(forms.Form):
     def clean(self):
         data = super().clean()
         if data.get("start") and data.get("end") and data["end"] < data["start"]:
-            raise ValidationError("O fim do período deve ser posterior ou igual ao início.")
+            raise ValidationError(gettext("The end of the period shall be after or equal to the beginning."))
         return data

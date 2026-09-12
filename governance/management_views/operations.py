@@ -20,6 +20,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from compliance.models import (
@@ -28,6 +29,7 @@ from compliance.models import (
 )
 from compliance.permissions import can_import_catalog
 from core.list_filters import choice_filter, date_filter, list_filter_context, search_filter
+from core.localization import localized_date
 from core.models import (
     AuditEvent,
     BackgroundJob,
@@ -91,7 +93,10 @@ def _can_view_job(user, job: BackgroundJob) -> bool:
     if has_action_capability(user, CapabilityCode.JOBS_VIEW, "read", unit_id=""):
         return True
     if export_id := payload.get("export_id"):
-        return _can_export_contracts(user) and ExportRequest.objects.filter(pk=export_id, requested_by=user).exists()
+        return (
+            _can_export_contracts(user)
+            and ExportRequest.objects.filter(pk=export_id, requested_by=user).exists()
+        )
     if batch_id := payload.get("batch_id"):
         return (
             ImportBatch.objects.filter(pk=batch_id, uploaded_by=user).exists()
@@ -173,20 +178,27 @@ def _job_links(job: BackgroundJob) -> list[dict[str, str]]:
     payload = job.payload if isinstance(job.payload, dict) else {}
     links = []
     if export_id := payload.get("export_id"):
-        links.append({"label": "Exportação", "url": reverse("management:export-detail", args=[export_id])})
+        links.append(
+            {"label": gettext("Export"), "url": reverse("management:export-detail", args=[export_id])}
+        )
     if batch_id := payload.get("batch_id"):
         if ImportBatch.objects.filter(pk=batch_id).exists():
-            links.append({"label": "Importação", "url": reverse("management:import-detail", args=[batch_id])})
+            links.append(
+                {"label": gettext("Import"), "url": reverse("management:import-detail", args=[batch_id])}
+            )
         elif SCFCatalogImport.objects.filter(pk=batch_id).exists():
             links.append(
-                {"label": "Importação SCF", "url": reverse("management:scf-import-detail", args=[batch_id])}
+                {
+                    "label": gettext("SCF Import"),
+                    "url": reverse("management:scf-import-detail", args=[batch_id]),
+                }
             )
     if payload.get("connection_id"):
-        links.append({"label": "Integração GLPI", "url": reverse("management:integration-list")})
+        links.append({"label": gettext("GLPI Integration"), "url": reverse("management:integration-list")})
     if mapping_id := payload.get("mapping_id"):
         links.append(
             {
-                "label": "Conflito GLPI",
+                "label": gettext("GLPI Conflict"),
                 "url": reverse("management:integration-mapping-detail", args=[mapping_id]),
             }
         )
@@ -256,7 +268,7 @@ def job_retry(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     reason = request.POST.get("reason", "").strip()
     if not reason:
-        messages.error(request, "Informe a justificativa para repetir o trabalho.")
+        messages.error(request, gettext("Please state the justification for repeating the work."))
         return redirect("management:job-detail", pk=pk)
     with transaction.atomic():
         job = get_object_or_404(BackgroundJob.objects.select_for_update(), pk=pk, status=JobStatus.DEAD)
@@ -285,7 +297,7 @@ def job_retry(request: HttpRequest, pk) -> HttpResponse:
             request_id=request.request_id,
             metadata={"job_type": job.job_type, "reason": reason},
         )
-    messages.success(request, "Trabalho devolvido à fila.")
+    messages.success(request, gettext("Work back in line."))
     return redirect("management:job-detail", pk=pk)
 
 
@@ -311,7 +323,7 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
     messages.success(
         request,
         format_html(
-            'Exportação colocada na fila. <a href="{}">Acompanhar trabalho</a>.',
+            gettext('Export queued. <a href="{}">Track job</a>.'),
             reverse("management:job-detail", args=[job.pk]),
         ),
     )
@@ -377,7 +389,7 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
     if export.status != ExportStatus.READY or not export.content:
         raise Http404
     if export.expires_at and export.expires_at < timezone.now():
-        return HttpResponse("Exportação expirada.", status=410)
+        return HttpResponse(gettext("Export expired."), status=410)
     export.downloaded_at = timezone.now()
     export.save(update_fields=["downloaded_at", "updated_at"])
     response = HttpResponse(bytes(export.content), content_type=export.content_type)
@@ -413,7 +425,7 @@ def import_upload(request: HttpRequest) -> HttpResponse:
             messages.success(
                 request,
                 format_html(
-                    'Arquivo recebido e validação enfileirada. <a href="{}">Acompanhar trabalho</a>.',
+                    gettext('File received and validation queued. <a href="{}">Track job</a>.'),
                     reverse("management:job-detail", args=[job.pk]),
                 ),
             )
@@ -423,11 +435,11 @@ def import_upload(request: HttpRequest) -> HttpResponse:
         "management/form.html",
         {
             "cancel_url": reverse("management:import-list"),
-            "description": "Envie o arquivo CSV para validação antes de aplicar os dados contratuais.",
-            "eyebrow": "Operação · Importações",
+            "description": gettext("Send the CSV file for validation before applying the contractual data."),
+            "eyebrow": gettext("Operation · Imports"),
             "form": form,
-            "submit_label": "Enviar para validação",
-            "title": "Importar contratos",
+            "submit_label": gettext("Send to Validation"),
+            "title": gettext_lazy("Import contracts"),
         },
     )
 
@@ -494,7 +506,7 @@ def import_list(request: HttpRequest) -> HttpResponse:
         projections.append(
             contract_imports.annotate(
                 import_kind=Value("contract", output_field=CharField()),
-                import_type=Value("Contratos", output_field=CharField()),
+                import_type=Value(gettext("Contracts"), output_field=CharField()),
                 import_version=Value("", output_field=CharField()),
                 uploaded_by_name=F("uploaded_by__username"),
             )
@@ -516,7 +528,7 @@ def import_list(request: HttpRequest) -> HttpResponse:
         projections.append(
             scf_imports.annotate(
                 import_kind=Value("scf", output_field=CharField()),
-                import_type=Value("Catálogo SCF", output_field=CharField()),
+                import_type=Value(gettext("SCF Catalogue"), output_field=CharField()),
                 import_version=F("detected_version"),
                 uploaded_by_name=F("uploaded_by__username"),
             )
@@ -551,7 +563,7 @@ def import_list(request: HttpRequest) -> HttpResponse:
 
     type_choices = [
         (value, label)
-        for value, label in [("contract", "Contratos"), ("scf", "Catálogo SCF")]
+        for value, label in [("contract", gettext("Contracts")), ("scf", gettext("SCF Catalogue"))]
         if value in available_types
     ]
     filters = list_filter_context(
@@ -561,27 +573,27 @@ def import_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Arquivo, versão ou usuário",
+                placeholder=gettext("File, version or user"),
             ),
             choice_filter(
                 "type",
-                "Tipo",
+                gettext("Type"),
                 import_type,
                 type_choices,
-                empty_label="Todos os tipos",
+                empty_label=gettext("All types"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 status_labels.items(),
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             dict(type_choices).get(import_type),
             status_labels.get(status),
         ],
@@ -642,7 +654,7 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     batch = get_object_or_404(ImportBatch, pk=pk)
     if batch.status != ImportStatus.VALIDATED or batch.rows.filter(status="INVALID").exists():
-        messages.error(request, "O lote não está validado ou contém linhas inválidas.")
+        messages.error(request, gettext("The batch is not validated or contains invalid lines."))
     else:
         job, _ = BackgroundJob.enqueue(
             "contract.import_batch",
@@ -653,7 +665,7 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
         messages.success(
             request,
             format_html(
-                'Importação colocada na fila. <a href="{}">Acompanhar trabalho</a>.',
+                gettext('Import queued. <a href="{}">Track job</a>.'),
                 reverse("management:job-detail", args=[job.pk]),
             ),
         )
@@ -701,25 +713,29 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Ação, objeto, usuário ou request ID",
+                placeholder=gettext("Action, object, user or request ID"),
             ),
             choice_filter(
                 "source",
-                "Origem",
+                gettext("Origin"),
                 source,
                 source_choices,
-                empty_label="Todas as origens",
+                empty_label=gettext("All origins"),
             ),
-            date_filter("date_from", "Data inicial", date_from),
-            date_filter("date_to", "Data final", date_to),
+            date_filter("date_from", gettext("Start date"), date_from),
+            date_filter("date_to", gettext("End date"), date_to),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             f"origem: {source}" if source else None,
-            f"a partir de {date.fromisoformat(date_from):%d/%m/%Y}" if date_from else None,
-            f"até {date.fromisoformat(date_to):%d/%m/%Y}" if date_to else None,
+            gettext("from {value0}").format(value0=localized_date(date.fromisoformat(date_from)))
+            if date_from
+            else None,
+            gettext("up to {value0}").format(value0=localized_date(date.fromisoformat(date_to)))
+            if date_to
+            else None,
         ],
     )
     return render(

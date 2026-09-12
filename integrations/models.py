@@ -3,55 +3,74 @@ from __future__ import annotations
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from core.identity import ImmutableIdentityModel
 from core.models import TimeStampedUUIDModel
 
 
 class GLPIVersion(models.TextChoices):
-    V10 = "10", "GLPI 10 (API legada)"
-    V11 = "11", "GLPI 11 (API v2.3)"
+    V10 = "10", gettext_lazy("GLPI 10 (legacy API)")
+    V11 = "11", gettext_lazy("GLPI 11 (API v2.3)")
 
 
 class SyncDirection(models.TextChoices):
-    READ_ONLY = "READ_ONLY", "Somente leitura"
-    BIDIRECTIONAL = "BIDIRECTIONAL", "Bidirecional"
+    READ_ONLY = "READ_ONLY", gettext_lazy("Read only")
+    BIDIRECTIONAL = "BIDIRECTIONAL", gettext_lazy("Bidirectional")
 
 
 class SyncState(models.TextChoices):
-    PENDING = "PENDING", "Pendente"
-    SYNCED = "SYNCED", "Sincronizado"
-    CONFLICT = "CONFLICT", "Conflito"
-    ERROR = "ERROR", "Erro"
+    PENDING = "PENDING", gettext_lazy("Pending")
+    SYNCED = "SYNCED", gettext_lazy("Synced")
+    CONFLICT = "CONFLICT", gettext_lazy("Conflict")
+    ERROR = "ERROR", gettext_lazy("Error")
 
 
 class GLPIConnection(TimeStampedUUIDModel):
-    name = models.CharField(max_length=120, unique=True)
-    base_url = models.URLField()
-    version = models.CharField(max_length=4, choices=GLPIVersion.choices)
-    api_version = models.CharField(max_length=12, default="v2.3")
+    name = models.CharField(max_length=120, unique=True, verbose_name=gettext_lazy("Name"))
+    base_url = models.URLField(verbose_name=gettext_lazy("GLPI Base Address"))
+    supplier_tax_country = models.CharField(
+        max_length=2, default="BR", verbose_name=gettext_lazy("Supplier tax country")
+    )
+    version = models.CharField(
+        max_length=4, choices=GLPIVersion.choices, verbose_name=gettext_lazy("GLPI Version")
+    )
+    api_version = models.CharField(max_length=12, default="v2.3", verbose_name=gettext_lazy("API Version"))
     direction = models.CharField(
         max_length=20,
         choices=SyncDirection.choices,
         default=SyncDirection.READ_ONLY,
+        verbose_name=gettext_lazy("Target direction"),
     )
-    enabled = models.BooleanField(default=True)
-    verify_tls = models.BooleanField(default=True)
-    sync_interval_minutes = models.PositiveSmallIntegerField(default=15, validators=[MinValueValidator(1)])
-    app_token = models.CharField(max_length=255, blank=True)
-    user_token = models.CharField(max_length=255, blank=True)
-    client_id = models.CharField(max_length=255, blank=True)
-    client_secret = models.CharField(max_length=255, blank=True)
-    oauth_username = models.CharField(max_length=255, blank=True)
-    oauth_password = models.CharField(max_length=255, blank=True)
-    access_token = models.TextField(blank=True)
-    refresh_token = models.TextField(blank=True)
-    token_expires_at = models.DateTimeField(null=True, blank=True)
-    webhook_secret = models.CharField(max_length=255, blank=True)
-    last_sync_at = models.DateTimeField(null=True, blank=True)
-    last_error = models.TextField(blank=True)
+    enabled = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+    verify_tls = models.BooleanField(default=True, verbose_name=gettext_lazy("Validate TLS certificate"))
+    sync_interval_minutes = models.PositiveSmallIntegerField(
+        default=15,
+        validators=[MinValueValidator(1)],
+        verbose_name=gettext_lazy("Synchronisation interval (minutes)"),
+    )
+    app_token = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Application token"))
+    user_token = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("User Token"))
+    client_id = models.CharField(
+        max_length=255, blank=True, verbose_name=gettext_lazy("OAuth client identifier")
+    )
+    client_secret = models.CharField(
+        max_length=255, blank=True, verbose_name=gettext_lazy("OAuth customer secret")
+    )
+    oauth_username = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("OAuth User"))
+    oauth_password = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Password OAuth"))
+    access_token = models.TextField(blank=True, verbose_name=gettext_lazy("Access token"))
+    refresh_token = models.TextField(blank=True, verbose_name=gettext_lazy("Refresh token"))
+    token_expires_at = models.DateTimeField(
+        null=True, blank=True, verbose_name=gettext_lazy("Token expires at")
+    )
+    webhook_secret = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Webhook Secret"))
+    last_sync_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Last sync at"))
+    last_error = models.TextField(blank=True, verbose_name=gettext_lazy("Last error"))
 
     class Meta:
+        verbose_name = gettext_lazy("Glpi connection")
+        verbose_name_plural = gettext_lazy("Glpi connections")
         ordering = ["name"]
         constraints = [
             models.CheckConstraint(
@@ -66,9 +85,12 @@ class GLPIConnection(TimeStampedUUIDModel):
         from integrations.security import validate_configured_base_url
 
         validate_configured_base_url(self.base_url)
+        from core.localization import validate_tax_identity
+
+        validate_tax_identity("", self.supplier_tax_country)
 
         if self.version == GLPIVersion.V10 and (not self.user_token or not self.app_token):
-            raise ValidationError("GLPI 10 exige App-Token e User-Token.")
+            raise ValidationError(gettext("GLPI 10 requires App-Token and User-Token."))
         if self.version == GLPIVersion.V11 and not all(
             [
                 self.client_id,
@@ -80,39 +102,62 @@ class GLPIConnection(TimeStampedUUIDModel):
             ]
         ):
             raise ValidationError(
-                "GLPI 11 exige OAuth2 e App-Token/User-Token para os recursos ainda "
-                "disponíveis somente na API legada."
+                gettext(
+                    "GLPI 11 requires OAuth2 and App-Token/User-Token for the features still available only in the legacy API."
+                )
             )
         if self.version == GLPIVersion.V11 and self.api_version != "v2.3":
-            raise ValidationError({"api_version": "A integração com GLPI 11 usa a API de alto nível v2.3."})
+            raise ValidationError(
+                {"api_version": gettext("GLPI 11 integration uses the high level v2.3 API.")}
+            )
 
     def __str__(self) -> str:
         return self.name
 
 
 class ExternalEntityType(models.TextChoices):
-    CI = "CI", "Item de configuração"
-    TICKET = "TICKET", "Chamado"
-    CHANGE = "CHANGE", "Mudança"
-    SUPPLIER = "SUPPLIER", "Fornecedor"
-    CONTRACT = "CONTRACT", "Contrato"
-    CONTRACT_CI = "CONTRACT_CI", "Associação contrato–CI"
+    CI = "CI", gettext_lazy("Configuration Item")
+    TICKET = "TICKET", gettext_lazy("Ticket")
+    CHANGE = "CHANGE", gettext_lazy("Change")
+    SUPPLIER = "SUPPLIER", gettext_lazy("Supplier")
+    CONTRACT = "CONTRACT", gettext_lazy("Contract")
+    CONTRACT_CI = "CONTRACT_CI", gettext_lazy("Contract-CI Association")
 
 
 class ExternalMapping(TimeStampedUUIDModel):
-    connection = models.ForeignKey(GLPIConnection, on_delete=models.CASCADE, related_name="mappings")
-    entity_type = models.CharField(max_length=20, choices=ExternalEntityType.choices)
-    external_type = models.CharField(max_length=80, help_text="Itemtype/endpoint de origem no GLPI.")
-    external_id = models.CharField(max_length=120)
-    local_id = models.UUIDField(null=True, blank=True)
-    state = models.CharField(max_length=12, choices=SyncState.choices, default=SyncState.PENDING)
-    baseline_local = models.JSONField(default=dict, blank=True)
-    baseline_external = models.JSONField(default=dict, blank=True)
-    conflict = models.JSONField(default=dict, blank=True)
-    last_error = models.TextField(blank=True)
-    last_synced_at = models.DateTimeField(null=True, blank=True)
+    connection = models.ForeignKey(
+        GLPIConnection,
+        on_delete=models.CASCADE,
+        related_name="mappings",
+        verbose_name=gettext_lazy("Connection"),
+    )
+    entity_type = models.CharField(
+        max_length=20, choices=ExternalEntityType.choices, verbose_name=gettext_lazy("Entity type")
+    )
+    external_type = models.CharField(
+        max_length=80,
+        help_text=gettext_lazy("Itemtype/endpoint of origin in GLPI."),
+        verbose_name=gettext_lazy("External type"),
+    )
+    external_id = models.CharField(max_length=120, verbose_name=gettext_lazy("External id"))
+    local_id = models.UUIDField(null=True, blank=True, verbose_name=gettext_lazy("Local id"))
+    state = models.CharField(
+        max_length=12,
+        choices=SyncState.choices,
+        default=SyncState.PENDING,
+        verbose_name=gettext_lazy("Status"),
+    )
+    baseline_local = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Baseline local"))
+    baseline_external = models.JSONField(
+        default=dict, blank=True, verbose_name=gettext_lazy("Baseline external")
+    )
+    conflict = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Conflict"))
+    last_error = models.TextField(blank=True, verbose_name=gettext_lazy("Last error"))
+    last_synced_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Last synced at"))
 
     class Meta:
+        verbose_name = gettext_lazy("External mapping")
+        verbose_name_plural = gettext_lazy("External mappings")
         ordering = ["connection", "entity_type", "external_type", "external_id"]
         constraints = [
             models.UniqueConstraint(
@@ -143,26 +188,39 @@ class ExternalMapping(TimeStampedUUIDModel):
 
 
 class WebhookState(models.TextChoices):
-    RECEIVED = "RECEIVED", "Recebido"
-    PROCESSED = "PROCESSED", "Processado"
-    FAILED = "FAILED", "Falhou"
+    RECEIVED = "RECEIVED", gettext_lazy("Received")
+    PROCESSED = "PROCESSED", gettext_lazy("Processed")
+    FAILED = "FAILED", gettext_lazy("Failed")
 
 
 class WebhookEvent(ImmutableIdentityModel):
-    id = models.BigAutoField(primary_key=True)
-    connection = models.ForeignKey(GLPIConnection, on_delete=models.PROTECT, related_name="webhook_events")
-    delivery_id = models.CharField(max_length=255)
-    received_at = models.DateTimeField(auto_now_add=True)
-    payload = models.JSONField()
-    state = models.CharField(max_length=12, choices=WebhookState.choices, default=WebhookState.RECEIVED)
-    processed_at = models.DateTimeField(null=True, blank=True)
-    error = models.TextField(blank=True)
+    id = models.BigAutoField(primary_key=True, verbose_name=gettext_lazy("Id"))
+    connection = models.ForeignKey(
+        GLPIConnection,
+        on_delete=models.PROTECT,
+        related_name="webhook_events",
+        verbose_name=gettext_lazy("Connection"),
+    )
+    delivery_id = models.CharField(max_length=255, verbose_name=gettext_lazy("Delivery id"))
+    received_at = models.DateTimeField(auto_now_add=True, verbose_name=gettext_lazy("Received at"))
+    payload = models.JSONField(verbose_name=gettext_lazy("Payload"))
+    state = models.CharField(
+        max_length=12,
+        choices=WebhookState.choices,
+        default=WebhookState.RECEIVED,
+        verbose_name=gettext_lazy("Status"),
+    )
+    processed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Processed at"))
+    error = models.TextField(blank=True, verbose_name=gettext_lazy("Error"))
 
     class Meta:
+        verbose_name = gettext_lazy("Webhook event")
+        verbose_name_plural = gettext_lazy("Webhook events")
         ordering = ["-received_at"]
         constraints = [
             models.UniqueConstraint(fields=["connection", "delivery_id"], name="uniq_webhook_delivery")
         ]
+
 
 from .release_models import (  # noqa: E402, F401
     ReleaseCallback,

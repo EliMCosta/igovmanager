@@ -180,7 +180,10 @@ def test_institutional_indicator_scope_rules(oei, user_factory, unit):
         unit=unit,
         **base,
     )
-    with pytest.raises(ValidationError, match="exatamente um serviço, produto, aplicação, CI, processo, contrato, objetivo ou OEI"):
+    with pytest.raises(
+        ValidationError,
+        match="exatamente um serviço, produto, aplicação, CI, processo, contrato, objetivo ou objetivo organizacional",
+    ):
         dual.full_clean()
 
 
@@ -286,7 +289,7 @@ def test_theme_target_validation_and_state_gating(oei, user_factory):
         manager,
         code="IE99",
     )
-    with pytest.raises(ValidationError, match="vinculado a este OEI"):
+    with pytest.raises(ValidationError, match="vinculado a este objetivo organizacional"):
         InstitutionalIndicatorTarget(
             institutional_objective_version=version,
             indicator=wrong_indicator,
@@ -496,7 +499,7 @@ def test_public_payload_includes_pei_okr_with_redaction(pei, oei, user_factory):
     assert restricted_entry["marker"]
 
     indicator_payload = prepare_draft(indicator, editor).draft_payload
-    assert indicator_payload["scope"].startswith("Objetivo institucional:")
+    assert indicator_payload["scope"].startswith("Objetivo organizacional:")
 
 
 @pytest.mark.django_db

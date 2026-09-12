@@ -14,7 +14,7 @@
   const collapsed = new Set(Array.isArray(saved.collapsed) ? saved.collapsed.filter(key => typeof key === 'string') : []);
   const dated = rows.filter(row => row.start && row.end && !row.outside_period);
   const span = dated.length ? (Date.parse(dated.reduce((last,row) => row.end > last ? row.end : last, dated[0].end)) - Date.parse(dated.reduce((first,row) => row.start < first ? row.start : first, dated[0].start))) / 86400000 : 0;
-  scale.value = ['Month','Quarter'].includes(saved.scale) ? saved.scale : span > 183 ? 'Quarter' : 'Month';
+  scale.value = ["Month","Quarter"].includes(saved.scale) ? saved.scale : span > 183 ? "Quarter" : "Month";
   function remember() {
     try { sessionStorage.setItem(stateKey, JSON.stringify({scale:scale.value, collapsed:[...collapsed]})); } catch { /* Preferences are optional when browser storage is unavailable. */ }
   }
@@ -33,13 +33,13 @@
       if (rows.some(child => child.parent === row.key)) {
         const toggle = document.createElement('button'); toggle.type = 'button';
         toggle.textContent = collapsed.has(row.key) ? '▸' : '▾';
-        toggle.setAttribute('aria-label', `Expandir ou recolher ${row.name}`);
+        toggle.setAttribute('aria-label', interpolate(gettext("Expand or collapse %(value0)s"), {value0: row.name}, true));
         toggle.setAttribute('aria-expanded', String(!collapsed.has(row.key)));
         toggle.onclick = () => {collapsed.has(row.key) ? collapsed.delete(row.key) : collapsed.add(row.key); remember(); render();};
         element.append(toggle);
       }
       const link = document.createElement('a'); link.href = row.url; link.textContent = row.name; link.title = row.name + (row.original_start ? ` · ${row.original_start} a ${row.original_end}` : ''); element.append(link);
-      if (!row.start || !row.end) {const note = document.createElement('small'); note.textContent = 'Sem datas'; element.append(note);}
+      if (!row.start || !row.end) {const note = document.createElement('small'); note.textContent = gettext("No Dates"); element.append(note);}
       tree.append(element);
     });
     const unscheduled = document.getElementById('ppm-unscheduled');
@@ -47,13 +47,13 @@
     shown.filter(row => !row.start || !row.end || row.outside_period).forEach(row => {
       const item = document.createElement('p');
       const link = document.createElement('a'); link.href = row.url; link.textContent = row.name; link.title = row.name + (row.original_start ? ` · ${row.original_start} a ${row.original_end}` : '');
-      item.append(link, document.createTextNode(row.outside_period ? ' · Fora do período selecionado' : ' · Sem datas')); unscheduled.append(item);
+      item.append(link, document.createTextNode(row.outside_period ? gettext("· Outside the selected period") : gettext("· No dates"))); unscheduled.append(item);
     });
     const tasks = scheduled.map(row => ({id: row.key, name: escape((row.kind === 'milestone' ? '◆ ' : '') + row.name), start: row.start, end: row.end, progress: row.progress, custom_class: `ppm-${row.kind}`, dependencies: []}));
     const canonical = row => row.key.split('/').filter(part => part.startsWith('project:') || part.startsWith('program:')).at(-1);
     const edges = [];
-    relations.filter(rel => rel.kind === 'DEPENDS' || rel.origin === 'Operacional').forEach(rel => {
-      const matches = (row, side) => rel.origin === 'Operacional'
+    relations.filter(rel => rel.kind === 'DEPENDS' || rel.origin === gettext("Operational")).forEach(rel => {
+      const matches = (row, side) => rel.origin === gettext("Operational")
         ? row.task_id === rel[`${side}_task`]
         : canonical(row) === rel[side] && ['project','program'].includes(row.kind);
       const predecessors = scheduled.filter(row => matches(row, 'target'));
@@ -65,12 +65,12 @@
     if (tasks.length) {
       const firstDate = tasks.reduce((first, task) => task.start < first ? task.start : first, tasks[0].start);
       const lastDate = tasks.reduce((last, task) => task.end > last ? task.end : last, tasks[0].end);
-      const quarter = {name:'Quarter', step:'3m', padding:[`${new Date(firstDate+'T12:00:00').getMonth()%3}m`, `${3-new Date(lastDate+'T12:00:00').getMonth()%3}m`], date_format:'YYYY-MM', column_width:180, lower_text: date => `T${Math.floor(date.getMonth()/3)+1}`, upper_text: date => String(date.getFullYear())};
-      const chart = new Gantt(host, tasks, {language:'pt', readonly:true, popup:false, view_modes:document.getElementById('ppm-scale').value === 'Quarter' ? [quarter, 'Month'] : ['Month', quarter], infinite_padding:false, scroll_to:tasks.reduce((first, task) => task.start < first ? task.start : first, tasks[0].start), today_button:false, bar_height:24, padding:14, on_click: task => {window.location.href = byKey.get(task.id).url;}});
+      const quarter = {name:"Quarter", step:'3m', padding:[`${new Date(firstDate+'T12:00:00').getMonth()%3}m`, `${3-new Date(lastDate+'T12:00:00').getMonth()%3}m`], date_format:'YYYY-MM', column_width:180, lower_text: date => `T${Math.floor(date.getMonth()/3)+1}`, upper_text: date => String(date.getFullYear())};
+      const chart = new Gantt(host, tasks, {language:window.govticLocale.language.split('-')[0], readonly:true, popup:false, view_modes:document.getElementById('ppm-scale').value === "Quarter" ? [quarter, "Month"] : ["Month", quarter], infinite_padding:false, scroll_to:tasks.reduce((first, task) => task.start < first ? task.start : first, tasks[0].start), today_button:false, bar_height:24, padding:14, on_click: task => {window.location.href = byKey.get(task.id).url;}});
       window.GanttDependencies.render(chart, edges, key => byKey.get(key)?.name || key);
       host.querySelectorAll('.gantt-dependency-target').forEach(target => target.remove());
     }
-    document.getElementById('ppm-gantt-status').textContent = `${scheduled.length} itens com datas; ${shown.length-scheduled.length} sem datas ou fora do período. Dependências operacionais e relações fora do recorte estão listadas abaixo.`;
+    document.getElementById('ppm-gantt-status').textContent = interpolate(gettext("%(value0)s items with dates; %(value1)s without dates or out of period. Operational dependencies and off-cut relationships are listed below."), {value0: scheduled.length, value1: shown.length-scheduled.length}, true);
   }
   scale.onchange = () => {remember(); render();};
   document.getElementById('ppm-expand').onclick = () => {collapsed.clear(); remember(); render();};

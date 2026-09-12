@@ -73,7 +73,7 @@
         wrapper.style.setProperty("--gantt-label-offset", `${offset}px`);
       }
       const d = roundedPath([[from.x, from.y], [left, from.y], [left, middle], [right, middle], [right, to.y], [to.x, to.y]]);
-      const label = `${title(dep.predecessor)} → ${title(dep.successor)} · ${type} · ${dep.lag || 0} dias úteis`;
+      const label = interpolate(gettext("%(value0)s → %(value1)s · %(value2)s · %(value3)s working days"), {value0: title(dep.predecessor), value1: title(dep.successor), value2: type, value3: dep.lag || 0}, true);
       const link = svg("g", { class: "gantt-dependency-link" });
       link.append(svg("path", { d, class: "gantt-dependency-outline", fill: "none" }));
       const line = svg("path", { d, class: "gantt-typed-line", fill: "none", "aria-label": label });

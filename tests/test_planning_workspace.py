@@ -835,7 +835,7 @@ def test_pdti_portfolio_creation_is_reviewable_atomic_and_unique(client, plannin
     assert ManagementPortfolio.objects.filter(planning_plan=plan).count() == 1
     overview = client.get(reverse("management:planning-cycle-detail", args=[cycle.pk]))
     assert reverse("management:ppm-detail", args=["portfolio", portfolio.pk]) in overview.content.decode()
-    assert "PDTI associado" in client.get(response.url).content.decode()
+    assert "Plano tático de TI associado" in client.get(response.url).content.decode()
     assert client.get(reverse("management:planning-portfolio", args=[plan.pk])).url == response.url
 
 

@@ -1,35 +1,36 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
-{% block title %}{{ title }} · Governança de TIC{% endblock %}
+{% block title %}{{ title }} {% translate "· ICT Governance" %}{% endblock %}
 {% block content %}
 <section class="page-heading">
   <div class="container">
-    <span class="eyebrow">Transparência</span>
+    <span class="eyebrow">{% translate "Transparency" %}</span>
     <h1>{{ title }}</h1>
-    <p>Informações validadas e aprovadas pela governança de TIC.</p>
+    <p>{% translate "Information validated and approved by ICT governance." %}</p>
   </div>
 </section>
 <section class="container section-space">
   <div class="catalog-toolbar">
     <form class="filter-toolbar search-bar" role="search" method="get">
-      <label class="visually-hidden" for="q">Pesquisar em {{ title|lower }}</label>
+      <label class="visually-hidden" for="q">{% translate "Search in" %} {{ title|lower }}</label>
       <div class="search-input-wrap">
         <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
-        <input id="q" name="q" type="search" class="form-control form-control-lg" value="{{ query }}" placeholder="Pesquisar por nome, objeto ou número">
+        <input id="q" name="q" type="search" class="form-control form-control-lg" value="{{ query }}" placeholder="{% translate "Search by name, object or number" %}">
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="Pesquisar" aria-label="Pesquisar">{% include "_action_icon.html" with name="search" label="Pesquisar" %}</button>
+      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
     </form>
     {% if resource_type == 'CONTRACT' %}
       <a class="btn btn-outline-primary flex-shrink-0" href="{% url 'public:contracts-csv' %}">
         <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#import"></use></svg>
-        Baixar CSV
+        {% translate "Download CSV" %}
       </a>
     {% endif %}
   </div>
 
   {% if query %}
-    <p class="catalog-meta"><strong>{{ page.paginator.count }}</strong> resultado{{ page.paginator.count|pluralize }} para “{{ query }}”. <a href="?">Limpar pesquisa</a></p>
+    <p class="catalog-meta"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %} {% translate "for “" %}{{ query }}”. <a href="?">{% translate "Clear Search" %}</a></p>
   {% endif %}
 
   <div class="row g-4">
@@ -37,7 +38,7 @@
     <div class="col-md-6 col-xl-4">
       <a class="service-card h-100" href="{{ snapshot.get_absolute_url }}">
         {% if resource_type == 'SERVICE' %}
-          <span class="service-type">{{ snapshot.payload.service_type }}</span>
+          <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
           <h2>{{ snapshot.payload.name }}</h2>
           <p>{{ snapshot.payload.description|truncatewords:28 }}</p>
         {% elif resource_type == 'PROCESS' %}
@@ -45,21 +46,21 @@
           <h2>{{ snapshot.payload.name }}</h2>
           <p>{{ snapshot.payload.purpose|truncatewords:28 }}</p>
         {% elif resource_type == 'SUPPLIER' %}
-          <span class="service-type">Fornecedor</span>
+          <span class="service-type">{% translate "Supplier" %}</span>
           <h2>{{ snapshot.payload.legal_name }}</h2>
-          <p>CNPJ {{ snapshot.payload.cnpj }}</p>
-          <p>Situação: {{ snapshot.payload.status }}</p>
+          <p>{% translate "Tax identifier" %} {{ snapshot.payload.cnpj }}</p>
+          <p>{% translate "Situation:" %} {{ snapshot.payload.status|snapshot_status:resource_type }}</p>
         {% elif resource_type == 'PLAN' %}
-          <span class="service-type">{{ snapshot.payload.kind }} · revisão {{ snapshot.payload.revision }}</span>
+          <span class="service-type">{{ snapshot.payload.kind }} {% translate "· review" %} {{ snapshot.payload.revision }}</span>
           <h2>{{ snapshot.payload.title }}</h2>
-          <p>{{ snapshot.payload.code }} · vigência de {{ snapshot.payload.start_date|ptbr_date }} a {{ snapshot.payload.end_date|ptbr_date }}</p>
+          <p>{{ snapshot.payload.code }} {% translate "· duration of" %} {{ snapshot.payload.start_date|localized_date }} {% translate "to" %} {{ snapshot.payload.end_date|localized_date }}</p>
         {% else %}
-          <span class="service-type">Contrato {{ snapshot.payload.number }}</span>
+          <span class="service-type">{% translate "Contract" %} {{ snapshot.payload.number }}</span>
           <h2>{{ snapshot.payload.supplier }}</h2>
           <p>{{ snapshot.payload.object|truncatewords:24 }}</p>
-          <p>Vigência até {{ snapshot.payload.end_date|ptbr_date }}</p>
+          <p>{% translate "Duration until" %} {{ snapshot.payload.end_date|localized_date }}</p>
         {% endif %}
-        <span class="card-link">Ver detalhes <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
+        <span class="card-link">{% translate "View details" %} <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
       </a>
     </div>
     {% empty %}
@@ -67,7 +68,7 @@
       <div class="empty-state">
         <div class="empty-state-content">
           <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#search"></use></svg></span>
-          {% if query %}<p class="mb-1 fw-semibold">Nenhum resultado encontrado.</p><p class="mb-0 small">Revise o termo ou <a href="?">limpe a pesquisa</a> para ver todos os itens.</p>{% else %}<p class="mb-0">Nenhuma informação foi publicada nesta seção ainda.</p>{% endif %}
+          {% if query %}<p class="mb-1 fw-semibold">{% translate "No results found." %}</p><p class="mb-0 small">{% translate "Review the term or" %} <a href="?">{% translate "clean search" %}</a> {% translate "to see all the items." %}</p>{% else %}<p class="mb-0">{% translate "No information has been published in this section yet." %}</p>{% endif %}
         </div>
       </div>
     </div>

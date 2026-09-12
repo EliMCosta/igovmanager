@@ -1,6 +1,8 @@
 from django import template
 from django.utils import timezone
 
+from core.localization import localized_date
+
 register = template.Library()
 
 
@@ -21,7 +23,7 @@ def release_relations(context, obj):
                 "title": str(stage),
                 "url": f"/gestao/releases/registros/etapas/{stage.pk}/",
                 "start": stage.planned_start,
-                "start_label": timezone.localtime(stage.planned_start).strftime("%d/%m/%Y %H:%M"),
+                "start_label": str(localized_date(timezone.localtime(stage.planned_start))),
                 "state_label": stage.get_state_display(),
                 "blockers": [stage.blocker] if stage.blocker else [],
             }

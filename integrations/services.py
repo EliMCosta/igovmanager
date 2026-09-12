@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext
 
 from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, BackgroundJob
@@ -14,7 +15,7 @@ def test_connection(connection, *, actor) -> None:
     except Exception as exc:
         connection.last_error = str(exc)[:8000]
         connection.save(update_fields=["last_error", "updated_at"])
-        raise ValidationError("Não foi possível autenticar ou consultar o GLPI.") from exc
+        raise ValidationError(gettext("Could not authenticate or consult GLPI.")) from exc
     finally:
         if client is not None:
             close_client(client)
@@ -33,7 +34,7 @@ def test_connection(connection, *, actor) -> None:
 
 def request_connection_sync(connection, *, request_id):
     if not connection.enabled:
-        raise ValidationError("A conexão está desabilitada.", code="disabled")
+        raise ValidationError(gettext("The connection is disabled."), code="disabled")
     job, _ = BackgroundJob.enqueue(
         "glpi.sync_connection",
         {"connection_id": str(connection.pk)},
@@ -46,12 +47,12 @@ def request_connection_sync(connection, *, request_id):
 def request_mapping_reconciliation(mapping, *, choice):
     if mapping.state != SyncState.CONFLICT or choice not in {"local", "external"}:
         raise ValidationError(
-            "Informe local ou external para um mapeamento em conflito.", code="invalid_choice"
+            gettext("Report local or external for a conflict mapping."), code="invalid_choice"
         )
     if not mapping.connection.enabled:
-        raise ValidationError("A conexão está desabilitada.", code="disabled")
+        raise ValidationError(gettext("The connection is disabled."), code="disabled")
     if choice == "local" and mapping.connection.direction != SyncDirection.BIDIRECTIONAL:
-        raise ValidationError("Conexões somente leitura não podem enviar dados ao GLPI.", code="read_only")
+        raise ValidationError(gettext("Read-only connections cannot send data to GLPI."), code="read_only")
     job, _ = BackgroundJob.enqueue(
         "glpi.reconcile_mapping",
         {"mapping_id": str(mapping.pk), "choice": choice},

@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError
 from django.db.models.signals import m2m_changed
 from django.dispatch import receiver
+from django.utils.translation import gettext
 
 from compliance.models import (
     AssessmentState,
@@ -22,7 +23,7 @@ def _ensure_draft(instance) -> None:
     baseline_id = instance.baseline_id
     state = BaselineRevision.objects.select_for_update().values_list("state", flat=True).get(pk=baseline_id)
     if state != BaselineState.DRAFT:
-        raise ValidationError("Os relacionamentos de uma linha de base ativa são imutáveis.")
+        raise ValidationError(gettext("The relationships of an active baseline are immutable."))
 
 
 @receiver(m2m_changed, sender=BaselineRequirementSnapshot.controls.through)
@@ -39,7 +40,7 @@ def protect_active_baseline_relations(sender, instance, action, **kwargs) -> Non
 @receiver(m2m_changed, sender=SCFThreatReference.controls.through)
 def protect_catalog_relations(sender, action, **kwargs) -> None:
     if action in {"pre_add", "pre_remove", "pre_clear"}:
-        raise ValidationError("Os relacionamentos do catálogo SCF importado são imutáveis.")
+        raise ValidationError(gettext("The relationships of the imported SCF catalog are unchangeable."))
 
 
 @receiver(m2m_changed, sender=ControlAssessment.risks.through)
@@ -59,7 +60,7 @@ def protect_assessment_risks(sender, instance, action, reverse, pk_set, **kwargs
         for state, campaign_status in assessments.values_list("state", "campaign__status")
     ):
         raise ValidationError(
-            "Riscos de avaliação submetida ou aprovada e de campanha encerrada são imutáveis."
+            gettext("Risks of evaluation submitted or approved and closed campaign are immutable.")
         )
 
 

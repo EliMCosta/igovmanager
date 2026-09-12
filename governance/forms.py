@@ -8,8 +8,11 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.forms.models import ModelChoiceIterator
 from django.urls import reverse
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import ProgramControl
+from core.fields import MoneyFormField
+from core.localization import validate_money
 from core.models import (
     CONFIGURATION_CAPABILITIES,
     AccessRole,
@@ -91,526 +94,665 @@ def _user_acts_in_unit(user, unit) -> bool:
 
 
 FIELD_LABELS = {
-    "theme": "Tema estratégico",
-    "acceptance_criteria": "Critérios de aceite",
-    "baseline_progress_percent": "Progresso inicial (%)",
-    "baseline_status": "Situação inicial",
-    "baseline_value": "Valor de referência",
-    "competency_gap": "Necessidade de capacitação ou pessoal",
-    "document_revision": "Revisão do documento institucional",
-    "estimated_cost": "Custo estimado",
-    "estimated_people": "Quantidade estimada de pessoas",
-    "funding_source": "Fonte de recursos",
-    "goal": "Meta",
-    "linked_risk": "Risco corporativo relacionado",
-    "need": "Necessidade",
-    "planned_amount": "Valor previsto",
-    "planned_response": "Resposta planejada",
-    "reason": "Justificativa",
-    "state": "Situação",
-    "strategic_objective": "Objetivo estratégico de TIC",
-    "template_section": "Seção do modelo",
-    "treatment": "Tratamento do risco",
-    "linked_indicators": "Indicadores relacionados",
-    "indicator_commitments": "Metas dos indicadores",
-    "needs": "Necessidades atendidas",
-    "governance_risks": "Riscos corporativos relacionados",
-    "achieved_rpo_hours": "RPO alcançado (horas)",
-    "achieved_rto_hours": "RTO alcançado (horas)",
-    "action_due": "Prazo das ações",
-    "action_responsible": "Responsável pela conclusão",
-    "action_completion_notes": "Observação da conclusão",
-    "action_evidence_url": "Endereço da evidência",
-    "action_plan": "Plano de melhoria",
-    "activation_criteria": "Critérios de ativação",
-    "active": "Ativo",
-    "actual_value": "Valor apurado",
-    "amount": "Valor",
-    "api_version": "Versão da API",
-    "app_token": "Token da aplicação",
-    "audience": "Público-alvo",
-    "availability_target": "Meta de disponibilidade (%)",
-    "base_url": "Endereço-base do GLPI",
-    "body": "Conteúdo",
-    "business_capability": "Capacidade de negócio",
-    "calculation_method": "Método de cálculo",
-    "category": "Categoria",
-    "change_type": "Tipo de mudança",
-    "client_id": "Identificador do cliente OAuth",
-    "client_secret": "Segredo do cliente OAuth",
-    "closed_at": "Data de encerramento",
-    "cnpj": "CNPJ",
-    "code": "Código",
-    "communication_plan": "Plano de comunicação",
-    "compliance_score": "Conformidade (1–5)",
-    "contract": "Contrato",
-    "contracts": "Contratos",
-    "corrective_actions": "Ações corretivas",
-    "criticality": "Criticidade",
-    "decided_on": "Data da decisão",
-    "decision": "Decisão",
-    "decision_body": "Instância decisória",
-    "deduction_amount": "Valor da glosa",
-    "deduction_rule": "Regra de glosa",
-    "dependencies": "Dependências críticas",
-    "description": "Descrição",
-    "direction": "Direção da meta",
-    "document_url": "Endereço do documento",
-    "due_date": "Prazo",
+    "theme": gettext_lazy("Strategic theme"),
+    "acceptance_criteria": gettext_lazy("Acceptance criteria"),
+    "baseline_progress_percent": gettext_lazy("Initial progress (%)"),
+    "baseline_status": gettext_lazy("Initial situation"),
+    "baseline_value": gettext_lazy("Reference value"),
+    "competency_gap": gettext_lazy("Need for training or personnel"),
+    "document_revision": gettext_lazy("Review of the organisational document"),
+    "estimated_cost": gettext_lazy("Estimated cost"),
+    "estimated_people": gettext_lazy("Estimated number of people"),
+    "funding_source": gettext_lazy("Source of resources"),
+    "goal": gettext_lazy("Target"),
+    "linked_risk": gettext_lazy("Related corporate risk"),
+    "need": gettext_lazy("Need"),
+    "planned_amount": gettext_lazy("Estimated value"),
+    "planned_response": gettext_lazy("Planned response"),
+    "reason": gettext_lazy("Reason"),
+    "state": gettext_lazy("Status"),
+    "strategic_objective": gettext_lazy("Strategic ICT target"),
+    "template_section": gettext_lazy("Model section"),
+    "treatment": gettext_lazy("Risk treatment"),
+    "linked_indicators": gettext_lazy("Related indicators"),
+    "indicator_commitments": gettext_lazy("Indicator targets"),
+    "needs": gettext_lazy("Needs met"),
+    "governance_risks": gettext_lazy("Related corporate risks"),
+    "achieved_rpo_hours": gettext_lazy("RPO achieved (hours)"),
+    "achieved_rto_hours": gettext_lazy("RTO achieved (hours)"),
+    "action_due": gettext_lazy("Time limit for shares"),
+    "action_responsible": gettext_lazy("Responsible for the conclusion"),
+    "action_completion_notes": gettext_lazy("Observation of conclusion"),
+    "action_evidence_url": gettext_lazy("Evidence address"),
+    "action_plan": gettext_lazy("Improvement plan"),
+    "activation_criteria": gettext_lazy("Activation criteria"),
+    "active": gettext_lazy("Active"),
+    "actual_value": gettext_lazy("Value determined"),
+    "amount": gettext_lazy("Amount"),
+    "api_version": gettext_lazy("API Version"),
+    "app_token": gettext_lazy("Application token"),
+    "audience": gettext_lazy("Target audience"),
+    "availability_target": gettext_lazy("Availability target (%)"),
+    "base_url": gettext_lazy("GLPI Base Address"),
+    "body": gettext_lazy("Content"),
+    "business_capability": gettext_lazy("Business capability"),
+    "calculation_method": gettext_lazy("Method of calculation"),
+    "category": gettext_lazy("Category"),
+    "change_type": gettext_lazy("Type of change"),
+    "client_id": gettext_lazy("OAuth client identifier"),
+    "client_secret": gettext_lazy("OAuth customer secret"),
+    "closed_at": gettext_lazy("Closing date"),
+    "tax_id": gettext_lazy("Tax identifier"),
+    "tax_country": gettext_lazy("Issuing country"),
+    "code": gettext_lazy("Code"),
+    "communication_plan": gettext_lazy("Communication plan"),
+    "compliance_score": "Compliance (1–5)",
+    "contract": gettext_lazy("Contract"),
+    "contracts": gettext_lazy("Contracts"),
+    "corrective_actions": gettext_lazy("Remedial actions"),
+    "criticality": gettext_lazy("Criticality"),
+    "decided_on": gettext_lazy("Date of decision"),
+    "decision": gettext_lazy("Decision"),
+    "decision_body": gettext_lazy("Decision-making body"),
+    "deduction_amount": gettext_lazy("Deduction value"),
+    "deduction_rule": gettext_lazy("Rule of Deduction"),
+    "dependencies": gettext_lazy("Critical dependencies"),
+    "description": gettext_lazy("Description"),
+    "direction": gettext_lazy("Target direction"),
+    "document_url": gettext_lazy("Document address"),
+    "due_date": gettext_lazy("Time limit"),
     "email": "E-mail",
-    "enabled": "Ativa",
-    "end_date": "Data final",
-    "entry_type": "Tipo de lançamento",
-    "escalation_contact": "Contato de escalonamento",
-    "evaluator": "Avaliador",
-    "evidence_url": "Endereço da evidência",
-    "exercise_type": "Tipo de exercício",
-    "external_reference": "Referência da mudança",
-    "file": "Arquivo CSV",
-    "findings": "Achados",
-    "first_name": "Nome",
-    "fiscal_year": "Exercício financeiro",
-    "frequency": "Periodicidade",
-    "glpi_url": "Endereço no GLPI",
-    "gross_amount": "Valor bruto do período",
-    "identifier": "Identificador",
-    "impact": "Impacto inerente (1–5)",
-    "implementation_notes": "Revisão pós-implementação",
-    "inputs": "Entradas",
-    "instrument_type": "Tipo de instrumento",
-    "is_active": "Ativo",
-    "kind": "Lista",
-    "label": "Rótulo",
-    "last_name": "Sobrenome",
-    "last_review": "Última revisão",
-    "led_by": "Responsável pelo exercício",
-    "legal_name": "Razão social",
-    "lifecycle": "Ciclo de vida",
-    "likelihood": "Probabilidade (1–5)",
-    "measurements": "Medições aprovadas",
-    "management_level": "Nível de gestão",
-    "name": "Nome",
-    "nature": "Natureza",
-    "mandate": "Mandato e autoridade",
-    "navigation_order": "Ordem de navegação",
-    "next_review": "Próxima revisão",
-    "notes": "Observações",
-    "number": "Número",
-    "oauth_password": "Senha OAuth",
-    "oauth_username": "Usuário OAuth",
-    "object": "Objeto do contrato",
-    "objective": "Objetivo",
-    "occurred_on": "Data de ocorrência",
-    "outcome": "Resultado",
-    "outputs": "Saídas",
-    "owner": "Responsável",
-    "approval_body": "Instância aprovadora",
-    "catalog_release": "Versão do catálogo SCF",
-    "effective_from": "Início da vigência",
-    "effective_to": "Término da vigência",
-    "issuer": "Emissor",
-    "jurisdiction": "Jurisdição",
-    "source_kind": "Fonte oficial",
-    "visibility": "Visibilidade",
-    "parent": "Unidade superior",
-    "payment_process": "Processo de pagamento",
-    "penalty_terms": "Penalidades",
-    "period_end": "Fim do período",
-    "period_start": "Início do período",
-    "periodicity": "Periodicidade",
-    "phase": "Fase",
-    "planned_end": "Fim planejado",
-    "planned_start": "Início planejado",
-    "probability": "Probabilidade inerente (1–5)",
-    "process": "Processo",
-    "process_reference": "Referência do processo",
-    "processes": "Processos",
-    "procurement_process": "Processo de contratação",
-    "progress_percent": "Progresso (%)",
-    "purpose": "Finalidade",
-    "quality_score": "Qualidade (1–5)",
-    "rationale": "Justificativa",
-    "recommendation": "Recomendação de aceite",
-    "recovery_procedure": "Procedimento de recuperação",
-    "reference": "Referência",
-    "reference_month": "Mês de referência",
-    "registration": "Matrícula",
-    "relation": "Relação",
-    "renewal_started_at": "Início da renovação",
-    "request_instructions": "Instruções para solicitação",
-    "request_url": "Endereço para solicitação",
-    "requester": "Solicitante",
-    "residual_impact": "Impacto residual (1–5)",
-    "residual_probability": "Probabilidade residual (1–5)",
-    "response": "Resposta ao risco",
-    "role": "Papel",
-    "rpo_hours": "RPO (horas)",
-    "rto_hours": "RTO (horas)",
-    "scheduled_for": "Data planejada",
-    "sei_url": "Endereço no SEI",
-    "sequence": "Sequência",
-    "service": "Serviço",
-    "service_contact": "Contato de atendimento",
-    "service_hours": "Horário de atendimento",
-    "service_type": "Tipo de serviço",
-    "services": "Serviços",
-    "products": "Produtos",
-    "applications": "Aplicações",
-    "configuration_items": "Itens de configuração",
-    "product": "Produto",
-    "application": "Aplicação",
-    "configuration_item": "Item de configuração",
-    "signed_at": "Data de assinatura",
-    "slug": "Identificador da URL",
-    "sort_order": "Ordem de exibição",
-    "source": "Origem",
-    "source_reference": "Referência da fonte",
-    "start_date": "Data inicial",
-    "status": "Situação",
-    "strategy": "Estratégia",
-    "summary": "Resumo",
-    "supplier": "Fornecedor",
-    "support_contact": "Contato de suporte",
-    "support_score": "Suporte (1–5)",
-    "sync_interval_minutes": "Intervalo de sincronização (minutos)",
-    "target": "Destino",
-    "target_date": "Data-alvo",
-    "target_description": "Resultado esperado",
-    "target_nodes": "Processos, serviços, produtos, aplicações, CIs ou contratos afetados",
-    "target_value": "Valor da meta",
-    "timeliness_score": "Cumprimento de prazos (1–5)",
-    "title": "Título",
-    "trade_name": "Nome fantasia",
-    "treatment_plan": "Plano de tratamento",
-    "unit": "Unidade",
-    "unit_of_measure": "Unidade de medida",
-    "user": "Usuário",
-    "user_token": "Token do usuário",
-    "username": "Nome de usuário",
-    "value": "Valor",
-    "verify_tls": "Validar certificado TLS",
-    "version": "Versão do GLPI",
-    "warning_value": "Limite de atenção",
-    "webhook_secret": "Segredo do webhook",
-    "weight": "Peso no IMR (%)",
-    "action": "Ação do plano",
-    "budget_item": "Item orçamentário",
-    "committed_amount": "Valor comprometido",
-    "covered_units": "Unidades abrangidas",
-    "diagnosis_visibility": "Visibilidade do diagnóstico",
-    "ends_on": "Fim da campanha",
-    "executed_amount": "Valor executado",
-    "execution_capacity": "Capacidade de execução",
-    "expected_outcome": "Resultado esperado",
-    "final_body": "Instância da minuta final",
-    "ict_organization": "Organização e capacidade da TIC",
-    "indicator": "Indicador do plano",
-    "instructions": "Instruções",
-    "introduction": "Introdução",
-    "inventory_body": "Instância do inventário",
-    "justification": "Justificativa",
-    "methodology": "Metodologia",
-    "mode": "Modalidade",
-    "monitoring_cadence": "Periodicidade do monitoramento",
-    "narrative": "Relato do período",
-    "narrative_visibility": "Visibilidade do conteúdo narrativo",
-    "organizational_strategies": "Estratégias institucionais",
-    "preparation_body": "Instância do plano de trabalho",
-    "preparation_visibility": "Visibilidade da preparação",
-    "presentation": "Apresentação",
-    "previous_plan_results": "Resultados do plano anterior",
-    "risk": "Risco do plano",
-    "scope": "Abrangência",
-    "starts_on": "Início da campanha",
-    "alignment_rationale": "Justificativa geral do alinhamento",
-    "strategic_plan_revision": "Revisão aprovada do PETI",
-    "template": "Template",
-    "terms_and_abbreviations": "Termos e abreviações",
-    "work_end": "Fim do plano de trabalho",
-    "work_plan": "Plano de trabalho",
-    "work_start": "Início do plano de trabalho",
-    "year": "Ano",
+    "enabled": gettext_lazy("Active"),
+    "end_date": gettext_lazy("End date"),
+    "entry_type": gettext_lazy("Launch type"),
+    "escalation_contact": gettext_lazy("Scheduling contact"),
+    "evaluator": gettext_lazy("Evaluator"),
+    "evidence_url": gettext_lazy("Evidence address"),
+    "exercise_type": gettext_lazy("Type of exercise"),
+    "external_reference": gettext_lazy("Change reference"),
+    "file": gettext_lazy("CSV File"),
+    "findings": gettext_lazy("Found"),
+    "first_name": gettext_lazy("Name"),
+    "fiscal_year": gettext_lazy("Financial year"),
+    "frequency": gettext_lazy("Frequency"),
+    "glpi_url": gettext_lazy("Address in GLPI"),
+    "gross_amount": gettext_lazy("Gross value of the period"),
+    "identifier": gettext_lazy("Identifier"),
+    "impact": gettext_lazy("Inherent impact (1–5)"),
+    "implementation_notes": gettext_lazy("Post-implementation review"),
+    "inputs": gettext_lazy("Inputs"),
+    "instrument_type": gettext_lazy("Instrument type"),
+    "is_active": gettext_lazy("Active"),
+    "kind": gettext_lazy("List"),
+    "label": gettext_lazy("Label"),
+    "last_name": gettext_lazy("Surname"),
+    "last_review": gettext_lazy("Last revision"),
+    "led_by": gettext_lazy("Responsible for the financial year"),
+    "legal_name": gettext_lazy("Legal name"),
+    "lifecycle": gettext_lazy("Lifecycle"),
+    "likelihood": "Probability (1–5)",
+    "measurements": gettext_lazy("Measurements approved"),
+    "management_level": gettext_lazy("Management level"),
+    "name": gettext_lazy("Name"),
+    "nature": gettext_lazy("Nature"),
+    "mandate": gettext_lazy("Mandate and authority"),
+    "navigation_order": gettext_lazy("Navigation order"),
+    "next_review": gettext_lazy("Next revision"),
+    "notes": gettext_lazy("Notes"),
+    "number": gettext_lazy("Number"),
+    "oauth_password": gettext_lazy("Password OAuth"),
+    "oauth_username": gettext_lazy("OAuth User"),
+    "object": gettext_lazy("Subject matter of the contract"),
+    "objective": gettext_lazy("Objective"),
+    "occurred_on": gettext_lazy("Date of occurrence"),
+    "outcome": gettext_lazy("Result"),
+    "outputs": gettext_lazy("Outputs"),
+    "owner": gettext_lazy("Owner"),
+    "approval_body": gettext_lazy("Approving body"),
+    "catalog_release": gettext_lazy("SCF catalogue version"),
+    "effective_from": gettext_lazy("Start of validity"),
+    "effective_to": gettext_lazy("End of term"),
+    "issuer": gettext_lazy("Issuer"),
+    "jurisdiction": gettext_lazy("Jurisdiction"),
+    "source_kind": gettext_lazy("Official source"),
+    "visibility": gettext_lazy("Visibility"),
+    "parent": gettext_lazy("Upper unit"),
+    "payment_process": gettext_lazy("Payment procedure"),
+    "penalty_terms": gettext_lazy("Penalties"),
+    "period_end": gettext_lazy("End of period"),
+    "period_start": gettext_lazy("Start of period"),
+    "periodicity": gettext_lazy("Frequency"),
+    "phase": gettext_lazy("Phase"),
+    "planned_end": gettext_lazy("Planned End"),
+    "planned_start": gettext_lazy("Planned Start"),
+    "probability": gettext_lazy("Inherent probability (1–5)"),
+    "process": gettext_lazy("Process"),
+    "process_reference": gettext_lazy("Case reference"),
+    "processes": gettext_lazy("Processes"),
+    "procurement_process": gettext_lazy("Procurement reference"),
+    "progress_percent": "Progress (%)",
+    "purpose": gettext_lazy("Purpose"),
+    "quality_score": "Quality (1–5)",
+    "rationale": gettext_lazy("Reason"),
+    "recommendation": gettext_lazy("Recommendation for acceptance"),
+    "recovery_procedure": gettext_lazy("Recovery procedure"),
+    "reference": gettext_lazy("Reference"),
+    "reference_month": gettext_lazy("Reference month"),
+    "registration": gettext_lazy("Registration"),
+    "relation": gettext_lazy("Relationship"),
+    "renewal_started_at": gettext_lazy("Start of renewal"),
+    "request_instructions": gettext_lazy("Request instructions"),
+    "request_url": gettext_lazy("Address to request"),
+    "requester": gettext_lazy("Requester"),
+    "residual_impact": gettext_lazy("Residual impact (1–5)"),
+    "residual_probability": gettext_lazy("Residual probability (1–5)"),
+    "response": gettext_lazy("Risk response"),
+    "role": gettext_lazy("Role"),
+    "rpo_hours": "RPO (hours)",
+    "rto_hours": "RTO (hours)",
+    "scheduled_for": gettext_lazy("Planned date"),
+    "sequence": gettext_lazy("Sequence"),
+    "service": gettext_lazy("Service"),
+    "service_contact": gettext_lazy("Contact service"),
+    "service_hours": gettext_lazy("Opening hours"),
+    "service_type": gettext_lazy("Type of service"),
+    "services": gettext_lazy("Services"),
+    "products": gettext_lazy("Products"),
+    "applications": gettext_lazy("Applications"),
+    "configuration_items": gettext_lazy("Configuration Items"),
+    "product": gettext_lazy("Product"),
+    "application": gettext_lazy("Application"),
+    "configuration_item": gettext_lazy("Configuration Item"),
+    "signed_at": gettext_lazy("Date of signature"),
+    "slug": gettext_lazy("URL ID"),
+    "sort_order": gettext_lazy("Display order"),
+    "source": gettext_lazy("Origin"),
+    "source_reference": gettext_lazy("Source reference"),
+    "start_date": gettext_lazy("Start date"),
+    "status": gettext_lazy("Status"),
+    "strategy": gettext_lazy("Strategy"),
+    "summary": gettext_lazy("Summary"),
+    "supplier": gettext_lazy("Supplier"),
+    "support_contact": gettext_lazy("Support contact"),
+    "support_score": "Support (1–5)",
+    "sync_interval_minutes": gettext_lazy("Synchronisation interval (minutes)"),
+    "target": gettext_lazy("Destination"),
+    "target_date": "Target date",
+    "target_description": gettext_lazy("Expected result"),
+    "target_nodes": gettext_lazy("Processes, services, products, applications, CIs or contracts affected"),
+    "target_value": gettext_lazy("Target value"),
+    "timeliness_score": gettext_lazy("Compliance with deadlines (1–5)"),
+    "title": gettext_lazy("Title"),
+    "trade_name": gettext_lazy("Trade name"),
+    "treatment_plan": gettext_lazy("Treatment plan"),
+    "unit": gettext_lazy("Unit"),
+    "unit_of_measure": gettext_lazy("Unit of measurement"),
+    "user": gettext_lazy("User"),
+    "user_token": gettext_lazy("User Token"),
+    "username": gettext_lazy("Username"),
+    "value": gettext_lazy("Amount"),
+    "verify_tls": gettext_lazy("Validate TLS certificate"),
+    "version": gettext_lazy("GLPI Version"),
+    "warning_value": gettext_lazy("Attention Limit"),
+    "webhook_secret": gettext_lazy("Webhook Secret"),
+    "weight": gettext_lazy("Weight in IMR (%)"),
+    "action": gettext_lazy("Plan action"),
+    "budget_item": gettext_lazy("Budget item"),
+    "committed_amount": gettext_lazy("Compromised value"),
+    "covered_units": gettext_lazy("Units concerned"),
+    "diagnosis_visibility": gettext_lazy("Visibility of diagnosis"),
+    "ends_on": gettext_lazy("End of campaign"),
+    "executed_amount": gettext_lazy("Executed value"),
+    "execution_capacity": gettext_lazy("Execution capacity"),
+    "expected_outcome": gettext_lazy("Expected result"),
+    "final_body": gettext_lazy("Body of the final draft"),
+    "ict_organization": gettext_lazy("Organisation and capacity of ICT"),
+    "indicator": gettext_lazy("Plan indicator"),
+    "instructions": gettext_lazy("Instructions"),
+    "introduction": gettext_lazy("Introduction"),
+    "inventory_body": gettext_lazy("Inventory body"),
+    "justification": gettext_lazy("Reason"),
+    "methodology": gettext_lazy("Methodology"),
+    "mode": gettext_lazy("Modality"),
+    "monitoring_cadence": gettext_lazy("Monitoring frequency"),
+    "narrative": gettext_lazy("Period report"),
+    "narrative_visibility": gettext_lazy("Visibility of narrative content"),
+    "organizational_strategies": gettext_lazy("Organisational strategies"),
+    "preparation_body": gettext_lazy("Body of the work plan"),
+    "preparation_visibility": gettext_lazy("Visibility of the preparation"),
+    "presentation": gettext_lazy("Presentation"),
+    "previous_plan_results": gettext_lazy("Results of the previous plan"),
+    "risk": gettext_lazy("Risk of the plan"),
+    "scope": gettext_lazy("Coverage"),
+    "starts_on": gettext_lazy("Start of campaign"),
+    "alignment_rationale": gettext_lazy("General justification of alignment"),
+    "strategic_plan_revision": gettext_lazy("Approved revision of the IT strategic plan"),
+    "template": gettext_lazy("Template"),
+    "terms_and_abbreviations": gettext_lazy("Terms and abbreviations"),
+    "work_end": gettext_lazy("End of work plan"),
+    "work_plan": gettext_lazy("Work plan"),
+    "work_start": gettext_lazy("Start of work plan"),
+    "year": gettext_lazy("Year"),
 }
 
 FIELD_DESCRIPTIONS = {
-    "risk_factors": "Registre causas e condições que favorecem o evento de risco.",
-    "observations": "Registre observações do acompanhamento, sem alterar a avaliação histórica.",
-    "external_decision_required": "Marque quando o tratamento depender de decisão externa documentada.",
-    "requested_resources": "Descreva os recursos submetidos à deliberação externa.",
-    "external_decisions": "Registre decisões formalizadas externamente mediante PDF, por usuário autorizado da TI.",
-    "annex": "Escolha o anexo temático que será aprovado junto com esta revisão do plano.",
-    "analysis": "Analise os resultados obtidos, indicando as evidências e os desvios encontrados.",
-    "has_deviation": "Marque quando os resultados se afastarem do compromisso planejado.",
-    "disposition": "Registre a decisão decorrente da avaliação ou a destinação da proposta.",
-    "verification": "Descreva a verificação realizada e a evidência de eficácia da melhoria.",
-    "task": "Vincule a tarefa que executará a providência, preservando a rastreabilidade.",
-    "acceptance_criteria": "Descreva as condições que comprovarão a entrega do marco.",
-    "baseline_progress_percent": "Informe o progresso conhecido no início da revisão.",
-    "baseline_status": "Registre a situação de referência que será congelada no plano.",
-    "baseline_value": "Informe o valor inicial do indicador para comparar com a meta.",
-    "competency_gap": "Descreva as competências ou a capacidade que precisam ser desenvolvidas.",
-    "document_revision": "Selecione a revisão institucional vigente que fundamenta este planejamento.",
-    "estimated_cost": "Informe a estimativa de custo da ação.",
-    "estimated_people": "Informe quantas pessoas estão previstas para esta resposta.",
-    "funding_source": "Identifique a origem prevista dos recursos orçamentários.",
-    "goal": "Selecione a meta à qual esta ação contribuirá.",
-    "linked_risk": "Vincule o risco ao registro central. Riscos acima da tolerância ou no limiar de escalada exigem este vínculo.",
-    "risk_register_justification": "Para riscos abaixo dos limites institucionais, justifique por que o acompanhamento pode permanecer apenas no plano.",
-    "need": "Selecione uma necessidade aceita no inventário desta revisão.",
-    "planned_amount": "Informe o valor orçamentário previsto para este item e exercício.",
-    "planned_response": "Descreva como a necessidade de pessoal ou capacitação será atendida.",
-    "reason": "Explique os motivos da decisão para orientar sua revisão futura.",
-    "state": "Selecione a situação deste registro.",
-    "strategic_objective": "Selecione o OETIC que orienta esta meta.",
-    "template_section": "Escolha a seção do modelo à qual este conteúdo pertence.",
-    "treatment": "Descreva as medidas previstas para tratar este risco.",
-    "linked_indicators": "Vincule os indicadores existentes que ajudam a acompanhar a ação.",
-    "indicator_commitments": "Selecione os compromissos de indicadores associados a esta meta.",
-    "needs": "Selecione as necessidades aceitas que serão atendidas por esta ação.",
-    "governance_risks": "Selecione riscos existentes para manter a rastreabilidade da ação.",
-    "approval_body": "Selecione a instância de governança que aprova esta revisão normativa.",
-    "achieved_rpo_hours": "Informe a perda máxima de dados observada no exercício, em horas.",
-    "achieved_rto_hours": "Informe o tempo necessário para restabelecer o serviço no exercício, em horas.",
-    "action_due": "Informe a data-limite para concluir as ações corretivas ou de melhoria.",
-    "action_responsible": "Selecione a pessoa que executou ou validou a conclusão do plano de ação.",
-    "action_completion_notes": "Descreva o resultado alcançado e eventuais pendências remanescentes.",
-    "action_evidence_url": "Informe o endereço da evidência que comprova a conclusão do plano de ação.",
-    "action_plan": "Descreva as medidas definidas para melhorar o desempenho do fornecedor.",
-    "activation_criteria": "Descreva as condições que determinam quando o plano deve ser acionado.",
-    "active": "Indique se o registro deve permanecer disponível para uso.",
-    "actual_value": "Informe o resultado apurado para o indicador no período.",
-    "amount": "Informe o valor monetário do lançamento.",
-    "api_version": "Informe a versão da API usada na comunicação com o GLPI.",
+    "risk_factors": gettext_lazy("Register causes and conditions that favor the risk event."),
+    "observations": gettext_lazy(
+        "Record observations of the follow-up, without altering the historical evaluation."
+    ),
+    "external_decision_required": gettext_lazy(
+        "Mark when treatment depends on documented external decision."
+    ),
+    "requested_resources": gettext_lazy("Describe the appeals submitted for external deliberation."),
+    "external_decisions": gettext_lazy(
+        "Register formalized decisions externally through PDF, by authorized IT user."
+    ),
+    "annex": gettext_lazy(
+        "Choose the thematic annex that will be approved along with this revision of the plan."
+    ),
+    "analysis": gettext_lazy("Analyze the results obtained, indicating the evidence and deviations found."),
+    "has_deviation": gettext_lazy("Mark when the results get away from the planned commitment."),
+    "disposition": gettext_lazy(
+        "Record the decision arising from the evaluation or destination of the proposal."
+    ),
+    "verification": gettext_lazy("Describe the verification and evidence of improvement effectiveness."),
+    "task": gettext_lazy("Link the task that will carry out action, preserving traceability."),
+    "acceptance_criteria": gettext_lazy("Describe the conditions that will prove the delivery of the mark."),
+    "baseline_progress_percent": gettext_lazy("Inform the known progress at the beginning of the review."),
+    "baseline_status": gettext_lazy("Record the reference situation that will be frozen in the plan."),
+    "baseline_value": gettext_lazy(
+        "Please enter the initial value of the indicator to compare with the target."
+    ),
+    "competency_gap": gettext_lazy("Describe the skills or capacity that need to be developed."),
+    "document_revision": gettext_lazy(
+        "Select the current organizational review that supports this planning."
+    ),
+    "estimated_cost": gettext_lazy("Report the cost estimate of the action."),
+    "estimated_people": gettext_lazy("Tell us how many people are scheduled for this response."),
+    "funding_source": gettext_lazy("Identify the intended origin of budget resources."),
+    "goal": gettext_lazy("Select the goal to which this action will contribute."),
+    "linked_risk": gettext_lazy(
+        "Link the risk to the central registry. Risks above tolerance or the climbing threshold require this bond."
+    ),
+    "risk_register_justification": gettext_lazy(
+        "For risks below the organizational limits, justify why monitoring can remain only in the plan."
+    ),
+    "need": gettext_lazy("Select an accepted need from the inventory of this review."),
+    "planned_amount": gettext_lazy("Please provide the estimated budget value for this item and exercise."),
+    "planned_response": gettext_lazy("Describe how the need for staff or training will be met."),
+    "reason": gettext_lazy("Explain the reasons for the decision to guide your future review."),
+    "state": gettext_lazy("Select the situation of this record."),
+    "strategic_objective": gettext_lazy("Select the IT strategic goal that guides this goal."),
+    "template_section": gettext_lazy("Choose the section of the template to which this content belongs."),
+    "treatment": gettext_lazy("Describe the measures envisaged to address this risk."),
+    "linked_indicators": gettext_lazy("Link existing indicators that help track the action."),
+    "indicator_commitments": gettext_lazy("Select the indicator commitments associated with this goal."),
+    "needs": gettext_lazy("Select the accepted needs that will be met by this action."),
+    "governance_risks": gettext_lazy("Select existing risks to maintain traceability of the action."),
+    "approval_body": gettext_lazy("Select the governance instance that approves this normative review."),
+    "achieved_rpo_hours": gettext_lazy("Report the maximum loss of data observed during exercise in hours."),
+    "achieved_rto_hours": gettext_lazy(
+        "Inform the time required to restore the service in the exercise in hours."
+    ),
+    "action_due": gettext_lazy(
+        "Please provide the deadline for completion of corrective or improvement actions."
+    ),
+    "action_responsible": gettext_lazy(
+        "Select the person who executed or validated the completion of the action plan."
+    ),
+    "action_completion_notes": gettext_lazy("Describe the result achieved and any remaining to-dos."),
+    "action_evidence_url": gettext_lazy(
+        "Please inform the address of the evidence that proves the completion of the action plan."
+    ),
+    "action_plan": gettext_lazy("Describe the measures defined to improve the supplier’s performance."),
+    "activation_criteria": gettext_lazy(
+        "Describe the conditions that determine when the plan should be triggered."
+    ),
+    "active": gettext_lazy("Specify whether the record should remain available for use."),
+    "actual_value": gettext_lazy("Please inform the result found for the indicator in the period."),
+    "amount": gettext_lazy("Report the monetary value of the launch."),
+    "api_version": gettext_lazy("Inform the API version used to communicate with GLPI."),
     "app_token": (
-        "Informe o token da aplicação da API legada. Ele é necessário no GLPI 10 e no "
-        "GLPI 11 para fornecedores, contratos e vínculos."
+        gettext_lazy(
+            "Inform the token of the legacy API application. It is required in GLPI 10 and GLPI 11 for suppliers, contracts and links."
+        )
     ),
-    "audience": "Descreva quem utiliza ou é atendido pelo serviço.",
-    "availability_target": "Informe o percentual de disponibilidade divulgado para o serviço.",
-    "base_url": "Informe o endereço-base da instalação do GLPI, incluindo http ou https.",
-    "body": "Escreva o conteúdo completo que será exibido na página institucional.",
-    "catalog_release": "Selecione a versão do SCF usada para mapear os controles desta revisão.",
-    "chair": "Selecione a pessoa que preside a instância de governança.",
-    "business_capability": "Selecione a capacidade de negócio apoiada pelo serviço.",
-    "calculation_method": "Explique como o valor do indicador deve ser calculado.",
-    "category": "Selecione a categoria que classifica este registro.",
-    "change_type": "Selecione a classificação da mudança que será avaliada.",
-    "client_id": "Informe o identificador do cliente OAuth configurado no GLPI 11.",
-    "client_secret": "Informe o segredo do cliente OAuth configurado no GLPI 11.",
-    "closed_at": "Informe a data em que o exercício e suas ações foram encerrados.",
-    "cnpj": "Informe os 14 dígitos do CNPJ do fornecedor.",
-    "code": "Informe um código curto e único no contexto deste cadastro.",
-    "communication_plan": "Descreva como as partes interessadas serão comunicadas durante a contingência.",
-    "compliance_score": "Avalie o cumprimento de normas e obrigações contratuais, de 1 a 5.",
-    "contract": "Selecione o contrato relacionado a este registro.",
-    "contracts": "Selecione os contratos relacionados ao risco.",
-    "controls": "Selecione os controles SCF atendidos ou referenciados por este documento.",
-    "corrective_actions": "Descreva as ações necessárias para corrigir os achados do exercício.",
-    "criticality": "Selecione o impacto da indisponibilidade do serviço para a organização.",
-    "decided_on": "Informe a data em que a decisão foi tomada.",
-    "decision": "Registre de forma objetiva o que foi decidido.",
-    "decision_body": "Selecione o comitê, conselho ou instância que tomou a decisão.",
-    "deduction_amount": "Informe o valor da glosa aplicada no período.",
-    "deduction_rule": "Descreva a regra contratual usada para calcular glosas, quando aplicável.",
-    "dependencies": "Liste os recursos, fornecedores ou serviços necessários para a recuperação.",
-    "description": "Descreva o registro com as informações necessárias para compreendê-lo.",
-    "direction": "Indique se valores maiores ou menores representam melhor desempenho.",
-    "document_url": "Informe o endereço do documento completo do plano de continuidade.",
-    "due_date": "Informe a data-limite para concluir ou atender este item.",
-    "effective_from": "Informe a data a partir da qual a revisão produz efeitos.",
-    "effective_to": "Informe o término da vigência, quando houver.",
-    "email": "Informe o endereço institucional de e-mail.",
-    "enabled": "Indique se a integração deve executar sincronizações.",
-    "end_date": "Informe a data final da vigência ou do período.",
-    "entry_type": "Selecione se o lançamento é empenho, liquidação, pagamento ou ajuste.",
-    "escalation_contact": "Informe quem deve ser acionado quando o atendimento precisar ser escalonado.",
-    "evaluator": "Selecione a pessoa responsável pela avaliação do fornecedor.",
-    "evidence_url": "Informe o endereço onde a evidência pode ser consultada.",
-    "exercise_type": "Selecione o tipo de teste realizado para validar o plano.",
-    "external_reference": "Informe a referência interna ou do GLPI. Deixe vazio para gerar uma referência local.",
-    "file": "Selecione o arquivo CSV em UTF-8 que contém os contratos a importar.",
-    "findings": "Registre os fatos, problemas e oportunidades identificados na avaliação.",
-    "first_name": "Informe o primeiro nome da pessoa.",
-    "fiscal_year": "Informe o ano do exercício orçamentário do lançamento.",
-    "frequency": "Selecione com que frequência a obrigação deve ser cumprida.",
-    "glpi_url": "Informe o endereço direto da mudança no GLPI.",
-    "gross_amount": "Informe o valor total do período antes das glosas.",
-    "identifier": "Informe o número ou código oficial do instrumento contratual.",
-    "impact": "Avalie a gravidade do impacto inerente caso o risco ocorra, de 1 a 5.",
-    "implementation_notes": "Registre o resultado da mudança e as conclusões da revisão pós-implementação.",
-    "inputs": "Descreva as informações, eventos ou recursos necessários para iniciar o processo.",
-    "instrument_type": "Selecione se o instrumento é o contrato original, um aditivo ou um apostilamento.",
-    "institutional_description": "Descreva a missão e o contexto institucional da organização.",
-    "is_active": "Indique se a pessoa pode ser selecionada nos demais cadastros.",
-    "issuer": "Informe a organização, autoridade ou unidade que emitiu o instrumento.",
-    "jurisdiction": "Informe o território, setor ou âmbito em que o instrumento se aplica.",
-    "kind": "Selecione a lista configurável à qual este valor pertence.",
-    "label": "Informe o texto que será apresentado nas opções de seleção.",
-    "last_name": "Informe o sobrenome da pessoa.",
-    "last_review": "Informe a data em que o processo foi revisado pela última vez, se houver.",
-    "led_by": "Selecione a pessoa que coordenou o exercício de continuidade.",
-    "legal_name": "Informe a razão social registrada do fornecedor.",
-    "lifecycle": "Selecione a etapa atual do ciclo de vida do serviço.",
-    "likelihood": "Avalie a probabilidade de falha ou impacto da mudança, de 1 a 5.",
-    "measurements": "Selecione as medições aprovadas que fundamentam a fiscalização.",
-    "management_level": "Classifique o uso do indicador como estratégico, tático ou operacional.",
-    "mandate": "Descreva a finalidade, a autoridade e as atribuições da instância de governança.",
-    "members": "Selecione os membros ativos que compõem a instância de governança.",
-    "name": "Informe o nome que identifica este registro.",
-    "nature": "Classifique o que o indicador mede na cadeia de valor público.",
-    "navigation_order": "Informe a posição da página no menu; números menores aparecem primeiro.",
-    "next_review": "Informe a data programada para a próxima revisão.",
-    "notes": "Acrescente observações relevantes que não se encaixem nos demais campos.",
-    "number": "Informe o número oficial do contrato.",
-    "oauth_password": "Informe a senha do usuário técnico usado na autenticação OAuth.",
-    "oauth_username": "Informe o usuário técnico usado na autenticação OAuth.",
-    "object": "Descreva o objeto, a finalidade e o escopo principal do contrato.",
-    "objective": "Selecione o objetivo de governança relacionado a este registro.",
-    "organization_name": "Informe o nome oficial da organização.",
-    "occurred_on": "Informe a data em que o evento ocorreu.",
-    "outcome": "Selecione o resultado obtido no exercício de continuidade.",
-    "outputs": "Descreva os resultados, entregas ou registros produzidos pelo processo.",
-    "owner": "Selecione a pessoa responsável pelo acompanhamento deste registro.",
-    "parent": "Selecione a unidade imediatamente superior na hierarquia, se houver.",
-    "payment_process": "Informe o número do processo administrativo usado para pagamentos.",
-    "penalty_terms": "Descreva as sanções previstas em caso de descumprimento.",
-    "period_end": "Informe o último dia do período avaliado.",
-    "period_start": "Informe o primeiro dia do período avaliado.",
-    "periodicity": "Selecione a frequência com que o indicador deve ser medido.",
-    "phase": "Selecione a fase atual do ciclo contratual.",
-    "planned_end": "Informe a data e a hora previstas para o término da mudança.",
-    "planned_start": "Informe a data e a hora previstas para o início da mudança.",
-    "probability": "Avalie a chance de o risco ocorrer antes dos controles, de 1 a 5.",
-    "process": "Selecione o processo de TI relacionado a este registro.",
-    "process_reference": "Informe o número do processo administrativo relacionado ao lançamento.",
-    "processes": "Selecione os processos de TI relacionados a este registro.",
-    "procurement_process": "Informe o número do processo administrativo da contratação.",
-    "published_on": "Informe a data de publicação oficial da revisão.",
-    "progress_percent": "Informe o percentual já alcançado do objetivo, de 0 a 100.",
-    "purpose": "Explique o resultado e o valor que o processo deve produzir.",
-    "quality_score": "Avalie a qualidade das entregas do fornecedor, de 1 a 5.",
-    "rationale": "Explique os motivos, dados e critérios que fundamentaram a decisão.",
-    "recommendation": "Selecione a recomendação de aceite para o período fiscalizado.",
-    "recovery_procedure": "Descreva, em ordem, as atividades necessárias para recuperar o serviço.",
-    "reference": "Informe o número, código ou referência que identifica este registro.",
-    "reference_month": "Selecione o mês e o ano a que a fiscalização se refere.",
-    "registration": "Informe a matrícula funcional ou outro identificador institucional da pessoa.",
-    "relation": "Selecione como o item de origem se relaciona com o item de destino.",
-    "renewal_started_at": "Informe quando o processo de renovação do contrato foi iniciado.",
-    "request_instructions": "Explique o procedimento e os requisitos para solicitar o serviço.",
-    "request_url": "Informe o endereço eletrônico usado para solicitar o serviço.",
-    "requester": "Selecione a pessoa ou área que solicitou a mudança.",
-    "residual_impact": "Avalie a gravidade do impacto após os controles existentes, de 1 a 5.",
-    "residual_probability": "Avalie a chance de ocorrência após os controles existentes, de 1 a 5.",
-    "response": "Selecione a estratégia adotada para tratar o risco.",
-    "role": "Selecione o papel ou a responsabilidade atribuída à pessoa.",
-    "rpo_hours": "Informe a perda máxima de dados tolerada pelo serviço, em horas.",
-    "rto_hours": "Informe o tempo máximo tolerado para restabelecer o serviço, em horas.",
-    "scheduled_for": "Informe a data prevista para realizar o exercício de continuidade.",
-    "sei_url": "Informe o endereço do processo ou documento correspondente no SEI.",
-    "sequence": "Informe a ordem do instrumento dentro do contrato; use zero para o original.",
-    "service": "Selecione o serviço relacionado a este registro.",
-    "service_contact": "Informe os canais e responsáveis pelo atendimento do fornecedor.",
-    "service_hours": "Informe os dias e horários em que o serviço está disponível.",
-    "service_type": "Selecione a classificação do serviço no catálogo.",
-    "services": "Selecione os serviços relacionados a este registro.",
-    "products": "Selecione os produtos digitais relacionados a este registro.",
-    "applications": "Selecione as aplicações relacionadas a este registro.",
-    "configuration_items": "Selecione os itens de configuração relacionados a este registro.",
-    "product": "Selecione o produto digital ao qual este registro se refere.",
-    "application": "Selecione a aplicação à qual este registro se refere.",
-    "configuration_item": "Selecione o item de configuração ao qual este registro se refere.",
-    "expected_results": "Descreva os resultados que a evolução do produto deve alcançar.",
-    "signed_at": "Informe a data em que o instrumento contratual foi assinado.",
-    "slug": "Informe o trecho curto e único que fará parte do endereço da página.",
-    "sort_order": "Informe a ordem de exibição; números menores aparecem primeiro.",
-    "mission": "Registre a missão declarada no plano institucional.",
-    "vision": "Registre a visão de futuro declarada no plano institucional.",
-    "values": "Registre os valores institucionais, um por linha.",
-    "theme": ("Selecione o tema ou eixo estratégico do plano institucional que agrupa este OEI."),
-    "institutional_objective": ("Selecione o OEI do plano institucional ao qual o registro se vincula."),
-    "source": "Selecione o item que será a origem desta relação de topologia.",
-    "source_kind": "Escolha uma única fonte oficial: arquivo PDF ou endereço eletrônico.",
-    "source_reference": "Informe a fonte usada para comprovar ou calcular a medição.",
-    "start_date": "Informe a data inicial da vigência ou do período.",
-    "status": "Selecione a situação atual deste registro.",
-    "strategy": "Selecione a estratégia principal de continuidade adotada para o serviço.",
-    "summary": "Resuma as informações mais importantes deste registro.",
-    "supplier": "Selecione o fornecedor relacionado a este registro.",
-    "support_contact": "Informe o canal ou a equipe interna responsável pelo suporte.",
-    "support_score": "Avalie a qualidade e a efetividade do suporte prestado, de 1 a 5.",
-    "sync_interval_minutes": "Informe, em minutos, o intervalo entre as sincronizações automáticas.",
-    "target": "Selecione o item que será o destino desta relação de topologia.",
-    "target_date": "Informe a data prevista para alcançar o objetivo.",
-    "target_description": "Descreva o resultado mensurável que comprovará o alcance do objetivo.",
-    "target_nodes": "Selecione os processos, serviços, itens de configuração ou contratos afetados pela mudança.",
-    "target_value": "Informe o valor que representa o atendimento da meta.",
-    "timeliness_score": "Avalie o cumprimento dos prazos pelo fornecedor, de 1 a 5.",
-    "title": "Informe um título claro e objetivo para identificar o registro.",
-    "trade_name": "Informe o nome fantasia pelo qual o fornecedor é conhecido.",
-    "treatment_plan": "Descreva as ações, os responsáveis e os prazos para tratar o risco.",
-    "unit": "Selecione a unidade organizacional responsável por este registro.",
-    "unit_of_measure": "Selecione a unidade usada para expressar os valores do indicador.",
-    "url": "Informe o endereço completo da fonte oficial quando a revisão utilizar um link.",
-    "user": "Selecione a pessoa à qual o vínculo ou papel será atribuído.",
+    "audience": gettext_lazy("Describe who uses or is attended by the service."),
+    "availability_target": gettext_lazy("Report the percentage of availability released to the service."),
+    "base_url": gettext_lazy(
+        "Please enter the base address of the GLPI installation, including http or https."
+    ),
+    "body": gettext_lazy("Write the full content that will be displayed on the organizational page."),
+    "catalog_release": gettext_lazy(
+        "Select the version of the SCF used to map the controls of this revision."
+    ),
+    "chair": gettext_lazy("Select the person who presides over the governance instance."),
+    "business_capability": gettext_lazy("Select the service-supported business capacity."),
+    "calculation_method": gettext_lazy("Explain how the indicator value should be calculated."),
+    "category": gettext_lazy("Select the category that classifies this record."),
+    "change_type": gettext_lazy("Select the classification of the change that will be evaluated."),
+    "client_id": gettext_lazy("Inform the OAuth client identifier set up in GLPI 11."),
+    "client_secret": gettext_lazy("Inform the OAuth client's secret set up in GLPI 11."),
+    "closed_at": gettext_lazy(
+        "Please state the date on which the exercise and its actions have been terminated."
+    ),
+    "tax_country": gettext_lazy("Country that issued the supplier’s tax identifier."),
+    "supplier_tax_country": gettext_lazy("Issuing country to use when importing a new tax identifier from GLPI."),
+    "default_language": gettext_lazy("Language used when no account or browser preference is available."),
+    "time_zone": gettext_lazy("Time zone used to display dates and times for this organization."),
+    "currency": gettext_lazy("Currency used throughout the installation. It cannot change after financial values are recorded."),
+    "require_tax_id": gettext_lazy("Mark contracts incomplete when the supplier has no tax identifier."),
+    "require_procurement_reference": gettext_lazy("Mark contracts incomplete when no procurement reference is recorded."),
+    "require_technical_reviewer": gettext_lazy("Mark contracts incomplete when no technical reviewer is assigned."),
+    "require_administrative_reviewer": gettext_lazy("Mark contracts incomplete when no administrative reviewer is assigned."),
+    "tax_id": gettext_lazy("Enter the supplier’s tax identifier, if available."),
+    "code": gettext_lazy("Please enter a short and unique code in the context of this registration."),
+    "communication_plan": gettext_lazy("Describe how stakeholders will be reported during the contingency."),
+    "compliance_score": gettext_lazy(
+        "Evaluate compliance with contractual standards and obligations from 1 to 5."
+    ),
+    "contract": gettext_lazy("Select the contract related to this record."),
+    "contracts": gettext_lazy("Select the risk-related contracts."),
+    "controls": gettext_lazy("Select the SCF controls served or referenced by this document."),
+    "corrective_actions": gettext_lazy("Describe the actions needed to correct the exercise findings."),
+    "criticality": gettext_lazy(
+        "Select the impact of the unavailability of the service for the organization."
+    ),
+    "decided_on": gettext_lazy("Please state the date on which the decision was taken."),
+    "decision": gettext_lazy("Log objectively what was decided."),
+    "decision_body": gettext_lazy("Select the committee, board or board that made the decision."),
+    "deduction_amount": gettext_lazy("Please state the value of the deduction applied during the period."),
+    "deduction_rule": gettext_lazy(
+        "Describe the contractual rule used to calculate deductions, where applicable."
+    ),
+    "dependencies": gettext_lazy("List the resources, suppliers or services needed for recovery."),
+    "description": gettext_lazy("Describe the record with the information necessary to understand it."),
+    "direction": gettext_lazy("Please indicate whether higher or lower values represent better performance."),
+    "document_url": gettext_lazy("Enter the address of the related document."),
+    "due_date": gettext_lazy("Please enter the deadline to complete or meet this item."),
+    "effective_from": gettext_lazy("Please inform the date from which the review takes effect."),
+    "effective_to": gettext_lazy("Tell the end of the term when it is."),
+    "email": gettext_lazy("Please enter the organizational email address."),
+    "enabled": gettext_lazy("Specify whether the integration should perform synchronisations."),
+    "end_date": gettext_lazy("Please inform the end date of the term or period."),
+    "entry_type": gettext_lazy(
+        "Select whether the release is commitment, recognition of obligation, payment or adjustment."
+    ),
+    "escalation_contact": gettext_lazy(
+        "Inform who should be triggered when the service needs to be scheduled."
+    ),
+    "evaluator": gettext_lazy("Select the person responsible for the supplier’s assessment."),
+    "evidence_url": gettext_lazy("Please enter the address where the evidence can be consulted."),
+    "exercise_type": gettext_lazy("Select the type of test performed to validate the plan."),
+    "external_reference": gettext_lazy(
+        "Enter the internal or GLPI reference. Leave empty to generate a local reference."
+    ),
+    "file": gettext_lazy("Select the CSV file in UTF-8 that contains the contracts to import."),
+    "findings": gettext_lazy("Register the facts, problems and opportunities identified in the evaluation."),
+    "first_name": gettext_lazy("Please state the person's first name."),
+    "fiscal_year": gettext_lazy("Inform the year of the budget year of the release."),
+    "frequency": gettext_lazy("Select how often the obligation must be fulfilled."),
+    "glpi_url": gettext_lazy("Please enter the direct address of the change in GLPI."),
+    "gross_amount": gettext_lazy("Tell the total value of the period before the deductions."),
+    "identifier": gettext_lazy("Please provide the official number or code of the contractual instrument."),
+    "impact": gettext_lazy("Evaluate the severity of the inherent impact if the risk occurs, from 1 to 5."),
+    "implementation_notes": gettext_lazy(
+        "Record the result of the change and the conclusions of the post-implementation review."
+    ),
+    "inputs": gettext_lazy("Describe the information, events or resources needed to start the process."),
+    "instrument_type": gettext_lazy(
+        "Select whether the instrument is the original contract, an additive or a bedding."
+    ),
+    "institutional_description": gettext_lazy(
+        "Describe the mission and organizational context of the organization."
+    ),
+    "is_active": gettext_lazy("Please indicate if the person can be selected from the other entries."),
+    "issuer": gettext_lazy("Inform the organisation, authority or unit that issued the instrument."),
+    "jurisdiction": gettext_lazy(
+        "Please inform the territory, sector or scope in which the instrument applies."
+    ),
+    "kind": gettext_lazy("Select the configurable list to which this value belongs."),
+    "label": gettext_lazy("Inform the text that will be displayed in the selection options."),
+    "last_name": gettext_lazy("Please state the person's last name."),
+    "last_review": gettext_lazy("Please state the date on which the file was last reviewed if any."),
+    "led_by": gettext_lazy("Select the person who coordinated the continuity exercise."),
+    "legal_name": gettext_lazy("Inform the registered legal name of the supplier."),
+    "lifecycle": gettext_lazy("Select the current stage of the service life cycle."),
+    "likelihood": gettext_lazy("Evaluate the probability of failure or impact of change from 1 to 5."),
+    "measurements": gettext_lazy("Select the approved measurements that support the contractual review."),
+    "management_level": gettext_lazy("Rate the use of the indicator as strategic, tactical or operational."),
+    "mandate": gettext_lazy("Describe the purpose, authority and duties of the governance body."),
+    "members": gettext_lazy("Select the active members that make up the governance instance."),
+    "name": gettext_lazy("Please state the name that identifies this record."),
+    "nature": gettext_lazy("Rate what the indicator measures in the public value chain."),
+    "navigation_order": gettext_lazy("Enter the page position in the menu; smaller numbers appear first."),
+    "next_review": gettext_lazy("Inform the scheduled date for the next revision."),
+    "notes": gettext_lazy("Add relevant observations that do not fit the other fields."),
+    "number": gettext_lazy("Report the official contract number."),
+    "oauth_password": gettext_lazy("Enter the technical user password used in OAuth authentication."),
+    "oauth_username": gettext_lazy("Inform the technical user used in OAuth authentication."),
+    "object": gettext_lazy("Describe the object, purpose and main scope of the contract."),
+    "objective": gettext_lazy("Select the governance goal related to this record."),
+    "organization_name": gettext_lazy("Please state the official name of the organisation."),
+    "occurred_on": gettext_lazy("Please state the date on which the event occurred."),
+    "outcome": gettext_lazy("Select the result obtained in the continuity exercise."),
+    "outputs": gettext_lazy("Describe the results, deliveries or records produced by the process."),
+    "owner": gettext_lazy("Select the person responsible for monitoring this record."),
+    "parent": gettext_lazy("Select the unit immediately above in the hierarchy, if any."),
+    "payment_process": gettext_lazy(
+        "Please enter the number of the administrative process used for payments."
+    ),
+    "penalty_terms": gettext_lazy("Describe the penalties provided for in the event of non-compliance."),
+    "period_end": gettext_lazy("Report the last day of the evaluated period."),
+    "period_start": gettext_lazy("Inform the first day of the period evaluated."),
+    "periodicity": gettext_lazy("Select how often the indicator should be measured."),
+    "phase": gettext_lazy("Select the current stage of the contractual cycle."),
+    "planned_end": gettext_lazy("Please provide the date and time for the completion of the change."),
+    "planned_start": gettext_lazy("Please provide the date and time for the start of the change."),
+    "probability": gettext_lazy("Evaluate the chance of risk occurring before controls, from 1 to 5."),
+    "process": gettext_lazy("Select the IT process related to this record."),
+    "process_reference": gettext_lazy(
+        "Inform the number of the administrative process related to the launch."
+    ),
+    "processes": gettext_lazy("Select the IT processes related to this record."),
+    "procurement_process": gettext_lazy(
+        "Please provide the number of the administrative procurement process."
+    ),
+    "published_on": gettext_lazy("Please inform the date of official publication of the review."),
+    "progress_percent": gettext_lazy("Report the percentage already reached of the goal, from 0 to 100."),
+    "purpose": gettext_lazy("Explain the result and the value that the process should produce."),
+    "quality_score": gettext_lazy("Evaluate supplier's delivery quality from 1 to 5."),
+    "rationale": gettext_lazy("Explain the reasons, data and criteria underlying the decision."),
+    "recommendation": gettext_lazy("Select the acceptance recommendation for the supervised period."),
+    "recovery_procedure": gettext_lazy(
+        "Describe, in order, the activities necessary to recover the service."
+    ),
+    "reference": gettext_lazy("Please enter the number, code or reference that identifies this record."),
+    "reference_month": gettext_lazy("Select the month and year to which the contractual review refers."),
+    "registration": gettext_lazy(
+        "Please inform the functional registration or other organisational identifier of the person."
+    ),
+    "relation": gettext_lazy("Select how the source item relates to the destination item."),
+    "renewal_started_at": gettext_lazy("Inform when the renewal process of the contract was initiated."),
+    "request_instructions": gettext_lazy(
+        "Explain the procedure and requirements for requesting the service."
+    ),
+    "request_url": gettext_lazy("Please enter the e-mail address used to request the service."),
+    "requester": gettext_lazy("Select the person or area that requested the change."),
+    "residual_impact": gettext_lazy("Evaluate impact severity after existing controls from 1 to 5."),
+    "residual_probability": gettext_lazy(
+        "Evaluate the chance of occurrence after existing controls, from 1 to 5."
+    ),
+    "response": gettext_lazy("Select the strategy adopted to treat the risk."),
+    "role": gettext_lazy("Select the role or responsibility assigned to the person."),
+    "rpo_hours": gettext_lazy("Inform the maximum data loss tolerated by the service in hours."),
+    "rto_hours": gettext_lazy("Inform the maximum tolerated time to restore the service in hours."),
+    "scheduled_for": gettext_lazy("Please provide the expected date for the continuation exercise."),
+    "sequence": gettext_lazy(
+        "Enter the order of the instrument within the contract; use zero for the original."
+    ),
+    "service": gettext_lazy("Select the service related to this record."),
+    "service_contact": gettext_lazy(
+        "Inform the channels and responsible for providing service to the supplier."
+    ),
+    "service_hours": gettext_lazy("Please inform the days and times when the service is available."),
+    "service_type": gettext_lazy("Select the service classification from the catalog."),
+    "services": gettext_lazy("Select services related to this record."),
+    "products": gettext_lazy("Select the digital products related to this record."),
+    "applications": gettext_lazy("Select the applications related to this record."),
+    "configuration_items": gettext_lazy("Select the configuration items related to this record."),
+    "product": gettext_lazy("Select the digital product to which this record refers."),
+    "application": gettext_lazy("Select the application to which this record refers."),
+    "configuration_item": gettext_lazy("Select the configuration item to which this record refers."),
+    "expected_results": gettext_lazy("Describe the results that product evolution should achieve."),
+    "signed_at": gettext_lazy("Please state the date on which the contractual instrument was signed."),
+    "slug": gettext_lazy("Inform the short and unique excerpt that will be part of the address of the page."),
+    "sort_order": gettext_lazy("Enter the display order; smaller numbers appear first."),
+    "mission": gettext_lazy("Register the mission declared at the organizational level."),
+    "vision": gettext_lazy("Register the vision of the future declared in the organizational plan."),
+    "values": gettext_lazy("Register organizational values, one per line."),
+    "theme": (
+        gettext_lazy(
+            "Select the theme or strategic axis of the organizational plan that groups this organizational goal."
+        )
+    ),
+    "institutional_objective": (
+        gettext_lazy(
+            "Select the organizational objective of the organizational plan to which the registration is linked."
+        )
+    ),
+    "source": gettext_lazy("Select the item that will be the origin of this topology relation."),
+    "source_kind": gettext_lazy("Choose a single official source: PDF file or email address."),
+    "source_reference": gettext_lazy("Please inform the source used to verify or calculate the measurement."),
+    "start_date": gettext_lazy("Please provide the initial date of the term or period."),
+    "status": gettext_lazy("Select the current situation of this record."),
+    "strategy": gettext_lazy("Select the main continuity strategy adopted for the service."),
+    "summary": gettext_lazy("Summarize the most important information in this record."),
+    "supplier": gettext_lazy("Select the supplier related to this record."),
+    "support_contact": gettext_lazy("Inform the channel or internal support team."),
+    "support_score": gettext_lazy(
+        "Evaluate the quality and effectiveness of the support provided, from 1 to 5."
+    ),
+    "sync_interval_minutes": gettext_lazy(
+        "Inform the interval between automatic synchronisations in minutes."
+    ),
+    "target": gettext_lazy("Select the item that will be the destination of this topology relation."),
+    "target_date": gettext_lazy("Please state the expected date to reach the target."),
+    "target_description": gettext_lazy(
+        "Describe the measurable result that will prove the achievement of the objective."
+    ),
+    "target_nodes": gettext_lazy(
+        "Select processes, services, configuration items or contracts affected by change."
+    ),
+    "target_value": gettext_lazy("Inform the value that represents the meeting of the goal."),
+    "timeliness_score": gettext_lazy("Evaluate compliance with deadlines by the supplier from 1 to 5."),
+    "title": gettext_lazy("Report a clear and objective title to identify the record."),
+    "trade_name": gettext_lazy("Please state the trade name by which the supplier is known."),
+    "treatment_plan": gettext_lazy(
+        "Describe the actions, responsible persons and deadlines for dealing with the risk."
+    ),
+    "unit": gettext_lazy("Select the organizational unit responsible for this record."),
+    "unit_of_measure": gettext_lazy("Select the unit used to express the values of the indicator."),
+    "url": gettext_lazy("Please enter the full address of the official source when the review uses a link."),
+    "user": gettext_lazy("Select the person to whom the bond or role will be assigned."),
     "user_token": (
-        "Informe o token de um usuário técnico da API legada. Ele é necessário no GLPI 10 "
-        "e no GLPI 11 para fornecedores, contratos e vínculos."
+        gettext_lazy(
+            "Inform the token of a legacy API technical user. It is required in GLPI 10 and GLPI 11 for suppliers, contracts and links."
+        )
     ),
-    "username": "Informe o identificador institucional usado para acesso ou integração com o LDAP.",
-    "value": "Informe o valor financeiro definido pelo instrumento contratual.",
-    "verify_tls": "Indique se o certificado HTTPS do GLPI deve ser validado.",
-    "version": "Selecione a versão instalada do GLPI.",
-    "visibility": "Defina se o conteúdo é interno ou elegível à publicação editorial.",
-    "warning_value": "Informe o valor que sinaliza a faixa de atenção antes do descumprimento da meta.",
-    "webhook_secret": "Informe o segredo compartilhado usado para validar chamadas do webhook.",
-    "weight": "Informe a participação percentual do indicador no IMR.",
-    "action": "Selecione a ação do plano cuja execução será atualizada neste período.",
-    "budget_item": "Selecione o item orçamentário cuja execução será informada neste período.",
-    "committed_amount": "Informe o valor já comprometido para o item no período.",
-    "covered_units": "Selecione todas as unidades contempladas quando o ciclo tiver abrangência parcial.",
-    "diagnosis_visibility": "Defina a classificação aplicável aos textos estruturantes do diagnóstico.",
-    "ends_on": "Informe o último dia em que as unidades poderão participar da campanha.",
-    "executed_amount": "Informe o valor efetivamente executado para o item no período.",
-    "execution_capacity": "Descreva pessoas, recursos e limitações que condicionam a execução da TIC.",
-    "expected_outcome": "Descreva o benefício ou resultado verificável esperado com o atendimento.",
-    "final_body": "Selecione a instância que deliberará sobre a minuta final do plano.",
-    "ict_organization": "Descreva a estrutura, a governança e as capacidades atuais da área de TIC.",
-    "indicator": "Selecione o indicador do plano cujo resultado será atualizado neste período.",
-    "instructions": "Oriente as unidades sobre escopo, critérios e forma de registrar suas necessidades.",
-    "introduction": "Apresente o contexto, a finalidade e o escopo desta revisão do plano.",
-    "inventory_body": "Selecione a instância que deliberará sobre o inventário consolidado.",
-    "justification": "Explique o problema, a oportunidade ou a obrigação que fundamenta a necessidade.",
-    "methodology": "Descreva o método, as etapas e as técnicas adotadas na elaboração do planejamento.",
-    "mode": "Escolha entre um documento PETI/PDTI consolidado ou dois planos vinculados.",
-    "monitoring_cadence": "Defina a frequência dos períodos formais de acompanhamento do plano.",
-    "narrative": "Registre contexto, resultados, desvios e providências relacionados à atualização.",
-    "narrative_visibility": "Defina a classificação dos textos narrativos desta revisão documental.",
-    "organizational_strategies": "Registre as diretrizes e estratégias institucionais às quais o plano se alinha.",
-    "preparation_body": "Selecione a instância que deliberará sobre o plano de trabalho.",
-    "preparation_visibility": "Defina a classificação aplicável aos textos estruturantes da preparação.",
-    "presentation": "Resuma a natureza, a vigência e o propósito institucional do plano.",
-    "previous_plan_results": "Avalie entregas, metas, pendências e aprendizados do planejamento precedente.",
-    "risk": "Selecione o risco do plano cuja situação será atualizada neste período.",
-    "scope": "Indique se o ciclo abrange toda a instituição ou apenas unidades selecionadas.",
-    "starts_on": "Informe a data a partir da qual as unidades poderão registrar necessidades.",
+    "username": gettext_lazy("Inform the organizational identifier used for LDAP access or integration."),
+    "value": gettext_lazy("Please provide the financial value defined by the contractual instrument."),
+    "verify_tls": gettext_lazy("Specify whether the GLPI HTTPS certificate should be validated."),
+    "version": gettext_lazy("Select the installed GLPI version."),
+    "visibility": gettext_lazy("Set whether the content is internal or eligible for editorial publication."),
+    "warning_value": gettext_lazy(
+        "Inform the value that signals the range of attention before non-compliance with the goal."
+    ),
+    "webhook_secret": gettext_lazy("Inform the shared secret used to validate webhook calls."),
+    "weight": gettext_lazy("Report the percentage share of the indicator in the IMR."),
+    "action": gettext_lazy("Select the action of the plan whose execution will be updated in this period."),
+    "budget_item": gettext_lazy("Select the budget item whose execution will be informed in this period."),
+    "committed_amount": gettext_lazy("Report the already committed value for the item in the period."),
+    "covered_units": gettext_lazy("Select all units contemplated when the cycle has partial coverage."),
+    "diagnosis_visibility": gettext_lazy(
+        "Define the classification applicable to the structuring texts of the diagnosis."
+    ),
+    "ends_on": gettext_lazy("Inform the last day the units will be able to participate in the campaign."),
+    "executed_amount": gettext_lazy("Report the actual executed value for the item in the period."),
+    "execution_capacity": gettext_lazy(
+        "Describe people, resources and limitations that condition the implementation of ICT."
+    ),
+    "expected_outcome": gettext_lazy("Describe the benefit or verifiable result expected with the care."),
+    "final_body": gettext_lazy("Select the instance that will deliberate on the final draft of the plan."),
+    "ict_organization": gettext_lazy("Describe the current ICT structure, governance and capabilities."),
+    "indicator": gettext_lazy("Select the plan indicator whose result will be updated in this period."),
+    "instructions": gettext_lazy("It orients the units on scope, criteria and how to register their needs."),
+    "introduction": gettext_lazy("Present the context, purpose and scope of this review of the plan."),
+    "inventory_body": gettext_lazy("Select the body that will decide on the consolidated inventory."),
+    "justification": gettext_lazy("Explain the problem, opportunity or obligation that justifies the need."),
+    "methodology": gettext_lazy(
+        "Describe the method, steps and techniques adopted in the preparation of the planning."
+    ),
+    "mode": gettext_lazy(
+        "Choose between a consolidated strategic/tactic IT plan document or two linked plans."
+    ),
+    "monitoring_cadence": gettext_lazy("Set the frequency of formal follow-up periods of the plan."),
+    "narrative": gettext_lazy("Register context, results, deviations and provisions related to the update."),
+    "narrative_visibility": gettext_lazy(
+        "Define the classification of the narrative texts of this documental review."
+    ),
+    "organizational_strategies": gettext_lazy(
+        "Register the organizational guidelines and strategies to which the plan aligns."
+    ),
+    "preparation_body": gettext_lazy("Select the instance that will deliberate on the work plan."),
+    "preparation_visibility": gettext_lazy(
+        "Define the classification applicable to the structuring texts of the preparation."
+    ),
+    "presentation": gettext_lazy("Summarize the nature, validity and organizational purpose of the plan."),
+    "previous_plan_results": gettext_lazy(
+        "Evaluate deliveries, goals, to-dos and learning from previous planning."
+    ),
+    "risk": gettext_lazy("Select the risk of the plan whose situation will be updated during this period."),
+    "scope": gettext_lazy("Indicate whether the cycle covers the entire institution or only selected units."),
+    "starts_on": gettext_lazy("Inform the date from which units may register needs."),
     "alignment_rationale": (
-        "Contextualize o alinhamento; os vínculos estruturados com OEIs são cadastrados separadamente."
+        gettext_lazy(
+            "Contextualize alignment; structured links with organizational objectives are registered separately."
+        )
     ),
-    "strategic_plan_revision": "No PDTI separado, selecione a revisão aprovada do PETI que fundamenta o desdobramento.",
-    "template": "Selecione a estrutura e os parâmetros institucionais aplicáveis ao ciclo.",
-    "terms_and_abbreviations": "Registre as siglas e expressões necessárias para compreender o documento.",
-    "work_end": "Informe a data prevista para concluir a elaboração e as deliberações do plano.",
-    "work_plan": "Detalhe entregas, responsabilidades, marcos e abordagem de elaboração do plano.",
-    "work_start": "Informe a data prevista para iniciar formalmente a elaboração do plano.",
-    "year": "Informe o ano de celebração do contrato.",
+    "strategic_plan_revision": gettext_lazy(
+        "In the separate IT tactical plan, select the approved revision of the IT strategic plan that supports the deployment."
+    ),
+    "template": gettext_lazy("Select the structure and organizational parameters applicable to the cycle."),
+    "terms_and_abbreviations": gettext_lazy(
+        "Register the acronyms and expressions necessary to understand the document."
+    ),
+    "work_end": gettext_lazy(
+        "Please inform the planned date for completion of the preparation and deliberations of the plan."
+    ),
+    "work_plan": gettext_lazy(
+        "Detail deliveries, responsibilities, milestones and approach to plan development."
+    ),
+    "work_start": gettext_lazy(
+        "Please inform the planned date to formally initiate the preparation of the plan."
+    ),
+    "year": gettext_lazy("Please inform the year of conclusion of the contract."),
 }
 
 
 class StyledModelForm(forms.ModelForm):
     def _save_m2m(self):
         from governance.services.portfolio import preserve_hidden_portfolio_links
-        preserve_hidden_portfolio_links(self.instance, self.cleaned_data, {name: field.queryset for name, field in self.fields.items() if name in {"products", "applications", "configuration_items"}})
+
+        preserve_hidden_portfolio_links(
+            self.instance,
+            self.cleaned_data,
+            {
+                name: field.queryset
+                for name, field in self.fields.items()
+                if name in {"products", "applications", "configuration_items"}
+            },
+        )
         super()._save_m2m()
 
     field_labels: dict[str, str] = {}
@@ -654,9 +796,9 @@ class StyledModelForm(forms.ModelForm):
 
 class ReviewerAssignmentForm(forms.Form):
     reviewer = forms.ModelChoiceField(
-        label="Revisor responsável",
+        label=gettext_lazy("Responsible reviewer"),
         queryset=get_user_model().objects.none(),
-        empty_label="Selecione uma pessoa",
+        empty_label=gettext_lazy("Select a Person"),
         widget=forms.Select(attrs={"class": "form-select"}),
     )
 
@@ -668,13 +810,13 @@ class ReviewerAssignmentForm(forms.Form):
 
 class WorkflowReasonForm(forms.Form):
     reason = forms.CharField(
-        label="Justificativa",
+        label=gettext_lazy("Reason"),
         min_length=3,
         widget=forms.Textarea(
             attrs={
                 "class": "form-control",
                 "rows": 3,
-                "placeholder": "Registre o motivo para manter a trilha de auditoria.",
+                "placeholder": gettext_lazy("Register the reason for maintaining the audit trail."),
             }
         ),
     )
@@ -700,8 +842,8 @@ class ServiceForm(StyledModelForm):
         self.fields["owner"].queryset = (
             get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
         )
-        self.fields["unit"].label = "Unidade"
-        self.fields["owner"].label = "Responsável"
+        self.fields["unit"].label = gettext("Unit")
+        self.fields["owner"].label = gettext("Owner")
 
     class Meta:
         model = Service
@@ -714,7 +856,9 @@ class ServiceForm(StyledModelForm):
 
 class ProductForm(ServiceForm):
     field_descriptions = {
-        "purpose": "Descreva a necessidade atendida pelo produto e o valor esperado para seu público.",
+        "purpose": gettext_lazy(
+            "Describe the need met by the product and the expected value for your audience."
+        ),
     }
 
     class Meta:
@@ -744,16 +888,16 @@ class ConfigurationItemForm(ServiceForm):
 
 class ITProcessForm(StyledModelForm):
     services = forms.ModelMultipleChoiceField(queryset=Service.objects.none(), required=False)
-    field_labels = {"parent": "Processo pai"}
+    field_labels = {"parent": gettext_lazy("Parent case")}
     field_descriptions = {
-        "category": "Selecione a categoria de governança, gestão ou operação do processo.",
-        "criticality": "Selecione o impacto da interrupção do processo para a organização.",
-        "document_url": "Informe o endereço da documentação oficial do processo.",
-        "lifecycle": "Selecione a etapa atual do ciclo de vida do processo.",
-        "parent": "Selecione o macroprocesso ao qual este subprocesso pertence, se houver.",
-        "rpo_hours": "Informe a perda máxima de dados tolerada pelo processo, em horas.",
-        "rto_hours": "Informe o tempo máximo tolerado para restabelecer o processo, em horas.",
-        "services": "Selecione os serviços que sustentam este processo.",
+        "category": gettext_lazy("Select the governance, management or operation category of the process."),
+        "criticality": gettext_lazy("Select the impact of the process interruption for the organization."),
+        "document_url": gettext_lazy("Please provide the address of the official documentation of the case."),
+        "lifecycle": gettext_lazy("Select the current stage of the process life cycle."),
+        "parent": gettext_lazy("Select the macroprocess to which this subprocess belongs, if any."),
+        "rpo_hours": gettext_lazy("Inform the maximum data loss tolerated by the process in hours."),
+        "rto_hours": gettext_lazy("Inform the maximum tolerated time to restore the process in hours."),
+        "services": gettext_lazy("Select the services that support this process."),
     }
 
     def __init__(
@@ -821,7 +965,7 @@ class ITProcessForm(StyledModelForm):
 
 class InstitutionalPageForm(StyledModelForm):
     field_descriptions = {
-        "summary": "Escreva uma apresentação curta da página para listagens e resultados de busca."
+        "summary": gettext_lazy("Write a short page presentation for listings and search results.")
     }
 
     class Meta:
@@ -831,6 +975,29 @@ class InstitutionalPageForm(StyledModelForm):
 
 
 class SupplierForm(StyledModelForm):
+    def __init__(self, *args, **kwargs):
+        from babel import Locale
+        from django.utils.translation import get_language
+
+        super().__init__(*args, **kwargs)
+        countries = Locale.parse(get_language() or "en", sep="-").territories
+        self.fields["tax_country"] = forms.ChoiceField(
+            label=gettext("Issuing country"),
+            required=False,
+            choices=[("", "—")]
+            + sorted(
+                [
+                    (code, name)
+                    for code, name in countries.items()
+                    if len(code) == 2 and code not in {"EU", "UN", "ZZ", "QO", "XA", "XB"}
+                ],
+                key=lambda row: row[1],
+            ),
+            widget=forms.Select(attrs={"class": "form-select"}),
+        )
+
+        self.fields["tax_country"].description = FIELD_DESCRIPTIONS["tax_country"]
+
     class Meta:
         model = Supplier
         fields = "__all__"
@@ -853,7 +1020,9 @@ class ResponsibleForm(StyledModelForm):
         fields = ["username", "first_name", "last_name", "email", "is_active"]
         help_texts = {
             "username": (
-                "Use o identificador institucional/LDAP. O cadastro de referência não recebe senha local."
+                gettext_lazy(
+                    "Use the organizational identifier/LDAP. The reference record does not receive local password."
+                )
             )
         }
 
@@ -899,13 +1068,13 @@ class GroupedCapabilityChoiceField(forms.ModelMultipleChoiceField):
 
 class AccessRoleForm(StyledModelForm):
     field_descriptions = {
-        "capabilities": "Selecione somente as permissões de acesso necessárias às responsabilidades do papel."
+        "capabilities": gettext_lazy("Select only the access permissions required for role responsibilities.")
     }
     capabilities = GroupedCapabilityChoiceField(
         queryset=Capability.objects.order_by("category", "code", "name"),
         widget=forms.CheckboxSelectMultiple,
         required=False,
-        label="Permissões",
+        label=gettext_lazy("Permissions"),
     )
 
     class Meta:
@@ -913,8 +1082,10 @@ class AccessRoleForm(StyledModelForm):
         fields = ["code", "name", "description", "active", "capabilities"]
         widgets = {"description": forms.Textarea(attrs={"rows": 4})}
         help_texts = {
-            "code": "Código estável em letras, números e sublinhado; não poderá ser alterado.",
-            "description": "Descreva as responsabilidades assumidas por quem receber este papel.",
+            "code": gettext_lazy("Stable code in letters, numbers and underlined; cannot be changed."),
+            "description": gettext_lazy(
+                "Describe the responsibilities assumed by those who receive this role."
+            ),
         }
 
     def __init__(self, *args, **kwargs):
@@ -925,7 +1096,7 @@ class AccessRoleForm(StyledModelForm):
     def clean_code(self):
         code = self.cleaned_data["code"].strip().upper()
         if not code.replace("_", "").isalnum():
-            raise forms.ValidationError("Use somente letras, números e sublinhado.")
+            raise forms.ValidationError(gettext("Use only letters, numbers and underlined."))
         return code
 
     def clean(self):
@@ -942,27 +1113,29 @@ class AccessRoleForm(StyledModelForm):
         ):
             self.add_error(
                 "capabilities",
-                "O papel Administrador pode conter somente permissões de configuração.",
+                gettext("The Administrator role can only contain configuration permissions."),
             )
         if capabilities is not None:
             missing = missing_read_capabilities(capability.code for capability in capabilities)
             if missing:
                 self.add_error(
                     "capabilities",
-                    "As permissões de escrita exigem leitura explícita: " + ", ".join(sorted(missing)) + ".",
+                    gettext("Writing permissions require explicit reading:")
+                    + ", ".join(sorted(missing))
+                    + ".",
                 )
         return cleaned_data
 
 
 class RoleAssignmentForm(StyledModelForm):
     field_descriptions = {
-        "unit": "Selecione a unidade em que o papel será válido; deixe em branco para escopo global."
+        "unit": gettext_lazy("Select the unit where the role will be valid; leave blank for global scope.")
     }
 
     class Meta:
         model = RoleAssignment
         fields = ["user", "role", "unit"]
-        help_texts = {"unit": "Deixe vazio somente para conceder escopo global."}
+        help_texts = {"unit": gettext_lazy("Leave empty only to grant global scope.")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -974,10 +1147,10 @@ class RoleAssignmentForm(StyledModelForm):
 
 class SegregationRuleForm(StyledModelForm):
     field_descriptions = {
-        "role_a": "Selecione o primeiro papel do par incompatível.",
-        "role_b": "Selecione o segundo papel do par incompatível.",
-        "reason": "Explique o risco mitigado pela separação destes papéis.",
-        "active": "Desative a regra somente quando a combinação deixar de representar conflito.",
+        "role_a": gettext_lazy("Select the first role of the incompatible pair."),
+        "role_b": gettext_lazy("Select the second role of the incompatible pair."),
+        "reason": gettext_lazy("Explain the risk mitigated by the separation of these roles."),
+        "active": gettext_lazy("Disable the rule only when the combination ceases to represent conflict."),
     }
 
     class Meta:
@@ -995,7 +1168,7 @@ class SegregationRuleForm(StyledModelForm):
         role_a = cleaned.get("role_a")
         role_b = cleaned.get("role_b")
         if role_a and role_b and role_a.pk == role_b.pk:
-            self.add_error("role_b", "Um papel não pode ser incompatível consigo mesmo.")
+            self.add_error("role_b", gettext("A role cannot be incompatible with itself."))
         elif role_a and role_b and role_a.pk > role_b.pk:
             cleaned["role_a"], cleaned["role_b"] = role_b, role_a
         return cleaned
@@ -1017,7 +1190,9 @@ class ContractForm(StyledModelForm):
 
 class ContractInstrumentForm(StyledModelForm):
     field_descriptions = {
-        "end_date": "A vigência é definida pelo contrato original e pelos termos aditivos. Apostilamentos não alteram esse prazo."
+        "end_date": gettext_lazy(
+            "The term of validity is defined by the original contract and by the additive terms."
+        )
     }
 
     class Meta:
@@ -1026,7 +1201,9 @@ class ContractInstrumentForm(StyledModelForm):
 
 
 class ContractAssignmentForm(StyledModelForm):
-    field_descriptions = {"name": "Informe o nome completo da pessoa designada para atuar no contrato."}
+    field_descriptions = {
+        "name": gettext_lazy("Please state the full name of the person designated to act in the contract.")
+    }
 
     class Meta:
         model = ContractAssignment
@@ -1034,8 +1211,10 @@ class ContractAssignmentForm(StyledModelForm):
 
 
 class FinancialEntryForm(StyledModelForm):
-    field_labels = {"occurred_on": "Data do lançamento"}
-    field_descriptions = {"occurred_on": "Informe a data em que o lançamento financeiro ocorreu."}
+    field_labels = {"occurred_on": gettext_lazy("Release date")}
+    field_descriptions = {
+        "occurred_on": gettext_lazy("Please state the date on which the financial release occurred.")
+    }
 
     class Meta:
         model = FinancialEntry
@@ -1054,14 +1233,18 @@ class ContractObligationForm(StyledModelForm):
 
 
 class ContractPerformanceReviewForm(StyledModelForm):
-    field_labels = {"summary": "Relatório da fiscalização"}
+    field_labels = {"summary": gettext_lazy("Report of the contractual review")}
     field_descriptions = {
-        "summary": "Registre a análise da fiscalização, os resultados apurados e as ocorrências do período.",
-        "measurements": "Selecione medições que encerram no mês de referência e ainda não foram usadas em outra fiscalização submetida ou aprovada.",
+        "summary": gettext_lazy(
+            "Record the analysis of the contractual review, the results obtained and the occurrences of the period."
+        ),
+        "measurements": gettext_lazy(
+            "Select measurements ending in the reference month and have not yet been used in another contractual review submitted or approved."
+        ),
     }
 
     reference_month = forms.DateField(
-        label="Mês de referência",
+        label=gettext_lazy("Reference month"),
         input_formats=["%Y-%m"],
         widget=forms.DateInput(format="%Y-%m", attrs={"type": "month", "class": "form-control"}),
     )
@@ -1088,23 +1271,27 @@ class ContractPerformanceReviewForm(StyledModelForm):
 
 class ICTStrategicObjectiveVersionForm(StyledModelForm):
     field_descriptions = {
-        "existing_objective": "Reutilize a identidade de um objetivo já cadastrado no catálogo.",
-        "new_code": "Informe um código único somente se estiver criando um novo objetivo.",
-        "new_unit": "Selecione a unidade do novo objetivo ou deixe vazio para abrangência institucional.",
-        "theme": "Selecione o tema estratégico desta definição, quando aplicável.",
+        "existing_objective": gettext_lazy(
+            "Reuse the identity of a goal already registered in the catalogue."
+        ),
+        "new_code": gettext_lazy("Please enter a unique code only if you are creating a new goal."),
+        "new_unit": gettext_lazy(
+            "Select the unit of the new goal or leave empty for organizational coverage."
+        ),
+        "theme": gettext_lazy("Select the strategic theme of this definition when applicable."),
     }
     existing_objective = forms.ModelChoiceField(
-        label="OETIC existente",
+        label=gettext_lazy("existing IT strategic objective"),
         queryset=ICTStrategicObjective.objects.none(),
         required=False,
-        help_text="Selecione um OETIC existente ou informe um novo código abaixo.",
+        help_text=gettext_lazy("Select an existing IT strategic goal or report a new code below."),
     )
-    new_code = forms.CharField(label="Novo código", max_length=60, required=False)
+    new_code = forms.CharField(label=gettext_lazy("New code"), max_length=60, required=False)
     new_unit = forms.ModelChoiceField(
-        label="Unidade do novo objetivo",
+        label=gettext_lazy("Unit of the new objective"),
         queryset=OrganizationUnit.objects.filter(active=True),
         required=False,
-        help_text="Deixe vazio para um OETIC de abrangência institucional.",
+        help_text=gettext_lazy("Leave empty for a strategic IT objective of organizational coverage."),
     )
 
     class Meta:
@@ -1150,7 +1337,7 @@ class ICTStrategicObjectiveVersionForm(StyledModelForm):
         code = cleaned.get("new_code", "").strip().upper()
         if bool(existing) == bool(code):
             raise forms.ValidationError(
-                "Selecione um objetivo do catálogo ou informe exatamente um novo código."
+                gettext("Select a purpose from the catalog or report exactly a new code.")
             )
         cleaned["new_code"] = code
         return cleaned
@@ -1169,12 +1356,54 @@ class GovernanceDecisionForm(StyledModelForm):
 
 
 class GovernanceProfileForm(StyledModelForm):
+    def __init__(self, *args, **kwargs):
+        from zoneinfo import available_timezones
+
+        from babel.core import get_global
+        from babel.numbers import get_currency_name
+        from django.utils.translation import get_language, gettext
+
+        super().__init__(*args, **kwargs)
+        self.fields["time_zone"] = forms.ChoiceField(
+            label=gettext("Time zone"), choices=[(zone, zone) for zone in sorted(available_timezones())]
+        )
+        locale = (get_language() or "en").replace("-", "_")
+        self.fields["currency"] = forms.ChoiceField(
+            label=gettext("Currency"),
+            choices=[
+                (code, f"{code} — {get_currency_name(code, locale=locale)}")
+                for code in sorted(get_global("all_currencies"))
+            ],
+        )
+        labels = {
+            "default_language": gettext("Default language"),
+            "require_tax_id": gettext("Require a supplier tax identifier"),
+            "require_procurement_reference": gettext("Require a procurement reference"),
+            "require_technical_reviewer": gettext("Require a technical reviewer"),
+            "require_administrative_reviewer": gettext("Require an administrative reviewer"),
+        }
+        for name, label in labels.items():
+            self.fields[name].label = label
+        for name in ("time_zone", "currency"):
+            self.fields[name].description = FIELD_DESCRIPTIONS[name]
+            self.fields[name].widget.attrs["class"] = "form-select"
+
     class Meta:
         model = GovernanceSettings
-        fields = ["organization_name", "institutional_description"]
+        fields = [
+            "organization_name",
+            "institutional_description",
+            "default_language",
+            "time_zone",
+            "currency",
+            "require_tax_id",
+            "require_procurement_reference",
+            "require_technical_reviewer",
+            "require_administrative_reviewer",
+        ]
         labels = {
-            "organization_name": "Nome da organização",
-            "institutional_description": "Descrição institucional",
+            "organization_name": gettext_lazy("Organisation name"),
+            "institutional_description": gettext_lazy("Organizational description"),
         }
         widgets = {"institutional_description": forms.Textarea(attrs={"rows": 5})}
 
@@ -1202,7 +1431,7 @@ class GovernanceBodyForm(StyledModelForm):
         if any(not _user_acts_in_unit(person, unit) for person in people):
             self.add_error(
                 "members",
-                "Presidência e membros devem possuir atuação global ou no escopo da instância.",
+                gettext("Presidency and members must have overall or in the scope of the body."),
             )
         return data
 
@@ -1221,15 +1450,17 @@ class GuidingDocumentForm(StyledModelForm):
     def clean(self):
         data = super().clean()
         if data.get("kind") == GuidingDocumentKind.INSTITUTIONAL_PLAN and data.get("unit"):
-            self.add_error("unit", "Planos institucionais possuem abrangência institucional.")
+            self.add_error("unit", gettext("Organizational plans have organizational scope."))
         if data.get("owner") and not _user_acts_in_unit(data["owner"], data.get("unit")):
-            self.add_error("owner", "O responsável deve atuar no escopo do documento.")
+            self.add_error(
+                "owner", gettext("The person responsible shall act within the scope of the document.")
+            )
         return data
 
 
 class GuidingDocumentRevisionForm(StyledModelForm):
     field_descriptions = {
-        "file": "Selecione um PDF sem conteúdo ativo, com no máximo 20 MiB.",
+        "file": gettext_lazy("Select a PDF without active content, with a maximum of 20 MiB."),
     }
 
     class Meta:
@@ -1337,7 +1568,7 @@ class GuidingDocumentRevisionForm(StyledModelForm):
             ],
             "release_field_id": self["catalog_release"].id_for_label,
             "multiple": True,
-            "help": "Pesquise por código, título ou domínio para adicionar controles.",
+            "help": gettext("Search by code, title, or domain to add controls."),
         }
         self.fields["catalog_release"].widget.attrs.update(
             {
@@ -1345,7 +1576,7 @@ class GuidingDocumentRevisionForm(StyledModelForm):
                 "hx-target": f"#{self['controls'].auto_id}_results",
                 "hx-sync": "closest form:replace",
                 "hx-trigger": "change",
-                "hx-include": f"#{self['controls'].auto_id}_selected input",
+                "hx-include": "#{value0}_selected input".format(value0=f"{self['controls'].auto_id}"),
                 "data-control-catalog": "true",
             }
         )
@@ -1357,36 +1588,42 @@ class GuidingDocumentRevisionForm(StyledModelForm):
         url = data.get("url")
         if source_kind == GuidingDocumentSourceKind.LINK:
             if self.files.get(self.add_prefix("file")):
-                self.add_error("file", "Uma revisão em link não pode possuir arquivo.")
+                self.add_error("file", gettext("A link revision cannot have a file."))
             data["file"] = False
         if source_kind == GuidingDocumentSourceKind.FILE and not upload and not self.instance.file:
-            self.add_error("file", "Selecione o arquivo PDF.")
+            self.add_error("file", gettext("Select the PDF file."))
         if source_kind == GuidingDocumentSourceKind.LINK and not url:
-            self.add_error("url", "Informe o link oficial.")
+            self.add_error("url", gettext("Report the official link."))
         release = data.get("catalog_release")
         controls = data.get("controls")
         if release and controls and controls.exclude(release=release).exists():
-            self.add_error("controls", "Todos os controles devem pertencer ao catálogo selecionado.")
+            self.add_error("controls", gettext("All controls must belong to the selected catalog."))
         if not self.is_institutional_plan and not controls:
-            self.add_error("controls", "Selecione ao menos um controle SCF.")
+            self.add_error("controls", gettext("Select at least one SCF control."))
         return data
 
 
 class InstitutionalObjectiveVersionForm(StyledModelForm):
     field_descriptions = {
         "existing_objective": (
-            "Selecione a identidade estável de um OEI já usado em outra revisão deste plano institucional."
+            gettext_lazy(
+                "Select the stable identity of an organizational goal already used in another review of this organizational plan."
+            )
         ),
         "new_code": (
-            "Informe um código único para criar uma nova identidade de OEI neste plano institucional."
+            gettext_lazy(
+                "Inform a unique code to create a new organizational target identity in this organizational plan."
+            )
         ),
     }
     existing_objective = forms.ModelChoiceField(
-        label="OEI existente",
+        label=gettext_lazy("existing organizational objective"),
         queryset=InstitutionalObjective.objects.none(),
         required=False,
     )
-    new_code = forms.CharField(label="Código do novo OEI", max_length=60, required=False)
+    new_code = forms.CharField(
+        label=gettext_lazy("Code of the new organisational objective"), max_length=60, required=False
+    )
 
     class Meta:
         model = InstitutionalObjectiveVersion
@@ -1401,12 +1638,12 @@ class InstitutionalObjectiveVersionForm(StyledModelForm):
             "sort_order",
         ]
         labels = {
-            "title": "Título",
-            "description": "Descrição",
-            "expected_outcome": "Resultado esperado",
-            "theme": "Tema ou eixo estratégico",
-            "visibility": "Visibilidade",
-            "sort_order": "Ordem de exibição",
+            "title": gettext_lazy("Title"),
+            "description": gettext_lazy("Description"),
+            "expected_outcome": gettext_lazy("Expected result"),
+            "theme": gettext_lazy("Strategic theme or axis"),
+            "visibility": gettext_lazy("Visibility"),
+            "sort_order": gettext_lazy("Display order"),
         }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
@@ -1426,7 +1663,9 @@ class InstitutionalObjectiveVersionForm(StyledModelForm):
         objective = data.get("existing_objective")
         code = data.get("new_code", "").strip().upper()
         if bool(objective) == bool(code):
-            raise forms.ValidationError("Selecione um OEI existente ou informe exatamente um novo código.")
+            raise forms.ValidationError(
+                gettext("Select an existing organizational goal or report exactly a new code.")
+            )
         data["new_code"] = code
         return data
 
@@ -1436,11 +1675,11 @@ class InstitutionalThemeForm(StyledModelForm):
         model = InstitutionalTheme
         fields = ["code", "title", "description", "visibility", "sort_order"]
         labels = {
-            "code": "Código",
-            "title": "Título",
-            "description": "Descrição",
-            "visibility": "Visibilidade",
-            "sort_order": "Ordem de exibição",
+            "code": gettext_lazy("Code"),
+            "title": gettext_lazy("Title"),
+            "description": gettext_lazy("Description"),
+            "visibility": gettext_lazy("Visibility"),
+            "sort_order": gettext_lazy("Display order"),
         }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
@@ -1453,8 +1692,8 @@ class InstitutionalIndicatorTargetForm(StyledModelForm):
         fields = ["indicator", "fiscal_year", "target_value"]
         labels = {
             "indicator": "Indicador (resultado-chave)",
-            "fiscal_year": "Exercício",
-            "target_value": "Meta",
+            "fiscal_year": gettext_lazy("Financial year"),
+            "target_value": gettext_lazy("Target"),
         }
 
     def __init__(self, *args, objective_version=None, **kwargs):
@@ -1469,7 +1708,9 @@ class InstitutionalIndicatorTargetForm(StyledModelForm):
 class PlanningGuidingDocumentForm(StyledModelForm):
     field_descriptions = {
         "document_revision": (
-            "Selecione uma revisão vigente e aprovada de plano institucional para fundamentar o ciclo."
+            gettext_lazy(
+                "Select an existing and approved organizational plan review to substantiate the cycle."
+            )
         )
     }
 
@@ -1477,18 +1718,24 @@ class PlanningGuidingDocumentForm(StyledModelForm):
         model = PlanningGuidingDocument
         fields = ["document_revision", "visibility", "sort_order"]
         labels = {
-            "document_revision": "Revisão vigente do plano institucional",
-            "visibility": "Visibilidade no planejamento",
-            "sort_order": "Ordem de exibição",
+            "document_revision": gettext_lazy("Existing revision of the organizational plan"),
+            "visibility": gettext_lazy("Visibility in planning"),
+            "sort_order": gettext_lazy("Display order"),
         }
 
 
 class ICTObjectiveAlignmentForm(StyledModelForm):
     field_descriptions = {
         "institutional_objective_version": (
-            "Selecione um OEI pertencente aos planos institucionais escolhidos para este ciclo."
+            gettext_lazy(
+                "Select an organizational goal belonging to the organizational plans chosen for this cycle."
+            )
         ),
-        "contribution": ("Explique como o OETIC contribui concretamente para o resultado esperado do OEI."),
+        "contribution": (
+            gettext_lazy(
+                "Explain how the strategic IT objective contributes concretely to the expected outcome of the organizational objective."
+            )
+        ),
     }
 
     class Meta:
@@ -1500,10 +1747,14 @@ class ICTObjectiveAlignmentForm(StyledModelForm):
             "sort_order",
         ]
         labels = {
-            "institutional_objective_version": "Objetivo Estratégico Institucional (OEI)",
-            "contribution": "Contribuição do OETIC para o OEI",
-            "visibility": "Visibilidade",
-            "sort_order": "Ordem de exibição",
+            "institutional_objective_version": gettext_lazy(
+                "Organizational Strategic Objective (organizational objective)"
+            ),
+            "contribution": gettext_lazy(
+                "Contribution of the IT strategic objective to the organisational objective"
+            ),
+            "visibility": gettext_lazy("Visibility"),
+            "sort_order": gettext_lazy("Display order"),
         }
         widgets = {"contribution": forms.Textarea(attrs={"rows": 4})}
 
@@ -1511,7 +1762,9 @@ class ICTObjectiveAlignmentForm(StyledModelForm):
 class PlanningNeedAlignmentForm(StyledModelForm):
     field_descriptions = {
         "institutional_objective_version": (
-            "Selecione um OEI pertencente aos planos institucionais escolhidos para este ciclo."
+            gettext_lazy(
+                "Select an organizational goal belonging to the organizational plans chosen for this cycle."
+            )
         )
     }
 
@@ -1519,34 +1772,36 @@ class PlanningNeedAlignmentForm(StyledModelForm):
         model = PlanningNeedAlignment
         fields = ["institutional_objective_version", "rationale", "visibility"]
         labels = {
-            "institutional_objective_version": "Objetivo Estratégico Institucional (OEI)",
-            "rationale": "Justificativa do alinhamento",
-            "visibility": "Visibilidade",
+            "institutional_objective_version": gettext_lazy(
+                "Organizational Strategic Objective (organizational objective)"
+            ),
+            "rationale": gettext_lazy("Justification of alignment"),
+            "visibility": gettext_lazy("Visibility"),
         }
         widgets = {"rationale": forms.Textarea(attrs={"rows": 4})}
 
 
 class GovernanceRiskForm(StyledModelForm):
     accepted_until = forms.DateField(
-        label="Validade da aceitação",
+        label=gettext_lazy("Validity of acceptance"),
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
     )
     rationale = forms.CharField(
-        label="Justificativa da avaliação",
+        label=gettext_lazy("Justification of the assessment"),
         required=False,
         widget=forms.Textarea(attrs={"rows": 4}),
     )
     program_control_ids = forms.ModelMultipleChoiceField(
-        label="Controles de conformidade relacionados",
+        label=gettext_lazy("Related compliance controls"),
         queryset=ProgramControl.objects.none(),
         required=False,
         widget=forms.SelectMultiple,
     )
     field_descriptions = {
-        "accepted_until": "Informe até quando a aceitação do risco permanece válida.",
-        "rationale": "Registre a justificativa da avaliação ou da aceitação do risco.",
-        "program_control_ids": "Selecione os controles de conformidade que tratam este risco.",
+        "accepted_until": gettext_lazy("Inform until the acceptance of the risk remains valid."),
+        "rationale": gettext_lazy("Record the justification for the assessment or acceptance of the risk."),
+        "program_control_ids": gettext_lazy("Select the compliance controls that treat this risk."),
     }
 
     def __init__(self, *args, **kwargs):
@@ -1578,15 +1833,15 @@ class GovernanceRiskForm(StyledModelForm):
         ):
             self.add_error(
                 "program_control_ids",
-                "Os controles relacionados devem pertencer à mesma unidade do risco.",
+                gettext("The related controls must belong to the same risk unit."),
             )
         if cleaned.get("response") == "ACCEPT" and not cleaned.get("accepted_until"):
             self.add_error(
                 "accepted_until",
-                "A aceitação deve possuir prazo de validade.",
+                gettext("Acceptance shall be valid."),
             )
         if cleaned.get("response") == "ACCEPT" and not cleaned.get("rationale", "").strip():
-            self.add_error("rationale", "Justifique a aceitação do risco.")
+            self.add_error("rationale", gettext("Justify acceptance of the risk."))
         return cleaned
 
     class Meta:
@@ -1628,13 +1883,15 @@ class GovernanceRiskForm(StyledModelForm):
 
 class RiskPolicyForm(StyledModelForm):
     field_descriptions = {
-        "version": "Informe o número sequencial da versão da política.",
-        "medium_threshold": "Pontuação a partir da qual o risco é classificado como médio.",
-        "high_threshold": "Pontuação a partir da qual o risco é classificado como alto.",
-        "critical_threshold": "Pontuação a partir da qual o risco é classificado como crítico.",
-        "appetite_limit": "Pontuação máxima que a organização aceita assumir sem tratamento.",
-        "tolerance_limit": "Pontuação máxima tolerada com monitoramento da governança.",
-        "escalation_threshold": "Pontuação a partir da qual o risco deve ser escalado à direção.",
+        "version": gettext_lazy("Inform the sequential number of the policy version."),
+        "medium_threshold": gettext_lazy("Score from which the risk is classified as average."),
+        "high_threshold": gettext_lazy("Score from which the risk is classified as high."),
+        "critical_threshold": gettext_lazy("Score from which the risk is classified as critical."),
+        "appetite_limit": gettext_lazy(
+            "Maximum score that the organization accepts to assume without treatment."
+        ),
+        "tolerance_limit": gettext_lazy("Maximum tolerated score with governance monitoring."),
+        "escalation_threshold": gettext_lazy("Score from which the risk should be scaled to the direction."),
     }
 
     class Meta:
@@ -1800,8 +2057,10 @@ class ContinuityExerciseForm(StyledModelForm):
 
 
 class ContinuityExerciseCompletionForm(StyledModelForm):
-    field_labels = {"occurred_on": "Data de execução"}
-    field_descriptions = {"occurred_on": "Informe a data em que o exercício foi efetivamente realizado."}
+    field_labels = {"occurred_on": gettext_lazy("Date of implementation")}
+    field_descriptions = {
+        "occurred_on": gettext_lazy("Please state the date on which the exercise was actually carried out.")
+    }
 
     class Meta:
         model = ContinuityExercise
@@ -1860,16 +2119,16 @@ class SupplierEvaluationForm(StyledModelForm):
 
 class SupplierActionCompletionForm(forms.Form):
     action_responsible = forms.ModelChoiceField(
-        label="Responsável pela conclusão",
+        label=gettext_lazy("Responsible for the conclusion"),
         queryset=get_user_model().objects.none(),
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     action_completion_notes = forms.CharField(
-        label="Observação da conclusão",
+        label=gettext_lazy("Observation of conclusion"),
         widget=forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
     )
     action_evidence_url = forms.URLField(
-        label="Endereço da evidência",
+        label=gettext_lazy("Evidence address"),
         widget=forms.URLInput(attrs={"class": "form-control"}),
     )
 
@@ -1911,7 +2170,7 @@ class PublicationDraftForm(StyledModelForm):
 
 class ImportUploadForm(forms.Form):
     file = forms.FileField(
-        label="Arquivo CSV",
+        label=gettext_lazy("CSV File"),
         widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".csv,text/csv"}),
     )
 
@@ -1922,16 +2181,18 @@ class ImportUploadForm(forms.Form):
     def clean_file(self):
         uploaded = self.cleaned_data["file"]
         if not uploaded.name.lower().endswith(".csv"):
-            raise forms.ValidationError("Envie um arquivo no formato CSV.")
+            raise forms.ValidationError(gettext("Send a file in CSV format."))
         if uploaded.size > 20 * 1024 * 1024:
-            raise forms.ValidationError("O arquivo não pode exceder 20 MiB.")
+            raise forms.ValidationError(gettext("The file must not exceed 20 MiB."))
         return uploaded
 
 
 class GLPIConnectionForm(StyledModelForm):
-    field_labels = {"direction": "Direção da sincronização"}
+    field_labels = {"direction": gettext_lazy("Synchronisation direction")}
     field_descriptions = {
-        "direction": "Selecione se os dados serão apenas lidos do GLPI ou sincronizados nos dois sentidos."
+        "direction": gettext_lazy(
+            "Select whether the data will only be read from GLPI or synchronized in both directions."
+        )
     }
 
     secret_fields = (
@@ -1957,7 +2218,7 @@ class GLPIConnectionForm(StyledModelForm):
                     if not cleaned.get(field):
                         self.add_error(
                             field,
-                            "Redigite este segredo ao alterar o destino ou a política da conexão.",
+                            gettext("Retype this secret by changing the destination or connection policy."),
                         )
                 for field in set(self.secret_fields) - required:
                     cleaned[field] = cleaned.get(field) or ""
@@ -1979,8 +2240,8 @@ class GLPIConnectionForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         for field in self.secret_fields:
             if self.instance and self.instance.pk and getattr(self.instance, field):
-                self.fields[field].widget.attrs["placeholder"] = (
-                    "Já configurado — deixe em branco para manter"
+                self.fields[field].widget.attrs["placeholder"] = gettext(
+                    "Already Set Up — Leave Blank to Keep"
                 )
         self.fields["version"].widget.attrs["data-glpi-version"] = ""
 
@@ -2107,8 +2368,12 @@ class PlanningNeedForm(StyledModelForm):
 
 class ICTPlanRevisionForm(StyledModelForm):
     field_descriptions = {
-        "no_personnel_reason": "Justifique por que a equipe existente é suficiente, quando não houver previsão adicional de pessoal.",
-        "no_budget_reason": "Justifique por que os recursos existentes são suficientes, quando não houver orçamento adicional.",
+        "no_personnel_reason": gettext_lazy(
+            "Justify why the existing team is sufficient when there is no additional staff forecast."
+        ),
+        "no_budget_reason": gettext_lazy(
+            "Justify why the existing resources are sufficient when there is no additional budget."
+        ),
     }
 
     class Meta:
@@ -2137,7 +2402,7 @@ class ICTPlanRevisionForm(StyledModelForm):
 
 class PlanningRecorderForm(forms.Form):
     recorder = forms.ModelChoiceField(
-        label="Responsável por registrar a deliberação",
+        label=gettext_lazy("Responsible for registering the deliberation"),
         queryset=get_user_model().objects.none(),
         widget=forms.Select(attrs={"class": "form-select"}),
     )
@@ -2149,30 +2414,30 @@ class PlanningRecorderForm(forms.Form):
 
 class PlanningDecisionForm(forms.Form):
     outcome = forms.ChoiceField(
-        label="Deliberação",
+        label=gettext_lazy("Deliberation"),
         choices=PlanningDecisionOutcome.choices,
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     reference = forms.CharField(
-        label="Referência",
+        label=gettext_lazy("Reference"),
         max_length=100,
         widget=forms.TextInput(attrs={"class": "form-control"}),
     )
     decided_on = forms.DateField(
-        label="Data da decisão",
+        label=gettext_lazy("Date of decision"),
         widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
     )
     opinion = forms.CharField(
-        label="Parecer",
+        label=gettext_lazy("Opinion"),
         widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
     )
     evidence = forms.FileField(
-        label="Ata ou evidência em PDF",
+        label=gettext_lazy("Act or evidence in PDF"),
         required=False,
         widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
     )
     evidence_url = forms.URLField(
-        label="URL da ata ou evidência",
+        label=gettext_lazy("URL of the minutes or evidence"),
         required=False,
         widget=forms.URLInput(attrs={"class": "form-control"}),
     )
@@ -2180,86 +2445,86 @@ class PlanningDecisionForm(forms.Form):
     def clean(self):
         cleaned = super().clean()
         if bool(cleaned.get("evidence")) == bool(cleaned.get("evidence_url")):
-            raise forms.ValidationError("Informe exatamente uma evidência: PDF ou URL.")
+            raise forms.ValidationError(gettext("Please provide exactly one piece of evidence: PDF or URL."))
         return cleaned
 
 
 class PlanningSignedArtifactForm(forms.Form):
     kind = forms.ChoiceField(
-        label="Tipo",
+        label=gettext_lazy("Type"),
         choices=[
-            (PlanningArtifactKind.SIGNED_INTERNAL, "PDF interno assinado"),
-            (PlanningArtifactKind.SIGNED_PUBLIC, "PDF público assinado"),
+            (PlanningArtifactKind.SIGNED_INTERNAL, gettext_lazy("Signed internal PDF")),
+            (PlanningArtifactKind.SIGNED_PUBLIC, gettext_lazy("Public PDF signed")),
         ],
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     file = forms.FileField(
-        label="Arquivo PDF assinado",
+        label=gettext_lazy("Signed PDF file"),
         widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
     )
 
 
 class PlanningLegacyPlanForm(forms.Form):
     recorder = forms.ModelChoiceField(
-        label="Responsável por registrar a deliberação",
+        label=gettext_lazy("Responsible for registering the deliberation"),
         queryset=get_user_model().objects.none(),
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     start_date = forms.DateField(
-        label="Início da vigência",
+        label=gettext_lazy("Start of validity"),
         widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
     )
     end_date = forms.DateField(
-        label="Fim da vigência",
+        label=gettext_lazy("End of validity"),
         widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
     )
     next_review = forms.DateField(
-        label="Data de revisão informada",
+        label=gettext_lazy("Date of review informed"),
         widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
     )
     presentation = forms.CharField(
-        label="Apresentação",
+        label=gettext_lazy("Presentation"),
         widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
     )
     introduction = forms.CharField(
-        label="Introdução",
+        label=gettext_lazy("Introduction"),
         widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
     )
     strategic_plan_revision = forms.ModelChoiceField(
-        label="Revisão aprovada do PETI",
+        label=gettext_lazy("Approved revision of the IT strategic plan"),
         queryset=ICTPlanRevision.objects.none(),
         required=False,
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     reference = forms.CharField(
-        label="Referência da decisão",
+        label=gettext_lazy("Decision reference"),
         max_length=100,
         widget=forms.TextInput(attrs={"class": "form-control"}),
     )
     decided_on = forms.DateField(
-        label="Data da decisão",
+        label=gettext_lazy("Date of decision"),
         widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
     )
     opinion = forms.CharField(
-        label="Parecer",
+        label=gettext_lazy("Opinion"),
         widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
     )
     decision_evidence = forms.FileField(
-        label="Ata ou evidência da decisão em PDF",
+        label=gettext_lazy("Act or evidence of the decision in PDF"),
         required=False,
         widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
     )
     decision_evidence_url = forms.URLField(
-        label="URL da ata ou evidência da decisão",
+        label=gettext_lazy("URL of the minutes or evidence of decision"),
         required=False,
         widget=forms.URLInput(attrs={"class": "form-control"}),
     )
     signed_pdf = forms.FileField(
-        label="Plano aprovado em PDF",
+        label=gettext_lazy("Plan approved in PDF"),
         widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
     )
     public = forms.BooleanField(
-        label="O PDF pode ser publicado",
+        label=gettext_lazy("PDF can be published"),
         required=False,
         initial=True,
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
@@ -2273,13 +2538,13 @@ class PlanningLegacyPlanForm(forms.Form):
     def clean(self):
         cleaned = super().clean()
         if bool(cleaned.get("decision_evidence")) == bool(cleaned.get("decision_evidence_url")):
-            raise forms.ValidationError("Informe exatamente uma evidência da decisão: PDF ou URL.")
+            raise forms.ValidationError(gettext("Report exactly one evidence of the decision: PDF or URL."))
         return cleaned
 
 
 class PlanningObjectiveUpdateForm(StyledModelForm):
     field_descriptions = {
-        "objective_version": "Selecione o objetivo aplicável ao período de acompanhamento.",
+        "objective_version": gettext_lazy("Select the target for the follow-up period."),
     }
 
     class Meta:
@@ -2304,35 +2569,39 @@ class PlanningActionUpdateForm(StyledModelForm):
 class PlanningIndicatorMeasurementForm(forms.Form):
     commitment = forms.ModelChoiceField(
         queryset=PlanningIndicatorCommitment.objects.none(),
-        label="Compromisso do indicador",
+        label=gettext_lazy("Indicative commitment"),
     )
     existing_measurement = forms.ModelChoiceField(
         queryset=IndicatorMeasurement.objects.none(),
         required=False,
-        label="Medição aprovada existente",
-        help_text="Selecione uma medição aprovada ou informe um novo valor abaixo.",
+        label=gettext_lazy("Existing approved measurement"),
+        help_text=gettext_lazy("Select an approved measurement or report a new value below."),
     )
     actual_value = forms.DecimalField(
         required=False,
         max_digits=20,
         decimal_places=4,
-        label="Novo valor apurado",
+        label=gettext_lazy("New value found"),
     )
-    deduction_amount = forms.DecimalField(
+    deduction_amount = MoneyFormField(
         required=False,
-        max_digits=18,
-        decimal_places=2,
+        max_digits=20,
+        decimal_places=4,
+        localize=True,
+        validators=[validate_money],
         min_value=0,
         initial=0,
-        label="Glosa",
+        label=gettext_lazy("Deduction"),
     )
-    source_reference = forms.CharField(required=False, max_length=180, label="Fonte")
-    evidence_url = forms.URLField(required=False, label="Endereço da evidência")
-    notes = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), label="Notas")
+    source_reference = forms.CharField(required=False, max_length=180, label=gettext_lazy("Source"))
+    evidence_url = forms.URLField(required=False, label=gettext_lazy("Evidence address"))
+    notes = forms.CharField(
+        required=False, widget=forms.Textarea(attrs={"rows": 3}), label=gettext_lazy("Notes")
+    )
     narrative = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
-        label="Narrativa do acompanhamento",
+        label=gettext_lazy("Narrative of follow-up"),
     )
 
     def __init__(self, *args, **kwargs):
@@ -2348,9 +2617,11 @@ class PlanningIndicatorMeasurementForm(forms.Form):
         existing = cleaned.get("existing_measurement")
         actual = cleaned.get("actual_value")
         if existing and actual is not None:
-            raise forms.ValidationError("Selecione uma medição aprovada ou informe um novo valor, não ambos.")
+            raise forms.ValidationError(
+                gettext("Select an approved measurement or report a new value, not both.")
+            )
         if not existing and actual is None:
-            raise forms.ValidationError("Selecione uma medição aprovada ou informe o novo valor apurado.")
+            raise forms.ValidationError(gettext("Select an approved measurement or report the new value."))
         return cleaned
 
 

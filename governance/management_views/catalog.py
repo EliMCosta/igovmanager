@@ -11,6 +11,8 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import (
@@ -73,37 +75,37 @@ def service_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
     page = _page(request, queryset)
     labels = {
-        "active": "serviços ativos",
-        "high": "serviços altos ou críticos",
-        "critical": "serviços críticos",
+        "active": gettext("active services"),
+        "high": gettext("high or critical services"),
+        "critical": gettext("critical services"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:service-list"),
         total=page.paginator.count,
         filter_id="service-filters",
         controls=[
-            search_filter("q", "Pesquisar", query, placeholder="Nome ou descrição"),
+            search_filter("q", gettext("Search"), query, placeholder=gettext("Name or description")),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
                 [
-                    ("active", "Ativos"),
-                    ("high", "Ativos altos ou críticos"),
-                    ("critical", "Ativos críticos"),
+                    ("active", gettext("Assets")),
+                    ("high", gettext("High or critical assets")),
+                    ("critical", gettext("Critical assets")),
                 ],
-                empty_label="Catálogo completo",
+                empty_label=gettext("Complete catalogue"),
             ),
             choice_filter(
                 "lifecycle",
-                "Ciclo de vida",
+                gettext("Lifecycle"),
                 lifecycle,
                 Lifecycle.choices,
-                empty_label="Todos os ciclos",
+                empty_label=gettext("All cycles"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
             dict(Lifecycle.choices).get(lifecycle),
         ],
@@ -132,14 +134,14 @@ def service_create(request: HttpRequest) -> HttpResponse:
     )
     if request.method == "POST" and form.is_valid():
         service = form.save()
-        messages.success(request, "Serviço criado.")
+        messages.success(request, gettext("Service created."))
         return redirect("management:service-detail", pk=service.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Novo serviço",
+            "title": gettext_lazy("New service"),
             "cancel_url": reverse("management:service-list"),
         },
     )
@@ -155,7 +157,17 @@ def service_detail(request: HttpRequest, pk) -> HttpResponse:
     return render(
         request,
         "management/service_detail.html",
-        {"service": service, "processes": processes, "supporting_products": scope_queryset(Product.objects.filter(topology_node__incoming_edges__source=service.topology_node, topology_node__incoming_edges__relation="DEPENDS_ON"), request.user)},
+        {
+            "service": service,
+            "processes": processes,
+            "supporting_products": scope_queryset(
+                Product.objects.filter(
+                    topology_node__incoming_edges__source=service.topology_node,
+                    topology_node__incoming_edges__relation="DEPENDS_ON",
+                ),
+                request.user,
+            ),
+        },
     )
 
 
@@ -177,14 +189,14 @@ def service_edit(request: HttpRequest, pk) -> HttpResponse:
     )
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Serviço atualizado.")
+        messages.success(request, gettext("Service up."))
         return redirect("management:service-detail", pk=service.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": f"Editar {service.name}",
+            "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{service.name}"),
             "cancel_url": reverse("management:service-detail", args=[service.pk]),
         },
     )
@@ -240,10 +252,10 @@ def process_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.exclude(lifecycle=Lifecycle.RETIRED).filter(next_review__lt=timezone.localdate())
     page = _page(request, queryset)
     labels = {
-        "active": "processos ativos",
-        "high": "processos altos ou críticos",
-        "critical": "processos críticos",
-        "overdue": "processos com revisão vencida",
+        "active": gettext("active processes"),
+        "high": gettext("high or critical processes"),
+        "critical": gettext("critical processes"),
+        "overdue": gettext("processes with unsuccessful revision"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:process-list"),
@@ -252,32 +264,32 @@ def process_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Código, nome, descrição ou finalidade",
+                placeholder=gettext("Code, name, description or purpose"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
                 [
-                    ("active", "Ativos"),
-                    ("high", "Ativos altos ou críticos"),
-                    ("critical", "Ativos críticos"),
-                    ("overdue", "Revisão vencida"),
+                    ("active", gettext("Assets")),
+                    ("high", gettext("High or critical assets")),
+                    ("critical", gettext("Critical assets")),
+                    ("overdue", gettext("Review overdue")),
                 ],
-                empty_label="Catálogo completo",
+                empty_label=gettext("Complete catalogue"),
             ),
             choice_filter(
                 "lifecycle",
-                "Ciclo de vida",
+                gettext("Lifecycle"),
                 lifecycle,
                 Lifecycle.choices,
-                empty_label="Todos os ciclos",
+                empty_label=gettext("All cycles"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
             dict(Lifecycle.choices).get(lifecycle),
         ],
@@ -301,14 +313,14 @@ def process_create(request: HttpRequest) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             process = form.save()
-        messages.success(request, "Processo criado.")
+        messages.success(request, gettext("Process created."))
         return redirect("management:process-detail", pk=process.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Novo processo",
+            "title": gettext_lazy("New Case"),
             "cancel_url": reverse("management:process-list"),
         },
     )
@@ -361,14 +373,14 @@ def process_edit(request: HttpRequest, pk) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             form.save()
-        messages.success(request, "Processo atualizado.")
+        messages.success(request, gettext("Process updated."))
         return redirect("management:process-detail", pk=process.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": f"Editar {process.name}",
+            "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{process.name}"),
             "cancel_url": reverse("management:process-detail", args=[process.pk]),
         },
     )
@@ -386,7 +398,7 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
         status = ""
     if query:
         queryset = queryset.filter(
-            Q(legal_name__icontains=query) | Q(trade_name__icontains=query) | Q(cnpj__icontains=query)
+            Q(legal_name__icontains=query) | Q(trade_name__icontains=query) | Q(tax_id__icontains=query)
         )
     if status:
         queryset = queryset.filter(status=status)
@@ -394,8 +406,8 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(status=SupplierStatus.BLOCKED)
     page = _page(request, queryset)
     focus_labels = {
-        "visible": "todos os fornecedores visíveis",
-        "blocked": "fornecedores impedidos",
+        "visible": gettext("all visible suppliers"),
+        "blocked": gettext("suppliers prevented"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:supplier-list"),
@@ -404,27 +416,27 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Razão social, nome fantasia ou CNPJ",
+                placeholder=gettext("Social reason, fantasy name or tax identification"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
-                [("visible", "Visíveis no meu escopo"), ("blocked", "Impedidos")],
-                empty_label="Todos no meu escopo",
+                [("visible", gettext("Visible in my scope")), ("blocked", gettext("Imped"))],
+                empty_label=gettext("Everyone in my scope"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 SupplierStatus.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             focus_labels.get(focus),
             dict(SupplierStatus.choices).get(status),
         ],
@@ -447,14 +459,14 @@ def supplier_create(request: HttpRequest) -> HttpResponse:
     form = SupplierForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         supplier = form.save()
-        messages.success(request, "Fornecedor criado.")
+        messages.success(request, gettext("Supplier created."))
         return redirect("management:supplier-detail", pk=supplier.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Novo fornecedor",
+            "title": gettext_lazy("New supplier"),
             "cancel_url": reverse("management:supplier-list"),
         },
     )
@@ -478,14 +490,14 @@ def supplier_edit(request: HttpRequest, pk) -> HttpResponse:
     form = SupplierForm(request.POST or None, instance=supplier)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Fornecedor atualizado.")
+        messages.success(request, gettext("Supplier updated."))
         return redirect("management:supplier-detail", pk=supplier.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": f"Editar {supplier.legal_name}",
+            "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{supplier.legal_name}"),
             "cancel_url": reverse("management:supplier-detail", args=[supplier.pk]),
         },
     )

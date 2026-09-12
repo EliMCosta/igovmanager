@@ -1,21 +1,21 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% load static %}
-{% block title %}Módulos e menus{% endblock %}
+{% block title %}{% translate "Modules and menus" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
   <div>
-    <span class="eyebrow text-primary">Configurações</span>
-    <h1>Módulos e menus</h1>
-    <p>Selecione os módulos e submenus habilitados para todos os usuários.</p>
+    <span class="eyebrow text-primary">{% translate "Settings" %}</span>
+    <h1>{% translate "Modules and menus" %}</h1>
+    <p>{% translate "Select the modules and submenus enabled for all users." %}</p>
   </div>
 </div>
-<p>Desabilitar um item oculta seus menus e bloqueia suas telas, ações e APIs, inclusive para administradores.
-  Os dados são preservados. As escolhas dos submenus são mantidas quando o módulo é reabilitado.</p>
-<p>Configurações, Visão geral, Ajuda e Notificações permanecem disponíveis conforme as permissões de acesso.</p>
+<p>{% translate "Disable an item hides its menus and blocks its screens, actions and APIs, including for administrators. Data is preserved. Submenus choices are kept when the module is rehabilitated." %}</p>
+<p>{% translate "Settings, Overview, Help and Notifications remain available as per access permissions." %}</p>
 <form method="post" data-module-settings>
   {% csrf_token %}
   {% if form.errors %}<div class="alert alert-danger" role="alert">{{ form.errors }}</div>{% endif %}
-  <button type="button" class="btn btn-outline-primary mb-3" data-enable-all-modules hidden>Habilitar todos</button>
+  <button type="button" class="btn btn-outline-primary mb-3" data-enable-all-modules hidden>{% translate "Enable all" %}</button>
   <div class="settings-grid">
     {% for section in sections %}
     <fieldset class="card p-3">
@@ -31,8 +31,8 @@
     {% endfor %}
   </div>
   <div class="d-flex flex-wrap gap-2 mt-3">
-    <button type="submit" class="btn btn-primary">Salvar</button>
-    <a class="btn btn-outline-secondary" href="{% url 'management:settings-overview' %}">Voltar às configurações</a>
+    <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+    <a class="btn btn-outline-secondary" href="{% url 'management:settings-overview' %}">{% translate "Back to Settings" %}</a>
   </div>
 </form>
 {% endblock %}

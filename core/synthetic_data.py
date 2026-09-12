@@ -769,7 +769,8 @@ def _seed_contracts(context: SyntheticContext) -> None:
             Supplier,
             legal_name=legal_name,
             trade_name=trade_name,
-            cnpj=_cnpj(root),
+            tax_id=_cnpj(root),
+            tax_country="BR",
             status=status,
             category=supplier_category,
             service_contact=f"atendimento.{key}@example.invalid",
@@ -832,7 +833,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
             phase=phase,
             procurement_process=f"SEI-ACE-CONTRATACAO-{number}",
             payment_process=f"SEI-ACE-PAGAMENTO-{number}",
-            sei_url=f"https://sei.example.invalid/{number.lower()}",
+            document_url=f"https://sei.example.invalid/{number.lower()}",
             renewal_started_at=context.today - timedelta(days=20)
             if status == ContractStatus.RENEWING
             else None,
@@ -849,7 +850,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
             end_date=finishes,
             value=value,
             signed_at=begins - timedelta(days=15),
-            sei_url=f"https://sei.example.invalid/{number.lower()}/instrumento",
+            document_url=f"https://sei.example.invalid/{number.lower()}/instrumento",
         )
         context.contracts[key] = Contract.objects.get(pk=contract.pk)
     for contract in context.contracts.values():
@@ -2233,7 +2234,8 @@ def _seed_work(context: SyntheticContext) -> None:
         add_project_member(actor=admin, project=project, user=user, unit=context.units["TIC"])
     project = transition_project(actor=admin, project=project, target_status="ACTIVE")
     project_delivery = update_task(
-        actor=admin, task=project.tasks.get(structure_type="PACKAGE", parent__isnull=True),
+        actor=admin,
+        task=project.tasks.get(structure_type="PACKAGE", parent__isnull=True),
         title="Ambiente redundante do portal",
         acceptance_criteria="Infraestrutura homologada, recuperação validada e transição concluída.",
     )
@@ -2363,14 +2365,23 @@ def _seed_work(context: SyntheticContext) -> None:
         due_date=context.today + timedelta(days=5),
     )
     handover = create_task(
-        actor=admin, project=project, assignee=bruno, parent=project_delivery,
-        title="Preparar transição assistida", position=4,
+        actor=admin,
+        project=project,
+        assignee=bruno,
+        parent=project_delivery,
+        title="Preparar transição assistida",
+        position=4,
         acceptance_criteria="Equipe de sustentação preparada para receber o ambiente.",
     )
     handover_task = create_task(
-        actor=admin, project=project, assignee=bruno, parent=handover,
-        title="Revisar orientações com a sustentação", position=1,
-        start_date=context.today, due_date=context.today + timedelta(days=10),
+        actor=admin,
+        project=project,
+        assignee=bruno,
+        parent=handover,
+        title="Revisar orientações com a sustentação",
+        position=1,
+        start_date=context.today,
+        due_date=context.today + timedelta(days=10),
         acceptance_criteria="Orientações revisadas e dúvidas registradas.",
     )
     add_checklist_item(actor=bruno, task=handover_task, title="Confirmar acesso ao roteiro operacional")
@@ -2414,7 +2425,8 @@ def _seed_work(context: SyntheticContext) -> None:
 
     PlanningActionProjectLink.objects.create(action=action, project=training, created_by=admin)
     training_delivery = update_task(
-        actor=admin, task=training.tasks.get(structure_type="PACKAGE", parent__isnull=True),
+        actor=admin,
+        task=training.tasks.get(structure_type="PACKAGE", parent__isnull=True),
         title="Equipe capacitada em recuperação de serviços",
         acceptance_criteria="Oficina realizada e autonomia dos operadores avaliada.",
     )
@@ -2669,12 +2681,21 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
     for title, criteria, implementation, validation, sprint_index, actions in stories:
         if not deliveries:
             initial = project.tasks.get(structure_type="PACKAGE", parent__isnull=True)
-            item = save_scrum(actor=admin, project=project, kind="backlog", values={"delivery_id": initial.pk})
+            item = save_scrum(
+                actor=admin, project=project, kind="backlog", values={"delivery_id": initial.pk}
+            )
         else:
             item = None
         item = save_scrum(
-            actor=admin, project=project, kind="backlog", pk=item.pk if item else None,
-            values={"title": title, "description": f"Incremento de software do Portal de Serviços: {title.lower()}.", "acceptance_criteria": criteria},
+            actor=admin,
+            project=project,
+            kind="backlog",
+            pk=item.pk if item else None,
+            values={
+                "title": title,
+                "description": f"Incremento de software do Portal de Serviços: {title.lower()}.",
+                "acceptance_criteria": criteria,
+            },
         )
         deliveries.append(item)
         start = (
@@ -2931,10 +2952,10 @@ def _seed_monitoring(context: SyntheticContext) -> None:
 def _seed_operations(context: SyntheticContext) -> None:
     elena = context.users["elena.contratos"]
     content = (
-        "Nº CONTRATO;ANO;EMPRESA;CNPJ;OBJETO;ÁREA DO GESTOR;STATUS;FASE DO CONTRATO;"
-        "GESTOR;MATRÍCULA GESTOR;FISCAL;MATRÍCULA DO FISCAL;INICIAL;FINAL;VALOR ORIGINAL\n"
-        f"ACE-IMP-001;{context.today.year};[ACE] Fornecedor importado;{_cnpj('423456780001')};"
-        "Serviço importado pela planilha de aceite;TIC;ANDAMENTO NORMAL;EXECUÇÃO;"
+        "number;year;supplier_name;tax_id;tax_country;object;unit;status;phase;"
+        "manager;manager_registration;technical_reviewer;technical_reviewer_registration;start_date;end_date;value\n"
+        f"ACE-IMP-001;{context.today.year};[ACE] Fornecedor importado;{_cnpj('423456780001')};BR;"
+        "Serviço importado pela planilha de aceite;TIC;NORMAL;EXECUTION;"
         f"Elena Contratos;ACE-1005;João Multifuncão;ACE-1010;"
         f"{date(context.today.year, 1, 1).isoformat()};"
         f"{date(context.today.year + 1, 1, 1).isoformat()};125000.00\n"
@@ -3063,7 +3084,7 @@ def _seed_glpi(context: SyntheticContext) -> None:
                 supplier.legal_name,
                 {
                     "comment": supplier.trade_name,
-                    "registration_number": supplier.cnpj,
+                    "registration_number": supplier.tax_id,
                     "is_deleted": False,
                 },
             )

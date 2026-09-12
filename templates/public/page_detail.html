@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% block title %}{{ snapshot.payload.title }} · Governança de TIC{% endblock %}
+{% load i18n %}
+{% block title %}{{ snapshot.payload.title }} {% translate "· ICT Governance" %}{% endblock %}
 {% block content %}
-<section class="page-heading"><div class="container"><span class="eyebrow">Governança de TIC</span><h1>{{ snapshot.payload.title }}</h1><p class="detail-prose">{{ snapshot.payload.summary }}</p></div></section>
+<section class="page-heading"><div class="container"><span class="eyebrow">{% translate "ICT Governance" %}</span><h1>{{ snapshot.payload.title }}</h1><p class="detail-prose">{{ snapshot.payload.summary }}</p></div></section>
 <article class="container section-space"><div class="detail-panel public-prose">{{ snapshot.payload.body|linebreaks }}</div></article>
 {% endblock %}

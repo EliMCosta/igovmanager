@@ -509,7 +509,7 @@ def test_disabled_connection_blocks_reconciliation_at_entry_and_execution(
     assert response.status_code == 302
     assert not BackgroundJob.objects.filter(job_type="glpi.reconcile_mapping").exists()
     with patch("integrations.jobs.client_for") as factory:
-        with pytest.raises(ValidationError, match="desabilitada"):
+        with pytest.raises(ValidationError, match="disabled"):
             reconcile_mapping_job({"mapping_id": str(mapping.pk), "choice": "external"})
     factory.assert_not_called()
     with pytest.raises(ValidationError, match="desabilitada"):

@@ -14,6 +14,7 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from compliance.models import (
@@ -129,16 +130,16 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(next_review__lt=timezone.localdate())
     page = _page(request, queryset)
     labels = {
-        "open": "riscos abertos",
-        "high": "riscos abertos altos ou críticos",
-        "critical": "riscos abertos críticos",
-        "overdue": "riscos abertos com revisão vencida",
+        "open": gettext("Open risks"),
+        "high": gettext("high or critical open risks"),
+        "critical": gettext("critical open risks"),
+        "overdue": gettext("Open risk with expired review"),
     }
     dimensions = []
     if probability:
-        dimensions.append(f"probabilidade residual {probability}")
+        dimensions.append(gettext("residual probability {value0}").format(value0=f"{probability}"))
     if impact:
-        dimensions.append(f"impacto residual {impact}")
+        dimensions.append(gettext("residual impact {value0}").format(value0=f"{impact}"))
     filters = list_filter_context(
         clear_url=reverse("management:risk-list"),
         total=page.paginator.count,
@@ -146,60 +147,60 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         controls=[
             choice_filter(
                 "management_scope",
-                "Gestão do risco",
+                gettext("Risk management"),
                 management_scope,
                 [
-                    ("departmental", "Exclusivamente departamental"),
-                    ("institutional", "Programa institucional"),
+                    ("departmental", gettext("Departmental only")),
+                    ("institutional", gettext("Organisational programme")),
                 ],
-                empty_label="Todas as responsabilidades",
+                empty_label=gettext("All responsibilities"),
             ),
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Código, risco, categoria ou unidade",
+                placeholder=gettext("Code, risk, category or unit"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
                 [
-                    ("open", "Abertos"),
-                    ("high", "Abertos altos ou críticos"),
-                    ("critical", "Abertos críticos"),
-                    ("overdue", "Abertos com revisão vencida"),
+                    ("open", gettext("Open")),
+                    ("high", gettext("High or critical open")),
+                    ("critical", gettext("Critical Opens")),
+                    ("overdue", gettext("Open with expired revision")),
                 ],
-                empty_label="Histórico completo",
+                empty_label=gettext("Full History"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 RiskStatus.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
             choice_filter(
                 "probability",
-                "Probabilidade residual",
+                gettext("Residual probability"),
                 probability,
                 [(str(value), str(value)) for value in range(1, 6)],
-                empty_label="Todas",
+                empty_label=gettext("All"),
             ),
             choice_filter(
                 "impact",
-                "Impacto residual",
+                gettext("Residual impact"),
                 impact,
                 [(str(value), str(value)) for value in range(1, 6)],
-                empty_label="Todos",
+                empty_label=gettext("All"),
             ),
         ],
         active_labels=[
             {
-                "departmental": "gestão exclusivamente departamental",
-                "institutional": "programa institucional",
+                "departmental": gettext("management exclusively departmental"),
+                "institutional": gettext("organizational programme"),
             }.get(management_scope),
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
             dict(RiskStatus.choices).get(status),
             *dimensions,
@@ -239,17 +240,17 @@ def risk_policy_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="risk-policy-filters",
         controls=[
-            search_filter("q", "Pesquisar", query, placeholder="Versão ou observações"),
+            search_filter("q", gettext("Search"), query, placeholder=gettext("Version or observations")),
             choice_filter(
                 "state",
-                "Situação",
+                gettext("Status"),
                 state,
                 RiskPolicyState.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             dict(RiskPolicyState.choices).get(state),
         ],
     )
@@ -276,7 +277,7 @@ def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
         raise PermissionDenied
     policy = get_object_or_404(RiskPolicy, pk=pk) if pk else None
     if policy and policy.state != RiskPolicyState.DRAFT:
-        raise PermissionDenied("Políticas aprovadas ou substituídas são imutáveis.")
+        raise PermissionDenied(gettext("Approved or replaced policies are immutable."))
     form = RiskPolicyForm(request.POST or None, instance=policy)
     if request.method == "POST" and form.is_valid():
         try:
@@ -288,14 +289,14 @@ def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Política de risco salva como rascunho.")
+            messages.success(request, gettext("Risk policy saved as draft."))
             return redirect("management:risk-policy-list")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Política de risco",
+            "title": gettext_lazy("Risk policy"),
             "cancel_url": reverse("management:risk-policy-list"),
         },
     )
@@ -310,7 +311,7 @@ def risk_policy_approve(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Política de risco aprovada e versão anterior substituída.")
+        messages.success(request, gettext("Approved risk policy and replaced previous version."))
     return redirect("management:risk-policy-list")
 
 
@@ -318,8 +319,7 @@ def risk_policy_approve(request: HttpRequest, pk) -> HttpResponse:
 def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
     if not any(
-        has_action_capability(request.user, capability, action)
-        for capability in GOVERNANCE_WRITE_ROLES
+        has_action_capability(request.user, capability, action) for capability in GOVERNANCE_WRITE_ROLES
     ):
         raise PermissionDenied
     risk = get_object_or_404(GovernanceRisk, pk=pk) if pk else None
@@ -350,7 +350,9 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         if finding:
             initial = {
                 "title": finding.title,
-                "description": f"Achado de conformidade: {finding.title}\n\n{finding.description}",
+                "description": gettext("Finding of conformity: {value0} {value1}").format(
+                    value0=f"{finding.title}", value1=f"{finding.description}"
+                ),
                 "unit": finding.program.unit_id,
             }
     form = GovernanceRiskForm(request.POST or None, instance=risk, initial=initial)
@@ -409,19 +411,20 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Risco salvo e avaliação registrada.")
+            messages.success(request, gettext("Saved risk and recorded assessment."))
             return redirect("management:risk-detail", pk=item.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Risco de governança",
+            "title": gettext_lazy("Risk of governance"),
             "description": (
-                f"Risco originado do achado: {finding.title}. Ao salvar, o vínculo será registrado. "
-                "Descreva o cenário de risco e avalie probabilidade, impacto e resposta neste processo."
+                gettext(
+                    "Risk originated from the finding: {value0}. When saving, the bond will be registered. Describe the risk scenario and evaluate probability, impact and response in this process."
+                ).format(value0=f"{finding.title}")
                 if finding
-                else "Registre a avaliação e o tratamento do risco."
+                else gettext("Record the risk assessment and treatment.")
             ),
             "cancel_url": (
                 reverse("management:risk-detail", args=[risk.pk]) if risk else reverse("management:risk-list")

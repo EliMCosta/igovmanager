@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import hashlib
 import io
-from html import escape
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 from weasyprint import HTML
 
 from compliance.models import (
@@ -27,7 +27,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
     program = report.program
     baseline = report.campaign.baseline if report.campaign_id else program.current_baseline
     if baseline is None:
-        raise ValidationError("O programa não possui linha de base para o relatório.")
+        raise ValidationError(gettext("The program has no baseline for the report."))
 
     assessment_queryset = (
         ControlAssessment.objects.filter(campaign__program=program, state=AssessmentState.APPROVED)
@@ -148,7 +148,9 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                 finding.assessment.program_control.baseline.revision if finding.assessment_id else ""
             ),
             "control": finding.source_label,
-            "origin": "Relatório externo" if finding.external_report_id else "Avaliação de controle",
+            "origin": gettext("External report")
+            if finding.external_report_id
+            else gettext("Control assessment"),
             "external_report": finding.external_report.reference if finding.external_report_id else "",
             "reference": finding.reference,
             "title": finding.title,
@@ -209,21 +211,21 @@ def _csv_content(snapshot: dict) -> bytes:
     writer = safe_csv_writer(output, delimiter=";", lineterminator="\n")
     writer.writerow(
         [
-            "Programa",
-            "Versão SCF",
-            "Linha de base",
-            "Campanha",
-            "Controle",
-            "Título",
-            "Classificação",
-            "Execução",
-            "Resultado",
-            "Maturidade atual",
-            "Maturidade alvo",
-            "Executor",
-            "Aprovador",
-            "Aprovado em",
-            "Justificativa",
+            gettext("Program"),
+            gettext("SCF version"),
+            gettext("Baseline"),
+            gettext("Campaign"),
+            gettext("Control"),
+            gettext("Title"),
+            gettext("Classification"),
+            gettext("Implementation"),
+            gettext("Result"),
+            gettext("Current maturity"),
+            gettext("Target maturity"),
+            gettext("Executor"),
+            gettext("Approver"),
+            gettext("Approved at"),
+            gettext("Reason"),
         ]
     )
     for item in snapshot["results"]:
@@ -236,7 +238,7 @@ def _csv_content(snapshot: dict) -> bytes:
                 item["control"],
                 item["title"],
                 item["classification"],
-                "Central herdado" if item["inherited"] else "Próprio",
+                gettext("Central inherited") if item["inherited"] else gettext("Own"),
                 item["result_label"],
                 item["maturity"],
                 item["target_maturity"],
@@ -250,19 +252,19 @@ def _csv_content(snapshot: dict) -> bytes:
     writer.writerow(["ACHADOS"])
     writer.writerow(
         [
-            "Origem",
-            "Referência",
-            "Campanha",
-            "Linha de base",
-            "Título",
-            "Severidade",
-            "Registro de riscos",
-            "Responsável",
-            "Prazo da resposta",
-            "Situação da resposta",
-            "Prazo das providências",
-            "Providências",
-            "Riscos vinculados",
+            gettext("Origin"),
+            gettext("Reference"),
+            gettext("Campaign"),
+            gettext("Baseline"),
+            gettext("Title"),
+            gettext("Severity"),
+            gettext("Risk recording"),
+            gettext("Owner"),
+            gettext("Time limit for reply"),
+            gettext("Response status"),
+            gettext("Deadline for action"),
+            gettext("Provisions"),
+            gettext("Linked risks"),
         ]
     )
     for item in snapshot["findings"]:
@@ -284,17 +286,17 @@ def _csv_content(snapshot: dict) -> bytes:
             ]
         )
     writer.writerow([])
-    writer.writerow(["MANIFESTO DE EVIDÊNCIAS"])
+    writer.writerow([gettext("MANIFESTMENT OF EVIDENCE")])
     writer.writerow(
         [
-            "Controle",
-            "Título",
-            "Tipo",
-            "Nome original",
+            gettext("Control"),
+            gettext("Title"),
+            gettext("Type"),
+            gettext("Original name"),
             "MIME",
-            "Tamanho",
+            gettext("Size"),
             "ERL",
-            "Sucede evidência",
+            gettext("Evidence Successes"),
             "SHA-256",
             "URL",
         ]
@@ -318,72 +320,9 @@ def _csv_content(snapshot: dict) -> bytes:
 
 
 def _pdf_content(snapshot: dict) -> bytes:
-    rows = "".join(
-        "<tr>"
-        f"<td>{escape(item['control'])}</td>"
-        f"<td>{escape(item['title'])}</td>"
-        f"<td>{escape(item['classification'])}</td>"
-        f"<td>{'Central herdado' if item['inherited'] else 'Próprio'}</td>"
-        f"<td>{escape(item['result_label'])}</td>"
-        f"<td>{item['maturity']} / {item['target_maturity']}</td>"
-        f"<td>{escape(item['approver'])}</td>"
-        "</tr>"
-        for item in snapshot["results"]
-    )
-    evidence_rows = "".join(
-        "<tr>"
-        f"<td>{escape(item['control'])}</td>"
-        f"<td>{escape(item['title'])}</td>"
-        f"<td>{escape(item['original_name'] or item['url'])}</td>"
-        f"<td>{escape(item['erl_code'])}</td>"
-        f"<td>{escape(item['supersedes'])}</td>"
-        f"<td class='hash'>{escape(item['sha256'])}</td>"
-        "</tr>"
-        for item in snapshot["evidence_manifest"]
-    )
-    finding_rows = "".join(
-        "<tr>"
-        f"<td>{escape(item['origin'])}</td>"
-        f"<td>{escape(item['campaign'])}</td>"
-        f"<td>{item['baseline_revision']}</td>"
-        f"<td>{escape(item['title'])}</td>"
-        f"<td>{escape(item['severity_label'])}</td>"
-        f"<td>{escape(item['risk_link'])}</td>"
-        f"<td>{escape(item['owner'])}</td>"
-        f"<td>{escape(item['response_due_date'])}</td>"
-        f"<td>{escape(item['latest_response_status'])}</td>"
-        f"<td>{escape(item['remediation_due_date'])}</td>"
-        f"<td>{escape(item['remediation_plan'])}</td>"
-        f"<td>{escape(', '.join(item['risks']))}</td>"
-        "</tr>"
-        for item in snapshot["findings"]
-    )
-    html = f"""
-    <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>
-    @page {{ size: A4 landscape; margin: 16mm; }}
-    body {{ font-family: sans-serif; font-size: 9pt; color: #172b2a; }}
-    h1 {{ color: #0c5c54; font-size: 18pt; }} h2 {{ margin-top: 18px; }}
-    table {{ width: 100%; border-collapse: collapse; }}
-    th, td {{ border: 1px solid #ccd7d5; padding: 5px; vertical-align: top; }}
-    th {{ background: #e9f3f1; text-align: left; }} .hash {{ font-family: monospace; font-size: 7pt; }}
-    </style></head><body>
-    <h1>Relatório de Conformidade — {escape(snapshot["program"]["name"])}</h1>
-    <p>SCF {escape(snapshot["catalog_version"])} · linha de base {snapshot["baseline"]["revision"]} ·
-    hash {escape(snapshot["baseline"]["snapshot_hash"])}</p>
-    <p>Conteúdo SCF atribuído ao Secure Controls Framework, sob licença CC BY-ND 4.0.</p>
-    <h2>Resultados aprovados</h2><table><thead><tr><th>Controle</th><th>Título</th>
-    <th>Classe</th><th>Execução</th><th>Resultado</th><th>Maturidade</th><th>Aprovador</th></tr></thead>
-    <tbody>{rows}</tbody></table>
-    <h2>Achados</h2><table><thead><tr><th>Origem</th><th>Campanha</th><th>Baseline</th>
-    <th>Título</th><th>Severidade</th>
-    <th>Registro de riscos</th><th>Responsável</th><th>Prazo da resposta</th><th>Resposta</th>
-    <th>Prazo das providências</th><th>Providências</th><th>Riscos</th>
-    </tr></thead><tbody>{finding_rows}</tbody></table>
-    <h2>Manifesto de evidências</h2><p>Os arquivos não integram este relatório.</p>
-    <table><thead><tr><th>Controle</th><th>Título</th><th>Referência</th><th>ERL</th>
-    <th>Sucede</th><th>SHA-256</th></tr></thead>
-    <tbody>{evidence_rows}</tbody></table></body></html>
-    """
+    from django.template.loader import render_to_string
+
+    html = render_to_string("exports/compliance_report_pdf.html", {"snapshot": snapshot})
     return HTML(string=html).write_pdf()
 
 
@@ -441,9 +380,9 @@ def create_rta(a, actor):
     from core.models import BackgroundJob
 
     if a.state != "APROVADA":
-        raise ValidationError("O RTA exige avaliação aprovada.")
+        raise ValidationError(gettext("The RTA requires approved evaluation."))
     if not can_export_program(actor, a.campaign.program):
-        raise ValidationError("O usuário não possui permissão para exportar neste escopo.")
+        raise ValidationError(gettext("The user is not allowed to export in this scope."))
     rows = []
     for run in a.test_runs.all():
         rows.append(
@@ -452,10 +391,10 @@ def create_rta(a, actor):
                 "\n".join(
                     f"{label}: {run.test_snapshot.get(key, chr(8212))}"
                     for key, label in [
-                        ("version", "Versão"),
-                        ("objective", "Objetivo"),
-                        ("procedure", "Procedimento"),
-                        ("expected_result", "Resultado esperado"),
+                        ("version", gettext("Version")),
+                        ("objective", gettext("Objective")),
+                        ("procedure", gettext("Procedure")),
+                        ("expected_result", gettext("Expected result")),
                     ]
                 ),
                 run.get_result_display(),
@@ -464,25 +403,34 @@ def create_rta(a, actor):
         )
     rows.append(
         [
-            "Conclusão",
+            gettext("Conclusion"),
             a.justification,
             a.get_result_display(),
-            f"Maturidade {a.actual_maturity}; alvo {a.snapshot.get('target_maturity')}",
+            gettext("Maturity {value0}; target {value1}").format(
+                value0=f"{a.actual_maturity}", value1=f"{a.snapshot.get('target_maturity')}"
+            ),
         ]
     )
     for e in a.evidence.all():
-        rows.append(["Evidência", e.title, e.sha256, e.original_name or e.url])
+        rows.append([gettext("Evidence"), e.title, e.sha256, e.original_name or e.url])
     snapshot = {
         "rta": True,
         "title": f"RTA — {a.snapshot.get('control_code')} · {a.snapshot.get('control_title')}",
         "period_start": a.campaign.starts_on.isoformat(),
         "period_end": a.due_date.isoformat(),
         "as_of": a.approved_at.date().isoformat(),
-        "recipients": f"Executor: {a.executor}; Revisor: {a.approved_by}",
+        "recipients": gettext("Executor: {value0}; Reviewer: {value1}").format(
+            value0=f"{a.executor}", value1=f"{a.approved_by}"
+        ),
         "version": 1,
         "consolidated_at": a.approved_at.isoformat(),
         "layout": "CARDS",
-        "headers": ["Teste / registro", "Procedimento / evidência", "Resultado / hash", "Observação"],
+        "headers": [
+            "Teste / registro",
+            gettext("Procedure / evidence"),
+            "Resultado / hash",
+            gettext("Observation"),
+        ],
         "rows": rows,
     }
     report = ComplianceReport.objects.create(

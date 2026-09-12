@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet
+from django.utils.translation import gettext
 
 from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, BackgroundJob, Notification, NotificationSeverity
@@ -20,9 +21,7 @@ def reviewer_queryset(
 ) -> QuerySet:
     capability_values = list(
         dict.fromkeys(
-            candidate
-            for role in roles
-            for candidate in action_capability_candidates(role, "review")
+            candidate for role in roles for candidate in action_capability_candidates(role, "review")
         )
     )
     assignment_scope = Q(role_assignments__unit__isnull=True)
@@ -53,16 +52,17 @@ def validate_reviewer(
     exclude_user_ids: Iterable[int] = (),
 ) -> None:
     if reviewer is None:
-        raise ValidationError("Selecione um revisor responsável.")
+        raise ValidationError(gettext("Select a responsible reviewer."))
     if not reviewer.is_active:
-        raise ValidationError("O revisor selecionado não está ativo.")
+        raise ValidationError(gettext("The selected reviewer is not active."))
     if reviewer.pk in set(exclude_user_ids):
-        raise ValidationError("O revisor deve ser diferente de quem elaborou ou submeteu o item.")
+        raise ValidationError(
+            gettext("The reviewer must be different from who prepared or submitted the item.")
+        )
     if not all(
-        has_action_capability(reviewer, role, "review", unit_id=_unit_scope(unit_id))
-        for role in roles
+        has_action_capability(reviewer, role, "review", unit_id=_unit_scope(unit_id)) for role in roles
     ):
-        raise ValidationError("O revisor não possui a permissão no escopo deste item.")
+        raise ValidationError(gettext("The reviewer does not have permission in the scope of this item."))
 
 
 def require_assigned_reviewer(
@@ -80,7 +80,7 @@ def require_assigned_reviewer(
         exclude_user_ids=exclude_user_ids,
     )
     if reviewer.pk != actor.pk:
-        raise ValidationError("Somente o revisor designado pode decidir este item.")
+        raise ValidationError(gettext("Only the designated reviewer can decide this item."))
 
 
 def notify(

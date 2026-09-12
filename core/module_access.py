@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.urls import Resolver404, resolve, reverse
+from django.utils.translation import gettext
 
 from core.navigation import BRANCHES, ITEMS, LOCAL_ITEMS, ROUTES, SECTIONS
 
@@ -46,9 +47,9 @@ def _catalog():
                         add(child.branch, BRANCHES[child.branch], "compliance")
                     add(child.key, child.label, child.branch or "compliance", child.url_name)
             children = {
-                "projects": (("ppm", "Programas e portfólios", "management:ppm-dashboard"),),
+                "projects": (("ppm", gettext("Programs and portfolios"), "management:ppm-dashboard"),),
                 "planning": (
-                    ("planning-cycles", "Ciclos e planos", item.url_name),
+                    ("planning-cycles", gettext("Cycles and plans"), item.url_name),
                     (
                         "planning-objectives",
                         LOCAL_ITEMS["planning-objectives"].label,
@@ -56,16 +57,24 @@ def _catalog():
                     ),
                 ),
                 "contracts": (
-                    ("contracts-register", "Contratos", item.url_name),
-                    ("contract-reviews", "Fiscalizações", LOCAL_ITEMS["contract-reviews"].url_name),
+                    ("contracts-register", gettext("Contracts"), item.url_name),
+                    (
+                        "contract-reviews",
+                        gettext("Contract reviews"),
+                        LOCAL_ITEMS["contract-reviews"].url_name,
+                    ),
                 ),
                 "publications": (
-                    ("publications-register", "Publicações", item.url_name),
-                    ("publication-sources", "Preparar conteúdo", LOCAL_ITEMS["publication-sources"].url_name),
+                    ("publications-register", gettext("Publications"), item.url_name),
+                    (
+                        "publication-sources",
+                        gettext("Prepare content"),
+                        LOCAL_ITEMS["publication-sources"].url_name,
+                    ),
                 ),
                 "exports": (
-                    ("exports-contracts", "Contratos", item.url_name),
-                    ("compliance-reports", "Conformidade", LOCAL_ITEMS["compliance-reports"].url_name),
+                    ("exports-contracts", gettext("Contracts"), item.url_name),
+                    ("compliance-reports", gettext("Compliance"), LOCAL_ITEMS["compliance-reports"].url_name),
                 ),
             }.get(item.key, ())
             for key, child_label, url_name in children:
@@ -78,7 +87,10 @@ FIXED_ITEMS = frozenset(key for key, item in ITEMS.items() if item.section == "s
 
 # Requirements beyond the owning screen: these routes execute another module's work.
 HTML_EXTRA_REQUIREMENTS = {
-    **{("management", name): ("ppm",) for name in ("ppm-dashboard", "ppm-create", "ppm-detail", "ppm-edit", "ppm-action")},
+    **{
+        ("management", name): ("ppm",)
+        for name in ("ppm-dashboard", "ppm-create", "ppm-detail", "ppm-edit", "ppm-action")
+    },
     ("management", "project-task-create"): ("tasks",),
     ("management", "planning-action-project-create"): ("projects",),
     ("management", "planning-action-projects"): ("projects",),
@@ -104,7 +116,11 @@ def html_requirements(namespace, name):
     owner = ROUTES.get((namespace, name))
     if owner is None:
         if namespace in {"management", "compliance"}:
-            raise ImproperlyConfigured(f"Rota sem módulo: {namespace}:{name}")
+            raise ImproperlyConfigured(
+                gettext("Route without module: {value0}:{value1}").format(
+                    value0=f"{namespace}", value1=f"{name}"
+                )
+            )
         return ()
     key = owner.local_item or owner.item
     key = {
@@ -121,7 +137,7 @@ def html_requirements(namespace, name):
     if key in FIXED_ITEMS:
         return ()
     if key not in MODULES:
-        raise ImproperlyConfigured(f"Módulo desconhecido: {key}")
+        raise ImproperlyConfigured(gettext("Unknown module: {value0}").format(value0=f"{key}"))
     requirements = (key,)
     if namespace == "compliance":
         requirements += ("compliance",)
@@ -191,7 +207,7 @@ def route_requirements(match):
         if identifier in API_EXEMPT_VIEWS:
             return ()
         if identifier not in API_MODULES:
-            raise ImproperlyConfigured(f"API sem módulo: {identifier}")
+            raise ImproperlyConfigured(gettext("API without module: {value0}").format(value0=f"{identifier}"))
         requirements = API_MODULES[identifier]
         # An action's availability is the same for every HTTP method.
         actions = set(getattr(match.func, "actions", {}).values())
@@ -202,11 +218,15 @@ def route_requirements(match):
         from core.module_api import API_EXEMPT_ROUTES
 
         if (match.namespace, match.url_name) not in API_EXEMPT_ROUTES:
-            raise ImproperlyConfigured(f"API sem módulo: {match.namespace}:{match.url_name}")
+            raise ImproperlyConfigured(
+                gettext("API without module: {value0}:{value1}").format(
+                    value0=f"{match.namespace}", value1=f"{match.url_name}"
+                )
+            )
     return ()
 
 
 def require_modules(request, *keys):
     """Check payload-dependent operations at the view boundary, before mutation."""
     if not availability_for_request(request).allows(keys):
-        raise ModuleDisabled("Este módulo foi desabilitado pelo Administrador.")
+        raise ModuleDisabled(gettext("This module has been disabled by the Administrator."))

@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from .models import TaskDependency
@@ -43,7 +44,7 @@ class GanttOperationSerializer(serializers.Serializer):
         required, optional = fields[attrs["type"]]
         supplied = set(attrs)
         if required - set(attrs) or supplied - required - optional - {"type", "ref"}:
-            raise serializers.ValidationError("Campos incompatíveis com a operação.")
+            raise serializers.ValidationError(gettext("Fields incompatible with the operation."))
         return attrs
 
     def to_representation(self, instance):
@@ -51,7 +52,7 @@ class GanttOperationSerializer(serializers.Serializer):
 
     def to_internal_value(self, data):
         if isinstance(data, dict) and set(data) - set(self.fields):
-            raise serializers.ValidationError("Campo desconhecido na operação.")
+            raise serializers.ValidationError(gettext("Unknown field in operation."))
         return super().to_internal_value(data)
 
 

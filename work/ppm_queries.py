@@ -10,6 +10,9 @@ from django.db.models import F, Q, Window
 from django.db.models.functions import RowNumber
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
+
+from core.localization import localized_date
 
 from .models import (
     ExecutiveReport,
@@ -43,7 +46,7 @@ def report_data(report):
         "next_steps": report.next_steps,
         "author": report.created_by.get_full_name() or report.created_by.username,
         "date": report.created_at.isoformat(),
-        "date_label": timezone.localtime(report.created_at).strftime("%d/%m/%Y %H:%M"),
+        "date_label": str(localized_date(timezone.localtime(report.created_at))),
     }
 
 
@@ -67,9 +70,7 @@ class ManagementData:
         from governance.services.planning import can_view_cycle, scoped_planning_cycles
 
         cycle_ids = {
-            obj.planning_plan.cycle_id
-            for obj in self.objects["portfolio"].values()
-            if obj.planning_plan_id
+            obj.planning_plan.cycle_id for obj in self.objects["portfolio"].values() if obj.planning_plan_id
         }
         cycles = {cycle.pk: cycle for cycle in scoped_planning_cycles(actor).filter(pk__in=cycle_ids)}
         plan_portfolios = {
@@ -201,7 +202,7 @@ class ManagementData:
                     "target_title": str(predecessor),
                     "kind": relation.kind,
                     "label": relation.get_kind_display(),
-                    "origin": "Gerencial",
+                    "origin": gettext("Management"),
                     "pending": pending,
                     "conflict": conflict,
                     "review": relation.kind == "DEPENDS" and predecessor.status == "CANCELLED",
@@ -227,12 +228,12 @@ class ManagementData:
                     "target_title": dep.predecessor.title,
                     "kind": dep.dependency_type,
                     "label": dep.get_dependency_type_display(),
-                    "origin": "Operacional",
+                    "origin": gettext("Operational"),
                     "source_task": str(dep.successor_id),
                     "target_task": str(dep.predecessor_id),
                     "pending": pending,
                     "lag": dep.lag,
-                    "justification": f"Intervalo: {dep.lag} dias úteis",
+                    "justification": gettext("Range: {value0} business days").format(value0=f"{dep.lag}"),
                 }
             )
 
@@ -282,7 +283,7 @@ class ManagementData:
             "title": obj.title,
             "url": record_url(obj),
             "manager": obj.manager.get_full_name() or obj.manager.username,
-            "unit": str(obj.unit or "Institucional"),
+            "unit": str(obj.unit or gettext("Organizational")),
             "status": obj.status,
             "status_label": obj.get_status_display(),
             "planned_start": obj.planned_start.isoformat(),
@@ -555,6 +556,6 @@ def dashboard_data(actor, params, subject=None):
         "pages": page.paginator.num_pages,
         "groups_page": group_page.number,
         "groups_pages": group_page.paginator.num_pages,
-        "scope": "Indicadores do conjunto autorizado e filtrado; projetos contados uma única vez.",
+        "scope": gettext("Indicators of the authorised and filtered set; projects counted only once."),
     }
     return data, form, page, group_page, payload

@@ -1,33 +1,34 @@
 {% extends "management/base.html" %}
-{% block title %}Matriz de rastreabilidade{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Traceability matrix" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">Topologia</span><h1>Matriz consumidor × dependência</h1><p>Rastreabilidade transitiva entre processos, serviços de negócio, CIs e contratos no seu escopo.</p></div>
-  {% module_link 'management:topology' hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:topology' %}" title="Voltar ao grafo" aria-label="Voltar ao grafo">{% include "_action_icon.html" with name="back" label="Voltar ao grafo" %}</a>{% endmodule_link %}
+  <div><span class="eyebrow text-primary">{% translate "Topology" %}</span><h1>{% translate "Consumer matrix × dependence" %}</h1><p>{% translate "Transitive tracking between processes, business services, ICs and contracts within its scope." %}</p></div>
+  {% module_link "management:topology" hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:topology' %}" title="{% translate "Return to graph" %}" aria-label="{% translate "Return to graph" %}">{% include "_action_icon.html" with name="back" label=_("Return to graph") %}</a>{% endmodule_link %}
 </div>
-<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
-  <div class="filter-search"><label class="visually-hidden" for="consumer-filter">Consumidor</label><input class="form-control" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="Processo ou serviço"></div>
+<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter List" %}">
+  <div class="filter-search"><label class="visually-hidden" for="consumer-filter">{% translate "Consumer" %}</label><input class="form-control" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="{% translate "Procedure or service" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="form-label" for="dependency-filter">Dependência</label><input class="form-control" id="dependency-filter" name="dependency" value="{{ dependency_query }}" placeholder="CI ou contrato"></div>
-        <div class="filter-field"><label class="form-label" for="kind-filter">Tipo de dependência</label><select class="form-select" id="kind-filter" name="kind"><option value="">Todos</option>{% for value, label in dependency_kinds %}<option value="{{ value }}"{% if dependency_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="form-label" for="dependency-filter">{% translate "Dependence" %}</label><input class="form-control" id="dependency-filter" name="dependency" value="{{ dependency_query }}" placeholder="{% translate "IC or contract" %}"></div>
+        <div class="filter-field"><label class="form-label" for="kind-filter">{% translate "Type of dependency" %}</label><select class="form-select" id="kind-filter" name="kind"><option value="">{% translate "All" %}</option>{% for value, label in dependency_kinds %}<option value="{{ value }}"{% if dependency_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button><button class="btn btn-outline-primary" formaction="{% url 'management:topology-matrix-export' %}">Exportar CSV</button>{% if consumer_query or dependency_query or dependency_kind %}{% module_link 'management:topology-matrix' hide %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'management:topology-matrix' %}" title="Limpar" aria-label="Limpar">{% include "_action_icon.html" with name="clear" label="Limpar" %}</a>{% endmodule_link %}{% endif %}
+  <button class="btn-icon btn btn-outline-primary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button><button class="btn btn-outline-primary" formaction="{% url 'management:topology-matrix-export' %}">{% translate "Export CSV" %}</button>{% if consumer_query or dependency_query or dependency_kind %}{% module_link "management:topology-matrix" hide %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'management:topology-matrix' %}" title="{% translate "Clear" %}" aria-label="{% translate "Clear" %}">{% include "_action_icon.html" with name="clear" label=_("Clear") %}</a>{% endmodule_link %}{% endif %}
 </form>
-{% if matrix.truncated %}<div class="alert alert-info">A visualização foi limitada aos primeiros 50 processos, serviços e dependências. O CSV exporta todas as relações que correspondem aos filtros.</div>{% endif %}
+{% if matrix.truncated %}<div class="alert alert-info">{% translate "The view was limited to the first 50 processes, services and dependencies. The CSV exports all the relationships that correspond to the filters." %}</div>{% endif %}
 {% if matrix.services or matrix.processes %}{% if matrix.dependencies %}
-<div class="matrix-scroll-hint" id="matrix-scroll-hint">Deslize horizontalmente para consultar todas as dependências.</div>
+<div class="matrix-scroll-hint" id="matrix-scroll-hint">{% translate "Slide horizontally to consult all dependencies." %}</div>
 <div class="panel table-responsive matrix-table-wrap" aria-describedby="matrix-scroll-hint">
   <table class="table table-bordered align-middle matrix-table">
-    <caption class="visually-hidden">Matriz de dependência: linhas são processos e serviços de negócio; colunas são CIs ou contratos.</caption>
-    <thead><tr><th scope="col">Consumidor</th>{% for dependency in matrix.dependencies %}<th scope="col"><span class="matrix-kind">{{ dependency.get_kind_display }}</span>{{ dependency.label }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for row in matrix.processes %}<tr><th scope="row"><span class="matrix-kind">Processo</span>{{ row.node.label }}</th>{% for linked in row.cells %}<td class="text-center">{% if linked %}<span class="matrix-linked" aria-label="Possui dependência">●</span>{% else %}<span aria-hidden="true">—</span><span class="visually-hidden">Sem dependência</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}{% for row in matrix.services %}<tr><th scope="row"><span class="matrix-kind">Serviço de negócio</span>{{ row.node.label }}</th>{% for linked in row.cells %}<td class="text-center">{% if linked %}<span class="matrix-linked" aria-label="Possui dependência">●</span>{% else %}<span aria-hidden="true">—</span><span class="visually-hidden">Sem dependência</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    <caption class="visually-hidden">{% translate "Dependency matrix: lines are business processes and services; columns are CIs or contracts." %}</caption>
+    <thead><tr><th scope="col">{% translate "Consumer" %}</th>{% for dependency in matrix.dependencies %}<th scope="col"><span class="matrix-kind">{{ dependency.get_kind_display }}</span>{{ dependency.label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in matrix.processes %}<tr><th scope="row"><span class="matrix-kind">{% translate "Process" %}</span>{{ row.node.label }}</th>{% for linked in row.cells %}<td class="text-center">{% if linked %}<span class="matrix-linked" aria-label="{% translate "Has dependency" %}">●</span>{% else %}<span aria-hidden="true">—</span><span class="visually-hidden">{% translate "No Dependency" %}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}{% for row in matrix.services %}<tr><th scope="row"><span class="matrix-kind">{% translate "Business service" %}</span>{{ row.node.label }}</th>{% for linked in row.cells %}<td class="text-center">{% if linked %}<span class="matrix-linked" aria-label="{% translate "Has dependency" %}">●</span>{% else %}<span aria-hidden="true">—</span><span class="visually-hidden">{% translate "No Dependency" %}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
   </table>
 </div>
-{% else %}<div class="empty-state">Nenhuma dependência corresponde aos filtros.</div>{% endif %}{% else %}<div class="empty-state">Nenhum processo ou serviço de negócio corresponde aos filtros.</div>{% endif %}
+{% else %}<div class="empty-state">{% translate "No dependency matches the filters." %}</div>{% endif %}{% else %}<div class="empty-state">{% translate "No business process or service matches the filters." %}</div>{% endif %}
 {% endblock %}

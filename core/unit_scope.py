@@ -6,6 +6,7 @@ from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet
+from django.utils.translation import gettext
 
 from .models import OrganizationUnit
 from .permissions import MANAGEMENT_UNIT_SCOPE_ATTR
@@ -43,7 +44,7 @@ def resolve_unit_scope(unit: OrganizationUnit) -> UnitScope:
     while pending:
         unit_id = pending.pop()
         if unit_id in visited:
-            raise ValidationError("A hierarquia de unidades não pode conter ciclos.")
+            raise ValidationError(gettext("The unit hierarchy cannot contain cycles."))
         visited.add(unit_id)
         pending.extend(children[unit_id])
     scope = UnitScope(frozenset(visited), includes_institutional=unit.parent_id is None)

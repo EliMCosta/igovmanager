@@ -27,14 +27,14 @@
     const ordered = [...selected.map(key => choices.find(([id]) => id === key)), ...choices.filter(([key]) => !selected.includes(key))];
     for (const [key, title] of ordered) {
       if (!title.toLocaleLowerCase().includes(search.value.toLocaleLowerCase())) continue;
-      const row = document.createElement('div'); row.className = 'd-flex align-items-center gap-2 py-2';
+      const row = document.createElement('div'); row.className = "d-flex align-items-center gap-2 py-2";
       const label = document.createElement('label'); label.className = 'flex-grow-1';
-      const check = document.createElement('input'); check.type = 'checkbox'; check.checked = selected.includes(key); check.className = 'form-check-input me-2';
+      const check = document.createElement('input'); check.type = 'checkbox'; check.checked = selected.includes(key); check.className = "form-check-input me-2";
       check.dataset.key = key; check.dataset.action = 'check';
       check.addEventListener('change', () => { selected = check.checked ? [...selected, key] : selected.filter(id => id !== key); render(key, 'check'); });
       label.append(check, document.createTextNode(title)); row.append(label);
-      for (const [text, delta] of [['Subir', -1], ['Descer', 1]]) {
-        const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-sm btn-outline-secondary'; button.textContent = text;
+      for (const [text, delta] of [[gettext("Move Up"), -1], [gettext("Move Down"), 1]]) {
+        const button = document.createElement('button'); button.type = 'button'; button.className = "btn btn-sm btn-outline-secondary"; button.textContent = text;
         button.setAttribute('aria-label', `${text}: ${title}`); button.dataset.key = key; button.dataset.action = text;
         const index = selected.indexOf(key); button.disabled = index < 0 || index + delta < 0 || index + delta >= selected.length;
         button.addEventListener('click', () => { [selected[index], selected[index + delta]] = [selected[index + delta], selected[index]]; render(key, text); });

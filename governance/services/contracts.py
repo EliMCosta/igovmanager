@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy
 
 from core.models import BackgroundJob, CapabilityCode, Notification, NotificationSeverity
 from core.permissions import globally_scoped, permitted_unit_ids
@@ -115,9 +117,17 @@ def schedule_renewal_alerts() -> dict:
                 defaults={
                     "recipient": recipient,
                     "title": (
-                        f"Contrato {contract.display_number} está vencido há {abs(days)} dias"
+                        format_lazy(
+                            gettext_lazy("Contract {value0} is expired for {value1} days"),
+                            value0=contract.display_number,
+                            value1=abs(days),
+                        )
                         if days < 0
-                        else f"Contrato {contract.display_number} vence em {days} dias"
+                        else format_lazy(
+                            gettext_lazy("Contract {value0} wins in {value1} days"),
+                            value0=contract.display_number,
+                            value1=days,
+                        )
                     ),
                     "message": contract.object,
                     "severity": NotificationSeverity.CRITICAL if days <= 90 else NotificationSeverity.WARNING,

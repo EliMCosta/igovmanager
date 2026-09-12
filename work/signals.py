@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.db.models.signals import post_save, pre_delete, pre_save
 from django.dispatch import receiver
+from django.utils.translation import gettext
 
 from core.models import AccessRole, OrganizationUnit, RoleAssignment
 
@@ -127,7 +128,7 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
             result = reconcile_responsibilities(user_ids)
             if result["failures"]:
                 raise ValidationError(
-                    "A responsabilidade foi salva, mas sua tarefa central não pôde ser sincronizada."
+                    gettext("The responsibility was saved, but your core task could not be synchronized.")
                 )
     elif label in OPERATION_SOURCE_MODELS:
         field, active_state = OPERATION_ACTIVE_STATES[label]
@@ -138,7 +139,9 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
 
         result = reconcile_operational_tasks()
         if result["failures"]:
-            raise ValidationError("O evento operacional não pôde ser sincronizado com a lista de tarefas.")
+            raise ValidationError(
+                gettext("The operational event could not be synchronized with the to-do list.")
+            )
 
 
 @receiver(post_save, sender=Project)
@@ -166,9 +169,9 @@ def protect_role_deactivation(sender, instance: AccessRole, raw=False, **kwargs)
     if not previous:
         return
     if _open_tasks().filter(required_role_id=instance.pk).exists():
-        raise ValidationError("O papel é requerido por tarefas abertas e não pode ser desativado.")
+        raise ValidationError(gettext("The role is required by open tasks and cannot be disabled."))
     if TaskPoolPolicy.objects.filter(required_role_id=instance.pk).exists():
-        raise ValidationError("O papel configura uma fila de tarefas e não pode ser desativado.")
+        raise ValidationError(gettext("role sets up a to-do queue and cannot be disabled."))
     capability_ids = set(instance.capabilities.values_list("pk", flat=True))
     capability_tasks = _open_tasks().filter(required_capability_id__in=capability_ids)
     for task in capability_tasks.select_related("project"):
@@ -183,7 +186,7 @@ def protect_role_deactivation(sender, instance: AccessRole, raw=False, **kwargs)
         else:
             loses_responsible = _pool_loses_last_eligible(task, exclude_role_id=instance.pk)
         if loses_responsible:
-            raise ValidationError("O papel sustenta o último responsável elegível de uma tarefa aberta.")
+            raise ValidationError(gettext("The role supports the last eligible person for an open task."))
 
     affected_user_ids = instance.assignments.values_list("user_id", flat=True)
     memberships = ProjectMember.objects.filter(
@@ -207,7 +210,7 @@ def protect_role_deactivation(sender, instance: AccessRole, raw=False, **kwargs)
             .exclude(role_id=instance.pk)
             .exists()
         ):
-            raise ValidationError("O papel sustenta a participação de um usuário em projeto aberto.")
+            raise ValidationError(gettext("The role supports the participation of an open project user."))
 
     for capability_id in capability_ids:
         if (
@@ -221,7 +224,7 @@ def protect_role_deactivation(sender, instance: AccessRole, raw=False, **kwargs)
             or TaskPoolPolicy.objects.filter(required_capability_id=capability_id).exists()
         ):
             raise ValidationError(
-                "O papel é o último que concede permissão usada por uma fila ou tarefa aberta."
+                gettext("The role is the last that grants permission used by an open queue or task.")
             )
 
 
@@ -232,7 +235,7 @@ def protect_unit_deactivation(sender, instance: OrganizationUnit, raw=False, **k
     if not OrganizationUnit.objects.filter(pk=instance.pk, active=True).exists():
         return
     if Project.objects.exclude(status__in=TERMINAL_PROJECT_STATUSES).filter(unit=instance).exists():
-        raise ValidationError("A unidade lidera projeto aberto e não pode ser desativada.")
+        raise ValidationError(gettext("The unit leads open project and cannot be disabled."))
     if ProjectMember.objects.filter(
         unit=instance,
         project__status__in=[
@@ -241,11 +244,11 @@ def protect_unit_deactivation(sender, instance: OrganizationUnit, raw=False, **k
             ProjectStatus.PAUSED,
         ],
     ).exists():
-        raise ValidationError("A unidade está representada em projeto aberto e não pode ser desativada.")
+        raise ValidationError(gettext("The unit is represented in open project and cannot be disabled."))
     if _open_tasks().filter(unit=instance).exists():
-        raise ValidationError("A unidade executa tarefas abertas e não pode ser desativada.")
+        raise ValidationError(gettext("The unit performs open tasks and cannot be disabled."))
     if TaskPoolPolicy.objects.filter(unit=instance).exists():
-        raise ValidationError("A unidade possui políticas de filas de tarefas e não pode ser desativada.")
+        raise ValidationError(gettext("The unit has task queue policies and cannot be disabled."))
 
 
 @receiver(pre_save, sender=get_user_model())
@@ -259,14 +262,14 @@ def protect_user_deactivation(sender, instance, raw=False, **kwargs):
         .filter(Q(manager=instance) | Q(product_manager=instance))
         .exists()
     ):
-        raise ValidationError("Transfira a gestão dos projetos abertos antes de desativar.")
+        raise ValidationError(gettext("Transfer the management of open projects before deactivating."))
     if _open_tasks().filter(assignee=instance).exists():
-        raise ValidationError("Reatribua as tarefas abertas antes de desativar o usuário.")
+        raise ValidationError(gettext("Reassign open tasks before disabling the user."))
     for task in _open_pool_tasks().select_related("project"):
         if instance.pk in pool_eligible_user_ids(task) and _pool_loses_last_eligible(
             task, exclude_user_id=instance.pk
         ):
-            raise ValidationError("O usuário é o último elegível para uma fila de tarefas aberta.")
+            raise ValidationError(gettext("The user is the last eligible for an open task queue."))
 
 
 def _assignment_is_required(instance: RoleAssignment) -> bool:
@@ -316,20 +319,22 @@ def _assignment_is_required(instance: RoleAssignment) -> bool:
 def protect_assignment_removal(sender, instance: RoleAssignment, **kwargs):
     if _assignment_is_required(instance):
         raise ValidationError(
-            "A atribuição sustenta projeto ou tarefa aberta; substitua o responsável primeiro."
+            gettext("The assignment supports open project or task; replace the responsible first.")
         )
 
 
 @receiver(pre_delete, sender=ProjectMember)
 def protect_project_member_removal(sender, instance: ProjectMember, **kwargs):
     if instance.user_id in {instance.project.manager_id, instance.project.product_manager_id}:
-        raise ValidationError("Altere o responsável no projeto antes de removê-lo da equipe.")
+        raise ValidationError(
+            gettext("Change the person responsible for the project before removing it from the team.")
+        )
     if (
         instance.project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
         .filter(assignee_id=instance.user_id)
         .exists()
     ):
-        raise ValidationError("Reatribua as tarefas abertas antes de remover o membro.")
+        raise ValidationError(gettext("Reassign open tasks before removing the member."))
     if (
         instance.unit_id != instance.project.unit_id
         and not instance.project.memberships.filter(unit_id=instance.unit_id).exclude(pk=instance.pk).exists()
@@ -338,7 +343,9 @@ def protect_project_member_removal(sender, instance: ProjectMember, **kwargs):
         .exists()
     ):
         raise ValidationError(
-            "A unidade executa tarefas abertas; mantenha um representante na equipe antes de remover o membro."
+            gettext(
+                "The unit performs open tasks; keep a representative in the team before removing the member."
+            )
         )
     pool_tasks = instance.project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(
         assignee__isnull=True,
@@ -348,17 +355,19 @@ def protect_project_member_removal(sender, instance: ProjectMember, **kwargs):
         if instance.user_id in pool_eligible_user_ids(task) and _pool_loses_last_eligible(
             task, exclude_membership_id=instance.pk
         ):
-            raise ValidationError("O membro é o último elegível para uma fila aberta do projeto.")
+            raise ValidationError(
+                gettext("The member is the last eligible for an open queue of the project.")
+            )
 
 
 @receiver(pre_delete, sender=Project)
 def prevent_project_deletion(sender, instance: Project, **kwargs):
-    raise ValidationError("Projetos não podem ser excluídos; encerre o ciclo de vida.")
+    raise ValidationError(gettext("Projects cannot be excluded; end the life cycle."))
 
 
 @receiver(pre_delete, sender=Task)
 def prevent_task_deletion(sender, instance: Task, **kwargs):
-    raise ValidationError("Tarefas não podem ser excluídas; cancele a tarefa.")
+    raise ValidationError(gettext("Tasks cannot be deleted; cancel the task."))
 
 
 @receiver(post_save, sender=Task)

@@ -4,19 +4,24 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.utils.translation import gettext, gettext_lazy
 
 from governance.release_models import ValidatedRecord
 
 
 class ReleaseExecutor(ValidatedRecord):
-    name = models.CharField("Nome", max_length=120)
-    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT)
-    endpoint = models.URLField("Endpoint HTTPS")
-    secret = models.CharField(max_length=255)
-    enabled = models.BooleanField("Ativo", default=True)
-    timeout_minutes = models.PositiveIntegerField("Prazo de confirmação (minutos)", default=60)
+    name = models.CharField(gettext_lazy("Name"), max_length=120)
+    unit = models.ForeignKey(
+        "core.OrganizationUnit", on_delete=models.PROTECT, verbose_name=gettext_lazy("Unit")
+    )
+    endpoint = models.URLField(gettext_lazy("Endpoint HTTPS"))
+    secret = models.CharField(max_length=255, verbose_name=gettext_lazy("Secret"))
+    enabled = models.BooleanField(gettext_lazy("Active"), default=True)
+    timeout_minutes = models.PositiveIntegerField(gettext_lazy("Confirmation deadline (minutes)"), default=60)
 
     class Meta:
+        verbose_name = gettext_lazy("Release executor")
+        verbose_name_plural = gettext_lazy("Release executors")
         ordering = ["name"]
         constraints = [
             models.UniqueConstraint(fields=["unit", "name"], name="release_executor_name"),
@@ -28,14 +33,14 @@ class ReleaseExecutor(ValidatedRecord):
 
         validate_endpoint(self.endpoint, resolve=False)
         if len(self.secret) < 32:
-            raise ValidationError({"secret": "Use um segredo com pelo menos 32 caracteres."})
+            raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})
         old = type(self).objects.filter(pk=self.pk).first()
         if (
             old
             and any(getattr(old, f) != getattr(self, f) for f in ("endpoint", "secret", "unit_id"))
             and self.executions.filter(state__in=["QUEUED", "RUNNING", "VERIFYING"]).exists()
         ):
-            raise ValidationError("Não altere a conexão enquanto houver execuções pendentes.")
+            raise ValidationError(gettext("Do not change the connection while there are pending executions."))
 
     def __str__(self):
         return self.name
@@ -43,29 +48,49 @@ class ReleaseExecutor(ValidatedRecord):
 
 class ReleaseExecution(ValidatedRecord):
     class State(models.TextChoices):
-        QUEUED = "QUEUED", "Na fila"
-        RUNNING = "RUNNING", "Em execução"
-        VERIFYING = "VERIFYING", "Aguardando confirmação"
-        SUCCEEDED = "SUCCEEDED", "Concluída"
-        FAILED = "FAILED", "Falhou"
-        CANCELLED = "CANCELLED", "Cancelada antes do envio"
+        QUEUED = "QUEUED", gettext_lazy("In line")
+        RUNNING = "RUNNING", gettext_lazy("Running")
+        VERIFYING = "VERIFYING", gettext_lazy("Awaiting confirmation")
+        SUCCEEDED = "SUCCEEDED", gettext_lazy("Completed")
+        FAILED = "FAILED", gettext_lazy("Failed")
+        CANCELLED = "CANCELLED", gettext_lazy("Canceled before upload")
 
-    stage = models.ForeignKey("governance.ReleaseStage", on_delete=models.PROTECT, related_name="executions")
-    executor = models.ForeignKey(ReleaseExecutor, on_delete=models.PROTECT, related_name="executions")
-    action = models.CharField(max_length=12, choices=[("DEPLOY", "Implantar"), ("ROLLBACK", "Reverter")])
-    state = models.CharField(max_length=12, choices=State.choices, default=State.QUEUED)
-    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    payload = models.JSONField(default=dict, blank=True)
-    before = models.JSONField(default=dict, blank=True)
-    bindings = models.JSONField(default=dict, blank=True)
-    result = models.JSONField(default=dict, blank=True)
-    dispatched_at = models.DateTimeField(null=True, blank=True)
-    deadline = models.DateTimeField(null=True, blank=True)
-    completed_at = models.DateTimeField(null=True, blank=True)
-    last_sequence = models.PositiveBigIntegerField(default=0)
-    error = models.TextField(blank=True)
+    stage = models.ForeignKey(
+        "governance.ReleaseStage",
+        on_delete=models.PROTECT,
+        related_name="executions",
+        verbose_name=gettext_lazy("Stage"),
+    )
+    executor = models.ForeignKey(
+        ReleaseExecutor,
+        on_delete=models.PROTECT,
+        related_name="executions",
+        verbose_name=gettext_lazy("Executor"),
+    )
+    action = models.CharField(
+        max_length=12,
+        choices=[("DEPLOY", gettext_lazy("Deploy")), ("ROLLBACK", gettext_lazy("Revert"))],
+        verbose_name=gettext_lazy("Plan action"),
+    )
+    state = models.CharField(
+        max_length=12, choices=State.choices, default=State.QUEUED, verbose_name=gettext_lazy("Status")
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Requested by")
+    )
+    payload = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Payload"))
+    before = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Before"))
+    bindings = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Bindings"))
+    result = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Result"))
+    dispatched_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Dispatched at"))
+    deadline = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Deadline"))
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Completed at"))
+    last_sequence = models.PositiveBigIntegerField(default=0, verbose_name=gettext_lazy("Last sequence"))
+    error = models.TextField(blank=True, verbose_name=gettext_lazy("Error"))
 
     class Meta:
+        verbose_name = gettext_lazy("Release execution")
+        verbose_name_plural = gettext_lazy("Release executions")
         ordering = ["-created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -77,12 +102,19 @@ class ReleaseExecution(ValidatedRecord):
 
 
 class ReleaseCallback(ValidatedRecord):
-    execution = models.ForeignKey(ReleaseExecution, on_delete=models.PROTECT, related_name="callbacks")
-    event_id = models.CharField(max_length=120)
-    sequence = models.PositiveBigIntegerField()
-    digest = models.CharField(max_length=64)
+    execution = models.ForeignKey(
+        ReleaseExecution,
+        on_delete=models.PROTECT,
+        related_name="callbacks",
+        verbose_name=gettext_lazy("Execution"),
+    )
+    event_id = models.CharField(max_length=120, verbose_name=gettext_lazy("Event id"))
+    sequence = models.PositiveBigIntegerField(verbose_name=gettext_lazy("Sequence"))
+    digest = models.CharField(max_length=64, verbose_name=gettext_lazy("Digest"))
 
     class Meta:
+        verbose_name = gettext_lazy("Release callback")
+        verbose_name_plural = gettext_lazy("Release callbacks")
         constraints = [
             models.UniqueConstraint(fields=["execution", "event_id"], name="release_callback_unique"),
             models.UniqueConstraint(fields=["execution", "sequence"], name="release_callback_sequence"),

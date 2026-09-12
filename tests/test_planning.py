@@ -180,9 +180,7 @@ def _decision(reference: str) -> dict:
 
 
 def _grant_legacy_capability(role, capability) -> None:
-    role.capabilities.add(
-        *Capability.objects.filter(code__in=granular_codes_for_capability(capability))
-    )
+    role.capabilities.add(*Capability.objects.filter(code__in=granular_codes_for_capability(capability)))
 
 
 def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> PlanningCycle:
@@ -1191,7 +1189,7 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
 
     pdti_v3.strategic_plan_revision = peti_v3
     pdti_v3.save()
-    with pytest.raises(ValidationError, match="OETIC inválido"):
+    with pytest.raises(ValidationError, match="objetivo estratégico de TI inválido"):
         submit_plan_revision(pdti_v3, manager, approver)
 
 
@@ -2362,7 +2360,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         periodicity=cycle.monitoring_cadence,
         calculation_method="Cálculo.",
     )
-    with pytest.raises(ValidationError, match="PETI aceita somente"):
+    with pytest.raises(ValidationError, match="plano estratégico de TI aceita somente"):
         PlanningIndicatorCommitment.objects.create(
             plan_revision=revision,
             objective=objective,
@@ -2480,7 +2478,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         manager,
         strategic=revision,
     )
-    with pytest.raises(ValidationError, match="PDTI"):
+    with pytest.raises(ValidationError, match="plano tático de TI"):
         PlanningIndicatorCommitment.objects.create(
             plan_revision=pdti_revision,
             objective=objective,

@@ -1,5 +1,6 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import FindingDisposition
 from compliance.permissions import can_create_finding_action, can_manage_program
@@ -15,7 +16,7 @@ def create_pending(finding, actor):
         item.task = pending_task(
             item,
             assignee=finding.owner,
-            title="Analisar necessidade de ajuste do controle",
+            title=gettext_lazy("Analyze need for control adjustment"),
             url=f"/gestao/conformidade/achados/{finding.pk}/destinacao/",
             unit_id=finding.program.unit_id,
             due_date=finding.remediation_due_date,
@@ -24,7 +25,7 @@ def create_pending(finding, actor):
         notify(
             finding.owner,
             key=f"finding-disposition:{finding.pk}",
-            title="Analisar necessidade de ajuste do controle",
+            title=gettext_lazy("Analyze need for control adjustment"),
             message=finding.title,
             link=f"/gestao/conformidade/achados/{finding.pk}/destinacao/",
         )
@@ -42,17 +43,17 @@ def decide_disposition(
         finding.program,
         action="update",
     ):
-        raise PermissionDenied("Somente a gestão do programa pode revisar o planejamento.")
+        raise PermissionDenied(gettext("Only program management can review the planning."))
     item = create_pending(finding, actor)
     item = FindingDisposition.objects.select_for_update().get(pk=item.pk)
     if item.decision != "PENDING" or decision not in {"CORRECT", "REPLAN", "KEEP"} or not rationale.strip():
-        raise ValidationError("Selecione uma destinação e justifique a decisão pendente.")
+        raise ValidationError(gettext("Select a destination and justify the pending decision."))
     if decision != "KEEP":
         if action and action.finding_id != finding.pk:
-            raise ValidationError("A providência deve pertencer ao achado.")
+            raise ValidationError(gettext("Action must belong to the find."))
         if not action:
             if not owner or not due_date or not title.strip():
-                raise ValidationError("Informe providência, responsável e prazo.")
+                raise ValidationError(gettext("Inform action, responsible and deadline."))
             from compliance.services.findings import create_finding_action
 
             action = create_finding_action(
@@ -71,7 +72,7 @@ def decide_disposition(
         if not baseline:
             current = finding.program.current_baseline
             if not current:
-                raise ValidationError("O programa não possui linha de base para revisar.")
+                raise ValidationError(gettext("The program has no baseline to review."))
             baseline, _ = create_next_baseline(
                 finding.program, current.release, actor, parent_revision=current.parent_revision
             )

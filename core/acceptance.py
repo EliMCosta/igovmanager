@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import transaction
+from django.utils.translation import gettext, gettext_lazy
 
 from core.access_control import ensure_access_catalog
 from core.auth import LDAPBackend
@@ -25,7 +26,7 @@ from integrations.models import GLPIConnection, GLPIVersion, SyncDirection
 ACCEPTANCE_PASSWORD = "GovTicDemo!2026"
 ACCEPTANCE_ADMIN_USERNAME = "admin.local"
 CONTINGENCY_ADMIN_USERNAME = "contingencia"
-GLPI_CONNECTION_NAME = "GLPI 10 — Aceite local"
+GLPI_CONNECTION_NAME = gettext_lazy("GLPI 10 — Accept Local")
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,14 +108,14 @@ def require_acceptance_mode() -> None:
 def strict_env_bool(name: str, *, default: bool) -> bool:
     raw = os.getenv(name, "true" if default else "false").strip().lower()
     if raw not in {"true", "false"}:
-        raise CommandError(f"{name} deve ser exatamente true ou false.")
+        raise CommandError(gettext("{value0} must be exactly true or false.").format(value0=f"{name}"))
     return raw == "true"
 
 
 def _password(name: str, default: str = ACCEPTANCE_PASSWORD) -> str:
     value = os.getenv(name, default)
     if len(value) < 14:
-        raise CommandError(f"{name} deve ter ao menos 14 caracteres.")
+        raise CommandError(gettext("{value0} must be at least 14 characters long.").format(value0=f"{name}"))
     return value
 
 
@@ -123,12 +124,12 @@ def _bootstrap_units_and_role_admin():
     ensure_access_catalog()
     organization, _ = OrganizationUnit.objects.update_or_create(
         code="ORG",
-        defaults={"name": "Organização Pública de Demonstração", "parent": None, "active": True},
+        defaults={"name": gettext("Public Demonstration Organization"), "parent": None, "active": True},
     )
     units = {"ORG": organization}
     for code, name in (
-        ("TIC", "Tecnologia da Informação e Comunicação"),
-        ("ADM", "Administração e Contratos"),
+        ("TIC", gettext("Information and Communication Technology")),
+        ("ADM", gettext("Administration and Contracts")),
     ):
         unit, _ = OrganizationUnit.objects.update_or_create(
             code=code,
@@ -142,9 +143,11 @@ def _bootstrap_units_and_role_admin():
     user_model = get_user_model()
     admin, _ = user_model.objects.get_or_create(username=username)
     if UserIdentity.objects.filter(user=admin, source=UserIdentitySource.LDAP).exists():
-        raise CommandError(f"A conta local {username!r} já pertence ao LDAP.")
-    admin.first_name = "Administrador"
-    admin.last_name = "Local"
+        raise CommandError(
+            gettext("The local account {value0} already belongs to LDAP.").format(value0=f"{username!r}")
+        )
+    admin.first_name = gettext("Administrator")
+    admin.last_name = gettext("Local")
     admin.email = "admin.local@govtic.local"
     admin.is_active = True
     admin.is_staff = False
@@ -197,8 +200,9 @@ def _materialize_directory_users() -> dict[str, object]:
         user = backend.authenticate(None, username=identity.username, password=password)
         if user is None:
             raise CommandError(
-                f"O usuário LDAP {identity.username!r} não pôde ser autenticado. "
-                "Verifique o diretório, a senha e o mapa de papéis."
+                gettext(
+                    "The user LDAP {value0} could not be authenticated. Check the directory, password, and role map."
+                ).format(value0=f"{identity.username!r}")
             )
         assignments = frozenset(
             RoleAssignment.objects.filter(user=user, source=AssignmentSource.LDAP).values_list(
@@ -217,7 +221,9 @@ def _materialize_directory_users() -> dict[str, object]:
     denied = backend.authenticate(None, username=DENIED_DIRECTORY_USERNAME, password=password)
     if denied is not None:
         raise CommandError(
-            f"O usuário LDAP inconsistente {DENIED_DIRECTORY_USERNAME!r} deveria ter sido recusado."
+            gettext("The inconsistent user LDAP {value0} should have been refused.").format(
+                value0=f"{DENIED_DIRECTORY_USERNAME!r}"
+            )
         )
     return users
 
@@ -245,7 +251,7 @@ def _configure_glpi_connection() -> GLPIConnection:
     try:
         client.test_connection()
     except Exception as exc:
-        raise CommandError(f"A API do GLPI 10 não ficou pronta: {exc}") from exc
+        raise CommandError(gettext("GLPI 10 API not ready: {value0}").format(value0=f"{exc}")) from exc
     finally:
         close_client(client)
     return connection

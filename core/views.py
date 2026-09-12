@@ -15,8 +15,9 @@ from django.shortcuts import redirect, render, resolve_url
 from django.template.loader import get_template
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from qrcode.image.svg import SvgPathFillImage
 
 from .forms import TotpAuthenticationForm, TotpSetupForm
@@ -60,16 +61,16 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
         if is_totp_verified(request, request.user):
             return redirect(_totp_enrollment_success_url(request))
         auth_logout(request)
-        messages.warning(request, "Entre novamente e confirme o código TOTP.")
+        messages.warning(request, gettext("Sign in again and confirm your TOTP code."))
         return redirect("login")
     if not TotpEnrollmentAuthorization.objects.filter(user=request.user).exists():
         auth_logout(request)
-        messages.error(request, "Redefina a conta administrativa antes de cadastrar o MFA.")
+        messages.error(request, gettext("An administrator must reset the account before MFA enrollment."))
         return redirect("login")
 
     secret = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
     if request.method == "POST" and not secret:
-        messages.error(request, "A sessão de configuração expirou. Leia o novo QR Code.")
+        messages.error(request, gettext("The setup session has expired. Scan the new QR code."))
         return redirect("totp-setup")
     if not secret:
         secret = pyotp.random_base32()
@@ -102,12 +103,12 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
         if not created:
             request.session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY, None)
             auth_logout(request)
-            messages.error(request, "O MFA foi configurado em outra sessão. Entre novamente.")
+            messages.error(request, gettext("MFA was configured in another session. Sign in again."))
             return redirect("login")
 
         mark_totp_verified(request, request.user)
         request.session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY, None)
-        messages.success(request, "Autenticador configurado com sucesso.")
+        messages.success(request, gettext("Authenticator successfully configured."))
         return redirect(_totp_enrollment_success_url(request))
 
     grouped_secret = " ".join(secret[index : index + 4] for index in range(0, len(secret), 4))
@@ -131,7 +132,7 @@ def totp_setup_qr(request: HttpRequest) -> HttpResponse:
     secret = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
     if not secret:
         return HttpResponse(
-            "Sessão de configuração expirada.",
+            gettext("The setup session has expired."),
             status=410,
             content_type="text/plain; charset=utf-8",
         )
@@ -167,3 +168,32 @@ def error_404(request: HttpRequest, exception=None) -> HttpResponse:
 def error_500(request: HttpRequest) -> HttpResponse:
     # Avoid database-backed context processors while handling a possible database failure.
     return HttpResponse(get_template("500.html").render(), status=500)
+
+
+@require_POST
+def set_language(request: HttpRequest) -> HttpResponse:
+    from django.conf import settings
+    from django.http import HttpResponseBadRequest
+
+    from core.models import UserIdentity
+
+    language = request.POST.get("language", "")
+    if language not in {"default", *dict(settings.LANGUAGES)}:
+        return HttpResponseBadRequest(gettext("Unsupported language."))
+    if request.user.is_authenticated:
+        UserIdentity.objects.filter(user=request.user).update(preferred_language=language)
+    target = request.POST.get("next", "/")
+    if not url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        target = "/"
+    response = redirect(target)
+    response.set_cookie(
+        settings.LANGUAGE_COOKIE_NAME,
+        language,
+        max_age=365 * 24 * 60 * 60,
+        httponly=True,
+        secure=settings.SESSION_COOKIE_SECURE,
+        samesite="Lax",
+    )
+    return response

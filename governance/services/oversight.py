@@ -4,7 +4,10 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
+from core.localization import localized_choice_label
 from core.models import CapabilityCode, NotificationSeverity
 from core.permissions import has_action_capability, scope_queryset
 from governance.models import (
@@ -50,7 +53,10 @@ def _can_action(user, roles, action: str, unit_id=None) -> bool:
 
 def _require_action(user, roles, action: str, unit_id=None) -> None:
     if not _can_action(user, roles, action, unit_id):
-        raise ValidationError(f"O usuário não possui a permissão {action} neste escopo.")
+        raise ValidationError(
+            gettext("The user does not have permission {value0} in this scope.").format(value0=f"{action}")
+        )
+
 
 CRITICALITY_SCORE = {
     Criticality.LOW: 1,
@@ -67,7 +73,9 @@ def _ensure_contract_measurements_visible(review: ContractPerformanceReview, use
         {str(review.contract.unit_id)},
     ).exists():
         return
-    raise ValidationError("Uma medição vinculada está fora do escopo visível da fiscalização.")
+    raise ValidationError(
+        gettext("A linked measurement is outside the visible scope of the contractual review.")
+    )
 
 
 def visible_contract_reviews(queryset, user, visible_unit_ids: set[str] | None):
@@ -92,7 +100,9 @@ def visible_contract_reviews(queryset, user, visible_unit_ids: set[str] | None):
 
 def _ensure_individual_measurement(measurement: IndicatorMeasurement) -> None:
     if measurement.source_monitoring_period_id:
-        raise ValidationError("Medições originadas no planejamento são geridas pelo período de origem.")
+        raise ValidationError(
+            gettext("Measurements originated in the planning are managed by the period of origin.")
+        )
 
 
 def _impact_score(services: list, processes: list, conflict_count: int) -> int:
@@ -150,9 +160,9 @@ def _overlapping_changes(
 def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment:
     change = ChangeAssessment.objects.select_for_update(of=("self",)).get(pk=change.pk)
     if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
-        raise ValidationError("Somente uma mudança editável pode ser avaliada.")
+        raise ValidationError(gettext("Only an editable change can be evaluated."))
     if not _can_action(actor, CHANGE_WRITE_ROLES, "execute", change.unit_id):
-        raise ValidationError("O usuário não pode avaliar mudanças neste escopo.")
+        raise ValidationError(gettext("The user cannot evaluate changes in this scope."))
     validate_reviewer(
         reviewer,
         roles=CHANGE_REVIEW_ROLES,
@@ -161,9 +171,11 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
     )
     targets = list(change.target_nodes.select_related("service", "process", "contract", "supplier"))
     if not targets:
-        raise ValidationError("Selecione ao menos um processo, componente, serviço ou contrato afetado.")
+        raise ValidationError(
+            gettext("Select at least one affected process, component, service or contract.")
+        )
     if any(node.unit_id and node.unit_id != change.unit_id for node in targets):
-        raise ValidationError("Todos os alvos com unidade definida devem pertencer à unidade da mudança.")
+        raise ValidationError(gettext("All targets with defined unit must belong to the unit of change."))
 
     from governance.services.topology import scoped_topology_nodes
 
@@ -273,8 +285,12 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
     notify(
         reviewer,
         key=f"change-submitted:{change.pk}:{change.assessed_at.isoformat()}",
-        title=f"Mudança aguardando decisão: {change.external_reference}",
-        message=f"{actor.get_username()} concluiu a avaliação de impacto.",
+        title=format_lazy(
+            gettext_lazy("Change pending decision: {value0}"), value0=f"{change.external_reference}"
+        ),
+        message=format_lazy(
+            gettext_lazy("{value0} concluded the impact assessment."), value0=f"{actor.get_username()}"
+        ),
         link=f"/gestao/governanca/mudancas/{change.pk}/",
     )
     record_transition(change, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
@@ -289,7 +305,7 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
         .get(pk=change.pk)
     )
     if change.status != ChangeStatus.ASSESSED:
-        raise ValidationError("Somente uma mudança avaliada pode receber decisão.")
+        raise ValidationError(gettext("Only a evaluated change can be made."))
     _require_action(actor, CHANGE_REVIEW_ROLES, "approve", change.unit_id)
     require_assigned_reviewer(
         change.decision_reviewer,
@@ -299,7 +315,7 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
         exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
     )
     if not notes.strip():
-        raise ValidationError("Registre a justificativa da decisão.")
+        raise ValidationError(gettext("Record the justification for the decision."))
     change.status = ChangeStatus.APPROVED if approve else ChangeStatus.REJECTED
     change.decision_by = actor
     change.decision_at = timezone.now()
@@ -309,7 +325,11 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
     notify(
         recipient,
         key=f"change-decided:{change.pk}:{change.decision_at.isoformat()}",
-        title=f"Mudança {change.get_status_display().lower()}: {change.external_reference}",
+        title=format_lazy(
+            gettext_lazy("Change {value0}: {value1}"),
+            value0=localized_choice_label(change, "status", lower=True),
+            value1=f"{change.external_reference}",
+        ),
         message=change.decision_notes,
         link=f"/gestao/governanca/mudancas/{change.pk}/",
     )
@@ -326,19 +346,19 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
 def close_change(change, actor, *, outcome, notes):
     change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
     if not _can_action(actor, CHANGE_WRITE_ROLES, "execute", change.unit_id):
-        raise ValidationError("O usuário não pode encerrar mudanças neste escopo.")
+        raise ValidationError(gettext("The user cannot close changes in this scope."))
     if change.status != ChangeStatus.APPROVED:
-        raise ValidationError("Somente mudanças aprovadas podem registrar este resultado.")
+        raise ValidationError(gettext("Only approved changes can record this result."))
     if outcome not in {
         ChangeStatus.IMPLEMENTED,
         ChangeStatus.FAILED,
         ChangeStatus.CANCELLED,
         ChangeStatus.RETURNED,
     }:
-        raise ValidationError("Resultado da mudança inválido.")
+        raise ValidationError(gettext("Result of invalid change."))
     notes = notes.strip()
     if not notes:
-        raise ValidationError("Informe o resultado ou a justificativa da mudança.")
+        raise ValidationError(gettext("Tell the result or justification of the change."))
     change.status = outcome
     if outcome == ChangeStatus.RETURNED:
         change.returned_by = actor
@@ -353,7 +373,11 @@ def close_change(change, actor, *, outcome, notes):
     notify(
         change.owner,
         key=f"change-result:{change.pk}:{change.updated_at.isoformat()}",
-        title=f"Mudança {change.get_status_display().lower()}: {change.external_reference}",
+        title=format_lazy(
+            gettext_lazy("Change {value0}: {value1}"),
+            value0=localized_choice_label(change, "status", lower=True),
+            value1=f"{change.external_reference}",
+        ),
         message=notes,
         link=f"/gestao/governanca/mudancas/{change.pk}/",
     )
@@ -368,7 +392,7 @@ def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAsse
         .get(pk=change.pk)
     )
     if change.status != ChangeStatus.ASSESSED:
-        raise ValidationError("Somente uma mudança avaliada pode ser devolvida.")
+        raise ValidationError(gettext("Only an evaluated change can be returned."))
     _require_action(actor, CHANGE_REVIEW_ROLES, "review", change.unit_id)
     require_assigned_reviewer(
         change.decision_reviewer,
@@ -379,7 +403,7 @@ def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAsse
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da devolução.")
+        raise ValidationError(gettext("Tell me why you returned it."))
     change.status = ChangeStatus.RETURNED
     change.returned_by = actor
     change.returned_at = timezone.now()
@@ -388,7 +412,7 @@ def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAsse
     notify(
         change.assessed_by or change.owner,
         key=f"change-returned:{change.pk}:{change.returned_at.isoformat()}",
-        title=f"Mudança devolvida: {change.external_reference}",
+        title=format_lazy(gettext_lazy("Change returned: {value0}"), value0=f"{change.external_reference}"),
         message=reason,
         link=f"/gestao/governanca/mudancas/{change.pk}/",
         severity=NotificationSeverity.WARNING,
@@ -405,15 +429,15 @@ def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -
         .get(pk=change.pk)
     )
     if change.status != ChangeStatus.ASSESSED:
-        raise ValidationError("Somente mudanças aguardando decisão podem ser reatribuídas.")
+        raise ValidationError(gettext("Only changes awaiting decision can be reassigned."))
     if not any(
         has_action_capability(actor, role, "reassign", unit_id=str(change.unit_id))
         for role in CHANGE_REVIEW_ROLES
     ):
-        raise ValidationError("Você não possui a permissão para reatribuir a decisão.")
+        raise ValidationError(gettext("You don't have the permission to reassign the decision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da reatribuição.")
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=CHANGE_REVIEW_ROLES,
@@ -422,13 +446,15 @@ def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -
     )
     previous_id = change.decision_reviewer_id
     if previous_id == reviewer.pk:
-        raise ValidationError("Selecione um revisor diferente do atual.")
+        raise ValidationError(gettext("Select a different reviewer from the current one."))
     change.decision_reviewer = reviewer
     change.save(update_fields=["decision_reviewer", "updated_at"])
     notify(
         reviewer,
         key=f"change-reassigned:{change.pk}:{change.updated_at.isoformat()}:{reviewer.pk}",
-        title=f"Mudança atribuída para decisão: {change.external_reference}",
+        title=format_lazy(
+            gettext_lazy("Change attributed to decision: {value0}"), value0=f"{change.external_reference}"
+        ),
         message=reason,
         link=f"/gestao/governanca/mudancas/{change.pk}/",
     )
@@ -450,12 +476,12 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
     )
     _ensure_individual_measurement(measurement)
     if measurement.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-        raise ValidationError("Somente uma medição editável pode ser submetida.")
+        raise ValidationError(gettext("Only an editable measurement can be submitted."))
     if measurement.measured_by_id != actor.pk:
-        raise ValidationError("Somente quem registrou a medição pode submetê-la.")
+        raise ValidationError(gettext("Only those who recorded the measurement can submit it."))
     unit_id = str(measurement.indicator.unit_id) if measurement.indicator.unit_id else ""
     if not _can_action(actor, INDICATOR_WRITE_ROLES, "update", unit_id):
-        raise ValidationError("O usuário não pode submeter medições neste escopo.")
+        raise ValidationError(gettext("The user cannot submit measurements in this scope."))
     validate_reviewer(
         reviewer,
         roles=INDICATOR_REVIEW_ROLES,
@@ -471,8 +497,12 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
     notify(
         reviewer,
         key=f"measurement-submitted:{measurement.pk}:{measurement.submitted_at.isoformat()}",
-        title=f"Medição aguardando revisão: {measurement.indicator.code}",
-        message=f"{actor.get_username()} submeteu a medição para aprovação.",
+        title=format_lazy(
+            gettext_lazy("Measurement awaiting review: {value0}"), value0=f"{measurement.indicator.code}"
+        ),
+        message=format_lazy(
+            gettext_lazy("{value0} submitted the measurement for approval."), value0=f"{actor.get_username()}"
+        ),
         link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
     )
     record_transition(measurement, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
@@ -488,7 +518,7 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
     )
     _ensure_individual_measurement(measurement)
     if measurement.state != MeasurementState.REVIEW:
-        raise ValidationError("Somente uma medição em revisão pode ser devolvida.")
+        raise ValidationError(gettext("Only a review measurement can be returned."))
     _require_action(actor, INDICATOR_REVIEW_ROLES, "review", measurement.indicator.unit_id)
     require_assigned_reviewer(
         measurement.reviewer,
@@ -499,7 +529,7 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da devolução.")
+        raise ValidationError(gettext("Tell me why you returned it."))
     measurement.state = MeasurementState.RETURNED
     measurement.returned_by = actor
     measurement.returned_at = timezone.now()
@@ -508,7 +538,9 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
     notify(
         measurement.measured_by,
         key=f"measurement-returned:{measurement.pk}:{measurement.returned_at.isoformat()}",
-        title=f"Medição devolvida: {measurement.indicator.code}",
+        title=format_lazy(
+            gettext_lazy("Returned measurement: {value0}"), value0=f"{measurement.indicator.code}"
+        ),
         message=reason,
         link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
         severity=NotificationSeverity.WARNING,
@@ -526,7 +558,7 @@ def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMe
     )
     _ensure_individual_measurement(measurement)
     if measurement.state != MeasurementState.REVIEW:
-        raise ValidationError("Somente uma medição em revisão pode ser aprovada.")
+        raise ValidationError(gettext("Only one measurement under review can be approved."))
     _require_action(actor, INDICATOR_REVIEW_ROLES, "approve", measurement.indicator.unit_id)
     require_assigned_reviewer(
         measurement.reviewer,
@@ -543,8 +575,10 @@ def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMe
     notify(
         measurement.measured_by,
         key=f"measurement-approved:{measurement.pk}",
-        title=f"Medição aprovada: {measurement.indicator.code}",
-        message="A medição foi aprovada e tornou-se imutável.",
+        title=format_lazy(
+            gettext_lazy("Approved measurement: {value0}"), value0=f"{measurement.indicator.code}"
+        ),
+        message=gettext_lazy("The measurement was approved and became immutable."),
         link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
     )
     record_transition(measurement, actor, "APPROVE")
@@ -562,16 +596,15 @@ def reassign_measurement(
     )
     _ensure_individual_measurement(measurement)
     if measurement.state != MeasurementState.REVIEW:
-        raise ValidationError("Somente uma medição em revisão pode ser reatribuída.")
+        raise ValidationError(gettext("Only a review measurement can be reassigned."))
     unit_id = str(measurement.indicator.unit_id) if measurement.indicator.unit_id else ""
     if not any(
-        has_action_capability(actor, role, "reassign", unit_id=unit_id)
-        for role in INDICATOR_REVIEW_ROLES
+        has_action_capability(actor, role, "reassign", unit_id=unit_id) for role in INDICATOR_REVIEW_ROLES
     ):
-        raise ValidationError("Você não possui a permissão para reatribuir a revisão.")
+        raise ValidationError(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da reatribuição.")
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=INDICATOR_REVIEW_ROLES,
@@ -580,13 +613,16 @@ def reassign_measurement(
     )
     previous_id = measurement.reviewer_id
     if previous_id == reviewer.pk:
-        raise ValidationError("Selecione um revisor diferente do atual.")
+        raise ValidationError(gettext("Select a different reviewer from the current one."))
     measurement.reviewer = reviewer
     measurement.save(update_fields=["reviewer", "updated_at"])
     notify(
         reviewer,
         key=f"measurement-reassigned:{measurement.pk}:{measurement.updated_at.isoformat()}:{reviewer.pk}",
-        title=f"Medição atribuída para revisão: {measurement.indicator.code}",
+        title=format_lazy(
+            gettext_lazy("Measurement allocated for revision: {value0}"),
+            value0=f"{measurement.indicator.code}",
+        ),
         message=reason,
         link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
     )
@@ -606,28 +642,32 @@ def _contract_review_totals(review):
         .order_by("pk")
     )
     if any(item.state != MeasurementState.APPROVED for item in measurements):
-        raise ValidationError("Todas as medições vinculadas devem estar aprovadas.")
+        raise ValidationError(gettext("All connected measurements shall be approved."))
     if any(item.indicator.contract_id != review.contract_id for item in measurements):
-        raise ValidationError("Todas as medições devem pertencer a indicadores deste contrato.")
+        raise ValidationError(gettext("All measurements shall belong to indicators of this contract."))
     if any(
         item.period_end.year != review.reference_month.year
         or item.period_end.month != review.reference_month.month
         for item in measurements
     ):
-        raise ValidationError("As medições devem encerrar no mês de referência da fiscalização.")
+        raise ValidationError(
+            gettext("Measurements shall be terminated in the reference month of the contractual review.")
+        )
     if (
         ContractPerformanceReview.objects.exclude(pk=review.pk)
         .filter(measurements__in=measurements, state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED])
         .exists()
     ):
-        raise ValidationError("Uma medição já está vinculada a outra fiscalização submetida ou aprovada.")
+        raise ValidationError(
+            gettext("A measurement is already linked to another contractual review submitted or approved.")
+        )
     deduction = sum((item.deduction_amount for item in measurements), start=0)
     if deduction > review.gross_amount:
-        raise ValidationError("A soma das glosas não pode superar o valor bruto.")
+        raise ValidationError(gettext("The sum of the deductions cannot exceed the gross value."))
     if deduction and review.recommendation == AcceptanceRecommendation.ACCEPT:
-        raise ValidationError("Uma fiscalização com glosa não pode recomendar aceite integral.")
+        raise ValidationError(gettext("A contractual glosa review cannot recommend full acceptance."))
     if not deduction and review.recommendation == AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION:
-        raise ValidationError("A recomendação de aceite com glosa exige uma glosa apurada.")
+        raise ValidationError(gettext("The recommendation to accept with glosa requires a clear deduction."))
     return measurements, deduction
 
 
@@ -639,11 +679,11 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
         .get(pk=review.pk)
     )
     if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-        raise ValidationError("Somente uma fiscalização editável pode ser submetida.")
+        raise ValidationError(gettext("Only an editable contractual review can be submitted."))
     if review.prepared_by_id != actor.pk:
-        raise ValidationError("Somente quem preparou a fiscalização pode submetê-la.")
+        raise ValidationError(gettext("Only those who have prepared the contractual review can submit it."))
     if not _can_action(actor, CONTRACT_WRITE_ROLES, "update", review.contract.unit_id):
-        raise ValidationError("O usuário não pode submeter fiscalizações neste escopo.")
+        raise ValidationError(gettext("The user cannot submit contractual revisions in this scope."))
     validate_reviewer(
         reviewer,
         roles=CONTRACT_REVIEW_ROLES,
@@ -664,8 +704,14 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
     notify(
         reviewer,
         key=f"contract-review-submitted:{review.pk}:{review.submitted_at.isoformat()}",
-        title=f"Fiscalização aguardando revisão: {review.contract.display_number}",
-        message=f"{actor.get_username()} submeteu a fiscalização mensal.",
+        title=format_lazy(
+            gettext_lazy("Contract revision pending review: {value0}"),
+            value0=f"{review.contract.display_number}",
+        ),
+        message=format_lazy(
+            gettext_lazy("{value0} submitted the monthly contractual review."),
+            value0=f"{actor.get_username()}",
+        ),
         link=f"/gestao/contratos/{review.contract_id}/",
     )
     record_transition(review, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
@@ -682,7 +728,7 @@ def return_contract_review(
         .get(pk=review.pk)
     )
     if review.state != MeasurementState.REVIEW:
-        raise ValidationError("Somente uma fiscalização em revisão pode ser devolvida.")
+        raise ValidationError(gettext("Only a contractual review under review can be returned."))
     _require_action(actor, CONTRACT_REVIEW_ROLES, "review", review.contract.unit_id)
     require_assigned_reviewer(
         review.reviewer,
@@ -694,7 +740,7 @@ def return_contract_review(
     _ensure_contract_measurements_visible(review, actor)
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da devolução.")
+        raise ValidationError(gettext("Tell me why you returned it."))
     review.state = MeasurementState.RETURNED
     review.returned_by = actor
     review.returned_at = timezone.now()
@@ -703,7 +749,10 @@ def return_contract_review(
     notify(
         review.prepared_by,
         key=f"contract-review-returned:{review.pk}:{review.returned_at.isoformat()}",
-        title=f"Fiscalização devolvida: {review.contract.display_number}",
+        title=format_lazy(
+            gettext_lazy("Returned contractual revision: {value0}"),
+            value0=f"{review.contract.display_number}",
+        ),
         message=reason,
         link=f"/gestao/contratos/{review.contract_id}/",
         severity=NotificationSeverity.WARNING,
@@ -720,7 +769,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
         .get(pk=review.pk)
     )
     if review.state != MeasurementState.REVIEW:
-        raise ValidationError("Somente uma fiscalização em revisão pode ser aprovada.")
+        raise ValidationError(gettext("Only a contractual review under review can be approved."))
     _require_action(actor, CONTRACT_REVIEW_ROLES, "approve", review.contract.unit_id)
     require_assigned_reviewer(
         review.reviewer,
@@ -769,8 +818,11 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
     notify(
         review.prepared_by,
         key=f"contract-review-approved:{review.pk}",
-        title=f"Fiscalização aprovada: {review.contract.display_number}",
-        message="A memória de cálculo foi aprovada e congelada.",
+        title=format_lazy(
+            gettext_lazy("Approved contractual revision: {value0}"),
+            value0=f"{review.contract.display_number}",
+        ),
+        message=gettext_lazy("The calculation memory was approved and frozen."),
         link=f"/gestao/contratos/{review.contract_id}/",
     )
     record_transition(review, actor, "APPROVE")
@@ -787,15 +839,15 @@ def reassign_contract_review(
         .get(pk=review.pk)
     )
     if review.state != MeasurementState.REVIEW:
-        raise ValidationError("Somente uma fiscalização em revisão pode ser reatribuída.")
+        raise ValidationError(gettext("Only a contractual review under review can be reassigned."))
     if not any(
         has_action_capability(actor, role, "reassign", unit_id=str(review.contract.unit_id))
         for role in CONTRACT_REVIEW_ROLES
     ):
-        raise ValidationError("Você não possui a permissão para reatribuir a revisão.")
+        raise ValidationError(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da reatribuição.")
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=CONTRACT_REVIEW_ROLES,
@@ -806,13 +858,16 @@ def reassign_contract_review(
     _ensure_contract_measurements_visible(review, reviewer)
     previous_id = review.reviewer_id
     if previous_id == reviewer.pk:
-        raise ValidationError("Selecione um revisor diferente do atual.")
+        raise ValidationError(gettext("Select a different reviewer from the current one."))
     review.reviewer = reviewer
     review.save(update_fields=["reviewer", "updated_at"])
     notify(
         reviewer,
         key=f"contract-review-reassigned:{review.pk}:{review.updated_at.isoformat()}:{reviewer.pk}",
-        title=f"Fiscalização atribuída para revisão: {review.contract.display_number}",
+        title=format_lazy(
+            gettext_lazy("Contract revision allocated for review: {value0}"),
+            value0=f"{review.contract.display_number}",
+        ),
         message=reason,
         link=f"/gestao/contratos/{review.contract_id}/",
     )
@@ -833,9 +888,9 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
         ContinuityPlanStatus.RETURNED,
         ContinuityPlanStatus.REVIEW_REQUIRED,
     }:
-        raise ValidationError("Somente um plano editável pode ser submetido.")
+        raise ValidationError(gettext("Only an editable plan can be submitted."))
     if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", plan.unit_id):
-        raise ValidationError("O usuário não pode submeter planos neste escopo.")
+        raise ValidationError(gettext("The user cannot submit plans in this scope."))
     validate_reviewer(
         reviewer,
         roles=CONTINUITY_REVIEW_ROLES,
@@ -851,8 +906,10 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
     notify(
         reviewer,
         key=f"continuity-submitted:{plan.pk}:{plan.submitted_at.isoformat()}",
-        title=f"Plano aguardando revisão: {plan.code}",
-        message=f"{actor.get_username()} submeteu o plano de continuidade.",
+        title=format_lazy(gettext_lazy("Plan awaiting review: {value0}"), value0=f"{plan.code}"),
+        message=format_lazy(
+            gettext_lazy("{value0} submitted the continuity plan."), value0=f"{actor.get_username()}"
+        ),
         link=f"/gestao/governanca/continuidade/{plan.pk}/",
     )
     record_transition(plan, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
@@ -867,7 +924,7 @@ def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> Conti
         .get(pk=plan.pk)
     )
     if plan.status != ContinuityPlanStatus.REVIEW:
-        raise ValidationError("Somente um plano em revisão pode ser devolvido.")
+        raise ValidationError(gettext("Only a revision plan can be returned."))
     _require_action(actor, CONTINUITY_REVIEW_ROLES, "review", plan.unit_id)
     require_assigned_reviewer(
         plan.reviewer,
@@ -878,7 +935,7 @@ def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> Conti
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da devolução.")
+        raise ValidationError(gettext("Tell me why you returned it."))
     plan.status = ContinuityPlanStatus.RETURNED
     plan.returned_by = actor
     plan.returned_at = timezone.now()
@@ -887,7 +944,7 @@ def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> Conti
     notify(
         plan.submitted_by or plan.owner,
         key=f"continuity-returned:{plan.pk}:{plan.returned_at.isoformat()}",
-        title=f"Plano devolvido: {plan.code}",
+        title=format_lazy(gettext_lazy("Returned plan: {value0}"), value0=f"{plan.code}"),
         message=reason,
         link=f"/gestao/governanca/continuidade/{plan.pk}/",
         severity=NotificationSeverity.WARNING,
@@ -904,7 +961,7 @@ def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
         .get(pk=plan.pk)
     )
     if plan.status != ContinuityPlanStatus.REVIEW:
-        raise ValidationError("Somente um plano em revisão pode ser aprovado.")
+        raise ValidationError(gettext("Only one revision plan can be approved."))
     _require_action(actor, CONTINUITY_REVIEW_ROLES, "approve", plan.unit_id)
     require_assigned_reviewer(
         plan.reviewer,
@@ -922,8 +979,8 @@ def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
     notify(
         plan.submitted_by or plan.owner,
         key=f"continuity-approved:{plan.pk}:{plan.approved_at.isoformat()}",
-        title=f"Plano aprovado: {plan.code}",
-        message="O plano de continuidade foi aprovado.",
+        title=format_lazy(gettext_lazy("Approved plan: {value0}"), value0=f"{plan.code}"),
+        message=gettext_lazy("The continuity plan has been approved."),
         link=f"/gestao/governanca/continuidade/{plan.pk}/",
     )
     record_transition(plan, actor, "APPROVE")
@@ -934,15 +991,15 @@ def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
 def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: str) -> ContinuityPlan:
     plan = ContinuityPlan.objects.select_for_update(of=("self",)).select_related("reviewer").get(pk=plan.pk)
     if plan.status != ContinuityPlanStatus.REVIEW:
-        raise ValidationError("Somente um plano em revisão pode ser reatribuído.")
+        raise ValidationError(gettext("Only a revision plan can be reassigned."))
     if not any(
         has_action_capability(actor, role, "reassign", unit_id=str(plan.unit_id))
         for role in CONTINUITY_REVIEW_ROLES
     ):
-        raise ValidationError("Você não possui a permissão para reatribuir a revisão.")
+        raise ValidationError(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da reatribuição.")
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=CONTINUITY_REVIEW_ROLES,
@@ -951,13 +1008,13 @@ def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: s
     )
     previous_id = plan.reviewer_id
     if previous_id == reviewer.pk:
-        raise ValidationError("Selecione um revisor diferente do atual.")
+        raise ValidationError(gettext("Select a different reviewer from the current one."))
     plan.reviewer = reviewer
     plan.save(update_fields=["reviewer", "updated_at"])
     notify(
         reviewer,
         key=f"continuity-reassigned:{plan.pk}:{plan.updated_at.isoformat()}:{reviewer.pk}",
-        title=f"Plano atribuído para revisão: {plan.code}",
+        title=format_lazy(gettext_lazy("Plan allocated for revision: {value0}"), value0=f"{plan.code}"),
         message=reason,
         link=f"/gestao/governanca/continuidade/{plan.pk}/",
     )
@@ -978,9 +1035,9 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
         .get(pk=evaluation.pk)
     )
     if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
-        raise ValidationError("Somente uma avaliação editável pode ser submetida.")
+        raise ValidationError(gettext("Only an editable evaluation can be submitted."))
     if evaluation.evaluator_id != actor.pk:
-        raise ValidationError("Somente o avaliador responsável pode submeter a avaliação.")
+        raise ValidationError(gettext("Only the responsible evaluator can undergo the evaluation."))
     _require_action(actor, (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,), "update", evaluation.unit_id)
     validate_reviewer(
         reviewer,
@@ -997,8 +1054,12 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
     notify(
         reviewer,
         key=f"supplier-evaluation-submitted:{evaluation.pk}:{evaluation.submitted_at.isoformat()}",
-        title=f"Avaliação aguardando revisão: {evaluation.supplier.legal_name}",
-        message=f"{actor.get_username()} submeteu a avaliação do fornecedor.",
+        title=format_lazy(
+            gettext_lazy("Review pending review: {value0}"), value0=f"{evaluation.supplier.legal_name}"
+        ),
+        message=format_lazy(
+            gettext_lazy("{value0} submitted the supplier's assessment."), value0=f"{actor.get_username()}"
+        ),
         link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
     )
     record_transition(evaluation, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
@@ -1013,7 +1074,7 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
         .get(pk=evaluation.pk)
     )
     if evaluation.state != EvaluationState.REVIEW:
-        raise ValidationError("Somente uma avaliação em revisão pode ser devolvida.")
+        raise ValidationError(gettext("Only a review evaluation can be returned."))
     _require_action(actor, SUPPLIER_REVIEW_ROLES, "review", evaluation.unit_id)
     require_assigned_reviewer(
         evaluation.reviewer,
@@ -1024,7 +1085,7 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da devolução.")
+        raise ValidationError(gettext("Tell me why you returned it."))
     evaluation.state = EvaluationState.RETURNED
     evaluation.returned_by = actor
     evaluation.returned_at = timezone.now()
@@ -1033,7 +1094,9 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
     notify(
         evaluation.evaluator,
         key=f"supplier-evaluation-returned:{evaluation.pk}:{evaluation.returned_at.isoformat()}",
-        title=f"Avaliação devolvida: {evaluation.supplier.legal_name}",
+        title=format_lazy(
+            gettext_lazy("Returned assessment: {value0}"), value0=f"{evaluation.supplier.legal_name}"
+        ),
         message=reason,
         link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
         severity=NotificationSeverity.WARNING,
@@ -1050,7 +1113,7 @@ def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> Suppli
         .get(pk=evaluation.pk)
     )
     if evaluation.state != EvaluationState.REVIEW:
-        raise ValidationError("Somente uma avaliação em revisão pode ser aprovada.")
+        raise ValidationError(gettext("Only a review evaluation can be approved."))
     _require_action(actor, SUPPLIER_REVIEW_ROLES, "approve", evaluation.unit_id)
     require_assigned_reviewer(
         evaluation.reviewer,
@@ -1067,8 +1130,10 @@ def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> Suppli
     notify(
         evaluation.evaluator,
         key=f"supplier-evaluation-approved:{evaluation.pk}",
-        title=f"Avaliação aprovada: {evaluation.supplier.legal_name}",
-        message="A avaliação do fornecedor foi aprovada e tornou-se imutável.",
+        title=format_lazy(
+            gettext_lazy("Approved assessment: {value0}"), value0=f"{evaluation.supplier.legal_name}"
+        ),
+        message=gettext_lazy("The supplier's assessment was approved and became immutable."),
         link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
     )
     record_transition(evaluation, actor, "APPROVE")
@@ -1085,15 +1150,15 @@ def reassign_supplier_evaluation(
         .get(pk=evaluation.pk)
     )
     if evaluation.state != EvaluationState.REVIEW:
-        raise ValidationError("Somente uma avaliação em revisão pode ser reatribuída.")
+        raise ValidationError(gettext("Only a review evaluation can be reassigned."))
     if not any(
         has_action_capability(actor, role, "reassign", unit_id=str(evaluation.unit_id))
         for role in SUPPLIER_REVIEW_ROLES
     ):
-        raise ValidationError("Você não possui a permissão para reatribuir a revisão.")
+        raise ValidationError(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da reatribuição.")
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=SUPPLIER_REVIEW_ROLES,
@@ -1102,13 +1167,16 @@ def reassign_supplier_evaluation(
     )
     previous_id = evaluation.reviewer_id
     if previous_id == reviewer.pk:
-        raise ValidationError("Selecione um revisor diferente do atual.")
+        raise ValidationError(gettext("Select a different reviewer from the current one."))
     evaluation.reviewer = reviewer
     evaluation.save(update_fields=["reviewer", "updated_at"])
     notify(
         reviewer,
         key=f"supplier-evaluation-reassigned:{evaluation.pk}:{evaluation.updated_at.isoformat()}:{reviewer.pk}",
-        title=f"Avaliação atribuída para revisão: {evaluation.supplier.legal_name}",
+        title=format_lazy(
+            gettext_lazy("Assessment allocated for review: {value0}"),
+            value0=f"{evaluation.supplier.legal_name}",
+        ),
         message=reason,
         link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
     )
@@ -1138,15 +1206,15 @@ def complete_continuity_exercise(
         ContinuityExercise.objects.select_for_update(of=("self",)).select_related("plan").get(pk=exercise.pk)
     )
     if exercise.outcome != ExerciseOutcome.PLANNED:
-        raise ValidationError("Somente um exercício planejado pode ser concluído.")
+        raise ValidationError(gettext("Only a planned exercise can be completed."))
     if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", exercise.plan.unit_id):
-        raise ValidationError("O usuário não pode concluir exercícios neste escopo.")
+        raise ValidationError(gettext("The user cannot complete exercises in this scope."))
     if outcome not in {
         ExerciseOutcome.SUCCESS,
         ExerciseOutcome.PARTIAL,
         ExerciseOutcome.FAILED,
     }:
-        raise ValidationError("Selecione um resultado de conclusão válido.")
+        raise ValidationError(gettext("Select a valid conclusion result."))
     exercise.outcome = outcome
     exercise.occurred_on = occurred_on
     exercise.achieved_rto_hours = achieved_rto_hours
@@ -1184,12 +1252,12 @@ def cancel_continuity_exercise(
         ContinuityExercise.objects.select_for_update(of=("self",)).select_related("plan").get(pk=exercise.pk)
     )
     if exercise.outcome != ExerciseOutcome.PLANNED:
-        raise ValidationError("Somente um exercício planejado pode ser cancelado.")
+        raise ValidationError(gettext("Only a planned exercise can be cancelled."))
     if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", exercise.plan.unit_id):
-        raise ValidationError("O usuário não pode cancelar exercícios neste escopo.")
+        raise ValidationError(gettext("The user cannot cancel exercises in this scope."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo do cancelamento.")
+        raise ValidationError(gettext("Inform the reason for the cancellation."))
     now = timezone.now()
     exercise.outcome = ExerciseOutcome.CANCELLED
     exercise.cancellation_reason = reason
@@ -1220,14 +1288,16 @@ def retire_continuity_plan(
 ) -> ContinuityPlan:
     plan = ContinuityPlan.objects.select_for_update(of=("self",)).get(pk=plan.pk)
     if plan.status == ContinuityPlanStatus.RETIRED:
-        raise ValidationError("O plano já está retirado.")
+        raise ValidationError(gettext("The plan's already gone."))
     if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", plan.unit_id):
-        raise ValidationError("O usuário não pode retirar planos neste escopo.")
+        raise ValidationError(gettext("The user cannot withdraw plans in this scope."))
     if plan.exercises.filter(outcome=ExerciseOutcome.PLANNED).exists():
-        raise ValidationError("Conclua ou cancele os exercícios planejados antes de retirar o plano.")
+        raise ValidationError(
+            gettext("Complete or cancel the planned exercises before withdrawing the plan.")
+        )
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo da retirada.")
+        raise ValidationError(gettext("Report the reason for the withdrawal."))
     plan.status = ContinuityPlanStatus.RETIRED
     plan.retired_by = actor
     plan.retired_at = timezone.now()
@@ -1260,11 +1330,11 @@ def complete_supplier_action(
         .get(pk=evaluation.pk)
     )
     if evaluation.state != EvaluationState.APPROVED:
-        raise ValidationError("A avaliação precisa estar aprovada para concluir seu plano de ação.")
+        raise ValidationError(gettext("The evaluation needs to be approved to complete its action plan."))
     if not evaluation.action_plan:
-        raise ValidationError("A avaliação não possui plano de ação.")
+        raise ValidationError(gettext("The evaluation does not have an action plan."))
     if evaluation.action_completed_at:
-        raise ValidationError("O plano de ação já foi concluído.")
+        raise ValidationError(gettext("The action plan has already been completed."))
     _require_action(actor, SUPPLIER_REVIEW_ROLES, "execute", evaluation.unit_id)
     validate_reviewer(
         responsible,
@@ -1274,7 +1344,7 @@ def complete_supplier_action(
     notes = notes.strip()
     evidence_url = evidence_url.strip()
     if not notes or not evidence_url:
-        raise ValidationError("Informe a observação e a evidência da conclusão.")
+        raise ValidationError(gettext("Inform the observation and evidence of the conclusion."))
     evaluation.action_responsible = responsible
     evaluation.action_completed_by = actor
     evaluation.action_completed_at = timezone.now()

@@ -5,6 +5,7 @@ from io import BytesIO
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
@@ -90,28 +91,36 @@ def inspect_safe_pdf(upload, *, document_label: str = "documento", max_size: int
 
     name = Path(upload.name).name
     if Path(name).suffix.casefold() != ".pdf":
-        raise ValidationError(f"O {document_label} deve estar em formato PDF.")
+        raise ValidationError(
+            gettext("The {value0} must be in PDF format.").format(value0=f"{document_label}")
+        )
     size = getattr(upload, "size", 0)
     if size <= 0 or size > max_size:
-        raise ValidationError(f"O PDF deve possuir conteúdo e no máximo {max_size // 1024 // 1024} MiB.")
+        raise ValidationError(
+            gettext("The PDF must have content and not more than {value0} MiB.").format(
+                value0=f"{max_size // 1024 // 1024}"
+            )
+        )
     upload.seek(0)
     content = upload.read()
     upload.seek(0)
     if len(content) > max_size:
-        raise ValidationError(f"O PDF excede o limite de {max_size // 1024 // 1024} MiB.")
+        raise ValidationError(
+            gettext("The PDF exceeds the limit of {value0} MiB.").format(value0=f"{max_size // 1024 // 1024}")
+        )
     if not content.startswith(b"%PDF-"):
-        raise ValidationError("A assinatura do arquivo não corresponde a PDF.")
+        raise ValidationError(gettext("File signature does not match PDF."))
     try:
         reader = PdfReader(BytesIO(content), strict=True)
         if reader.is_encrypted:
-            raise ValidationError("PDFs criptografados não são aceitos.")
+            raise ValidationError(gettext("Encrypted PDFs are not accepted."))
         if not len(reader.pages):
-            raise ValidationError("O PDF deve possuir ao menos uma página.")
+            raise ValidationError(gettext("The PDF must have at least one page."))
         has_active_content = pdf_has_active_content(reader)
     except ValidationError:
         raise
     except (OSError, PyPdfError, TypeError, ValueError, RecursionError) as exc:
-        raise ValidationError("O PDF está inválido ou corrompido.") from exc
+        raise ValidationError(gettext("The PDF is invalid or corrupted.")) from exc
     if has_active_content:
-        raise ValidationError("PDFs com conteúdo ativo ou arquivos incorporados não são aceitos.")
+        raise ValidationError(gettext("PDFs with active content or embedded files are not accepted."))
     return name, len(content), "application/pdf", hashlib.sha256(content).hexdigest()

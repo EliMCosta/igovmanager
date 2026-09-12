@@ -4,40 +4,48 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
 
 STATUSES = [
     (v, label)
     for v, label in (
-        ("PLANNED", "Planejado"),
-        ("ACTIVE", "Ativo"),
-        ("PAUSED", "Pausado"),
-        ("COMPLETED", "Concluído"),
-        ("CANCELLED", "Cancelado"),
+        ("PLANNED", gettext_lazy("Planned")),
+        ("ACTIVE", gettext_lazy("Active")),
+        ("PAUSED", gettext_lazy("Paused")),
+        ("COMPLETED", gettext_lazy("Completed")),
+        ("CANCELLED", gettext_lazy("Cancelled")),
     )
 ]
 
 
 class ManagementGroup(TimeStampedUUIDModel):
-    code = models.CharField("Código", max_length=40, unique=True)
-    title = models.CharField("Nome", max_length=220)
-    description = models.TextField("Descrição")
-    objective = models.TextField("Objetivo")
+    code = models.CharField(gettext_lazy("Code"), max_length=40, unique=True)
+    title = models.CharField(gettext_lazy("Name"), max_length=220)
+    description = models.TextField(gettext_lazy("Description"))
+    objective = models.TextField(gettext_lazy("Objective"))
     unit = models.ForeignKey(
-        "core.OrganizationUnit", verbose_name="Unidade", on_delete=models.PROTECT, null=True, blank=True
+        "core.OrganizationUnit",
+        verbose_name=gettext_lazy("Unit"),
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
     )
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        verbose_name="Responsável",
+        verbose_name=gettext_lazy("Owner"),
         on_delete=models.PROTECT,
         related_name="managed_%(class)ss",
     )
-    planned_start = models.DateField("Início planejado")
-    planned_end = models.DateField("Término planejado")
-    status = models.CharField("Situação", max_length=12, choices=STATUSES, default="PLANNED")
+    planned_start = models.DateField(gettext_lazy("Planned Start"))
+    planned_end = models.DateField(gettext_lazy("Planned termination"))
+    status = models.CharField(gettext_lazy("Status"), max_length=12, choices=STATUSES, default="PLANNED")
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_%(class)ss"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_%(class)ss",
+        verbose_name=gettext_lazy("Created by"),
     )
 
     class Meta:
@@ -55,21 +63,25 @@ class ManagementGroup(TimeStampedUUIDModel):
     def clean(self):
         self.code = self.code.strip().upper()
         if self.planned_start and self.planned_end and self.planned_end < self.planned_start:
-            raise ValidationError({"planned_end": "O término deve ser posterior ou igual ao início."})
+            raise ValidationError(
+                {"planned_end": gettext("The end must be later or equal to the beginning.")}
+            )
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Encerre o registro; o histórico deve ser preservado.")
+        raise ValidationError(gettext("Close the record; the history must be preserved."))
 
 
 class Program(ManagementGroup):
-    pass
+    class Meta(ManagementGroup.Meta):
+        verbose_name = gettext_lazy("Program")
+        verbose_name_plural = gettext_lazy("Programs")
 
 
 class ManagementPortfolio(ManagementGroup):
-    title = models.CharField("Nome", max_length=255)
+    title = models.CharField(gettext_lazy("Name"), max_length=255)
     planning_plan = models.OneToOneField(
         "governance.ICTPlan",
-        verbose_name="PDTI",
+        verbose_name=gettext_lazy("IT tactical plan"),
         on_delete=models.PROTECT,
         null=True,
         blank=True,
@@ -78,23 +90,55 @@ class ManagementPortfolio(ManagementGroup):
 
     def clean(self):
         super().clean()
-        if self.planning_plan_id and self.planning_plan.kind not in {"PDTI", "CONSOLIDATED"}:
-            raise ValidationError({"planning_plan": "Associe um PDTI ou plano PETI/PDTI consolidado."})
+        if self.planning_plan_id and self.planning_plan.kind not in {
+            "PDTI",
+            "CONSOLIDATED",
+        }:
+            raise ValidationError(
+                {
+                    "planning_plan": gettext(
+                        "Associate a tactical IT plan or consolidated strategic/tactical IT plan."
+                    )
+                }
+            )
+
+    class Meta(ManagementGroup.Meta):
+        verbose_name = gettext_lazy("Management portfolio")
+        verbose_name_plural = gettext_lazy("Management portfolios")
 
 
 class ManagementMembership(TimeStampedUUIDModel):
     portfolio = models.ForeignKey(
-        ManagementPortfolio, on_delete=models.PROTECT, null=True, blank=True, related_name="memberships"
+        ManagementPortfolio,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="memberships",
+        verbose_name=gettext_lazy("Portfolio"),
     )
     program = models.ForeignKey(
-        Program, on_delete=models.PROTECT, null=True, blank=True, related_name="memberships"
+        Program,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="memberships",
+        verbose_name=gettext_lazy("Program"),
     )
     project = models.ForeignKey(
-        "work.Project", on_delete=models.PROTECT, null=True, blank=True, related_name="management_memberships"
+        "work.Project",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="management_memberships",
+        verbose_name=gettext_lazy("Project"),
     )
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Management membership")
+        verbose_name_plural = gettext_lazy("Management memberships")
         constraints = [
             models.CheckConstraint(
                 condition=(
@@ -132,7 +176,9 @@ class ManagementMembership(TimeStampedUUIDModel):
 
 class ManagementRelation(TimeStampedUUIDModel):
     kind = models.CharField(
-        "Relação", max_length=10, choices=[("RELATED", "Relacionado a"), ("DEPENDS", "Depende de")]
+        gettext_lazy("Relationship"),
+        max_length=10,
+        choices=[("RELATED", gettext_lazy("Related to")), ("DEPENDS", gettext_lazy("Depends on"))],
     )
     source_project = models.ForeignKey(
         "work.Project",
@@ -140,9 +186,15 @@ class ManagementRelation(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="management_relations_out",
+        verbose_name=gettext_lazy("Source project"),
     )
     source_program = models.ForeignKey(
-        Program, on_delete=models.PROTECT, null=True, blank=True, related_name="management_relations_out"
+        Program,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="management_relations_out",
+        verbose_name=gettext_lazy("Source program"),
     )
     target_project = models.ForeignKey(
         "work.Project",
@@ -150,14 +202,24 @@ class ManagementRelation(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="management_relations_in",
+        verbose_name=gettext_lazy("Target project"),
     )
     target_program = models.ForeignKey(
-        Program, on_delete=models.PROTECT, null=True, blank=True, related_name="management_relations_in"
+        Program,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="management_relations_in",
+        verbose_name=gettext_lazy("Target program"),
     )
-    justification = models.TextField("Justificativa")
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    justification = models.TextField(gettext_lazy("Reason"))
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Management relation")
+        verbose_name_plural = gettext_lazy("Management relations")
         constraints = [
             models.CheckConstraint(
                 condition=(
@@ -193,24 +255,47 @@ class ManagementRelation(TimeStampedUUIDModel):
 
 class ExecutiveReport(TimeStampedUUIDModel):
     project = models.ForeignKey(
-        "work.Project", on_delete=models.PROTECT, null=True, blank=True, related_name="executive_reports"
+        "work.Project",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="executive_reports",
+        verbose_name=gettext_lazy("Project"),
     )
     program = models.ForeignKey(
-        Program, on_delete=models.PROTECT, null=True, blank=True, related_name="executive_reports"
+        Program,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="executive_reports",
+        verbose_name=gettext_lazy("Program"),
     )
     portfolio = models.ForeignKey(
-        ManagementPortfolio, on_delete=models.PROTECT, null=True, blank=True, related_name="executive_reports"
+        ManagementPortfolio,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="executive_reports",
+        verbose_name=gettext_lazy("Portfolio"),
     )
-    comment = models.TextField("Comentário")
+    comment = models.TextField(gettext_lazy("Comment"))
     health = models.CharField(
-        "Avaliação do gestor",
+        gettext_lazy("Assessment of the manager"),
         max_length=12,
-        choices=[("ON_TRACK", "Em dia"), ("ATTENTION", "Atenção"), ("CRITICAL", "Crítico")],
+        choices=[
+            ("ON_TRACK", gettext_lazy("On track")),
+            ("ATTENTION", gettext_lazy("Warning")),
+            ("CRITICAL", gettext_lazy("Critical")),
+        ],
     )
-    next_steps = models.TextField("Próximos passos", blank=True)
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    next_steps = models.TextField(gettext_lazy("Next steps"), blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Executive report")
+        verbose_name_plural = gettext_lazy("Executive reports")
         ordering = ["-created_at", "-pk"]
         constraints = [
             models.CheckConstraint(
@@ -225,8 +310,8 @@ class ExecutiveReport(TimeStampedUUIDModel):
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
-            raise ValidationError("Publique um novo informe para corrigir o anterior.")
+            raise ValidationError(gettext("Post a new report to correct the previous one."))
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Informes são históricos e não podem ser excluídos.")
+        raise ValidationError(gettext("Reports are historical and cannot be deleted."))

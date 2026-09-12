@@ -1,97 +1,98 @@
 {% extends "management/base.html" %}
-{% block title %}Controles efetivos{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Effective controls" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
   <div>
-    <span class="eyebrow text-primary">Conformidade · Rastreabilidade</span>
-    <h1>Controles efetivos</h1>
-    <p>Controles das linhas de base vigentes e o último resultado aprovado que compõe os painéis.</p>
+    <span class="eyebrow text-primary">{% translate "Compliance · Traceability" %}</span>
+    <h1>{% translate "Effective controls" %}</h1>
+    <p>{% translate "Controls of the existing baselines and the last approved result that composes the panels." %}</p>
   </div>
 </div>
 
-<section class="panel mb-3" aria-label="Resumo dos controles efetivos">
+<section class="panel mb-3" aria-label="{% translate "Summary of effective controls" %}">
   <div class="row g-3">
-    <div class="col-md-4"><span class="text-muted d-block">Resultado do filtro</span><strong class="h3">{{ total }}</strong> controle{{ total|pluralize }}</div>
-    <div class="col-md-4"><span class="text-muted d-block">Cobertura aprovada no escopo</span><strong class="h3">{{ posture.coverage }}%</strong> <span>{{ posture.evaluated_count }} de {{ posture.control_count }}</span></div>
-    <div class="col-md-4"><span class="text-muted d-block">Maturidade média atual / meta</span><strong class="h3">{{ posture.maturity.current|floatformat:1|default:"—" }} / {{ posture.maturity.target|floatformat:1|default:"—" }}</strong></div>
+    <div class="col-md-4"><span class="text-muted d-block">{% translate "Filter Output" %}</span><strong class="h3">{{ total }}</strong> {% blocktranslate count count=total %}control{% plural %}controls{% endblocktranslate %}</div>
+    <div class="col-md-4"><span class="text-muted d-block">{% translate "Coverage approved in scope" %}</span><strong class="h3">{{ posture.coverage }}%</strong> <span>{{ posture.evaluated_count }} {% translate "of" %} {{ posture.control_count }}</span></div>
+    <div class="col-md-4"><span class="text-muted d-block">{% translate "Average Maturity Current / Meta" %}</span><strong class="h3">{{ posture.maturity.current|floatformat:1|default:"—" }} / {{ posture.maturity.target|floatformat:1|default:"—" }}</strong></div>
   </div>
-  {% if applied_filters %}<div class="filter-summary mt-3" role="status"><strong>Filtro aplicado:</strong> {{ applied_filters|join:" · " }} {% module_link 'compliance:effective-control-list' %}<a href="{% url 'compliance:effective-control-list' %}">Limpar filtro</a>{% endmodule_link %}</div>{% endif %}
+  {% if applied_filters %}<div class="filter-summary mt-3" role="status"><strong>{% translate "Filter applied:" %}</strong> {{ applied_filters|join:" · " }} {% module_link "compliance:effective-control-list" %}<a href="{% url 'compliance:effective-control-list' %}">{% translate "Clear Filter" %}</a>{% endmodule_link %}</div>{% endif %}
 </section>
 
-<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar controles efetivos">
+<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter effective controls" %}">
   <div class="filter-search">
-    <label class="visually-hidden" for="effective-q">Pesquisar</label>
-    <input class="form-control" id="effective-q" name="q" type="search" value="{{ query }}" placeholder="Programa, controle ou fonte">
+    <label class="visually-hidden" for="effective-q">{% translate "Search" %}</label>
+    <input class="form-control" id="effective-q" name="q" type="search" value="{{ query }}" placeholder="{% translate "Program, control or source" %}">
   </div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="form-label" for="effective-evaluation">Avaliação</label>
+          <label class="form-label" for="effective-evaluation">{% translate "Evaluation" %}</label>
           <select class="form-select" id="effective-evaluation" name="evaluation">
-          <option value="">Todas</option>{% for value, label in evaluation_choices %}<option value="{{ value }}"{% if evaluation == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <option value="">{% translate "All" %}</option>{% for value, label in evaluation_choices %}<option value="{{ value }}"{% if evaluation == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
         <div class="filter-field">
-          <label class="form-label" for="effective-result">Resultado</label>
+          <label class="form-label" for="effective-result">{% translate "Result" %}</label>
           <select class="form-select" id="effective-result" name="result">
-          <option value="">Todos</option>{% for value, label in result_choices %}<option value="{{ value }}"{% if result == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <option value="">{% translate "All" %}</option>{% for value, label in result_choices %}<option value="{{ value }}"{% if result == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
         <div class="filter-field">
-          <label class="form-label" for="effective-classification">Classe</label>
+          <label class="form-label" for="effective-classification">{% translate "Class" %}</label>
           <select class="form-select" id="effective-classification" name="classification">
-          <option value="">Todas</option>{% for value, label in classification_choices %}<option value="{{ value }}"{% if classification == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <option value="">{% translate "All" %}</option>{% for value, label in classification_choices %}<option value="{{ value }}"{% if classification == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
         <div class="filter-field">
-          <label class="form-label" for="effective-source">Fonte</label>
+          <label class="form-label" for="effective-source">{% translate "Source" %}</label>
           <select class="form-select" id="effective-source" name="source">
-          <option value="">Todas</option>{% for value in source_choices %}<option value="{{ value }}"{% if source == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
+          <option value="">{% translate "All" %}</option>{% for value in source_choices %}<option value="{{ value }}"{% if source == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
           </select>
         </div>
         <div class="filter-field">
-          <label class="form-label" for="effective-issue">Lacuna</label>
+          <label class="form-label" for="effective-issue">{% translate "Gap" %}</label>
           <select class="form-select" id="effective-issue" name="issue">
-          <option value="">Todas</option>{% for value, label in issue_choices %}<option value="{{ value }}"{% if issue == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <option value="">{% translate "All" %}</option>{% for value, label in issue_choices %}<option value="{{ value }}"{% if issue == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
         <div class="filter-field">
-          <label class="form-label" for="effective-maturity">Maturidade</label>
+          <label class="form-label" for="effective-maturity">{% translate "Maturity" %}</label>
           <select class="form-select" id="effective-maturity" name="maturity">
-          <option value="">Todas</option>{% for value, label in maturity_choices %}<option value="{{ value }}"{% if maturity == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <option value="">{% translate "All" %}</option>{% for value, label in maturity_choices %}<option value="{{ value }}"{% if maturity == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>{% module_link 'compliance:effective-control-list' hide %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'compliance:effective-control-list' %}" title="Limpar" aria-label="Limpar">{% include "_action_icon.html" with name="clear" label="Limpar" %}</a>{% endmodule_link %}
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% module_link "compliance:effective-control-list" hide %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'compliance:effective-control-list' %}" title="{% translate "Clear" %}" aria-label="{% translate "Clear" %}">{% include "_action_icon.html" with name="clear" label=_("Clear") %}</a>{% endmodule_link %}
 </form>
 
 <div class="panel table-responsive operational-table">
   <table class="table table-hover align-middle mb-0">
-    <thead><tr><th>Programa</th><th>Controle</th><th>Classe / fontes {% include "management/_context_help.html" with label="MCR e DSR" text="MCR: requisito mínimo de conformidade. DSR: requisito discricionário de segurança, adotado por decisão institucional." only %}</th><th>Execução</th><th>Testes</th><th>RASCI {% include "management/_context_help.html" with label="RASCI" text="Matriz de responsabilidades: R executa; A responde pelo resultado; S apoia; C é consultado; I é informado." only %}</th><th>Exceção</th><th>Última avaliação aprovada efetiva</th></tr></thead>
+    <thead><tr><th>{% translate "Program" %}</th><th>{% translate "Control" %}</th><th>{% translate "Class / fonts" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}</th><th>{% translate "Implementation" %}</th><th>{% translate "Tests" %}</th><th>{% translate "RASCI" %} {% include "management/_context_help.html" with label=_("RASCI") text=_("Matrix of responsibilities: R executes; A responds to the result; S supports; C is consulted; I is informed.") only %}</th><th>{% translate "Exception" %}</th><th>{% translate "Last effective approved evaluation" %}</th></tr></thead>
     <tbody>
       {% for row in page %}
         <tr>
-          <td data-label="Programa">{% module_link 'compliance:program-detail' %}<a href="{% url 'compliance:program-detail' row.program.pk %}">{{ row.program.code }}</a>{% endmodule_link %}</td>
-          <td data-label="Controle">{% module_link 'compliance:control-detail' %}<a href="{% url 'compliance:control-detail' row.control.pk %}"><strong>{{ row.control.code }}</strong></a>{% endmodule_link %}<br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span>{% if row.can_start_campaign %}<br>{% module_link 'compliance:campaign-create' %}<a href="{% url 'compliance:campaign-create' row.program.pk %}?control={{ row.program_control.pk }}">Avaliar este controle</a>{% endmodule_link %}{% endif %}</td>
-          <td data-label="Classe / fontes">{{ row.program_control.get_classification_display }}<br><span class="text-muted">{{ row.origins|join:", "|default:"Sem origem declarada" }}</span></td>
-          <td data-label="Execução">{{ row.program_control.get_execution_mode_display }}{% if row.inherited_assessment %}<br><span class="badge text-bg-info">Resultado central herdado</span>{% endif %}</td>
-          <td data-label="Testes">{% if not row.approved_test_count %}<span class="badge text-bg-warning">Procedimento pendente de aprovação</span><br>{% endif %}{{ row.test_count }} cadastrado{{ row.test_count|pluralize }}{% if row.active_test_count != row.test_count %}<br><span class="text-muted">{{ row.active_test_count }} ativo{{ row.active_test_count|pluralize }}</span>{% endif %}</td>
-          <td data-label="RASCI">{% if row.rasci_gap %}<span class="text-danger">R ou A ausente/inválido</span>{% else %}<span class="text-success">R e A válidos</span>{% endif %}</td>
-          <td data-label="Exceção">{% if row.exception %}<span class="badge text-bg-warning">Efetiva até {{ row.exception.valid_until|date:"d/m/Y" }}</span>{% else %}—{% endif %}</td>
-          <td data-label="Última avaliação aprovada efetiva">
+          <td data-label="{% translate "Program" %}">{% module_link "compliance:program-detail" %}<a href="{% url 'compliance:program-detail' row.program.pk %}">{{ row.program.code }}</a>{% endmodule_link %}</td>
+          <td data-label="{% translate "Control" %}">{% module_link "compliance:control-detail" %}<a href="{% url 'compliance:control-detail' row.control.pk %}"><strong>{{ row.control.code }}</strong></a>{% endmodule_link %}<br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span>{% if row.can_start_campaign %}<br>{% module_link "compliance:campaign-create" %}<a href="{% url 'compliance:campaign-create' row.program.pk %}?control={{ row.program_control.pk }}">{% translate "Evaluate this control" %}</a>{% endmodule_link %}{% endif %}</td>
+          <td data-label="{% translate "Class / fonts" %}">{{ row.program_control.get_classification_display }}<br><span class="text-muted">{{ row.origins|join:", "|default:_("Undeclared") }}</span></td>
+          <td data-label="{% translate "Implementation" %}">{{ row.program_control.get_execution_mode_display }}{% if row.inherited_assessment %}<br><span class="badge text-bg-info">{% translate "Inherited central result" %}</span>{% endif %}</td>
+          <td data-label="{% translate "Tests" %}">{% if not row.approved_test_count %}<span class="badge text-bg-warning">{% translate "Pending approval procedure" %}</span><br>{% endif %}{{ row.test_count }} {% blocktranslate count count=row.test_count %}registered test{% plural %}registered tests{% endblocktranslate %}{% if row.active_test_count != row.test_count %}<br><span class="text-muted">{{ row.active_test_count }} {% blocktranslate count count=row.active_test_count %}active test{% plural %}active tests{% endblocktranslate %}</span>{% endif %}</td>
+          <td data-label="{% translate "RASCI" %}">{% if row.rasci_gap %}<span class="text-danger">{% translate "Absent or invalid R or A" %}</span>{% else %}<span class="text-success">{% translate "R and A valid" %}</span>{% endif %}</td>
+          <td data-label="{% translate "Exception" %}">{% if row.exception %}<span class="badge text-bg-warning">{% translate "Effective up to" %} {{ row.exception.valid_until|date:"SHORT_DATE_FORMAT" }}</span>{% else %}—{% endif %}</td>
+          <td data-label="{% translate "Last effective approved evaluation" %}">
             {% if row.assessment %}
-              {% if row.inherited_assessment %}<strong>{{ row.result_label }}</strong>{% else %}{% module_link 'compliance:assessment-detail' %}<a href="{% url 'compliance:assessment-detail' row.assessment.pk %}"><strong>{{ row.result_label }}</strong></a>{% endmodule_link %}{% endif %}
-              <br><span class="text-muted">{{ row.assessment.approved_at|date:"d/m/Y H:i" }} · maturidade {{ row.actual_maturity|default:"—" }}</span>
-            {% elif row.exception %}<span class="text-muted">Desconsiderada pela exceção efetiva</span>
-            {% else %}<span class="text-muted">Não avaliado</span>{% endif %}
+              {% if row.inherited_assessment %}<strong>{{ row.result_label }}</strong>{% else %}{% module_link "compliance:assessment-detail" %}<a href="{% url 'compliance:assessment-detail' row.assessment.pk %}"><strong>{{ row.result_label }}</strong></a>{% endmodule_link %}{% endif %}
+              <br><span class="text-muted">{{ row.assessment.approved_at|date:"SHORT_DATETIME_FORMAT" }} {% translate "· maturity" %} {{ row.actual_maturity|default:"—" }}</span>
+            {% elif row.exception %}<span class="text-muted">{% translate "Unconsidered by the effective exception" %}</span>
+            {% else %}<span class="text-muted">{% translate "Not evaluated" %}</span>{% endif %}
           </td>
         </tr>
-      {% empty %}<tr><td colspan="8" class="py-5 text-center text-muted">Nenhum controle corresponde aos filtros aplicados.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="8" class="py-5 text-center text-muted">{% translate "No control corresponds to the applied filters." %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

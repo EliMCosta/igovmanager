@@ -2,23 +2,41 @@
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
 
 
 class BacklogState(models.TextChoices):
-    PENDING = "PENDING", "Pendente"
-    DONE = "DONE", "Concluído"
-    ARCHIVED = "ARCHIVED", "Arquivado"
+    PENDING = "PENDING", gettext_lazy("Pending")
+    DONE = "DONE", gettext_lazy("Completed")
+    ARCHIVED = "ARCHIVED", gettext_lazy("Archived")
 
 
 class BacklogItem(TimeStampedUUIDModel):
-    project = models.ForeignKey("work.Project", on_delete=models.PROTECT, related_name="backlog_items")
-    delivery = models.OneToOneField("work.Task", on_delete=models.PROTECT, related_name="backlog_entry")
-    position = models.PositiveIntegerField(default=0)
-    state = models.CharField(max_length=12, choices=BacklogState.choices, default=BacklogState.PENDING)
+    project = models.ForeignKey(
+        "work.Project",
+        on_delete=models.PROTECT,
+        related_name="backlog_items",
+        verbose_name=gettext_lazy("Project"),
+    )
+    delivery = models.OneToOneField(
+        "work.Task",
+        on_delete=models.PROTECT,
+        related_name="backlog_entry",
+        verbose_name=gettext_lazy("Delivery"),
+    )
+    position = models.PositiveIntegerField(default=0, verbose_name=gettext_lazy("Position"))
+    state = models.CharField(
+        max_length=12,
+        choices=BacklogState.choices,
+        default=BacklogState.PENDING,
+        verbose_name=gettext_lazy("Status"),
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Backlog item")
+        verbose_name_plural = gettext_lazy("Backlog items")
         ordering = ["position", "created_at", "pk"]
 
     @property
@@ -47,30 +65,39 @@ class BacklogItem(TimeStampedUUIDModel):
         if self.delivery_id and (
             self.delivery.project_id != self.project_id or self.delivery.structure_type != "PACKAGE"
         ):
-            raise ValidationError("O Backlog exige uma entrega do mesmo projeto.")
+            raise ValidationError(gettext("Backlog requires delivery of the same project."))
 
     def __str__(self):
         return self.title
 
 
 class SprintState(models.TextChoices):
-    PLANNED = "PLANNED", "Planejada"
-    ACTIVE = "ACTIVE", "Ativa"
-    CLOSED = "CLOSED", "Encerrada"
-    CANCELLED = "CANCELLED", "Cancelada"
+    PLANNED = "PLANNED", gettext_lazy("Planned")
+    ACTIVE = "ACTIVE", gettext_lazy("Active")
+    CLOSED = "CLOSED", gettext_lazy("Closed")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class Sprint(TimeStampedUUIDModel):
-    project = models.ForeignKey("work.Project", on_delete=models.PROTECT, related_name="sprints")
-    title = models.CharField("Título", max_length=160)
-    goal = models.TextField("Objetivo", blank=True)
-    start_date = models.DateField("Início")
-    end_date = models.DateField("Término")
-    state = models.CharField(max_length=12, choices=SprintState.choices, default=SprintState.PLANNED)
-    closed_at = models.DateTimeField(null=True, blank=True)
-    cancellation_reason = models.TextField(blank=True)
+    project = models.ForeignKey(
+        "work.Project", on_delete=models.PROTECT, related_name="sprints", verbose_name=gettext_lazy("Project")
+    )
+    title = models.CharField(gettext_lazy("Title"), max_length=160)
+    goal = models.TextField(gettext_lazy("Objective"), blank=True)
+    start_date = models.DateField(gettext_lazy("Start"))
+    end_date = models.DateField(gettext_lazy("End"))
+    state = models.CharField(
+        max_length=12,
+        choices=SprintState.choices,
+        default=SprintState.PLANNED,
+        verbose_name=gettext_lazy("Status"),
+    )
+    closed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Closing date"))
+    cancellation_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Cancellation reason"))
 
     class Meta:
+        verbose_name = gettext_lazy("Sprint")
+        verbose_name_plural = gettext_lazy("Sprints")
         ordering = ["-start_date", "created_at", "pk"]
         constraints = [
             models.CheckConstraint(
@@ -93,18 +120,27 @@ class Sprint(TimeStampedUUIDModel):
                 self.project.planned_start <= self.start_date <= self.end_date <= self.project.planned_end
             )
         ):
-            raise ValidationError("A Sprint deve estar dentro do período do projeto.")
+            raise ValidationError(gettext("Sprint should be within the project period."))
 
 
 class SprintItem(TimeStampedUUIDModel):
-    sprint = models.ForeignKey(Sprint, on_delete=models.PROTECT, related_name="items")
-    item = models.ForeignKey(BacklogItem, on_delete=models.PROTECT, related_name="sprint_entries")
-    position = models.PositiveIntegerField(default=0)
-    allocated = models.BooleanField(default=True)
+    sprint = models.ForeignKey(
+        Sprint, on_delete=models.PROTECT, related_name="items", verbose_name=gettext_lazy("Sprint")
+    )
+    item = models.ForeignKey(
+        BacklogItem,
+        on_delete=models.PROTECT,
+        related_name="sprint_entries",
+        verbose_name=gettext_lazy("Item"),
+    )
+    position = models.PositiveIntegerField(default=0, verbose_name=gettext_lazy("Position"))
+    allocated = models.BooleanField(default=True, verbose_name=gettext_lazy("Allocated"))
     # Snapshot preserved after the Sprint ends, without restricted task data.
-    result = models.JSONField(default=dict, blank=True)
+    result = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Result"))
 
     class Meta:
+        verbose_name = gettext_lazy("Sprint item")
+        verbose_name_plural = gettext_lazy("Sprint items")
         ordering = ["position", "created_at", "pk"]
         constraints = [
             models.UniqueConstraint(fields=["sprint", "item"], name="work_sprint_item_unique"),
@@ -115,4 +151,4 @@ class SprintItem(TimeStampedUUIDModel):
 
     def clean(self):
         if self.sprint_id and self.item_id and self.sprint.project_id != self.item.project_id:
-            raise ValidationError("O item deve pertencer ao mesmo projeto da Sprint.")
+            raise ValidationError(gettext("The item must belong to the same Sprint project."))

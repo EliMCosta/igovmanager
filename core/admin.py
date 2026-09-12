@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
+from django.utils.translation import gettext
 
 from core.models import (
     AccessRole,
@@ -39,9 +40,7 @@ class CapabilityAdminMixin:
         if not self.configuration_capability:
             return False
         return all(
-            has_action_capability(
-                request.user, self.configuration_capability, action, unit_id=unit_id
-            )
+            has_action_capability(request.user, self.configuration_capability, action, unit_id=unit_id)
             for unit_id in self._permission_unit_ids(obj)
         )
 
@@ -74,9 +73,9 @@ class CapabilityAdminMixin:
         if change:
             original = self.model.objects.get(pk=obj.pk)
             if not self._has_permission(request, action, original):
-                raise PermissionDenied("O registro está fora do seu escopo de unidade.")
+                raise PermissionDenied(gettext("The record is beyond your scope of unity."))
         if not self._has_permission(request, action, obj):
-            raise PermissionDenied("O registro está fora do seu escopo de unidade.")
+            raise PermissionDenied(gettext("The record is beyond your scope of unity."))
         super().save_model(request, obj, form, change)
 
     def has_module_permission(self, request):

@@ -1,6 +1,7 @@
 from copy import copy
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from integrations.models import ExternalMapping, GLPIConnection
@@ -16,7 +17,7 @@ class ReconciliationInputSerializer(serializers.Serializer):
 
     def validate_confirmed(self, value):
         if not value:
-            raise serializers.ValidationError("Confirme explicitamente a conciliação.")
+            raise serializers.ValidationError(gettext("Confirm the conciliation explicitly."))
         return value
 
 
@@ -60,7 +61,9 @@ class GLPIConnectionSerializer(serializers.ModelSerializer):
                 if missing:
                     raise serializers.ValidationError(
                         {
-                            key: "Redigite este segredo ao alterar o destino ou a política da conexão."
+                            key: gettext(
+                                "Retype this secret by changing the destination or connection policy."
+                            )
                             for key in missing
                         }
                     )

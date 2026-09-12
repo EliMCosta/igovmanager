@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from django.utils.translation import gettext, gettext_lazy
+
 from .models import (
     CAPABILITY_METADATA,
     CONFIGURATION_CAPABILITIES,
@@ -78,7 +80,9 @@ def granular_capability_definitions() -> dict[str, tuple[str, str, str]]:
                     metadata[1]
                     if metadata
                     else f"{CapabilityCode(code).label if code in CapabilityCode.values else resource} — {action}",
-                    f"Permissão explícita de {action} para {resource}.",
+                    gettext("Explicit permission from {value0} to {value1}.").format(
+                        value0=f"{action}", value1=f"{resource}"
+                    ),
                 ),
             )
     return definitions
@@ -101,13 +105,13 @@ VIEWER_READ_CAPABILITIES = {
 
 PROTECTED_ROLE_DEFINITIONS = {
     Role.ADMIN: (
-        "Administrador",
-        "Administra a configuração de acesso; papéis de negócio são atribuídos separadamente.",
+        gettext_lazy("Administrator"),
+        gettext_lazy("Manages access configuration; business roles are assigned separately."),
         set(CONFIGURATION_CAPABILITIES),
     ),
     Role.GOVERNANCE_MANAGER: (
-        "Gestor de governança",
-        "Coordena estratégia, governança e a primeira linha de conformidade.",
+        gettext_lazy("Governance manager"),
+        gettext_lazy("Coordinate strategy, governance and the first line of compliance."),
         {
             CapabilityCode.GOVERNANCE_MANAGE,
             CapabilityCode.PLANNING_MANAGE,
@@ -141,8 +145,8 @@ PROTECTED_ROLE_DEFINITIONS = {
         },
     ),
     Role.COMPLIANCE_MANAGER: (
-        "Gestor de conformidade",
-        "Atua como segunda linha e coordena auditorias externas e achados.",
+        gettext_lazy("Compliance manager"),
+        gettext_lazy("It acts as a second line and coordinates external audits and findings."),
         {
             CapabilityCode.COMPLIANCE_VIEW,
             CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
@@ -151,8 +155,8 @@ PROTECTED_ROLE_DEFINITIONS = {
         },
     ),
     Role.SERVICE_ARCHITECT: (
-        "Arquiteto de serviços",
-        "Mantém o catálogo técnico, a topologia e análises operacionais.",
+        gettext_lazy("Service Architect"),
+        gettext_lazy("Maintains the technical catalogue, topology and operational analysis."),
         {
             CapabilityCode.SERVICES_MANAGE,
             CapabilityCode.APPLICATIONS_MANAGE,
@@ -170,8 +174,8 @@ PROTECTED_ROLE_DEFINITIONS = {
         },
     ),
     Role.CONTRACT_MANAGER: (
-        "Gestor de contrato",
-        "Administra fornecedores, contratos, fiscalizações e importações contratuais.",
+        gettext_lazy("Contract manager"),
+        gettext_lazy("Administers suppliers, contracts, contractual reviews and contractual imports."),
         {
             CapabilityCode.SUPPLIERS_MANAGE,
             CapabilityCode.CONTRACTS_MANAGE,
@@ -186,8 +190,8 @@ PROTECTED_ROLE_DEFINITIONS = {
         },
     ),
     Role.CONTRACT_INSPECTOR: (
-        "Fiscal de contrato",
-        "Registra fiscalizações, instrumentos e medições contratuais.",
+        gettext_lazy("Contract reviewer"),
+        gettext_lazy("Registers contractual reviews, instruments and contractual measurements."),
         {
             CapabilityCode.CONTRACTS_INSPECT,
             CapabilityCode.CONTRACTS_INSPECT_REVIEW,
@@ -196,18 +200,18 @@ PROTECTED_ROLE_DEFINITIONS = {
         },
     ),
     Role.EDITOR: (
-        "Editor",
-        "Prepara conteúdo para publicação.",
+        gettext_lazy("Editor"),
+        gettext_lazy("Prepares content for publication."),
         {CapabilityCode.PAGES_MANAGE, CapabilityCode.PUBLICATIONS_PREPARE},
     ),
     Role.PUBLISHER: (
-        "Publicador",
-        "Revisa, publica e retira conteúdo do portal.",
+        gettext_lazy("Publisher"),
+        gettext_lazy("Review, publish and remove content from the portal."),
         {CapabilityCode.PUBLICATIONS_REVIEW},
     ),
     Role.AUDITOR: (
-        "Auditor",
-        "Consulta trilhas e evidências operacionais com independência da conformidade.",
+        gettext_lazy("Auditor"),
+        gettext_lazy("Consultation trails and operational evidence with independence of compliance."),
         {
             CapabilityCode.CONTRACT_IMPORT_VIEW,
             CapabilityCode.JOBS_VIEW,
@@ -218,8 +222,8 @@ PROTECTED_ROLE_DEFINITIONS = {
         },
     ),
     Role.VIEWER: (
-        "Leitor",
-        "Consulta dados no escopo atribuído.",
+        gettext_lazy("Reader"),
+        gettext_lazy("Consult data in the assigned scope."),
         VIEWER_READ_CAPABILITIES,
     ),
 }
@@ -273,3 +277,36 @@ def ensure_access_catalog() -> None:
         ],
         ignore_conflicts=True,
     )
+
+
+# Original built-in labels identify untouched metadata in existing installations.
+ORIGINAL_ROLE_LABELS = {
+    "ADMIN": (
+        "Administrador",
+        "Administra a configuração de acesso; papéis de negócio são atribuídos separadamente.",
+    ),
+    "GOVERNANCE_MANAGER": (
+        "Gestor de governança",
+        "Coordena estratégia, governança e a primeira linha de conformidade.",
+    ),
+    "COMPLIANCE_MANAGER": (
+        "Gestor de conformidade",
+        "Atua como segunda linha e coordena auditorias externas e achados.",
+    ),
+    "SERVICE_ARCHITECT": (
+        "Arquiteto de serviços",
+        "Mantém o catálogo técnico, a topologia e análises operacionais.",
+    ),
+    "CONTRACT_MANAGER": (
+        "Gestor de contrato",
+        "Administra fornecedores, contratos, fiscalizações e importações contratuais.",
+    ),
+    "CONTRACT_INSPECTOR": (
+        "Fiscal de contrato",
+        "Registra fiscalizações, instrumentos e medições contratuais.",
+    ),
+    "EDITOR": ("Editor", "Prepara conteúdo para publicação."),
+    "PUBLISHER": ("Publicador", "Revisa, publica e retira conteúdo do portal."),
+    "AUDITOR": ("Auditor", "Consulta trilhas e evidências operacionais com independência da conformidade."),
+    "VIEWER": ("Leitor", "Consulta dados no escopo atribuído."),
+}

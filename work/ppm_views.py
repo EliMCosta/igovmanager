@@ -6,6 +6,8 @@ from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.permissions import has_action_capability
@@ -190,13 +192,17 @@ def group_edit(request, kind, pk=None):
             for action in ("create", "read", "update")
         ):
             raise PermissionDenied(
-                "A criação e associação exige permissão para criar, consultar e administrar portfólios em toda a abrangência do PDTI."
+                gettext(
+                    "The creation and association requires permission to create, consult and manage portfolios across the entire scope of the IT tactical plan."
+                )
             )
         revision = planning_plan.current_revision or planning_plan.revisions.order_by("-revision").first()
         initial = {
             "title": planning_plan.title,
-            "description": f"Portfólio de execução de {planning_plan}.",
-            "objective": f"Reunir os projetos que executam {planning_plan.title}.",
+            "description": gettext("Execution portfolio of {value0}.").format(value0=f"{planning_plan}"),
+            "objective": gettext("Gather projects that run {value0}.").format(
+                value0=f"{planning_plan.title}"
+            ),
             "unit": portfolio_unit_id(planning_plan),
         }
         if revision:
@@ -246,18 +252,23 @@ def group_edit(request, kind, pk=None):
         {
             "form": form,
             "date_suggestion": suggested_group_dates(request.user, instance) if instance else None,
-            "description": f"Revise os dados sugeridos. Ao salvar, o portfólio será criado e associado a {planning_plan}."
+            "description": gettext(
+                "Review the suggested data. When saving, the portfolio will be created and associated with {value0}."
+            ).format(value0=f"{planning_plan}")
             if planning_plan
-            else f"Responsável e período preenchidos para revisão. O vínculo com {origin} será feito se a opção abaixo estiver marcada."
+            else gettext(
+                "Responsible and completed period for review. Link with {value0} will be done if the option below is checked."
+            ).format(value0=f"{origin}")
             if origin
-            else "Informe nome, objetivo e período. O código pode ser gerado automaticamente.",
-            "title": ("Editar " if pk else "Novo ") + ("programa" if kind == "program" else "portfólio"),
+            else gettext("Enter name, target and period. The code can be generated automatically."),
+            "title": (gettext("Edit") if pk else gettext("New"))
+            + ("programa" if kind == "program" else gettext("portfolio")),
             "cancel_url": reverse("management:planning-portfolio", args=[planning_plan.pk])
             if planning_plan
             else record_url(instance)
             if instance
             else reverse("management:ppm-dashboard"),
-            "submit_label": "Criar e associar portfólio" if planning_plan else "Salvar",
+            "submit_label": gettext("Create and associate portfolio") if planning_plan else gettext("Save"),
         },
     )
 
@@ -278,9 +289,9 @@ def planning_portfolio(request, pk):
     candidates = candidates.filter(pk__in=[obj.pk for obj in candidates if can_manage(request.user, obj)])
     form = forms.Form(request.POST if request.method == "POST" else None)
     form.fields["portfolio"] = forms.ModelChoiceField(
-        label="Portfólio existente",
+        label=gettext("Existing portfolio"),
         queryset=candidates,
-        help_text="Ao salvar, este portfólio será associado ao PDTI.",
+        help_text=gettext("By saving, this portfolio will be associated with the IT tactical plan."),
     )
     matches = list(candidates.filter(title=plan.title)[:2])
     if len(matches) == 1:
@@ -293,17 +304,19 @@ def planning_portfolio(request, pk):
         except ValidationError as exc:
             form.add_error(None, exc.messages)
         else:
-            messages.success(request, "PDTI associado ao portfólio.")
+            messages.success(request, gettext("IT tactical plan associated with the portfolio."))
             return redirect(record_url(portfolio))
     return render(
         request,
         "management/planning_portfolio_form.html",
         {
             "form": form,
-            "title": f"Portfólio de {plan.code}",
+            "title": format_lazy(gettext_lazy("Portfolio of {value0}"), value0=f"{plan.code}"),
             "plan": plan,
-            "description": "Associe um portfólio existente ou crie o portfólio do PDTI com os dados do plano.",
-            "submit_label": "Associar ao PDTI",
+            "description": gettext(
+                "Associate an existing portfolio or create the tactical IT plan portfolio with the plan data."
+            ),
+            "submit_label": gettext("Associate with the IT Tactical Plan"),
             "has_portfolios": candidates.exists(),
             "can_create_portfolio": all(
                 has_action_capability(
@@ -324,7 +337,7 @@ def choice(actor, value):
     try:
         kind, pk = value.split(":", 1)
     except ValueError as exc:
-        raise ValidationError("Selecione um registro.") from exc
+        raise ValidationError(gettext("Select a record.")) from exc
     return resolve(actor, kind, pk)
 
 
@@ -367,7 +380,7 @@ def action(request, kind, pk, operation):
         messages.error(request, " ".join(exc.messages))
         return dashboard(request, kind, pk, action_form=form, status=400)
     else:
-        messages.success(request, "Registro atualizado.")
+        messages.success(request, gettext("Record's up."))
     anchors = {
         "report": "ppm-reports",
         "associate": "ppm-associations",

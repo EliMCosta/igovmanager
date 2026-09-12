@@ -16,8 +16,11 @@ from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
+from django.utils.translation import gettext, gettext_lazy
 
+from core.fields import MoneyField
 from core.identity import ImmutableIdentityModel
+from core.localization import default_time_zone, format_date
 from core.models import CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
 from core.permissions import has_action_capability
 
@@ -47,47 +50,51 @@ def validate_cnpj(value: str) -> None:
 
 
 class ServiceType(models.TextChoices):
-    BUSINESS = "BUSINESS", "Serviço de negócio"
-    TECHNICAL = "TECHNICAL", "Serviço técnico"
+    BUSINESS = "BUSINESS", gettext_lazy("Business service")
+    TECHNICAL = "TECHNICAL", gettext_lazy("Technical service")
 
 
 class Criticality(models.TextChoices):
-    LOW = "LOW", "Baixa"
-    MEDIUM = "MEDIUM", "Média"
-    HIGH = "HIGH", "Alta"
-    CRITICAL = "CRITICAL", "Crítica"
+    LOW = "LOW", gettext_lazy("Low")
+    MEDIUM = "MEDIUM", gettext_lazy("Medium")
+    HIGH = "HIGH", gettext_lazy("High")
+    CRITICAL = "CRITICAL", gettext_lazy("Critical")
 
 
 class Lifecycle(models.TextChoices):
-    PLANNED = "PLANNED", "Planejado"
-    ACTIVE = "ACTIVE", "Ativo"
-    SUSPENDED = "SUSPENDED", "Suspenso"
-    RETIRING = "RETIRING", "Em retirada"
-    RETIRED = "RETIRED", "Retirado"
+    PLANNED = "PLANNED", gettext_lazy("Planned")
+    ACTIVE = "ACTIVE", gettext_lazy("Active")
+    SUSPENDED = "SUSPENDED", gettext_lazy("Suspended")
+    RETIRING = "RETIRING", gettext_lazy("Withdrawal")
+    RETIRED = "RETIRED", gettext_lazy("Withdrawn")
 
 
 class ReferenceValueKind(models.TextChoices):
-    SERVICE_CATEGORY = "SERVICE_CATEGORY", "Categoria de serviço"
-    PROCESS_CATEGORY = "PROCESS_CATEGORY", "Categoria de processo"
-    BUSINESS_CAPABILITY = "BUSINESS_CAPABILITY", "Capacidade de negócio"
-    SUPPLIER_CATEGORY = "SUPPLIER_CATEGORY", "Categoria de fornecedor"
-    RISK_CATEGORY = "RISK_CATEGORY", "Categoria de risco"
-    CHANGE_TYPE = "CHANGE_TYPE", "Tipo de mudança"
-    INDICATOR_UNIT = "INDICATOR_UNIT", "Unidade de medida"
-    CONTINUITY_STRATEGY = "CONTINUITY_STRATEGY", "Estratégia de continuidade"
-    EXERCISE_TYPE = "EXERCISE_TYPE", "Tipo de exercício"
-    OBLIGATION_FREQUENCY = "OBLIGATION_FREQUENCY", "Periodicidade de obrigação"
+    SERVICE_CATEGORY = "SERVICE_CATEGORY", gettext_lazy("Service category")
+    PROCESS_CATEGORY = "PROCESS_CATEGORY", gettext_lazy("Process category")
+    BUSINESS_CAPABILITY = "BUSINESS_CAPABILITY", gettext_lazy("Business capability")
+    SUPPLIER_CATEGORY = "SUPPLIER_CATEGORY", gettext_lazy("Supplier category")
+    RISK_CATEGORY = "RISK_CATEGORY", gettext_lazy("Risk category")
+    CHANGE_TYPE = "CHANGE_TYPE", gettext_lazy("Type of change")
+    INDICATOR_UNIT = "INDICATOR_UNIT", gettext_lazy("Unit of measurement")
+    CONTINUITY_STRATEGY = "CONTINUITY_STRATEGY", gettext_lazy("Continuity strategy")
+    EXERCISE_TYPE = "EXERCISE_TYPE", gettext_lazy("Type of exercise")
+    OBLIGATION_FREQUENCY = "OBLIGATION_FREQUENCY", gettext_lazy("Periodicity of obligation")
 
 
 class ReferenceValue(TimeStampedUUIDModel):
-    kind = models.CharField(max_length=32, choices=ReferenceValueKind.choices, db_index=True)
-    code = models.CharField(max_length=60)
-    label = models.CharField(max_length=180)
-    description = models.TextField(blank=True)
-    sort_order = models.PositiveSmallIntegerField(default=100)
-    active = models.BooleanField(default=True)
+    kind = models.CharField(
+        max_length=32, choices=ReferenceValueKind.choices, db_index=True, verbose_name=gettext_lazy("List")
+    )
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    label = models.CharField(max_length=180, verbose_name=gettext_lazy("Label"))
+    description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name=gettext_lazy("Display order"))
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
 
     class Meta:
+        verbose_name = gettext_lazy("Reference value")
+        verbose_name_plural = gettext_lazy("Reference values")
         ordering = ["kind", "sort_order", "label"]
         constraints = [models.UniqueConstraint(fields=["kind", "code"], name="uniq_reference_kind_code")]
 
@@ -95,7 +102,7 @@ class ReferenceValue(TimeStampedUUIDModel):
         self.code = self.code.strip().upper()
         previous = ReferenceValue.objects.filter(pk=self.pk).only("kind", "code").first()
         if previous and (previous.kind != self.kind or previous.code != self.code):
-            raise ValidationError("A lista e o código são identificadores estáveis; altere apenas o rótulo.")
+            raise ValidationError(gettext("The list and code are stable identifiers; change only the label."))
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -103,21 +110,32 @@ class ReferenceValue(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
-        return self.label
+        return self.display_label
+
+    @property
+    def display_label(self):
+        from core.localization import reference_label
+
+        return reference_label(self)
 
 
 class Service(TimeStampedUUIDModel):
-    name = models.CharField(max_length=180)
-    slug = models.SlugField(max_length=200, unique=True, blank=True)
-    service_type = models.CharField(max_length=16, choices=ServiceType.choices)
-    description = models.TextField()
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="services")
+    name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
+    slug = models.SlugField(max_length=200, unique=True, blank=True, verbose_name=gettext_lazy("URL ID"))
+    service_type = models.CharField(
+        max_length=16, choices=ServiceType.choices, verbose_name=gettext_lazy("Type of service")
+    )
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    unit = models.ForeignKey(
+        OrganizationUnit, on_delete=models.PROTECT, related_name="services", verbose_name=gettext_lazy("Unit")
+    )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="owned_services",
+        verbose_name=gettext_lazy("Owner"),
     )
     category = models.ForeignKey(
         ReferenceValue,
@@ -126,6 +144,7 @@ class Service(TimeStampedUUIDModel):
         blank=True,
         related_name="categorized_services",
         limit_choices_to={"kind": ReferenceValueKind.SERVICE_CATEGORY},
+        verbose_name=gettext_lazy("Category"),
     )
     business_capability = models.ForeignKey(
         ReferenceValue,
@@ -134,37 +153,53 @@ class Service(TimeStampedUUIDModel):
         blank=True,
         related_name="capability_services",
         limit_choices_to={"kind": ReferenceValueKind.BUSINESS_CAPABILITY},
+        verbose_name=gettext_lazy("Business capability"),
     )
-    criticality = models.CharField(max_length=12, choices=Criticality.choices, default=Criticality.MEDIUM)
-    lifecycle = models.CharField(max_length=12, choices=Lifecycle.choices, default=Lifecycle.ACTIVE)
-    audience = models.CharField(max_length=300, blank=True)
-    request_instructions = models.TextField(blank=True)
-    request_url = models.URLField(blank=True)
-    service_hours = models.CharField(max_length=180, blank=True)
+    criticality = models.CharField(
+        max_length=12,
+        choices=Criticality.choices,
+        default=Criticality.MEDIUM,
+        verbose_name=gettext_lazy("Criticality"),
+    )
+    lifecycle = models.CharField(
+        max_length=12,
+        choices=Lifecycle.choices,
+        default=Lifecycle.ACTIVE,
+        verbose_name=gettext_lazy("Lifecycle"),
+    )
+    audience = models.CharField(max_length=300, blank=True, verbose_name=gettext_lazy("Target audience"))
+    request_instructions = models.TextField(blank=True, verbose_name=gettext_lazy("Request instructions"))
+    request_url = models.URLField(blank=True, verbose_name=gettext_lazy("Address to request"))
+    service_hours = models.CharField(max_length=180, blank=True, verbose_name=gettext_lazy("Opening hours"))
     availability_target = models.DecimalField(
         max_digits=5,
         decimal_places=2,
         null=True,
         blank=True,
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
-        help_text="Percentual divulgável de disponibilidade.",
+        help_text=gettext_lazy("Disclosure percentage."),
+        verbose_name=gettext_lazy("Availability target (%)"),
     )
-    rto_hours = models.PositiveIntegerField(null=True, blank=True)
-    rpo_hours = models.PositiveIntegerField(null=True, blank=True)
-    support_contact = models.CharField(max_length=300, blank=True)
+    rto_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RTO (hours)"))
+    rpo_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RPO (hours)"))
+    support_contact = models.CharField(
+        max_length=300, blank=True, verbose_name=gettext_lazy("Support contact")
+    )
 
     def clean(self) -> None:
         if self.service_type not in ServiceType.values:
-            raise ValidationError({"service_type": "Selecione um serviço de negócio ou técnico."})
+            raise ValidationError({"service_type": gettext("Select a business or technical service.")})
         if self.category_id and self.category.kind != ReferenceValueKind.SERVICE_CATEGORY:
-            raise ValidationError({"category": "Selecione uma categoria de serviço."})
+            raise ValidationError({"category": gettext("Select a service category.")})
         if (
             self.business_capability_id
             and self.business_capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY
         ):
-            raise ValidationError({"business_capability": "Selecione uma capacidade de negócio."})
+            raise ValidationError({"business_capability": gettext("Select a business capacity.")})
 
     class Meta:
+        verbose_name = gettext_lazy("Service")
+        verbose_name_plural = gettext_lazy("Services")
         ordering = ["name"]
         indexes = [models.Index(fields=["unit", "lifecycle"], name="service_unit_life_idx")]
         constraints = [
@@ -191,16 +226,22 @@ class Service(TimeStampedUUIDModel):
 
 
 class TechnicalRecord(TimeStampedUUIDModel):
-    name = models.CharField(max_length=180)
-    slug = models.SlugField(max_length=200, unique=True, blank=True)
-    description = models.TextField()
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="%(class)ss")
+    name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
+    slug = models.SlugField(max_length=200, unique=True, blank=True, verbose_name=gettext_lazy("URL ID"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        related_name="%(class)ss",
+        verbose_name=gettext_lazy("Unit"),
+    )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="owned_%(class)ss",
+        verbose_name=gettext_lazy("Owner"),
     )
     category = models.ForeignKey(
         ReferenceValue,
@@ -209,6 +250,7 @@ class TechnicalRecord(TimeStampedUUIDModel):
         blank=True,
         related_name="categorized_%(class)ss",
         limit_choices_to={"kind": ReferenceValueKind.SERVICE_CATEGORY},
+        verbose_name=gettext_lazy("Category"),
     )
     business_capability = models.ForeignKey(
         ReferenceValue,
@@ -217,33 +259,47 @@ class TechnicalRecord(TimeStampedUUIDModel):
         blank=True,
         related_name="capability_%(class)ss",
         limit_choices_to={"kind": ReferenceValueKind.BUSINESS_CAPABILITY},
+        verbose_name=gettext_lazy("Business capability"),
     )
-    criticality = models.CharField(max_length=12, choices=Criticality.choices, default=Criticality.MEDIUM)
-    lifecycle = models.CharField(max_length=12, choices=Lifecycle.choices, default=Lifecycle.ACTIVE)
-    audience = models.CharField(max_length=300, blank=True)
-    request_instructions = models.TextField(blank=True)
-    request_url = models.URLField(blank=True)
-    service_hours = models.CharField(max_length=180, blank=True)
+    criticality = models.CharField(
+        max_length=12,
+        choices=Criticality.choices,
+        default=Criticality.MEDIUM,
+        verbose_name=gettext_lazy("Criticality"),
+    )
+    lifecycle = models.CharField(
+        max_length=12,
+        choices=Lifecycle.choices,
+        default=Lifecycle.ACTIVE,
+        verbose_name=gettext_lazy("Lifecycle"),
+    )
+    audience = models.CharField(max_length=300, blank=True, verbose_name=gettext_lazy("Target audience"))
+    request_instructions = models.TextField(blank=True, verbose_name=gettext_lazy("Request instructions"))
+    request_url = models.URLField(blank=True, verbose_name=gettext_lazy("Address to request"))
+    service_hours = models.CharField(max_length=180, blank=True, verbose_name=gettext_lazy("Opening hours"))
     availability_target = models.DecimalField(
         max_digits=5,
         decimal_places=2,
         null=True,
         blank=True,
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
-        help_text="Percentual divulgável de disponibilidade.",
+        help_text=gettext_lazy("Disclosure percentage."),
+        verbose_name=gettext_lazy("Availability target (%)"),
     )
-    rto_hours = models.PositiveIntegerField(null=True, blank=True)
-    rpo_hours = models.PositiveIntegerField(null=True, blank=True)
-    support_contact = models.CharField(max_length=300, blank=True)
+    rto_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RTO (hours)"))
+    rpo_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RPO (hours)"))
+    support_contact = models.CharField(
+        max_length=300, blank=True, verbose_name=gettext_lazy("Support contact")
+    )
 
     def clean(self) -> None:
         if self.category_id and self.category.kind != ReferenceValueKind.SERVICE_CATEGORY:
-            raise ValidationError({"category": "Selecione uma categoria de serviço."})
+            raise ValidationError({"category": gettext("Select a service category.")})
         if (
             self.business_capability_id
             and self.business_capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY
         ):
-            raise ValidationError({"business_capability": "Selecione uma capacidade de negócio."})
+            raise ValidationError({"business_capability": gettext("Select a business capacity.")})
 
     class Meta:
         ordering = ["name"]
@@ -267,38 +323,38 @@ class TechnicalRecord(TimeStampedUUIDModel):
 class Application(TechnicalRecord):
     class Meta(TechnicalRecord.Meta):
         abstract = False
-        verbose_name = "aplicação"
-        verbose_name_plural = "aplicações"
+        verbose_name = gettext_lazy("application")
+        verbose_name_plural = gettext_lazy("applications")
 
 
 class ConfigurationItem(TechnicalRecord):
     class Meta(TechnicalRecord.Meta):
         abstract = False
-        verbose_name = "item de configuração"
-        verbose_name_plural = "itens de configuração"
+        verbose_name = gettext_lazy("configuration item")
+        verbose_name_plural = gettext_lazy("config entries")
 
 
 class Product(TimeStampedUUIDModel):
-    name = models.CharField("Nome", max_length=180)
-    description = models.TextField("Descrição")
-    purpose = models.TextField("Propósito")
-    audience = models.CharField("Público", max_length=300, blank=True)
+    name = models.CharField(gettext_lazy("Name"), max_length=180)
+    description = models.TextField(gettext_lazy("Description"))
+    purpose = models.TextField(gettext_lazy("Purpose"))
+    audience = models.CharField(gettext_lazy("Public"), max_length=300, blank=True)
     unit = models.ForeignKey(
-        OrganizationUnit, on_delete=models.PROTECT, related_name="products", verbose_name="Unidade"
+        OrganizationUnit, on_delete=models.PROTECT, related_name="products", verbose_name=gettext_lazy("Unit")
     )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_products",
-        verbose_name="Responsável",
+        verbose_name=gettext_lazy("Owner"),
     )
     criticality = models.CharField(
-        "Criticidade", max_length=12, choices=Criticality.choices, default=Criticality.MEDIUM
+        gettext_lazy("Criticality"), max_length=12, choices=Criticality.choices, default=Criticality.MEDIUM
     )
     lifecycle = models.CharField(
-        "Ciclo de vida", max_length=12, choices=Lifecycle.choices, default=Lifecycle.PLANNED
+        gettext_lazy("Lifecycle"), max_length=12, choices=Lifecycle.choices, default=Lifecycle.PLANNED
     )
-    expected_results = models.TextField("Resultados esperados")
+    expected_results = models.TextField(gettext_lazy("Expected results"))
 
     class Meta:
         ordering = ["name"]
@@ -307,29 +363,36 @@ class Product(TimeStampedUUIDModel):
 
     def clean(self):
         if self.owner_id and not self.owner.is_active:
-            raise ValidationError({"owner": "Selecione um responsável ativo."})
+            raise ValidationError({"owner": gettext("Select an active guardian.")})
 
     def __str__(self):
         return self.name
 
 
 class ITProcess(TimeStampedUUIDModel):
-    code = models.CharField(max_length=40)
-    name = models.CharField(max_length=180)
-    slug = models.SlugField(max_length=220, unique=True, blank=True)
-    description = models.TextField()
-    purpose = models.TextField()
+    code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
+    slug = models.SlugField(max_length=220, unique=True, blank=True, verbose_name=gettext_lazy("URL ID"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    purpose = models.TextField(verbose_name=gettext_lazy("Purpose"))
     category = models.ForeignKey(
         ReferenceValue,
         on_delete=models.PROTECT,
         related_name="it_processes",
         limit_choices_to={"kind": ReferenceValueKind.PROCESS_CATEGORY},
+        verbose_name=gettext_lazy("Category"),
     )
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="it_processes")
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        related_name="it_processes",
+        verbose_name=gettext_lazy("Unit"),
+    )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_it_processes",
+        verbose_name=gettext_lazy("Owner"),
     )
     parent = models.ForeignKey(
         "self",
@@ -337,20 +400,31 @@ class ITProcess(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="subprocesses",
+        verbose_name=gettext_lazy("Upper unit"),
     )
-    criticality = models.CharField(max_length=12, choices=Criticality.choices, default=Criticality.MEDIUM)
-    lifecycle = models.CharField(max_length=12, choices=Lifecycle.choices, default=Lifecycle.ACTIVE)
-    inputs = models.TextField()
-    outputs = models.TextField()
-    document_url = models.URLField(blank=True)
-    last_review = models.DateField(null=True, blank=True)
-    next_review = models.DateField()
-    rto_hours = models.PositiveIntegerField(null=True, blank=True)
-    rpo_hours = models.PositiveIntegerField(null=True, blank=True)
+    criticality = models.CharField(
+        max_length=12,
+        choices=Criticality.choices,
+        default=Criticality.MEDIUM,
+        verbose_name=gettext_lazy("Criticality"),
+    )
+    lifecycle = models.CharField(
+        max_length=12,
+        choices=Lifecycle.choices,
+        default=Lifecycle.ACTIVE,
+        verbose_name=gettext_lazy("Lifecycle"),
+    )
+    inputs = models.TextField(verbose_name=gettext_lazy("Inputs"))
+    outputs = models.TextField(verbose_name=gettext_lazy("Outputs"))
+    document_url = models.URLField(blank=True, verbose_name=gettext_lazy("Document address"))
+    last_review = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Last revision"))
+    next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
+    rto_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RTO (hours)"))
+    rpo_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RPO (hours)"))
 
     class Meta:
-        verbose_name = "processo de TI"
-        verbose_name_plural = "processos de TI"
+        verbose_name = gettext_lazy("IT process")
+        verbose_name_plural = gettext_lazy("IT processes")
         ordering = ["code", "name"]
         constraints = [
             models.UniqueConstraint(fields=["unit", "code"], name="uniq_it_process_unit_code"),
@@ -378,16 +452,16 @@ class ITProcess(TimeStampedUUIDModel):
         )
         if self.parent_id:
             if self.parent_id == self.pk:
-                raise ValidationError({"parent": "Um processo não pode ser pai de si mesmo."})
+                raise ValidationError({"parent": gettext("A process cannot be the father of itself.")})
             if self.parent.unit_id != self.unit_id:
                 raise ValidationError(
-                    {"parent": "O processo pai e o subprocesso devem pertencer à mesma unidade."}
+                    {"parent": gettext("The parent process and the subprocess must belong to the same unit.")}
                 )
             ancestor = self.parent
             visited = {self.pk}
             while ancestor is not None:
                 if ancestor.pk in visited:
-                    raise ValidationError({"parent": "A hierarquia de processos não pode conter ciclos."})
+                    raise ValidationError({"parent": gettext("The process hierarchy cannot contain cycles.")})
                 visited.add(ancestor.pk)
                 ancestor = ancestor.parent
         if self.pk:
@@ -397,7 +471,7 @@ class ITProcess(TimeStampedUUIDModel):
                     ("subprocessos", self.subprocesses.exclude(unit_id=self.unit_id)),
                     ("indicadores", self.indicators.exclude(unit_id=self.unit_id)),
                     (
-                        "planos de continuidade",
+                        gettext("Continuity plans"),
                         self.continuity_plans.exclude(unit_id=self.unit_id),
                     ),
                 ]
@@ -406,14 +480,16 @@ class ITProcess(TimeStampedUUIDModel):
                     raise ValidationError(
                         {
                             "unit": (
-                                "A unidade não pode ser alterada enquanto houver vínculos incompatíveis: "
+                                gettext(
+                                    "The unit may not be changed as long as there are incompatible links:"
+                                )
                                 + ", ".join(blockers)
                                 + "."
                             )
                         }
                     )
         if self.last_review and self.next_review and self.next_review <= self.last_review:
-            raise ValidationError({"next_review": "A próxima revisão deve ser posterior à última."})
+            raise ValidationError({"next_review": gettext("The next revision should be after the last one.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -436,14 +512,18 @@ class ITProcess(TimeStampedUUIDModel):
 
 
 class InstitutionalPage(TimeStampedUUIDModel):
-    title = models.CharField(max_length=255)
-    slug = models.SlugField(max_length=220, unique=True)
-    summary = models.CharField(max_length=500, blank=True)
-    body = models.TextField()
-    navigation_order = models.PositiveSmallIntegerField(default=100)
-    active = models.BooleanField(default=True)
+    title = models.CharField(max_length=255, verbose_name=gettext_lazy("Title"))
+    slug = models.SlugField(max_length=220, unique=True, verbose_name=gettext_lazy("URL ID"))
+    summary = models.CharField(max_length=500, blank=True, verbose_name=gettext_lazy("Summary"))
+    body = models.TextField(verbose_name=gettext_lazy("Content"))
+    navigation_order = models.PositiveSmallIntegerField(
+        default=100, verbose_name=gettext_lazy("Navigation order")
+    )
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
 
     class Meta:
+        verbose_name = gettext_lazy("Organizational page")
+        verbose_name_plural = gettext_lazy("Organizational pages")
         ordering = ["navigation_order", "title"]
 
     def __str__(self) -> str:
@@ -451,16 +531,22 @@ class InstitutionalPage(TimeStampedUUIDModel):
 
 
 class SupplierStatus(models.TextChoices):
-    ACTIVE = "ACTIVE", "Ativo"
-    INACTIVE = "INACTIVE", "Inativo"
-    BLOCKED = "BLOCKED", "Impedido"
+    ACTIVE = "ACTIVE", gettext_lazy("Active")
+    INACTIVE = "INACTIVE", gettext_lazy("Inactive")
+    BLOCKED = "BLOCKED", gettext_lazy("Blocked")
 
 
 class Supplier(TimeStampedUUIDModel):
-    legal_name = models.CharField(max_length=255)
-    trade_name = models.CharField(max_length=255, blank=True)
-    cnpj = models.CharField(max_length=14, blank=True, validators=[validate_cnpj])
-    status = models.CharField(max_length=12, choices=SupplierStatus.choices, default=SupplierStatus.ACTIVE)
+    legal_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Legal name"))
+    trade_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Trade name"))
+    tax_id = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Tax identifier"))
+    tax_country = models.CharField(max_length=2, blank=True, verbose_name=gettext_lazy("Issuing country"))
+    status = models.CharField(
+        max_length=12,
+        choices=SupplierStatus.choices,
+        default=SupplierStatus.ACTIVE,
+        verbose_name=gettext_lazy("Status"),
+    )
     category = models.ForeignKey(
         ReferenceValue,
         on_delete=models.PROTECT,
@@ -468,88 +554,121 @@ class Supplier(TimeStampedUUIDModel):
         blank=True,
         related_name="categorized_suppliers",
         limit_choices_to={"kind": ReferenceValueKind.SUPPLIER_CATEGORY},
+        verbose_name=gettext_lazy("Category"),
     )
-    service_contact = models.TextField(blank=True)
-    escalation_contact = models.TextField(blank=True)
-    notes = models.TextField(blank=True)
+    service_contact = models.TextField(blank=True, verbose_name=gettext_lazy("Contact service"))
+    escalation_contact = models.TextField(blank=True, verbose_name=gettext_lazy("Scheduling contact"))
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Supplier")
+        verbose_name_plural = gettext_lazy("Suppliers")
         ordering = ["legal_name"]
         constraints = [
             models.UniqueConstraint(
-                fields=["cnpj"],
-                condition=~models.Q(cnpj=""),
-                name="uniq_supplier_nonempty_cnpj",
+                fields=["tax_country", "tax_id"],
+                condition=~models.Q(tax_id=""),
+                name="uniq_supplier_country_tax_id",
             )
         ]
 
     def clean(self) -> None:
-        self.cnpj = normalize_cnpj(self.cnpj)
-        if self.cnpj:
-            validate_cnpj(self.cnpj)
+        from core.localization import validate_tax_identity
+
+        self.tax_id = self.tax_id.strip()
+        self.tax_country = self.tax_country.strip().upper()
+        validate_tax_identity(self.tax_id, self.tax_country)
         if self.category_id and self.category.kind != ReferenceValueKind.SUPPLIER_CATEGORY:
-            raise ValidationError({"category": "Selecione uma categoria de fornecedor."})
+            raise ValidationError({"category": gettext("Select a supplier category.")})
 
-    def save(self, *args: Any, **kwargs: Any) -> None:
-        self.cnpj = normalize_cnpj(self.cnpj)
+    def save(self, *args: Any, **kwargs) -> None:
+        self.clean()
         super().save(*args, **kwargs)
-
-    @property
-    def formatted_cnpj(self) -> str:
-        if len(self.cnpj) != 14:
-            return self.cnpj
-        return f"{self.cnpj[:2]}.{self.cnpj[2:5]}.{self.cnpj[5:8]}/{self.cnpj[8:12]}-{self.cnpj[12:]}"
 
     def __str__(self) -> str:
         return self.legal_name
 
 
 class ContractStatus(models.TextChoices):
-    NORMAL = "NORMAL", "Andamento normal"
-    RENEWING = "RENEWING", "Em renovação"
-    NEW_PROCUREMENT = "NEW_PROCUREMENT", "Nova contratação"
-    WILL_NOT_RENEW = "WILL_NOT_RENEW", "Não irá renovar"
-    CLOSED = "CLOSED", "Encerrado"
-    SUSPENDED = "SUSPENDED", "Suspenso"
+    NORMAL = "NORMAL", gettext_lazy("Active")
+    RENEWING = "RENEWING", gettext_lazy("Renewal")
+    NEW_PROCUREMENT = "NEW_PROCUREMENT", gettext_lazy("New procurement")
+    WILL_NOT_RENEW = "WILL_NOT_RENEW", gettext_lazy("Will not renew")
+    CLOSED = "CLOSED", gettext_lazy("Closed")
+    SUSPENDED = "SUSPENDED", gettext_lazy("Suspended")
 
 
 class ContractPhase(models.TextChoices):
-    PLANNING = "PLANNING", "Planejamento"
-    PROCUREMENT = "PROCUREMENT", "Contratação"
-    EXECUTION = "EXECUTION", "Execução"
-    CLOSED = "CLOSED", "Concluído"
+    PLANNING = "PLANNING", gettext_lazy("Planning")
+    PROCUREMENT = "PROCUREMENT", gettext_lazy("Procurement")
+    EXECUTION = "EXECUTION", gettext_lazy("Execution")
+    CLOSED = "CLOSED", gettext_lazy("Completed")
 
 
 class RenewalState(models.TextChoices):
-    ON_TRACK = "ON_TRACK", "Em dia"
-    START = "START", "Iniciar renovação"
-    URGENT = "URGENT", "Renovação urgente"
-    RENEWING = "RENEWING", "Em renovação"
-    EXPIRED = "EXPIRED", "Vencido"
-    NO_DATE = "NO_DATE", "Sem data"
-    NO_RENEWAL = "NO_RENEWAL", "Sem renovação"
+    ON_TRACK = "ON_TRACK", gettext_lazy("On track")
+    START = "START", gettext_lazy("Start renewal")
+    URGENT = "URGENT", gettext_lazy("Urgent renewal")
+    RENEWING = "RENEWING", gettext_lazy("Renewal")
+    EXPIRED = "EXPIRED", gettext_lazy("Expired")
+    NO_DATE = "NO_DATE", gettext_lazy("No date")
+    NO_RENEWAL = "NO_RENEWAL", gettext_lazy("No renewal")
 
 
 class Contract(TimeStampedUUIDModel):
-    number = models.CharField(max_length=60)
-    year = models.PositiveSmallIntegerField(validators=[MinValueValidator(1900), MaxValueValidator(2200)])
-    object = models.TextField()
-    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="contracts")
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="contracts")
-    status = models.CharField(max_length=20, choices=ContractStatus.choices, default=ContractStatus.NORMAL)
-    phase = models.CharField(max_length=20, choices=ContractPhase.choices, default=ContractPhase.EXECUTION)
-    procurement_process = models.CharField(max_length=80, blank=True)
-    payment_process = models.CharField(max_length=80, blank=True)
-    sei_url = models.URLField(blank=True)
-    renewal_started_at = models.DateField(null=True, blank=True)
-    current_value = models.DecimalField(
-        max_digits=18, decimal_places=2, null=True, blank=True, editable=False
+    number = models.CharField(max_length=60, verbose_name=gettext_lazy("Number"))
+    year = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1900), MaxValueValidator(2200)], verbose_name=gettext_lazy("Year")
     )
-    current_end_date = models.DateField(null=True, blank=True, editable=False, db_index=True)
-    active = models.BooleanField(default=True)
-    notes = models.TextField(blank=True)
+    object = models.TextField(verbose_name=gettext_lazy("Subject matter of the contract"))
+    supplier = models.ForeignKey(
+        Supplier, on_delete=models.PROTECT, related_name="contracts", verbose_name=gettext_lazy("Supplier")
+    )
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        related_name="contracts",
+        verbose_name=gettext_lazy("Unit"),
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=ContractStatus.choices,
+        default=ContractStatus.NORMAL,
+        verbose_name=gettext_lazy("Status"),
+    )
+    phase = models.CharField(
+        max_length=20,
+        choices=ContractPhase.choices,
+        default=ContractPhase.EXECUTION,
+        verbose_name=gettext_lazy("Phase"),
+    )
+    procurement_process = models.CharField(
+        max_length=80, blank=True, verbose_name=gettext_lazy("Contraction procedure")
+    )
+    payment_process = models.CharField(
+        max_length=80, blank=True, verbose_name=gettext_lazy("Payment procedure")
+    )
+    document_url = models.URLField(blank=True, verbose_name=gettext_lazy("Document address"))
+    renewal_started_at = models.DateField(
+        null=True, blank=True, verbose_name=gettext_lazy("Start of renewal")
+    )
+    current_value = MoneyField(
+        max_digits=20,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=gettext_lazy("Current value"),
+    )
+    current_end_date = models.DateField(
+        null=True, blank=True, editable=False, db_index=True, verbose_name=gettext_lazy("Current end date")
+    )
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Contract")
+        verbose_name_plural = gettext_lazy("Contracts")
         ordering = ["current_end_date", "number", "year"]
         constraints = [
             models.UniqueConstraint(
@@ -641,19 +760,22 @@ class Contract(TimeStampedUUIDModel):
         return self.current_value + adjustments - self.committed_amount
 
     def quality_issues(self) -> list[str]:
+        profile = GovernanceSettings.load()
         issues: list[str] = []
         if not self.number or self.number.upper() in {"SEM", "S/N", "SEM NÚMERO"}:
-            issues.append("número do contrato")
-        if not self.supplier_id or not self.supplier.cnpj:
-            issues.append("empresa/CNPJ")
+            issues.append(gettext("Contract number"))
+        if not self.supplier_id:
+            issues.append(gettext("supplier"))
+        elif profile.require_tax_id and not self.supplier.tax_id:
+            issues.append(gettext("tax identifier"))
         if not self.unit_id:
-            issues.append("unidade")
-        if not self.procurement_process:
-            issues.append("processo de contratação")
+            issues.append(gettext("unit"))
+        if profile.require_procurement_reference and not self.procurement_process:
+            issues.append(gettext("procurement process"))
         if not self.current_end_date:
-            issues.append("vigência")
+            issues.append(gettext("duration"))
         if self.current_value is None:
-            issues.append("valor")
+            issues.append(gettext("amount"))
         prefetched_assignments = getattr(self, "_prefetched_objects_cache", {}).get("assignments")
         roles = (
             {assignment.role for assignment in prefetched_assignments}
@@ -661,11 +783,14 @@ class Contract(TimeStampedUUIDModel):
             else set(self.assignments.values_list("role", flat=True))
         )
         if ContractAssignmentRole.MANAGER not in roles:
-            issues.append("gestor")
-        if ContractAssignmentRole.INSPECTOR not in roles:
-            issues.append("fiscal técnico")
-        if ContractAssignmentRole.ADMINISTRATIVE_INSPECTOR not in roles:
-            issues.append("fiscal administrativo")
+            issues.append(gettext("manager"))
+        if profile.require_technical_reviewer and ContractAssignmentRole.INSPECTOR not in roles:
+            issues.append(gettext("technical reviewer"))
+        if (
+            profile.require_administrative_reviewer
+            and ContractAssignmentRole.ADMINISTRATIVE_INSPECTOR not in roles
+        ):
+            issues.append(gettext("Administrative reviewer"))
         return issues
 
     def recalculate(self) -> None:
@@ -702,27 +827,34 @@ class Contract(TimeStampedUUIDModel):
 
 
 class ContractAssignmentRole(models.TextChoices):
-    MANAGER = "MANAGER", "Gestor"
-    INSPECTOR = "INSPECTOR", "Fiscal técnico"
-    ADMINISTRATIVE_INSPECTOR = "ADMINISTRATIVE_INSPECTOR", "Fiscal administrativo"
-    SUBSTITUTE_INSPECTOR = "SUBSTITUTE_INSPECTOR", "Fiscal substituto"
+    MANAGER = "MANAGER", gettext_lazy("Manager")
+    INSPECTOR = "INSPECTOR", gettext_lazy("Technical reviewer")
+    ADMINISTRATIVE_INSPECTOR = "ADMINISTRATIVE_INSPECTOR", gettext_lazy("Administrative reviewer")
+    SUBSTITUTE_INSPECTOR = "SUBSTITUTE_INSPECTOR", gettext_lazy("Alternate reviewer")
 
 
 class ContractAssignment(TimeStampedUUIDModel):
-    contract = models.ForeignKey(Contract, on_delete=models.CASCADE, related_name="assignments")
-    role = models.CharField(max_length=24, choices=ContractAssignmentRole.choices)
-    name = models.CharField(max_length=180)
-    registration = models.CharField(max_length=80, blank=True)
+    contract = models.ForeignKey(
+        Contract, on_delete=models.CASCADE, related_name="assignments", verbose_name=gettext_lazy("Contract")
+    )
+    role = models.CharField(
+        max_length=24, choices=ContractAssignmentRole.choices, verbose_name=gettext_lazy("Role")
+    )
+    name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
+    registration = models.CharField(max_length=80, blank=True, verbose_name=gettext_lazy("Registration"))
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="contract_assignments",
+        verbose_name=gettext_lazy("User"),
     )
-    active = models.BooleanField(default=True)
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
 
     class Meta:
+        verbose_name = gettext_lazy("Contract assignment")
+        verbose_name_plural = gettext_lazy("Contract assignments")
         ordering = ["contract", "role", "name"]
         constraints = [
             models.UniqueConstraint(fields=["contract", "role", "name"], name="uniq_contract_role_person")
@@ -730,24 +862,32 @@ class ContractAssignment(TimeStampedUUIDModel):
 
 
 class InstrumentType(models.TextChoices):
-    ORIGINAL = "ORIGINAL", "Contrato original"
-    ADDENDUM = "ADDENDUM", "Termo aditivo"
-    APOSTILLE = "APOSTILLE", "Apostilamento"
+    ORIGINAL = "ORIGINAL", gettext_lazy("Original contract")
+    ADDENDUM = "ADDENDUM", gettext_lazy("Addendum")
+    APOSTILLE = "APOSTILLE", gettext_lazy("Amendment")
 
 
 class ContractInstrument(TimeStampedUUIDModel):
-    contract = models.ForeignKey(Contract, on_delete=models.CASCADE, related_name="instruments")
-    instrument_type = models.CharField(max_length=12, choices=InstrumentType.choices)
-    sequence = models.PositiveSmallIntegerField(default=0)
-    identifier = models.CharField(max_length=100, blank=True)
-    start_date = models.DateField(null=True, blank=True)
-    end_date = models.DateField(null=True, blank=True)
-    value = models.DecimalField(max_digits=18, decimal_places=2, null=True, blank=True)
-    signed_at = models.DateField(null=True, blank=True)
-    sei_url = models.URLField(blank=True)
-    notes = models.TextField(blank=True)
+    contract = models.ForeignKey(
+        Contract, on_delete=models.CASCADE, related_name="instruments", verbose_name=gettext_lazy("Contract")
+    )
+    instrument_type = models.CharField(
+        max_length=12, choices=InstrumentType.choices, verbose_name=gettext_lazy("Instrument type")
+    )
+    sequence = models.PositiveSmallIntegerField(default=0, verbose_name=gettext_lazy("Sequence"))
+    identifier = models.CharField(max_length=100, blank=True, verbose_name=gettext_lazy("Identifier"))
+    start_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Start date"))
+    end_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("End date"))
+    value = MoneyField(
+        max_digits=20, decimal_places=4, null=True, blank=True, verbose_name=gettext_lazy("Amount")
+    )
+    signed_at = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Date of signature"))
+    document_url = models.URLField(blank=True, verbose_name=gettext_lazy("Document address"))
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Contract instrument")
+        verbose_name_plural = gettext_lazy("Contract instruments")
         ordering = ["contract", "sequence", "signed_at"]
         constraints = [
             models.UniqueConstraint(
@@ -757,32 +897,43 @@ class ContractInstrument(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.start_date and self.end_date and self.end_date < self.start_date:
-            raise ValidationError({"end_date": "A data final não pode anteceder a data inicial."})
+            raise ValidationError({"end_date": gettext("The end date cannot precede the initial date.")})
         if self.instrument_type == InstrumentType.ORIGINAL and self.sequence != 0:
-            raise ValidationError({"sequence": "O contrato original deve ter sequência zero."})
+            raise ValidationError({"sequence": gettext("The original contract must have a zero sequence.")})
 
     def __str__(self) -> str:
         return f"{self.contract.display_number} — {self.get_instrument_type_display()} {self.sequence or ''}".strip()
 
 
 class FinancialEntryType(models.TextChoices):
-    COMMITMENT = "COMMITMENT", "Empenho"
-    SETTLEMENT = "SETTLEMENT", "Liquidação"
-    PAYMENT = "PAYMENT", "Pagamento"
-    ADJUSTMENT = "ADJUSTMENT", "Ajuste"
+    COMMITMENT = "COMMITMENT", gettext_lazy("Commitment")
+    SETTLEMENT = "SETTLEMENT", gettext_lazy("Recognized obligation")
+    PAYMENT = "PAYMENT", gettext_lazy("Payment")
+    ADJUSTMENT = "ADJUSTMENT", gettext_lazy("Adjustment")
 
 
 class FinancialEntry(TimeStampedUUIDModel):
-    contract = models.ForeignKey(Contract, on_delete=models.PROTECT, related_name="financial_entries")
-    entry_type = models.CharField(max_length=12, choices=FinancialEntryType.choices)
-    reference = models.CharField(max_length=100)
-    occurred_on = models.DateField()
-    amount = models.DecimalField(max_digits=18, decimal_places=2)
-    fiscal_year = models.PositiveSmallIntegerField()
-    process_reference = models.CharField(max_length=100, blank=True)
-    notes = models.TextField(blank=True)
+    contract = models.ForeignKey(
+        Contract,
+        on_delete=models.PROTECT,
+        related_name="financial_entries",
+        verbose_name=gettext_lazy("Contract"),
+    )
+    entry_type = models.CharField(
+        max_length=12, choices=FinancialEntryType.choices, verbose_name=gettext_lazy("Launch type")
+    )
+    reference = models.CharField(max_length=100, verbose_name=gettext_lazy("Reference"))
+    occurred_on = models.DateField(verbose_name=gettext_lazy("Date of occurrence"))
+    amount = MoneyField(max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Amount"))
+    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Financial year"))
+    process_reference = models.CharField(
+        max_length=100, blank=True, verbose_name=gettext_lazy("Case reference")
+    )
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Financial entry")
+        verbose_name_plural = gettext_lazy("Financial entries")
         ordering = ["-occurred_on", "reference"]
         constraints = [
             models.UniqueConstraint(
@@ -792,54 +943,102 @@ class FinancialEntry(TimeStampedUUIDModel):
 
 
 class GovernanceSettings(ImmutableIdentityModel):
-    singleton = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
-    organization_name = models.CharField(max_length=255, default="Organização Pública")
-    institutional_description = models.TextField(blank=True)
-    start_renewal_days = models.PositiveSmallIntegerField(default=180)
-    urgent_renewal_days = models.PositiveSmallIntegerField(default=120)
-    alert_days = models.JSONField(default=default_alert_days)
-    updated_at = models.DateTimeField(auto_now=True)
+    singleton = models.PositiveSmallIntegerField(
+        primary_key=True, default=1, editable=False, verbose_name=gettext_lazy("Singleton")
+    )
+    organization_name = models.CharField(
+        max_length=255, default=gettext_lazy("Organization"), verbose_name=gettext_lazy("Organization name")
+    )
+    institutional_description = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Institutional description")
+    )
+    default_language = models.CharField(
+        max_length=5, choices=settings.LANGUAGES, default="en", verbose_name=gettext_lazy("Default language")
+    )
+    time_zone = models.CharField(
+        max_length=64, default=default_time_zone, verbose_name=gettext_lazy("Time zone")
+    )
+    currency = models.CharField(max_length=3, default="BRL", verbose_name=gettext_lazy("Currency"))
+    require_tax_id = models.BooleanField(default=False, verbose_name=gettext_lazy("Require tax id"))
+    require_procurement_reference = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("Require procurement reference")
+    )
+    require_technical_reviewer = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("Require technical reviewer")
+    )
+    require_administrative_reviewer = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("Require administrative reviewer")
+    )
+    start_renewal_days = models.PositiveSmallIntegerField(
+        default=180, verbose_name=gettext_lazy("Start renewal days")
+    )
+    urgent_renewal_days = models.PositiveSmallIntegerField(
+        default=120, verbose_name=gettext_lazy("Urgent renewal days")
+    )
+    alert_days = models.JSONField(default=default_alert_days, verbose_name=gettext_lazy("Alert days"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=gettext_lazy("Updated at"))
 
     def clean(self) -> None:
+        from core.localization import validate_organization_settings
+
+        validate_organization_settings(self)
         if self.urgent_renewal_days > self.start_renewal_days:
-            raise ValidationError("O prazo urgente deve ser menor ou igual ao início recomendado.")
+            raise ValidationError(
+                gettext("The urgent time limit shall be less than or equal to the recommended start.")
+            )
         if not isinstance(self.alert_days, list) or not all(
             isinstance(value, int) and value > 0 for value in self.alert_days
         ):
-            raise ValidationError({"alert_days": "Informe uma lista de dias inteiros positivos."})
+            raise ValidationError({"alert_days": gettext("Please provide a list of whole positive days.")})
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            if not self._state.adding:
+                type(self).objects.select_for_update().get(pk=self.pk)
+            self.full_clean()
+            return super().save(*args, **kwargs)
 
     @classmethod
     def load(cls) -> GovernanceSettings:
         instance, _ = cls.objects.get_or_create(singleton=1)
         return instance
 
+    class Meta:
+        verbose_name = gettext_lazy("Organization settings")
+        verbose_name_plural = gettext_lazy("Organization settings")
+
 
 class GovernanceBody(TimeStampedUUIDModel):
-    code = models.CharField(max_length=60)
-    name = models.CharField(max_length=220)
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=220, verbose_name=gettext_lazy("Name"))
     unit = models.ForeignKey(
         OrganizationUnit,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="governance_bodies",
+        verbose_name=gettext_lazy("Unit"),
     )
-    mandate = models.TextField()
+    mandate = models.TextField(verbose_name=gettext_lazy("Mandate and authority"))
     chair = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="chaired_governance_bodies",
+        verbose_name=gettext_lazy("Chair"),
     )
     members = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,
         related_name="governance_bodies",
+        verbose_name=gettext_lazy("Members"),
     )
-    active = models.BooleanField(default=True)
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
 
     class Meta:
+        verbose_name = gettext_lazy("Governance body")
+        verbose_name_plural = gettext_lazy("Governance bodies")
         ordering = ["unit__code", "code"]
         constraints = [
             models.UniqueConstraint(
@@ -861,26 +1060,33 @@ class GovernanceBody(TimeStampedUUIDModel):
             if previous_unit_id != self.unit_id:
                 if self.governance_decisions.exclude(unit_id=self.unit_id).exists():
                     raise ValidationError(
-                        {"unit": "A unidade não pode mudar enquanto houver decisões de outro escopo."}
+                        {
+                            "unit": gettext(
+                                "The unit cannot change as long as there are decisions of another scope."
+                            )
+                        }
                     )
                 if self.approved_guiding_document_revisions.exclude(document__unit_id=self.unit_id).exists():
                     raise ValidationError(
                         {
                             "unit": (
-                                "A unidade não pode mudar enquanto houver revisões de documentos "
-                                "de outro escopo."
+                                gettext(
+                                    "The unit cannot change as long as there are revisions of documents from another scope."
+                                )
                             )
                         }
                     )
         if self.chair_id and not self.chair.is_active:
-            raise ValidationError({"chair": "A presidência deve ser atribuída a uma pessoa ativa."})
+            raise ValidationError({"chair": gettext("The presidency shall be assigned to an active person.")})
         if self.chair_id and not has_action_capability(
             self.chair,
             CapabilityCode.GOVERNANCE_MANAGE,
             "create" if self._state.adding else "update",
             unit_id=str(self.unit_id or ""),
         ):
-            raise ValidationError({"chair": "A presidência deve atuar no escopo da instância."})
+            raise ValidationError(
+                {"chair": gettext("The presidency must act within the scope of the instance.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -893,29 +1099,43 @@ class GovernanceBody(TimeStampedUUIDModel):
 
 def _validate_reference(value: ReferenceValue | None, kind: str, field: str) -> None:
     if value is not None and value.kind != kind:
-        raise ValidationError({field: f"Selecione um valor do tipo {ReferenceValueKind(kind).label}."})
+        raise ValidationError(
+            {
+                field: gettext("Select a value of type {value0}.").format(
+                    value0=f"{ReferenceValueKind(kind).label}"
+                )
+            }
+        )
 
 
 class ObjectiveStatus(models.TextChoices):
-    PLANNED = "PLANNED", "Planejado"
-    ACTIVE = "ACTIVE", "Em execução"
-    AT_RISK = "AT_RISK", "Em risco"
-    ACHIEVED = "ACHIEVED", "Alcançado"
-    CANCELLED = "CANCELLED", "Cancelado"
+    PLANNED = "PLANNED", gettext_lazy("Planned")
+    ACTIVE = "ACTIVE", gettext_lazy("Running")
+    AT_RISK = "AT_RISK", gettext_lazy("At risk")
+    ACHIEVED = "ACHIEVED", gettext_lazy("Reached")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class ICTStrategicObjective(TimeStampedUUIDModel):
-    code = models.CharField(max_length=60)
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
     unit = models.ForeignKey(
         OrganizationUnit,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="ict_strategic_objectives",
+        verbose_name=gettext_lazy("Unit"),
     )
-    status = models.CharField(max_length=12, choices=ObjectiveStatus.choices, default=ObjectiveStatus.PLANNED)
+    status = models.CharField(
+        max_length=12,
+        choices=ObjectiveStatus.choices,
+        default=ObjectiveStatus.PLANNED,
+        verbose_name=gettext_lazy("Status"),
+    )
     progress_percent = models.PositiveSmallIntegerField(
-        default=0, validators=[MinValueValidator(0), MaxValueValidator(100)]
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        verbose_name=gettext_lazy("Progress (%)"),
     )
     last_monitoring_period = models.ForeignKey(
         "PlanningMonitoringPeriod",
@@ -924,9 +1144,12 @@ class ICTStrategicObjective(TimeStampedUUIDModel):
         blank=True,
         related_name="consolidated_objectives",
         editable=False,
+        verbose_name=gettext_lazy("Last monitoring period"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("IT strategic objective")
+        verbose_name_plural = gettext_lazy("IT strategic objectives")
         ordering = ["status", "code"]
         constraints = [
             models.UniqueConstraint(
@@ -944,14 +1167,14 @@ class ICTStrategicObjective(TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         if self.status == ObjectiveStatus.ACHIEVED and self.progress_percent != 100:
-            raise ValidationError({"progress_percent": "Um objetivo alcançado deve estar em 100%."})
+            raise ValidationError({"progress_percent": gettext("A goal achieved must be at 100%.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         if not self._state.adding:
             previous = type(self).objects.only("code", "unit_id").get(pk=self.pk)
             if previous.code != self.code or previous.unit_id != self.unit_id:
-                raise ValidationError("O código e o escopo do objetivo são imutáveis.")
+                raise ValidationError(gettext("The code and scope of the objective are immutable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -1040,41 +1263,56 @@ class ICTStrategicObjective(TimeStampedUUIDModel):
 
 
 class DecisionStatus(models.TextChoices):
-    OPEN = "OPEN", "Pendente"
-    IN_PROGRESS = "IN_PROGRESS", "Em implementação"
-    IMPLEMENTED = "IMPLEMENTED", "Implementada"
-    CANCELLED = "CANCELLED", "Cancelada"
+    OPEN = "OPEN", gettext_lazy("Pending")
+    IN_PROGRESS = "IN_PROGRESS", gettext_lazy("In implementation")
+    IMPLEMENTED = "IMPLEMENTED", gettext_lazy("Implemented")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class GovernanceDecision(TimeStampedUUIDModel):
-    reference = models.CharField(max_length=60)
-    title = models.CharField(max_length=220)
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="decisions")
+    reference = models.CharField(max_length=60, verbose_name=gettext_lazy("Reference"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        related_name="decisions",
+        verbose_name=gettext_lazy("Unit"),
+    )
     decision_body = models.ForeignKey(
         GovernanceBody,
         on_delete=models.PROTECT,
         related_name="governance_decisions",
+        verbose_name=gettext_lazy("Decision-making body"),
     )
-    decided_on = models.DateField()
-    decision = models.TextField()
-    rationale = models.TextField()
+    decided_on = models.DateField(verbose_name=gettext_lazy("Date of decision"))
+    decision = models.TextField(verbose_name=gettext_lazy("Decision"))
+    rationale = models.TextField(verbose_name=gettext_lazy("Reason"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_governance_decisions",
+        verbose_name=gettext_lazy("Owner"),
     )
-    due_date = models.DateField(null=True, blank=True)
-    status = models.CharField(max_length=16, choices=DecisionStatus.choices, default=DecisionStatus.OPEN)
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit"))
+    status = models.CharField(
+        max_length=16,
+        choices=DecisionStatus.choices,
+        default=DecisionStatus.OPEN,
+        verbose_name=gettext_lazy("Status"),
+    )
     objective = models.ForeignKey(
         ICTStrategicObjective,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="governance_decisions",
+        verbose_name=gettext_lazy("Objective"),
     )
-    evidence_url = models.URLField(blank=True)
+    evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
 
     class Meta:
+        verbose_name = gettext_lazy("Governance decision")
+        verbose_name_plural = gettext_lazy("Governance decisions")
         ordering = ["-decided_on", "reference"]
         constraints = [
             models.UniqueConstraint(fields=["unit", "reference"], name="uniq_decision_unit_reference")
@@ -1090,15 +1328,21 @@ class GovernanceDecision(TimeStampedUUIDModel):
                     else None
                 )
                 if previous_body_id != self.decision_body_id:
-                    raise ValidationError({"decision_body": "Selecione uma instância decisória ativa."})
+                    raise ValidationError({"decision_body": gettext("Select an active decision instance.")})
             if self.decision_body.unit_id not in {None, self.unit_id}:
                 raise ValidationError(
-                    {"decision_body": ("A instância decisória deve ser institucional ou da mesma unidade.")}
+                    {
+                        "decision_body": (
+                            gettext("The decision-making body shall be organisational or of the same unit.")
+                        )
+                    }
                 )
         if self.objective_id and self.objective.unit_id not in {None, self.unit_id}:
             raise ValidationError(
                 {
-                    "objective": "A decisão e o objetivo devem pertencer à mesma unidade ou ao escopo institucional."
+                    "objective": gettext(
+                        "The decision and objective must belong to the same unit or organizational scope."
+                    )
                 }
             )
 
@@ -1119,45 +1363,51 @@ class GovernanceDecision(TimeStampedUUIDModel):
 
 
 class PlanningMode(models.TextChoices):
-    SEPARATE = "SEPARATE", "PETI e PDTI separados"
-    CONSOLIDATED = "CONSOLIDATED", "PETI/PDTI consolidado"
+    SEPARATE = "SEPARATE", gettext_lazy("IT strategic plan and separate IT tactical plan")
+    CONSOLIDATED = "CONSOLIDATED", gettext_lazy("consolidated strategic/tactical IT plan")
 
 
 class PlanningScope(models.TextChoices):
-    INSTITUTIONAL = "INSTITUTIONAL", "Institucional"
-    SELECTED_UNITS = "SELECTED_UNITS", "Unidades selecionadas"
+    INSTITUTIONAL = "INSTITUTIONAL", gettext_lazy("Organizational")
+    SELECTED_UNITS = "SELECTED_UNITS", gettext_lazy("Selected units")
 
 
 class MonitoringCadence(models.TextChoices):
-    MONTHLY = "MONTHLY", "Mensal"
-    BIMONTHLY = "BIMONTHLY", "Bimestral"
-    QUARTERLY = "QUARTERLY", "Trimestral"
-    SEMIANNUAL = "SEMIANNUAL", "Semestral"
-    ANNUAL = "ANNUAL", "Anual"
+    MONTHLY = "MONTHLY", gettext_lazy("Monthly")
+    BIMONTHLY = "BIMONTHLY", gettext_lazy("Bimonthly")
+    QUARTERLY = "QUARTERLY", gettext_lazy("Quarterly")
+    SEMIANNUAL = "SEMIANNUAL", gettext_lazy("Semiannual")
+    ANNUAL = "ANNUAL", gettext_lazy("Annual")
 
 
 class PlanningVisibility(models.TextChoices):
-    PUBLIC = "PUBLIC", "Público"
-    INTERNAL = "INTERNAL", "Interno"
-    RESTRICTED = "RESTRICTED", "Restrito"
+    PUBLIC = "PUBLIC", gettext_lazy("Public")
+    INTERNAL = "INTERNAL", gettext_lazy("Internal")
+    RESTRICTED = "RESTRICTED", gettext_lazy("Restricted")
 
 
 class ICTPlanKind(models.TextChoices):
-    PETI = "PETI", "PETI"
-    PDTI = "PDTI", "PDTI"
-    CONSOLIDATED = "CONSOLIDATED", "PETI/PDTI consolidado"
+    PETI = "PETI", gettext_lazy("IT strategic plan")
+    PDTI = "PDTI", gettext_lazy("IT tactical plan")
+    CONSOLIDATED = "CONSOLIDATED", gettext_lazy("consolidated strategic/tactical IT plan")
 
 
 class PlanningTemplate(TimeStampedUUIDModel):
-    code = models.CharField(max_length=40, unique=True)
-    name = models.CharField(max_length=180)
-    description = models.TextField(blank=True)
-    active = models.BooleanField(default=True)
-    is_default = models.BooleanField(default=False)
-    minimum_pdti_months = models.PositiveSmallIntegerField(default=24)
-    maximum_review_interval_months = models.PositiveSmallIntegerField(default=12)
+    code = models.CharField(max_length=40, unique=True, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
+    description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+    is_default = models.BooleanField(default=False, verbose_name=gettext_lazy("Is default"))
+    minimum_pdti_months = models.PositiveSmallIntegerField(
+        default=24, verbose_name=gettext_lazy("Minimum pdti months")
+    )
+    maximum_review_interval_months = models.PositiveSmallIntegerField(
+        default=12, verbose_name=gettext_lazy("Maximum review interval months")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning template")
+        verbose_name_plural = gettext_lazy("Planning templates")
         ordering = ["name"]
         constraints = [
             models.UniqueConstraint(
@@ -1170,10 +1420,10 @@ class PlanningTemplate(TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         if not self.minimum_pdti_months:
-            raise ValidationError({"minimum_pdti_months": "A vigência mínima deve ser positiva."})
+            raise ValidationError({"minimum_pdti_months": gettext("The minimum duration shall be positive.")})
         if not self.maximum_review_interval_months:
             raise ValidationError(
-                {"maximum_review_interval_months": "O intervalo de revisão deve ser positivo."}
+                {"maximum_review_interval_months": gettext("The review interval should be positive.")}
             )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1182,33 +1432,44 @@ class PlanningTemplate(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
+        if self.code == "SISP" and self.name == "SISP — PETI/PDTI":
+            return str(gettext("Standard IT planning"))
         return f"{self.code} — {self.name}"
 
 
 class PlanningTemplateSection(TimeStampedUUIDModel):
-    template = models.ForeignKey(PlanningTemplate, on_delete=models.CASCADE, related_name="optional_sections")
-    code = models.CharField(max_length=60)
-    title = models.CharField(max_length=220)
+    template = models.ForeignKey(
+        PlanningTemplate,
+        on_delete=models.CASCADE,
+        related_name="optional_sections",
+        verbose_name=gettext_lazy("Template"),
+    )
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
     applies_to = models.CharField(
         max_length=16,
         choices=ICTPlanKind.choices,
         null=True,
         blank=True,
-        help_text="Vazio aplica a seção à base comum do ciclo.",
+        help_text=gettext_lazy("Empty applies the section to the common base of the cycle."),
+        verbose_name=gettext_lazy("Applies to"),
     )
     phase = models.CharField(
         max_length=16,
         choices=[
-            ("PREPARATION", "Preparação"),
-            ("DIAGNOSIS", "Diagnóstico"),
-            ("STRATEGY", "Estratégia"),
-            ("PLANNING", "Planejamento"),
+            ("PREPARATION", gettext_lazy("Preparation")),
+            ("DIAGNOSIS", gettext_lazy("Diagnosis")),
+            ("STRATEGY", gettext_lazy("Strategy")),
+            ("PLANNING", gettext_lazy("Planning")),
         ],
+        verbose_name=gettext_lazy("Phase"),
     )
-    sort_order = models.PositiveSmallIntegerField(default=100)
-    active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name=gettext_lazy("Display order"))
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
 
     class Meta:
+        verbose_name = gettext_lazy("Planning template section")
+        verbose_name_plural = gettext_lazy("Planning template sections")
         ordering = ["sort_order", "title"]
         constraints = [
             models.UniqueConstraint(fields=["template", "code"], name="uniq_planning_template_section_code")
@@ -1223,53 +1484,78 @@ class PlanningTemplateSection(TimeStampedUUIDModel):
 
 
 class PlanningTeamRole(models.TextChoices):
-    COORDINATOR = "COORDINATOR", "Coordenação"
-    MEMBER = "MEMBER", "Integrante"
-    COLLABORATOR = "COLLABORATOR", "Colaborador"
+    COORDINATOR = "COORDINATOR", gettext_lazy("Coordination")
+    MEMBER = "MEMBER", gettext_lazy("Member")
+    COLLABORATOR = "COLLABORATOR", gettext_lazy("Collaborator")
 
 
 class PlanningCycle(TimeStampedUUIDModel):
-    external_decisions = models.BooleanField("Deliberações externas documentadas pela TI", default=False)
-    code = models.CharField(max_length=40, unique=True)
-    title = models.CharField(max_length=220)
-    slug = models.SlugField(max_length=220, unique=True, blank=True)
-    mode = models.CharField(max_length=16, choices=PlanningMode.choices)
-    scope = models.CharField(max_length=20, choices=PlanningScope.choices)
-    template = models.ForeignKey(PlanningTemplate, on_delete=models.PROTECT, related_name="planning_cycles")
-    covered_units = models.ManyToManyField(OrganizationUnit, blank=True, related_name="planning_cycles")
+    external_decisions = models.BooleanField(
+        gettext_lazy("External deliberations documented by IT"), default=False
+    )
+    code = models.CharField(max_length=40, unique=True, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    slug = models.SlugField(max_length=220, unique=True, blank=True, verbose_name=gettext_lazy("URL ID"))
+    mode = models.CharField(
+        max_length=16, choices=PlanningMode.choices, verbose_name=gettext_lazy("Modality")
+    )
+    scope = models.CharField(
+        max_length=20, choices=PlanningScope.choices, verbose_name=gettext_lazy("Coverage")
+    )
+    template = models.ForeignKey(
+        PlanningTemplate,
+        on_delete=models.PROTECT,
+        related_name="planning_cycles",
+        verbose_name=gettext_lazy("Template"),
+    )
+    covered_units = models.ManyToManyField(
+        OrganizationUnit,
+        blank=True,
+        related_name="planning_cycles",
+        verbose_name=gettext_lazy("Units concerned"),
+    )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_planning_cycles",
+        verbose_name=gettext_lazy("Owner"),
     )
     team = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         through="PlanningTeamMember",
         related_name="planning_cycles",
+        verbose_name=gettext_lazy("Team"),
     )
     preparation_body = models.ForeignKey(
         GovernanceBody,
         on_delete=models.PROTECT,
         related_name="planning_preparation_cycles",
+        verbose_name=gettext_lazy("Body of the work plan"),
     )
     inventory_body = models.ForeignKey(
         GovernanceBody,
         on_delete=models.PROTECT,
         related_name="planning_inventory_cycles",
+        verbose_name=gettext_lazy("Inventory body"),
     )
     final_body = models.ForeignKey(
         GovernanceBody,
         on_delete=models.PROTECT,
         related_name="planning_final_cycles",
+        verbose_name=gettext_lazy("Body of the final draft"),
     )
     monitoring_cadence = models.CharField(
-        max_length=12, choices=MonitoringCadence.choices, default=MonitoringCadence.QUARTERLY
+        max_length=12,
+        choices=MonitoringCadence.choices,
+        default=MonitoringCadence.QUARTERLY,
+        verbose_name=gettext_lazy("Monitoring frequency"),
     )
-    active = models.BooleanField(default=True)
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="created_planning_cycles",
+        verbose_name=gettext_lazy("Created by"),
     )
     current_foundation = models.ForeignKey(
         "PlanningFoundationRevision",
@@ -1277,9 +1563,12 @@ class PlanningCycle(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="current_for_cycles",
+        verbose_name=gettext_lazy("Current foundation"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning cycle")
+        verbose_name_plural = gettext_lazy("Planning cycles")
         ordering = ["-active", "code"]
 
     def clean(self) -> None:
@@ -1296,12 +1585,14 @@ class PlanningCycle(TimeStampedUUIDModel):
                 )
             ):
                 raise ValidationError(
-                    "Modalidade, abrangência e template são imutáveis após inicializar os planos."
+                    gettext("Modality, coverage and template are immutable after initializing the plans.")
                 )
         if self.current_foundation_id and self.current_foundation.cycle_id != self.pk:
-            raise ValidationError({"current_foundation": "A base atual deve pertencer ao mesmo ciclo."})
+            raise ValidationError(
+                {"current_foundation": gettext("The current base must belong to the same cycle.")}
+            )
         if self.owner_id and not self.owner.is_active:
-            raise ValidationError({"owner": "O responsável pelo ciclo deve estar ativo."})
+            raise ValidationError({"owner": gettext("The cycle manager shall be active.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -1321,28 +1612,40 @@ class PlanningCycle(TimeStampedUUIDModel):
 
 
 class PlanningTeamMember(TimeStampedUUIDModel):
-    cycle = models.ForeignKey(PlanningCycle, on_delete=models.CASCADE, related_name="team_memberships")
+    cycle = models.ForeignKey(
+        PlanningCycle,
+        on_delete=models.CASCADE,
+        related_name="team_memberships",
+        verbose_name=gettext_lazy("Cycle"),
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="planning_team_memberships",
+        verbose_name=gettext_lazy("User"),
     )
-    role = models.CharField(max_length=16, choices=PlanningTeamRole.choices)
+    role = models.CharField(
+        max_length=16, choices=PlanningTeamRole.choices, verbose_name=gettext_lazy("Role")
+    )
     unit = models.ForeignKey(
         OrganizationUnit,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="planning_team_memberships",
+        verbose_name=gettext_lazy("Unit"),
     )
-    active = models.BooleanField(default=True)
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning team member")
+        verbose_name_plural = gettext_lazy("Planning team members")
         ordering = ["cycle", "role", "user__username"]
         constraints = [
             models.UniqueConstraint(fields=["cycle", "user"], name="uniq_planning_cycle_team_user")
@@ -1350,10 +1653,10 @@ class PlanningTeamMember(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.user_id and not self.user.is_active:
-            raise ValidationError({"user": "A pessoa integrante deve estar ativa."})
+            raise ValidationError({"user": gettext("The member shall be active.")})
         if self.unit_id and self.cycle.scope == PlanningScope.SELECTED_UNITS:
             if not self.cycle.covered_units.filter(pk=self.unit_id).exists():
-                raise ValidationError({"unit": "A unidade deve estar coberta pelo ciclo."})
+                raise ValidationError({"unit": gettext("The unit must be covered by the cycle.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         foundation = (
@@ -1372,7 +1675,7 @@ class PlanningTeamMember(TimeStampedUUIDModel):
             if previous is None or any(
                 getattr(previous, field) != getattr(self, field) for field in document_fields
             ):
-                raise ValidationError("A equipe só pode mudar durante a preparação de uma revisão.")
+                raise ValidationError(gettext("The team can only change during the preparation of a review."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -1381,13 +1684,13 @@ class PlanningTeamMember(TimeStampedUUIDModel):
 
 
 class PlanningFoundationState(models.TextChoices):
-    PREPARATION_DRAFT = "PREPARATION_DRAFT", "Preparação em elaboração"
-    PREPARATION_REVIEW = "PREPARATION_REVIEW", "Plano de trabalho em deliberação"
-    PREPARATION_RETURNED = "PREPARATION_RETURNED", "Plano de trabalho devolvido"
-    DIAGNOSIS_DRAFT = "DIAGNOSIS_DRAFT", "Diagnóstico em elaboração"
-    INVENTORY_REVIEW = "INVENTORY_REVIEW", "Inventário em deliberação"
-    INVENTORY_RETURNED = "INVENTORY_RETURNED", "Inventário devolvido"
-    READY = "READY", "Base aprovada"
+    PREPARATION_DRAFT = "PREPARATION_DRAFT", gettext_lazy("Preparation draft")
+    PREPARATION_REVIEW = "PREPARATION_REVIEW", gettext_lazy("Work plan in deliberation")
+    PREPARATION_RETURNED = "PREPARATION_RETURNED", gettext_lazy("Returned Work Plan")
+    DIAGNOSIS_DRAFT = "DIAGNOSIS_DRAFT", gettext_lazy("Diagnosis in preparation")
+    INVENTORY_REVIEW = "INVENTORY_REVIEW", gettext_lazy("Inventory in deliberation")
+    INVENTORY_RETURNED = "INVENTORY_RETURNED", gettext_lazy("Returned Inventory")
+    READY = "READY", gettext_lazy("Approved basis")
 
 
 class PlanningFoundationRevision(TimeStampedUUIDModel):
@@ -1405,59 +1708,79 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
         "execution_capacity",
         "diagnosis_visibility",
     )
-    cycle = models.ForeignKey(PlanningCycle, on_delete=models.PROTECT, related_name="foundation_revisions")
-    revision = models.PositiveIntegerField()
+    cycle = models.ForeignKey(
+        PlanningCycle,
+        on_delete=models.PROTECT,
+        related_name="foundation_revisions",
+        verbose_name=gettext_lazy("Cycle"),
+    )
+    revision = models.PositiveIntegerField(verbose_name=gettext_lazy("Revision"))
     predecessor = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="successors",
+        verbose_name=gettext_lazy("Predecessor"),
     )
     state = models.CharField(
         max_length=24,
         choices=PlanningFoundationState.choices,
         default=PlanningFoundationState.PREPARATION_DRAFT,
+        verbose_name=gettext_lazy("Status"),
     )
-    methodology = models.TextField()
-    organizational_strategies = models.TextField()
-    work_plan = models.TextField()
+    methodology = models.TextField(verbose_name=gettext_lazy("Methodology"))
+    organizational_strategies = models.TextField(verbose_name=gettext_lazy("Organisational strategies"))
+    work_plan = models.TextField(verbose_name=gettext_lazy("Work plan"))
     preparation_visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility of the preparation"),
     )
-    work_start = models.DateField()
-    work_end = models.DateField()
-    previous_plan_results = models.TextField(blank=True)
-    ict_organization = models.TextField(blank=True)
-    execution_capacity = models.TextField(blank=True)
+    work_start = models.DateField(verbose_name=gettext_lazy("Start of work plan"))
+    work_end = models.DateField(verbose_name=gettext_lazy("End of work plan"))
+    previous_plan_results = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Results of the previous plan")
+    )
+    ict_organization = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Organisation and capacity of ICT")
+    )
+    execution_capacity = models.TextField(blank=True, verbose_name=gettext_lazy("Execution capacity"))
     diagnosis_visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility of diagnosis"),
     )
-    preparation_hash = models.CharField(max_length=64, blank=True, editable=False)
-    diagnosis_hash = models.CharField(max_length=64, blank=True, editable=False)
+    preparation_hash = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Preparation hash")
+    )
+    diagnosis_hash = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Diagnosis hash")
+    )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="submitted_planning_foundations",
+        verbose_name=gettext_lazy("Submitted by"),
     )
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     decision_recorder = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="planning_foundation_decisions",
+        verbose_name=gettext_lazy("Decision recorder"),
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="created_planning_foundations",
+        verbose_name=gettext_lazy("Created by"),
     )
     preparation_carried_from = models.ForeignKey(
         "PlanningDecision",
@@ -1465,6 +1788,7 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="carried_preparation_foundations",
+        verbose_name=gettext_lazy("Preparation carried from"),
     )
     inventory_carried_from = models.ForeignKey(
         "PlanningDecision",
@@ -1472,9 +1796,12 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="carried_inventory_foundations",
+        verbose_name=gettext_lazy("Inventory carried from"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning foundation revision")
+        verbose_name_plural = gettext_lazy("Planning foundation revisions")
         ordering = ["cycle", "-revision"]
         constraints = [
             models.UniqueConstraint(fields=["cycle", "revision"], name="uniq_planning_foundation_revision"),
@@ -1496,25 +1823,31 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.work_end and self.work_start and self.work_end < self.work_start:
-            raise ValidationError({"work_end": "O fim do trabalho não pode anteceder o início."})
+            raise ValidationError({"work_end": gettext("The end of the job cannot precede the beginning.")})
         if self.predecessor_id:
             if self.predecessor.cycle_id != self.cycle_id:
-                raise ValidationError({"predecessor": "A versão anterior deve pertencer ao ciclo."})
+                raise ValidationError(
+                    {"predecessor": gettext("The previous version must belong to the cycle.")}
+                )
             if self.predecessor.revision >= self.revision:
-                raise ValidationError({"predecessor": "A versão anterior deve ter número menor."})
+                raise ValidationError(
+                    {"predecessor": gettext("The previous version should have a smaller number.")}
+                )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
             if previous and previous.state == PlanningFoundationState.READY:
-                raise ValidationError("Bases aprovadas são imutáveis.")
+                raise ValidationError(gettext("Passed bases are immutable."))
             if previous and previous.state in {
                 PlanningFoundationState.PREPARATION_REVIEW,
                 PlanningFoundationState.INVENTORY_REVIEW,
             }:
                 frozen = self.PREPARATION_FIELDS + self.DIAGNOSIS_FIELDS
                 if any(getattr(previous, field) != getattr(self, field) for field in frozen):
-                    raise ValidationError("O conteúdo submetido é imutável durante a deliberação.")
+                    raise ValidationError(
+                        gettext("The content submitted is unchangeable during deliberation.")
+                    )
             if (
                 previous
                 and previous.state
@@ -1524,13 +1857,13 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
                 }
                 and any(getattr(previous, field) != getattr(self, field) for field in self.PREPARATION_FIELDS)
             ):
-                raise ValidationError("A preparação aprovada é imutável.")
+                raise ValidationError(gettext("The approved preparation is unchangeable."))
         self.full_clean(exclude=["preparation_carried_from", "inventory_carried_from"])
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == PlanningFoundationState.READY:
-            raise ValidationError("Bases aprovadas não podem ser excluídas.")
+            raise ValidationError(gettext("Approved bases cannot be excluded."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -1538,8 +1871,8 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
 
 
 class FoundationItemPhase(models.TextChoices):
-    PREPARATION = "PREPARATION", "Preparação"
-    DIAGNOSIS = "DIAGNOSIS", "Diagnóstico"
+    PREPARATION = "PREPARATION", gettext_lazy("Preparation")
+    DIAGNOSIS = "DIAGNOSIS", gettext_lazy("Diagnosis")
 
 
 class PlanningFoundationContent(TimeStampedUUIDModel):
@@ -1549,14 +1882,18 @@ class PlanningFoundationContent(TimeStampedUUIDModel):
         PlanningFoundationRevision,
         on_delete=models.CASCADE,
         related_name="%(class)ss",
+        verbose_name=gettext_lazy("Foundation"),
     )
-    phase = models.CharField(max_length=12, choices=FoundationItemPhase.choices, editable=False)
+    phase = models.CharField(
+        max_length=12, choices=FoundationItemPhase.choices, editable=False, verbose_name=gettext_lazy("Phase")
+    )
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
-    sort_order = models.PositiveSmallIntegerField(default=100)
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name=gettext_lazy("Display order"))
 
     class Meta:
         abstract = True
@@ -1573,12 +1910,12 @@ class PlanningFoundationContent(TimeStampedUUIDModel):
             PlanningFoundationState.READY,
         }
         if foundation_state in blocked:
-            raise ValidationError("O conteúdo não pode mudar durante ou após a deliberação.")
+            raise ValidationError(gettext("Content cannot change during or after deliberation."))
         if self.content_phase == FoundationItemPhase.PREPARATION and foundation_state in {
             PlanningFoundationState.DIAGNOSIS_DRAFT,
             PlanningFoundationState.INVENTORY_RETURNED,
         }:
-            raise ValidationError("A preparação já foi aprovada e não pode ser alterada.")
+            raise ValidationError(gettext("The preparation has already been approved and cannot be changed."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
@@ -1591,23 +1928,27 @@ class PlanningFoundationContent(TimeStampedUUIDModel):
             PlanningFoundationState.DIAGNOSIS_DRAFT,
             PlanningFoundationState.INVENTORY_RETURNED,
         }:
-            raise ValidationError("O conteúdo não pode ser excluído neste estado.")
+            raise ValidationError(gettext("Content cannot be deleted in this state."))
         phase = self.phase or self.content_phase
         if phase == FoundationItemPhase.PREPARATION and foundation_state in {
             PlanningFoundationState.DIAGNOSIS_DRAFT,
             PlanningFoundationState.INVENTORY_RETURNED,
         }:
-            raise ValidationError("A preparação já foi aprovada e não pode ser excluída.")
+            raise ValidationError(
+                gettext("The preparation has already been approved and cannot be excluded.")
+            )
         return super().delete(*args, **kwargs)
 
 
 class PlanningReferenceDocument(PlanningFoundationContent):
-    code = models.CharField(max_length=60)
-    title = models.CharField(max_length=255)
-    description = models.TextField(blank=True)
-    url = models.URLField(blank=True)
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=255, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
+    url = models.URLField(blank=True, verbose_name=gettext_lazy("Url"))
 
     class Meta(PlanningFoundationContent.Meta):
+        verbose_name = gettext_lazy("Planning reference document")
+        verbose_name_plural = gettext_lazy("Planning reference documents")
         constraints = [
             models.UniqueConstraint(fields=["foundation", "code"], name="uniq_planning_reference_code")
         ]
@@ -1627,9 +1968,12 @@ class PlanningGuidingDocument(PlanningFoundationContent):
         "GuidingDocumentRevision",
         on_delete=models.PROTECT,
         related_name="planning_sources",
+        verbose_name=gettext_lazy("Review of the organisational document"),
     )
 
     class Meta(PlanningFoundationContent.Meta):
+        verbose_name = gettext_lazy("Planning guiding document")
+        verbose_name_plural = gettext_lazy("Planning guiding documents")
         constraints = [
             models.UniqueConstraint(
                 fields=["foundation", "document_revision"],
@@ -1640,21 +1984,21 @@ class PlanningGuidingDocument(PlanningFoundationContent):
     def clean(self) -> None:
         revision = self.document_revision
         if revision.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
-            raise ValidationError({"document_revision": "Selecione uma revisão de plano institucional."})
+            raise ValidationError({"document_revision": gettext("Select an organizational plan review.")})
         if revision.state != GuidingDocumentRevisionState.APPROVED:
-            raise ValidationError({"document_revision": "O plano institucional deve estar aprovado."})
+            raise ValidationError({"document_revision": gettext("The organizational plan must be approved.")})
         if not GuidingDocument.objects.filter(
             pk=revision.document_id,
             current_revision_id=revision.pk,
         ).exists():
-            raise ValidationError({"document_revision": "Selecione a revisão institucional vigente."})
+            raise ValidationError({"document_revision": gettext("Select the current organizational review.")})
         today = timezone.localdate()
         if (
             not revision.effective_from
             or revision.effective_from > today
             or (revision.effective_to and revision.effective_to < today)
         ):
-            raise ValidationError({"document_revision": "O plano institucional deve estar vigente."})
+            raise ValidationError({"document_revision": gettext("The organizational plan must be in place.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -1665,12 +2009,14 @@ class PlanningGuidingDocument(PlanningFoundationContent):
 
 
 class PlanningPrinciple(PlanningFoundationContent):
-    code = models.CharField(max_length=60)
-    title = models.CharField(max_length=220)
-    description = models.TextField()
-    source = models.CharField(max_length=255, blank=True)
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    source = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Origin"))
 
     class Meta(PlanningFoundationContent.Meta):
+        verbose_name = gettext_lazy("Planning principle")
+        verbose_name_plural = gettext_lazy("Planning principles")
         constraints = [
             models.UniqueConstraint(fields=["foundation", "code"], name="uniq_planning_principle_code")
         ]
@@ -1681,17 +2027,23 @@ class PlanningPrinciple(PlanningFoundationContent):
 
 
 class PlanningSWOTKind(models.TextChoices):
-    STRENGTH = "STRENGTH", "Força"
-    WEAKNESS = "WEAKNESS", "Fraqueza"
-    OPPORTUNITY = "OPPORTUNITY", "Oportunidade"
-    THREAT = "THREAT", "Ameaça"
+    STRENGTH = "STRENGTH", gettext_lazy("Strength")
+    WEAKNESS = "WEAKNESS", gettext_lazy("Weakness")
+    OPPORTUNITY = "OPPORTUNITY", gettext_lazy("Opportunity")
+    THREAT = "THREAT", gettext_lazy("Threat")
 
 
 class PlanningSWOTItem(PlanningFoundationContent):
     content_phase = FoundationItemPhase.DIAGNOSIS
 
-    kind = models.CharField(max_length=12, choices=PlanningSWOTKind.choices)
-    description = models.TextField()
+    kind = models.CharField(
+        max_length=12, choices=PlanningSWOTKind.choices, verbose_name=gettext_lazy("List")
+    )
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Planning swot item")
+        verbose_name_plural = gettext_lazy("Planning swot items")
 
 
 class PlanningFoundationSection(PlanningFoundationContent):
@@ -1699,11 +2051,14 @@ class PlanningFoundationSection(PlanningFoundationContent):
         PlanningTemplateSection,
         on_delete=models.PROTECT,
         related_name="foundation_contents",
+        verbose_name=gettext_lazy("Model section"),
     )
-    title = models.CharField(max_length=220)
-    body = models.TextField()
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    body = models.TextField(verbose_name=gettext_lazy("Content"))
 
     class Meta(PlanningFoundationContent.Meta):
+        verbose_name = gettext_lazy("Planning foundation section")
+        verbose_name_plural = gettext_lazy("Planning foundation sections")
         constraints = [
             models.UniqueConstraint(
                 fields=["foundation", "template_section"],
@@ -1721,10 +2076,10 @@ class PlanningFoundationSection(PlanningFoundationContent):
 
 
 class PlanningNeedCampaignState(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    OPEN = "OPEN", "Aberta"
-    CLOSED = "CLOSED", "Encerrada"
-    CONSOLIDATED = "CONSOLIDATED", "Consolidada"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    OPEN = "OPEN", gettext_lazy("Open")
+    CLOSED = "CLOSED", gettext_lazy("Closed")
+    CONSOLIDATED = "CONSOLIDATED", gettext_lazy("Consolidated")
 
 
 class PlanningNeedCampaign(TimeStampedUUIDModel):
@@ -1732,27 +2087,32 @@ class PlanningNeedCampaign(TimeStampedUUIDModel):
         PlanningFoundationRevision,
         on_delete=models.CASCADE,
         related_name="need_campaign",
+        verbose_name=gettext_lazy("Foundation"),
     )
-    title = models.CharField(max_length=220)
-    instructions = models.TextField()
-    starts_on = models.DateField()
-    ends_on = models.DateField()
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    instructions = models.TextField(verbose_name=gettext_lazy("Instructions"))
+    starts_on = models.DateField(verbose_name=gettext_lazy("Start of campaign"))
+    ends_on = models.DateField(verbose_name=gettext_lazy("End of campaign"))
     state = models.CharField(
         max_length=12,
         choices=PlanningNeedCampaignState.choices,
         default=PlanningNeedCampaignState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
     )
-    opened_at = models.DateTimeField(null=True, blank=True)
-    closed_at = models.DateTimeField(null=True, blank=True)
+    opened_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Opened at"))
+    closed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Closing date"))
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="created_planning_need_campaigns",
+        verbose_name=gettext_lazy("Created by"),
     )
 
     def clean(self) -> None:
         if self.ends_on and self.starts_on and self.ends_on < self.starts_on:
-            raise ValidationError({"ends_on": "O fim da coleta não pode anteceder o início."})
+            raise ValidationError(
+                {"ends_on": gettext("The end of the collection cannot precede the beginning.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
@@ -1760,88 +2120,124 @@ class PlanningNeedCampaign(TimeStampedUUIDModel):
             if previous and previous.state != PlanningNeedCampaignState.DRAFT:
                 frozen = ("foundation_id", "title", "instructions", "starts_on", "ends_on")
                 if any(getattr(previous, field) != getattr(self, field) for field in frozen):
-                    raise ValidationError("A configuração de uma campanha aberta é imutável.")
+                    raise ValidationError(gettext("The configuration of an open campaign is unchangeable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return self.title
 
+    class Meta:
+        verbose_name = gettext_lazy("Planning need campaign")
+        verbose_name_plural = gettext_lazy("Planning need campaigns")
+
 
 class PlanningNeedCategory(models.TextChoices):
-    INFORMATION = "INFORMATION", "Informação"
-    SERVICE = "SERVICE", "Serviço de TIC"
-    INFRASTRUCTURE = "INFRASTRUCTURE", "Infraestrutura de TIC"
-    CONTRACTING = "CONTRACTING", "Contratação de TIC"
-    PERSONNEL = "PERSONNEL", "Pessoal de TIC"
-    OTHER = "OTHER", "Outra"
+    INFORMATION = "INFORMATION", gettext_lazy("Information")
+    SERVICE = "SERVICE", gettext_lazy("ICT service")
+    INFRASTRUCTURE = "INFRASTRUCTURE", gettext_lazy("ICT infrastructure")
+    CONTRACTING = "CONTRACTING", gettext_lazy("ICT hiring")
+    PERSONNEL = "PERSONNEL", gettext_lazy("ICT staff")
+    OTHER = "OTHER", gettext_lazy("Other")
 
 
 class PlanningNeedState(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    SUBMITTED = "SUBMITTED", "Submetida"
-    RETURNED = "RETURNED", "Devolvida"
-    ACCEPTED = "ACCEPTED", "Aceita"
-    MERGED = "MERGED", "Fundida"
-    REJECTED = "REJECTED", "Rejeitada"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    SUBMITTED = "SUBMITTED", gettext_lazy("Submitted")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
+    ACCEPTED = "ACCEPTED", gettext_lazy("Accept")
+    MERGED = "MERGED", gettext_lazy("Merged")
+    REJECTED = "REJECTED", gettext_lazy("Rejected")
 
 
 class PlanningNeed(TimeStampedUUIDModel):
     products = models.ManyToManyField(
-        Product, blank=True, related_name="planningneeds", verbose_name="Produtos"
+        Product, blank=True, related_name="planningneeds", verbose_name=gettext_lazy("Products")
     )
     applications = models.ManyToManyField(
-        Application, blank=True, related_name="planningneeds", verbose_name="Aplicações"
+        Application, blank=True, related_name="planningneeds", verbose_name=gettext_lazy("Applications")
     )
     configuration_items = models.ManyToManyField(
-        ConfigurationItem, blank=True, related_name="planningneeds", verbose_name="Itens de configuração"
+        ConfigurationItem,
+        blank=True,
+        related_name="planningneeds",
+        verbose_name=gettext_lazy("Configuration Items"),
     )
-    campaign = models.ForeignKey(PlanningNeedCampaign, on_delete=models.CASCADE, related_name="needs")
-    code = models.CharField(max_length=60)
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="planning_needs")
+    campaign = models.ForeignKey(
+        PlanningNeedCampaign,
+        on_delete=models.CASCADE,
+        related_name="needs",
+        verbose_name=gettext_lazy("Campaign"),
+    )
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        related_name="planning_needs",
+        verbose_name=gettext_lazy("Unit"),
+    )
     requester = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="requested_planning_needs",
+        verbose_name=gettext_lazy("Requester"),
     )
-    category = models.CharField(max_length=16, choices=PlanningNeedCategory.choices)
-    title = models.CharField(max_length=220)
-    description = models.TextField()
-    justification = models.TextField()
-    expected_outcome = models.TextField()
-    alignment_rationale = models.TextField(blank=True)
+    category = models.CharField(
+        max_length=16, choices=PlanningNeedCategory.choices, verbose_name=gettext_lazy("Category")
+    )
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    justification = models.TextField(verbose_name=gettext_lazy("Reason"))
+    expected_outcome = models.TextField(verbose_name=gettext_lazy("Expected result"))
+    alignment_rationale = models.TextField(
+        blank=True, verbose_name=gettext_lazy("General justification of alignment")
+    )
     state = models.CharField(
-        max_length=12, choices=PlanningNeedState.choices, default=PlanningNeedState.DRAFT
+        max_length=12,
+        choices=PlanningNeedState.choices,
+        default=PlanningNeedState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
     )
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
-    services = models.ManyToManyField(Service, blank=True, related_name="planning_needs")
-    processes = models.ManyToManyField(ITProcess, blank=True, related_name="planning_needs")
-    contracts = models.ManyToManyField(Contract, blank=True, related_name="planning_needs")
+    services = models.ManyToManyField(
+        Service, blank=True, related_name="planning_needs", verbose_name=gettext_lazy("Services")
+    )
+    processes = models.ManyToManyField(
+        ITProcess, blank=True, related_name="planning_needs", verbose_name=gettext_lazy("Processes")
+    )
+    contracts = models.ManyToManyField(
+        Contract, blank=True, related_name="planning_needs", verbose_name=gettext_lazy("Contracts")
+    )
     merged_into = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="merged_needs",
+        verbose_name=gettext_lazy("Merged into"),
     )
-    decision_reason = models.TextField(blank=True)
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Decision reason"))
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     decided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="decided_planning_needs",
+        verbose_name=gettext_lazy("Decided by"),
     )
-    decided_at = models.DateTimeField(null=True, blank=True)
-    manual_rank = models.PositiveIntegerField(null=True, blank=True)
-    rank_override_reason = models.TextField(blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Decided at"))
+    manual_rank = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("Manual rank"))
+    rank_override_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Rank override reason"))
 
     class Meta:
+        verbose_name = gettext_lazy("Planning need")
+        verbose_name_plural = gettext_lazy("Planning needs")
         ordering = ["manual_rank", "code"]
         constraints = [
             models.UniqueConstraint(fields=["campaign", "unit", "code"], name="uniq_planning_need_code")
@@ -1851,13 +2247,17 @@ class PlanningNeed(TimeStampedUUIDModel):
         self.code = self.code.strip().upper()
         if self.merged_into_id:
             if self.merged_into_id == self.pk:
-                raise ValidationError({"merged_into": "Uma necessidade não pode ser fundida nela mesma."})
+                raise ValidationError({"merged_into": gettext("A need cannot be fused into itself.")})
             if self.merged_into.campaign_id != self.campaign_id:
-                raise ValidationError({"merged_into": "A necessidade de destino deve ser da campanha."})
+                raise ValidationError(
+                    {"merged_into": gettext("The need for fate must be from the campaign.")}
+                )
         if self.state in {PlanningNeedState.MERGED, PlanningNeedState.REJECTED} and not self.decision_reason:
-            raise ValidationError({"decision_reason": "Informe a justificativa da decisão."})
+            raise ValidationError({"decision_reason": gettext("Please state the reasons for the decision.")})
         if self.manual_rank and not self.rank_override_reason:
-            raise ValidationError({"rank_override_reason": "Justifique a alteração manual da classificação."})
+            raise ValidationError(
+                {"rank_override_reason": gettext("Justify the manual change of classification.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -1881,7 +2281,7 @@ class PlanningNeed(TimeStampedUUIDModel):
                     "visibility",
                 )
                 if any(getattr(previous, field) != getattr(self, field) for field in frozen):
-                    raise ValidationError("O conteúdo de uma necessidade submetida é imutável.")
+                    raise ValidationError(gettext("The content of a submitted need is unchangeable."))
             if (
                 previous
                 and self.campaign.foundation.state
@@ -1894,7 +2294,9 @@ class PlanningNeed(TimeStampedUUIDModel):
                     or previous.rank_override_reason != self.rank_override_reason
                 )
             ):
-                raise ValidationError("A classificação do inventário aprovado é imutável.")
+                raise ValidationError(
+                    gettext("The classification of the approved inventory is unchangeable.")
+                )
         self.full_clean(exclude=["services", "processes", "contracts"])
         super().save(*args, **kwargs)
 
@@ -1904,7 +2306,7 @@ class PlanningNeed(TimeStampedUUIDModel):
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
         }:
-            raise ValidationError("Necessidades com histórico de decisão não podem ser excluídas.")
+            raise ValidationError(gettext("Needs with a history of decision cannot be excluded."))
         return super().delete(*args, **kwargs)
 
     @property
@@ -1925,20 +2327,25 @@ class PlanningNeedAlignment(TimeStampedUUIDModel):
         PlanningNeed,
         on_delete=models.CASCADE,
         related_name="institutional_alignments",
+        verbose_name=gettext_lazy("Need"),
     )
     institutional_objective_version = models.ForeignKey(
         "InstitutionalObjectiveVersion",
         on_delete=models.PROTECT,
         related_name="need_alignments",
+        verbose_name=gettext_lazy("Institutional objective version"),
     )
-    rationale = models.TextField()
+    rationale = models.TextField(verbose_name=gettext_lazy("Reason"))
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning need alignment")
+        verbose_name_plural = gettext_lazy("Planning need alignments")
         ordering = ["institutional_objective_version__sort_order", "created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -1951,20 +2358,20 @@ class PlanningNeedAlignment(TimeStampedUUIDModel):
         if not self.need_id or not self.institutional_objective_version_id:
             return
         if not self.rationale.strip():
-            raise ValidationError({"rationale": "Informe a justificativa do alinhamento."})
+            raise ValidationError({"rationale": gettext("Please state the justification for the alignment.")})
         if (
             self.need.campaign.state == PlanningNeedCampaignState.CONSOLIDATED
             or self.need.campaign.foundation.state
             in {PlanningFoundationState.INVENTORY_REVIEW, PlanningFoundationState.READY}
         ):
-            raise ValidationError("O alinhamento do inventário consolidado é imutável.")
+            raise ValidationError(gettext("The alignment of the consolidated inventory is unchangeable."))
         need_state = PlanningNeed.objects.filter(pk=self.need_id).values_list("state", flat=True).first()
         if need_state not in {
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
             PlanningNeedState.SUBMITTED,
         }:
-            raise ValidationError("O alinhamento de uma necessidade submetida é imutável.")
+            raise ValidationError(gettext("The alignment of a submitted need is unchangeable."))
         foundation = self.need.campaign.foundation
         if not PlanningGuidingDocument.objects.filter(
             foundation=foundation,
@@ -1973,7 +2380,9 @@ class PlanningNeedAlignment(TimeStampedUUIDModel):
             raise ValidationError(
                 {
                     "institutional_objective_version": (
-                        "O OEI deve pertencer a um documento selecionado para o ciclo."
+                        gettext(
+                            "The organisational objective shall belong to a document selected for the cycle."
+                        )
                     )
                 }
             )
@@ -1986,7 +2395,7 @@ class PlanningNeedAlignment(TimeStampedUUIDModel):
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
             if previous.need_id != self.need_id:
-                raise ValidationError("A necessidade do alinhamento é imutável.")
+                raise ValidationError(gettext("The need for alignment is unchangeable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -1999,14 +2408,14 @@ class PlanningNeedAlignment(TimeStampedUUIDModel):
             or self.need.campaign.foundation.state
             in {PlanningFoundationState.INVENTORY_REVIEW, PlanningFoundationState.READY}
         ):
-            raise ValidationError("O alinhamento do inventário consolidado é imutável.")
+            raise ValidationError(gettext("The alignment of the consolidated inventory is unchangeable."))
         need_state = PlanningNeed.objects.values_list("state", flat=True).get(pk=self.need_id)
         if need_state not in {
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
             PlanningNeedState.SUBMITTED,
         }:
-            raise ValidationError("O alinhamento de uma necessidade submetida é imutável.")
+            raise ValidationError(gettext("The alignment of a submitted need is unchangeable."))
         return super().delete(*args, **kwargs)
 
 
@@ -2015,23 +2424,28 @@ class PlanningPriorityCriterion(TimeStampedUUIDModel):
         PlanningFoundationRevision,
         on_delete=models.CASCADE,
         related_name="priority_criteria",
+        verbose_name=gettext_lazy("Foundation"),
     )
-    code = models.CharField(max_length=60)
-    name = models.CharField(max_length=180)
-    description = models.TextField()
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
     weight = models.DecimalField(
         max_digits=5,
         decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(Decimal("100"))],
+        verbose_name=gettext_lazy("Weight in IMR (%)"),
     )
-    sort_order = models.PositiveSmallIntegerField(default=100)
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name=gettext_lazy("Display order"))
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning priority criterion")
+        verbose_name_plural = gettext_lazy("Planning priority criterions")
         ordering = ["sort_order", "code"]
         constraints = [
             models.UniqueConstraint(fields=["foundation", "code"], name="uniq_planning_priority_criterion")
@@ -2048,7 +2462,7 @@ class PlanningPriorityCriterion(TimeStampedUUIDModel):
             and self.foundation.state == PlanningFoundationState.PREPARATION_DRAFT
         )
         if not editable_diagnosis and not annual_preparation:
-            raise ValidationError("Critérios só podem mudar durante o diagnóstico.")
+            raise ValidationError(gettext("Criteria can only change during diagnosis."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -2062,29 +2476,41 @@ class PlanningPriorityCriterion(TimeStampedUUIDModel):
             and self.foundation.state == PlanningFoundationState.PREPARATION_DRAFT
         )
         if not editable_diagnosis and not annual_preparation:
-            raise ValidationError("Critérios só podem ser removidos durante o diagnóstico.")
+            raise ValidationError(gettext("Criteria can only be removed during diagnosis."))
         return super().delete(*args, **kwargs)
 
 
 class PlanningNeedScore(TimeStampedUUIDModel):
-    need = models.ForeignKey(PlanningNeed, on_delete=models.CASCADE, related_name="scores")
-    criterion = models.ForeignKey(PlanningPriorityCriterion, on_delete=models.CASCADE, related_name="scores")
-    value = models.PositiveSmallIntegerField(validators=[MinValueValidator(0), MaxValueValidator(5)])
-    rationale = models.TextField(blank=True)
+    need = models.ForeignKey(
+        PlanningNeed, on_delete=models.CASCADE, related_name="scores", verbose_name=gettext_lazy("Need")
+    )
+    criterion = models.ForeignKey(
+        PlanningPriorityCriterion,
+        on_delete=models.CASCADE,
+        related_name="scores",
+        verbose_name=gettext_lazy("Criterion"),
+    )
+    value = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(0), MaxValueValidator(5)], verbose_name=gettext_lazy("Amount")
+    )
+    rationale = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))
     scored_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="planning_need_scores",
+        verbose_name=gettext_lazy("Scored by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning need score")
+        verbose_name_plural = gettext_lazy("Planning need scores")
         constraints = [
             models.UniqueConstraint(fields=["need", "criterion"], name="uniq_planning_need_criterion_score")
         ]
 
     def clean(self) -> None:
         if self.need.campaign.foundation_id != self.criterion.foundation_id:
-            raise ValidationError("A necessidade e o critério devem pertencer à mesma base.")
+            raise ValidationError(gettext("The need and criterion must belong to the same basis."))
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         foundation = self.need.campaign.foundation
@@ -2096,7 +2522,7 @@ class PlanningNeedScore(TimeStampedUUIDModel):
             foundation.predecessor_id and foundation.state == PlanningFoundationState.PREPARATION_DRAFT
         )
         if not editable_diagnosis and not annual_preparation:
-            raise ValidationError("As notas do inventário aprovado são imutáveis.")
+            raise ValidationError(gettext("The approved inventory notes are immutable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -2110,25 +2536,30 @@ class PlanningNeedScore(TimeStampedUUIDModel):
             foundation.predecessor_id and foundation.state == PlanningFoundationState.PREPARATION_DRAFT
         )
         if not editable_diagnosis and not annual_preparation:
-            raise ValidationError("As notas do inventário aprovado são imutáveis.")
+            raise ValidationError(gettext("The approved inventory notes are immutable."))
         return super().delete(*args, **kwargs)
 
 
 class ICTPlan(TimeStampedUUIDModel):
-    cycle = models.ForeignKey(PlanningCycle, on_delete=models.PROTECT, related_name="plans")
-    kind = models.CharField(max_length=16, choices=ICTPlanKind.choices)
-    code = models.CharField(max_length=60)
-    title = models.CharField(max_length=255)
-    slug = models.SlugField(max_length=220, unique=True, blank=True)
+    cycle = models.ForeignKey(
+        PlanningCycle, on_delete=models.PROTECT, related_name="plans", verbose_name=gettext_lazy("Cycle")
+    )
+    kind = models.CharField(max_length=16, choices=ICTPlanKind.choices, verbose_name=gettext_lazy("List"))
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=255, verbose_name=gettext_lazy("Title"))
+    slug = models.SlugField(max_length=220, unique=True, blank=True, verbose_name=gettext_lazy("URL ID"))
     current_revision = models.ForeignKey(
         "ICTPlanRevision",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="current_for_plans",
+        verbose_name=gettext_lazy("Current revision"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("IT plan")
+        verbose_name_plural = gettext_lazy("IT plans")
         ordering = ["cycle", "kind"]
         constraints = [
             models.UniqueConstraint(fields=["cycle", "kind"], name="uniq_cycle_plan_kind"),
@@ -2138,11 +2569,17 @@ class ICTPlan(TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         if self.cycle.mode == PlanningMode.CONSOLIDATED and self.kind != ICTPlanKind.CONSOLIDATED:
-            raise ValidationError({"kind": "Um ciclo consolidado aceita somente o plano consolidado."})
+            raise ValidationError(
+                {"kind": gettext("A consolidated cycle only accepts the consolidated plan.")}
+            )
         if self.cycle.mode == PlanningMode.SEPARATE and self.kind == ICTPlanKind.CONSOLIDATED:
-            raise ValidationError({"kind": "Um ciclo separado aceita somente PETI e PDTI."})
+            raise ValidationError(
+                {"kind": gettext("A separate cycle only accepts IT strategic plan and IT tactical plan.")}
+            )
         if self.current_revision_id and self.current_revision.plan_id != self.pk:
-            raise ValidationError({"current_revision": "A revisão atual deve pertencer ao plano."})
+            raise ValidationError(
+                {"current_revision": gettext("The current review must belong to the plan.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -2162,16 +2599,16 @@ class ICTPlan(TimeStampedUUIDModel):
 
 
 class ICTPlanRevisionState(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    REVIEW = "REVIEW", "Em deliberação"
-    RETURNED = "RETURNED", "Devolvido"
-    APPROVED = "APPROVED", "Aprovado"
-    SUPERSEDED = "SUPERSEDED", "Substituído"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    REVIEW = "REVIEW", gettext_lazy("In deliberation")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    SUPERSEDED = "SUPERSEDED", gettext_lazy("Replaced")
 
 
 class ICTPlanOrigin(models.TextChoices):
-    NATIVE = "NATIVE", "Elaborado no GovTIC"
-    LEGACY = "LEGACY", "Histórico importado"
+    NATIVE = "NATIVE", gettext_lazy("Elaborated on GovTIC")
+    LEGACY = "LEGACY", gettext_lazy("Imported History")
 
 
 def _add_months(value: date, months: int) -> date:
@@ -2201,22 +2638,31 @@ class ICTPlanRevision(TimeStampedUUIDModel):
         "no_personnel_reason",
         "no_budget_reason",
     )
-    plan = models.ForeignKey(ICTPlan, on_delete=models.PROTECT, related_name="revisions")
+    plan = models.ForeignKey(
+        ICTPlan, on_delete=models.PROTECT, related_name="revisions", verbose_name=gettext_lazy("Plan")
+    )
     foundation = models.ForeignKey(
         PlanningFoundationRevision,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="plan_revisions",
+        verbose_name=gettext_lazy("Foundation"),
     )
-    revision = models.PositiveIntegerField()
-    origin = models.CharField(max_length=8, choices=ICTPlanOrigin.choices, default=ICTPlanOrigin.NATIVE)
+    revision = models.PositiveIntegerField(verbose_name=gettext_lazy("Revision"))
+    origin = models.CharField(
+        max_length=8,
+        choices=ICTPlanOrigin.choices,
+        default=ICTPlanOrigin.NATIVE,
+        verbose_name=gettext_lazy("Origin"),
+    )
     predecessor = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="successors",
+        verbose_name=gettext_lazy("Predecessor"),
     )
     strategic_plan_revision = models.ForeignKey(
         "self",
@@ -2224,46 +2670,59 @@ class ICTPlanRevision(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="derived_pdti_revisions",
+        verbose_name=gettext_lazy("Approved revision of the IT strategic plan"),
     )
-    start_date = models.DateField()
-    end_date = models.DateField()
-    next_review = models.DateField()
+    start_date = models.DateField(verbose_name=gettext_lazy("Start date"))
+    end_date = models.DateField(verbose_name=gettext_lazy("End date"))
+    next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
     state = models.CharField(
         max_length=12,
         choices=ICTPlanRevisionState.choices,
         default=ICTPlanRevisionState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
     )
-    presentation = models.TextField()
-    introduction = models.TextField()
-    terms_and_abbreviations = models.TextField(blank=True)
+    presentation = models.TextField(verbose_name=gettext_lazy("Presentation"))
+    introduction = models.TextField(verbose_name=gettext_lazy("Introduction"))
+    terms_and_abbreviations = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Terms and abbreviations")
+    )
     narrative_visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility of narrative content"),
     )
     no_personnel_reason = models.TextField(
-        blank=True, verbose_name="Sem previsão adicional de pessoal — justificativa"
+        blank=True, verbose_name=gettext_lazy("No additional staff forecast — justification")
     )
     no_budget_reason = models.TextField(
-        blank=True, verbose_name="Sem previsão orçamentária adicional — justificativa"
+        blank=True, verbose_name=gettext_lazy("No additional budget forecast — justification")
     )
-    content_hash = models.CharField(max_length=64, blank=True, editable=False)
-    snapshot_sha256 = models.CharField(max_length=64, blank=True, editable=False)
-    snapshot = models.JSONField(default=dict, blank=True, editable=False)
+    content_hash = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Content hash")
+    )
+    snapshot_sha256 = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Snapshot sha256")
+    )
+    snapshot = models.JSONField(
+        default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Snapshot")
+    )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="submitted_ict_plan_revisions",
+        verbose_name=gettext_lazy("Submitted by"),
     )
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     decision_recorder = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="ict_plan_revision_decisions",
+        verbose_name=gettext_lazy("Decision recorder"),
     )
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -2271,12 +2730,14 @@ class ICTPlanRevision(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="approved_ict_plan_revisions",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="created_ict_plan_revisions",
+        verbose_name=gettext_lazy("Created by"),
     )
     approval_carried_from = models.ForeignKey(
         "PlanningDecision",
@@ -2284,9 +2745,12 @@ class ICTPlanRevision(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="carried_plan_revisions",
+        verbose_name=gettext_lazy("Approval carried from"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("IT plan revision")
+        verbose_name_plural = gettext_lazy("IT plan revisions")
         ordering = ["plan", "-revision"]
         constraints = [
             models.UniqueConstraint(fields=["plan", "revision"], name="uniq_ict_plan_revision"),
@@ -2310,42 +2774,68 @@ class ICTPlanRevision(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.end_date and self.start_date and self.end_date < self.start_date:
-            raise ValidationError({"end_date": "O fim da vigência não pode anteceder o início."})
+            raise ValidationError(
+                {"end_date": gettext("The end of the term of validity shall not precede the beginning.")}
+            )
         if self.next_review and self.start_date:
             review_base = self.predecessor.next_review if self.predecessor_id else self.start_date
             maximum_review = _add_months(review_base, self.plan.cycle.template.maximum_review_interval_months)
             if self.next_review > maximum_review:
                 raise ValidationError(
-                    {"next_review": "A revisão excede o intervalo máximo definido pelo template."}
+                    {
+                        "next_review": gettext(
+                            "The revision exceeds the maximum interval defined by the template."
+                        )
+                    }
                 )
             if self.next_review > self.end_date:
-                raise ValidationError({"next_review": "A revisão não pode ocorrer após o fim da vigência."})
+                raise ValidationError({"next_review": gettext("The review cannot take place after expiry.")})
         if self.plan.kind == ICTPlanKind.PDTI and self.start_date and self.end_date:
             minimum_end = _add_months(self.start_date, self.plan.cycle.template.minimum_pdti_months)
             if self.end_date < minimum_end:
                 raise ValidationError(
-                    {"end_date": "A vigência do PDTI é menor que o mínimo definido pelo template."}
+                    {
+                        "end_date": gettext(
+                            "The duration of the IT tactical plan is less than the minimum defined by the template."
+                        )
+                    }
                 )
             if not self.strategic_plan_revision_id:
-                raise ValidationError({"strategic_plan_revision": "Vincule uma revisão aprovada do PETI."})
+                raise ValidationError(
+                    {"strategic_plan_revision": gettext("Link an approved review of the IT strategic plan.")}
+                )
         if self.strategic_plan_revision_id:
             strategic = self.strategic_plan_revision
             if strategic.plan.cycle_id != self.plan.cycle_id or strategic.plan.kind != ICTPlanKind.PETI:
-                raise ValidationError({"strategic_plan_revision": "O PETI deve pertencer ao mesmo ciclo."})
+                raise ValidationError(
+                    {
+                        "strategic_plan_revision": gettext(
+                            "The IT strategic plan must belong to the same cycle."
+                        )
+                    }
+                )
             if strategic.state != ICTPlanRevisionState.APPROVED:
-                raise ValidationError({"strategic_plan_revision": "O PETI vinculado deve estar aprovado."})
+                raise ValidationError(
+                    {"strategic_plan_revision": gettext("The linked IT strategic plan shall be approved.")}
+                )
             if self.start_date < strategic.start_date or self.end_date > strategic.end_date:
                 raise ValidationError(
-                    {"end_date": "A vigência do PDTI deve estar contida na vigência do PETI."}
+                    {
+                        "end_date": gettext(
+                            "The IT tactical plan must fall within the validity period of the IT strategic plan."
+                        )
+                    }
                 )
         if self.origin == ICTPlanOrigin.NATIVE and not self.foundation_id:
-            raise ValidationError({"foundation": "Uma revisão nativa exige uma base de planejamento."})
+            raise ValidationError({"foundation": gettext("A native review requires a planning basis.")})
         if self.origin == ICTPlanOrigin.LEGACY and self.foundation_id:
-            raise ValidationError({"foundation": "Um plano histórico não possui base estruturada."})
+            raise ValidationError({"foundation": gettext("A historical plan has no structured basis.")})
         if self.foundation_id and self.foundation.cycle_id != self.plan.cycle_id:
-            raise ValidationError({"foundation": "A base deve pertencer ao mesmo ciclo."})
+            raise ValidationError({"foundation": gettext("The base must belong to the same cycle.")})
         if self.predecessor_id and self.predecessor.plan_id != self.plan_id:
-            raise ValidationError({"predecessor": "A revisão anterior deve pertencer ao plano."})
+            raise ValidationError(
+                {"predecessor": gettext("The previous revision should belong to the plan.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
@@ -2354,7 +2844,7 @@ class ICTPlanRevision(TimeStampedUUIDModel):
                 ICTPlanRevisionState.APPROVED,
                 ICTPlanRevisionState.SUPERSEDED,
             }:
-                raise ValidationError("Revisões aprovadas são imutáveis.")
+                raise ValidationError(gettext("Approved reviews are immutable."))
             if (
                 previous
                 and previous.state == ICTPlanRevisionState.REVIEW
@@ -2367,17 +2857,19 @@ class ICTPlanRevision(TimeStampedUUIDModel):
                     )
                 )
             ):
-                raise ValidationError("A minuta submetida é imutável durante a deliberação.")
+                raise ValidationError(gettext("The submitted draft shall be immutable during deliberation."))
         self.full_clean(exclude=["approval_carried_from"])
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
-            raise ValidationError("Somente revisões editáveis podem ser excluídas.")
+            raise ValidationError(gettext("Only editable revisions can be excluded."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
-        return f"{self.plan.code} · revisão {self.revision}"
+        return gettext("{value0} · revision {value1}").format(
+            value0=f"{self.plan.code}", value1=f"{self.revision}"
+        )
 
     @property
     def uses_legacy_alignment(self) -> bool:
@@ -2411,13 +2903,15 @@ class ICTPlanRevisionContent(TimeStampedUUIDModel):
         ICTPlanRevision,
         on_delete=models.CASCADE,
         related_name="%(class)ss",
+        verbose_name=gettext_lazy("Plan revision"),
     )
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
-    sort_order = models.PositiveSmallIntegerField(default=100)
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name=gettext_lazy("Display order"))
 
     class Meta:
         abstract = True
@@ -2427,43 +2921,48 @@ class ICTPlanRevisionContent(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.plan_revision = ICTPlanRevision.objects.select_for_update().get(pk=self.plan_revision_id)
         if getattr(self, "annex_id", None) and self.annex.plan_revision_id != self.plan_revision_id:
-            raise ValidationError("O anexo deve pertencer à mesma revisão do plano.")
+            raise ValidationError(gettext("The Annex shall be part of the same revision of the plan."))
         if self.plan_revision.state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
-            raise ValidationError("O conteúdo do plano não pode ser alterado neste estado.")
+            raise ValidationError(gettext("The contents of the plan cannot be changed in this state."))
         super().save(*args, **kwargs)
 
     @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
         self.plan_revision = ICTPlanRevision.objects.select_for_update().get(pk=self.plan_revision_id)
         if getattr(self, "annex_id", None) and self.annex.plan_revision_id != self.plan_revision_id:
-            raise ValidationError("O anexo deve pertencer à mesma revisão do plano.")
+            raise ValidationError(gettext("The Annex shall be part of the same revision of the plan."))
         if self.plan_revision.state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
-            raise ValidationError("O conteúdo do plano não pode ser excluído neste estado.")
+            raise ValidationError(gettext("The contents of the plan cannot be excluded in this state."))
         return super().delete(*args, **kwargs)
 
 
 class PlanningNeedDispositionState(models.TextChoices):
-    PENDING = "PENDING", "Pendente"
-    INCLUDED = "INCLUDED", "Incluída"
-    DEFERRED = "DEFERRED", "Adiada"
+    PENDING = "PENDING", gettext_lazy("Pending")
+    INCLUDED = "INCLUDED", gettext_lazy("Included")
+    DEFERRED = "DEFERRED", gettext_lazy("Postponed")
 
 
 class PlanningNeedDisposition(ICTPlanRevisionContent):
-    need = models.ForeignKey(PlanningNeed, on_delete=models.PROTECT, related_name="dispositions")
+    need = models.ForeignKey(
+        PlanningNeed, on_delete=models.PROTECT, related_name="dispositions", verbose_name=gettext_lazy("Need")
+    )
     state = models.CharField(
         max_length=12,
         choices=PlanningNeedDispositionState.choices,
         default=PlanningNeedDispositionState.PENDING,
+        verbose_name=gettext_lazy("Status"),
     )
-    reason = models.TextField(blank=True, verbose_name="Justificativa")
+    reason = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))
 
     class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Planning need disposition")
+        verbose_name_plural = gettext_lazy("Planning need dispositions")
         constraints = [
             models.UniqueConstraint(fields=["plan_revision", "need"], name="uniq_plan_need_disposition")
         ]
@@ -2472,31 +2971,35 @@ class PlanningNeedDisposition(ICTPlanRevisionContent):
         if not self.plan_revision_id or not self.need_id:
             return
         if self.plan_revision.plan.kind == ICTPlanKind.PETI:
-            raise ValidationError("A destinação das necessidades pertence ao PDTI ou plano consolidado.")
+            raise ValidationError(
+                gettext("The destination of needs belongs to the IT tactical plan or consolidated plan.")
+            )
         if (
             self.need.campaign.foundation_id != self.plan_revision.foundation_id
             or self.need.state != PlanningNeedState.ACCEPTED
         ):
-            raise ValidationError("Selecione uma necessidade aceita da base desta revisão.")
+            raise ValidationError(gettext("Select an accepted need from the basis of this review."))
         if self.state == PlanningNeedDispositionState.DEFERRED and not self.reason.strip():
-            raise ValidationError({"reason": "Justifique o adiamento da necessidade."})
+            raise ValidationError({"reason": gettext("Justify the delay of necessity.")})
         self.visibility = self.need.visibility
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
             if previous.plan_revision_id != self.plan_revision_id or previous.need_id != self.need_id:
-                raise ValidationError("A revisão e a necessidade da decisão são imutáveis.")
+                raise ValidationError(gettext("The review and the need for a decision are immutable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
 
 class PlanningStrategicTheme(ICTPlanRevisionContent):
-    code = models.CharField(max_length=60)
-    title = models.CharField(max_length=220)
-    description = models.TextField()
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
 
     class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Planning strategic theme")
+        verbose_name_plural = gettext_lazy("Planning strategic themes")
         constraints = [
             models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_theme_code")
         ]
@@ -2511,62 +3014,74 @@ class PlanningStrategicTheme(ICTPlanRevisionContent):
 
 class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
     products = models.ManyToManyField(
-        Product, blank=True, related_name="ictstrategicobjectiveversions", verbose_name="Produtos"
+        Product,
+        blank=True,
+        related_name="ictstrategicobjectiveversions",
+        verbose_name=gettext_lazy("Products"),
     )
     applications = models.ManyToManyField(
-        Application, blank=True, related_name="ictstrategicobjectiveversions", verbose_name="Aplicações"
+        Application,
+        blank=True,
+        related_name="ictstrategicobjectiveversions",
+        verbose_name=gettext_lazy("Applications"),
     )
     configuration_items = models.ManyToManyField(
         ConfigurationItem,
         blank=True,
         related_name="ictstrategicobjectiveversions",
-        verbose_name="Itens de configuração",
+        verbose_name=gettext_lazy("Configuration Items"),
     )
     objective = models.ForeignKey(
         ICTStrategicObjective,
         on_delete=models.PROTECT,
         related_name="versions",
+        verbose_name=gettext_lazy("Objective"),
     )
     plan_revision = models.ForeignKey(
         ICTPlanRevision,
         on_delete=models.CASCADE,
         related_name="ict_objective_versions",
+        verbose_name=gettext_lazy("Plan revision"),
     )
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
-    sort_order = models.PositiveSmallIntegerField(default=100)
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name=gettext_lazy("Display order"))
     theme = models.ForeignKey(
         PlanningStrategicTheme,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="objectives",
+        verbose_name=gettext_lazy("Strategic theme"),
     )
-    title = models.CharField(max_length=220)
-    description = models.TextField()
-    target_description = models.TextField(help_text="Resultado mensurável que caracteriza o alcance.")
-    start_date = models.DateField()
-    target_date = models.DateField()
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    target_description = models.TextField(
+        help_text=gettext_lazy("A measurable result that characterizes the range."),
+        verbose_name=gettext_lazy("Expected result"),
+    )
+    start_date = models.DateField(verbose_name=gettext_lazy("Start date"))
+    target_date = models.DateField(verbose_name=gettext_lazy("Target date"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_ict_objective_versions",
+        verbose_name=gettext_lazy("Owner"),
     )
     services = models.ManyToManyField(
-        Service,
-        blank=True,
-        related_name="ict_objective_versions",
+        Service, blank=True, related_name="ict_objective_versions", verbose_name=gettext_lazy("Services")
     )
     processes = models.ManyToManyField(
-        ITProcess,
-        blank=True,
-        related_name="ict_objective_versions",
+        ITProcess, blank=True, related_name="ict_objective_versions", verbose_name=gettext_lazy("Processes")
     )
 
     class Meta:
+        verbose_name = gettext_lazy("IT strategic objective version")
+        verbose_name_plural = gettext_lazy("IT strategic objective versions")
         ordering = ["sort_order", "created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -2577,21 +3092,25 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.target_date and self.start_date and self.target_date < self.start_date:
-            raise ValidationError({"target_date": "A data-alvo não pode anteceder o início."})
+            raise ValidationError({"target_date": gettext("The target date cannot precede the start.")})
         if not self.plan_revision_id:
-            raise ValidationError({"plan_revision": "Vincule a definição a uma revisão de plano."})
+            raise ValidationError({"plan_revision": gettext("Link the definition to a plan review.")})
         if self.plan_revision.state not in {
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
-            raise ValidationError("A definição só pode ser criada ou alterada em uma revisão editável.")
+            raise ValidationError(
+                gettext("The definition can only be created or changed in an editable revision.")
+            )
         if self.theme_id and self.theme.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"theme": "O tema deve pertencer à mesma revisão."})
+            raise ValidationError({"theme": gettext("The theme should be the same.")})
         if self.plan_revision.plan.kind not in {ICTPlanKind.PETI, ICTPlanKind.CONSOLIDATED}:
             raise ValidationError(
                 {
                     "plan_revision": (
-                        "Objetivos Estratégicos de TIC (OETICs) pertencem ao PETI ou ao plano consolidado."
+                        gettext(
+                            "Strategic ICT objectives (strategic IT objectives) belong to the IT strategic plan or to the consolidated plan."
+                        )
                     )
                 }
             )
@@ -2606,7 +3125,11 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
             )
         ):
             raise ValidationError(
-                {"target_date": "O período do objetivo deve estar contido na vigência do plano."}
+                {
+                    "target_date": gettext(
+                        "The period of the objective shall be contained in the duration of the plan."
+                    )
+                }
             )
         cycle = self.plan_revision.plan.cycle
         if (
@@ -2615,7 +3138,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
             and cycle.scope == PlanningScope.SELECTED_UNITS
             and not cycle.covered_units.filter(pk=self.objective.unit_id).exists()
         ):
-            raise ValidationError({"objective": "A unidade do objetivo não está coberta pelo ciclo."})
+            raise ValidationError({"objective": gettext("The unit of the goal is not covered by the cycle.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
@@ -2624,11 +3147,11 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
                 ICTPlanRevisionState.DRAFT,
                 ICTPlanRevisionState.RETURNED,
             }:
-                raise ValidationError("O conteúdo do plano não pode ser alterado neste estado.")
+                raise ValidationError(gettext("The contents of the plan cannot be changed in this state."))
             if previous.objective_id != self.objective_id:
-                raise ValidationError("A identidade do objetivo não pode ser alterada.")
+                raise ValidationError(gettext("The identity of the objective cannot be altered."))
             if previous.plan_revision_id != self.plan_revision_id:
-                raise ValidationError("A revisão da definição não pode ser alterada.")
+                raise ValidationError(gettext("The revision of the definition cannot be altered."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -2638,7 +3161,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
-            raise ValidationError("O conteúdo do plano não pode ser excluído neste estado.")
+            raise ValidationError(gettext("The contents of the plan cannot be excluded in this state."))
         objective = self.objective
         result = super().delete(*args, **kwargs)
         if (
@@ -2685,21 +3208,26 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
         ICTStrategicObjectiveVersion,
         on_delete=models.CASCADE,
         related_name="institutional_alignments",
+        verbose_name=gettext_lazy("Ict objective version"),
     )
     institutional_objective_version = models.ForeignKey(
         "InstitutionalObjectiveVersion",
         on_delete=models.PROTECT,
         related_name="ict_alignments",
+        verbose_name=gettext_lazy("Institutional objective version"),
     )
-    contribution = models.TextField()
+    contribution = models.TextField(verbose_name=gettext_lazy("Contribution"))
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
-    sort_order = models.PositiveSmallIntegerField(default=100)
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name=gettext_lazy("Display order"))
 
     class Meta:
+        verbose_name = gettext_lazy("IT objective alignment")
+        verbose_name_plural = gettext_lazy("IT objective alignments")
         ordering = ["sort_order", "created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -2710,7 +3238,9 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if not self.contribution.strip():
-            raise ValidationError({"contribution": "Descreva a contribuição para o OEI."})
+            raise ValidationError(
+                {"contribution": gettext("Describe the contribution to the organizational objective.")}
+            )
         ict_version = ICTStrategicObjectiveVersion.objects.select_related("plan_revision").get(
             pk=self.ict_objective_version_id
         )
@@ -2718,7 +3248,9 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
-            raise ValidationError("O alinhamento de um OETIC submetido é imutável.")
+            raise ValidationError(
+                gettext("The alignment of a strategic objective of submitted IT is unchangeable.")
+            )
         foundation_id = ict_version.plan_revision.foundation_id
         if (
             not foundation_id
@@ -2730,7 +3262,9 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
             raise ValidationError(
                 {
                     "institutional_objective_version": (
-                        "O OEI deve pertencer a um documento selecionado para o ciclo."
+                        gettext(
+                            "The organisational objective shall belong to a document selected for the cycle."
+                        )
                     )
                 }
             )
@@ -2740,7 +3274,7 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
             if previous.ict_objective_version_id != self.ict_objective_version_id:
-                raise ValidationError("O OETIC do alinhamento é imutável.")
+                raise ValidationError(gettext("The strategic IT objective of alignment is unchangeable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -2754,7 +3288,9 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
-            raise ValidationError("O alinhamento de um OETIC submetido é imutável.")
+            raise ValidationError(
+                gettext("The alignment of a strategic objective of submitted IT is unchangeable.")
+            )
         return super().delete(*args, **kwargs)
 
 
@@ -2763,19 +3299,31 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
         ICTStrategicObjectiveVersion,
         on_delete=models.PROTECT,
         related_name="indicator_commitments",
+        verbose_name=gettext_lazy("Objective"),
     )
     indicator = models.ForeignKey(
         "PerformanceIndicator",
         on_delete=models.PROTECT,
         related_name="planning_commitments",
+        verbose_name=gettext_lazy("Plan indicator"),
     )
-    baseline_value = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
-    target_value = models.DecimalField(max_digits=18, decimal_places=4)
-    target_date = models.DateField()
-    definition_snapshot = models.JSONField(default=dict, blank=True, editable=False)
-    definition_hash = models.CharField(max_length=64, blank=True, editable=False)
+    baseline_value = models.DecimalField(
+        max_digits=18, decimal_places=4, null=True, blank=True, verbose_name=gettext_lazy("Reference value")
+    )
+    target_value = models.DecimalField(
+        max_digits=18, decimal_places=4, verbose_name=gettext_lazy("Target value")
+    )
+    target_date = models.DateField(verbose_name=gettext_lazy("Target date"))
+    definition_snapshot = models.JSONField(
+        default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Definition snapshot")
+    )
+    definition_hash = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Definition hash")
+    )
 
     class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Planning indicator commitment")
+        verbose_name_plural = gettext_lazy("Planning indicator commitments")
         constraints = [
             models.UniqueConstraint(
                 fields=["plan_revision", "indicator"],
@@ -2791,12 +3339,14 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
             )
             if self.objective.plan_revision_id != expected_revision_id:
                 raise ValidationError(
-                    {"objective": "O objetivo deve pertencer à revisão estratégica aplicável."}
+                    {"objective": gettext("The objective shall be the applicable strategic review.")}
                 )
         if self.target_date and not (
             self.plan_revision.start_date <= self.target_date <= self.plan_revision.end_date
         ):
-            raise ValidationError({"target_date": "A meta deve estar dentro da vigência do plano."})
+            raise ValidationError(
+                {"target_date": gettext("The target must be within the duration of the plan.")}
+            )
         if self.indicator_id and self.plan_revision_id:
             kind = self.plan_revision.plan.kind
             level = self.indicator.management_level
@@ -2808,19 +3358,29 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
             if not self.indicator.active and (
                 self._state.adding or previous_indicator_id != self.indicator_id
             ):
-                raise ValidationError({"indicator": "Selecione um indicador ativo."})
+                raise ValidationError({"indicator": gettext("Select an active indicator.")})
             if kind == ICTPlanKind.PETI and level != IndicatorManagementLevel.STRATEGIC:
-                raise ValidationError({"indicator": "O PETI aceita somente indicadores estratégicos."})
+                raise ValidationError(
+                    {"indicator": gettext("The IT strategic plan only accepts strategic indicators.")}
+                )
             if kind == ICTPlanKind.PDTI and level not in {
                 IndicatorManagementLevel.TACTICAL,
                 IndicatorManagementLevel.OPERATIONAL,
             }:
                 raise ValidationError(
-                    {"indicator": "Compromissos próprios do PDTI devem ser táticos ou operacionais."}
+                    {
+                        "indicator": gettext(
+                            "Specific commitments of the IT Tactical Plan shall be tactical or operational."
+                        )
+                    }
                 )
             if self.indicator.periodicity != self.plan_revision.plan.cycle.monitoring_cadence:
                 raise ValidationError(
-                    {"indicator": "A periodicidade do indicador deve coincidir com a cadência do plano."}
+                    {
+                        "indicator": gettext(
+                            "The periodicity of the indicator shall coincide with the cadence of the plan."
+                        )
+                    }
                 )
             cycle = self.plan_revision.plan.cycle
             if (
@@ -2829,7 +3389,7 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
                 and not cycle.covered_units.filter(pk=self.indicator.unit_id).exists()
             ):
                 raise ValidationError(
-                    {"indicator": "O indicador está fora do escopo organizacional do ciclo."}
+                    {"indicator": gettext("The indicator is outside the organizational scope of the cycle.")}
                 )
 
     def sync_definition(self) -> None:
@@ -2853,26 +3413,33 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
 
 
 class PlanningGoal(ICTPlanRevisionContent):
-    code = models.CharField(max_length=60)
-    title = models.CharField(max_length=220)
-    description = models.TextField()
-    target_description = models.TextField()
-    target_date = models.DateField()
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    target_description = models.TextField(verbose_name=gettext_lazy("Expected result"))
+    target_date = models.DateField(verbose_name=gettext_lazy("Target date"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_planning_goals",
+        verbose_name=gettext_lazy("Owner"),
     )
     strategic_objective = models.ForeignKey(
         ICTStrategicObjectiveVersion,
         on_delete=models.PROTECT,
         related_name="goals",
+        verbose_name=gettext_lazy("Strategic ICT target"),
     )
     indicator_commitments = models.ManyToManyField(
-        PlanningIndicatorCommitment, blank=True, related_name="goals"
+        PlanningIndicatorCommitment,
+        blank=True,
+        related_name="goals",
+        verbose_name=gettext_lazy("Indicator targets"),
     )
 
     class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Planning goal")
+        verbose_name_plural = gettext_lazy("Planning goals")
         constraints = [
             models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_goal_code")
         ]
@@ -2881,11 +3448,19 @@ class PlanningGoal(ICTPlanRevisionContent):
         if self.strategic_objective_id:
             strategic_revision = self.plan_revision.strategic_plan_revision or self.plan_revision
             if self.strategic_objective.plan_revision_id != strategic_revision.pk:
-                raise ValidationError({"strategic_objective": "O objetivo deve pertencer ao PETI vinculado."})
+                raise ValidationError(
+                    {
+                        "strategic_objective": gettext(
+                            "The objective must belong to the linked IT strategic plan."
+                        )
+                    }
+                )
         if self.target_date and not (
             self.plan_revision.start_date <= self.target_date <= self.plan_revision.end_date
         ):
-            raise ValidationError({"target_date": "A meta deve estar dentro da vigência do plano."})
+            raise ValidationError(
+                {"target_date": gettext("The target must be within the duration of the plan.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -2897,22 +3472,25 @@ class PlanningGoal(ICTPlanRevisionContent):
 
 
 class PlanningActionStatus(models.TextChoices):
-    PLANNED = "PLANNED", "Planejada"
-    ACTIVE = "ACTIVE", "Em execução"
-    AT_RISK = "AT_RISK", "Em risco"
-    COMPLETED = "COMPLETED", "Concluída"
-    CANCELLED = "CANCELLED", "Cancelada"
+    PLANNED = "PLANNED", gettext_lazy("Planned")
+    ACTIVE = "ACTIVE", gettext_lazy("Running")
+    AT_RISK = "AT_RISK", gettext_lazy("At risk")
+    COMPLETED = "COMPLETED", gettext_lazy("Completed")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class PlanningAction(ICTPlanRevisionContent):
     products = models.ManyToManyField(
-        Product, blank=True, related_name="planningactions", verbose_name="Produtos"
+        Product, blank=True, related_name="planningactions", verbose_name=gettext_lazy("Products")
     )
     applications = models.ManyToManyField(
-        Application, blank=True, related_name="planningactions", verbose_name="Aplicações"
+        Application, blank=True, related_name="planningactions", verbose_name=gettext_lazy("Applications")
     )
     configuration_items = models.ManyToManyField(
-        ConfigurationItem, blank=True, related_name="planningactions", verbose_name="Itens de configuração"
+        ConfigurationItem,
+        blank=True,
+        related_name="planningactions",
+        verbose_name=gettext_lazy("Configuration Items"),
     )
     annex = models.ForeignKey(
         "governance.PlanningAnnex",
@@ -2920,43 +3498,72 @@ class PlanningAction(ICTPlanRevisionContent):
         null=True,
         blank=True,
         related_name="actions",
-        verbose_name="Anexo temático",
+        verbose_name=gettext_lazy("Thematic Annex"),
     )
-    goal = models.ForeignKey(PlanningGoal, on_delete=models.PROTECT, related_name="actions")
+    goal = models.ForeignKey(
+        PlanningGoal, on_delete=models.PROTECT, related_name="actions", verbose_name=gettext_lazy("Target")
+    )
     predecessor_action = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="successor_actions",
+        verbose_name=gettext_lazy("Predecessor action"),
     )
-    code = models.CharField(max_length=60)
-    title = models.CharField(max_length=220)
-    description = models.TextField()
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_planning_actions",
+        verbose_name=gettext_lazy("Owner"),
     )
-    planned_start = models.DateField()
-    planned_end = models.DateField()
+    planned_start = models.DateField(verbose_name=gettext_lazy("Planned Start"))
+    planned_end = models.DateField(verbose_name=gettext_lazy("Planned End"))
     baseline_status = models.CharField(
-        max_length=12, choices=PlanningActionStatus.choices, default=PlanningActionStatus.PLANNED
+        max_length=12,
+        choices=PlanningActionStatus.choices,
+        default=PlanningActionStatus.PLANNED,
+        verbose_name=gettext_lazy("Initial situation"),
     )
     baseline_progress_percent = models.PositiveSmallIntegerField(
-        default=0, validators=[MinValueValidator(0), MaxValueValidator(100)]
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        verbose_name=gettext_lazy("Initial progress (%)"),
     )
-    estimated_cost = models.DecimalField(max_digits=18, decimal_places=2, default=0)
-    needs = models.ManyToManyField(PlanningNeed, related_name="planning_actions")
-    services = models.ManyToManyField(Service, blank=True, related_name="planning_actions")
-    processes = models.ManyToManyField(ITProcess, blank=True, related_name="planning_actions")
-    contracts = models.ManyToManyField(Contract, blank=True, related_name="planning_actions")
-    governance_risks = models.ManyToManyField("GovernanceRisk", blank=True, related_name="planning_actions")
+    estimated_cost = MoneyField(
+        max_digits=20, decimal_places=4, default=0, verbose_name=gettext_lazy("Estimated cost")
+    )
+    needs = models.ManyToManyField(
+        PlanningNeed, related_name="planning_actions", verbose_name=gettext_lazy("Needs met")
+    )
+    services = models.ManyToManyField(
+        Service, blank=True, related_name="planning_actions", verbose_name=gettext_lazy("Services")
+    )
+    processes = models.ManyToManyField(
+        ITProcess, blank=True, related_name="planning_actions", verbose_name=gettext_lazy("Processes")
+    )
+    contracts = models.ManyToManyField(
+        Contract, blank=True, related_name="planning_actions", verbose_name=gettext_lazy("Contracts")
+    )
+    governance_risks = models.ManyToManyField(
+        "GovernanceRisk",
+        blank=True,
+        related_name="planning_actions",
+        verbose_name=gettext_lazy("Related corporate risks"),
+    )
     linked_indicators = models.ManyToManyField(
-        "PerformanceIndicator", blank=True, related_name="planning_actions"
+        "PerformanceIndicator",
+        blank=True,
+        related_name="planning_actions",
+        verbose_name=gettext_lazy("Related indicators"),
     )
 
     class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Planning action")
+        verbose_name_plural = gettext_lazy("Planning actions")
         constraints = [
             models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_action_code")
         ]
@@ -2965,22 +3572,28 @@ class PlanningAction(ICTPlanRevisionContent):
         if self.annex_id:
             visibility_levels = {"PUBLIC": 0, "INTERNAL": 1, "RESTRICTED": 2}
             if self.annex.plan_revision_id != self.plan_revision_id:
-                raise ValidationError({"annex": "O anexo deve pertencer à mesma revisão."})
+                raise ValidationError({"annex": gettext("The Annex shall be part of the same revision.")})
             if visibility_levels[self.visibility] < visibility_levels[self.annex.visibility]:
-                raise ValidationError({"visibility": "A ação deve preservar a visibilidade do anexo."})
+                raise ValidationError(
+                    {"visibility": gettext("The action shall preserve the visibility of the Annex.")}
+                )
         if self.goal_id and self.goal.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"goal": "A meta deve pertencer à mesma revisão."})
+            raise ValidationError({"goal": gettext("The goal must belong to the same revision.")})
         if self.planned_end and self.planned_start and self.planned_end < self.planned_start:
-            raise ValidationError({"planned_end": "O fim não pode anteceder o início."})
+            raise ValidationError({"planned_end": gettext("The end cannot precede the beginning.")})
         if self.planned_start and self.planned_start < self.plan_revision.start_date:
-            raise ValidationError({"planned_start": "A ação começa antes da vigência do plano."})
+            raise ValidationError({"planned_start": gettext("The action begins before the plan expires.")})
         if self.planned_end and self.planned_end > self.plan_revision.end_date:
-            raise ValidationError({"planned_end": "A ação termina após a vigência do plano."})
+            raise ValidationError(
+                {"planned_end": gettext("The action shall end after the plan has been implemented.")}
+            )
         if (
             self.predecessor_action_id
             and self.predecessor_action.plan_revision.plan_id != self.plan_revision.plan_id
         ):
-            raise ValidationError({"predecessor_action": "A ação anterior deve pertencer ao mesmo plano."})
+            raise ValidationError(
+                {"predecessor_action": gettext("The previous action must belong to the same plan.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -2994,40 +3607,56 @@ class PlanningAction(ICTPlanRevisionContent):
 
 
 class PlanningMilestone(ICTPlanRevisionContent):
-    action = models.ForeignKey(PlanningAction, on_delete=models.PROTECT, related_name="milestones")
-    title = models.CharField(max_length=220)
-    due_date = models.DateField()
-    acceptance_criteria = models.TextField()
+    action = models.ForeignKey(
+        PlanningAction,
+        on_delete=models.PROTECT,
+        related_name="milestones",
+        verbose_name=gettext_lazy("Plan action"),
+    )
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    acceptance_criteria = models.TextField(verbose_name=gettext_lazy("Acceptance criteria"))
 
     def clean(self) -> None:
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"action": "A ação deve pertencer à mesma revisão."})
+            raise ValidationError({"action": gettext("The action must belong to the same review.")})
         if (
             self.due_date
             and self.action_id
             and not (self.action.planned_start <= self.due_date <= self.action.planned_end)
         ):
-            raise ValidationError({"due_date": "O marco deve estar dentro do período da ação."})
+            raise ValidationError(
+                {"due_date": gettext("The milestone should be within the period of action.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
         super().save(*args, **kwargs)
 
+    class Meta:
+        verbose_name = gettext_lazy("Planning milestone")
+        verbose_name_plural = gettext_lazy("Planning milestones")
+
 
 class PlanningPersonnelAction(ICTPlanRevisionContent):
-    code = models.CharField(max_length=60)
-    title = models.CharField(max_length=220)
-    competency_gap = models.TextField()
-    planned_response = models.TextField()
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    competency_gap = models.TextField(verbose_name=gettext_lazy("Need for training or personnel"))
+    planned_response = models.TextField(verbose_name=gettext_lazy("Planned response"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_planning_personnel_actions",
+        verbose_name=gettext_lazy("Owner"),
     )
-    due_date = models.DateField()
-    estimated_people = models.PositiveIntegerField(default=1)
+    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    estimated_people = models.PositiveIntegerField(
+        default=1, verbose_name=gettext_lazy("Estimated number of people")
+    )
 
     class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Planning personnel action")
+        verbose_name_plural = gettext_lazy("Planning personnel actions")
         constraints = [
             models.UniqueConstraint(
                 fields=["plan_revision", "code"], name="uniq_planning_personnel_action_code"
@@ -3046,14 +3675,19 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
         null=True,
         blank=True,
         related_name="budget_items",
+        verbose_name=gettext_lazy("Plan action"),
     )
-    fiscal_year = models.PositiveSmallIntegerField()
-    category = models.CharField(max_length=120)
-    funding_source = models.CharField(max_length=120, blank=True)
-    planned_amount = models.DecimalField(max_digits=18, decimal_places=2)
-    notes = models.TextField(blank=True)
+    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Financial year"))
+    category = models.CharField(max_length=120, verbose_name=gettext_lazy("Category"))
+    funding_source = models.CharField(
+        max_length=120, blank=True, verbose_name=gettext_lazy("Source of resources")
+    )
+    planned_amount = MoneyField(max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Estimated value"))
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Planning budget item")
+        verbose_name_plural = gettext_lazy("Planning budget items")
         constraints = [
             models.UniqueConstraint(
                 fields=["plan_revision", "action", "fiscal_year", "category"],
@@ -3063,11 +3697,13 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
 
     def clean(self) -> None:
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"action": "A ação deve pertencer à mesma revisão."})
+            raise ValidationError({"action": gettext("The action must belong to the same review.")})
         if self.plan_revision_id and not (
             self.plan_revision.start_date.year <= self.fiscal_year <= self.plan_revision.end_date.year
         ):
-            raise ValidationError({"fiscal_year": "O exercício deve estar na vigência do plano."})
+            raise ValidationError(
+                {"fiscal_year": gettext("The financial year shall be in force of the plan.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -3075,27 +3711,31 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
 
 
 class PlanningCriticalSuccessFactor(ICTPlanRevisionContent):
-    title = models.CharField(max_length=220)
-    description = models.TextField()
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Planning critical success factor")
+        verbose_name_plural = gettext_lazy("Planning critical success factors")
 
 
 class PlanningRiskStatus(models.TextChoices):
-    OPEN = "OPEN", "Aberto"
-    TREATING = "TREATING", "Em tratamento"
-    MONITORING = "MONITORING", "Em monitoramento"
-    CLOSED = "CLOSED", "Encerrado"
+    OPEN = "OPEN", gettext_lazy("Open")
+    TREATING = "TREATING", gettext_lazy("Under treatment")
+    MONITORING = "MONITORING", gettext_lazy("In monitoring")
+    CLOSED = "CLOSED", gettext_lazy("Closed")
 
 
 class PlanningRiskResponse(models.TextChoices):
-    AVOID = "AVOID", "Evitar"
-    MITIGATE = "MITIGATE", "Mitigar"
-    TRANSFER = "TRANSFER", "Transferir/compartilhar"
-    ACCEPT = "ACCEPT", "Aceitar"
+    AVOID = "AVOID", gettext_lazy("Avoid")
+    MITIGATE = "MITIGATE", gettext_lazy("Mitigate")
+    TRANSFER = "TRANSFER", gettext_lazy("Transfer / share")
+    ACCEPT = "ACCEPT", gettext_lazy("Accept")
 
 
 class PlanningRisk(ICTPlanRevisionContent):
     risk_register_justification = models.TextField(
-        "Justificativa de não vinculação ao registro central", blank=True
+        gettext_lazy("Justification of non-binding to the central registry"), blank=True
     )
     action = models.ForeignKey(
         PlanningAction,
@@ -3103,22 +3743,35 @@ class PlanningRisk(ICTPlanRevisionContent):
         null=True,
         blank=True,
         related_name="plan_risks",
+        verbose_name=gettext_lazy("Plan action"),
     )
-    code = models.CharField(max_length=60)
-    title = models.CharField(max_length=220)
-    description = models.TextField()
-    probability = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
-    impact = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
-    response = models.CharField(max_length=16, choices=PlanningRiskResponse.choices)
-    treatment = models.TextField()
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    probability = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Inherent probability (1–5)"),
+    )
+    impact = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Inherent impact (1–5)"),
+    )
+    response = models.CharField(
+        max_length=16, choices=PlanningRiskResponse.choices, verbose_name=gettext_lazy("Risk response")
+    )
+    treatment = models.TextField(verbose_name=gettext_lazy("Risk treatment"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_planning_risks",
+        verbose_name=gettext_lazy("Owner"),
     )
-    due_date = models.DateField()
+    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
     baseline_status = models.CharField(
-        max_length=12, choices=PlanningRiskStatus.choices, default=PlanningRiskStatus.OPEN
+        max_length=12,
+        choices=PlanningRiskStatus.choices,
+        default=PlanningRiskStatus.OPEN,
+        verbose_name=gettext_lazy("Initial situation"),
     )
     linked_risk = models.ForeignKey(
         "GovernanceRisk",
@@ -3126,23 +3779,28 @@ class PlanningRisk(ICTPlanRevisionContent):
         null=True,
         blank=True,
         related_name="planning_risk_definitions",
+        verbose_name=gettext_lazy("Related corporate risk"),
     )
 
     class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Planning risk")
+        verbose_name_plural = gettext_lazy("Planning risks")
         constraints = [
             models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_risk_code")
         ]
 
     def clean(self) -> None:
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"action": "A ação deve pertencer à mesma revisão."})
+            raise ValidationError({"action": gettext("The action must belong to the same review.")})
         if self.linked_risk_id and self.plan_revision_id:
             cycle = self.plan_revision.plan.cycle
             if (
                 cycle.scope != PlanningScope.INSTITUTIONAL
                 and not cycle.covered_units.filter(pk=self.linked_risk.unit_id).exists()
             ):
-                raise ValidationError({"linked_risk": "O risco deve pertencer à abrangência do ciclo."})
+                raise ValidationError(
+                    {"linked_risk": gettext("The risk must be within the scope of the cycle.")}
+                )
 
     def validate_risk_register(self) -> None:
         self.clean()
@@ -3150,12 +3808,18 @@ class PlanningRisk(ICTPlanRevisionContent):
             return
         policy = RiskPolicy.current()
         if policy is None:
-            raise ValidationError("A triagem exige política de risco vigente.")
+            raise ValidationError(gettext("Triage requires current risk policy."))
         if self.score >= policy.escalation_threshold or self.score > policy.tolerance_limit:
-            raise ValidationError(f"O risco material {self.code} exige vínculo com o registro central.")
+            raise ValidationError(
+                gettext("The material risk {value0} requires a link with the central record.").format(
+                    value0=f"{self.code}"
+                )
+            )
         if not self.risk_register_justification.strip():
             raise ValidationError(
-                f"Vincule o risco {self.code} ao registro central ou justifique a não vinculação."
+                gettext("Link the risk {value0} to the central registry or justify non-binding.").format(
+                    value0=f"{self.code}"
+                )
             )
 
     @property
@@ -3173,11 +3837,14 @@ class PlanningPlanSection(ICTPlanRevisionContent):
         PlanningTemplateSection,
         on_delete=models.PROTECT,
         related_name="plan_contents",
+        verbose_name=gettext_lazy("Model section"),
     )
-    title = models.CharField(max_length=220)
-    body = models.TextField()
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    body = models.TextField(verbose_name=gettext_lazy("Content"))
 
     class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Planning plan section")
+        verbose_name_plural = gettext_lazy("Planning plan sections")
         constraints = [
             models.UniqueConstraint(
                 fields=["plan_revision", "template_section"], name="uniq_planning_plan_section"
@@ -3186,7 +3853,9 @@ class PlanningPlanSection(ICTPlanRevisionContent):
 
     def clean(self) -> None:
         if self.template_section.applies_to not in {None, "", self.plan_revision.plan.kind}:
-            raise ValidationError({"template_section": "A seção não se aplica a este tipo de plano."})
+            raise ValidationError(
+                {"template_section": gettext("The section does not apply to this type of plan.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -3194,15 +3863,15 @@ class PlanningPlanSection(ICTPlanRevisionContent):
 
 
 class PlanningGate(models.TextChoices):
-    WORK_PLAN = "WORK_PLAN", "Plano de trabalho"
-    NEEDS_INVENTORY = "NEEDS_INVENTORY", "Inventário de necessidades"
-    FINAL_DRAFT = "FINAL_DRAFT", "Minuta final"
-    MONITORING_REPORT = "MONITORING_REPORT", "Relatório de acompanhamento"
+    WORK_PLAN = "WORK_PLAN", gettext_lazy("Work plan")
+    NEEDS_INVENTORY = "NEEDS_INVENTORY", gettext_lazy("Inventory of needs")
+    FINAL_DRAFT = "FINAL_DRAFT", gettext_lazy("Final draft")
+    MONITORING_REPORT = "MONITORING_REPORT", gettext_lazy("Monitoring report")
 
 
 class PlanningDecisionOutcome(models.TextChoices):
-    APPROVED = "APPROVED", "Aprovado"
-    RETURNED = "RETURNED", "Devolvido"
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
 
 
 def planning_decision_upload_path(instance: PlanningDecision, filename: str) -> str:
@@ -3210,14 +3879,15 @@ def planning_decision_upload_path(instance: PlanningDecision, filename: str) -> 
 
 
 class PlanningDecision(TimeStampedUUIDModel):
-    external = models.BooleanField(default=False, editable=False)
-    gate = models.CharField(max_length=20, choices=PlanningGate.choices)
+    external = models.BooleanField(default=False, editable=False, verbose_name=gettext_lazy("External"))
+    gate = models.CharField(max_length=20, choices=PlanningGate.choices, verbose_name=gettext_lazy("Gate"))
     foundation = models.ForeignKey(
         PlanningFoundationRevision,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="decisions",
+        verbose_name=gettext_lazy("Foundation"),
     )
     plan_revision = models.ForeignKey(
         ICTPlanRevision,
@@ -3225,6 +3895,7 @@ class PlanningDecision(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="decisions",
+        verbose_name=gettext_lazy("Plan revision"),
     )
     monitoring_period = models.ForeignKey(
         "PlanningMonitoringPeriod",
@@ -3232,29 +3903,48 @@ class PlanningDecision(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="decisions",
+        verbose_name=gettext_lazy("Monitoring period"),
     )
-    body = models.ForeignKey(GovernanceBody, on_delete=models.PROTECT, related_name="planning_decisions")
-    outcome = models.CharField(max_length=12, choices=PlanningDecisionOutcome.choices)
-    reference = models.CharField(max_length=100)
-    decided_on = models.DateField()
-    opinion = models.TextField()
-    evidence = models.FileField(upload_to=planning_decision_upload_path, max_length=500, blank=True)
-    evidence_url = models.URLField(blank=True)
-    evidence_name = models.CharField(max_length=255, blank=True)
-    evidence_sha256 = models.CharField(max_length=64, blank=True, editable=False)
-    snapshot_hash = models.CharField(max_length=64)
+    body = models.ForeignKey(
+        GovernanceBody,
+        on_delete=models.PROTECT,
+        related_name="planning_decisions",
+        verbose_name=gettext_lazy("Content"),
+    )
+    outcome = models.CharField(
+        max_length=12, choices=PlanningDecisionOutcome.choices, verbose_name=gettext_lazy("Result")
+    )
+    reference = models.CharField(max_length=100, verbose_name=gettext_lazy("Reference"))
+    decided_on = models.DateField(verbose_name=gettext_lazy("Date of decision"))
+    opinion = models.TextField(verbose_name=gettext_lazy("Opinion"))
+    evidence = models.FileField(
+        upload_to=planning_decision_upload_path,
+        max_length=500,
+        blank=True,
+        verbose_name=gettext_lazy("Evidence"),
+    )
+    evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
+    evidence_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Evidence name"))
+    evidence_sha256 = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Evidence sha256")
+    )
+    snapshot_hash = models.CharField(max_length=64, verbose_name=gettext_lazy("Snapshot hash"))
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="submitted_planning_decisions",
+        verbose_name=gettext_lazy("Submitted by"),
     )
     recorded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="recorded_planning_decisions",
+        verbose_name=gettext_lazy("Recorded by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning decision")
+        verbose_name_plural = gettext_lazy("Planning decisions")
         ordering = ["-decided_on", "-created_at"]
         constraints = [
             models.CheckConstraint(
@@ -3275,33 +3965,35 @@ class PlanningDecision(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if not self.external and self.recorded_by_id and self.recorded_by_id == self.submitted_by_id:
-            raise ValidationError({"recorded_by": "O registrador deve ser diferente do submetente."})
+            raise ValidationError(
+                {"recorded_by": gettext("The register must be different from the subject.")}
+            )
         if bool(self.evidence) == bool(self.evidence_url):
-            raise ValidationError("Informe exatamente uma evidência: PDF ou URL.")
+            raise ValidationError(gettext("Please provide exactly one piece of evidence: PDF or URL."))
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("Deliberações registradas são imutáveis.")
+            raise ValidationError(gettext("Recorded deliberations are immutable."))
         self.reference = self.reference.strip().upper()
         self.full_clean()
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Deliberações registradas não podem ser excluídas.")
+        raise ValidationError(gettext("Registered deliberations cannot be excluded."))
 
 
 class PlanningArtifactKind(models.TextChoices):
-    GENERATED_INTERNAL = "GENERATED_INTERNAL", "PDF interno gerado"
-    GENERATED_PUBLIC = "GENERATED_PUBLIC", "PDF público gerado"
-    SIGNED_INTERNAL = "SIGNED_INTERNAL", "PDF interno assinado"
-    SIGNED_PUBLIC = "SIGNED_PUBLIC", "PDF público assinado"
+    GENERATED_INTERNAL = "GENERATED_INTERNAL", gettext_lazy("Internal PDF generated")
+    GENERATED_PUBLIC = "GENERATED_PUBLIC", gettext_lazy("Public PDF generated")
+    SIGNED_INTERNAL = "SIGNED_INTERNAL", gettext_lazy("Signed internal PDF")
+    SIGNED_PUBLIC = "SIGNED_PUBLIC", gettext_lazy("Public PDF signed")
 
 
 class PlanningArtifactState(models.TextChoices):
-    PENDING = "PENDING", "Pendente"
-    READY = "READY", "Pronto"
-    FAILED = "FAILED", "Falhou"
-    WITHDRAWN = "WITHDRAWN", "Retirado"
+    PENDING = "PENDING", gettext_lazy("Pending")
+    READY = "READY", gettext_lazy("Ready")
+    FAILED = "FAILED", gettext_lazy("Failed")
+    WITHDRAWN = "WITHDRAWN", gettext_lazy("Withdrawn")
 
 
 def planning_artifact_upload_path(instance: PlanningArtifact, filename: str) -> str:
@@ -3312,35 +4004,54 @@ def planning_artifact_upload_path(instance: PlanningArtifact, filename: str) -> 
 
 
 class PlanningArtifact(TimeStampedUUIDModel):
-    plan_revision = models.ForeignKey(ICTPlanRevision, on_delete=models.PROTECT, related_name="artifacts")
-    kind = models.CharField(max_length=20, choices=PlanningArtifactKind.choices)
-    state = models.CharField(
-        max_length=12, choices=PlanningArtifactState.choices, default=PlanningArtifactState.PENDING
+    plan_revision = models.ForeignKey(
+        ICTPlanRevision,
+        on_delete=models.PROTECT,
+        related_name="artifacts",
+        verbose_name=gettext_lazy("Plan revision"),
     )
-    file = models.FileField(upload_to=planning_artifact_upload_path, max_length=500, blank=True)
-    filename = models.CharField(max_length=255, blank=True)
-    size = models.PositiveBigIntegerField(default=0)
-    sha256 = models.CharField(max_length=64, blank=True, editable=False)
-    generated_at = models.DateTimeField(null=True, blank=True)
+    kind = models.CharField(
+        max_length=20, choices=PlanningArtifactKind.choices, verbose_name=gettext_lazy("List")
+    )
+    state = models.CharField(
+        max_length=12,
+        choices=PlanningArtifactState.choices,
+        default=PlanningArtifactState.PENDING,
+        verbose_name=gettext_lazy("Status"),
+    )
+    file = models.FileField(
+        upload_to=planning_artifact_upload_path,
+        max_length=500,
+        blank=True,
+        verbose_name=gettext_lazy("CSV File"),
+    )
+    filename = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Filename"))
+    size = models.PositiveBigIntegerField(default=0, verbose_name=gettext_lazy("Size"))
+    sha256 = models.CharField(max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Sha256"))
+    generated_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Generated at"))
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="uploaded_planning_artifacts",
+        verbose_name=gettext_lazy("Uploaded by"),
     )
-    error = models.TextField(blank=True)
+    error = models.TextField(blank=True, verbose_name=gettext_lazy("Error"))
     withdrawn_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="withdrawn_planning_artifacts",
+        verbose_name=gettext_lazy("Withdrawn by"),
     )
-    withdrawn_at = models.DateTimeField(null=True, blank=True)
-    withdraw_reason = models.TextField(blank=True)
+    withdrawn_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Withdrawn at"))
+    withdraw_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Withdraw reason"))
 
     class Meta:
+        verbose_name = gettext_lazy("Planning artifact")
+        verbose_name_plural = gettext_lazy("Planning artifacts")
         ordering = ["plan_revision", "kind", "-created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -3361,57 +4072,71 @@ class PlanningArtifact(TimeStampedUUIDModel):
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
             if previous.state == PlanningArtifactState.WITHDRAWN:
-                raise ValidationError("Artefatos retirados são imutáveis.")
+                raise ValidationError(gettext("Artifacts removed are immutable."))
             immutable = ("plan_revision_id", "kind", "file", "filename", "size", "sha256")
             if previous.file and any(getattr(previous, field) != getattr(self, field) for field in immutable):
-                raise ValidationError("O conteúdo de um artefato é imutável.")
+                raise ValidationError(gettext("The contents of an artifact are immutable."))
             if self.state == PlanningArtifactState.WITHDRAWN and not (
                 self.withdrawn_by_id and self.withdrawn_at and self.withdraw_reason.strip()
             ):
-                raise ValidationError("A retirada exige responsável, data e justificativa.")
+                raise ValidationError(gettext("Withdrawal requires responsible, date and justification."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Artefatos de planejamento não podem ser excluídos.")
+        raise ValidationError(gettext("Planning artifacts cannot be excluded."))
 
 
 class PlanningMonitoringState(models.TextChoices):
-    OPEN = "OPEN", "Aberto"
-    REVIEW = "REVIEW", "Em deliberação"
-    RETURNED = "RETURNED", "Devolvido"
-    APPROVED = "APPROVED", "Aprovado"
-    CANCELLED = "CANCELLED", "Cancelado"
+    OPEN = "OPEN", gettext_lazy("Open")
+    REVIEW = "REVIEW", gettext_lazy("In deliberation")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class PlanningMonitoringPeriod(TimeStampedUUIDModel):
     plan_revision = models.ForeignKey(
-        ICTPlanRevision, on_delete=models.PROTECT, related_name="monitoring_periods"
+        ICTPlanRevision,
+        on_delete=models.PROTECT,
+        related_name="monitoring_periods",
+        verbose_name=gettext_lazy("Plan revision"),
     )
-    period_start = models.DateField()
-    period_end = models.DateField()
-    due_date = models.DateField()
+    period_start = models.DateField(verbose_name=gettext_lazy("Start of period"))
+    period_end = models.DateField(verbose_name=gettext_lazy("End of period"))
+    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
     state = models.CharField(
-        max_length=12, choices=PlanningMonitoringState.choices, default=PlanningMonitoringState.OPEN
+        max_length=12,
+        choices=PlanningMonitoringState.choices,
+        default=PlanningMonitoringState.OPEN,
+        verbose_name=gettext_lazy("Status"),
     )
-    snapshot = models.JSONField(default=dict, blank=True, editable=False)
-    content_hash = models.CharField(max_length=64, blank=True, editable=False)
+    snapshot = models.JSONField(
+        default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Snapshot")
+    )
+    content_hash = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Content hash")
+    )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="submitted_planning_monitoring_periods",
+        verbose_name=gettext_lazy("Submitted by"),
     )
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     decision_recorder = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="planning_monitoring_decisions",
+        verbose_name=gettext_lazy("Decision recorder"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning monitoring period")
+        verbose_name_plural = gettext_lazy("Planning monitoring periods")
         ordering = ["-period_end"]
         constraints = [
             models.UniqueConstraint(
@@ -3439,21 +4164,25 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
             and self.plan_revision.state != ICTPlanRevisionState.APPROVED
             and self.state != PlanningMonitoringState.CANCELLED
         ):
-            raise ValidationError({"plan_revision": "Somente planos aprovados podem ser monitorados."})
+            raise ValidationError({"plan_revision": gettext("Only approved plans can be monitored.")})
         if self.period_end and self.period_start and self.period_end < self.period_start:
-            raise ValidationError({"period_end": "O fim do período não pode anteceder o início."})
+            raise ValidationError(
+                {"period_end": gettext("The end of the period shall not precede the beginning.")}
+            )
         if self.period_start and self.plan_revision_id and self.period_start < self.plan_revision.start_date:
-            raise ValidationError({"period_start": "O período começa antes da vigência do plano."})
+            raise ValidationError(
+                {"period_start": gettext("The period shall begin before the plan expires.")}
+            )
         if self.period_end and self.plan_revision_id and self.period_end > self.plan_revision.end_date:
-            raise ValidationError({"period_end": "O período termina após a vigência do plano."})
+            raise ValidationError({"period_end": gettext("The period of validity of the plan shall end.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
             if previous and previous.state == PlanningMonitoringState.APPROVED:
-                raise ValidationError("Relatórios de acompanhamento aprovados são imutáveis.")
+                raise ValidationError(gettext("Approved follow-up reports are immutable."))
             if previous and previous.state == PlanningMonitoringState.CANCELLED:
-                raise ValidationError("Relatórios de acompanhamento cancelados são imutáveis.")
+                raise ValidationError(gettext("Cancelled follow-up reports are immutable."))
             if previous and previous.state == PlanningMonitoringState.REVIEW:
                 frozen = (
                     "plan_revision_id",
@@ -3466,7 +4195,9 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
                     "submitted_at",
                 )
                 if any(getattr(previous, field) != getattr(self, field) for field in frozen):
-                    raise ValidationError("O relatório submetido é imutável durante a decisão.")
+                    raise ValidationError(
+                        gettext("The report submitted shall be unchanged during the decision.")
+                    )
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -3476,25 +4207,32 @@ class PlanningObjectiveUpdate(TimeStampedUUIDModel):
         PlanningMonitoringPeriod,
         on_delete=models.CASCADE,
         related_name="objective_updates",
+        verbose_name=gettext_lazy("Period"),
     )
     objective_version = models.ForeignKey(
         ICTStrategicObjectiveVersion,
         on_delete=models.PROTECT,
         related_name="monitoring_updates",
+        verbose_name=gettext_lazy("Objective version"),
     )
-    status = models.CharField(max_length=12, choices=ObjectiveStatus.choices)
+    status = models.CharField(
+        max_length=12, choices=ObjectiveStatus.choices, verbose_name=gettext_lazy("Status")
+    )
     progress_percent = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(0), MaxValueValidator(100)]
+        validators=[MinValueValidator(0), MaxValueValidator(100)], verbose_name=gettext_lazy("Progress (%)")
     )
-    narrative = models.TextField()
-    evidence_url = models.URLField(blank=True)
+    narrative = models.TextField(verbose_name=gettext_lazy("Period report"))
+    evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="planning_objective_updates",
+        verbose_name=gettext_lazy("Updated by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning objective update")
+        verbose_name_plural = gettext_lazy("Planning objective updates")
         ordering = ["objective_version__objective__code"]
         constraints = [
             models.UniqueConstraint(
@@ -3508,16 +4246,18 @@ class PlanningObjectiveUpdate(TimeStampedUUIDModel):
             self.objective_version_id
             and self.objective_version.plan_revision_id != self.period.plan_revision_id
         ):
-            raise ValidationError({"objective_version": "O objetivo não pertence ao plano monitorado."})
+            raise ValidationError(
+                {"objective_version": gettext("The objective does not belong to the monitored plan.")}
+            )
         if self.status == ObjectiveStatus.ACHIEVED and self.progress_percent != 100:
-            raise ValidationError({"progress_percent": "Um objetivo alcançado deve estar em 100%."})
+            raise ValidationError({"progress_percent": gettext("A goal achieved must be at 100%.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.period.state not in {
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError("O período não aceita atualizações.")
+            raise ValidationError(gettext("The period does not accept updates."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -3526,28 +4266,41 @@ class PlanningObjectiveUpdate(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError("O período não aceita exclusões.")
+            raise ValidationError(gettext("The period does not accept exclusions."))
         return super().delete(*args, **kwargs)
 
 
 class PlanningActionUpdate(TimeStampedUUIDModel):
     period = models.ForeignKey(
-        PlanningMonitoringPeriod, on_delete=models.CASCADE, related_name="action_updates"
+        PlanningMonitoringPeriod,
+        on_delete=models.CASCADE,
+        related_name="action_updates",
+        verbose_name=gettext_lazy("Period"),
     )
-    action = models.ForeignKey(PlanningAction, on_delete=models.PROTECT, related_name="progress_updates")
-    status = models.CharField(max_length=12, choices=PlanningActionStatus.choices)
+    action = models.ForeignKey(
+        PlanningAction,
+        on_delete=models.PROTECT,
+        related_name="progress_updates",
+        verbose_name=gettext_lazy("Plan action"),
+    )
+    status = models.CharField(
+        max_length=12, choices=PlanningActionStatus.choices, verbose_name=gettext_lazy("Status")
+    )
     progress_percent = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(0), MaxValueValidator(100)]
+        validators=[MinValueValidator(0), MaxValueValidator(100)], verbose_name=gettext_lazy("Progress (%)")
     )
-    narrative = models.TextField()
-    evidence_url = models.URLField(blank=True)
+    narrative = models.TextField(verbose_name=gettext_lazy("Period report"))
+    evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="planning_action_updates",
+        verbose_name=gettext_lazy("Updated by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning action update")
+        verbose_name_plural = gettext_lazy("Planning action updates")
         ordering = ["action__code"]
         constraints = [
             models.UniqueConstraint(fields=["period", "action"], name="uniq_planning_period_action_update")
@@ -3555,13 +4308,13 @@ class PlanningActionUpdate(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.action_id and self.action.plan_revision_id != self.period.plan_revision_id:
-            raise ValidationError({"action": "A ação deve pertencer ao plano monitorado."})
+            raise ValidationError({"action": gettext("The action must belong to the monitored plan.")})
         if self.status == PlanningActionStatus.COMPLETED and self.progress_percent != 100:
-            raise ValidationError({"progress_percent": "Uma ação concluída deve estar em 100%."})
+            raise ValidationError({"progress_percent": gettext("A completed action must be 100%.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
-            raise ValidationError("O período não aceita atualizações.")
+            raise ValidationError(gettext("The period does not accept updates."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -3570,7 +4323,7 @@ class PlanningActionUpdate(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError("O período não aceita exclusões.")
+            raise ValidationError(gettext("The period does not accept exclusions."))
         return super().delete(*args, **kwargs)
 
 
@@ -3579,25 +4332,31 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
         PlanningMonitoringPeriod,
         on_delete=models.CASCADE,
         related_name="indicator_measurements",
+        verbose_name=gettext_lazy("Period"),
     )
     commitment = models.ForeignKey(
         PlanningIndicatorCommitment,
         on_delete=models.PROTECT,
         related_name="monitoring_measurements",
+        verbose_name=gettext_lazy("Commitment"),
     )
     measurement = models.ForeignKey(
         "IndicatorMeasurement",
         on_delete=models.PROTECT,
         related_name="planning_links",
+        verbose_name=gettext_lazy("Measurement"),
     )
-    narrative = models.TextField(blank=True)
+    narrative = models.TextField(blank=True, verbose_name=gettext_lazy("Period report"))
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="planning_indicator_measurements",
+        verbose_name=gettext_lazy("Updated by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning indicator measurement")
+        verbose_name_plural = gettext_lazy("Planning indicator measurements")
         constraints = [
             models.UniqueConstraint(
                 fields=["period", "commitment"],
@@ -3610,23 +4369,31 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
         if self.period.plan_revision.strategic_plan_revision_id:
             revision_ids.add(self.period.plan_revision.strategic_plan_revision_id)
         if self.commitment_id and self.commitment.plan_revision_id not in revision_ids:
-            raise ValidationError({"commitment": "O compromisso não pertence ao plano monitorado."})
+            raise ValidationError(
+                {"commitment": gettext("The commitment doesn't belong to the monitored plan.")}
+            )
         if self.measurement_id and self.commitment_id:
             if self.measurement.indicator_id != self.commitment.indicator_id:
-                raise ValidationError({"measurement": "A medição pertence a outro indicador."})
+                raise ValidationError(
+                    {"measurement": gettext("The measurement belongs to another indicator.")}
+                )
             if (
                 self.measurement.period_start != self.period.period_start
                 or self.measurement.period_end != self.period.period_end
             ):
                 raise ValidationError(
-                    {"measurement": "A medição deve cobrir exatamente o período monitorado."}
+                    {"measurement": gettext("The measurement shall cover exactly the period monitored.")}
                 )
             if (
                 self.measurement.state != MeasurementState.APPROVED
                 and self.measurement.source_monitoring_period_id != self.period_id
             ):
                 raise ValidationError(
-                    {"measurement": "Somente uma medição aprovada ou criada neste período pode ser usada."}
+                    {
+                        "measurement": gettext(
+                            "Only a measurement approved or created in this period can be used."
+                        )
+                    }
                 )
             source_period_id = self.measurement.source_monitoring_period_id
             if source_period_id and source_period_id != self.period_id:
@@ -3644,7 +4411,7 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
                 )
                 if source_link is None or source_link.period.state != PlanningMonitoringState.APPROVED:
                     raise ValidationError(
-                        {"measurement": "A origem de planejamento da medição não está aprovada."}
+                        {"measurement": gettext("The source of measurement planning is not approved.")}
                     )
                 source_cycle_id = source_link.period.plan_revision.plan.cycle_id
                 target_cycle_id = self.period.plan_revision.plan.cycle_id
@@ -3653,7 +4420,7 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
                     and source_link.commitment.visibility != PlanningVisibility.PUBLIC
                 ):
                     raise ValidationError(
-                        {"measurement": ("Somente medições públicas podem ser reutilizadas em outro ciclo.")}
+                        {"measurement": (gettext("Only public measurements can be reused in another cycle."))}
                     )
                 visibility_rank = {
                     PlanningVisibility.PUBLIC: 0,
@@ -3666,12 +4433,12 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
                     < visibility_rank[source_link.commitment.visibility]
                 ):
                     raise ValidationError(
-                        {"measurement": ("A reutilização não pode ampliar a visibilidade da medição.")}
+                        {"measurement": (gettext("Reuse cannot increase the visibility of the measurement."))}
                     )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
-            raise ValidationError("O período não aceita atualizações.")
+            raise ValidationError(gettext("The period does not accept updates."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -3680,7 +4447,7 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError("O período não aceita exclusões.")
+            raise ValidationError(gettext("The period does not accept exclusions."))
         return super().delete(*args, **kwargs)
 
     @property
@@ -3701,22 +4468,35 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
 
 class PlanningBudgetExecution(TimeStampedUUIDModel):
     period = models.ForeignKey(
-        PlanningMonitoringPeriod, on_delete=models.CASCADE, related_name="budget_updates"
+        PlanningMonitoringPeriod,
+        on_delete=models.CASCADE,
+        related_name="budget_updates",
+        verbose_name=gettext_lazy("Period"),
     )
     budget_item = models.ForeignKey(
-        PlanningBudgetItem, on_delete=models.PROTECT, related_name="execution_updates"
+        PlanningBudgetItem,
+        on_delete=models.PROTECT,
+        related_name="execution_updates",
+        verbose_name=gettext_lazy("Budget item"),
     )
-    committed_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
-    executed_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
-    narrative = models.TextField(blank=True)
-    evidence_url = models.URLField(blank=True)
+    committed_amount = MoneyField(
+        max_digits=20, decimal_places=4, default=0, verbose_name=gettext_lazy("Compromised value")
+    )
+    executed_amount = MoneyField(
+        max_digits=20, decimal_places=4, default=0, verbose_name=gettext_lazy("Executed value")
+    )
+    narrative = models.TextField(blank=True, verbose_name=gettext_lazy("Period report"))
+    evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="planning_budget_updates",
+        verbose_name=gettext_lazy("Updated by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning budget execution")
+        verbose_name_plural = gettext_lazy("Planning budget executions")
         constraints = [
             models.UniqueConstraint(
                 fields=["period", "budget_item"], name="uniq_planning_period_budget_update"
@@ -3725,13 +4505,15 @@ class PlanningBudgetExecution(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.budget_item_id and self.budget_item.plan_revision_id != self.period.plan_revision_id:
-            raise ValidationError({"budget_item": "O orçamento não pertence ao plano monitorado."})
+            raise ValidationError(
+                {"budget_item": gettext("The budget doesn't belong to the monitored plan.")}
+            )
         if self.executed_amount > self.committed_amount:
-            raise ValidationError({"executed_amount": "O executado não pode superar o empenhado."})
+            raise ValidationError({"executed_amount": gettext("The executed cannot overcome the committed.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
-            raise ValidationError("O período não aceita atualizações.")
+            raise ValidationError(gettext("The period does not accept updates."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -3740,7 +4522,7 @@ class PlanningBudgetExecution(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError("O período não aceita exclusões.")
+            raise ValidationError(gettext("The period does not accept exclusions."))
         return super().delete(*args, **kwargs)
 
 
@@ -3751,50 +4533,73 @@ class PlanningRiskUpdate(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="planning_monitoring_updates",
-        verbose_name="Risco do registro central",
+        verbose_name=gettext_lazy("Risk of the central registry"),
     )
     period = models.ForeignKey(
-        PlanningMonitoringPeriod, on_delete=models.CASCADE, related_name="risk_updates"
+        PlanningMonitoringPeriod,
+        on_delete=models.CASCADE,
+        related_name="risk_updates",
+        verbose_name=gettext_lazy("Period"),
     )
-    risk = models.ForeignKey(PlanningRisk, on_delete=models.PROTECT, related_name="updates")
-    status = models.CharField(max_length=12, choices=PlanningRiskStatus.choices)
-    probability = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
-    impact = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
-    narrative = models.TextField()
-    evidence_url = models.URLField(blank=True)
+    risk = models.ForeignKey(
+        PlanningRisk,
+        on_delete=models.PROTECT,
+        related_name="updates",
+        verbose_name=gettext_lazy("Risk of the plan"),
+    )
+    status = models.CharField(
+        max_length=12, choices=PlanningRiskStatus.choices, verbose_name=gettext_lazy("Status")
+    )
+    probability = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Inherent probability (1–5)"),
+    )
+    impact = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Inherent impact (1–5)"),
+    )
+    narrative = models.TextField(verbose_name=gettext_lazy("Period report"))
+    evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="planning_risk_updates",
+        verbose_name=gettext_lazy("Updated by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Planning risk update")
+        verbose_name_plural = gettext_lazy("Planning risk updates")
         constraints = [
             models.UniqueConstraint(fields=["period", "risk"], name="uniq_planning_period_risk_update")
         ]
 
     def clean(self) -> None:
         if self.risk_id and self.risk.plan_revision_id != self.period.plan_revision_id:
-            raise ValidationError({"risk": "O risco não pertence ao plano monitorado."})
+            raise ValidationError({"risk": gettext("The risk doesn't belong to the monitored plan.")})
         if self.linked_risk_id and self.period_id:
             cycle = self.period.plan_revision.plan.cycle
             if (
                 cycle.scope != PlanningScope.INSTITUTIONAL
                 and not cycle.covered_units.filter(pk=self.linked_risk.unit_id).exists()
             ):
-                raise ValidationError({"linked_risk": "O risco deve pertencer à abrangência do ciclo."})
+                raise ValidationError(
+                    {"linked_risk": gettext("The risk must be within the scope of the cycle.")}
+                )
 
     def validate_risk_register(self) -> None:
         self.clean()
         policy = RiskPolicy.current()
         if policy is None:
-            raise ValidationError("O acompanhamento exige política de risco vigente.")
+            raise ValidationError(gettext("Monitoring requires current risk policy."))
         score = self.probability * self.impact
         if (score >= policy.escalation_threshold or score > policy.tolerance_limit) and not (
             self.linked_risk_id or self.risk.linked_risk_id
         ):
             raise ValidationError(
-                f"Vincule o risco material {self.risk.code} ao registro central no acompanhamento."
+                gettext("Link the material risk {value0} to the central record in the follow-up.").format(
+                    value0=f"{self.risk.code}"
+                )
             )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -3802,7 +4607,7 @@ class PlanningRiskUpdate(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError("O período não aceita atualizações.")
+            raise ValidationError(gettext("The period does not accept updates."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -3811,61 +4616,66 @@ class PlanningRiskUpdate(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError("O período não aceita exclusões.")
+            raise ValidationError(gettext("The period does not accept exclusions."))
         return super().delete(*args, **kwargs)
 
 
 class GuidingDocumentKind(models.TextChoices):
-    INSTITUTIONAL_PLAN = "INSTITUTIONAL_PLAN", "Plano institucional"
-    POLICY = "POLICY", "Política"
-    STANDARD = "STANDARD", "Padrão"
-    PROCEDURE = "PROCEDURE", "Procedimento"
-    GUIDELINE = "GUIDELINE", "Diretriz"
-    LAW = "LAW", "Lei"
-    REGULATION = "REGULATION", "Regulamento"
-    FRAMEWORK = "FRAMEWORK", "Framework"
-    CONTRACTUAL = "CONTRACTUAL", "Obrigação contratual"
+    INSTITUTIONAL_PLAN = "INSTITUTIONAL_PLAN", gettext_lazy("Organizational plan")
+    POLICY = "POLICY", gettext_lazy("Policy")
+    STANDARD = "STANDARD", gettext_lazy("Standard")
+    PROCEDURE = "PROCEDURE", gettext_lazy("Procedure")
+    GUIDELINE = "GUIDELINE", gettext_lazy("Guideline")
+    LAW = "LAW", gettext_lazy("Law")
+    REGULATION = "REGULATION", gettext_lazy("Regulation")
+    FRAMEWORK = "FRAMEWORK", gettext_lazy("Framework")
+    CONTRACTUAL = "CONTRACTUAL", gettext_lazy("Contractual obligation")
 
 
 class GuidingDocumentVisibility(models.TextChoices):
-    INTERNAL = "INTERNAL", "Interno"
-    PUBLISHABLE = "PUBLISHABLE", "Publicável"
+    INTERNAL = "INTERNAL", gettext_lazy("Internal")
+    PUBLISHABLE = "PUBLISHABLE", gettext_lazy("Publishable")
 
 
 class GuidingDocumentRevisionState(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    REVIEW = "REVIEW", "Em revisão"
-    RETURNED = "RETURNED", "Devolvido"
-    APPROVED = "APPROVED", "Aprovado"
-    SUPERSEDED = "SUPERSEDED", "Substituído"
-    REVOKED = "REVOKED", "Revogado"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    REVIEW = "REVIEW", gettext_lazy("In revision")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    SUPERSEDED = "SUPERSEDED", gettext_lazy("Replaced")
+    REVOKED = "REVOKED", gettext_lazy("Repealed")
 
 
 class GuidingDocumentSourceKind(models.TextChoices):
-    FILE = "FILE", "Arquivo PDF"
-    LINK = "LINK", "Link oficial"
+    FILE = "FILE", gettext_lazy("PDF File")
+    LINK = "LINK", gettext_lazy("Official link")
 
 
 class GuidingDocument(TimeStampedUUIDModel):
-    code = models.CharField(max_length=80)
-    kind = models.CharField(max_length=24, choices=GuidingDocumentKind.choices)
+    code = models.CharField(max_length=80, verbose_name=gettext_lazy("Code"))
+    kind = models.CharField(
+        max_length=24, choices=GuidingDocumentKind.choices, verbose_name=gettext_lazy("List")
+    )
     unit = models.ForeignKey(
         OrganizationUnit,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="guiding_documents",
+        verbose_name=gettext_lazy("Unit"),
     )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_guiding_documents",
+        verbose_name=gettext_lazy("Owner"),
     )
-    slug = models.SlugField(max_length=220, unique=True, blank=True)
+    slug = models.SlugField(max_length=220, unique=True, blank=True, verbose_name=gettext_lazy("URL ID"))
     visibility = models.CharField(
         max_length=12,
         choices=GuidingDocumentVisibility.choices,
         default=GuidingDocumentVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
     current_revision = models.ForeignKey(
         "GuidingDocumentRevision",
@@ -3873,9 +4683,12 @@ class GuidingDocument(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="current_for_documents",
+        verbose_name=gettext_lazy("Current revision"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Guiding document")
+        verbose_name_plural = gettext_lazy("Guiding documents")
         ordering = ["unit__code", "code"]
         constraints = [
             models.UniqueConstraint(
@@ -3893,7 +4706,7 @@ class GuidingDocument(TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         if self.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN and self.unit_id:
-            raise ValidationError({"unit": "Planos institucionais devem possuir abrangência institucional."})
+            raise ValidationError({"unit": gettext("Organizational plans should have organizational scope.")})
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).values("unit_id", "kind").first()
             if (
@@ -3902,20 +4715,26 @@ class GuidingDocument(TimeStampedUUIDModel):
                 and self.revisions.exists()
             ):
                 raise ValidationError(
-                    "O tipo e o escopo do documento não podem mudar após criar uma revisão."
+                    gettext("The type and scope of the document cannot change after creating a revision.")
                 )
         if self.owner_id:
             if not self.owner.is_active:
-                raise ValidationError({"owner": "O responsável pelo documento deve estar ativo."})
+                raise ValidationError(
+                    {"owner": gettext("The person responsible for the document shall be active.")}
+                )
             if not has_action_capability(
                 self.owner,
                 CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
                 "create" if self._state.adding else "update",
                 unit_id=str(self.unit_id or ""),
             ):
-                raise ValidationError({"owner": "O responsável deve atuar no escopo do documento."})
+                raise ValidationError(
+                    {"owner": gettext("The person responsible shall act within the scope of the document.")}
+                )
         if self.current_revision_id and self.current_revision.document_id != self.pk:
-            raise ValidationError({"current_revision": "A revisão atual deve pertencer ao documento."})
+            raise ValidationError(
+                {"current_revision": gettext("The current revision must belong to the document.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -3977,56 +4796,83 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
         GuidingDocument,
         on_delete=models.PROTECT,
         related_name="revisions",
+        verbose_name=gettext_lazy("Document"),
     )
-    revision = models.PositiveIntegerField()
+    revision = models.PositiveIntegerField(verbose_name=gettext_lazy("Revision"))
     state = models.CharField(
         max_length=12,
         choices=GuidingDocumentRevisionState.choices,
         default=GuidingDocumentRevisionState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
     )
-    title = models.CharField(max_length=255)
-    summary = models.TextField()
-    mission = models.TextField(blank=True, help_text="Missão do plano institucional (PEI).")
-    vision = models.TextField(blank=True, help_text="Visão de futuro do plano institucional (PEI).")
-    values = models.TextField(blank=True, help_text="Valores institucionais, um por linha (PEI).")
-    issuer = models.CharField(max_length=255)
-    reference = models.CharField(max_length=180)
-    jurisdiction = models.CharField(max_length=180, blank=True)
+    title = models.CharField(max_length=255, verbose_name=gettext_lazy("Title"))
+    summary = models.TextField(verbose_name=gettext_lazy("Summary"))
+    mission = models.TextField(
+        blank=True,
+        help_text=gettext_lazy("Organizational plan mission."),
+        verbose_name=gettext_lazy("Mission"),
+    )
+    vision = models.TextField(
+        blank=True,
+        help_text=gettext_lazy("Organizational plan vision."),
+        verbose_name=gettext_lazy("Vision"),
+    )
+    values = models.TextField(
+        blank=True,
+        help_text=gettext_lazy("Organizational values, one per line (PIS)."),
+        verbose_name=gettext_lazy("Values"),
+    )
+    issuer = models.CharField(max_length=255, verbose_name=gettext_lazy("Issuer"))
+    reference = models.CharField(max_length=180, verbose_name=gettext_lazy("Reference"))
+    jurisdiction = models.CharField(max_length=180, blank=True, verbose_name=gettext_lazy("Jurisdiction"))
     approval_body = models.ForeignKey(
         GovernanceBody,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="approved_guiding_document_revisions",
+        verbose_name=gettext_lazy("Approving body"),
     )
-    published_on = models.DateField(null=True, blank=True)
-    effective_from = models.DateField(null=True, blank=True)
-    effective_to = models.DateField(null=True, blank=True)
-    next_review = models.DateField(null=True, blank=True)
+    published_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Published on"))
+    effective_from = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Start of validity"))
+    effective_to = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("End of term"))
+    next_review = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Next revision"))
     catalog_release = models.ForeignKey(
         "compliance.SCFCatalogRelease",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="guiding_document_revisions",
+        verbose_name=gettext_lazy("SCF catalogue version"),
     )
     controls = models.ManyToManyField(
         "compliance.SCFControl",
         blank=True,
         related_name="guiding_document_revisions",
+        verbose_name=gettext_lazy("Controls"),
     )
-    source_kind = models.CharField(max_length=8, choices=GuidingDocumentSourceKind.choices)
-    url = models.URLField(blank=True)
-    file = models.FileField(upload_to=guiding_document_upload_path, max_length=500, blank=True)
-    original_name = models.CharField(max_length=255, blank=True)
-    mime_type = models.CharField(max_length=120, blank=True)
-    size = models.PositiveBigIntegerField(default=0)
-    source_sha256 = models.CharField(max_length=64, blank=True)
-    content_hash = models.CharField(max_length=64, blank=True, editable=False)
+    source_kind = models.CharField(
+        max_length=8, choices=GuidingDocumentSourceKind.choices, verbose_name=gettext_lazy("Official source")
+    )
+    url = models.URLField(blank=True, verbose_name=gettext_lazy("Url"))
+    file = models.FileField(
+        upload_to=guiding_document_upload_path,
+        max_length=500,
+        blank=True,
+        verbose_name=gettext_lazy("CSV File"),
+    )
+    original_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Original name"))
+    mime_type = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Mime type"))
+    size = models.PositiveBigIntegerField(default=0, verbose_name=gettext_lazy("Size"))
+    source_sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Source sha256"))
+    content_hash = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Content hash")
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="created_guiding_document_revisions",
+        verbose_name=gettext_lazy("Created by"),
     )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -4034,14 +4880,16 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="submitted_guiding_document_revisions",
+        verbose_name=gettext_lazy("Submitted by"),
     )
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="review_guiding_document_revisions",
+        verbose_name=gettext_lazy("Reviewer"),
     )
     returned_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -4049,28 +4897,33 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="returned_guiding_document_revisions",
+        verbose_name=gettext_lazy("Returned by"),
     )
-    returned_at = models.DateTimeField(null=True, blank=True)
-    return_reason = models.TextField(blank=True)
+    returned_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Returned at"))
+    return_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Return reason"))
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="approved_guiding_document_revisions",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
     revoked_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="revoked_guiding_document_revisions",
+        verbose_name=gettext_lazy("Revoked by"),
     )
-    revoked_at = models.DateTimeField(null=True, blank=True)
-    revoke_reason = models.TextField(blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Revoked at"))
+    revoke_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Revoke reason"))
 
     class Meta:
+        verbose_name = gettext_lazy("Guiding document revision")
+        verbose_name_plural = gettext_lazy("Guiding document revisions")
         ordering = ["document", "-revision"]
         constraints = [
             models.UniqueConstraint(
@@ -4102,39 +4955,47 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
     def clean(self) -> None:
         if self.source_kind == GuidingDocumentSourceKind.FILE:
             if not self.file:
-                raise ValidationError({"file": "Selecione o arquivo PDF."})
+                raise ValidationError({"file": gettext("Select the PDF file.")})
             if self.url:
-                raise ValidationError({"url": "Uma revisão em arquivo não pode possuir link."})
+                raise ValidationError({"url": gettext("A file revision cannot have a link.")})
         elif self.source_kind == GuidingDocumentSourceKind.LINK:
             if not self.url:
-                raise ValidationError({"url": "Informe o link oficial."})
+                raise ValidationError({"url": gettext("Report the official link.")})
             if self.file:
-                raise ValidationError({"file": "Uma revisão em link não pode possuir arquivo."})
+                raise ValidationError({"file": gettext("A link revision cannot have a file.")})
         if self.effective_from and self.effective_to and self.effective_to < self.effective_from:
-            raise ValidationError({"effective_to": "O término da vigência não pode anteceder o início."})
+            raise ValidationError(
+                {"effective_to": gettext("The end of the term cannot precede the beginning.")}
+            )
         if self.next_review and self.effective_from and self.next_review < self.effective_from:
-            raise ValidationError({"next_review": "A revisão não pode anteceder o início da vigência."})
+            raise ValidationError(
+                {"next_review": gettext("The review shall not precede the beginning of the period.")}
+            )
         if self.approval_body_id and not self.approval_body.active:
-            raise ValidationError({"approval_body": "Selecione uma instância aprovadora ativa."})
+            raise ValidationError({"approval_body": gettext("Select an active approving instance.")})
         if self.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
             if self.catalog_release_id:
-                raise ValidationError({"catalog_release": "Planos institucionais não utilizam catálogo SCF."})
+                raise ValidationError(
+                    {"catalog_release": gettext("Organizational plans do not use SCF catalogue.")}
+                )
             if not self.effective_from or not self.effective_to:
                 raise ValidationError(
-                    {"effective_from": "Informe o período completo de vigência do plano institucional."}
+                    {"effective_from": gettext("Please inform the full duration of the organisational plan.")}
                 )
             if not self.approval_body_id:
                 raise ValidationError(
-                    {"approval_body": "Informe a instância aprovadora do plano institucional."}
+                    {"approval_body": gettext("Inform the approval body of the organisational plan.")}
                 )
         elif not self.catalog_release_id:
-            raise ValidationError({"catalog_release": "Selecione o catálogo SCF aplicável ao documento."})
+            raise ValidationError(
+                {"catalog_release": gettext("Select the SCF catalogue applicable to the document.")}
+            )
         if self.approval_body_id and self.approval_body.unit_id not in {
             None,
             self.document.unit_id,
         }:
             raise ValidationError(
-                {"approval_body": "A instância aprovadora deve ser institucional ou da mesma unidade."}
+                {"approval_body": gettext("The approving body shall be organisational or of the same unit.")}
             )
 
     @property
@@ -4160,7 +5021,7 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self._state.adding:
             if self.state != GuidingDocumentRevisionState.DRAFT:
-                raise ValidationError("Uma revisão deve ser criada como rascunho.")
+                raise ValidationError(gettext("A revision should be created as a draft."))
         else:
             previous = type(self).objects.get(pk=self.pk)
             allowed_transitions = {
@@ -4180,8 +5041,8 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
             }
             if self.state not in allowed_transitions.get(previous.state, set()):
                 if previous.state == GuidingDocumentRevisionState.REVIEW:
-                    raise ValidationError("Revisões submetidas são imutáveis.")
-                raise ValidationError("Revisões aprovadas são imutáveis.")
+                    raise ValidationError(gettext("Submission reviews are immutable."))
+                raise ValidationError(gettext("Approved reviews are immutable."))
             if (
                 previous.state == GuidingDocumentRevisionState.REVIEW
                 and self.state != GuidingDocumentRevisionState.RETURNED
@@ -4193,18 +5054,20 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
                 if previous.file.name != self.file.name:
                     changed = True
                 if changed:
-                    raise ValidationError("Revisões submetidas são imutáveis.")
+                    raise ValidationError(gettext("Submission reviews are immutable."))
         self.clean()
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         state = type(self).objects.values_list("state", flat=True).get(pk=self.pk)
         if state not in {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}:
-            raise ValidationError("Somente revisões editáveis podem ser excluídas.")
+            raise ValidationError(gettext("Only editable revisions can be excluded."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
-        return f"{self.document.code} · revisão {self.revision} — {self.title}"
+        return gettext("{value0} · revision {value1} — {value2}").format(
+            value0=f"{self.document.code}", value1=f"{self.revision}", value2=f"{self.title}"
+        )
 
 
 class InstitutionalTheme(TimeStampedUUIDModel):
@@ -4214,18 +5077,22 @@ class InstitutionalTheme(TimeStampedUUIDModel):
         GuidingDocumentRevision,
         on_delete=models.CASCADE,
         related_name="institutional_themes",
+        verbose_name=gettext_lazy("Review of the organisational document"),
     )
-    code = models.CharField(max_length=60)
-    title = models.CharField(max_length=220)
-    description = models.TextField()
-    sort_order = models.PositiveSmallIntegerField(default=100)
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name=gettext_lazy("Display order"))
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Organizational theme")
+        verbose_name_plural = gettext_lazy("Organizational themes")
         ordering = ["sort_order", "code"]
         constraints = [
             models.UniqueConstraint(
@@ -4239,14 +5106,16 @@ class InstitutionalTheme(TimeStampedUUIDModel):
         if not self.document_revision_id:
             return
         if self.document_revision.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
-            raise ValidationError({"document_revision": "Temas só podem integrar planos institucionais."})
+            raise ValidationError(
+                {"document_revision": gettext("Themes can only integrate organizational plans.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
             if previous.document_revision_id != self.document_revision_id:
-                raise ValidationError("A revisão do tema é imutável.")
+                raise ValidationError(gettext("The review of the theme is immutable."))
         revision_state = (
             GuidingDocumentRevision.objects.filter(pk=self.document_revision_id)
             .values_list("state", flat=True)
@@ -4256,7 +5125,7 @@ class InstitutionalTheme(TimeStampedUUIDModel):
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
         }:
-            raise ValidationError("Temas só podem mudar em uma revisão editável.")
+            raise ValidationError(gettext("Themes can only change in an editable review."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -4268,7 +5137,7 @@ class InstitutionalTheme(TimeStampedUUIDModel):
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
         }:
-            raise ValidationError("Temas só podem ser excluídos de uma revisão editável.")
+            raise ValidationError(gettext("Themes can only be excluded from an editable review."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -4282,10 +5151,13 @@ class InstitutionalObjective(TimeStampedUUIDModel):
         GuidingDocument,
         on_delete=models.PROTECT,
         related_name="institutional_objectives",
+        verbose_name=gettext_lazy("Document"),
     )
-    code = models.CharField(max_length=60)
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
 
     class Meta:
+        verbose_name = gettext_lazy("Organizational objective")
+        verbose_name_plural = gettext_lazy("Organizational objectives")
         ordering = ["document", "code"]
         constraints = [
             models.UniqueConstraint(
@@ -4297,20 +5169,24 @@ class InstitutionalObjective(TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         if self.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
-            raise ValidationError({"document": "OEIs só podem pertencer a planos institucionais."})
+            raise ValidationError(
+                {"document": gettext("organizational objectives can only belong to organizational plans.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
             if previous.document_id != self.document_id or previous.code != self.code:
-                raise ValidationError("O documento e o código do OEI são imutáveis.")
+                raise ValidationError(
+                    gettext("The document and code of the organizational objective are immutable.")
+                )
         self.full_clean()
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.versions.exists():
-            raise ValidationError("Um OEI com histórico de versões não pode ser excluído.")
+            raise ValidationError(gettext("An organizational goal with version history cannot be deleted."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -4322,30 +5198,36 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
         InstitutionalObjective,
         on_delete=models.PROTECT,
         related_name="versions",
+        verbose_name=gettext_lazy("Objective"),
     )
     document_revision = models.ForeignKey(
         GuidingDocumentRevision,
         on_delete=models.CASCADE,
         related_name="institutional_objective_versions",
+        verbose_name=gettext_lazy("Review of the organisational document"),
     )
-    title = models.CharField(max_length=220)
-    description = models.TextField()
-    expected_outcome = models.TextField()
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    expected_outcome = models.TextField(verbose_name=gettext_lazy("Expected result"))
     theme = models.ForeignKey(
         InstitutionalTheme,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="objectives",
+        verbose_name=gettext_lazy("Strategic theme"),
     )
-    sort_order = models.PositiveSmallIntegerField(default=100)
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name=gettext_lazy("Display order"))
     visibility = models.CharField(
         max_length=12,
         choices=PlanningVisibility.choices,
         default=PlanningVisibility.INTERNAL,
+        verbose_name=gettext_lazy("Visibility"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Organizational objective version")
+        verbose_name_plural = gettext_lazy("Organizational objective versions")
         ordering = ["sort_order", "objective__code"]
         constraints = [
             models.UniqueConstraint(
@@ -4358,11 +5240,23 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
         if not self.document_revision_id or not self.objective_id:
             return
         if self.document_revision.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
-            raise ValidationError({"document_revision": "OEIs só podem integrar planos institucionais."})
+            raise ValidationError(
+                {
+                    "document_revision": gettext(
+                        "organizational objectives can only integrate organizational plans."
+                    )
+                }
+            )
         if self.objective.document_id != self.document_revision.document_id:
-            raise ValidationError({"objective": "O OEI deve pertencer ao mesmo plano institucional."})
+            raise ValidationError(
+                {
+                    "objective": gettext(
+                        "The organizational objective must belong to the same organizational plan."
+                    )
+                }
+            )
         if self.theme_id and self.theme.document_revision_id != self.document_revision_id:
-            raise ValidationError({"theme": "O tema deve pertencer à mesma revisão."})
+            raise ValidationError({"theme": gettext("The theme should be the same.")})
         revision_state = (
             GuidingDocumentRevision.objects.filter(pk=self.document_revision_id)
             .values_list("state", flat=True)
@@ -4372,15 +5266,15 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
         }:
-            raise ValidationError("OEIs só podem mudar em uma revisão editável.")
+            raise ValidationError(gettext("organizational objectives can only change in an editable review."))
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
             if previous.document_revision_id != self.document_revision_id:
-                raise ValidationError("A revisão do OEI é imutável.")
+                raise ValidationError(gettext("The review of the organizational objective is unchangeable."))
             if previous.objective_id != self.objective_id:
-                raise ValidationError("A identidade do OEI é imutável.")
+                raise ValidationError(gettext("The identity of the organizational goal is unchangeable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -4392,7 +5286,9 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
         }:
-            raise ValidationError("OEIs só podem ser excluídos de uma revisão editável.")
+            raise ValidationError(
+                gettext("organizational objectives can only be excluded from an editable review.")
+            )
         objective = self.objective
         result = super().delete(*args, **kwargs)
         if not objective.versions.exists():
@@ -4414,16 +5310,22 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
         InstitutionalObjectiveVersion,
         on_delete=models.CASCADE,
         related_name="indicator_targets",
+        verbose_name=gettext_lazy("Institutional objective version"),
     )
     indicator = models.ForeignKey(
         "PerformanceIndicator",
         on_delete=models.PROTECT,
         related_name="institutional_targets",
+        verbose_name=gettext_lazy("Plan indicator"),
     )
-    fiscal_year = models.PositiveSmallIntegerField()
-    target_value = models.DecimalField(max_digits=20, decimal_places=4)
+    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Financial year"))
+    target_value = models.DecimalField(
+        max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Target value")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Organizational indicator target")
+        verbose_name_plural = gettext_lazy("Organizational indicator targets")
         ordering = ["institutional_objective_version", "indicator__code", "fiscal_year"]
         constraints = [
             models.UniqueConstraint(
@@ -4436,22 +5338,24 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
         if not self.institutional_objective_version_id or not self.indicator_id:
             return
         if self.indicator.institutional_objective_id != self.institutional_objective_version.objective_id:
-            raise ValidationError({"indicator": "O indicador deve estar vinculado a este OEI."})
+            raise ValidationError(
+                {"indicator": gettext("The indicator shall be linked to this organizational objective.")}
+            )
         revision = self.institutional_objective_version.document_revision
         if revision.effective_from and self.fiscal_year < revision.effective_from.year:
             raise ValidationError(
-                {"fiscal_year": "O exercício não pode anteceder o início da vigência do plano."}
+                {"fiscal_year": gettext("The exercise shall not precede the beginning of the plan.")}
             )
         if revision.effective_to and self.fiscal_year > revision.effective_to.year:
-            raise ValidationError(
-                {"fiscal_year": "O exercício não pode superar o término da vigência do plano."}
-            )
+            raise ValidationError({"fiscal_year": gettext("The exercise cannot exceed the end of the plan.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
             if previous.institutional_objective_version_id != self.institutional_objective_version_id:
-                raise ValidationError("A versão do OEI da meta é imutável.")
+                raise ValidationError(
+                    gettext("The version of the organizational goal of the goal is unchangeable.")
+                )
         revision_state = (
             GuidingDocumentRevision.objects.filter(
                 pk=self.institutional_objective_version.document_revision_id
@@ -4463,7 +5367,7 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
         }:
-            raise ValidationError("Metas só podem mudar em uma revisão editável.")
+            raise ValidationError(gettext("Goals can only change in an editable review."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -4475,7 +5379,7 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
         }:
-            raise ValidationError("Metas só podem ser excluídas de uma revisão editável.")
+            raise ValidationError(gettext("Targets can only be excluded from an editable review."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -4483,23 +5387,23 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
 
 
 class RiskResponse(models.TextChoices):
-    AVOID = "AVOID", "Evitar"
-    MITIGATE = "MITIGATE", "Mitigar"
-    TRANSFER = "TRANSFER", "Transferir/compartilhar"
-    ACCEPT = "ACCEPT", "Aceitar"
+    AVOID = "AVOID", gettext_lazy("Avoid")
+    MITIGATE = "MITIGATE", gettext_lazy("Mitigate")
+    TRANSFER = "TRANSFER", gettext_lazy("Transfer / share")
+    ACCEPT = "ACCEPT", gettext_lazy("Accept")
 
 
 class RiskStatus(models.TextChoices):
-    OPEN = "OPEN", "Aberto"
-    TREATING = "TREATING", "Em tratamento"
-    MONITORING = "MONITORING", "Em monitoramento"
-    CLOSED = "CLOSED", "Encerrado"
+    OPEN = "OPEN", gettext_lazy("Open")
+    TREATING = "TREATING", gettext_lazy("Under treatment")
+    MONITORING = "MONITORING", gettext_lazy("In monitoring")
+    CLOSED = "CLOSED", gettext_lazy("Closed")
 
 
 class RiskPolicyState(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    APPROVED = "APPROVED", "Aprovada"
-    SUPERSEDED = "SUPERSEDED", "Substituída"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    SUPERSEDED = "SUPERSEDED", gettext_lazy("Replaced")
 
 
 def default_risk_policy_review_date() -> date:
@@ -4509,35 +5413,57 @@ def default_risk_policy_review_date() -> date:
 class RiskPolicy(TimeStampedUUIDModel):
     """The institution-wide risk scale and decision boundaries."""
 
-    version = models.PositiveIntegerField(unique=True)
-    state = models.CharField(max_length=12, choices=RiskPolicyState.choices, default=RiskPolicyState.DRAFT)
+    version = models.PositiveIntegerField(unique=True, verbose_name=gettext_lazy("GLPI Version"))
+    state = models.CharField(
+        max_length=12,
+        choices=RiskPolicyState.choices,
+        default=RiskPolicyState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
+    )
     medium_threshold = models.PositiveSmallIntegerField(
-        default=6, validators=[MinValueValidator(2), MaxValueValidator(25)]
+        default=6,
+        validators=[MinValueValidator(2), MaxValueValidator(25)],
+        verbose_name=gettext_lazy("Medium threshold"),
     )
     high_threshold = models.PositiveSmallIntegerField(
-        default=12, validators=[MinValueValidator(3), MaxValueValidator(25)]
+        default=12,
+        validators=[MinValueValidator(3), MaxValueValidator(25)],
+        verbose_name=gettext_lazy("High threshold"),
     )
     critical_threshold = models.PositiveSmallIntegerField(
-        default=20, validators=[MinValueValidator(4), MaxValueValidator(25)]
+        default=20,
+        validators=[MinValueValidator(4), MaxValueValidator(25)],
+        verbose_name=gettext_lazy("Critical threshold"),
     )
     appetite_limit = models.PositiveSmallIntegerField(
-        default=6, validators=[MinValueValidator(1), MaxValueValidator(25)]
+        default=6,
+        validators=[MinValueValidator(1), MaxValueValidator(25)],
+        verbose_name=gettext_lazy("Appetite limit"),
     )
     tolerance_limit = models.PositiveSmallIntegerField(
-        default=12, validators=[MinValueValidator(1), MaxValueValidator(25)]
+        default=12,
+        validators=[MinValueValidator(1), MaxValueValidator(25)],
+        verbose_name=gettext_lazy("Tolerance limit"),
     )
     escalation_threshold = models.PositiveSmallIntegerField(
-        default=12, validators=[MinValueValidator(1), MaxValueValidator(25)]
+        default=12,
+        validators=[MinValueValidator(1), MaxValueValidator(25)],
+        verbose_name=gettext_lazy("Escalation threshold"),
     )
-    effective_from = models.DateField(default=timezone.localdate)
-    next_review = models.DateField(default=default_risk_policy_review_date)
-    notes = models.TextField(blank=True)
+    effective_from = models.DateField(
+        default=timezone.localdate, verbose_name=gettext_lazy("Start of validity")
+    )
+    next_review = models.DateField(
+        default=default_risk_policy_review_date, verbose_name=gettext_lazy("Next revision")
+    )
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="created_risk_policies",
+        verbose_name=gettext_lazy("Created by"),
     )
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -4545,27 +5471,30 @@ class RiskPolicy(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="approved_risk_policies",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Risk policy")
+        verbose_name_plural = gettext_lazy("Risk policies")
         ordering = ["-version"]
 
     def clean(self) -> None:
         if not self.version:
-            raise ValidationError({"version": "Informe a versão da política."})
+            raise ValidationError({"version": gettext("Inform the policy version.")})
         if not self.medium_threshold < self.high_threshold < self.critical_threshold:
-            raise ValidationError("Os limiares devem seguir a ordem médio < alto < crítico.")
+            raise ValidationError(gettext("The thresholds should follow the mean order < high < critical."))
         if self.appetite_limit > self.tolerance_limit:
-            raise ValidationError({"tolerance_limit": "A tolerância não pode ser menor que o apetite."})
+            raise ValidationError({"tolerance_limit": gettext("Tolerance cannot be less than appetite.")})
         if self.escalation_threshold < self.tolerance_limit:
-            raise ValidationError(
-                {"escalation_threshold": "A escalada não pode ocorrer abaixo da tolerância."}
-            )
+            raise ValidationError({"escalation_threshold": gettext("Climbing cannot occur below tolerance.")})
         if self.next_review < self.effective_from:
-            raise ValidationError({"next_review": "A revisão deve ocorrer após a vigência."})
+            raise ValidationError({"next_review": gettext("The review should take place after expiry.")})
         if self.state == RiskPolicyState.APPROVED and not self.approved_by_id and self.version != 1:
-            raise ValidationError({"approved_by": "Uma política aprovada deve registrar o aprovador."})
+            raise ValidationError(
+                {"approved_by": gettext("An approved policy shall record the approval authority.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
@@ -4591,7 +5520,7 @@ class RiskPolicy(TimeStampedUUIDModel):
                     "approved_at",
                 )
                 if any(getattr(previous, field) != getattr(self, field) for field in tracked_fields):
-                    raise ValidationError("Políticas aprovadas ou substituídas são imutáveis.")
+                    raise ValidationError(gettext("Approved or replaced policies are immutable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -4608,12 +5537,12 @@ class RiskPolicy(TimeStampedUUIDModel):
 
     def level_for_score(self, score: int) -> str:
         if score >= self.critical_threshold:
-            return "Crítico"
+            return gettext("Critical")
         if score >= self.high_threshold:
-            return "Alto"
+            return gettext("High")
         if score >= self.medium_threshold:
-            return "Médio"
-        return "Baixo"
+            return gettext("Medium")
+        return gettext("Low")
 
 
 def risk_level(score: int, policy: RiskPolicy | None = None) -> str:
@@ -4621,23 +5550,26 @@ def risk_level(score: int, policy: RiskPolicy | None = None) -> str:
     if policy:
         return policy.level_for_score(score)
     if score >= 20:
-        return "Crítico"
+        return gettext("Critical")
     if score >= 12:
-        return "Alto"
+        return gettext("High")
     if score >= 6:
-        return "Médio"
-    return "Baixo"
+        return gettext("Medium")
+    return gettext("Low")
 
 
 class GovernanceRisk(TimeStampedUUIDModel):
     products = models.ManyToManyField(
-        Product, blank=True, related_name="governancerisks", verbose_name="Produtos"
+        Product, blank=True, related_name="governancerisks", verbose_name=gettext_lazy("Products")
     )
     applications = models.ManyToManyField(
-        Application, blank=True, related_name="governancerisks", verbose_name="Aplicações"
+        Application, blank=True, related_name="governancerisks", verbose_name=gettext_lazy("Applications")
     )
     configuration_items = models.ManyToManyField(
-        ConfigurationItem, blank=True, related_name="governancerisks", verbose_name="Itens de configuração"
+        ConfigurationItem,
+        blank=True,
+        related_name="governancerisks",
+        verbose_name=gettext_lazy("Configuration Items"),
     )
     program = models.ForeignKey(
         "governance.RiskManagementProgram",
@@ -4645,48 +5577,92 @@ class GovernanceRisk(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="risks",
+        verbose_name=gettext_lazy("Program"),
     )
-    institutional_id = models.CharField(max_length=40, unique=True, null=True, blank=True, editable=False)
-    institutionalized_at = models.DateTimeField(null=True, blank=True, editable=False)
-    risk_factors = models.TextField("Fatores de risco", blank=True)
-    observations = models.TextField("Observação", blank=True)
-    external_decision_required = models.BooleanField("Depende de decisão externa", default=False)
-    requested_resources = models.TextField("Recursos solicitados", blank=True)
-    code = models.CharField(max_length=40)
-    title = models.CharField(max_length=220)
-    description = models.TextField()
+    institutional_id = models.CharField(
+        max_length=40,
+        unique=True,
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=gettext_lazy("Institutional id"),
+    )
+    institutionalized_at = models.DateTimeField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Institutionalized at")
+    )
+    risk_factors = models.TextField(gettext_lazy("Risk factors"), blank=True)
+    observations = models.TextField(gettext_lazy("Observation"), blank=True)
+    external_decision_required = models.BooleanField(
+        gettext_lazy("Depends on external decision"), default=False
+    )
+    requested_resources = models.TextField(gettext_lazy("Resources requested"), blank=True)
+    code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
     category = models.ForeignKey(
         ReferenceValue,
         on_delete=models.PROTECT,
         related_name="risks",
         limit_choices_to={"kind": ReferenceValueKind.RISK_CATEGORY},
+        verbose_name=gettext_lazy("Category"),
     )
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="risks")
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_risks")
-    probability = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
-    impact = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    unit = models.ForeignKey(
+        OrganizationUnit, on_delete=models.PROTECT, related_name="risks", verbose_name=gettext_lazy("Unit")
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_risks",
+        verbose_name=gettext_lazy("Owner"),
+    )
+    probability = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Inherent probability (1–5)"),
+    )
+    impact = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Inherent impact (1–5)"),
+    )
     residual_probability = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Residual probability (1–5)"),
     )
     residual_impact = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Residual impact (1–5)"),
     )
-    response = models.CharField(max_length=12, choices=RiskResponse.choices)
-    treatment_plan = models.TextField()
-    due_date = models.DateField(null=True, blank=True)
-    next_review = models.DateField()
-    status = models.CharField(max_length=12, choices=RiskStatus.choices, default=RiskStatus.OPEN)
-    services = models.ManyToManyField(Service, blank=True, related_name="risks")
-    processes = models.ManyToManyField(ITProcess, blank=True, related_name="risks")
-    contracts = models.ManyToManyField(Contract, blank=True, related_name="risks")
+    response = models.CharField(
+        max_length=12, choices=RiskResponse.choices, verbose_name=gettext_lazy("Risk response")
+    )
+    treatment_plan = models.TextField(verbose_name=gettext_lazy("Treatment plan"))
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit"))
+    next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
+    status = models.CharField(
+        max_length=12,
+        choices=RiskStatus.choices,
+        default=RiskStatus.OPEN,
+        verbose_name=gettext_lazy("Status"),
+    )
+    services = models.ManyToManyField(
+        Service, blank=True, related_name="risks", verbose_name=gettext_lazy("Services")
+    )
+    processes = models.ManyToManyField(
+        ITProcess, blank=True, related_name="risks", verbose_name=gettext_lazy("Processes")
+    )
+    contracts = models.ManyToManyField(
+        Contract, blank=True, related_name="risks", verbose_name=gettext_lazy("Contracts")
+    )
     program_controls = models.ManyToManyField(
         "compliance.ProgramControl",
         through="GovernanceRiskControl",
         blank=True,
         related_name="governance_risks",
+        verbose_name=gettext_lazy("Program controls"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Governance risk")
+        verbose_name_plural = gettext_lazy("Governance risks")
         ordering = ["status", "-impact", "-probability", "code"]
         constraints = [models.UniqueConstraint(fields=["unit", "code"], name="uniq_risk_unit_code")]
 
@@ -4703,7 +5679,7 @@ class GovernanceRisk(TimeStampedUUIDModel):
                 getattr(previous, f) != getattr(self, f)
                 for f in ("program_id", "institutional_id", "institutionalized_at")
             ):
-                raise ValidationError("O ingresso e o ID institucional do risco são imutáveis.")
+                raise ValidationError(gettext("Entrance and organizational risk ID are immutable."))
         self.code = self.code.strip().upper()
         super().save(*args, **kwargs)
 
@@ -4751,15 +5727,28 @@ class GovernanceRisk(TimeStampedUUIDModel):
 
 
 class GovernanceRiskControl(TimeStampedUUIDModel):
-    risk = models.ForeignKey(GovernanceRisk, on_delete=models.CASCADE, related_name="control_links")
+    risk = models.ForeignKey(
+        GovernanceRisk,
+        on_delete=models.CASCADE,
+        related_name="control_links",
+        verbose_name=gettext_lazy("Risk of the plan"),
+    )
     program_control = models.ForeignKey(
-        "compliance.ProgramControl", on_delete=models.PROTECT, related_name="risk_links"
+        "compliance.ProgramControl",
+        on_delete=models.PROTECT,
+        related_name="risk_links",
+        verbose_name=gettext_lazy("Program control"),
     )
     linked_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="linked_risk_controls"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="linked_risk_controls",
+        verbose_name=gettext_lazy("Linked by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Governance risk control")
+        verbose_name_plural = gettext_lazy("Governance risk controls")
         ordering = ["risk", "program_control"]
         constraints = [
             models.UniqueConstraint(
@@ -4771,10 +5760,10 @@ class GovernanceRiskControl(TimeStampedUUIDModel):
         if self.risk_id and self.program_control_id:
             program_unit_id = self.program_control.baseline.program.unit_id
             if program_unit_id != self.risk.unit_id and not self.risk.program_id:
-                raise ValidationError({"program_control": "O controle deve pertencer à unidade do risco."})
+                raise ValidationError({"program_control": gettext("Control must belong to the risk unit.")})
             if self.program_control.baseline.state != "ACTIVE":
                 raise ValidationError(
-                    {"program_control": "O controle deve pertencer a uma linha de base ativa."}
+                    {"program_control": gettext("The control must belong to an active baseline.")}
                 )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -4783,104 +5772,132 @@ class GovernanceRiskControl(TimeStampedUUIDModel):
 
 
 class RiskAssessmentDecision(models.TextChoices):
-    MIGRATION = "MIGRATION", "Migração"
-    INITIAL = "INITIAL", "Avaliação inicial"
-    REASSESSMENT = "REASSESSMENT", "Reavaliação"
-    TREATMENT = "TREATMENT", "Tratamento"
-    ACCEPTANCE = "ACCEPTANCE", "Aceitação"
-    CLOSURE = "CLOSURE", "Encerramento"
+    MIGRATION = "MIGRATION", gettext_lazy("Migration")
+    INITIAL = "INITIAL", gettext_lazy("Initial assessment")
+    REASSESSMENT = "REASSESSMENT", gettext_lazy("Re-evaluation")
+    TREATMENT = "TREATMENT", gettext_lazy("Treatment")
+    ACCEPTANCE = "ACCEPTANCE", gettext_lazy("Acceptance")
+    CLOSURE = "CLOSURE", gettext_lazy("Closure")
 
 
 class GovernanceRiskAssessment(TimeStampedUUIDModel):
-    reporting_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+    reporting_snapshot = models.JSONField(
+        default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Reporting snapshot")
+    )
     """Immutable record of a management risk assessment or treatment decision."""
 
-    risk = models.ForeignKey(GovernanceRisk, on_delete=models.PROTECT, related_name="assessments")
-    policy = models.ForeignKey(RiskPolicy, on_delete=models.PROTECT, related_name="risk_assessments")
-    decision = models.CharField(max_length=16, choices=RiskAssessmentDecision.choices)
+    risk = models.ForeignKey(
+        GovernanceRisk,
+        on_delete=models.PROTECT,
+        related_name="assessments",
+        verbose_name=gettext_lazy("Risk of the plan"),
+    )
+    policy = models.ForeignKey(
+        RiskPolicy,
+        on_delete=models.PROTECT,
+        related_name="risk_assessments",
+        verbose_name=gettext_lazy("Policy"),
+    )
+    decision = models.CharField(
+        max_length=16, choices=RiskAssessmentDecision.choices, verbose_name=gettext_lazy("Decision")
+    )
     assessed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="risk_assessments"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="risk_assessments",
+        verbose_name=gettext_lazy("Assessed by"),
     )
     inherent_probability = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Inherent probability"),
     )
     inherent_impact = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
+        validators=[MinValueValidator(1), MaxValueValidator(5)], verbose_name=gettext_lazy("Inherent impact")
     )
     residual_probability = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Residual probability (1–5)"),
     )
     residual_impact = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Residual impact (1–5)"),
     )
-    response = models.CharField(max_length=12, choices=RiskResponse.choices)
-    treatment_plan = models.TextField()
-    due_date = models.DateField(null=True, blank=True)
-    next_review = models.DateField()
-    status = models.CharField(max_length=12, choices=RiskStatus.choices)
-    rationale = models.TextField(blank=True)
-    accepted_until = models.DateField(null=True, blank=True)
+    response = models.CharField(
+        max_length=12, choices=RiskResponse.choices, verbose_name=gettext_lazy("Risk response")
+    )
+    treatment_plan = models.TextField(verbose_name=gettext_lazy("Treatment plan"))
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit"))
+    next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
+    status = models.CharField(max_length=12, choices=RiskStatus.choices, verbose_name=gettext_lazy("Status"))
+    rationale = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))
+    accepted_until = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Accepted until"))
 
     class Meta:
+        verbose_name = gettext_lazy("Governance risk assessment")
+        verbose_name_plural = gettext_lazy("Governance risk assessments")
         ordering = ["-created_at"]
 
     def clean(self) -> None:
         if self.policy_id and self.policy.state != RiskPolicyState.APPROVED:
-            raise ValidationError({"policy": "A avaliação deve usar uma política aprovada."})
+            raise ValidationError({"policy": gettext("The evaluation should use an approved policy.")})
         if self.response == RiskResponse.ACCEPT and not self.accepted_until:
-            raise ValidationError({"accepted_until": "A aceitação deve possuir prazo de validade."})
+            raise ValidationError({"accepted_until": gettext("Acceptance shall be valid.")})
         if self.response == RiskResponse.ACCEPT:
             if self.accepted_until <= timezone.localdate():
-                raise ValidationError({"accepted_until": "A validade da aceitação deve ser futura."})
+                raise ValidationError(
+                    {"accepted_until": gettext("The validity of acceptance must be future.")}
+                )
             score = self.residual_probability * self.residual_impact
             if score > self.policy.tolerance_limit or score >= self.policy.escalation_threshold:
                 raise ValidationError(
-                    "A exposição exige escalada à governança institucional e não pode ser aceita sob a política vigente. Registre tratamento ou revise formalmente a política."
+                    gettext(
+                        "The exhibition requires escalation to organizational governance and cannot be accepted under the current policy. Register treatment or formally review the policy."
+                    )
                 )
             if self.next_review > self.accepted_until:
                 raise ValidationError(
-                    {"next_review": "A revisão deve ocorrer até o vencimento da aceitação."}
+                    {"next_review": gettext("The review shall take place until the acceptance is due.")}
                 )
         if self.decision == RiskAssessmentDecision.ACCEPTANCE and not self.rationale.strip():
-            raise ValidationError({"rationale": "Justifique a aceitação do risco."})
+            raise ValidationError({"rationale": gettext("Justify acceptance of the risk.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("O histórico de riscos é imutável.")
+            raise ValidationError(gettext("Risk history is unchangeable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("O histórico de riscos não pode ser excluído.")
+        raise ValidationError(gettext("Risk history cannot be excluded."))
 
 
 class IndicatorDirection(models.TextChoices):
-    AT_LEAST = "AT_LEAST", "Quanto maior, melhor"
-    AT_MOST = "AT_MOST", "Quanto menor, melhor"
-    EXACT = "EXACT", "Valor exato"
+    AT_LEAST = "AT_LEAST", gettext_lazy("The bigger, the better")
+    AT_MOST = "AT_MOST", gettext_lazy("The smaller, the better")
+    EXACT = "EXACT", gettext_lazy("Exact value")
 
 
 class IndicatorPeriodicity(models.TextChoices):
-    MONTHLY = "MONTHLY", "Mensal"
-    BIMONTHLY = "BIMONTHLY", "Bimestral"
-    QUARTERLY = "QUARTERLY", "Trimestral"
-    SEMIANNUAL = "SEMIANNUAL", "Semestral"
-    ANNUAL = "ANNUAL", "Anual"
-    ON_DEMAND = "ON_DEMAND", "Sob demanda"
+    MONTHLY = "MONTHLY", gettext_lazy("Monthly")
+    BIMONTHLY = "BIMONTHLY", gettext_lazy("Bimonthly")
+    QUARTERLY = "QUARTERLY", gettext_lazy("Quarterly")
+    SEMIANNUAL = "SEMIANNUAL", gettext_lazy("Semiannual")
+    ANNUAL = "ANNUAL", gettext_lazy("Annual")
+    ON_DEMAND = "ON_DEMAND", gettext_lazy("On demand")
 
 
 class IndicatorManagementLevel(models.TextChoices):
-    STRATEGIC = "STRATEGIC", "Estratégico"
-    TACTICAL = "TACTICAL", "Tático"
-    OPERATIONAL = "OPERATIONAL", "Operacional"
+    STRATEGIC = "STRATEGIC", gettext_lazy("Strategic")
+    TACTICAL = "TACTICAL", gettext_lazy("Tactical")
+    OPERATIONAL = "OPERATIONAL", gettext_lazy("Operational")
 
 
 class IndicatorNature(models.TextChoices):
-    INPUT = "INPUT", "Insumo"
-    PROCESS = "PROCESS", "Processo"
-    OUTPUT = "OUTPUT", "Produto"
-    OUTCOME = "OUTCOME", "Resultado"
-    IMPACT = "IMPACT", "Impacto"
+    INPUT = "INPUT", gettext_lazy("Input")
+    PROCESS = "PROCESS", gettext_lazy("Process")
+    OUTPUT = "OUTPUT", gettext_lazy("Product")
+    OUTCOME = "OUTCOME", gettext_lazy("Result")
+    IMPACT = "IMPACT", gettext_lazy("Impact")
 
 
 class PerformanceIndicator(TimeStampedUUIDModel):
@@ -4890,7 +5907,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="indicators",
-        verbose_name="Produto",
+        verbose_name=gettext_lazy("Product"),
     )
     application = models.ForeignKey(
         Application,
@@ -4898,7 +5915,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="indicators",
-        verbose_name="Aplicação",
+        verbose_name=gettext_lazy("Application"),
     )
     configuration_item = models.ForeignKey(
         ConfigurationItem,
@@ -4906,7 +5923,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="indicators",
-        verbose_name="Item de configuração",
+        verbose_name=gettext_lazy("Configuration Item"),
     )
     DEFINITION_FIELDS = (
         "code",
@@ -4930,27 +5947,46 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         "nature",
     )
 
-    code = models.CharField(max_length=40)
-    name = models.CharField(max_length=220)
-    description = models.TextField()
+    code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=220, verbose_name=gettext_lazy("Name"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
     unit = models.ForeignKey(
         OrganizationUnit,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="indicators",
+        verbose_name=gettext_lazy("Unit"),
     )
     owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_indicators"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_indicators",
+        verbose_name=gettext_lazy("Owner"),
     )
     service = models.ForeignKey(
-        Service, on_delete=models.PROTECT, null=True, blank=True, related_name="indicators"
+        Service,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="indicators",
+        verbose_name=gettext_lazy("Service"),
     )
     process = models.ForeignKey(
-        ITProcess, on_delete=models.PROTECT, null=True, blank=True, related_name="indicators"
+        ITProcess,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="indicators",
+        verbose_name=gettext_lazy("Process"),
     )
     contract = models.ForeignKey(
-        Contract, on_delete=models.PROTECT, null=True, blank=True, related_name="indicators"
+        Contract,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="indicators",
+        verbose_name=gettext_lazy("Contract"),
     )
     objective = models.ForeignKey(
         ICTStrategicObjective,
@@ -4958,6 +5994,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="indicators",
+        verbose_name=gettext_lazy("Objective"),
     )
     institutional_objective = models.ForeignKey(
         InstitutionalObjective,
@@ -4965,32 +6002,57 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="indicators",
-        help_text="OEI do plano institucional (PEI) ao qual o indicador serve de resultado-chave.",
+        help_text=gettext_lazy(
+            "Organizational objective for which this indicator measures a key result."
+        ),
+        verbose_name=gettext_lazy("Organizational objective"),
     )
     unit_of_measure = models.ForeignKey(
         ReferenceValue,
         on_delete=models.PROTECT,
         related_name="indicators",
         limit_choices_to={"kind": ReferenceValueKind.INDICATOR_UNIT},
+        verbose_name=gettext_lazy("Unit of measurement"),
     )
-    management_level = models.CharField(max_length=12, choices=IndicatorManagementLevel.choices)
-    nature = models.CharField(max_length=12, choices=IndicatorNature.choices)
-    direction = models.CharField(max_length=12, choices=IndicatorDirection.choices)
-    target_value = models.DecimalField(max_digits=20, decimal_places=4)
-    warning_value = models.DecimalField(max_digits=20, decimal_places=4, null=True, blank=True)
-    periodicity = models.CharField(max_length=12, choices=IndicatorPeriodicity.choices)
-    calculation_method = models.TextField()
-    deduction_rule = models.TextField(blank=True, help_text="Regra contratual de glosa, quando aplicável.")
+    management_level = models.CharField(
+        max_length=12, choices=IndicatorManagementLevel.choices, verbose_name=gettext_lazy("Management level")
+    )
+    nature = models.CharField(
+        max_length=12, choices=IndicatorNature.choices, verbose_name=gettext_lazy("Nature")
+    )
+    direction = models.CharField(
+        max_length=12, choices=IndicatorDirection.choices, verbose_name=gettext_lazy("Target direction")
+    )
+    target_value = models.DecimalField(
+        max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Target value")
+    )
+    warning_value = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True, verbose_name=gettext_lazy("Attention Limit")
+    )
+    periodicity = models.CharField(
+        max_length=12, choices=IndicatorPeriodicity.choices, verbose_name=gettext_lazy("Frequency")
+    )
+    calculation_method = models.TextField(verbose_name=gettext_lazy("Method of calculation"))
+    deduction_rule = models.TextField(
+        blank=True,
+        help_text=gettext_lazy("Contractual rule of deduction, where applicable."),
+        verbose_name=gettext_lazy("Rule of Deduction"),
+    )
     weight = models.DecimalField(
         max_digits=5,
         decimal_places=2,
         default=Decimal("100.00"),
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+        verbose_name=gettext_lazy("Weight in IMR (%)"),
     )
-    active = models.BooleanField(default=True)
-    definition_hash = models.CharField(max_length=64, editable=False)
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+    definition_hash = models.CharField(
+        max_length=64, editable=False, verbose_name=gettext_lazy("Definition hash")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Performance indicator")
+        verbose_name_plural = gettext_lazy("Performance indicators")
         ordering = ["code", "name"]
         constraints = [
             models.UniqueConstraint(
@@ -5114,7 +6176,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
             != 1
         ):
             raise ValidationError(
-                "Vincule o indicador a exatamente um serviço, produto, aplicação, CI, processo, contrato, objetivo ou OEI."
+                gettext(
+                    "Link the indicator to exactly one service, product, application, IC, process, contract, objective or organizational goal."
+                )
             )
         linked_units = {
             value
@@ -5130,7 +6194,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
             if value is not None
         }
         if linked_units and linked_units != {self.unit_id}:
-            raise ValidationError("Indicador e objetos vinculados devem pertencer à mesma unidade.")
+            raise ValidationError(gettext("Indicator and linked objects shall belong to the same unit."))
         if self.unit_id is None and any(
             [
                 self.service_id,
@@ -5141,19 +6205,33 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                 self.contract_id,
             ]
         ):
-            raise ValidationError("Indicadores institucionais devem estar vinculados a um objetivo global.")
+            raise ValidationError(
+                gettext("Organizational indicators should be linked to a global objective.")
+            )
         if self.institutional_objective_id:
             if self.unit_id:
-                raise ValidationError("Indicadores de OEI são institucionais e não pertencem a uma unidade.")
+                raise ValidationError(
+                    gettext(
+                        "Indicators of organizational objective are organizational and do not belong to a unit."
+                    )
+                )
             if self.management_level != IndicatorManagementLevel.STRATEGIC:
-                raise ValidationError("Indicadores de OEI devem ter nível de gestão estratégico.")
+                raise ValidationError(
+                    gettext("Organisational target indicators should have a strategic management level.")
+                )
         if self.direction == IndicatorDirection.EXACT and self.warning_value is not None:
-            raise ValidationError({"warning_value": "Indicadores de valor exato não usam faixa de atenção."})
+            raise ValidationError(
+                {"warning_value": gettext("Accurate value indicators do not use a range of attention.")}
+            )
         if self.warning_value is not None:
             if self.direction == IndicatorDirection.AT_LEAST and self.warning_value > self.target_value:
-                raise ValidationError({"warning_value": "O alerta deve ser menor ou igual à meta."})
+                raise ValidationError(
+                    {"warning_value": gettext("The alert must be less than or equal to the target.")}
+                )
             if self.direction == IndicatorDirection.AT_MOST and self.warning_value < self.target_value:
-                raise ValidationError({"warning_value": "O alerta deve ser maior ou igual à meta."})
+                raise ValidationError(
+                    {"warning_value": gettext("The alert must be greater than or equal to the target.")}
+                )
 
     def definition_snapshot(self) -> dict[str, Any]:
         if self.service_id:
@@ -5196,7 +6274,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
             "scope": scope,
             "unit_of_measure": {
                 "id": str(self.unit_of_measure_id),
-                "label": self.unit_of_measure.label,
+                "label": self.unit_of_measure.display_label,
             },
             "management_level": {
                 "code": self.management_level,
@@ -5284,7 +6362,9 @@ class PerformanceIndicator(TimeStampedUUIDModel):
             }
             if previous != current:
                 raise ValidationError(
-                    "A definição de um indicador com medições aprovadas é imutável; crie uma nova versão."
+                    gettext(
+                        "The definition of an indicator with approved measurements is immutable; create a new version."
+                    )
                 )
         self.full_clean(exclude=["definition_hash"])
         definition_fields = set(self.DEFINITION_FIELDS)
@@ -5309,46 +6389,69 @@ class PerformanceIndicator(TimeStampedUUIDModel):
 
 
 class MeasurementState(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    REVIEW = "REVIEW", "Em revisão"
-    RETURNED = "RETURNED", "Devolvida"
-    APPROVED = "APPROVED", "Aprovada"
-    CANCELLED = "CANCELLED", "Cancelada"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    REVIEW = "REVIEW", gettext_lazy("In revision")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class MeasurementResult(models.TextChoices):
-    MET = "MET", "Meta atendida"
-    WARNING = "WARNING", "Faixa de atenção"
-    MISSED = "MISSED", "Meta não atendida"
+    MET = "MET", gettext_lazy("Target met")
+    WARNING = "WARNING", gettext_lazy("Attention Range")
+    MISSED = "MISSED", gettext_lazy("Target not met")
 
 
 class IndicatorMeasurement(TimeStampedUUIDModel):
-    legacy_unplanned = models.BooleanField(default=False, editable=False)
-    indicator = models.ForeignKey(PerformanceIndicator, on_delete=models.CASCADE, related_name="measurements")
-    period_start = models.DateField()
-    period_end = models.DateField()
-    actual_value = models.DecimalField(max_digits=20, decimal_places=4)
-    deduction_amount = models.DecimalField(max_digits=18, decimal_places=2, default=Decimal("0"))
-    source_reference = models.CharField(max_length=180, blank=True)
-    evidence_url = models.URLField(blank=True)
-    notes = models.TextField(blank=True)
+    legacy_unplanned = models.BooleanField(
+        default=False, editable=False, verbose_name=gettext_lazy("Legacy unplanned")
+    )
+    indicator = models.ForeignKey(
+        PerformanceIndicator,
+        on_delete=models.CASCADE,
+        related_name="measurements",
+        verbose_name=gettext_lazy("Plan indicator"),
+    )
+    period_start = models.DateField(verbose_name=gettext_lazy("Start of period"))
+    period_end = models.DateField(verbose_name=gettext_lazy("End of period"))
+    actual_value = models.DecimalField(
+        max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Value determined")
+    )
+    deduction_amount = MoneyField(
+        max_digits=20, decimal_places=4, default=Decimal("0"), verbose_name=gettext_lazy("Deduction value")
+    )
+    source_reference = models.CharField(
+        max_length=180, blank=True, verbose_name=gettext_lazy("Source reference")
+    )
+    evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
     source_monitoring_period = models.ForeignKey(
         PlanningMonitoringPeriod,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="created_indicator_measurements",
+        verbose_name=gettext_lazy("Source monitoring period"),
     )
     measured_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="indicator_measurements"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="indicator_measurements",
+        verbose_name=gettext_lazy("Measured by"),
     )
-    state = models.CharField(max_length=12, choices=MeasurementState.choices, default=MeasurementState.DRAFT)
+    state = models.CharField(
+        max_length=12,
+        choices=MeasurementState.choices,
+        default=MeasurementState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
+    )
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="review_indicator_measurements",
+        verbose_name=gettext_lazy("Reviewer"),
     )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -5356,27 +6459,32 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="submitted_indicator_measurements",
+        verbose_name=gettext_lazy("Submitted by"),
     )
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     returned_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="returned_indicator_measurements",
+        verbose_name=gettext_lazy("Returned by"),
     )
-    returned_at = models.DateTimeField(null=True, blank=True)
-    return_reason = models.TextField(blank=True)
+    returned_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Returned at"))
+    return_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Return reason"))
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="approved_indicator_measurements",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Indicator measurement")
+        verbose_name_plural = gettext_lazy("Indicator measurements")
         ordering = ["-period_end", "indicator__code"]
         constraints = [
             models.UniqueConstraint(
@@ -5389,27 +6497,31 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.period_end and self.period_start and self.period_end < self.period_start:
-            raise ValidationError({"period_end": "O fim do período não pode anteceder o início."})
+            raise ValidationError(
+                {"period_end": gettext("The end of the period shall not precede the beginning.")}
+            )
         if self.state == MeasurementState.APPROVED and not self.approved_by_id:
-            raise ValidationError({"approved_by": "Uma medição aprovada deve registrar o aprovador."})
+            raise ValidationError(
+                {"approved_by": gettext("An approved measurement shall record the approval holder.")}
+            )
         if self.state == MeasurementState.CANCELLED and not self.source_monitoring_period_id:
-            raise ValidationError("Somente medições originadas no planejamento podem ser canceladas.")
+            raise ValidationError(gettext("Only measurements originated in the planning can be cancelled."))
         if self.source_monitoring_period_id and (
             self.period_start != self.source_monitoring_period.period_start
             or self.period_end != self.source_monitoring_period.period_end
         ):
-            raise ValidationError("A medição deve cobrir exatamente seu período de origem.")
+            raise ValidationError(gettext("The measurement shall cover exactly its period of origin."))
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         previous = IndicatorMeasurement.objects.filter(pk=self.pk).only("state").first() if self.pk else None
         if previous and previous.state in {MeasurementState.APPROVED, MeasurementState.CANCELLED}:
-            raise ValidationError("Medições aprovadas ou canceladas são imutáveis.")
+            raise ValidationError(gettext("Approved or cancelled measurements are immutable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state in {MeasurementState.APPROVED, MeasurementState.CANCELLED}:
-            raise ValidationError("Medições aprovadas ou canceladas não podem ser excluídas.")
+            raise ValidationError(gettext("Approved or cancelled measurements cannot be excluded."))
         return super().delete(*args, **kwargs)
 
     @property
@@ -5443,38 +6555,68 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
         return "PLANNING" if self.source_monitoring_period_id else "INDIVIDUAL"
 
     def __str__(self) -> str:
-        return f"{self.indicator.code}: {self.period_start:%d/%m/%Y}–{self.period_end:%d/%m/%Y}"
+        return f"{self.indicator.code}: {format_date(self.period_start)}–{format_date(self.period_end)}"
 
 
 class AcceptanceRecommendation(models.TextChoices):
-    ACCEPT = "ACCEPT", "Aceitar integralmente"
-    ACCEPT_WITH_DEDUCTION = "ACCEPT_WITH_DEDUCTION", "Aceitar com glosa"
-    REJECT = "REJECT", "Não aceitar"
+    ACCEPT = "ACCEPT", gettext_lazy("Accept fully")
+    ACCEPT_WITH_DEDUCTION = "ACCEPT_WITH_DEDUCTION", gettext_lazy("Accept with deduction")
+    REJECT = "REJECT", gettext_lazy("Do not accept")
 
 
 class ContractPerformanceReview(TimeStampedUUIDModel):
-    contract = models.ForeignKey(Contract, on_delete=models.PROTECT, related_name="performance_reviews")
-    reference_month = models.DateField(help_text="Informe o primeiro dia do mês de referência.")
+    contract = models.ForeignKey(
+        Contract,
+        on_delete=models.PROTECT,
+        related_name="performance_reviews",
+        verbose_name=gettext_lazy("Contract"),
+    )
+    reference_month = models.DateField(
+        help_text=gettext_lazy("Please inform the first day of the reference month."),
+        verbose_name=gettext_lazy("Reference month"),
+    )
     prepared_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="prepared_contract_reviews",
+        verbose_name=gettext_lazy("Prepared by"),
     )
-    measurements = models.ManyToManyField(IndicatorMeasurement, blank=True, related_name="contract_reviews")
-    summary = models.TextField()
-    gross_amount = models.DecimalField(max_digits=18, decimal_places=2)
-    deduction_amount = models.DecimalField(
-        max_digits=18, decimal_places=2, default=Decimal("0"), editable=False
+    measurements = models.ManyToManyField(
+        IndicatorMeasurement,
+        blank=True,
+        related_name="contract_reviews",
+        verbose_name=gettext_lazy("Measurements approved"),
     )
-    recommendation = models.CharField(max_length=24, choices=AcceptanceRecommendation.choices)
-    evidence_url = models.URLField(blank=True)
-    state = models.CharField(max_length=12, choices=MeasurementState.choices, default=MeasurementState.DRAFT)
+    summary = models.TextField(verbose_name=gettext_lazy("Summary"))
+    gross_amount = MoneyField(
+        max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Gross value of the period")
+    )
+    deduction_amount = MoneyField(
+        max_digits=20,
+        decimal_places=4,
+        default=Decimal("0"),
+        editable=False,
+        verbose_name=gettext_lazy("Deduction value"),
+    )
+    recommendation = models.CharField(
+        max_length=24,
+        choices=AcceptanceRecommendation.choices,
+        verbose_name=gettext_lazy("Recommendation for acceptance"),
+    )
+    evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
+    state = models.CharField(
+        max_length=12,
+        choices=MeasurementState.choices,
+        default=MeasurementState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
+    )
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="review_contract_performance_reviews",
+        verbose_name=gettext_lazy("Reviewer"),
     )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -5482,28 +6624,35 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="submitted_contract_performance_reviews",
+        verbose_name=gettext_lazy("Submitted by"),
     )
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     returned_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="returned_contract_performance_reviews",
+        verbose_name=gettext_lazy("Returned by"),
     )
-    returned_at = models.DateTimeField(null=True, blank=True)
-    return_reason = models.TextField(blank=True)
-    evidence_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+    returned_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Returned at"))
+    return_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Return reason"))
+    evidence_snapshot = models.JSONField(
+        default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Evidence snapshot")
+    )
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="approved_contract_reviews",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Contract performance review")
+        verbose_name_plural = gettext_lazy("Contract performance reviews")
         ordering = ["-reference_month", "contract__number"]
         constraints = [
             models.UniqueConstraint(
@@ -5517,23 +6666,25 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.reference_month and self.reference_month.day != 1:
-            raise ValidationError({"reference_month": "Use o primeiro dia do mês de referência."})
+            raise ValidationError({"reference_month": gettext("Use the first day of the reference month.")})
         if self.deduction_amount > self.gross_amount:
-            raise ValidationError({"deduction_amount": "A glosa não pode superar o valor bruto."})
+            raise ValidationError({"deduction_amount": gettext("The glosa cannot exceed the gross value.")})
         if self.state == MeasurementState.APPROVED and not self.approved_by_id:
-            raise ValidationError({"approved_by": "Uma fiscalização aprovada deve registrar o aprovador."})
+            raise ValidationError(
+                {"approved_by": gettext("An approved contractual review shall record the approval holder.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         previous = (
             ContractPerformanceReview.objects.filter(pk=self.pk).only("state").first() if self.pk else None
         )
         if previous and previous.state == MeasurementState.APPROVED:
-            raise ValidationError("Fiscalizações aprovadas são imutáveis.")
+            raise ValidationError(gettext("Approved contractual revisions are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == MeasurementState.APPROVED:
-            raise ValidationError("Fiscalizações aprovadas não podem ser excluídas.")
+            raise ValidationError(gettext("Approved contractual reviews cannot be excluded."))
         return super().delete(*args, **kwargs)
 
     @property
@@ -5553,22 +6704,25 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
 
 
 class ObligationStatus(models.TextChoices):
-    PENDING = "PENDING", "Pendente"
-    COMPLIANT = "COMPLIANT", "Cumprida"
-    NONCOMPLIANT = "NONCOMPLIANT", "Descumprida"
-    WAIVED = "WAIVED", "Dispensada"
+    PENDING = "PENDING", gettext_lazy("Pending")
+    COMPLIANT = "COMPLIANT", gettext_lazy("Fulfilled")
+    NONCOMPLIANT = "NONCOMPLIANT", gettext_lazy("Noncompliant")
+    WAIVED = "WAIVED", gettext_lazy("Dismissed")
 
 
 class ContractObligation(TimeStampedUUIDModel):
-    contract = models.ForeignKey(Contract, on_delete=models.CASCADE, related_name="obligations")
-    title = models.CharField(max_length=220)
-    description = models.TextField()
+    contract = models.ForeignKey(
+        Contract, on_delete=models.CASCADE, related_name="obligations", verbose_name=gettext_lazy("Contract")
+    )
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="contract_obligations",
+        verbose_name=gettext_lazy("Owner"),
     )
     frequency = models.ForeignKey(
         ReferenceValue,
@@ -5577,16 +6731,22 @@ class ContractObligation(TimeStampedUUIDModel):
         blank=True,
         related_name="contract_obligations",
         limit_choices_to={"kind": ReferenceValueKind.OBLIGATION_FREQUENCY},
+        verbose_name=gettext_lazy("Frequency"),
     )
-    due_date = models.DateField(null=True, blank=True)
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit"))
     status = models.CharField(
-        max_length=16, choices=ObligationStatus.choices, default=ObligationStatus.PENDING
+        max_length=16,
+        choices=ObligationStatus.choices,
+        default=ObligationStatus.PENDING,
+        verbose_name=gettext_lazy("Status"),
     )
-    evidence_url = models.URLField(blank=True)
-    penalty_terms = models.TextField(blank=True)
-    notes = models.TextField(blank=True)
+    evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
+    penalty_terms = models.TextField(blank=True, verbose_name=gettext_lazy("Penalties"))
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Contract obligation")
+        verbose_name_plural = gettext_lazy("Contract obligations")
         ordering = ["status", "due_date", "title"]
 
     def clean(self) -> None:
@@ -5607,32 +6767,44 @@ class ContractObligation(TimeStampedUUIDModel):
 
 
 class ChangeStatus(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    ASSESSED = "ASSESSED", "Avaliada"
-    RETURNED = "RETURNED", "Devolvida"
-    APPROVED = "APPROVED", "Aprovada"
-    REJECTED = "REJECTED", "Rejeitada"
-    IMPLEMENTED = "IMPLEMENTED", "Implementada"
-    FAILED = "FAILED", "Falhou"
-    CANCELLED = "CANCELLED", "Cancelada"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    ASSESSED = "ASSESSED", gettext_lazy("Evaluated")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    REJECTED = "REJECTED", gettext_lazy("Rejected")
+    IMPLEMENTED = "IMPLEMENTED", gettext_lazy("Implemented")
+    FAILED = "FAILED", gettext_lazy("Failed")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class ChangeAssessment(TimeStampedUUIDModel):
     external_reference = models.CharField(
-        max_length=80, blank=True, help_text="Referência interna ou identificador da mudança no GLPI. Gerada quando omitida."
+        max_length=80,
+        blank=True,
+        help_text=gettext_lazy("Internal reference or identifier of change in GLPI. Generated when omitted."),
+        verbose_name=gettext_lazy("Change reference"),
     )
-    glpi_url = models.URLField(blank=True)
-    title = models.CharField(max_length=220)
-    description = models.TextField()
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="change_assessments")
+    glpi_url = models.URLField(blank=True, verbose_name=gettext_lazy("Address in GLPI"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        related_name="change_assessments",
+        verbose_name=gettext_lazy("Unit"),
+    )
     change_type = models.ForeignKey(
         ReferenceValue,
         on_delete=models.PROTECT,
         related_name="change_assessments",
         limit_choices_to={"kind": ReferenceValueKind.CHANGE_TYPE},
+        verbose_name=gettext_lazy("Type of change"),
     )
     owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_change_assessments"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_change_assessments",
+        verbose_name=gettext_lazy("Owner"),
     )
     requester = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -5640,36 +6812,56 @@ class ChangeAssessment(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="requested_change_assessments",
+        verbose_name=gettext_lazy("Requester"),
     )
-    planned_start = models.DateTimeField()
-    planned_end = models.DateTimeField()
-    likelihood = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
-    target_nodes = models.ManyToManyField("TopologyNode", related_name="change_assessments")
-    status = models.CharField(max_length=12, choices=ChangeStatus.choices, default=ChangeStatus.DRAFT)
-    impact_score = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
-    impact_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+    planned_start = models.DateTimeField(verbose_name=gettext_lazy("Planned Start"))
+    planned_end = models.DateTimeField(verbose_name=gettext_lazy("Planned End"))
+    likelihood = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Probability (1–5)"),
+    )
+    target_nodes = models.ManyToManyField(
+        "TopologyNode",
+        related_name="change_assessments",
+        verbose_name=gettext_lazy("Processes, services, products, applications, CIs or contracts affected"),
+    )
+    status = models.CharField(
+        max_length=12,
+        choices=ChangeStatus.choices,
+        default=ChangeStatus.DRAFT,
+        verbose_name=gettext_lazy("Status"),
+    )
+    impact_score = models.PositiveSmallIntegerField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Impact score")
+    )
+    impact_snapshot = models.JSONField(
+        default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Impact snapshot")
+    )
     assessed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="assessed_changes",
+        verbose_name=gettext_lazy("Assessed by"),
     )
-    assessed_at = models.DateTimeField(null=True, blank=True)
+    assessed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Assessed at"))
     decision_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="decided_changes",
+        verbose_name=gettext_lazy("Decision by"),
     )
-    decision_at = models.DateTimeField(null=True, blank=True)
+    decision_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Decision at"))
     decision_reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="review_change_assessments",
+        verbose_name=gettext_lazy("Decision reviewer"),
     )
     returned_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -5677,13 +6869,18 @@ class ChangeAssessment(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="returned_change_assessments",
+        verbose_name=gettext_lazy("Returned by"),
     )
-    returned_at = models.DateTimeField(null=True, blank=True)
-    return_reason = models.TextField(blank=True)
-    decision_notes = models.TextField(blank=True)
-    implementation_notes = models.TextField(blank=True)
+    returned_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Returned at"))
+    return_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Return reason"))
+    decision_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Decision notes"))
+    implementation_notes = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Post-implementation review")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Change assessment")
+        verbose_name_plural = gettext_lazy("Change assessments")
         ordering = ["-planned_start", "external_reference"]
         constraints = [
             models.UniqueConstraint(fields=["unit", "external_reference"], name="uniq_change_unit_reference")
@@ -5695,10 +6892,12 @@ class ChangeAssessment(TimeStampedUUIDModel):
             self.change_type if self.change_type_id else None, ReferenceValueKind.CHANGE_TYPE, "change_type"
         )
         if self.planned_end and self.planned_start and self.planned_end <= self.planned_start:
-            raise ValidationError({"planned_end": "O fim planejado deve ser posterior ao início."})
+            raise ValidationError({"planned_end": gettext("The planned end must be after the beginning.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        self.external_reference = self.external_reference.strip().upper() or f"MUD-{str(self.pk)[:18].upper()}"
+        self.external_reference = (
+            self.external_reference.strip().upper() or f"MUD-{str(self.pk)[:18].upper()}"
+        )
         super().save(*args, **kwargs)
 
     @property
@@ -5707,19 +6906,19 @@ class ChangeAssessment(TimeStampedUUIDModel):
 
     @property
     def risk_level(self) -> str:
-        return risk_level(self.risk_score) if self.risk_score is not None else "Não avaliado"
+        return risk_level(self.risk_score) if self.risk_score is not None else gettext("Not evaluated")
 
     def __str__(self) -> str:
         return f"{self.external_reference} — {self.title}"
 
 
 class ContinuityPlanStatus(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    REVIEW = "REVIEW", "Em revisão"
-    RETURNED = "RETURNED", "Devolvido"
-    APPROVED = "APPROVED", "Aprovado"
-    REVIEW_REQUIRED = "REVIEW_REQUIRED", "Revisão necessária"
-    RETIRED = "RETIRED", "Retirado"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    REVIEW = "REVIEW", gettext_lazy("In revision")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    REVIEW_REQUIRED = "REVIEW_REQUIRED", gettext_lazy("Review required")
+    RETIRED = "RETIRED", gettext_lazy("Withdrawn")
 
 
 class ContinuityPlan(TimeStampedUUIDModel):
@@ -5729,7 +6928,7 @@ class ContinuityPlan(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="continuity_plans",
-        verbose_name="Produto",
+        verbose_name=gettext_lazy("Product"),
     )
     application = models.ForeignKey(
         Application,
@@ -5737,7 +6936,7 @@ class ContinuityPlan(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="continuity_plans",
-        verbose_name="Aplicação",
+        verbose_name=gettext_lazy("Application"),
     )
     configuration_item = models.ForeignKey(
         ConfigurationItem,
@@ -5745,16 +6944,17 @@ class ContinuityPlan(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="continuity_plans",
-        verbose_name="Item de configuração",
+        verbose_name=gettext_lazy("Configuration Item"),
     )
-    code = models.CharField(max_length=40)
-    title = models.CharField(max_length=220)
+    code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
     service = models.ForeignKey(
         Service,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="continuity_plans",
+        verbose_name=gettext_lazy("Service"),
     )
     process = models.ForeignKey(
         ITProcess,
@@ -5762,33 +6962,47 @@ class ContinuityPlan(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="continuity_plans",
+        verbose_name=gettext_lazy("Process"),
     )
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="continuity_plans")
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        related_name="continuity_plans",
+        verbose_name=gettext_lazy("Unit"),
+    )
     owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_continuity_plans"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_continuity_plans",
+        verbose_name=gettext_lazy("Owner"),
     )
     strategy = models.ForeignKey(
         ReferenceValue,
         on_delete=models.PROTECT,
         related_name="continuity_plans",
         limit_choices_to={"kind": ReferenceValueKind.CONTINUITY_STRATEGY},
+        verbose_name=gettext_lazy("Strategy"),
     )
-    activation_criteria = models.TextField()
-    recovery_procedure = models.TextField()
-    dependencies = models.TextField(blank=True)
-    communication_plan = models.TextField()
-    document_url = models.URLField(blank=True)
+    activation_criteria = models.TextField(verbose_name=gettext_lazy("Activation criteria"))
+    recovery_procedure = models.TextField(verbose_name=gettext_lazy("Recovery procedure"))
+    dependencies = models.TextField(blank=True, verbose_name=gettext_lazy("Critical dependencies"))
+    communication_plan = models.TextField(verbose_name=gettext_lazy("Communication plan"))
+    document_url = models.URLField(blank=True, verbose_name=gettext_lazy("Document address"))
     status = models.CharField(
-        max_length=20, choices=ContinuityPlanStatus.choices, default=ContinuityPlanStatus.DRAFT
+        max_length=20,
+        choices=ContinuityPlanStatus.choices,
+        default=ContinuityPlanStatus.DRAFT,
+        verbose_name=gettext_lazy("Status"),
     )
-    last_review = models.DateField(null=True, blank=True)
-    next_review = models.DateField()
+    last_review = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Last revision"))
+    next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="review_continuity_plans",
+        verbose_name=gettext_lazy("Reviewer"),
     )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -5796,36 +7010,42 @@ class ContinuityPlan(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="submitted_continuity_plans",
+        verbose_name=gettext_lazy("Submitted by"),
     )
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     returned_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="returned_continuity_plans",
+        verbose_name=gettext_lazy("Returned by"),
     )
-    returned_at = models.DateTimeField(null=True, blank=True)
-    return_reason = models.TextField(blank=True)
+    returned_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Returned at"))
+    return_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Return reason"))
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="approved_continuity_plans",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
     retired_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="retired_continuity_plans",
+        verbose_name=gettext_lazy("Retired by"),
     )
-    retired_at = models.DateTimeField(null=True, blank=True)
-    retire_reason = models.TextField(blank=True)
+    retired_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Retired at"))
+    retire_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Retire reason"))
 
     class Meta:
+        verbose_name = gettext_lazy("Continuity plan")
+        verbose_name_plural = gettext_lazy("Continuity plans")
         ordering = ["status", "next_review", "code"]
         constraints = [
             models.UniqueConstraint(fields=["unit", "code"], name="uniq_continuity_unit_code"),
@@ -5890,20 +7110,24 @@ class ContinuityPlan(TimeStampedUUIDModel):
             != 1
         ):
             raise ValidationError(
-                "Vincule o plano a exatamente um serviço, produto, aplicação, CI ou processo."
+                gettext("Link the plan to exactly one service, product, application, CI or process.")
             )
         for field in ("product", "application", "configuration_item"):
             target = getattr(self, field)
             if target and target.unit_id != self.unit_id:
-                raise ValidationError({field: "O alvo e o plano devem pertencer à mesma unidade."})
+                raise ValidationError(
+                    {field: gettext("The target and the plan must belong to the same unit.")}
+                )
         if self.service_id and self.service.unit_id != self.unit_id:
-            raise ValidationError({"service": "O serviço e o plano devem pertencer à mesma unidade."})
+            raise ValidationError({"service": gettext("The service and plan must belong to the same unit.")})
         if self.process_id and self.process.unit_id != self.unit_id:
-            raise ValidationError({"process": "O processo e o plano devem pertencer à mesma unidade."})
+            raise ValidationError({"process": gettext("The process and plan must belong to the same unit.")})
         if self.last_review and self.next_review <= self.last_review:
-            raise ValidationError({"next_review": "A próxima revisão deve ser posterior à última."})
+            raise ValidationError({"next_review": gettext("The next revision should be after the last one.")})
         if self.status == ContinuityPlanStatus.APPROVED and not self.approved_by_id:
-            raise ValidationError({"approved_by": "Um plano aprovado deve registrar o aprovador."})
+            raise ValidationError(
+                {"approved_by": gettext("An approved plan shall record the approval authority.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -5963,47 +7187,73 @@ class ContinuityPlan(TimeStampedUUIDModel):
 
 
 class ExerciseOutcome(models.TextChoices):
-    PLANNED = "PLANNED", "Planejado"
-    SUCCESS = "SUCCESS", "Bem-sucedido"
-    PARTIAL = "PARTIAL", "Parcial"
-    FAILED = "FAILED", "Falhou"
-    CANCELLED = "CANCELLED", "Cancelado"
+    PLANNED = "PLANNED", gettext_lazy("Planned")
+    SUCCESS = "SUCCESS", gettext_lazy("Successful")
+    PARTIAL = "PARTIAL", gettext_lazy("Partial")
+    FAILED = "FAILED", gettext_lazy("Failed")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class ContinuityExercise(TimeStampedUUIDModel):
-    legacy_unplanned = models.BooleanField(default=False, editable=False)
-    plan = models.ForeignKey(ContinuityPlan, on_delete=models.CASCADE, related_name="exercises")
+    legacy_unplanned = models.BooleanField(
+        default=False, editable=False, verbose_name=gettext_lazy("Legacy unplanned")
+    )
+    plan = models.ForeignKey(
+        ContinuityPlan, on_delete=models.CASCADE, related_name="exercises", verbose_name=gettext_lazy("Plan")
+    )
     exercise_type = models.ForeignKey(
         ReferenceValue,
         on_delete=models.PROTECT,
         related_name="continuity_exercises",
         limit_choices_to={"kind": ReferenceValueKind.EXERCISE_TYPE},
+        verbose_name=gettext_lazy("Type of exercise"),
     )
-    scheduled_for = models.DateField()
-    occurred_on = models.DateField(null=True, blank=True)
+    scheduled_for = models.DateField(verbose_name=gettext_lazy("Planned date"))
+    occurred_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Date of occurrence"))
     led_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="led_continuity_exercises"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="led_continuity_exercises",
+        verbose_name=gettext_lazy("Responsible for the financial year"),
     )
     outcome = models.CharField(
-        max_length=12, choices=ExerciseOutcome.choices, default=ExerciseOutcome.PLANNED
+        max_length=12,
+        choices=ExerciseOutcome.choices,
+        default=ExerciseOutcome.PLANNED,
+        verbose_name=gettext_lazy("Result"),
     )
-    achieved_rto_hours = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
-    achieved_rpo_hours = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
-    findings = models.TextField(blank=True)
-    corrective_actions = models.TextField(blank=True)
-    action_due = models.DateField(null=True, blank=True)
-    closed_at = models.DateField(null=True, blank=True)
+    achieved_rto_hours = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("RTO achieved (hours)"),
+    )
+    achieved_rpo_hours = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("RPO achieved (hours)"),
+    )
+    findings = models.TextField(blank=True, verbose_name=gettext_lazy("Found"))
+    corrective_actions = models.TextField(blank=True, verbose_name=gettext_lazy("Remedial actions"))
+    action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit for shares"))
+    closed_at = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Closing date"))
     cancelled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="cancelled_continuity_exercises",
+        verbose_name=gettext_lazy("Cancelled by"),
     )
-    cancelled_at = models.DateTimeField(null=True, blank=True)
-    cancellation_reason = models.TextField(blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Cancelled at"))
+    cancellation_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Cancellation reason"))
 
     class Meta:
+        verbose_name = gettext_lazy("Continuity exercise")
+        verbose_name_plural = gettext_lazy("Continuity exercises")
         ordering = ["-scheduled_for"]
 
     def clean(self) -> None:
@@ -6013,22 +7263,30 @@ class ContinuityExercise(TimeStampedUUIDModel):
             "exercise_type",
         )
         if self.occurred_on and self.occurred_on < self.scheduled_for:
-            raise ValidationError({"occurred_on": "A execução não pode anteceder a data planejada."})
+            raise ValidationError({"occurred_on": gettext("The execution cannot precede the planned date.")})
         if self.occurred_on and self.occurred_on > timezone.localdate():
-            raise ValidationError({"occurred_on": "A execução não pode estar em uma data futura."})
+            raise ValidationError({"occurred_on": gettext("Execution cannot be on a future date.")})
         if self.action_due and self.occurred_on and self.action_due < self.occurred_on:
             raise ValidationError(
-                {"action_due": "O prazo das ações corretivas não pode anteceder a execução."}
+                {
+                    "action_due": gettext(
+                        "The time limit for corrective actions shall not precede implementation."
+                    )
+                }
             )
         if self.outcome not in {ExerciseOutcome.PLANNED, ExerciseOutcome.CANCELLED} and not self.occurred_on:
-            raise ValidationError({"occurred_on": "Informe a data de execução do exercício."})
+            raise ValidationError(
+                {"occurred_on": gettext("Report the date of execution of the financial year.")}
+            )
         if self.outcome == ExerciseOutcome.CANCELLED and not self.cancellation_reason:
-            raise ValidationError({"cancellation_reason": "Informe o motivo do cancelamento."})
+            raise ValidationError({"cancellation_reason": gettext("Inform the reason for the cancellation.")})
         if self.outcome == ExerciseOutcome.PLANNED and self.closed_at:
-            raise ValidationError({"closed_at": "Um exercício planejado ainda não pode estar encerrado."})
+            raise ValidationError({"closed_at": gettext("A planned exercise can't be closed yet.")})
         if self.outcome == ExerciseOutcome.SUCCESS and self.plan_id:
             if self.met_rto is False or self.met_rpo is False:
-                raise ValidationError({"outcome": "RTO/RPO descumprido exige resultado parcial ou falhou."})
+                raise ValidationError(
+                    {"outcome": gettext("RTO/PPO unfulfilled requires partial result or failed.")}
+                )
 
     @property
     def met_rto(self) -> bool | None:
@@ -6043,42 +7301,64 @@ class ContinuityExercise(TimeStampedUUIDModel):
         return self.achieved_rpo_hours <= self.plan.target.rpo_hours
 
     def __str__(self) -> str:
-        return f"{self.plan.code} — {self.scheduled_for:%d/%m/%Y}"
+        return f"{self.plan.code} — {format_date(self.scheduled_for)}"
 
 
 class EvaluationState(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    REVIEW = "REVIEW", "Em revisão"
-    RETURNED = "RETURNED", "Devolvida"
-    APPROVED = "APPROVED", "Aprovada"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    REVIEW = "REVIEW", gettext_lazy("In revision")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
 
 
 class SupplierEvaluation(TimeStampedUUIDModel):
-    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="evaluations")
-    unit = models.ForeignKey(OrganizationUnit, on_delete=models.PROTECT, related_name="supplier_evaluations")
-    period_start = models.DateField()
-    period_end = models.DateField()
+    supplier = models.ForeignKey(
+        Supplier, on_delete=models.PROTECT, related_name="evaluations", verbose_name=gettext_lazy("Supplier")
+    )
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        related_name="supplier_evaluations",
+        verbose_name=gettext_lazy("Unit"),
+    )
+    period_start = models.DateField(verbose_name=gettext_lazy("Start of period"))
+    period_end = models.DateField(verbose_name=gettext_lazy("End of period"))
     evaluator = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="supplier_evaluations"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="supplier_evaluations",
+        verbose_name=gettext_lazy("Evaluator"),
     )
-    quality_score = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    quality_score = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)], verbose_name=gettext_lazy("Quality (1–5)")
+    )
     timeliness_score = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Compliance with deadlines (1–5)"),
     )
-    support_score = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    support_score = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)], verbose_name=gettext_lazy("Support (1–5)")
+    )
     compliance_score = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Compliance (1–5)"),
     )
-    findings = models.TextField()
-    action_plan = models.TextField(blank=True)
-    action_due = models.DateField(null=True, blank=True)
-    state = models.CharField(max_length=12, choices=EvaluationState.choices, default=EvaluationState.DRAFT)
+    findings = models.TextField(verbose_name=gettext_lazy("Found"))
+    action_plan = models.TextField(blank=True, verbose_name=gettext_lazy("Improvement plan"))
+    action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit for shares"))
+    state = models.CharField(
+        max_length=12,
+        choices=EvaluationState.choices,
+        default=EvaluationState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
+    )
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="review_supplier_evaluations",
+        verbose_name=gettext_lazy("Reviewer"),
     )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -6086,31 +7366,35 @@ class SupplierEvaluation(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="submitted_supplier_evaluations",
+        verbose_name=gettext_lazy("Submitted by"),
     )
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     returned_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="returned_supplier_evaluations",
+        verbose_name=gettext_lazy("Returned by"),
     )
-    returned_at = models.DateTimeField(null=True, blank=True)
-    return_reason = models.TextField(blank=True)
+    returned_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Returned at"))
+    return_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Return reason"))
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="approved_supplier_evaluations",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
     action_responsible = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="responsible_supplier_actions",
+        verbose_name=gettext_lazy("Responsible for the conclusion"),
     )
     action_completed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -6118,12 +7402,19 @@ class SupplierEvaluation(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="completed_supplier_actions",
+        verbose_name=gettext_lazy("Action completed by"),
     )
-    action_completed_at = models.DateTimeField(null=True, blank=True)
-    action_completion_notes = models.TextField(blank=True)
-    action_evidence_url = models.URLField(blank=True)
+    action_completed_at = models.DateTimeField(
+        null=True, blank=True, verbose_name=gettext_lazy("Action completed at")
+    )
+    action_completion_notes = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Observation of conclusion")
+    )
+    action_evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
 
     class Meta:
+        verbose_name = gettext_lazy("Supplier evaluation")
+        verbose_name_plural = gettext_lazy("Supplier evaluations")
         ordering = ["-period_end", "supplier__legal_name"]
         constraints = [
             models.UniqueConstraint(
@@ -6134,7 +7425,9 @@ class SupplierEvaluation(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.period_end and self.period_start and self.period_end < self.period_start:
-            raise ValidationError({"period_end": "O fim do período não pode anteceder o início."})
+            raise ValidationError(
+                {"period_end": gettext("The end of the period shall not precede the beginning.")}
+            )
         validate_evaluator = bool(self.evaluator_id)
         if validate_evaluator and self.pk and self.state == EvaluationState.APPROVED:
             previous = type(self).objects.filter(pk=self.pk).only("state", "evaluator_id", "unit_id").first()
@@ -6146,7 +7439,7 @@ class SupplierEvaluation(TimeStampedUUIDModel):
             )
         if validate_evaluator:
             if not self.evaluator.is_active:
-                raise ValidationError({"evaluator": "O avaliador selecionado não está ativo."})
+                raise ValidationError({"evaluator": gettext("The selected appraiser is not active.")})
             if not has_action_capability(
                 self.evaluator,
                 CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
@@ -6154,10 +7447,12 @@ class SupplierEvaluation(TimeStampedUUIDModel):
                 unit_id=str(self.unit_id or ""),
             ):
                 raise ValidationError(
-                    {"evaluator": "O avaliador não possui papel de gestão no escopo desta unidade."}
+                    {"evaluator": gettext("The evaluator has no management role in the scope of this unit.")}
                 )
         if self.state == EvaluationState.APPROVED and not self.approved_by_id:
-            raise ValidationError({"approved_by": "Uma avaliação aprovada deve registrar o aprovador."})
+            raise ValidationError(
+                {"approved_by": gettext("An approved assessment shall record the approval authority.")}
+            )
         completion_values = [
             self.action_responsible_id,
             self.action_completed_by_id,
@@ -6167,7 +7462,9 @@ class SupplierEvaluation(TimeStampedUUIDModel):
         ]
         if any(completion_values) and not all(completion_values):
             raise ValidationError(
-                "A conclusão do plano de ação exige responsável, data, observação e evidência."
+                gettext(
+                    "The conclusion of the action plan requires responsibility, date, observation and evidence."
+                )
             )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -6187,14 +7484,14 @@ class SupplierEvaluation(TimeStampedUUIDModel):
                 and getattr(previous, field.attname) != getattr(self, field.attname)
             }
             if changed_fields - completion_fields:
-                raise ValidationError("O conteúdo de avaliações aprovadas é imutável.")
+                raise ValidationError(gettext("The content of approved evaluations is unchangeable."))
             if previous.action_completed_at and changed_fields:
-                raise ValidationError("A conclusão do plano de ação é imutável.")
+                raise ValidationError(gettext("The conclusion of the action plan is unchangeable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == EvaluationState.APPROVED:
-            raise ValidationError("Avaliações aprovadas não podem ser excluídas.")
+            raise ValidationError(gettext("Approved assessments cannot be excluded."))
         return super().delete(*args, **kwargs)
 
     @property
@@ -6205,26 +7502,26 @@ class SupplierEvaluation(TimeStampedUUIDModel):
         ).quantize(Decimal("0.01"))
 
     def __str__(self) -> str:
-        return f"{self.supplier.legal_name} — {self.period_start:%d/%m/%Y}–{self.period_end:%d/%m/%Y}"
+        return f"{self.supplier.legal_name} — {format_date(self.period_start)}–{format_date(self.period_end)}"
 
 
 class NodeKind(models.TextChoices):
-    IT_PROCESS = "IT_PROCESS", "Processo de TI"
-    BUSINESS_SERVICE = "BUSINESS_SERVICE", "Serviço de negócio"
-    TECHNICAL_SERVICE = "TECHNICAL_SERVICE", "Serviço técnico"
-    PRODUCT = "PRODUCT", "Produto"
-    APPLICATION = "APPLICATION", "Aplicação"
-    CI = "CI", "Item de configuração"
-    CONTRACT = "CONTRACT", "Contrato"
-    SUPPLIER = "SUPPLIER", "Fornecedor"
+    IT_PROCESS = "IT_PROCESS", gettext_lazy("IT Process")
+    BUSINESS_SERVICE = "BUSINESS_SERVICE", gettext_lazy("Business service")
+    TECHNICAL_SERVICE = "TECHNICAL_SERVICE", gettext_lazy("Technical service")
+    PRODUCT = "PRODUCT", gettext_lazy("Product")
+    APPLICATION = "APPLICATION", gettext_lazy("Application")
+    CI = "CI", gettext_lazy("Configuration Item")
+    CONTRACT = "CONTRACT", gettext_lazy("Contract")
+    SUPPLIER = "SUPPLIER", gettext_lazy("Supplier")
 
 
 class RelationKind(models.TextChoices):
-    DEPENDS_ON = "DEPENDS_ON", "Depende de"
-    COMPOSED_OF = "COMPOSED_OF", "Composto por"
-    SUPPORTED_BY = "SUPPORTED_BY", "Sustentado por"
-    HOSTED_ON = "HOSTED_ON", "Hospedado em"
-    PROVIDED_BY = "PROVIDED_BY", "Fornecido por"
+    DEPENDS_ON = "DEPENDS_ON", gettext_lazy("Depends on")
+    COMPOSED_OF = "COMPOSED_OF", gettext_lazy("Composed of")
+    SUPPORTED_BY = "SUPPORTED_BY", gettext_lazy("Supported by")
+    HOSTED_ON = "HOSTED_ON", gettext_lazy("Hosted on")
+    PROVIDED_BY = "PROVIDED_BY", gettext_lazy("Provided by")
 
 
 SERVICE_NODE_KIND = {
@@ -6240,7 +7537,7 @@ class TopologyNode(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="topology_node",
-        verbose_name="Produto",
+        verbose_name=gettext_lazy("Product"),
     )
     application = models.OneToOneField(
         Application,
@@ -6248,7 +7545,7 @@ class TopologyNode(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="topology_node",
-        verbose_name="Aplicação",
+        verbose_name=gettext_lazy("Application"),
     )
     configuration_item = models.OneToOneField(
         ConfigurationItem,
@@ -6256,16 +7553,19 @@ class TopologyNode(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="topology_node",
-        verbose_name="Item de configuração",
+        verbose_name=gettext_lazy("Configuration Item"),
     )
-    kind = models.CharField(max_length=24, choices=NodeKind.choices, db_index=True)
-    label = models.CharField(max_length=255)
+    kind = models.CharField(
+        max_length=24, choices=NodeKind.choices, db_index=True, verbose_name=gettext_lazy("List")
+    )
+    label = models.CharField(max_length=255, verbose_name=gettext_lazy("Label"))
     unit = models.ForeignKey(
         OrganizationUnit,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="topology_nodes",
+        verbose_name=gettext_lazy("Unit"),
     )
     service = models.OneToOneField(
         Service,
@@ -6273,6 +7573,7 @@ class TopologyNode(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="topology_node",
+        verbose_name=gettext_lazy("Service"),
     )
     process = models.OneToOneField(
         ITProcess,
@@ -6280,6 +7581,7 @@ class TopologyNode(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="topology_node",
+        verbose_name=gettext_lazy("Process"),
     )
     contract = models.OneToOneField(
         Contract,
@@ -6287,6 +7589,7 @@ class TopologyNode(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="topology_node",
+        verbose_name=gettext_lazy("Contract"),
     )
     supplier = models.OneToOneField(
         Supplier,
@@ -6294,13 +7597,18 @@ class TopologyNode(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="topology_node",
+        verbose_name=gettext_lazy("Supplier"),
     )
-    external_source = models.CharField(max_length=80, blank=True)
-    external_id = models.CharField(max_length=220, blank=True)
-    active = models.BooleanField(default=True)
-    metadata = models.JSONField(default=dict, blank=True)
+    external_source = models.CharField(
+        max_length=80, blank=True, verbose_name=gettext_lazy("External source")
+    )
+    external_id = models.CharField(max_length=220, blank=True, verbose_name=gettext_lazy("External id"))
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+    metadata = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Metadata"))
 
     class Meta:
+        verbose_name = gettext_lazy("Topology node")
+        verbose_name_plural = gettext_lazy("Topology nodes")
         ordering = ["kind", "label"]
         constraints = [
             models.UniqueConstraint(
@@ -6322,9 +7630,11 @@ class TopologyNode(TimeStampedUUIDModel):
             bool(self.supplier_id),
         ]
         if sum(linked) > 1:
-            raise ValidationError("Um nó só pode estar vinculado a um objeto de domínio.")
+            raise ValidationError(gettext("A node can only be linked to a domain object."))
         if not any(linked) and not (self.external_source and self.external_id):
-            raise ValidationError("Nó sem objeto local deve possuir origem e identificador externos.")
+            raise ValidationError(
+                gettext("Node without local object must have external origin and identifier.")
+            )
         expected = None
         if self.service_id:
             expected = SERVICE_NODE_KIND[self.service.service_type]
@@ -6343,21 +7653,37 @@ class TopologyNode(TimeStampedUUIDModel):
         for field in ("service", "product", "application", "configuration_item"):
             local = getattr(self, field)
             if local and self.unit_id != local.unit_id:
-                raise ValidationError({"unit": "A unidade do nó deve corresponder ao cadastro vinculado."})
+                raise ValidationError(
+                    {"unit": gettext("The unit of the node shall correspond to the linked record.")}
+                )
         if expected and self.kind != expected:
-            raise ValidationError({"kind": "O tipo do nó não corresponde ao objeto vinculado."})
+            raise ValidationError({"kind": gettext("The node type does not match the linked object.")})
 
     def __str__(self) -> str:
         return self.label
 
 
 class TopologyEdge(TimeStampedUUIDModel):
-    source = models.ForeignKey(TopologyNode, on_delete=models.CASCADE, related_name="outgoing_edges")
-    target = models.ForeignKey(TopologyNode, on_delete=models.CASCADE, related_name="incoming_edges")
-    relation = models.CharField(max_length=20, choices=RelationKind.choices)
-    notes = models.CharField(max_length=500, blank=True)
+    source = models.ForeignKey(
+        TopologyNode,
+        on_delete=models.CASCADE,
+        related_name="outgoing_edges",
+        verbose_name=gettext_lazy("Origin"),
+    )
+    target = models.ForeignKey(
+        TopologyNode,
+        on_delete=models.CASCADE,
+        related_name="incoming_edges",
+        verbose_name=gettext_lazy("Destination"),
+    )
+    relation = models.CharField(
+        max_length=20, choices=RelationKind.choices, verbose_name=gettext_lazy("Relationship")
+    )
+    notes = models.CharField(max_length=500, blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Topology edge")
+        verbose_name_plural = gettext_lazy("Topology edges")
         ordering = ["source__label", "target__label"]
         constraints = [
             models.UniqueConstraint(fields=["source", "target", "relation"], name="uniq_topology_edge"),
@@ -6380,11 +7706,23 @@ class TopologyEdge(TimeStampedUUIDModel):
 
 
 class TopologyReachability(ImmutableIdentityModel):
-    ancestor = models.ForeignKey(TopologyNode, on_delete=models.CASCADE, related_name="reachable_descendants")
-    descendant = models.ForeignKey(TopologyNode, on_delete=models.CASCADE, related_name="reachable_ancestors")
-    depth = models.PositiveIntegerField()
+    ancestor = models.ForeignKey(
+        TopologyNode,
+        on_delete=models.CASCADE,
+        related_name="reachable_descendants",
+        verbose_name=gettext_lazy("Ancestor"),
+    )
+    descendant = models.ForeignKey(
+        TopologyNode,
+        on_delete=models.CASCADE,
+        related_name="reachable_ancestors",
+        verbose_name=gettext_lazy("Descendant"),
+    )
+    depth = models.PositiveIntegerField(verbose_name=gettext_lazy("Depth"))
 
     class Meta:
+        verbose_name = gettext_lazy("Topology reachability")
+        verbose_name_plural = gettext_lazy("Topology reachabilities")
         constraints = [
             models.UniqueConstraint(fields=["ancestor", "descendant"], name="uniq_topology_reachability"),
             models.CheckConstraint(condition=models.Q(depth__gte=0), name="topology_depth_nonnegative"),
@@ -6396,40 +7734,49 @@ class TopologyReachability(ImmutableIdentityModel):
 
 
 class PublicationState(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    REVIEW = "REVIEW", "Em revisão"
-    RETURNED = "RETURNED", "Devolvido"
-    PUBLISHED = "PUBLISHED", "Publicado"
-    WITHDRAWN = "WITHDRAWN", "Retirado"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    REVIEW = "REVIEW", gettext_lazy("In revision")
+    RETURNED = "RETURNED", gettext_lazy("Returned")
+    PUBLISHED = "PUBLISHED", gettext_lazy("Published")
+    WITHDRAWN = "WITHDRAWN", gettext_lazy("Withdrawn")
 
 
 class PublicationResource(models.TextChoices):
-    SERVICE = "SERVICE", "Serviço"
-    PROCESS = "PROCESS", "Processo"
-    SUPPLIER = "SUPPLIER", "Fornecedor"
-    CONTRACT = "CONTRACT", "Contrato"
-    PAGE = "PAGE", "Página institucional"
-    GUIDING_DOCUMENT = "GUIDING_DOCUMENT", "Documento direcionador"
-    INDICATOR = "INDICATOR", "Indicador de desempenho"
-    PLAN = "PLAN", "Plano de TIC"
+    SERVICE = "SERVICE", gettext_lazy("Service")
+    PROCESS = "PROCESS", gettext_lazy("Process")
+    SUPPLIER = "SUPPLIER", gettext_lazy("Supplier")
+    CONTRACT = "CONTRACT", gettext_lazy("Contract")
+    PAGE = "PAGE", gettext_lazy("Organizational Page")
+    GUIDING_DOCUMENT = "GUIDING_DOCUMENT", gettext_lazy("Reference document")
+    INDICATOR = "INDICATOR", gettext_lazy("Performance indicator")
+    PLAN = "PLAN", gettext_lazy("ICT Plan")
 
 
 class Publication(TimeStampedUUIDModel):
-    resource_type = models.CharField(max_length=24, choices=PublicationResource.choices)
-    resource_id = models.UUIDField(null=True, blank=True)
-    slug = models.SlugField(max_length=220)
-    title = models.CharField(max_length=255)
-    state = models.CharField(max_length=12, choices=PublicationState.choices, default=PublicationState.DRAFT)
-    draft_payload = models.JSONField(default=dict)
+    resource_type = models.CharField(
+        max_length=24, choices=PublicationResource.choices, verbose_name=gettext_lazy("Resource type")
+    )
+    resource_id = models.UUIDField(null=True, blank=True, verbose_name=gettext_lazy("Resource id"))
+    slug = models.SlugField(max_length=220, verbose_name=gettext_lazy("URL ID"))
+    title = models.CharField(max_length=255, verbose_name=gettext_lazy("Title"))
+    state = models.CharField(
+        max_length=12,
+        choices=PublicationState.choices,
+        default=PublicationState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
+    )
+    draft_payload = models.JSONField(default=dict, verbose_name=gettext_lazy("Draft payload"))
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="created_publications",
+        verbose_name=gettext_lazy("Created by"),
     )
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="updated_publications",
+        verbose_name=gettext_lazy("Updated by"),
     )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -6437,14 +7784,16 @@ class Publication(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="submitted_publications",
+        verbose_name=gettext_lazy("Submitted by"),
     )
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="review_publications",
+        verbose_name=gettext_lazy("Reviewer"),
     )
     returned_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -6452,20 +7801,24 @@ class Publication(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="returned_publications",
+        verbose_name=gettext_lazy("Returned by"),
     )
-    returned_at = models.DateTimeField(null=True, blank=True)
-    return_reason = models.TextField(blank=True)
+    returned_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Returned at"))
+    return_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Return reason"))
     withdrawn_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="withdrawn_publications",
+        verbose_name=gettext_lazy("Withdrawn by"),
     )
-    withdrawn_at = models.DateTimeField(null=True, blank=True)
-    withdraw_reason = models.TextField(blank=True)
+    withdrawn_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Withdrawn at"))
+    withdraw_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Withdraw reason"))
 
     class Meta:
+        verbose_name = gettext_lazy("Publication")
+        verbose_name_plural = gettext_lazy("Publications")
         ordering = ["resource_type", "title"]
         constraints = [
             models.UniqueConstraint(
@@ -6492,23 +7845,35 @@ class Publication(TimeStampedUUIDModel):
 
 
 class PublishedSnapshot(ImmutableIdentityModel):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    publication = models.ForeignKey(Publication, on_delete=models.PROTECT, related_name="snapshots")
-    revision = models.PositiveIntegerField()
-    slug = models.SlugField(max_length=220)
-    title = models.CharField(max_length=255)
-    payload = models.JSONField()
-    search_text = models.TextField(editable=False)
-    checksum = models.CharField(max_length=64, editable=False)
+    id = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False, verbose_name=gettext_lazy("Id")
+    )
+    publication = models.ForeignKey(
+        Publication,
+        on_delete=models.PROTECT,
+        related_name="snapshots",
+        verbose_name=gettext_lazy("Publication"),
+    )
+    revision = models.PositiveIntegerField(verbose_name=gettext_lazy("Revision"))
+    slug = models.SlugField(max_length=220, verbose_name=gettext_lazy("URL ID"))
+    title = models.CharField(max_length=255, verbose_name=gettext_lazy("Title"))
+    payload = models.JSONField(verbose_name=gettext_lazy("Payload"))
+    search_text = models.TextField(editable=False, verbose_name=gettext_lazy("Search text"))
+    checksum = models.CharField(max_length=64, editable=False, verbose_name=gettext_lazy("Checksum"))
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="approved_snapshots",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    published_at = models.DateTimeField(default=timezone.now, db_index=True)
-    withdrawn_at = models.DateTimeField(null=True, blank=True)
+    published_at = models.DateTimeField(
+        default=timezone.now, db_index=True, verbose_name=gettext_lazy("Published at")
+    )
+    withdrawn_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Withdrawn at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Published snapshot")
+        verbose_name_plural = gettext_lazy("Published snapshots")
         ordering = ["-revision"]
         constraints = [
             models.UniqueConstraint(fields=["publication", "revision"], name="uniq_publication_revision")
@@ -6522,7 +7887,7 @@ class PublishedSnapshot(ImmutableIdentityModel):
         if not self._state.adding:
             allowed = set(kwargs.get("update_fields") or [])
             if allowed != {"withdrawn_at"}:
-                raise ValidationError("Snapshots publicados são imutáveis.")
+                raise ValidationError(gettext("Published snapshots are immutable."))
         searchable_payload = json.dumps(self.payload, ensure_ascii=False, default=str)
         self.search_text = f"{self.title}\n{searchable_payload}"[:20_000]
         encoded = json.dumps(
@@ -6548,53 +7913,73 @@ class PublishedSnapshot(ImmutableIdentityModel):
         return reverse(names[self.publication.resource_type], kwargs={"slug": self.slug})
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Snapshots publicados não podem ser excluídos.")
+        raise ValidationError(gettext("Published snapshots cannot be deleted."))
 
 
 class ImportStatus(models.TextChoices):
-    UPLOADED = "UPLOADED", "Recebido"
-    VALIDATED = "VALIDATED", "Validado"
-    PROCESSING = "PROCESSING", "Processando"
-    COMPLETED = "COMPLETED", "Concluído"
-    FAILED = "FAILED", "Falhou"
+    UPLOADED = "UPLOADED", gettext_lazy("Received")
+    VALIDATED = "VALIDATED", gettext_lazy("Validated")
+    PROCESSING = "PROCESSING", gettext_lazy("Processing")
+    COMPLETED = "COMPLETED", gettext_lazy("Completed")
+    FAILED = "FAILED", gettext_lazy("Failed")
 
 
 class ImportBatch(TimeStampedUUIDModel):
-    original_name = models.CharField(max_length=255)
-    status = models.CharField(max_length=16, choices=ImportStatus.choices, default=ImportStatus.UPLOADED)
-    source_hash = models.CharField(max_length=64, unique=True)
-    source_content = models.BinaryField(null=True, blank=True, editable=False)
-    uploaded_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="imports"
+    original_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Original name"))
+    status = models.CharField(
+        max_length=16,
+        choices=ImportStatus.choices,
+        default=ImportStatus.UPLOADED,
+        verbose_name=gettext_lazy("Status"),
     )
-    parameters = models.JSONField(default=dict, blank=True)
-    summary = models.JSONField(default=dict, blank=True)
-    confirmed_at = models.DateTimeField(null=True, blank=True)
-    completed_at = models.DateTimeField(null=True, blank=True)
-    error = models.TextField(blank=True)
+    source_hash = models.CharField(max_length=64, unique=True, verbose_name=gettext_lazy("Source hash"))
+    source_content = models.BinaryField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Source content")
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="imports",
+        verbose_name=gettext_lazy("Uploaded by"),
+    )
+    parameters = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Parameters"))
+    summary = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Summary"))
+    confirmed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Confirmed at"))
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Completed at"))
+    error = models.TextField(blank=True, verbose_name=gettext_lazy("Error"))
 
     class Meta:
+        verbose_name = gettext_lazy("Import batch")
+        verbose_name_plural = gettext_lazy("Import batches")
         ordering = ["-created_at"]
 
 
 class ImportRowStatus(models.TextChoices):
-    VALID = "VALID", "Válido"
-    WARNING = "WARNING", "Com ressalva"
-    INVALID = "INVALID", "Inválido"
-    IMPORTED = "IMPORTED", "Importado"
+    VALID = "VALID", gettext_lazy("Valid")
+    WARNING = "WARNING", gettext_lazy("With reservations")
+    INVALID = "INVALID", gettext_lazy("Invalid")
+    IMPORTED = "IMPORTED", gettext_lazy("Imported")
 
 
 class ImportRow(ImmutableIdentityModel):
-    id = models.BigAutoField(primary_key=True)
-    batch = models.ForeignKey(ImportBatch, on_delete=models.CASCADE, related_name="rows")
-    row_number = models.PositiveIntegerField()
-    raw_data = models.JSONField()
-    normalized_data = models.JSONField(default=dict)
-    status = models.CharField(max_length=12, choices=ImportRowStatus.choices)
-    messages = models.JSONField(default=list)
-    contract = models.ForeignKey(Contract, on_delete=models.SET_NULL, null=True, blank=True)
+    id = models.BigAutoField(primary_key=True, verbose_name=gettext_lazy("Id"))
+    batch = models.ForeignKey(
+        ImportBatch, on_delete=models.CASCADE, related_name="rows", verbose_name=gettext_lazy("Batch")
+    )
+    row_number = models.PositiveIntegerField(verbose_name=gettext_lazy("Row number"))
+    raw_data = models.JSONField(verbose_name=gettext_lazy("Raw data"))
+    normalized_data = models.JSONField(default=dict, verbose_name=gettext_lazy("Normalized data"))
+    status = models.CharField(
+        max_length=12, choices=ImportRowStatus.choices, verbose_name=gettext_lazy("Status")
+    )
+    messages = models.JSONField(default=list, verbose_name=gettext_lazy("Messages"))
+    contract = models.ForeignKey(
+        Contract, on_delete=models.SET_NULL, null=True, blank=True, verbose_name=gettext_lazy("Contract")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Import row")
+        verbose_name_plural = gettext_lazy("Import rows")
         ordering = ["row_number"]
         constraints = [models.UniqueConstraint(fields=["batch", "row_number"], name="uniq_import_row")]
 
@@ -6606,10 +7991,10 @@ class ExportFormat(models.TextChoices):
 
 
 class ExportStatus(models.TextChoices):
-    PENDING = "PENDING", "Pendente"
-    PROCESSING = "PROCESSING", "Processando"
-    READY = "READY", "Pronto"
-    FAILED = "FAILED", "Falhou"
+    PENDING = "PENDING", gettext_lazy("Pending")
+    PROCESSING = "PROCESSING", gettext_lazy("Processing")
+    READY = "READY", gettext_lazy("Ready")
+    FAILED = "FAILED", gettext_lazy("Failed")
 
 
 class ExportRequest(TimeStampedUUIDModel):
@@ -6617,19 +8002,34 @@ class ExportRequest(TimeStampedUUIDModel):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="exports",
+        verbose_name=gettext_lazy("Requested by"),
     )
-    format = models.CharField(max_length=8, choices=ExportFormat.choices)
-    resource = models.CharField(max_length=32, default="CONTRACTS")
-    parameters = models.JSONField(default=dict, blank=True)
-    status = models.CharField(max_length=12, choices=ExportStatus.choices, default=ExportStatus.PENDING)
-    filename = models.CharField(max_length=255, blank=True)
-    content_type = models.CharField(max_length=120, blank=True)
-    content = models.BinaryField(null=True, blank=True, editable=False)
-    error = models.TextField(blank=True)
-    expires_at = models.DateTimeField(null=True, blank=True)
-    downloaded_at = models.DateTimeField(null=True, blank=True)
+    format = models.CharField(max_length=8, choices=ExportFormat.choices, verbose_name=gettext_lazy("Format"))
+    resource = models.CharField(max_length=32, default="CONTRACTS", verbose_name=gettext_lazy("Resource"))
+    parameters = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Parameters"))
+    status = models.CharField(
+        max_length=12,
+        choices=ExportStatus.choices,
+        default=ExportStatus.PENDING,
+        verbose_name=gettext_lazy("Status"),
+    )
+    filename = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Filename"))
+    content_type = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Content type"))
+    content = models.BinaryField(null=True, blank=True, editable=False, verbose_name=gettext_lazy("Content"))
+    error = models.TextField(blank=True, verbose_name=gettext_lazy("Error"))
+    expires_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Expires at"))
+    downloaded_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Downloaded at"))
+
+    def save(self, *args, **kwargs):
+        from core.localization import locale_snapshot
+
+        if self._state.adding:
+            self.parameters = {**self.parameters, "locale": locale_snapshot()}
+        return super().save(*args, **kwargs)
 
     class Meta:
+        verbose_name = gettext_lazy("Export request")
+        verbose_name_plural = gettext_lazy("Export requests")
         ordering = ["-created_at"]
 
     @property

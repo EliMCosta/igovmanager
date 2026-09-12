@@ -2,6 +2,7 @@
 
 from django import template
 from django.template import TemplateSyntaxError
+from django.utils.translation import gettext
 
 register = template.Library()
 
@@ -41,7 +42,7 @@ class ModuleLinkNode(template.Node):
 def module_link(parser, token):
     bits = token.split_contents()
     if len(bits) not in {2, 3} or (len(bits) == 3 and bits[2] != "hide"):
-        raise TemplateSyntaxError("module_link espera um destino e, opcionalmente, hide.")
+        raise TemplateSyntaxError(gettext("module_link expects a destination and optionally hide."))
     nodelist = parser.parse(("endmodule_link",))
     parser.delete_first_token()
     return ModuleLinkNode(parser.compile_filter(bits[1]), nodelist, len(bits) == 3)

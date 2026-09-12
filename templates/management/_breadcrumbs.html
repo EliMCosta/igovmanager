@@ -1,5 +1,6 @@
+{% load i18n %}
 {% if breadcrumbs %}
-<nav class="management-breadcrumbs" aria-label="Trilha de navegação">
+<nav class="management-breadcrumbs" aria-label="{% translate "Navigation trail" %}">
   <ol>
     {% for item in breadcrumbs %}
       <li{% if item.current %} aria-current="page"{% endif %}>

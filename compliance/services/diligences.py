@@ -7,6 +7,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max, Q
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     ComplianceFinding,
@@ -29,6 +31,7 @@ from compliance.permissions import (
     can_review_program,
 )
 from compliance.services.evidence import inspect_evidence_file
+from core.localization import localized_choice_label, localized_date
 from core.models import BackgroundJob, CapabilityCode, Notification, NotificationSeverity
 from core.permissions import action_capability_candidates
 
@@ -84,7 +87,7 @@ def create_external_audit_engagement(
     notes: str = "",
 ) -> ExternalAuditEngagement:
     if not can_manage_external_audit(actor, program, action="create"):
-        raise ValidationError("Somente a 2ª linha pode registrar auditorias externas.")
+        raise ValidationError(gettext("Only the second line can register external audits."))
     engagement = ExternalAuditEngagement(
         program=program,
         reference=reference.strip(),
@@ -105,15 +108,15 @@ def create_external_audit_engagement(
 def external_audit_closure_issues(engagement: ExternalAuditEngagement) -> list[str]:
     issues = []
     if engagement.status != ExternalAuditEngagementStatus.REPORT_RECEIVED:
-        issues.append("A auditoria externa só pode ser encerrada após o recebimento do relatório.")
+        issues.append(gettext("The external audit may be closed only after receipt of the report."))
     if engagement.diligences.exclude(status=ExternalAuditDiligenceStatus.CLOSED).exists():
-        issues.append("Encerre todas as diligências antes de encerrar a auditoria externa.")
+        issues.append(gettext("Close all investigations before closing the external audit."))
     if (
         ComplianceFinding.objects.filter(external_report__engagement=engagement)
         .exclude(responses__status=FindingResponseStatus.SENT)
         .exists()
     ):
-        issues.append("Envie as respostas formais aos achados antes de encerrar a auditoria externa.")
+        issues.append(gettext("Send the formal responses to the findings before closing the external audit."))
     return issues
 
 
@@ -128,7 +131,7 @@ def close_external_audit_engagement(
         .get(pk=engagement.pk)
     )
     if not can_manage_external_audit(actor, engagement.program, action="execute"):
-        raise ValidationError("Somente a 2ª linha pode encerrar auditorias externas.")
+        raise ValidationError(gettext("Only the second line can close external audits."))
     issues = external_audit_closure_issues(engagement)
     if issues:
         raise ValidationError(issues)
@@ -155,9 +158,9 @@ def create_external_audit_diligence(
         .get(pk=engagement.pk)
     )
     if not can_manage_external_audit(actor, engagement.program, action="create"):
-        raise ValidationError("Somente a 2ª linha pode registrar diligências externas.")
+        raise ValidationError(gettext("Only the second line can record external diligence."))
     if engagement.status == ExternalAuditEngagementStatus.CLOSED:
-        raise ValidationError("A auditoria externa está encerrada.")
+        raise ValidationError(gettext("The external audit is closed."))
     diligence = ExternalAuditDiligence(
         engagement=engagement,
         reference=reference.strip(),
@@ -172,8 +175,11 @@ def create_external_audit_diligence(
     _notify(
         recipient=owner,
         key=f"external-audit-diligence-assigned:{diligence.pk}:{owner.pk}",
-        title=f"Diligência atribuída: {diligence.reference}",
-        message=f"A resposta deve ser enviada até {diligence.response_due_date:%d/%m/%Y}.",
+        title=format_lazy(gettext_lazy("Diligence allocated: {value0}"), value0=f"{diligence.reference}"),
+        message=format_lazy(
+            gettext_lazy("The answer shall be sent by {value0}."),
+            value0=localized_date(diligence.response_due_date),
+        ),
         link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
     )
     return diligence
@@ -196,7 +202,7 @@ def create_diligence_artifact(
         .get(pk=diligence.pk)
     )
     if not can_handle_diligence(actor, diligence, action="create"):
-        raise ValidationError("O usuário não pode anexar documentos a esta diligência.")
+        raise ValidationError(gettext("The user cannot attach documents to this diligence."))
     if direction in {
         DiligenceArtifactDirection.RECEIVED,
         DiligenceArtifactDirection.DELIVERY,
@@ -206,20 +212,22 @@ def create_diligence_artifact(
         action="create",
     ):
         raise ValidationError(
-            "Somente a 2ª linha pode registrar documentos recebidos ou comprovantes de envio."
+            gettext("Only the 2nd line can register documents received or proof of shipment.")
         )
     if diligence.status == ExternalAuditDiligenceStatus.CLOSED:
-        raise ValidationError("A diligência encerrada é imutável.")
+        raise ValidationError(gettext("The staged stage is immutable."))
     if direction == DiligenceArtifactDirection.RESPONSE and diligence.status in {
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
         ExternalAuditDiligenceStatus.RESPONDED,
     }:
-        raise ValidationError("As evidências da resposta não podem mudar após sua submissão à revisão.")
+        raise ValidationError(
+            gettext("The evidence of the answer cannot change after its submission to the review.")
+        )
     if (
         direction == DiligenceArtifactDirection.DELIVERY
         and diligence.status != ExternalAuditDiligenceStatus.RESPONDED
     ):
-        raise ValidationError("O comprovante só pode ser registrado após o envio da resposta.")
+        raise ValidationError(gettext("The voucher can only be registered after sending the reply."))
     if upload:
         original_name, size, mime_type, digest = inspect_evidence_file(upload)
     elif url:
@@ -228,7 +236,7 @@ def create_diligence_artifact(
         mime_type = "text/uri-list"
         digest = hashlib.sha256(url.encode()).hexdigest()
     else:
-        raise ValidationError("Informe um arquivo ou link.")
+        raise ValidationError(gettext("Please enter a file or link."))
     artifact = ExternalAuditDiligenceArtifact(
         diligence=diligence,
         direction=direction,
@@ -266,18 +274,20 @@ def submit_diligence_response(
         .get(pk=diligence.pk)
     )
     if not can_prepare_diligence_response(actor, diligence, action="update"):
-        raise ValidationError("Somente o responsável ou a 2ª linha pode preparar a resposta.")
+        raise ValidationError(
+            gettext("Only the person responsible or the second line can prepare the answer.")
+        )
     if diligence.status in {
         ExternalAuditDiligenceStatus.RESPONDED,
         ExternalAuditDiligenceStatus.CLOSED,
     }:
-        raise ValidationError("A diligência já foi respondida.")
+        raise ValidationError(gettext("The stagecoach has already been answered."))
     if not response_text.strip():
-        raise ValidationError("Informe a resposta da administração.")
+        raise ValidationError(gettext("Tell the administration response."))
     if diligence.responses.filter(
         status__in={DiligenceResponseStatus.SUBMITTED, DiligenceResponseStatus.APPROVED}
     ).exists():
-        raise ValidationError("Já existe uma resposta em revisão ou aprovada.")
+        raise ValidationError(gettext("There is already a response under review or approved."))
     revision = (diligence.responses.aggregate(value=Max("revision"))["value"] or 0) + 1
     response = ExternalAuditDiligenceResponse.objects.create(
         diligence=diligence,
@@ -292,8 +302,13 @@ def submit_diligence_response(
         _notify(
             recipient=reviewer,
             key=f"external-audit-diligence-review:{response.pk}:{reviewer.pk}",
-            title=f"Resposta de diligência para revisão: {diligence.reference}",
-            message=f"A versão {response.revision} aguarda revisão da 2ª linha.",
+            title=format_lazy(
+                gettext_lazy("Responding to review: {value0}"), value0=f"{diligence.reference}"
+            ),
+            message=format_lazy(
+                gettext_lazy("Version {value0} awaits revision of the second line."),
+                value0=f"{response.revision}",
+            ),
             link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
         )
     return response
@@ -317,13 +332,13 @@ def review_diligence_response(
         response.diligence.engagement.program,
         action="approve" if approve else "review",
     ):
-        raise ValidationError("Somente a 2ª linha pode revisar a resposta.")
+        raise ValidationError(gettext("Only the second line can review the answer."))
     if actor.pk == response.prepared_by_id:
-        raise ValidationError("Quem preparou a resposta não pode aprová-la.")
+        raise ValidationError(gettext("Whoever prepared the answer can't approve it."))
     if response.status != DiligenceResponseStatus.SUBMITTED:
-        raise ValidationError("Somente respostas submetidas podem ser revisadas.")
+        raise ValidationError(gettext("Only submitted answers can be reviewed."))
     if not approve and not notes.strip():
-        raise ValidationError("Informe o motivo da devolução.")
+        raise ValidationError(gettext("Tell me why you returned it."))
     response.status = DiligenceResponseStatus.APPROVED if approve else DiligenceResponseStatus.REJECTED
     response.review_notes = notes.strip()
     response.reviewed_by = actor
@@ -335,8 +350,12 @@ def review_diligence_response(
     _notify(
         recipient=response.prepared_by,
         key=f"external-audit-diligence-response-reviewed:{response.pk}:{response.status}",
-        title=f"Resposta {response.get_status_display().lower()}: {response.diligence.reference}",
-        message=notes.strip() or "A resposta foi aprovada pela 2ª linha.",
+        title=format_lazy(
+            gettext_lazy("Response {value0}: {value1}"),
+            value0=localized_choice_label(response, "status", lower=True),
+            value1=f"{response.diligence.reference}",
+        ),
+        message=notes.strip() or gettext("The answer was approved by the second line."),
         link=f"/gestao/conformidade/diligencias/{response.diligence_id}/",
     )
     return response
@@ -359,13 +378,13 @@ def send_diligence_response(
         response.diligence.engagement.program,
         action="publish",
     ):
-        raise ValidationError("Somente a 2ª linha pode registrar o envio da resposta.")
+        raise ValidationError(gettext("Only the 2nd line can register sending the reply."))
     if response.status != DiligenceResponseStatus.APPROVED:
-        raise ValidationError("Somente respostas aprovadas podem ser enviadas.")
+        raise ValidationError(gettext("Only approved answers can be sent."))
     if response.diligence.deadline_extensions.filter(status=DiligenceExtensionStatus.REQUESTED).exists():
-        raise ValidationError("Decida a prorrogação pendente antes de enviar a resposta.")
+        raise ValidationError(gettext("Decide the pending extension before sending the reply."))
     if not delivery_reference.strip():
-        raise ValidationError("Informe o protocolo, mensagem ou referência de envio.")
+        raise ValidationError(gettext("Inform the protocol, message or sending reference."))
     response.status = DiligenceResponseStatus.SENT
     response.sent_by = actor
     response.sent_at = timezone.now()
@@ -376,8 +395,11 @@ def send_diligence_response(
     _notify(
         recipient=response.diligence.owner,
         key=f"external-audit-diligence-response-sent:{response.pk}",
-        title=f"Resposta enviada: {response.diligence.reference}",
-        message=f"Envio registrado sob a referência {response.delivery_reference}.",
+        title=format_lazy(gettext_lazy("Reply sent: {value0}"), value0=f"{response.diligence.reference}"),
+        message=format_lazy(
+            gettext_lazy("Shipment registered under reference {value0}."),
+            value0=f"{response.delivery_reference}",
+        ),
         link=f"/gestao/conformidade/diligencias/{response.diligence_id}/",
     )
     return response
@@ -396,11 +418,11 @@ def close_diligence(
         .get(pk=diligence.pk)
     )
     if not can_review_program(actor, diligence.engagement.program, action="execute"):
-        raise ValidationError("Somente a 2ª linha pode encerrar a diligência.")
+        raise ValidationError(gettext("Only the second line can close the stage."))
     if diligence.status != ExternalAuditDiligenceStatus.RESPONDED:
-        raise ValidationError("Somente diligências respondidas podem ser encerradas.")
+        raise ValidationError(gettext("Only answered diligences can be closed."))
     if not notes.strip():
-        raise ValidationError("Registre a confirmação ou motivo do encerramento.")
+        raise ValidationError(gettext("Record confirmation or reason for closure."))
     diligence.status = ExternalAuditDiligenceStatus.CLOSED
     diligence.closure_notes = notes.strip()
     diligence.closed_by = actor
@@ -423,13 +445,13 @@ def request_diligence_extension(
         .get(pk=diligence.pk)
     )
     if not can_handle_diligence(actor, diligence, action="create"):
-        raise ValidationError("O usuário não pode solicitar prorrogação desta diligência.")
+        raise ValidationError(gettext("The user may not request extension of this diligence."))
     if diligence.status not in {
         ExternalAuditDiligenceStatus.RECEIVED,
         ExternalAuditDiligenceStatus.IN_PROGRESS,
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }:
-        raise ValidationError("Somente diligências ainda não respondidas podem ser prorrogadas.")
+        raise ValidationError(gettext("Only unanswered diligence can be extended."))
     extension = ExternalAuditDiligenceExtension(
         diligence=diligence,
         previous_due_date=diligence.response_due_date,
@@ -443,8 +465,11 @@ def request_diligence_extension(
         _notify(
             recipient=reviewer,
             key=f"external-audit-diligence-extension:{extension.pk}:{reviewer.pk}",
-            title=f"Prorrogação solicitada: {diligence.reference}",
-            message=f"Novo prazo solicitado: {extension.requested_due_date:%d/%m/%Y}.",
+            title=format_lazy(gettext_lazy("Extension requested: {value0}"), value0=f"{diligence.reference}"),
+            message=format_lazy(
+                gettext_lazy("New deadline requested: {value0}."),
+                value0=localized_date(extension.requested_due_date),
+            ),
             link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
         )
     return extension
@@ -464,25 +489,25 @@ def decide_diligence_extension(
         .get(pk=extension.pk)
     )
     if extension.status != DiligenceExtensionStatus.REQUESTED:
-        raise ValidationError("A solicitação de prorrogação já foi decidida.")
+        raise ValidationError(gettext("The request for extension has already been decided."))
     if extension.diligence.status not in {
         ExternalAuditDiligenceStatus.RECEIVED,
         ExternalAuditDiligenceStatus.IN_PROGRESS,
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }:
-        raise ValidationError("A diligência já foi respondida ou encerrada.")
+        raise ValidationError(gettext("The stagecoach has already been answered or terminated."))
     if not can_review_program(
         actor,
         extension.diligence.engagement.program,
         action="approve" if approve else "review",
     ):
-        raise ValidationError("Somente a 2ª linha pode decidir a prorrogação.")
+        raise ValidationError(gettext("Only the second line may decide to extend."))
     if actor.pk == extension.requested_by_id:
-        raise ValidationError("O solicitante não pode decidir a própria prorrogação.")
+        raise ValidationError(gettext("The applicant shall not decide on the extension itself."))
     if not approve and not notes.strip():
-        raise ValidationError("Informe o motivo da rejeição.")
+        raise ValidationError(gettext("Inform the reason for the rejection."))
     if extension.diligence.response_due_date != extension.previous_due_date:
-        raise ValidationError("O prazo vigente mudou; registre uma nova prorrogação.")
+        raise ValidationError(gettext("The current deadline has changed; register a new extension."))
     if approve:
         extension.diligence.response_due_date = extension.requested_due_date
         extension.diligence.save(update_fields=["response_due_date", "updated_at"])
@@ -494,8 +519,15 @@ def decide_diligence_extension(
     _notify(
         recipient=extension.requested_by,
         key=f"external-audit-diligence-extension-decided:{extension.pk}:{extension.status}",
-        title=f"Prorrogação {extension.get_status_display().lower()}: {extension.diligence.reference}",
-        message=notes.strip() or f"Prazo vigente: {extension.diligence.response_due_date:%d/%m/%Y}.",
+        title=format_lazy(
+            gettext_lazy("Extension {value0}: {value1}"),
+            value0=localized_choice_label(extension, "status", lower=True),
+            value1=f"{extension.diligence.reference}",
+        ),
+        message=notes.strip()
+        or gettext("Existing deadline: {value0}.").format(
+            value0=localized_date(extension.diligence.response_due_date)
+        ),
         link=f"/gestao/conformidade/diligencias/{extension.diligence_id}/",
     )
     return extension

@@ -1,11 +1,12 @@
 {% extends "management/base.html" %}
-{% block title %}Serviços{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Services" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">Portfólio</span><h1>Serviços</h1><p>Catálogo de serviços de negócio e técnicos.</p></div>
-  {% if 'portfolio.services.create' in capabilities %}{% module_link 'management:service-create' hide %}<a class="btn btn-primary" href="{% url 'management:service-create' %}">Novo serviço</a>{% endmodule_link %}{% endif %}
+  <div><span class="eyebrow text-primary">{% translate "Portfolio" %}</span><h1>{% translate "Services" %}</h1><p>{% translate "Catalogue of business and technical services." %}</p></div>
+  {% if 'portfolio.services.create' in capabilities %}{% module_link "management:service-create" hide %}<a class="btn btn-primary" href="{% url 'management:service-create' %}">{% translate "New service" %}</a>{% endmodule_link %}{% endif %}
 </div>
 {% include "management/_list_filters.html" %}
-<div class="panel table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Nome</th><th>Tipo</th><th>Unidade</th><th>Criticidade</th><th>Ciclo de vida</th></tr></thead><tbody>{% for service in page %}<tr><td>{% module_link 'management:service-detail' %}<a href="{% url 'management:service-detail' service.pk %}">{{ service.name }}</a>{% endmodule_link %}</td><td>{{ service.get_service_type_display }}</td><td>{{ service.unit.code }}</td><td>{{ service.get_criticality_display }}</td><td>{{ service.get_lifecycle_display }}</td></tr>{% empty %}<tr><td colspan="5" class="py-4 text-center text-muted">Nenhum serviço encontrado.</td></tr>{% endfor %}</tbody></table></div>
+<div class="panel table-responsive"><table class="table table-hover align-middle"><thead><tr><th>{% translate "Name" %}</th><th>{% translate "Type" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Criticality" %}</th><th>{% translate "Lifecycle" %}</th></tr></thead><tbody>{% for service in page %}<tr><td>{% module_link "management:service-detail" %}<a href="{% url 'management:service-detail' service.pk %}">{{ service.name }}</a>{% endmodule_link %}</td><td>{{ service.get_service_type_display }}</td><td>{{ service.unit.code }}</td><td>{{ service.get_criticality_display }}</td><td>{{ service.get_lifecycle_display }}</td></tr>{% empty %}<tr><td colspan="5" class="py-4 text-center text-muted">{% translate "No service found." %}</td></tr>{% endfor %}</tbody></table></div>
 {% include "management/_pagination.html" %}
 {% endblock %}

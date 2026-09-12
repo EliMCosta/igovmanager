@@ -3,6 +3,7 @@ from django.templatetags.static import static
 from django.urls import include, path
 from django.utils.functional import lazy
 from django.views.generic import RedirectView
+from django.views.i18n import JavaScriptCatalog
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import IsAuthenticated
 
@@ -16,6 +17,7 @@ handler500 = "core.views.error_500"
 admin.site.login_form = TotpAuthenticationForm
 
 urlpatterns = [
+    path("jsi18n/", JavaScriptCatalog.as_view(), name="javascript-catalog"),
     path(
         "integrations/releases/<uuid:execution_id>/artifacts/<uuid:version_id>/",
         release_artifact,

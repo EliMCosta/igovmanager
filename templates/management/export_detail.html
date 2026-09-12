@@ -1,16 +1,17 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% load govtic %}
-{% block title %}Exportação{% endblock %}
+{% block title %}{% translate "Export" %}{% endblock %}
 {% block content %}
 <div id="export-status" {% if export.status == 'PENDING' or export.status == 'PROCESSING' %}hx-get="{% url 'management:export-detail' export.pk %}" hx-trigger="every 2s" hx-select="#export-status" hx-swap="outerHTML"{% endif %}>
-  <div class="content-heading"><div><span class="eyebrow text-primary">Exportação {{ export.get_format_display }}</span><h1>Contratos</h1><p>Solicitada em {{ export.created_at|date:"d/m/Y H:i" }}</p></div></div>
+  <div class="content-heading"><div><span class="eyebrow text-primary">{% translate "Export" %} {{ export.get_format_display }}</span><h1>{% translate "Contracts" %}</h1><p>{% translate "Requested in" %} {{ export.created_at|date:"SHORT_DATETIME_FORMAT" }}</p></div></div>
   <section class="panel">
     <p><span class="badge text-bg-{{ export.status|status_class }}">{{ export.get_status_display }}</span></p>
     {% if export.status == 'READY' %}
-      <h2>Arquivo pronto</h2><p>{{ export.filename }} · disponível até {{ export.expires_at|date:"d/m/Y H:i" }}</p>
-      {% module_link 'management:export-download' hide %}<a class="btn-icon btn btn-primary" href="{% url 'management:export-download' export.pk %}" title="Baixar arquivo" aria-label="Baixar arquivo">{% include "_action_icon.html" with name="download" label="Baixar arquivo" %}</a>{% endmodule_link %}
+      <h2>{% translate "File ready" %}</h2><p>{{ export.filename }} {% translate "· available up to" %} {{ export.expires_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+      {% module_link "management:export-download" hide %}<a class="btn-icon btn btn-primary" href="{% url 'management:export-download' export.pk %}" title="{% translate "Download File" %}" aria-label="{% translate "Download File" %}">{% include "_action_icon.html" with name="download" label=_("Download File") %}</a>{% endmodule_link %}
     {% elif export.status == 'FAILED' %}<div class="alert alert-danger">{{ export.error }}</div>
-    {% else %}<div class="d-flex align-items-center gap-3"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Processando</span></div><span>O worker está gerando o arquivo sem bloquear sua navegação.</span></div>{% endif %}
+    {% else %}<div class="d-flex align-items-center gap-3"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">{% translate "Processing" %}</span></div><span>{% translate "The worker is generating the file without blocking its navigation." %}</span></div>{% endif %}
   </section>
 </div>
 {% endblock %}

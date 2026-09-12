@@ -7,43 +7,61 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
+from core.fields import MoneyField
 from core.models import TimeStampedUUIDModel
 
 
 class CalendarException(TimeStampedUUIDModel):
-    project = models.ForeignKey("work.Project", on_delete=models.PROTECT, related_name="calendar_exceptions")
-    date = models.DateField("Data")
-    working = models.BooleanField("Dia de trabalho", default=False)
-    label = models.CharField("Descrição", max_length=160)
+    project = models.ForeignKey(
+        "work.Project",
+        on_delete=models.PROTECT,
+        related_name="calendar_exceptions",
+        verbose_name=gettext_lazy("Project"),
+    )
+    date = models.DateField(gettext_lazy("Date"))
+    working = models.BooleanField(gettext_lazy("Working day"), default=False)
+    label = models.CharField(gettext_lazy("Description"), max_length=160)
 
     class Meta:
+        verbose_name = gettext_lazy("Calendar exception")
+        verbose_name_plural = gettext_lazy("Calendar exceptions")
         ordering = ["date"]
         constraints = [models.UniqueConstraint(fields=["project", "date"], name="work_calendar_date_unique")]
 
 
 class TaskDependency(TimeStampedUUIDModel):
     class Type(models.TextChoices):
-        FS = "FS", "Término → início"
-        SS = "SS", "Início → início"
-        FF = "FF", "Término → término"
-        SF = "SF", "Início → término"
+        FS = "FS", gettext_lazy("Finish → start")
+        SS = "SS", gettext_lazy("Start → start")
+        FF = "FF", gettext_lazy("Finish → finish")
+        SF = "SF", gettext_lazy("Start → finish")
 
-    dependency_type = models.CharField("Tipo", max_length=2, choices=Type.choices, default=Type.FS)
+    dependency_type = models.CharField(
+        gettext_lazy("Type"), max_length=2, choices=Type.choices, default=Type.FS
+    )
 
     predecessor = models.ForeignKey(
         "work.Task",
         on_delete=models.PROTECT,
         related_name="outgoing_dependencies",
-        verbose_name="Predecessora",
+        verbose_name=gettext_lazy("Predecessor"),
     )
     successor = models.ForeignKey(
-        "work.Task", on_delete=models.PROTECT, related_name="incoming_dependencies", verbose_name="Sucessora"
+        "work.Task",
+        on_delete=models.PROTECT,
+        related_name="incoming_dependencies",
+        verbose_name=gettext_lazy("Successor"),
     )
-    lag = models.PositiveIntegerField("Intervalo (dias úteis)", default=0)
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    lag = models.PositiveIntegerField(gettext_lazy("Interval (working days)"), default=0)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Task dependency")
+        verbose_name_plural = gettext_lazy("Task dependencies")
         constraints = [
             models.UniqueConstraint(
                 fields=["predecessor", "successor", "dependency_type"], name="work_dependency_type_unique"
@@ -64,39 +82,61 @@ class TaskDependency(TimeStampedUUIDModel):
 
 
 class ScheduleBaseline(TimeStampedUUIDModel):
-    project = models.ForeignKey("work.Project", on_delete=models.PROTECT, related_name="schedule_baselines")
-    title = models.CharField("Título", max_length=160)
-    justification = models.TextField("Justificativa")
-    snapshot = models.JSONField()
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    project = models.ForeignKey(
+        "work.Project",
+        on_delete=models.PROTECT,
+        related_name="schedule_baselines",
+        verbose_name=gettext_lazy("Project"),
+    )
+    title = models.CharField(gettext_lazy("Title"), max_length=160)
+    justification = models.TextField(gettext_lazy("Reason"))
+    snapshot = models.JSONField(verbose_name=gettext_lazy("Snapshot"))
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Schedule baseline")
+        verbose_name_plural = gettext_lazy("Schedule baselines")
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
-            raise ValidationError("Linhas de base são imutáveis.")
+            raise ValidationError(gettext("Baselines are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Linhas de base são imutáveis.")
+        raise ValidationError(gettext("Baselines are immutable."))
 
 
 class OKRCycle(TimeStampedUUIDModel):
     class State(models.TextChoices):
-        DRAFT = "DRAFT", "Rascunho"
-        ACTIVE = "ACTIVE", "Ativo"
-        CLOSED = "CLOSED", "Encerrado"
+        DRAFT = "DRAFT", gettext_lazy("Draft")
+        ACTIVE = "ACTIVE", gettext_lazy("Active")
+        CLOSED = "CLOSED", gettext_lazy("Closed")
 
-    project = models.ForeignKey("work.Project", on_delete=models.PROTECT, related_name="okr_cycles")
-    title = models.CharField("Ciclo", max_length=160)
-    start_date = models.DateField("Início")
-    end_date = models.DateField("Término")
-    state = models.CharField(max_length=10, choices=State.choices, default=State.DRAFT)
-    final_assessment = models.JSONField(default=dict, blank=True)
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    project = models.ForeignKey(
+        "work.Project",
+        on_delete=models.PROTECT,
+        related_name="okr_cycles",
+        verbose_name=gettext_lazy("Project"),
+    )
+    title = models.CharField(gettext_lazy("Cycle"), max_length=160)
+    start_date = models.DateField(gettext_lazy("Start"))
+    end_date = models.DateField(gettext_lazy("End"))
+    state = models.CharField(
+        max_length=10, choices=State.choices, default=State.DRAFT, verbose_name=gettext_lazy("Status")
+    )
+    final_assessment = models.JSONField(
+        default=dict, blank=True, verbose_name=gettext_lazy("Final assessment")
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Okr cycle")
+        verbose_name_plural = gettext_lazy("Okr cycles")
         ordering = ["-start_date", "title"]
         constraints = [
             models.CheckConstraint(
@@ -109,7 +149,7 @@ class OKRCycle(TimeStampedUUIDModel):
 
     def clean(self):
         if self.project.approach == "TRADITIONAL":
-            raise ValidationError("Selecione a abordagem Tradicional + OKR ou Ágil no projeto.")
+            raise ValidationError(gettext("Select the Traditional + OKR or Agile approach in the project."))
         if (
             self.start_date
             and self.end_date
@@ -117,17 +157,24 @@ class OKRCycle(TimeStampedUUIDModel):
                 self.project.planned_start <= self.start_date <= self.end_date <= self.project.planned_end
             )
         ):
-            raise ValidationError("O ciclo deve estar dentro do período do projeto.")
+            raise ValidationError(gettext("The cycle should be within the project period."))
 
 
 class OKRObjective(TimeStampedUUIDModel):
     cycle = models.ForeignKey(
-        OKRCycle, on_delete=models.PROTECT, related_name="objectives", verbose_name="Ciclo"
+        OKRCycle, on_delete=models.PROTECT, related_name="objectives", verbose_name=gettext_lazy("Cycle")
     )
-    title = models.CharField("Objetivo", max_length=220)
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name="Responsável")
+    title = models.CharField(gettext_lazy("Objective"), max_length=220)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Owner")
+    )
     original = models.ForeignKey(
-        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="copies"
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="copies",
+        verbose_name=gettext_lazy("Original"),
     )
 
     def __str__(self):
@@ -146,38 +193,47 @@ class OKRObjective(TimeStampedUUIDModel):
         results = list(self.key_results.all())
         return round(sum(r.progress is not None for r in results) * 100 / len(results)) if results else 0
 
+    class Meta:
+        verbose_name = gettext_lazy("Okr objective")
+        verbose_name_plural = gettext_lazy("Okr objectives")
+
 
 def validate_owner(project, owner_id):
     if not project.memberships.filter(user_id=owner_id, user__is_active=True).exists():
-        raise ValidationError("O responsável deve ser um membro ativo do projeto.")
+        raise ValidationError(gettext("The person responsible shall be an active member of the project."))
 
 
 class KeyResult(TimeStampedUUIDModel):
     class Direction(models.TextChoices):
-        INCREASE = "INCREASE", "Aumentar"
-        DECREASE = "DECREASE", "Reduzir"
+        INCREASE = "INCREASE", gettext_lazy("Increase")
+        DECREASE = "DECREASE", gettext_lazy("Decrease")
 
     objective = models.ForeignKey(
-        OKRObjective, on_delete=models.PROTECT, related_name="key_results", verbose_name="Objetivo"
+        OKRObjective,
+        on_delete=models.PROTECT,
+        related_name="key_results",
+        verbose_name=gettext_lazy("Objective"),
     )
-    title = models.CharField("Resultado-chave", max_length=220)
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name="Responsável")
+    title = models.CharField(gettext_lazy("Key result"), max_length=220)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Owner")
+    )
     unit_of_measure = models.ForeignKey(
         "governance.ReferenceValue",
         on_delete=models.PROTECT,
-        verbose_name="Unidade de medida",
+        verbose_name=gettext_lazy("Unit of measurement"),
         limit_choices_to={"kind": "INDICATOR_UNIT"},
     )
-    initial_value = models.DecimalField("Valor inicial", max_digits=20, decimal_places=4)
-    target_value = models.DecimalField("Meta", max_digits=20, decimal_places=4)
-    direction = models.CharField("Direção", max_length=10, choices=Direction.choices)
-    due_date = models.DateField("Prazo")
+    initial_value = models.DecimalField(gettext_lazy("Initial value"), max_digits=20, decimal_places=4)
+    target_value = models.DecimalField(gettext_lazy("Target"), max_digits=20, decimal_places=4)
+    direction = models.CharField(gettext_lazy("Direction"), max_length=10, choices=Direction.choices)
+    due_date = models.DateField(gettext_lazy("Time limit"))
     indicator = models.ForeignKey(
         "governance.PerformanceIndicator",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        verbose_name="Indicador de referência",
+        verbose_name=gettext_lazy("Reference indicator"),
     )
 
     def __str__(self):
@@ -189,9 +245,11 @@ class KeyResult(TimeStampedUUIDModel):
         if self.initial_value is not None and self.target_value is not None:
             difference = self.target_value - self.initial_value
             if difference == 0 or (difference > 0) != (self.direction == self.Direction.INCREASE):
-                raise ValidationError("A meta deve diferir do valor inicial na direção escolhida.")
+                raise ValidationError(
+                    gettext("The target must differ from the initial value in the chosen direction.")
+                )
         if self.due_date and not cycle.start_date <= self.due_date <= cycle.end_date:
-            raise ValidationError("O prazo deve estar dentro do ciclo.")
+            raise ValidationError(gettext("The deadline should be within the cycle."))
 
     @property
     def progress(self):
@@ -206,17 +264,25 @@ class KeyResult(TimeStampedUUIDModel):
         value = (checkin.value - self.initial_value) * 100 / (self.target_value - self.initial_value)
         return round(max(Decimal(0), min(Decimal(100), value)), 2)
 
+    class Meta:
+        verbose_name = gettext_lazy("Key result")
+        verbose_name_plural = gettext_lazy("Key results")
+
 
 class OKRCheckIn(TimeStampedUUIDModel):
     key_result = models.ForeignKey(
-        KeyResult, on_delete=models.PROTECT, related_name="checkins", verbose_name="Resultado-chave"
+        KeyResult, on_delete=models.PROTECT, related_name="checkins", verbose_name=gettext_lazy("Key result")
     )
-    date = models.DateField("Data", default=timezone.localdate)
-    value = models.DecimalField("Valor observado", max_digits=20, decimal_places=4)
-    comment = models.TextField("Comentário")
-    evidence_reference = models.CharField("Referência da evidência", max_length=500, blank=True)
+    date = models.DateField(gettext_lazy("Date"), default=timezone.localdate)
+    value = models.DecimalField(gettext_lazy("Observed value"), max_digits=20, decimal_places=4)
+    comment = models.TextField(gettext_lazy("Comment"))
+    evidence_reference = models.CharField(gettext_lazy("Evidence reference"), max_length=500, blank=True)
     attachment = models.ForeignKey(
-        "work.TaskAttachment", on_delete=models.PROTECT, null=True, blank=True, verbose_name="Anexo da tarefa"
+        "work.TaskAttachment",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Attachment of the task"),
     )
     corrects = models.OneToOneField(
         "self",
@@ -224,107 +290,148 @@ class OKRCheckIn(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="correction",
-        verbose_name="Corrige registro",
+        verbose_name=gettext_lazy("Correct record"),
     )
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Okr check in")
+        verbose_name_plural = gettext_lazy("Okr check ins")
         ordering = ["-date", "-created_at"]
 
     def clean(self):
         cycle = self.key_result.objective.cycle
         if cycle.state != OKRCycle.State.ACTIVE:
-            raise ValidationError("Check-ins exigem ciclo ativo.")
+            raise ValidationError(gettext("Check-ins require active cycle."))
         if not cycle.start_date <= self.date <= min(timezone.localdate(), cycle.end_date):
-            raise ValidationError("A data deve pertencer ao ciclo e não pode ser futura.")
+            raise ValidationError(gettext("The date must belong to the cycle and cannot be future."))
         if not (self.evidence_reference.strip() or self.attachment_id):
-            raise ValidationError("Informe uma referência ou anexo como evidência.")
+            raise ValidationError(gettext("Report a reference or attachment as evidence."))
         if self.attachment_id and (
             not self.attachment.available or self.attachment.task.project_id != cycle.project_id
         ):
-            raise ValidationError("O anexo deve estar disponível e pertencer ao projeto.")
+            raise ValidationError(gettext("The annex shall be available and be part of the project."))
         if self.corrects_id and (
             self.corrects.key_result_id != self.key_result_id or self.corrects.date != self.date
         ):
-            raise ValidationError("A correção deve ter o mesmo resultado-chave e data do registro original.")
+            raise ValidationError(
+                gettext("The correction must have the same key result and date as the original record.")
+            )
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
-            raise ValidationError("Registre uma correção; check-ins são imutáveis.")
+            raise ValidationError(gettext("Register a fix; check-ins are immutable."))
         self.full_clean()
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Check-ins são imutáveis.")
+        raise ValidationError(gettext("Check-ins are immutable."))
 
 
 class KRContribution(TimeStampedUUIDModel):
     key_result = models.ForeignKey(
-        KeyResult, on_delete=models.PROTECT, related_name="contributions", verbose_name="Resultado-chave"
+        KeyResult,
+        on_delete=models.PROTECT,
+        related_name="contributions",
+        verbose_name=gettext_lazy("Key result"),
     )
     task = models.ForeignKey(
         "work.Task",
         on_delete=models.PROTECT,
         related_name="okr_contributions",
-        verbose_name="Tarefa ou entrega",
+        verbose_name=gettext_lazy("Task or delivery"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Kr contribution")
+        verbose_name_plural = gettext_lazy("Kr contributions")
         constraints = [
             models.UniqueConstraint(fields=["key_result", "task"], name="work_kr_contribution_unique")
         ]
 
     def clean(self):
         if self.task.project_id != self.key_result.objective.cycle.project_id:
-            raise ValidationError("A contribuição deve pertencer ao mesmo projeto.")
+            raise ValidationError(gettext("The contribution must belong to the same project."))
 
 
 class ProjectCharter(TimeStampedUUIDModel):
-    project = models.OneToOneField("work.Project", on_delete=models.PROTECT, related_name="charter")
-    justification = models.TextField("Justificativa")
-    scope = models.TextField("Escopo")
-    sponsor = models.CharField("Patrocinador", max_length=220)
-    success_criteria = models.TextField("Critérios de sucesso")
-    acceptance = models.TextField("Aceite de encerramento", blank=True)
-    lessons_learned = models.TextField("Lições aprendidas", blank=True)
+    project = models.OneToOneField(
+        "work.Project", on_delete=models.PROTECT, related_name="charter", verbose_name=gettext_lazy("Project")
+    )
+    justification = models.TextField(gettext_lazy("Reason"))
+    scope = models.TextField(gettext_lazy("Scope"))
+    sponsor = models.CharField(gettext_lazy("Sponsor"), max_length=220)
+    success_criteria = models.TextField(gettext_lazy("Success criteria"))
+    acceptance = models.TextField(gettext_lazy("Accepted closure"), blank=True)
+    lessons_learned = models.TextField(gettext_lazy("Lessons Learned"), blank=True)
+
+    class Meta:
+        verbose_name = gettext_lazy("Project charter")
+        verbose_name_plural = gettext_lazy("Project charters")
 
 
 class ProjectStakeholder(TimeStampedUUIDModel):
-    project = models.ForeignKey("work.Project", on_delete=models.PROTECT, related_name="stakeholders")
-    name = models.CharField("Nome", max_length=220)
-    role = models.CharField("Participação", max_length=220)
-    expectations = models.TextField("Expectativas")
+    project = models.ForeignKey(
+        "work.Project",
+        on_delete=models.PROTECT,
+        related_name="stakeholders",
+        verbose_name=gettext_lazy("Project"),
+    )
+    name = models.CharField(gettext_lazy("Name"), max_length=220)
+    role = models.CharField(gettext_lazy("Participation"), max_length=220)
+    expectations = models.TextField(gettext_lazy("Expectations"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Project stakeholder")
+        verbose_name_plural = gettext_lazy("Project stakeholders")
 
 
 class ProjectCost(TimeStampedUUIDModel):
-    project = models.ForeignKey("work.Project", on_delete=models.PROTECT, related_name="costs")
+    project = models.ForeignKey(
+        "work.Project", on_delete=models.PROTECT, related_name="costs", verbose_name=gettext_lazy("Project")
+    )
     delivery = models.ForeignKey(
-        "work.Task", on_delete=models.PROTECT, related_name="costs", verbose_name="Entrega"
+        "work.Task", on_delete=models.PROTECT, related_name="costs", verbose_name=gettext_lazy("Deliverable")
     )
-    description = models.CharField("Descrição", max_length=220)
-    estimated = models.DecimalField(
-        "Estimado (R$)", max_digits=20, decimal_places=2, validators=[MinValueValidator(0)]
+    description = models.CharField(gettext_lazy("Description"), max_length=220)
+    estimated = MoneyField(
+        gettext_lazy("Estimated"), max_digits=22, decimal_places=4, validators=[MinValueValidator(0)]
     )
-    actual = models.DecimalField(
-        "Realizado (R$)", max_digits=20, decimal_places=2, default=0, validators=[MinValueValidator(0)]
+    actual = MoneyField(
+        gettext_lazy("Directed"),
+        max_digits=22,
+        decimal_places=4,
+        default=0,
+        validators=[MinValueValidator(0)],
     )
 
     def clean(self):
         if self.delivery.project_id != self.project_id or self.delivery.structure_type != "PACKAGE":
-            raise ValidationError("Selecione uma entrega ou um pacote de trabalho deste projeto.")
+            raise ValidationError(gettext("Select a delivery or a work package from this project."))
+
+    class Meta:
+        verbose_name = gettext_lazy("Project cost")
+        verbose_name_plural = gettext_lazy("Project costs")
 
 
 class ProjectRisk(TimeStampedUUIDModel):
-    project = models.ForeignKey("work.Project", on_delete=models.PROTECT, related_name="project_risks")
-    title = models.CharField("Risco", max_length=220)
-    assessment = models.TextField("Avaliação de probabilidade e impacto")
-    response = models.TextField("Resposta")
+    project = models.ForeignKey(
+        "work.Project",
+        on_delete=models.PROTECT,
+        related_name="project_risks",
+        verbose_name=gettext_lazy("Project"),
+    )
+    title = models.CharField(gettext_lazy("Risk"), max_length=220)
+    assessment = models.TextField(gettext_lazy("Probability and impact assessment"))
+    response = models.TextField(gettext_lazy("Response"))
     institutional_risk = models.ForeignKey(
         "governance.GovernanceRisk",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        verbose_name="Risco institucional",
+        verbose_name=gettext_lazy("Organisational risk"),
     )
 
     @property
@@ -335,50 +442,72 @@ class ProjectRisk(TimeStampedUUIDModel):
     def owner_id(self):
         return self.project.manager_id
 
+    class Meta:
+        verbose_name = gettext_lazy("Project risk")
+        verbose_name_plural = gettext_lazy("Project risks")
+
 
 class ProjectChange(TimeStampedUUIDModel):
-    project = models.ForeignKey("work.Project", on_delete=models.PROTECT, related_name="change_requests")
-    title = models.CharField("Solicitação", max_length=220)
-    justification = models.TextField("Justificativa")
-    scope_impact = models.TextField("Impacto no escopo")
-    schedule_impact = models.TextField("Impacto no prazo")
-    cost_impact = models.TextField("Impacto no custo")
-    proposed_scope = models.TextField("Novo escopo", blank=True)
-    planned_start = models.DateField("Novo início do projeto", null=True, blank=True)
-    planned_end = models.DateField("Novo término do projeto", null=True, blank=True)
-    cost = models.ForeignKey(
-        ProjectCost, on_delete=models.PROTECT, null=True, blank=True, verbose_name="Item de custo"
+    project = models.ForeignKey(
+        "work.Project",
+        on_delete=models.PROTECT,
+        related_name="change_requests",
+        verbose_name=gettext_lazy("Project"),
     )
-    proposed_estimated = models.DecimalField(
-        "Novo custo estimado (R$)",
-        max_digits=20,
-        decimal_places=2,
+    title = models.CharField(gettext_lazy("Request"), max_length=220)
+    justification = models.TextField(gettext_lazy("Reason"))
+    scope_impact = models.TextField(gettext_lazy("Impact on scope"))
+    schedule_impact = models.TextField(gettext_lazy("Impact on time"))
+    cost_impact = models.TextField(gettext_lazy("Cost impact"))
+    proposed_scope = models.TextField(gettext_lazy("New scope"), blank=True)
+    planned_start = models.DateField(gettext_lazy("New start of project"), null=True, blank=True)
+    planned_end = models.DateField(gettext_lazy("New project ending"), null=True, blank=True)
+    cost = models.ForeignKey(
+        ProjectCost, on_delete=models.PROTECT, null=True, blank=True, verbose_name=gettext_lazy("Cost item")
+    )
+    proposed_estimated = MoneyField(
+        gettext_lazy("New estimated cost"),
+        max_digits=22,
+        decimal_places=4,
         null=True,
         blank=True,
         validators=[MinValueValidator(0)],
     )
     state = models.CharField(
         max_length=12,
-        choices=[("PENDING", "Pendente"), ("APPROVED", "Aprovada"), ("REJECTED", "Rejeitada")],
+        choices=[
+            ("PENDING", gettext_lazy("Pending")),
+            ("APPROVED", gettext_lazy("Approved")),
+            ("REJECTED", gettext_lazy("Rejected")),
+        ],
         default="PENDING",
+        verbose_name=gettext_lazy("Status"),
     )
-    decision_note = models.TextField(blank=True)
+    decision_note = models.TextField(blank=True, verbose_name=gettext_lazy("Decision note"))
     decided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="project_change_decisions",
+        verbose_name=gettext_lazy("Decided by"),
     )
-    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Decided at"))
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="project_change_requests"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="project_change_requests",
+        verbose_name=gettext_lazy("Created by"),
     )
 
     def clean(self):
         if self.cost_id and self.cost.project_id != self.project_id:
-            raise ValidationError("O item de custo deve pertencer ao projeto.")
+            raise ValidationError(gettext("The cost item must belong to the project."))
         if bool(self.cost_id) != (self.proposed_estimated is not None):
-            raise ValidationError("Informe o item e o novo custo juntos.")
+            raise ValidationError(gettext("Inform the item and the new cost together."))
         if not (self.proposed_scope.strip() or self.planned_start or self.planned_end or self.cost_id):
-            raise ValidationError("Informe ao menos uma alteração concreta.")
+            raise ValidationError(gettext("Please inform at least one specific change."))
+
+    class Meta:
+        verbose_name = gettext_lazy("Project change")
+        verbose_name_plural = gettext_lazy("Project changes")

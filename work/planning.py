@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 
 from governance.models import PlanningAction
 from governance.services.planning import can_view_cycle, ensure_cycle_manager, scoped_planning_cycles
@@ -22,11 +23,11 @@ def action_for_user(user, pk, *, edit=False):
     )
     cycle = action.plan_revision.plan.cycle
     if action.visibility == "RESTRICTED" and not can_view_cycle(user, cycle, restricted=True):
-        raise PermissionDenied("A ação é restrita.")
+        raise PermissionDenied(gettext("The action is restricted."))
     if edit:
         ensure_cycle_manager(user, cycle)
         if action.plan_revision.state not in {"DRAFT", "RETURNED", "APPROVED"}:
-            raise ValidationError("Gerencie os projetos na revisão em elaboração ou aprovada.")
+            raise ValidationError(gettext("Manage the projects in the review in preparation or approved."))
     return action
 
 
@@ -46,7 +47,7 @@ def link_project(*, actor, action, project, remove=False):
         not can_view_project_summary(actor, project)
         or not eligible_projects(action, actor).filter(pk=project.pk).exists()
     ):
-        raise PermissionDenied("O projeto está fora do seu acesso ou da abrangência do ciclo.")
+        raise PermissionDenied(gettext("The project is outside its access or the scope of the cycle."))
     if remove:
         changed, _ = PlanningActionProjectLink.objects.filter(action=action, project=project).delete()
     else:
@@ -58,7 +59,7 @@ def link_project(*, actor, action, project, remove=False):
             project,
             actor,
             "PLANNING_UNLINKED" if remove else "PLANNING_LINKED",
-            "Vínculo de planejamento removido." if remove else "Vínculo de planejamento criado.",
+            gettext("Planning link removed.") if remove else gettext("Planning link created."),
             metadata={"action_id": str(action.pk)},
         )
         from governance.services.review_support import record_transition
@@ -97,7 +98,7 @@ def portfolio_plan_for_user(actor, pk):
             cycle__in=scoped_planning_cycles(actor),
         )
     except ValidationError as exc:
-        raise Http404("Plano inexistente.") from exc
+        raise Http404(gettext("Nonexistent plan.")) from exc
     ensure_cycle_manager(actor, plan.cycle)
     return plan
 
@@ -123,10 +124,16 @@ def link_plan_portfolio(*, actor, plan, portfolio):
     if portfolio.planning_plan_id == plan.pk:
         return portfolio
     if portfolio.planning_plan_id or ManagementPortfolio.objects.filter(planning_plan=plan).exists():
-        raise ValidationError("O PDTI ou o portfólio já possui uma associação. Abra o portfólio associado.")
+        raise ValidationError(
+            gettext(
+                "The IT tactical plan or portfolio already has an association. Open the associated portfolio."
+            )
+        )
     if portfolio.unit_id != portfolio_unit_id(plan):
         raise ValidationError(
-            "A abrangência do portfólio deve comportar todo o PDTI: use a unidade do ciclo ou um portfólio institucional para ciclos com várias unidades."
+            gettext(
+                "The portfolio coverage should comprise the entire IT tactical plan: use the cycle unit or an organizational portfolio for cycles with multiple units."
+            )
         )
     portfolio.planning_plan = plan
     save_audited(actor, portfolio)

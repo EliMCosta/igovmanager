@@ -39,7 +39,7 @@ def test_clean_install_seeds_catalogs_and_can_be_reapplied():
         assert any("linhas de base" in name for name, _ in labels)
         for code, (name, description, capabilities) in PROTECTED_ROLE_DEFINITIONS.items():
             role = AccessRole.objects.get(code=code)
-            assert role.name == name and role.description == description
+            assert role.display_name == name and role.display_description == description
             assert role.active and role.protected
             assert set(role.capabilities.values_list("code", flat=True)) == {
                 granular

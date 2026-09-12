@@ -1,0 +1,37 @@
+from babel.numbers import NumberFormatError, parse_decimal
+from django import forms
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils.translation import get_language
+
+from core.localization import validate_money
+
+
+class MoneyFormField(forms.DecimalField):
+    def to_python(self, value):
+        if isinstance(value, str) and value.strip():
+            try:
+                value = parse_decimal(
+                    value.strip(), locale=(get_language() or "en").replace("-", "_"), strict=True
+                )
+            except NumberFormatError as exc:
+                raise ValidationError(self.error_messages["invalid"], code="invalid") from exc
+        return super().to_python(value)
+
+
+class MoneyField(models.DecimalField):
+    """A monetary amount in the installation's configured currency."""
+
+    def __init__(self, *args, **kwargs):
+        validators = list(kwargs.pop("validators", ()))
+        if validate_money not in validators:
+            validators.append(validate_money)
+        super().__init__(*args, validators=validators, **kwargs)
+
+    def get_db_prep_save(self, value, connection):
+        if value is not None and not hasattr(value, "as_sql"):
+            validate_money(value)
+        return super().get_db_prep_save(value, connection)
+
+    def formfield(self, **kwargs):
+        return super().formfield(form_class=MoneyFormField, localize=True, **kwargs)

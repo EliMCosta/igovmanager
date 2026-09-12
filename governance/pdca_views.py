@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import BaselineRevision, ComplianceProgram, SCFCatalogRelease, SCFControl, SCFDomain
 from compliance.permissions import scoped_programs
@@ -32,7 +33,7 @@ def revision_for_user(user, pk, *, edit=False):
     if edit:
         ensure_cycle_manager(user, revision.plan.cycle)
         if revision.state not in {"DRAFT", "RETURNED"}:
-            raise PermissionDenied("A revisão não está em elaboração.")
+            raise PermissionDenied(gettext("The review is not under preparation."))
     return revision
 
 
@@ -62,42 +63,54 @@ def limit_commitment_form(form, revision, user):
 
 
 class BaselinePlanningForm(forms.Form):
-    program = forms.ModelChoiceField(label="Programa", queryset=ComplianceProgram.objects.none())
-    release = forms.ModelChoiceField(label="Versão SCF", queryset=SCFCatalogRelease.objects.all())
+    program = forms.ModelChoiceField(label=gettext_lazy("Program"), queryset=ComplianceProgram.objects.none())
+    release = forms.ModelChoiceField(
+        label=gettext_lazy("SCF version"), queryset=SCFCatalogRelease.objects.all()
+    )
     parent_revision = forms.ModelChoiceField(
-        label="Linha de base institucional a herdar",
+        label=gettext_lazy("Organisational baseline to inherit"),
         queryset=BaselineRevision.objects.filter(state="ACTIVE", program__unit__isnull=True),
         required=False,
     )
-    action = forms.ModelChoiceField(label="Ação planejada", queryset=m.PlanningAction.objects.none())
-    scope = forms.CharField(label="Escopo", widget=forms.Textarea)
-    expected_result = forms.CharField(label="Resultado esperado", widget=forms.Textarea)
-    verification_method = forms.CharField(label="Como avaliar", widget=forms.Textarea)
-    resources = forms.CharField(label="Recursos ou justificativa de dispensa", widget=forms.Textarea)
+    action = forms.ModelChoiceField(
+        label=gettext_lazy("Planned Action"), queryset=m.PlanningAction.objects.none()
+    )
+    scope = forms.CharField(label=gettext_lazy("Scope"), widget=forms.Textarea)
+    expected_result = forms.CharField(label=gettext_lazy("Expected result"), widget=forms.Textarea)
+    verification_method = forms.CharField(label=gettext_lazy("How to evaluate"), widget=forms.Textarea)
+    resources = forms.CharField(
+        label=gettext_lazy("Resources or justification for waiver"), widget=forms.Textarea
+    )
 
 
 class CopyControlsForm(forms.Form):
     controls = forms.ModelMultipleChoiceField(
-        label="Controles SCF", queryset=SCFControl.objects.none(), widget=forms.CheckboxSelectMultiple
+        label=gettext_lazy("SCF Controls"),
+        queryset=SCFControl.objects.none(),
+        widget=forms.CheckboxSelectMultiple,
     )
-    rationale = forms.CharField(label="Justificativa de adoção", widget=forms.Textarea)
+    rationale = forms.CharField(label=gettext_lazy("Grounds for adoption"), widget=forms.Textarea)
 
 
 class AuthorizationForm(forms.Form):
-    action = forms.ModelChoiceField(label="Compromisso / ação", queryset=m.PlanningAction.objects.none())
-    justification = forms.CharField(label="Justificativa da urgência", widget=forms.Textarea)
-    scope = forms.CharField(label="Escopo autorizado", widget=forms.Textarea)
-    regularize_by = forms.DateField(label="Regularizar até", widget=forms.DateInput(attrs={"type": "date"}))
+    action = forms.ModelChoiceField(
+        label=gettext_lazy("Commitment / action"), queryset=m.PlanningAction.objects.none()
+    )
+    justification = forms.CharField(label=gettext_lazy("Justification of urgency"), widget=forms.Textarea)
+    scope = forms.CharField(label=gettext_lazy("Authorized Scope"), widget=forms.Textarea)
+    regularize_by = forms.DateField(
+        label=gettext_lazy("Regularize up to"), widget=forms.DateInput(attrs={"type": "date"})
+    )
 
 
 class AuthorizationDecisionForm(forms.Form):
     approve = forms.TypedChoiceField(
-        label="Decisão",
-        choices=[("yes", "Autorizar"), ("no", "Recusar")],
+        label=gettext_lazy("Decision"),
+        choices=[("yes", gettext_lazy("Authorize")), ("no", gettext_lazy("Refuse"))],
         coerce=lambda value: value == "yes",
     )
-    reference = forms.CharField(label="Referência da deliberação", max_length=180)
-    evidence_url = forms.URLField(label="Evidência da deliberação")
+    reference = forms.CharField(label=gettext_lazy("Decision reference"), max_length=180)
+    evidence_url = forms.URLField(label=gettext_lazy("Evidence of deliberation"))
 
 
 class ReviewForm(StyledModelForm):
@@ -113,7 +126,7 @@ class ImprovementForm(StyledModelForm):
 
 
 class VerificationForm(forms.Form):
-    verification = forms.CharField(label="Verificação do resultado", widget=forms.Textarea)
+    verification = forms.CharField(label=gettext_lazy("Checking the result"), widget=forms.Textarea)
 
 
 def form_response(request, form, title, revision):
@@ -147,7 +160,7 @@ def workspace(request, pk):
         try:
             period = get_object_or_404(periods, pk=request.GET["period"])
         except ValidationError as exc:
-            raise BadRequest("Período inválido.") from exc
+            raise BadRequest(gettext("Invalid period.")) from exc
     else:
         period = (
             periods.filter(
@@ -236,7 +249,7 @@ def baseline_create(request, pk):
             for warning in warnings:
                 messages.warning(request, warning)
             return redirect("management:planning-copy-controls", pk=revision.pk, baseline_pk=baseline.pk)
-    return form_response(request, form, "Criar linha de base do ciclo planejado", revision)
+    return form_response(request, form, gettext("Create baseline of the planned cycle"), revision)
 
 
 @login_required
@@ -258,7 +271,7 @@ def copy_controls(request, pk, baseline_pk):
         try:
             domain = get_object_or_404(SCFDomain, pk=request.GET["domain"], release=baseline.release)
         except ValidationError as exc:
-            raise BadRequest("Domínio inválido.") from exc
+            raise BadRequest(gettext("Invalid domain.")) from exc
         controls = controls.filter(domain=domain)
     page = Paginator(controls, 50).get_page(request.GET.get("page"))
     form = CopyControlsForm(request.POST or None)
@@ -276,7 +289,10 @@ def copy_controls(request, pk, baseline_pk):
             form.add_error(None, exc)
         else:
             messages.success(
-                request, f"{result['created']} controles adicionados; configurações existentes preservadas."
+                request,
+                gettext("{value0} added controls; existing settings preserved.").format(
+                    value0=f"{result['created']}"
+                ),
             )
             return redirect(request.get_full_path())
     return render(
@@ -305,7 +321,7 @@ def authorization_request(request, pk):
             form.add_error(None, exc)
         else:
             return redirect("management:planning-pdca", pk=pk)
-    return form_response(request, form, "Solicitar início urgente", revision)
+    return form_response(request, form, gettext("Request urgent start"), revision)
 
 
 @login_required
@@ -324,7 +340,7 @@ def authorization_decide(request, pk, authorization_pk):
             form.add_error(None, exc)
         else:
             return redirect("management:planning-pdca", pk=pk)
-    return form_response(request, form, "Deliberar início urgente", revision)
+    return form_response(request, form, gettext("Deliberate Urgent Start"), revision)
 
 
 @login_required
@@ -353,7 +369,7 @@ def review_edit(request, pk, period_pk, review_pk=None):
             form.add_error(None, exc)
         else:
             return redirect(reverse("management:planning-pdca", args=[pk]) + f"?period={period.pk}")
-    return form_response(request, form, "Verificar resultados e registrar decisão", revision)
+    return form_response(request, form, gettext("Verify results and record decision"), revision)
 
 
 @login_required
@@ -374,7 +390,7 @@ def improvement_create(request, pk, review_pk):
             form.add_error(None, exc)
         else:
             return redirect("management:planning-pdca", pk=pk)
-    return form_response(request, form, "Destinar correção ou melhoria", revision)
+    return form_response(request, form, gettext("For correction or improvement"), revision)
 
 
 @login_required
@@ -391,4 +407,4 @@ def improvement_verify(request, pk, improvement_pk):
             form.add_error(None, exc)
         else:
             return redirect("management:planning-pdca", pk=pk)
-    return form_response(request, form, "Verificar resultado da melhoria", revision)
+    return form_response(request, form, gettext("Check result of improvement"), revision)

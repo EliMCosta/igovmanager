@@ -1,53 +1,54 @@
 {% extends "management/base.html" %}
-{% block title %}Pendências de conformidade{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Conformity trends" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
   <div>
-    <span class="eyebrow text-primary">Conformidade · Acompanhamento</span>
-    <h1>Pendências de conformidade</h1>
-    <p>Registros operacionais que compõem os totais de acompanhamento do painel.</p>
+    <span class="eyebrow text-primary">{% translate "Compliance · Monitoring" %}</span>
+    <h1>{% translate "Conformity trends" %}</h1>
+    <p>{% translate "Operating records that make up the total monitoring of the panel." %}</p>
   </div>
 </div>
 
 <section class="panel mb-3">
   <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
-    <p class="mb-0"><strong>{{ total }}</strong> registro{{ total|pluralize }} encontrado{{ total|pluralize }}</p>
-    {% if applied_filters %}{% module_link 'compliance:tracking-list' %}<a href="{% url 'compliance:tracking-list' %}">Limpar filtro</a>{% endmodule_link %}{% endif %}
+    <p class="mb-0"><strong>{{ total }}</strong> {% blocktranslate count count=total %}record found{% plural %}records found{% endblocktranslate %}</p>
+    {% if applied_filters %}{% module_link "compliance:tracking-list" %}<a href="{% url 'compliance:tracking-list' %}">{% translate "Clear Filter" %}</a>{% endmodule_link %}{% endif %}
   </div>
-  {% if applied_filters %}<div class="filter-summary mt-3" role="status"><strong>Filtro aplicado:</strong> {{ applied_filters|join:" · " }}</div>{% endif %}
+  {% if applied_filters %}<div class="filter-summary mt-3" role="status"><strong>{% translate "Filter applied:" %}</strong> {{ applied_filters|join:" · " }}</div>{% endif %}
 </section>
 
-<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar achados e diligências">
-  <div class="filter-search"><label class="visually-hidden" for="tracking-q">Pesquisar</label><input class="form-control" id="tracking-q" name="q" type="search" value="{{ query }}" placeholder="Referência, título ou programa"></div>
+<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter findings and diligence" %}">
+  <div class="filter-search"><label class="visually-hidden" for="tracking-q">{% translate "Search" %}</label><input class="form-control" id="tracking-q" name="q" type="search" value="{{ query }}" placeholder="{% translate "Reference, title or programme" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="form-label" for="tracking-type">Tipo</label><select class="form-select" id="tracking-type" name="type"><option value="">Todos</option>{% for value, label in type_choices %}<option value="{{ value }}"{% if tracking_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label class="form-label" for="tracking-deadline">Prazo</label><select class="form-select" id="tracking-deadline" name="deadline"><option value="">Todos</option>{% for value, label in deadline_choices %}<option value="{{ value }}"{% if deadline == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="form-label" for="tracking-type">{% translate "Type" %}</label><select class="form-select" id="tracking-type" name="type"><option value="">{% translate "All" %}</option>{% for value, label in type_choices %}<option value="{{ value }}"{% if tracking_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="form-label" for="tracking-deadline">{% translate "Time limit" %}</label><select class="form-select" id="tracking-deadline" name="deadline"><option value="">{% translate "All" %}</option>{% for value, label in deadline_choices %}<option value="{{ value }}"{% if deadline == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
+  <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
+  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
 
 <div class="panel table-responsive operational-table">
   <table class="table table-hover align-middle mb-0">
-    <thead><tr><th>Tipo</th><th>Registro</th><th>Programa</th><th>Responsável</th><th>Prazo de resposta</th><th>Prazo de providências</th><th>Situação</th></tr></thead>
+    <thead><tr><th>{% translate "Type" %}</th><th>{% translate "Registration" %}</th><th>{% translate "Program" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Time limit for reply" %}</th><th>{% translate "Time limits" %}</th><th>{% translate "Status" %}</th></tr></thead>
     <tbody>
       {% for row in page %}
         <tr>
-          <td data-label="Tipo"><span class="badge text-bg-secondary">{{ row.type }}</span></td>
-          <td data-label="Registro">{% module_link row.url %}<a href="{{ row.url }}"><strong>{{ row.reference }}</strong><br>{{ row.title }}</a>{% endmodule_link %}</td>
-          <td data-label="Programa">{% module_link 'compliance:program-detail' %}<a href="{% url 'compliance:program-detail' row.program.pk %}">{{ row.program.code }}</a>{% endmodule_link %}</td>
-          <td data-label="Responsável">{{ row.owner|default:"—" }}</td>
-          <td data-label="Prazo de resposta">{% if row.response_due_date %}<span{% if row.response_overdue %} class="text-danger"{% endif %}>{{ row.response_due_date|date:"d/m/Y" }}</span>{% else %}—{% endif %}</td>
-          <td data-label="Prazo de providências">{% if row.remediation_due_date %}<span{% if row.remediation_overdue %} class="text-danger"{% endif %}>{{ row.remediation_due_date|date:"d/m/Y" }}</span>{% else %}—{% endif %}</td>
-          <td data-label="Situação">{{ row.status }}</td>
+          <td data-label="{% translate "Type" %}"><span class="badge text-bg-secondary">{{ row.type }}</span></td>
+          <td data-label="{% translate "Registration" %}">{% module_link row.url %}<a href="{{ row.url }}"><strong>{{ row.reference }}</strong><br>{{ row.title }}</a>{% endmodule_link %}</td>
+          <td data-label="{% translate "Program" %}">{% module_link "compliance:program-detail" %}<a href="{% url 'compliance:program-detail' row.program.pk %}">{{ row.program.code }}</a>{% endmodule_link %}</td>
+          <td data-label="{% translate "Owner" %}">{{ row.owner|default:"—" }}</td>
+          <td data-label="{% translate "Time limit for reply" %}">{% if row.response_due_date %}<span{% if row.response_overdue %} class="text-danger"{% endif %}>{{ row.response_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}—{% endif %}</td>
+          <td data-label="{% translate "Time limits" %}">{% if row.remediation_due_date %}<span{% if row.remediation_overdue %} class="text-danger"{% endif %}>{{ row.remediation_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}—{% endif %}</td>
+          <td data-label="{% translate "Status" %}">{{ row.status }}</td>
         </tr>
-      {% empty %}<tr><td colspan="7" class="py-5 text-center text-muted">Nenhum registro corresponde aos filtros aplicados.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="7" class="py-5 text-center text-muted">{% translate "No record matches the applied filters." %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

@@ -9,6 +9,7 @@ from django.db.models import (
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
@@ -78,7 +79,7 @@ def change_list(request: HttpRequest) -> HttpResponse:
     if focus == "action-required":
         queryset = queryset.filter(status=ChangeStatus.ASSESSED)
     page = _page(request, queryset)
-    focus_label = "mudanças aguardando decisão" if focus else None
+    focus_label = gettext("changes awaiting decision") if focus else None
     filters = list_filter_context(
         clear_url=reverse("management:change-list"),
         total=page.paginator.count,
@@ -86,27 +87,27 @@ def change_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Referência, mudança, tipo ou unidade",
+                placeholder=gettext("Reference, change, type or unit"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
-                [("action-required", "Aguardando decisão")],
-                empty_label="Histórico completo",
+                [("action-required", gettext("Awaiting decision"))],
+                empty_label=gettext("Full History"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 ChangeStatus.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             focus_label,
             dict(ChangeStatus.choices).get(status),
         ],
@@ -127,10 +128,7 @@ def change_list(request: HttpRequest) -> HttpResponse:
 @capabilities_required(*CHANGE_WRITE_ROLES)
 def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
-    if not any(
-        has_action_capability(request.user, role, action)
-        for role in CHANGE_WRITE_ROLES
-    ):
+    if not any(has_action_capability(request.user, role, action) for role in CHANGE_WRITE_ROLES):
         raise PermissionDenied
     change = get_object_or_404(ChangeAssessment, pk=pk) if pk else None
     if change:
@@ -141,7 +139,7 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
             *CHANGE_WRITE_ROLES,
         )
         if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
-            raise PermissionDenied("Replaneje a mudança antes de alterar o escopo ou a janela.")
+            raise PermissionDenied(gettext("Replan the change before changing the scope or window."))
     form = ChangeAssessmentForm(request.POST or None, instance=change)
     _limit_form_units(
         form,
@@ -152,14 +150,14 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
     form.fields["target_nodes"].queryset = scoped_topology_nodes(request.user)
     if request.method == "POST" and form.is_valid():
         item = form.save()
-        messages.success(request, "Mudança salva. Execute a avaliação para congelar o impacto.")
+        messages.success(request, gettext("Change saved. Execute evaluation to freeze impact."))
         return redirect("management:change-detail", pk=item.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Avaliação de mudança",
+            "title": gettext_lazy("Change assessment"),
             "cancel_url": (
                 reverse("management:change-detail", args=[change.pk])
                 if change
@@ -235,7 +233,7 @@ def change_assess(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={request.user.pk, change.requester_id, change.owner_id},
         )
         assess_change(change, request.user, reviewer)
-        messages.success(request, "Impacto capturado em snapshot e risco calculado.")
+        messages.success(request, gettext("Impact captured in snapshot and calculated risk."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:change-detail", pk=pk)
@@ -253,7 +251,7 @@ def change_return(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         return_change(change, request.user, reason=_posted_reason(request))
-        messages.success(request, "Mudança devolvida para correção da avaliação.")
+        messages.success(request, gettext("Change returned for evaluation correction."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:change-detail", pk=pk)
@@ -278,7 +276,7 @@ def change_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
             approve=decision == "approve",
             notes=request.POST.get("notes", ""),
         )
-        messages.success(request, "Decisão registrada.")
+        messages.success(request, gettext("It's a registered decision."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:change-detail", pk=pk)
@@ -302,7 +300,7 @@ def change_reassign(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
         )
         reassign_change(change, request.user, reviewer, reason=reason)
-        messages.success(request, "Responsável pela decisão alterado.")
+        messages.success(request, gettext("Responsible for the amended decision."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:change-detail", pk=pk)
@@ -330,7 +328,7 @@ def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
     )
     try:
         close_change(change, request.user, outcome=states[outcome], notes=request.POST.get("notes", ""))
-        messages.success(request, "Resultado da mudança registrado.")
+        messages.success(request, gettext("Result of the change recorded."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:change-detail", pk=pk)

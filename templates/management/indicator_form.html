@@ -1,10 +1,11 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">Portfólio canônico</span><h1>{{ title }}</h1><p>A definição é compartilhada pelo painel central e pelos compromissos de PETI/PDTI.</p></div>
+  <div><span class="eyebrow text-primary">{% translate "Canon portfolio" %}</span><h1>{{ title }}</h1><p>{% translate "The definition is shared by the central panel and the strategic/tactical IT plan commitments." %}</p></div>
 </div>
 <div class="panel form-panel">
   <form method="post" novalidate data-track-unsaved>
@@ -12,7 +13,7 @@
     {% include "management/_form_errors.html" %}
 
     <section class="form-section" aria-labelledby="indicator-identification">
-      <h2 id="indicator-identification">Identificação e classificação</h2>
+      <h2 id="indicator-identification">{% translate "Identification and classification" %}</h2>
       <div class="form-fields-grid">
         {% include "management/_form_field.html" with field=form.code only %}
         {% include "management/_form_field.html" with field=form.name only %}
@@ -24,8 +25,8 @@
     </section>
 
     <section class="form-section" aria-labelledby="indicator-scope">
-      <h2 id="indicator-scope">Escopo e responsabilidade</h2>
-      <p class="text-muted">Selecione exatamente um objeto de escopo. A unidade pode ficar vazia somente para indicador institucional vinculado a objetivo global.</p>
+      <h2 id="indicator-scope">{% translate "Scope and responsibility" %}</h2>
+      <p class="text-muted">{% translate "Select exactly one scope object. The unit can be empty only for organizational indicator linked to global goal." %}</p>
       <div class="form-fields-grid">
         {% include "management/_form_field.html" with field=form.unit only %}
         {% include "management/_form_field.html" with field=form.owner only %}
@@ -37,7 +38,7 @@
     </section>
 
     <section class="form-section" aria-labelledby="indicator-calculation">
-      <h2 id="indicator-calculation">Cálculo</h2>
+      <h2 id="indicator-calculation">{% translate "Calculation" %}</h2>
       <div class="form-fields-grid">
         {% include "management/_form_field.html" with field=form.calculation_method only %}
         {% include "management/_form_field.html" with field=form.unit_of_measure only %}
@@ -47,7 +48,7 @@
     </section>
 
     <section class="form-section" aria-labelledby="indicator-target">
-      <h2 id="indicator-target">Meta operacional</h2>
+      <h2 id="indicator-target">{% translate "Operational target" %}</h2>
       <div class="form-fields-grid">
         {% include "management/_form_field.html" with field=form.direction only %}
         {% include "management/_form_field.html" with field=form.target_value only %}
@@ -57,9 +58,9 @@
     </section>
 
     <div class="form-actions-sticky">
-      <button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> Salvar indicador</button>
-      {% module_link cancel_url hide %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> Cancelar</a>{% endmodule_link %}
-      <span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span>
+      <button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {% translate "Save indicator" %}</button>
+      {% module_link cancel_url hide %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> {% translate "Cancel" %}</a>{% endmodule_link %}
+      <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
     </div>
   </form>
 </div>

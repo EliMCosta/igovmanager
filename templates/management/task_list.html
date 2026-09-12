@@ -1,52 +1,53 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% load static %}
-{% block title %}Tarefas{% endblock %}
+{% block title %}{% translate "Tasks" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">Gestão</span><h1>Tarefas</h1><p>Responsabilidades pessoais, filas de tarefas e tarefas sincronizadas da plataforma.</p></div>
+  <div><span class="eyebrow text-primary">{% translate "Management" %}</span><h1>{% translate "Tasks" %}</h1><p>{% translate "Personal responsibilities, queues of tasks and synchronized tasks of the platform." %}</p></div>
   <div class="d-flex gap-2 flex-wrap">
-    {% module_link 'management:task-create' hide %}<a class="btn btn-primary" href="{% url 'management:task-create' %}">Nova tarefa</a>{% endmodule_link %}
-    {% if can_manage_pools %}{% module_link 'management:pool-policy-list' hide %}<a class="btn btn-outline-secondary" href="{% url 'management:pool-policy-list' %}">Políticas de filas de tarefas</a>{% endmodule_link %}{% endif %}
+    {% module_link "management:task-create" hide %}<a class="btn btn-primary" href="{% url 'management:task-create' %}">{% translate "New Task" %}</a>{% endmodule_link %}
+    {% if can_manage_pools %}{% module_link "management:pool-policy-list" hide %}<a class="btn btn-outline-secondary" href="{% url 'management:pool-policy-list' %}">{% translate "Task queue policies" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </div>
 
-<div class="row g-3 mb-3" aria-label="Indicadores de tarefas" data-work-metrics>
-  <div class="col-md-4"><article class="metric-card compact"><span>Abertas acessíveis</span><strong>{{ counters.open }}</strong></article></div>
-  <div class="col-md-4"><article class="metric-card compact"><span>Vencidas</span><strong>{{ counters.overdue }}</strong></article></div>
-  <div class="col-md-4"><article class="metric-card compact"><span>Bloqueadas</span><strong>{{ counters.blocked }}</strong></article></div>
+<div class="row g-3 mb-3" aria-label="{% translate "Task Indicators" %}" data-work-metrics>
+  <div class="col-md-4"><article class="metric-card compact"><span>{% translate "Accessible openings" %}</span><strong>{{ counters.open }}</strong></article></div>
+  <div class="col-md-4"><article class="metric-card compact"><span>{% translate "Expired" %}</span><strong>{{ counters.overdue }}</strong></article></div>
+  <div class="col-md-4"><article class="metric-card compact"><span>{% translate "Blocked" %}</span><strong>{{ counters.blocked }}</strong></article></div>
 </div>
 
-<nav class="nav nav-pills mb-3" aria-label="Visualização de tarefas">
-<a class="nav-link{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% querystring view='list' %}">Lista</a>
-<a class="nav-link{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% querystring view='kanban' %}">Kanban</a>
+<nav class="nav nav-pills mb-3" aria-label="{% translate "To-do preview" %}">
+<a class="nav-link{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% querystring view='list' %}">{% translate "List" %}</a>
+<a class="nav-link{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% querystring view='kanban' %}">{% translate "Kanban" %}</a>
 </nav>
-<nav class="nav nav-tabs mb-3" aria-label="Caixas de tarefas">
-  <a class="nav-link{% if selected_tab == 'mine' %} active{% endif %}"{% if selected_tab == 'mine' %} aria-current="page"{% endif %} href="{% querystring tab='mine' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">Minhas</a>
-  <a class="nav-link{% if selected_tab == 'pools' %} active{% endif %}"{% if selected_tab == 'pools' %} aria-current="page"{% endif %} href="{% querystring tab='pools' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">Filas disponíveis</a>
-  <a class="nav-link{% if selected_tab == 'following' %} active{% endif %}"{% if selected_tab == 'following' %} aria-current="page"{% endif %} href="{% querystring tab='following' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">Acompanhando</a>
-  <a class="nav-link{% if selected_tab == 'managed' %} active{% endif %}"{% if selected_tab == 'managed' %} aria-current="page"{% endif %} href="{% querystring tab='managed' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">Sob gestão</a>
-  <a class="nav-link{% if selected_tab == 'operation' %} active{% endif %}"{% if selected_tab == 'operation' %} aria-current="page"{% endif %} href="{% querystring tab='operation' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">Operação</a>
+<nav class="nav nav-tabs mb-3" aria-label="{% translate "To-do boxes" %}">
+  <a class="nav-link{% if selected_tab == 'mine' %} active{% endif %}"{% if selected_tab == 'mine' %} aria-current="page"{% endif %} href="{% querystring tab='mine' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">{% translate "Mine" %}</a>
+  <a class="nav-link{% if selected_tab == 'pools' %} active{% endif %}"{% if selected_tab == 'pools' %} aria-current="page"{% endif %} href="{% querystring tab='pools' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">{% translate "Lines available" %}</a>
+  <a class="nav-link{% if selected_tab == 'following' %} active{% endif %}"{% if selected_tab == 'following' %} aria-current="page"{% endif %} href="{% querystring tab='following' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">{% translate "Accompanying" %}</a>
+  <a class="nav-link{% if selected_tab == 'managed' %} active{% endif %}"{% if selected_tab == 'managed' %} aria-current="page"{% endif %} href="{% querystring tab='managed' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">{% translate "Under management" %}</a>
+  <a class="nav-link{% if selected_tab == 'operation' %} active{% endif %}"{% if selected_tab == 'operation' %} aria-current="page"{% endif %} href="{% querystring tab='operation' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}">{% translate "Operation" %}</a>
 </nav>
 
-<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar tarefas">
+<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter tasks" %}">
   <input type="hidden" name="view" value="{% if board_view %}kanban{% else %}list{% endif %}">
   <input type="hidden" name="tab" value="{{ selected_tab }}">
-  <div class="filter-search"><label class="visually-hidden" for="task-q">Pesquisar</label><input class="form-control" id="task-q" name="q" value="{{ query }}" placeholder="Título ou descrição"></div>
+  <div class="filter-search"><label class="visually-hidden" for="task-q">{% translate "Search" %}</label><input class="form-control" id="task-q" name="q" value="{{ query }}" placeholder="{% translate "Title or description" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="form-label" for="task-status">Situação</label><select class="form-select" id="task-status" name="status"><option value="">Todas</option>{% for value,label in statuses %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label class="form-label" for="task-priority">Prioridade</label><select class="form-select" id="task-priority" name="priority"><option value="">Todas</option>{% for value,label in priorities %}<option value="{{ value }}"{% if selected_priority == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label class="form-label" for="task-due">Prazo</label><select class="form-select" id="task-due" name="due"><option value="">Todos</option><option value="overdue"{% if selected_due == 'overdue' %} selected{% endif %}>Vencidas</option><option value="soon"{% if selected_due == 'soon' %} selected{% endif %}>Até 14 dias</option></select></div>
-        <div class="filter-field"><label class="form-label" for="task-project">Projeto</label><select class="form-select" id="task-project" name="project"><option value="">Todos</option>{% for project in projects %}<option value="{{ project.pk }}"{% if selected_project == project.pk|stringformat:'s' %} selected{% endif %}>{{ project.code }} — {{ project.title }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label class="form-label" for="task-domain">Domínio</label><select class="form-select" id="task-domain" name="domain"><option value="">Todos</option>{% for item in domains %}<option value="{{ item }}"{% if selected_domain == item %} selected{% endif %}>{{ item }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label class="form-label" for="task-kind">Tipo</label><select class="form-select" id="task-kind" name="kind"><option value="">Todos</option>{% for value,label in kinds %}<option value="{{ value }}"{% if selected_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="form-label" for="task-status">{% translate "Status" %}</label><select class="form-select" id="task-status" name="status"><option value="">{% translate "All" %}</option>{% for value,label in statuses %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="form-label" for="task-priority">{% translate "Priority" %}</label><select class="form-select" id="task-priority" name="priority"><option value="">{% translate "All" %}</option>{% for value,label in priorities %}<option value="{{ value }}"{% if selected_priority == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="form-label" for="task-due">{% translate "Time limit" %}</label><select class="form-select" id="task-due" name="due"><option value="">{% translate "All" %}</option><option value="overdue"{% if selected_due == 'overdue' %} selected{% endif %}>{% translate "Expired" %}</option><option value="soon"{% if selected_due == 'soon' %} selected{% endif %}>{% translate "Up to 14 days" %}</option></select></div>
+        <div class="filter-field"><label class="form-label" for="task-project">{% translate "Project" %}</label><select class="form-select" id="task-project" name="project"><option value="">{% translate "All" %}</option>{% for project in projects %}<option value="{{ project.pk }}"{% if selected_project == project.pk|stringformat:'s' %} selected{% endif %}>{{ project.code }} — {{ project.title }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="form-label" for="task-domain">{% translate "Domain" %}</label><select class="form-select" id="task-domain" name="domain"><option value="">{% translate "All" %}</option>{% for item in domains %}<option value="{{ item }}"{% if selected_domain == item %} selected{% endif %}>{{ item }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="form-label" for="task-kind">{% translate "Type" %}</label><select class="form-select" id="task-kind" name="kind"><option value="">{% translate "All" %}</option>{% for value,label in kinds %}<option value="{{ value }}"{% if selected_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}{% module_link 'management:task-list' %}<a href="{% url 'management:task-list' %}?tab={{ selected_tab }}&view={% if board_view %}kanban{% else %}list{% endif %}">Limpar filtros</a>{% endmodule_link %}{% endif %}
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}{% module_link "management:task-list" %}<a href="{% url 'management:task-list' %}?tab={{ selected_tab }}&view={% if board_view %}kanban{% else %}list{% endif %}">{% translate "Clear Filters" %}</a>{% endmodule_link %}{% endif %}
 </form>
 
 {% if board_view %}
@@ -55,18 +56,18 @@
 <section class="panel">
   <div class="table-responsive operational-table">
     <table class="table table-hover align-middle mb-0">
-      <thead><tr><th>Tarefa</th><th>Projeto</th><th>Responsável/função</th><th>Situação</th><th>Prioridade</th><th>Prazo</th></tr></thead>
+      <thead><tr><th>{% translate "Task" %}</th><th>{% translate "Project" %}</th><th>{% translate "Responsible/function" %}</th><th>{% translate "Status" %}</th><th>{% translate "Priority" %}</th><th>{% translate "Time limit" %}</th></tr></thead>
       <tbody>
         {% for task in page %}
           <tr>
-            <td data-label="Tarefa"><div>{% module_link 'management:task-detail' %}<a class="record-link" href="{% url 'management:task-detail' task.pk %}"><strong>{{ task.title }}</strong></a>{% endmodule_link %}<small class="d-block text-muted">{{ task.domain_label|default:task.get_origin_display }}</small></div></td>
-            <td data-label="Projeto">{% if task.project %}{% module_link 'management:project-detail' %}<a href="{% url 'management:project-detail' task.project.pk %}">{{ task.project.code }}</a>{% endmodule_link %}{% else %}<span class="text-muted">Avulsa</span>{% endif %}</td>
-            <td data-label="Responsável/função">{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% elif task.required_role %}{{ task.required_role.name }}{% else %}{{ task.required_capability.name }}{% endif %}</td>
-            <td data-label="Situação"><span class="badge text-bg-{% if task.status == 'BLOCKED' %}danger{% elif task.status == 'DONE' %}success{% elif task.status == 'IN_PROGRESS' %}primary{% else %}secondary{% endif %}">{{ task.get_status_display }}</span></td>
-            <td data-label="Prioridade">{{ task.get_priority_display }}</td>
-            <td data-label="Prazo">{% if task.due_date %}<time datetime="{{ task.due_date|date:'Y-m-d' }}"{% if task.is_overdue %} class="text-danger fw-semibold"{% endif %}>{{ task.due_date|date:"d/m/Y" }}</time>{% else %}<span class="text-muted">Sem data</span>{% endif %}</td>
+            <td data-label="{% translate "Task" %}"><div>{% module_link "management:task-detail" %}<a class="record-link" href="{% url 'management:task-detail' task.pk %}"><strong>{{ task.title }}</strong></a>{% endmodule_link %}<small class="d-block text-muted">{{ task.domain_label|default:task.get_origin_display }}</small></div></td>
+            <td data-label="{% translate "Project" %}">{% if task.project %}{% module_link "management:project-detail" %}<a href="{% url 'management:project-detail' task.project.pk %}">{{ task.project.code }}</a>{% endmodule_link %}{% else %}<span class="text-muted">{% translate "Standalone" %}</span>{% endif %}</td>
+            <td data-label="{% translate "Responsible/function" %}">{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% elif task.required_role %}{{ task.required_role.display_name }}{% else %}{{ task.required_capability.display_name }}{% endif %}</td>
+            <td data-label="{% translate "Status" %}"><span class="badge text-bg-{% if task.status == 'BLOCKED' %}danger{% elif task.status == 'DONE' %}success{% elif task.status == 'IN_PROGRESS' %}primary{% else %}secondary{% endif %}">{{ task.get_status_display }}</span></td>
+            <td data-label="{% translate "Priority" %}">{{ task.get_priority_display }}</td>
+            <td data-label="{% translate "Time limit" %}">{% if task.due_date %}<time datetime="{{ task.due_date|date:'Y-m-d' }}"{% if task.is_overdue %} class="text-danger fw-semibold"{% endif %}>{{ task.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}</td>
           </tr>
-        {% empty %}<tr><td colspan="6" class="py-5 text-center text-muted">Nenhuma tarefa encontrada.</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="6" class="py-5 text-center text-muted">{% translate "No assignments found." %}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

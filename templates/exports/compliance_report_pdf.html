@@ -1,0 +1,28 @@
+{% load i18n %}
+{% load i18n govtic %}{% get_current_language as LANGUAGE_CODE %}
+{% load i18n %}{% get_current_language as language %}
+<!doctype html><html lang="{{ language }}"><head><meta charset="utf-8"><style>
+@page { size: A4 landscape; margin: 16mm; }
+body { font-family: sans-serif; font-size: 9pt; color: #172b2a; }
+h1 { color: #0c5c54; font-size: 18pt; } h2 { margin-top: 18px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #ccd7d5; padding: 5px; vertical-align: top; }
+th { background: #e9f3f1; text-align: left; } .hash { font-family: monospace; font-size: 7pt; }
+</style></head><body>
+<h1>{% translate "Compliance report" %} — {{ snapshot.program.name }}</h1>
+<p>SCF {{ snapshot.catalog_version }} · {% translate "Baseline" %} {{ snapshot.baseline.revision }} {% translate "· SHA-256" %} {{ snapshot.baseline.snapshot_hash }}</p>
+<p>{% translate "SCF content is attributed to the Secure Controls Framework, licensed under CC BY-ND 4.0." %}</p>
+<h2>{% translate "Approved results" %}</h2><table><thead><tr>
+<th>{% translate "Control" %}</th><th>{% translate "Title" %}</th><th>{% translate "Classification" %}</th><th>{% translate "Execution" %}</th><th>{% translate "Result" %}</th><th>{% translate "Maturity" %}</th><th>{% translate "Approver" %}</th>
+</tr></thead><tbody>{% for item in snapshot.results %}<tr>
+<td>{{ item.control }}</td><td>{{ item.title }}</td><td>{{ item.classification }}</td><td>{% if item.inherited %}{% translate "Inherited central control" %}{% else %}{% translate "Local control" %}{% endif %}</td><td>{{ item.result_label }}</td><td>{{ item.maturity }} / {{ item.target_maturity }}</td><td>{{ item.approver }}</td>
+</tr>{% endfor %}</tbody></table>
+<h2>{% translate "Findings" %}</h2><table><thead><tr>
+<th>{% translate "Origin" %}</th><th>{% translate "Campaign" %}</th><th>{% translate "Baseline" %}</th><th>{% translate "Title" %}</th><th>{% translate "Severity" %}</th><th>{% translate "Risk register" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Response deadline" %}</th><th>{% translate "Response" %}</th><th>{% translate "Remediation deadline" %}</th><th>{% translate "Remediation" %}</th><th>{% translate "Risks" %}</th>
+</tr></thead><tbody>{% for item in snapshot.findings %}<tr>
+<td>{{ item.origin }}</td><td>{{ item.campaign }}</td><td>{{ item.baseline_revision }}</td><td>{{ item.title }}</td><td>{{ item.severity_label }}</td><td>{{ item.risk_link }}</td><td>{{ item.owner }}</td><td>{{ item.response_due_date }}</td><td>{{ item.latest_response_status }}</td><td>{{ item.remediation_due_date }}</td><td>{{ item.remediation_plan }}</td><td>{{ item.risks|join:", " }}</td>
+</tr>{% endfor %}</tbody></table>
+<h2>{% translate "Evidence manifest" %}</h2><p>{% translate "Evidence files are not included in this report." %}</p>
+<table><thead><tr><th>{% translate "Control" %}</th><th>{% translate "Title" %}</th><th>{% translate "Reference" %}</th><th>{% translate "ERL" %}</th><th>{% translate "Supersedes" %}</th><th>SHA-256</th></tr></thead>
+<tbody>{% for item in snapshot.evidence_manifest %}<tr><td>{{ item.control }}</td><td>{{ item.title }}</td><td>{{ item.original_name|default:item.url }}</td><td>{{ item.erl_code }}</td><td>{{ item.supersedes }}</td><td class="hash">{{ item.sha256 }}</td></tr>{% endfor %}</tbody></table>
+</body></html>

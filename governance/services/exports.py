@@ -5,30 +5,33 @@ from datetime import timedelta
 
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 from openpyxl import Workbook
 from weasyprint import HTML
 
+from core.localization import format_date, format_money
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
 from core.spreadsheets import neutralize_spreadsheet_row, safe_csv_writer
 from governance.models import Contract, ExportFormat, ExportRequest, ExportStatus
 
 HEADERS = [
-    "Contrato",
-    "Fornecedor",
-    "CNPJ",
-    "Objeto",
-    "Unidade",
-    "Situação",
-    "Fase",
-    "Vigência final",
-    "Valor vigente",
-    "Renovação",
-    "Gestores",
-    "Fiscais",
-    "Processo contratação",
-    "Processo pagamento",
-    "Pendências",
+    gettext_lazy("Contract"),
+    gettext_lazy("Supplier"),
+    gettext_lazy("Tax identifier"),
+    gettext_lazy("Issuing country"),
+    gettext_lazy("Subject matter"),
+    gettext_lazy("Unit"),
+    gettext_lazy("Status"),
+    gettext_lazy("Phase"),
+    gettext_lazy("Final duration"),
+    gettext_lazy("Current value"),
+    gettext_lazy("Renewal"),
+    gettext_lazy("Managers"),
+    gettext_lazy("Reviewers"),
+    gettext_lazy("Procedures"),
+    gettext_lazy("Payment procedure"),
+    gettext_lazy("Outstanding items"),
 ]
 
 
@@ -53,13 +56,14 @@ def _contract_rows(user, *, unit_id=""):
         yield [
             contract.display_number,
             contract.supplier.legal_name,
-            contract.supplier.formatted_cnpj,
+            contract.supplier.tax_id,
+            contract.supplier.tax_country,
             contract.object,
             contract.unit.code,
             contract.get_status_display(),
             contract.get_phase_display(),
-            contract.current_end_date.isoformat() if contract.current_end_date else "",
-            str(contract.current_value) if contract.current_value is not None else "",
+            format_date(contract.current_end_date),
+            format_money(contract.current_value),
             contract.renewal_state.label,
             "; ".join(managers),
             "; ".join(inspectors),
@@ -72,15 +76,15 @@ def _contract_rows(user, *, unit_id=""):
 def _csv(rows: list[list]) -> bytes:
     output = io.StringIO()
     writer = safe_csv_writer(output, delimiter=";", lineterminator="\n")
-    writer.writerow(HEADERS)
+    writer.writerow([str(header) for header in HEADERS])
     writer.writerows(rows)
     return b"\xef\xbb\xbf" + output.getvalue().encode("utf-8")
 
 
 def _xlsx(rows: list[list]) -> bytes:
     workbook = Workbook(write_only=True)
-    sheet = workbook.create_sheet("Contratos")
-    sheet.append(neutralize_spreadsheet_row(HEADERS))
+    sheet = workbook.create_sheet(str(gettext("Contracts")))
+    sheet.append(neutralize_spreadsheet_row(str(header) for header in HEADERS))
     for row in rows:
         sheet.append(neutralize_spreadsheet_row(row))
     output = io.BytesIO()
@@ -94,13 +98,20 @@ def _pdf(rows: list[list]) -> bytes:
 
 
 def generate_export(export: ExportRequest) -> ExportRequest:
+    from core.localization import locale_snapshot, snapshot_locale
+
+    with snapshot_locale(export.parameters.get("locale") or locale_snapshot()):
+        return _generate_export(export)
+
+
+def _generate_export(export: ExportRequest) -> ExportRequest:
     if not has_action_capability(
         export.requested_by,
         CapabilityCode.CONTRACTS_MANAGE,
         "export",
         unit_id=None,
     ):
-        raise PermissionError("O usuário não possui permissão para exportar contratos.")
+        raise PermissionError(gettext("The user does not have permission to export contracts."))
     export.status = ExportStatus.PROCESSING
     export.save(update_fields=["status", "updated_at"])
     try:

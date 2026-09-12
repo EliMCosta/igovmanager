@@ -3,7 +3,10 @@
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
+from core.localization import localized_date
 from governance.release_models import Release, ReleaseStage
 from governance.services.releases import RELEASE_CAP, require
 from work.adapters import SourceTaskSpec, register_adapter
@@ -31,7 +34,7 @@ def project_release_rows(actor, project_ids):
             "title": str(stage),
             "url": f"/gestao/releases/registros/etapas/{stage.pk}/",
             "start": stage.planned_start.isoformat(),
-            "start_label": timezone.localtime(stage.planned_start).strftime("%d/%m/%Y %H:%M"),
+            "start_label": str(localized_date(timezone.localtime(stage.planned_start))),
             "end": stage.planned_end.isoformat(),
             "state": stage.state,
             "state_label": stage.get_state_display(),
@@ -54,7 +57,7 @@ class ReleaseTaskAdapter:
         release = Release.objects.get(pk=task.source_object_id)
         require(actor, RELEASE_CAP, "reassign", release.unit_id)
         if release.state != "DRAFT" or not assignee:
-            raise PermissionDenied("Replaneje o lançamento antes de alterar seu responsável.")
+            raise PermissionDenied(gettext("Replan the launch before changing your handler."))
         require(assignee, RELEASE_CAP, "read", release.unit_id)
         release.owner = assignee
         release.save()
@@ -78,11 +81,11 @@ def reconcile_release_tasks():
                 source_type="release",
                 source_object_id=str(release.pk),
                 responsibility_key="coordinate",
-                title=f"Coordenar lançamento: {release.code}",
+                title=format_lazy(gettext_lazy("Coordinate launch: {value0}"), value0=f"{release.code}"),
                 unit_id=str(release.unit_id),
                 assignee_id=release.owner_id,
                 description=next_stage.blocker or str(next_stage) if next_stage else release.title,
-                domain="Releases",
+                domain="releases",
                 source_url=f"/gestao/releases/{release.pk}/",
                 due_date=timezone.localdate(next_stage.planned_start) if next_stage else None,
                 snapshot={"release": str(release.pk)},
@@ -94,5 +97,5 @@ def reconcile_release_tasks():
             task.status, task.closed_at = "DONE", timezone.now()
             task.save()
             TaskActivity.objects.create(
-                task=task, event_type="SOURCE_CLOSED", description="Lançamento encerrado na origem."
+                task=task, event_type="SOURCE_CLOSED", description=gettext("Launch terminated at source.")
             )

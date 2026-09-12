@@ -1,48 +1,49 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% block title %}{{ service.name }}{% endblock %}
 {% block content %}
-{% module_link 'management:release-workspace' hide %}<nav class="nav nav-tabs mb-3"><a class="nav-link" href="{% url 'management:release-workspace' 'versoes' %}?target=service:{{ service.pk }}">Versões e releases</a><a class="nav-link" href="{% url 'management:release-version-create' %}?target=service:{{ service.pk }}">Desenvolver nova versão</a></nav>{% endmodule_link %}
+{% module_link "management:release-workspace" hide %}<nav class="nav nav-tabs mb-3"><a class="nav-link" href="{% url 'management:release-workspace' 'versoes' %}?target=service:{{ service.pk }}">{% translate "Versions and releases" %}</a><a class="nav-link" href="{% url 'management:release-version-create' %}?target=service:{{ service.pk }}">{% translate "Develop new version" %}</a></nav>{% endmodule_link %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }}</p></div>
   <div class="d-flex gap-2">
-    {% if 'portfolio.services.update' in capabilities %}{% module_link 'management:service-edit' hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endmodule_link %}{% endif %}
-    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link 'management:publication-prepare' hide %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">Preparar publicação</button></form>{% endmodule_link %}{% endif %}
+    {% if 'portfolio.services.update' in capabilities %}{% module_link "management:service-edit" hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:service-edit' service.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
+    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="btn btn-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </div>
 <div class="panel">
   <section class="detail-section" aria-labelledby="service-description-title">
-    <h2 id="service-description-title">Descrição do serviço</h2>
+    <h2 id="service-description-title">{% translate "Service description" %}</h2>
     <p class="detail-prose">{{ service.description }}</p>
   </section>
   <section class="detail-section" aria-labelledby="service-classification-title">
-    <h2 id="service-classification-title">Responsabilidade e classificação</h2>
+    <h2 id="service-classification-title">{% translate "Liability and classification" %}</h2>
     <dl class="detail-grid">
-      <div><dt>Proprietário</dt><dd>{% if service.owner %}{{ service.owner.get_full_name|default:service.owner.username }}{% else %}—{% endif %}</dd></div>
-      <div><dt>Categoria</dt><dd>{{ service.category.label|default:"—" }}</dd></div>
-      <div><dt>Capacidade de negócio</dt><dd>{{ service.business_capability.label|default:"—" }}</dd></div>
-      <div><dt>Criticidade</dt><dd>{{ service.get_criticality_display }}</dd></div>
-      <div><dt>Ciclo de vida</dt><dd>{{ service.get_lifecycle_display }}</dd></div>
+      <div><dt>{% translate "Owner" %}</dt><dd>{% if service.owner %}{{ service.owner.get_full_name|default:service.owner.username }}{% else %}—{% endif %}</dd></div>
+      <div><dt>{% translate "Category" %}</dt><dd>{{ service.category.display_label|default:"—" }}</dd></div>
+      <div><dt>{% translate "Business capability" %}</dt><dd>{{ service.business_capability.label|default:"—" }}</dd></div>
+      <div><dt>{% translate "Criticality" %}</dt><dd>{{ service.get_criticality_display }}</dd></div>
+      <div><dt>{% translate "Lifecycle" %}</dt><dd>{{ service.get_lifecycle_display }}</dd></div>
     </dl>
   </section>
   <section class="detail-section" aria-labelledby="service-support-title">
-    <h2 id="service-support-title">Atendimento e disponibilidade</h2>
+    <h2 id="service-support-title">{% translate "Service and availability" %}</h2>
     <dl class="detail-grid">
-      <div><dt>Público</dt><dd>{{ service.audience|default:"—" }}</dd></div>
-      <div><dt>Horário</dt><dd>{{ service.service_hours|default:"—" }}</dd></div>
-      <div><dt>Suporte interno</dt><dd>{{ service.support_contact|default:"—" }}</dd></div>
-      <div><dt>Disponibilidade</dt><dd>{{ service.availability_target|default:"—" }}%</dd></div>
-      <div><dt>RTO / RPO</dt><dd>{{ service.rto_hours|default:"—" }} h / {{ service.rpo_hours|default:"—" }} h</dd></div>
+      <div><dt>{% translate "Public" %}</dt><dd>{{ service.audience|default:"—" }}</dd></div>
+      <div><dt>{% translate "Schedule" %}</dt><dd>{{ service.service_hours|default:"—" }}</dd></div>
+      <div><dt>{% translate "Internal support" %}</dt><dd>{{ service.support_contact|default:"—" }}</dd></div>
+      <div><dt>{% translate "Availability" %}</dt><dd>{{ service.availability_target|default:"—" }}%</dd></div>
+      <div><dt>{% translate "RTO / RPO" %}</dt><dd>{{ service.rto_hours|default:"—" }} {% translate "h/" %} {{ service.rpo_hours|default:"—" }} h</dd></div>
     </dl>
   </section>
 </div>
 <div class="row g-3 mt-1">
-  <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Indicadores</h2>{% module_link 'management:indicator-list' %}<a href="{% url 'management:indicator-list' %}">Ver todos</a>{% endmodule_link %}</div>{% for item in service.indicators.all %}<div class="person-row">{% module_link 'management:indicator-detail' %}<a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>Meta {{ item.target_value }} {{ item.unit_of_measure.label }}</span></div>{% empty %}<p>Nenhum indicador.</p>{% endfor %}</section></div>
-  <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>Continuidade</h2>{% module_link 'management:continuity-list' %}<a href="{% url 'management:continuity-list' %}">Ver planos</a>{% endmodule_link %}</div>{% for item in service.continuity_plans.all %}<div class="person-row">{% module_link 'management:continuity-detail' %}<a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span></div>{% empty %}<p>Nenhum plano.</p>{% endfor %}</section></div>
+  <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>{% translate "Indicators" %}</h2>{% module_link "management:indicator-list" %}<a href="{% url 'management:indicator-list' %}">{% translate "View all" %}</a>{% endmodule_link %}</div>{% for item in service.indicators.all %}<div class="person-row">{% module_link "management:indicator-detail" %}<a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{% translate "Target" %} {{ item.target_value }} {{ item.unit_of_measure.display_label }}</span></div>{% empty %}<p>{% translate "No indicator." %}</p>{% endfor %}</section></div>
+  <div class="col-xl-6"><section class="panel h-100"><div class="panel-heading"><h2>{% translate "Continuity" %}</h2>{% module_link "management:continuity-list" %}<a href="{% url 'management:continuity-list' %}">{% translate "View Plans" %}</a>{% endmodule_link %}</div>{% for item in service.continuity_plans.all %}<div class="person-row">{% module_link "management:continuity-detail" %}<a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span></div>{% empty %}<p>{% translate "No plans." %}</p>{% endfor %}</section></div>
 </div>
 <section class="panel mt-3">
-  <div class="panel-heading"><h2>Processos suportados</h2>{% module_link 'management:topology' %}<a href="{% url 'management:topology' %}?root={{ service.topology_node.pk }}">Ver impacto</a>{% endmodule_link %}</div>
-  {% for item in processes %}<div class="person-row">{% module_link 'management:process-detail' %}<a href="{% url 'management:process-detail' item.process.pk %}">{{ item.label }}</a>{% endmodule_link %}<span>{{ item.process.get_criticality_display }}</span></div>{% empty %}<p>Nenhum processo relacionado.</p>{% endfor %}
+  <div class="panel-heading"><h2>{% translate "Supported cases" %}</h2>{% module_link "management:topology" %}<a href="{% url 'management:topology' %}?root={{ service.topology_node.pk }}">{% translate "View impact" %}</a>{% endmodule_link %}</div>
+  {% for item in processes %}<div class="person-row">{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' item.process.pk %}">{{ item.label }}</a>{% endmodule_link %}<span>{{ item.process.get_criticality_display }}</span></div>{% empty %}<p>{% translate "No related lawsuits." %}</p>{% endfor %}
 </section>
 {% include "management/_planning_relations.html" with planning_object=service %}
-{% if supporting_products %}<section class="panel mt-3"><h2>Produtos que sustentam o serviço</h2>{% for product in supporting_products %}<p>{% module_link 'management:product-detail' %}<a href="{% url 'management:product-detail' product.pk %}">{{ product.name }}</a>{% endmodule_link %}</p>{% endfor %}</section>{% endif %}
+{% if supporting_products %}<section class="panel mt-3"><h2>{% translate "Products supporting the service" %}</h2>{% for product in supporting_products %}<p>{% module_link "management:product-detail" %}<a href="{% url 'management:product-detail' product.pk %}">{{ product.name }}</a>{% endmodule_link %}</p>{% endfor %}</section>{% endif %}
 {% endblock %}

@@ -1,64 +1,65 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load govtic %}
-{% block title %}{{ snapshot.title }} · Governança de TIC{% endblock %}
+{% block title %}{{ snapshot.title }} {% translate "· ICT Governance" %}{% endblock %}
 {% block content %}
-<section class="page-heading"><div class="container"><span class="eyebrow">Informação publicada</span><h1>{{ snapshot.title }}</h1><p>Versão {{ snapshot.revision }} · publicada em {{ snapshot.published_at|date:"d/m/Y H:i" }}</p></div></section>
+<section class="page-heading"><div class="container"><span class="eyebrow">{% translate "Published information" %}</span><h1>{{ snapshot.title }}</h1><p>{% translate "Version" %} {{ snapshot.revision }} {% translate "· published in" %} {{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }}</p></div></section>
 <section class="container section-space">
   <div class="detail-panel">
   {% if resource_type == 'SERVICE' %}
-    <span class="service-type">{{ snapshot.payload.service_type }}</span>
+    <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
     <p class="lead detail-prose">{{ snapshot.payload.description }}</p>
     <dl class="detail-grid">
-      <div><dt>Público-alvo</dt><dd>{{ snapshot.payload.audience|default:"Não informado" }}</dd></div>
-      <div><dt>Horário</dt><dd>{{ snapshot.payload.service_hours|default:"Não informado" }}</dd></div>
-      <div><dt>Disponibilidade</dt><dd>{% if snapshot.payload.availability_target %}{{ snapshot.payload.availability_target }}%{% else %}Não informada{% endif %}</dd></div>
-      <div><dt>RTO / RPO</dt><dd>{{ snapshot.payload.rto_hours|default:"—" }} h / {{ snapshot.payload.rpo_hours|default:"—" }} h</dd></div>
-      <div><dt>Criticidade</dt><dd>{{ snapshot.payload.criticality }}</dd></div>
-      <div class="detail-field-wide"><dt>Como solicitar</dt><dd>{{ snapshot.payload.request_instructions|default:"Consulte a unidade responsável" }}{% if snapshot.payload.request_url %}<br><a href="{{ snapshot.payload.request_url }}">Acessar solicitação</a>{% endif %}</dd></div>
+      <div><dt>{% translate "Target audience" %}</dt><dd>{{ snapshot.payload.audience|default:_("Not reported") }}</dd></div>
+      <div><dt>{% translate "Schedule" %}</dt><dd>{{ snapshot.payload.service_hours|default:_("Not reported") }}</dd></div>
+      <div><dt>{% translate "Availability" %}</dt><dd>{% if snapshot.payload.availability_target %}{{ snapshot.payload.availability_target }}%{% else %}{% translate "Not informed" %}{% endif %}</dd></div>
+      <div><dt>{% translate "RTO / RPO" %}</dt><dd>{{ snapshot.payload.rto_hours|default:"—" }} {% translate "h/" %} {{ snapshot.payload.rpo_hours|default:"—" }} h</dd></div>
+      <div><dt>{% translate "Criticality" %}</dt><dd>{{ snapshot.payload.criticality|snapshot_label:"Criticality" }}</dd></div>
+      <div class="detail-field-wide"><dt>{% translate "How to request" %}</dt><dd>{{ snapshot.payload.request_instructions|default:_("Consult the responsible unit") }}{% if snapshot.payload.request_url %}<br><a href="{{ snapshot.payload.request_url }}">{% translate "Access Request" %}</a>{% endif %}</dd></div>
     </dl>
   {% elif resource_type == 'PROCESS' %}
     <span class="service-type">{{ snapshot.payload.code }} · {{ snapshot.payload.category }}</span>
     <p class="lead detail-prose">{{ snapshot.payload.description }}</p>
     <dl class="detail-grid">
-      <div><dt>Criticidade</dt><dd>{{ snapshot.payload.criticality }}</dd></div>
-      <div><dt>Ciclo de vida</dt><dd>{{ snapshot.payload.lifecycle }}</dd></div>
-      <div><dt>Última revisão</dt><dd>{{ snapshot.payload.last_review|ptbr_date }}</dd></div>
-      <div><dt>Próxima revisão</dt><dd>{{ snapshot.payload.next_review|ptbr_date }}</dd></div>
-      <div><dt>RTO / RPO</dt><dd>{{ snapshot.payload.rto_hours|default:"—" }} h / {{ snapshot.payload.rpo_hours|default:"—" }} h</dd></div>
-      <div><dt>Documentação</dt><dd>{% if snapshot.payload.document_url %}<a href="{{ snapshot.payload.document_url }}" rel="noopener">Acessar documento</a>{% else %}Não informada{% endif %}</dd></div>
-      <div class="detail-field-wide"><dt>Finalidade</dt><dd>{{ snapshot.payload.purpose }}</dd></div>
-      <div class="detail-field-wide"><dt>Entradas</dt><dd class="preline">{{ snapshot.payload.inputs }}</dd></div>
-      <div class="detail-field-wide"><dt>Saídas</dt><dd class="preline">{{ snapshot.payload.outputs }}</dd></div>
+      <div><dt>{% translate "Criticality" %}</dt><dd>{{ snapshot.payload.criticality|snapshot_label:"Criticality" }}</dd></div>
+      <div><dt>{% translate "Lifecycle" %}</dt><dd>{{ snapshot.payload.lifecycle|snapshot_label:"Lifecycle" }}</dd></div>
+      <div><dt>{% translate "Last revision" %}</dt><dd>{{ snapshot.payload.last_review|localized_date }}</dd></div>
+      <div><dt>{% translate "Next revision" %}</dt><dd>{{ snapshot.payload.next_review|localized_date }}</dd></div>
+      <div><dt>{% translate "RTO / RPO" %}</dt><dd>{{ snapshot.payload.rto_hours|default:"—" }} {% translate "h/" %} {{ snapshot.payload.rpo_hours|default:"—" }} h</dd></div>
+      <div><dt>{% translate "Documentation" %}</dt><dd>{% if snapshot.payload.document_url %}<a href="{{ snapshot.payload.document_url }}" rel="noopener">{% translate "Access document" %}</a>{% else %}{% translate "Not informed" %}{% endif %}</dd></div>
+      <div class="detail-field-wide"><dt>{% translate "Purpose" %}</dt><dd>{{ snapshot.payload.purpose }}</dd></div>
+      <div class="detail-field-wide"><dt>{% translate "Inputs" %}</dt><dd class="preline">{{ snapshot.payload.inputs }}</dd></div>
+      <div class="detail-field-wide"><dt>{% translate "Outputs" %}</dt><dd class="preline">{{ snapshot.payload.outputs }}</dd></div>
     </dl>
-    <h2 class="mt-4">Serviços relacionados</h2>
-    {% for item in related_services %}<div class="person-row"><a href="{{ item.get_absolute_url }}">{{ item.payload.name }}</a><span>{{ item.payload.service_type }}</span></div>{% empty %}<p>Nenhum serviço relacionado está publicado.</p>{% endfor %}
+    <h2 class="mt-4">{% translate "Related services" %}</h2>
+    {% for item in related_services %}<div class="person-row"><a href="{{ item.get_absolute_url }}">{{ item.payload.name }}</a><span>{{ item.payload.service_type|snapshot_label:"ServiceType" }}</span></div>{% empty %}<p>{% translate "No related service is published." %}</p>{% endfor %}
   {% elif resource_type == 'SUPPLIER' %}
     <dl class="detail-grid">
-      <div><dt>Razão social</dt><dd>{{ snapshot.payload.legal_name }}</dd></div>
-      <div><dt>Nome fantasia</dt><dd>{{ snapshot.payload.trade_name|default:"—" }}</dd></div>
-      <div><dt>CNPJ</dt><dd>{{ snapshot.payload.cnpj }}</dd></div>
-      <div><dt>Situação</dt><dd>{{ snapshot.payload.status }}</dd></div>
+      <div><dt>{% translate "Legal name" %}</dt><dd>{{ snapshot.payload.legal_name }}</dd></div>
+      <div><dt>{% translate "Trade name" %}</dt><dd>{{ snapshot.payload.trade_name|default:"—" }}</dd></div>
+      <div><dt>{% translate "Tax identifier" %}</dt><dd>{{ snapshot.payload.cnpj }}</dd></div>
+      <div><dt>{% translate "Status" %}</dt><dd>{{ snapshot.payload.status|snapshot_status:resource_type }}</dd></div>
     </dl>
   {% else %}
     <p class="lead detail-prose">{{ snapshot.payload.object }}</p>
     <dl class="detail-grid">
-      <div><dt>Número</dt><dd>{{ snapshot.payload.number }}</dd></div>
-      <div><dt>Fornecedor</dt><dd>{{ snapshot.payload.supplier }}<br><small>{{ snapshot.payload.supplier_cnpj }}</small></dd></div>
-      <div><dt>Vigência</dt><dd>{{ snapshot.payload.start_date|ptbr_date }} a {{ snapshot.payload.end_date|ptbr_date }}</dd></div>
-      <div><dt>Valor vigente</dt><dd>{{ snapshot.payload.current_value|brl }}</dd></div>
-      <div><dt>Situação</dt><dd>{{ snapshot.payload.status }}</dd></div>
-      <div><dt>Renovação</dt><dd>{{ snapshot.payload.renewal_state }}</dd></div>
+      <div><dt>{% translate "Number" %}</dt><dd>{{ snapshot.payload.number }}</dd></div>
+      <div><dt>{% translate "Supplier" %}</dt><dd>{{ snapshot.payload.supplier }}<br><small>{{ snapshot.payload.supplier_cnpj }}</small></dd></div>
+      <div><dt>{% translate "Duration" %}</dt><dd>{{ snapshot.payload.start_date|localized_date }} {% translate "to" %} {{ snapshot.payload.end_date|localized_date }}</dd></div>
+      <div><dt>{% translate "Current value" %}</dt><dd>{{ snapshot.payload.current_value|money }}</dd></div>
+      <div><dt>{% translate "Status" %}</dt><dd>{{ snapshot.payload.status|snapshot_status:resource_type }}</dd></div>
+      <div><dt>{% translate "Renewal" %}</dt><dd>{{ snapshot.payload.renewal_state|snapshot_label:"RenewalState" }}</dd></div>
     </dl>
   {% endif %}
   </div>
   {% if resource_type == 'SERVICE' %}
-    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:services' %}" title="Voltar aos serviços" aria-label="Voltar aos serviços">{% include "_action_icon.html" with name="back" label="Voltar aos serviços" %}</a>
+    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:services' %}" title="{% translate "Back to services" %}" aria-label="{% translate "Back to services" %}">{% include "_action_icon.html" with name="back" label=_("Back to services") %}</a>
   {% elif resource_type == 'PROCESS' %}
-    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:processes' %}" title="Voltar aos processos" aria-label="Voltar aos processos">{% include "_action_icon.html" with name="back" label="Voltar aos processos" %}</a>
+    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:processes' %}" title="{% translate "Back to processes" %}" aria-label="{% translate "Back to processes" %}">{% include "_action_icon.html" with name="back" label=_("Back to processes") %}</a>
   {% elif resource_type == 'SUPPLIER' %}
-    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:suppliers' %}" title="Voltar aos fornecedores" aria-label="Voltar aos fornecedores">{% include "_action_icon.html" with name="back" label="Voltar aos fornecedores" %}</a>
+    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:suppliers' %}" title="{% translate "Return to suppliers" %}" aria-label="{% translate "Return to suppliers" %}">{% include "_action_icon.html" with name="back" label=_("Return to suppliers") %}</a>
   {% else %}
-    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:contracts' %}" title="Voltar aos contratos" aria-label="Voltar aos contratos">{% include "_action_icon.html" with name="back" label="Voltar aos contratos" %}</a>
+    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:contracts' %}" title="{% translate "Return to contracts" %}" aria-label="{% translate "Return to contracts" %}">{% include "_action_icon.html" with name="back" label=_("Return to contracts") %}</a>
   {% endif %}
 </section>
 {% endblock %}

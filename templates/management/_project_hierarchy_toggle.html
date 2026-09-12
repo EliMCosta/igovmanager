@@ -1,1 +1,2 @@
-<button type="button" class="project-hierarchy-toggle" data-hierarchy-toggle="{{ row.id }}" data-title="{{ row.title }}" aria-expanded="true" aria-label="Recolher {{ row.title }}" hidden><span aria-hidden="true">−</span></button><span class="project-hierarchy-spacer" aria-hidden="true"></span>
+{% load i18n %}
+<button type="button" class="project-hierarchy-toggle" data-hierarchy-toggle="{{ row.id }}" data-title="{{ row.title }}" aria-expanded="true" aria-label="{% blocktranslate with value0=row.title %}Collapse {{ value0 }}{% endblocktranslate %}" hidden><span aria-hidden="true">−</span></button><span class="project-hierarchy-spacer" aria-hidden="true"></span>

@@ -1,3 +1,4 @@
+{% load i18n %}
 {% load govtic %}
 {% planning_relations planning_object request.user as planning_links %}
-{% if planning_links %}<section class="panel mt-3"><h2>Vínculos com o planejamento de TIC</h2>{% for link in planning_links %}<div class="version-row">{% module_link link.url %}<a href="{{ link.url }}">{{ link.title }}</a>{% endmodule_link %}<span class="d-block">{{ link.context }}</span></div>{% endfor %}</section>{% endif %}
+{% if planning_links %}<section class="panel mt-3"><h2>{% translate "Links with ICT planning" %}</h2>{% for link in planning_links %}<div class="version-row">{% module_link link.url %}<a href="{{ link.url }}">{{ link.title }}</a>{% endmodule_link %}<span class="d-block">{{ link.context }}</span></div>{% endfor %}</section>{% endif %}

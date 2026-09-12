@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
 
@@ -15,68 +16,117 @@ def grc_upload(instance, filename):
     return f"grc/{instance.pk}/{uuid.uuid4()}{Path(filename).suffix.lower()}"
 
 
+REPORT_KINDS = [
+    ("RISKS", gettext_lazy("Organisational risk management")),
+    ("PERFORMANCE", gettext_lazy("Compliance and performance")),
+]
+REPORT_CADENCES = [
+    ("MONTHLY", gettext_lazy("Monthly")),
+    ("QUARTERLY", gettext_lazy("Quarterly")),
+    ("ANNUAL", gettext_lazy("Annual")),
+]
+
+
 class RiskManagementProgram(TimeStampedUUIDModel):
-    code = models.CharField(max_length=40, unique=True, default="RISCOS-TI")
-    name = models.CharField(max_length=220, default="Programa Institucional de Gestão de Riscos de TI")
+    code = models.CharField(
+        max_length=40, unique=True, default="RISCOS-TI", verbose_name=gettext_lazy("Code")
+    )
+    name = models.CharField(
+        max_length=220,
+        default=gettext_lazy("Organizational IT Risk Management Program"),
+        verbose_name=gettext_lazy("Name"),
+    )
 
     def __str__(self):
         return self.name
 
+    class Meta:
+        verbose_name = gettext_lazy("Risk management program")
+        verbose_name_plural = gettext_lazy("Risk management programs")
+
 
 class RiskInstitutionalOrigin(TimeStampedUUIDModel):
     risk = models.ForeignKey(
-        "governance.GovernanceRisk", on_delete=models.PROTECT, related_name="institutional_origins"
+        "governance.GovernanceRisk",
+        on_delete=models.PROTECT,
+        related_name="institutional_origins",
+        verbose_name=gettext_lazy("Risk of the plan"),
     )
     finding = models.ForeignKey(
-        "compliance.ComplianceFinding", on_delete=models.PROTECT, related_name="institutional_origins"
+        "compliance.ComplianceFinding",
+        on_delete=models.PROTECT,
+        related_name="institutional_origins",
+        verbose_name=gettext_lazy("Finding"),
     )
-    confirmed_at = models.DateTimeField(null=True)
+    confirmed_at = models.DateTimeField(null=True, verbose_name=gettext_lazy("Confirmed at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Risk organizational origin")
+        verbose_name_plural = gettext_lazy("Risk organizational origins")
         constraints = [
             models.UniqueConstraint(fields=["risk", "finding"], name="unique_institutional_risk_origin")
         ]
 
 
 class RiskTreatmentReferral(TimeStampedUUIDModel):
-    risk = models.ForeignKey("governance.GovernanceRisk", on_delete=models.PROTECT, related_name="referrals")
-    authority = models.CharField("Instância destinatária", max_length=220)
-    reference = models.CharField("Protocolo", max_length=120)
-    sent_on = models.DateField("Data do envio", default=timezone.localdate)
-    expected_on = models.DateField("Retorno esperado")
-    sent_document = models.FileField("Documento enviado (PDF)", upload_to=grc_upload, blank=True)
-    sent_document_name = models.CharField(max_length=255, blank=True)
-    sent_sha256 = models.CharField(max_length=64, blank=True)
-    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    treatment_snapshot = models.JSONField(default=dict, editable=False)
-    treatment_hash = models.CharField(max_length=64, editable=False)
+    risk = models.ForeignKey(
+        "governance.GovernanceRisk",
+        on_delete=models.PROTECT,
+        related_name="referrals",
+        verbose_name=gettext_lazy("Risk of the plan"),
+    )
+    authority = models.CharField(gettext_lazy("Addressee body"), max_length=220)
+    reference = models.CharField(gettext_lazy("Protocol"), max_length=120)
+    sent_on = models.DateField(gettext_lazy("Date of shipment"), default=timezone.localdate)
+    expected_on = models.DateField(gettext_lazy("Expected return"))
+    sent_document = models.FileField(gettext_lazy("Sent Document (PDF)"), upload_to=grc_upload, blank=True)
+    sent_document_name = models.CharField(
+        max_length=255, blank=True, verbose_name=gettext_lazy("Sent document name")
+    )
+    sent_sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Sent sha256"))
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Recorded by")
+    )
+    treatment_snapshot = models.JSONField(
+        default=dict, editable=False, verbose_name=gettext_lazy("Treatment snapshot")
+    )
+    treatment_hash = models.CharField(
+        max_length=64, editable=False, verbose_name=gettext_lazy("Treatment hash")
+    )
     outcome = models.CharField(
         max_length=12,
         default="PENDING",
         choices=[
-            ("PENDING", "Aguardando retorno externo"),
-            ("APPROVED", "Aprovado"),
-            ("RETURNED", "Devolvido para ajustes"),
-            ("REJECTED", "Rejeitado"),
+            ("PENDING", gettext_lazy("Awaiting external return")),
+            ("APPROVED", gettext_lazy("Approved")),
+            ("RETURNED", gettext_lazy("Returned for adjustments")),
+            ("REJECTED", gettext_lazy("Rejected")),
         ],
+        verbose_name=gettext_lazy("Result"),
     )
-    decided_on = models.DateField("Data da decisão", null=True, blank=True)
-    notes = models.TextField("Orientação recebida", blank=True)
-    document = models.FileField("Documento PDF", upload_to=grc_upload, blank=True)
-    document_name = models.CharField(max_length=255, blank=True)
-    sha256 = models.CharField(max_length=64, blank=True)
+    decided_on = models.DateField(gettext_lazy("Date of decision"), null=True, blank=True)
+    notes = models.TextField(gettext_lazy("Orientation received"), blank=True)
+    document = models.FileField(gettext_lazy("PDF Document"), upload_to=grc_upload, blank=True)
+    document_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Document name"))
+    sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Sha256"))
     returned_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="recorded_risk_returns"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="recorded_risk_returns",
+        verbose_name=gettext_lazy("Returned by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Risk treatment referral")
+        verbose_name_plural = gettext_lazy("Risk treatment referrals")
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
             old = type(self).objects.get(pk=self.pk)
             if old.outcome != "PENDING":
-                raise ValidationError("O retorno registrado é imutável. Registre novo encaminhamento.")
+                raise ValidationError(gettext("The registered return is immutable. Register new referral."))
             for field in (
                 "risk_id",
                 "authority",
@@ -90,84 +140,148 @@ class RiskTreatmentReferral(TimeStampedUUIDModel):
                 "recorded_by_id",
             ):
                 if getattr(old, field) != getattr(self, field):
-                    raise ValidationError("O encaminhamento enviado é imutável.")
+                    raise ValidationError(gettext("The forwarding sent is immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Preserve o histórico de encaminhamentos.")
+        raise ValidationError(gettext("Preserve referral history."))
 
 
 class RiskTreatmentAction(TimeStampedUUIDModel):
     risk = models.ForeignKey(
-        "governance.GovernanceRisk", on_delete=models.PROTECT, related_name="treatment_actions"
+        "governance.GovernanceRisk",
+        on_delete=models.PROTECT,
+        related_name="treatment_actions",
+        verbose_name=gettext_lazy("Risk of the plan"),
     )
-    task = models.OneToOneField("work.Task", on_delete=models.PROTECT, related_name="risk_treatment_action")
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    task = models.OneToOneField(
+        "work.Task",
+        on_delete=models.PROTECT,
+        related_name="risk_treatment_action",
+        verbose_name=gettext_lazy("Task"),
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Risk treatment action")
+        verbose_name_plural = gettext_lazy("Risk treatment actions")
 
 
 class GRCReportProfile(TimeStampedUUIDModel):
     program = models.ForeignKey(
-        RiskManagementProgram, on_delete=models.PROTECT, null=True, blank=True, related_name="report_profiles"
+        RiskManagementProgram,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="report_profiles",
+        verbose_name=gettext_lazy("Program"),
     )
-    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT, null=True, blank=True)
+    unit = models.ForeignKey(
+        "core.OrganizationUnit",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Unit"),
+    )
     kind = models.CharField(
         max_length=16,
-        choices=[("RISKS", "Gestão institucional de riscos"), ("PERFORMANCE", "Conformidade e desempenho")],
+        choices=REPORT_KINDS,
         default="RISKS",
+        verbose_name=gettext_lazy("List"),
     )
-    name = models.CharField("Nome do modelo", max_length=220)
+    name = models.CharField(gettext_lazy("Template name"), max_length=220)
     cadence = models.CharField(
-        "Periodicidade",
+        gettext_lazy("Frequency"),
         max_length=12,
-        choices=[("MONTHLY", "Mensal"), ("QUARTERLY", "Trimestral"), ("ANNUAL", "Anual")],
+        choices=REPORT_CADENCES,
         default="QUARTERLY",
     )
-    recipients = models.CharField("Destinatários institucionais", max_length=500, default="DIGER")
-    columns = models.JSONField(default=list)
-    filters = models.JSONField(default=dict, blank=True)
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    active = models.BooleanField(default=True)
+    recipients = models.CharField(gettext_lazy("Organisational addressees"), max_length=500, default="DIGER")
+    columns = models.JSONField(default=list, verbose_name=gettext_lazy("Columns"))
+    filters = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Filters"))
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Owner")
+    )
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
 
     def __str__(self):
         return self.name
 
+    class Meta:
+        verbose_name = gettext_lazy("Grc report profile")
+        verbose_name_plural = gettext_lazy("Grc report profiles")
+
 
 class GRCReport(TimeStampedUUIDModel):
     program = models.ForeignKey(
-        RiskManagementProgram, on_delete=models.PROTECT, null=True, blank=True, related_name="reports"
+        RiskManagementProgram,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reports",
+        verbose_name=gettext_lazy("Program"),
     )
-    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT, null=True, blank=True)
-    profile = models.ForeignKey(GRCReportProfile, on_delete=models.PROTECT, null=True, blank=True)
+    unit = models.ForeignKey(
+        "core.OrganizationUnit",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Unit"),
+    )
+    profile = models.ForeignKey(
+        GRCReportProfile,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Profile"),
+    )
     kind = models.CharField(
-        max_length=16, choices=GRCReportProfile._meta.get_field("kind").choices, default="RISKS"
+        max_length=16,
+        choices=GRCReportProfile._meta.get_field("kind").choices,
+        default="RISKS",
+        verbose_name=gettext_lazy("List"),
     )
     cadence = models.CharField(
-        max_length=12, choices=GRCReportProfile._meta.get_field("cadence").choices, default="QUARTERLY"
+        max_length=12,
+        choices=GRCReportProfile._meta.get_field("cadence").choices,
+        default="QUARTERLY",
+        verbose_name=gettext_lazy("Cadence"),
     )
-    period_start = models.DateField("Início do período")
-    period_end = models.DateField("Fim do período")
-    as_of = models.DateField("Data-base", default=timezone.localdate)
-    due_date = models.DateField("Prazo de preparação")
-    recipients = models.CharField("Destinatários", max_length=500, default="DIGER")
-    columns = models.JSONField(default=list)
-    filters = models.JSONField(default=dict, blank=True)
+    period_start = models.DateField(gettext_lazy("Start of period"))
+    period_end = models.DateField(gettext_lazy("End of period"))
+    as_of = models.DateField(gettext_lazy("Reference date"), default=timezone.localdate)
+    due_date = models.DateField(gettext_lazy("Preparation period"))
+    recipients = models.CharField(gettext_lazy("Addressees"), max_length=500, default="DIGER")
+    columns = models.JSONField(default=list, verbose_name=gettext_lazy("Columns"))
+    filters = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Filters"))
     layout = models.CharField(
         max_length=12,
-        choices=[("AUTO", "Automático"), ("TABLE", "Tabela paisagem"), ("CARDS", "Fichas")],
+        choices=[
+            ("AUTO", gettext_lazy("Automatic")),
+            ("TABLE", gettext_lazy("Landscape Table")),
+            ("CARDS", gettext_lazy("Fact sheets")),
+        ],
         default="AUTO",
+        verbose_name=gettext_lazy("Layout"),
     )
     state = models.CharField(
         max_length=12,
         choices=[
-            ("DRAFT", "Rascunho"),
-            ("REVIEW", "Em revisão"),
-            ("RETURNED", "Devolvido"),
-            ("VALIDATED", "Validado"),
+            ("DRAFT", gettext_lazy("Draft")),
+            ("REVIEW", gettext_lazy("In revision")),
+            ("RETURNED", gettext_lazy("Returned")),
+            ("VALIDATED", gettext_lazy("Validated")),
         ],
         default="DRAFT",
+        verbose_name=gettext_lazy("Status"),
     )
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="grc_reports"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="grc_reports",
+        verbose_name=gettext_lazy("Created by"),
     )
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -175,20 +289,31 @@ class GRCReport(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="grc_report_reviews",
+        verbose_name=gettext_lazy("Reviewer"),
     )
-    review_notes = models.TextField(blank=True)
-    snapshot = models.JSONField(default=dict, blank=True, editable=False)
-    content_hash = models.CharField(max_length=64, blank=True, editable=False)
-    validated_at = models.DateTimeField(null=True, editable=False)
-    predecessor = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True)
-    version = models.PositiveIntegerField(default=1)
-    csv_file = models.FileField(upload_to=grc_upload, blank=True)
-    pdf_file = models.FileField(upload_to=grc_upload, blank=True)
-    generation_state = models.CharField(max_length=12, default="PENDING")
-    error = models.TextField(blank=True)
-    file_hashes = models.JSONField(default=dict, blank=True)
+    review_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Review notes"))
+    snapshot = models.JSONField(
+        default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Snapshot")
+    )
+    content_hash = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Content hash")
+    )
+    validated_at = models.DateTimeField(null=True, editable=False, verbose_name=gettext_lazy("Validated at"))
+    predecessor = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, verbose_name=gettext_lazy("Predecessor")
+    )
+    version = models.PositiveIntegerField(default=1, verbose_name=gettext_lazy("GLPI Version"))
+    csv_file = models.FileField(upload_to=grc_upload, blank=True, verbose_name=gettext_lazy("Csv file"))
+    pdf_file = models.FileField(upload_to=grc_upload, blank=True, verbose_name=gettext_lazy("Pdf file"))
+    generation_state = models.CharField(
+        max_length=12, default="PENDING", verbose_name=gettext_lazy("Generation state")
+    )
+    error = models.TextField(blank=True, verbose_name=gettext_lazy("Error"))
+    file_hashes = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("File hashes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Grc report")
+        verbose_name_plural = gettext_lazy("Grc reports")
         ordering = ["-period_end", "-created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -222,36 +347,55 @@ class GRCReport(TimeStampedUUIDModel):
                     "version",
                 )
                 if any(getattr(old, f) != getattr(self, f) for f in fields):
-                    raise ValidationError("O conteúdo submetido é imutável; devolva ou crie nova versão.")
+                    raise ValidationError(
+                        gettext("The submitted content is immutable; return or create new version.")
+                    )
             if old.state == "VALIDATED" and any(
                 getattr(old, field) != getattr(self, field)
                 for field in ("state", "review_notes", "validated_at")
             ):
-                raise ValidationError("Relatório validado é imutável.")
+                raise ValidationError(gettext("Validated report is immutable."))
             if old.generation_state == "READY" and any(
                 getattr(old, field) != getattr(self, field)
                 for field in ("pdf_file", "csv_file", "file_hashes", "generation_state")
             ):
-                raise ValidationError("Os arquivos validados são imutáveis; crie nova versão.")
+                raise ValidationError(gettext("Validated files are immutable; create new version."))
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Preserve o histórico dos relatórios.")
+        raise ValidationError(gettext("Preserve report history."))
 
 
 class GRCReportCorrespondence(TimeStampedUUIDModel):
-    report = models.ForeignKey(GRCReport, on_delete=models.PROTECT, related_name="correspondence")
-    direction = models.CharField(max_length=8, choices=[("SENT", "Envio"), ("RECEIVED", "Retorno")])
-    authority = models.CharField("Instância", max_length=220)
-    reference = models.CharField("Protocolo", max_length=120)
-    occurred_on = models.DateField("Data", default=timezone.localdate)
-    notes = models.TextField("Orientações", blank=True)
-    document = models.FileField(upload_to=grc_upload, blank=True)
-    sha256 = models.CharField(max_length=64, blank=True)
-    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    task = models.ForeignKey("work.Task", on_delete=models.PROTECT, null=True, blank=True)
+    report = models.ForeignKey(
+        GRCReport,
+        on_delete=models.PROTECT,
+        related_name="correspondence",
+        verbose_name=gettext_lazy("Report"),
+    )
+    direction = models.CharField(
+        max_length=8,
+        choices=[("SENT", gettext_lazy("Upload")), ("RECEIVED", gettext_lazy("Return"))],
+        verbose_name=gettext_lazy("Target direction"),
+    )
+    authority = models.CharField(gettext_lazy("Order"), max_length=220)
+    reference = models.CharField(gettext_lazy("Protocol"), max_length=120)
+    occurred_on = models.DateField(gettext_lazy("Date"), default=timezone.localdate)
+    notes = models.TextField(gettext_lazy("Guidelines"), blank=True)
+    document = models.FileField(upload_to=grc_upload, blank=True, verbose_name=gettext_lazy("Document"))
+    sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Sha256"))
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Recorded by")
+    )
+    task = models.ForeignKey(
+        "work.Task", on_delete=models.PROTECT, null=True, blank=True, verbose_name=gettext_lazy("Task")
+    )
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
-            raise ValidationError("Correspondência registrada é imutável.")
+            raise ValidationError(gettext("Registered correspondence is unchangeable."))
         super().save(*args, **kwargs)
+
+    class Meta:
+        verbose_name = gettext_lazy("Grc report correspondence")
+        verbose_name_plural = gettext_lazy("Grc report correspondences")

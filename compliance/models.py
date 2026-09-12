@@ -10,6 +10,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from core.identity import ImmutableIdentityModel
 from core.models import CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
@@ -25,33 +26,45 @@ from governance.models import (
 
 
 class CatalogImportStatus(models.TextChoices):
-    UPLOADED = "UPLOADED", "Recebido"
-    VALIDATING = "VALIDATING", "Validando"
-    VALIDATED = "VALIDATED", "Validado"
-    PROCESSING = "PROCESSING", "Importando"
-    COMPLETED = "COMPLETED", "Concluído"
-    FAILED = "FAILED", "Falhou"
+    UPLOADED = "UPLOADED", gettext_lazy("Received")
+    VALIDATING = "VALIDATING", gettext_lazy("Validating")
+    VALIDATED = "VALIDATED", gettext_lazy("Validated")
+    PROCESSING = "PROCESSING", gettext_lazy("Importing")
+    COMPLETED = "COMPLETED", gettext_lazy("Completed")
+    FAILED = "FAILED", gettext_lazy("Failed")
 
 
 class SCFCatalogImport(TimeStampedUUIDModel):
-    original_name = models.CharField(max_length=255)
-    source_hash = models.CharField(max_length=64, unique=True)
-    source_content = models.BinaryField(null=True, blank=True, editable=False)
+    original_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Original name"))
+    source_hash = models.CharField(max_length=64, unique=True, verbose_name=gettext_lazy("Source hash"))
+    source_content = models.BinaryField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Source content")
+    )
     uploaded_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="scf_catalog_imports"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="scf_catalog_imports",
+        verbose_name=gettext_lazy("Uploaded by"),
     )
     status = models.CharField(
-        max_length=16, choices=CatalogImportStatus.choices, default=CatalogImportStatus.UPLOADED
+        max_length=16,
+        choices=CatalogImportStatus.choices,
+        default=CatalogImportStatus.UPLOADED,
+        verbose_name=gettext_lazy("Status"),
     )
-    detected_version = models.CharField(max_length=32, blank=True)
-    summary = models.JSONField(default=dict, blank=True)
-    diff = models.JSONField(default=dict, blank=True)
-    warnings = models.JSONField(default=list, blank=True)
-    error = models.TextField(blank=True)
-    confirmed_at = models.DateTimeField(null=True, blank=True)
-    completed_at = models.DateTimeField(null=True, blank=True)
+    detected_version = models.CharField(
+        max_length=32, blank=True, verbose_name=gettext_lazy("Detected version")
+    )
+    summary = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Summary"))
+    diff = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Diff"))
+    warnings = models.JSONField(default=list, blank=True, verbose_name=gettext_lazy("Warnings"))
+    error = models.TextField(blank=True, verbose_name=gettext_lazy("Error"))
+    confirmed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Confirmed at"))
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Completed at"))
 
     class Meta:
+        verbose_name = gettext_lazy("SCF catalog import")
+        verbose_name_plural = gettext_lazy("SCF catalog imports")
         ordering = ["-created_at"]
 
     def __str__(self) -> str:
@@ -64,23 +77,28 @@ class ImmutableCatalogModel(ImmutableIdentityModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("O catálogo SCF importado é imutável.")
+            raise ValidationError(gettext("The imported SCF catalogue is unchangeable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("O catálogo SCF importado não pode ser excluído.")
+        raise ValidationError(gettext("The imported SCF catalogue cannot be deleted."))
 
 
 class SCFCatalogRelease(ImmutableCatalogModel, TimeStampedUUIDModel):
-    version = models.CharField(max_length=32, unique=True)
-    source_hash = models.CharField(max_length=64, unique=True)
-    source_name = models.CharField(max_length=255)
+    version = models.CharField(max_length=32, unique=True, verbose_name=gettext_lazy("GLPI Version"))
+    source_hash = models.CharField(max_length=64, unique=True, verbose_name=gettext_lazy("Source hash"))
+    source_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Source name"))
     imported_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="scf_catalog_releases"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="scf_catalog_releases",
+        verbose_name=gettext_lazy("Imported by"),
     )
-    summary = models.JSONField(default=dict)
+    summary = models.JSONField(default=dict, verbose_name=gettext_lazy("Summary"))
 
     class Meta:
+        verbose_name = gettext_lazy("SCF catalog release")
+        verbose_name_plural = gettext_lazy("SCF catalog releases")
         ordering = ["-created_at"]
 
     def __str__(self) -> str:
@@ -88,12 +106,19 @@ class SCFCatalogRelease(ImmutableCatalogModel, TimeStampedUUIDModel):
 
 
 class SCFDomain(ImmutableCatalogModel, TimeStampedUUIDModel):
-    release = models.ForeignKey(SCFCatalogRelease, on_delete=models.PROTECT, related_name="domains")
-    code = models.CharField(max_length=16)
-    name = models.CharField(max_length=220)
-    sort_order = models.PositiveSmallIntegerField(default=0)
+    release = models.ForeignKey(
+        SCFCatalogRelease,
+        on_delete=models.PROTECT,
+        related_name="domains",
+        verbose_name=gettext_lazy("Release"),
+    )
+    code = models.CharField(max_length=16, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=220, verbose_name=gettext_lazy("Name"))
+    sort_order = models.PositiveSmallIntegerField(default=0, verbose_name=gettext_lazy("Display order"))
 
     class Meta:
+        verbose_name = gettext_lazy("SCF domain")
+        verbose_name_plural = gettext_lazy("SCF domains")
         ordering = ["sort_order", "code"]
         constraints = [
             models.UniqueConstraint(fields=["release", "code"], name="uniq_scf_domain_release_code")
@@ -104,42 +129,66 @@ class SCFDomain(ImmutableCatalogModel, TimeStampedUUIDModel):
 
 
 class ControlCadence(models.TextChoices):
-    MONTHLY = "MONTHLY", "Mensal"
-    QUARTERLY = "QUARTERLY", "Trimestral"
-    SEMIANNUAL = "SEMIANNUAL", "Semestral"
-    ANNUAL = "ANNUAL", "Anual"
-    ON_DEMAND = "ON_DEMAND", "Sob demanda"
-    UNSPECIFIED = "UNSPECIFIED", "Não definida"
+    MONTHLY = "MONTHLY", gettext_lazy("Monthly")
+    QUARTERLY = "QUARTERLY", gettext_lazy("Quarterly")
+    SEMIANNUAL = "SEMIANNUAL", gettext_lazy("Semiannual")
+    ANNUAL = "ANNUAL", gettext_lazy("Annual")
+    ON_DEMAND = "ON_DEMAND", gettext_lazy("On demand")
+    UNSPECIFIED = "UNSPECIFIED", gettext_lazy("Undefined")
 
 
 class SCFControl(ImmutableCatalogModel, TimeStampedUUIDModel):
-    release = models.ForeignKey(SCFCatalogRelease, on_delete=models.PROTECT, related_name="controls")
-    domain = models.ForeignKey(SCFDomain, on_delete=models.PROTECT, related_name="controls")
+    release = models.ForeignKey(
+        SCFCatalogRelease,
+        on_delete=models.PROTECT,
+        related_name="controls",
+        verbose_name=gettext_lazy("Release"),
+    )
+    domain = models.ForeignKey(
+        SCFDomain, on_delete=models.PROTECT, related_name="controls", verbose_name=gettext_lazy("Domain")
+    )
     parent = models.ForeignKey(
-        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="children"
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="children",
+        verbose_name=gettext_lazy("Upper unit"),
     )
-    code = models.CharField(max_length=40)
-    source_domain_name = models.CharField(max_length=220)
-    title = models.CharField(max_length=500)
-    description = models.TextField()
+    code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
+    source_domain_name = models.CharField(max_length=220, verbose_name=gettext_lazy("Source domain name"))
+    title = models.CharField(max_length=500, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
     cadence = models.CharField(
-        max_length=16, choices=ControlCadence.choices, default=ControlCadence.UNSPECIFIED
+        max_length=16,
+        choices=ControlCadence.choices,
+        default=ControlCadence.UNSPECIFIED,
+        verbose_name=gettext_lazy("Cadence"),
     )
-    source_cadence = models.CharField(max_length=80, blank=True)
-    question = models.TextField(blank=True)
-    weight = models.PositiveSmallIntegerField(validators=[MinValueValidator(0), MaxValueValidator(10)])
-    pptdf = models.CharField(max_length=40, blank=True)
-    nist_function = models.CharField(max_length=40, blank=True)
-    scrm_tiers = models.JSONField(default=dict, blank=True)
-    solutions = models.JSONField(default=dict, blank=True)
-    maturity_criteria = models.JSONField(default=dict, blank=True)
-    community_reference = models.CharField(max_length=80, blank=True)
-    errata = models.TextField(blank=True)
-    deprecated = models.BooleanField(default=False)
-    content_hash = models.CharField(max_length=64)
-    source_order = models.PositiveIntegerField(default=0)
+    source_cadence = models.CharField(max_length=80, blank=True, verbose_name=gettext_lazy("Source cadence"))
+    question = models.TextField(blank=True, verbose_name=gettext_lazy("Question"))
+    weight = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(0), MaxValueValidator(10)],
+        verbose_name=gettext_lazy("Weight in IMR (%)"),
+    )
+    pptdf = models.CharField(max_length=40, blank=True, verbose_name=gettext_lazy("Pptdf"))
+    nist_function = models.CharField(max_length=40, blank=True, verbose_name=gettext_lazy("Nist function"))
+    scrm_tiers = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Scrm tiers"))
+    solutions = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Solutions"))
+    maturity_criteria = models.JSONField(
+        default=dict, blank=True, verbose_name=gettext_lazy("Maturity criteria")
+    )
+    community_reference = models.CharField(
+        max_length=80, blank=True, verbose_name=gettext_lazy("Community reference")
+    )
+    errata = models.TextField(blank=True, verbose_name=gettext_lazy("Errata"))
+    deprecated = models.BooleanField(default=False, verbose_name=gettext_lazy("Deprecated"))
+    content_hash = models.CharField(max_length=64, verbose_name=gettext_lazy("Content hash"))
+    source_order = models.PositiveIntegerField(default=0, verbose_name=gettext_lazy("Source order"))
 
     class Meta:
+        verbose_name = gettext_lazy("SCF control")
+        verbose_name_plural = gettext_lazy("SCF controls")
         ordering = ["source_order", "code"]
         constraints = [
             models.UniqueConstraint(fields=["release", "code"], name="uniq_scf_control_release_code")
@@ -154,21 +203,30 @@ class SCFControl(ImmutableCatalogModel, TimeStampedUUIDModel):
 
 
 class ReferenceSourceKind(models.TextChoices):
-    PROFILE = "PROFILE", "Perfil SCF"
-    EXTERNAL = "EXTERNAL", "Lei, regulamento ou framework"
+    PROFILE = "PROFILE", gettext_lazy("SCF Profile")
+    EXTERNAL = "EXTERNAL", gettext_lazy("Law, regulation or framework")
 
 
 class SCFReferenceSource(ImmutableCatalogModel, TimeStampedUUIDModel):
-    release = models.ForeignKey(SCFCatalogRelease, on_delete=models.PROTECT, related_name="reference_sources")
-    key = models.CharField(max_length=190)
-    name = models.CharField(max_length=500)
-    raw_header = models.TextField()
-    kind = models.CharField(max_length=12, choices=ReferenceSourceKind.choices)
-    header_lines = models.JSONField(default=list)
-    source_order = models.PositiveIntegerField(default=0)
-    mapping_count = models.PositiveIntegerField(default=0)
+    release = models.ForeignKey(
+        SCFCatalogRelease,
+        on_delete=models.PROTECT,
+        related_name="reference_sources",
+        verbose_name=gettext_lazy("Release"),
+    )
+    key = models.CharField(max_length=190, verbose_name=gettext_lazy("Key"))
+    name = models.CharField(max_length=500, verbose_name=gettext_lazy("Name"))
+    raw_header = models.TextField(verbose_name=gettext_lazy("Raw header"))
+    kind = models.CharField(
+        max_length=12, choices=ReferenceSourceKind.choices, verbose_name=gettext_lazy("List")
+    )
+    header_lines = models.JSONField(default=list, verbose_name=gettext_lazy("Header lines"))
+    source_order = models.PositiveIntegerField(default=0, verbose_name=gettext_lazy("Source order"))
+    mapping_count = models.PositiveIntegerField(default=0, verbose_name=gettext_lazy("Mapping count"))
 
     class Meta:
+        verbose_name = gettext_lazy("SCF reference source")
+        verbose_name_plural = gettext_lazy("SCF reference sources")
         ordering = ["kind", "source_order", "name"]
         constraints = [models.UniqueConstraint(fields=["release", "key"], name="uniq_scf_source_release_key")]
 
@@ -177,10 +235,17 @@ class SCFReferenceSource(ImmutableCatalogModel, TimeStampedUUIDModel):
 
 
 class SCFReference(ImmutableCatalogModel, TimeStampedUUIDModel):
-    source = models.ForeignKey(SCFReferenceSource, on_delete=models.PROTECT, related_name="references")
-    reference = models.TextField()
+    source = models.ForeignKey(
+        SCFReferenceSource,
+        on_delete=models.PROTECT,
+        related_name="references",
+        verbose_name=gettext_lazy("Origin"),
+    )
+    reference = models.TextField(verbose_name=gettext_lazy("Reference"))
 
     class Meta:
+        verbose_name = gettext_lazy("SCF reference")
+        verbose_name_plural = gettext_lazy("SCF references")
         ordering = ["source", "reference"]
         constraints = [
             models.UniqueConstraint(fields=["source", "reference"], name="uniq_scf_source_reference")
@@ -191,11 +256,23 @@ class SCFReference(ImmutableCatalogModel, TimeStampedUUIDModel):
 
 
 class SCFControlReferenceMapping(ImmutableCatalogModel, models.Model):
-    id = models.BigAutoField(primary_key=True)
-    control = models.ForeignKey(SCFControl, on_delete=models.PROTECT, related_name="reference_mappings")
-    reference = models.ForeignKey(SCFReference, on_delete=models.PROTECT, related_name="control_mappings")
+    id = models.BigAutoField(primary_key=True, verbose_name=gettext_lazy("Id"))
+    control = models.ForeignKey(
+        SCFControl,
+        on_delete=models.PROTECT,
+        related_name="reference_mappings",
+        verbose_name=gettext_lazy("Control"),
+    )
+    reference = models.ForeignKey(
+        SCFReference,
+        on_delete=models.PROTECT,
+        related_name="control_mappings",
+        verbose_name=gettext_lazy("Reference"),
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("SCF control reference mapping")
+        verbose_name_plural = gettext_lazy("SCF control reference mappings")
         constraints = [
             models.UniqueConstraint(fields=["control", "reference"], name="uniq_scf_control_reference")
         ]
@@ -203,11 +280,20 @@ class SCFControlReferenceMapping(ImmutableCatalogModel, models.Model):
 
 
 class SCFEvidenceRequest(ImmutableCatalogModel, TimeStampedUUIDModel):
-    release = models.ForeignKey(SCFCatalogRelease, on_delete=models.PROTECT, related_name="evidence_requests")
-    code = models.CharField(max_length=40)
-    controls = models.ManyToManyField(SCFControl, related_name="evidence_requests")
+    release = models.ForeignKey(
+        SCFCatalogRelease,
+        on_delete=models.PROTECT,
+        related_name="evidence_requests",
+        verbose_name=gettext_lazy("Release"),
+    )
+    code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
+    controls = models.ManyToManyField(
+        SCFControl, related_name="evidence_requests", verbose_name=gettext_lazy("Controls")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("SCF evidence request")
+        verbose_name_plural = gettext_lazy("SCF evidence requests")
         ordering = ["code"]
         constraints = [models.UniqueConstraint(fields=["release", "code"], name="uniq_scf_erl_release_code")]
 
@@ -216,11 +302,20 @@ class SCFEvidenceRequest(ImmutableCatalogModel, TimeStampedUUIDModel):
 
 
 class SCFRiskReference(ImmutableCatalogModel, TimeStampedUUIDModel):
-    release = models.ForeignKey(SCFCatalogRelease, on_delete=models.PROTECT, related_name="risk_codes")
-    code = models.CharField(max_length=20)
-    controls = models.ManyToManyField(SCFControl, related_name="risk_references")
+    release = models.ForeignKey(
+        SCFCatalogRelease,
+        on_delete=models.PROTECT,
+        related_name="risk_codes",
+        verbose_name=gettext_lazy("Release"),
+    )
+    code = models.CharField(max_length=20, verbose_name=gettext_lazy("Code"))
+    controls = models.ManyToManyField(
+        SCFControl, related_name="risk_references", verbose_name=gettext_lazy("Controls")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("SCF risk reference")
+        verbose_name_plural = gettext_lazy("SCF risk references")
         ordering = ["code"]
         constraints = [models.UniqueConstraint(fields=["release", "code"], name="uniq_scf_risk_release_code")]
 
@@ -229,11 +324,20 @@ class SCFRiskReference(ImmutableCatalogModel, TimeStampedUUIDModel):
 
 
 class SCFThreatReference(ImmutableCatalogModel, TimeStampedUUIDModel):
-    release = models.ForeignKey(SCFCatalogRelease, on_delete=models.PROTECT, related_name="threat_codes")
-    code = models.CharField(max_length=20)
-    controls = models.ManyToManyField(SCFControl, related_name="threat_references")
+    release = models.ForeignKey(
+        SCFCatalogRelease,
+        on_delete=models.PROTECT,
+        related_name="threat_codes",
+        verbose_name=gettext_lazy("Release"),
+    )
+    code = models.CharField(max_length=20, verbose_name=gettext_lazy("Code"))
+    controls = models.ManyToManyField(
+        SCFControl, related_name="threat_references", verbose_name=gettext_lazy("Controls")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("SCF threat reference")
+        verbose_name_plural = gettext_lazy("SCF threat references")
         ordering = ["code"]
         constraints = [
             models.UniqueConstraint(fields=["release", "code"], name="uniq_scf_threat_release_code")
@@ -244,28 +348,44 @@ class SCFThreatReference(ImmutableCatalogModel, TimeStampedUUIDModel):
 
 
 class ProgramStatus(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    ACTIVE = "ACTIVE", "Ativo"
-    ARCHIVED = "ARCHIVED", "Arquivado"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    ACTIVE = "ACTIVE", gettext_lazy("Active")
+    ARCHIVED = "ARCHIVED", gettext_lazy("Archived")
 
 
 class ComplianceProgram(TimeStampedUUIDModel):
-    code = models.CharField(max_length=40)
-    name = models.CharField(max_length=220)
-    description = models.TextField(blank=True)
+    code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=220, verbose_name=gettext_lazy("Name"))
+    description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
     unit = models.ForeignKey(
-        OrganizationUnit, on_delete=models.PROTECT, null=True, blank=True, related_name="compliance_programs"
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="compliance_programs",
+        verbose_name=gettext_lazy("Unit"),
     )
     parent = models.ForeignKey(
-        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="unit_programs"
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="unit_programs",
+        verbose_name=gettext_lazy("Upper unit"),
     )
-    status = models.CharField(max_length=12, choices=ProgramStatus.choices, default=ProgramStatus.DRAFT)
+    status = models.CharField(
+        max_length=12,
+        choices=ProgramStatus.choices,
+        default=ProgramStatus.DRAFT,
+        verbose_name=gettext_lazy("Status"),
+    )
     current_baseline = models.ForeignKey(
         "BaselineRevision",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="current_for_programs",
+        verbose_name=gettext_lazy("Current baseline"),
     )
     archived_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -273,11 +393,14 @@ class ComplianceProgram(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="archived_compliance_programs",
+        verbose_name=gettext_lazy("Archived by"),
     )
-    archived_at = models.DateTimeField(null=True, blank=True)
-    archive_reason = models.TextField(blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Archived at"))
+    archive_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Archive reason"))
 
     class Meta:
+        verbose_name = gettext_lazy("Compliance program")
+        verbose_name_plural = gettext_lazy("Compliance programs")
         ordering = ["code", "unit__code"]
         constraints = [
             models.UniqueConstraint(
@@ -299,16 +422,24 @@ class ComplianceProgram(TimeStampedUUIDModel):
                 and (previous.unit_id != self.unit_id or previous.parent_id != self.parent_id)
                 and self.baselines.exists()
             ):
-                raise ValidationError("O escopo e a herança não podem mudar após criar uma revisão.")
+                raise ValidationError(
+                    gettext("The scope and inheritance cannot change after creating a review.")
+                )
         if self.parent_id:
             if not self.unit_id:
-                raise ValidationError({"unit": "Programa subordinado deve possuir uma unidade."})
+                raise ValidationError({"unit": gettext("Subordinate program must have a unit.")})
             if self.parent.unit_id or self.parent.parent_id:
-                raise ValidationError({"parent": "A herança aceita somente um programa institucional."})
+                raise ValidationError(
+                    {"parent": gettext("The inheritance accepts only one organizational program.")}
+                )
         elif self.unit_id:
-            raise ValidationError({"parent": "Programa de unidade deve herdar um programa institucional."})
+            raise ValidationError(
+                {"parent": gettext("Unit program shall inherit an organizational programme.")}
+            )
         if self.current_baseline_id and self.current_baseline.program_id != self.pk:
-            raise ValidationError({"current_baseline": "A linha de base ativa deve pertencer ao programa."})
+            raise ValidationError(
+                {"current_baseline": gettext("The active baseline must belong to the program.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -325,28 +456,53 @@ class ComplianceProgram(TimeStampedUUIDModel):
         return self.current_baseline.parent_revision_id != self.parent.current_baseline_id
 
     def __str__(self) -> str:
-        scope = self.unit.code if self.unit_id else "Institucional"
+        scope = self.unit.code if self.unit_id else gettext("Organizational")
         return f"{self.code} — {self.name} ({scope})"
 
 
 class BaselineState(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    ACTIVE = "ACTIVE", "Ativo"
-    SUPERSEDED = "SUPERSEDED", "Substituído"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    ACTIVE = "ACTIVE", gettext_lazy("Active")
+    SUPERSEDED = "SUPERSEDED", gettext_lazy("Replaced")
 
 
 class BaselineRevision(TimeStampedUUIDModel):
-    legacy_unplanned = models.BooleanField(default=False, editable=False)
-    program = models.ForeignKey(ComplianceProgram, on_delete=models.PROTECT, related_name="baselines")
-    release = models.ForeignKey(SCFCatalogRelease, on_delete=models.PROTECT, related_name="program_baselines")
-    parent_revision = models.ForeignKey(
-        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="adopted_by"
+    legacy_unplanned = models.BooleanField(
+        default=False, editable=False, verbose_name=gettext_lazy("Legacy unplanned")
     )
-    revision = models.PositiveIntegerField()
-    state = models.CharField(max_length=12, choices=BaselineState.choices, default=BaselineState.DRAFT)
-    notes = models.TextField(blank=True)
+    program = models.ForeignKey(
+        ComplianceProgram,
+        on_delete=models.PROTECT,
+        related_name="baselines",
+        verbose_name=gettext_lazy("Program"),
+    )
+    release = models.ForeignKey(
+        SCFCatalogRelease,
+        on_delete=models.PROTECT,
+        related_name="program_baselines",
+        verbose_name=gettext_lazy("Release"),
+    )
+    parent_revision = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="adopted_by",
+        verbose_name=gettext_lazy("Parent revision"),
+    )
+    revision = models.PositiveIntegerField(verbose_name=gettext_lazy("Revision"))
+    state = models.CharField(
+        max_length=12,
+        choices=BaselineState.choices,
+        default=BaselineState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
+    )
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_compliance_baselines"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_compliance_baselines",
+        verbose_name=gettext_lazy("Created by"),
     )
     activated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -354,11 +510,14 @@ class BaselineRevision(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="activated_compliance_baselines",
+        verbose_name=gettext_lazy("Activated by"),
     )
-    activated_at = models.DateTimeField(null=True, blank=True)
-    snapshot_hash = models.CharField(max_length=64, blank=True)
+    activated_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Activated at"))
+    snapshot_hash = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Snapshot hash"))
 
     class Meta:
+        verbose_name = gettext_lazy("Baseline revision")
+        verbose_name_plural = gettext_lazy("Baseline revisions")
         ordering = ["program", "-revision"]
         constraints = [
             models.UniqueConstraint(fields=["program", "revision"], name="uniq_program_baseline_revision")
@@ -368,38 +527,46 @@ class BaselineRevision(TimeStampedUUIDModel):
         if self.program.parent_id:
             if not self.parent_revision_id:
                 raise ValidationError(
-                    {"parent_revision": "Linha de base de unidade deve adotar uma revisão institucional."}
+                    {"parent_revision": gettext("Unit baseline shall adopt an organisational review.")}
                 )
             if self.parent_revision.program_id != self.program.parent_id:
                 raise ValidationError(
-                    {"parent_revision": "A revisão não pertence ao programa institucional pai."}
+                    {
+                        "parent_revision": gettext(
+                            "The review does not belong to the parent organizational program."
+                        )
+                    }
                 )
             if self.parent_revision.release_id != self.release_id:
                 raise ValidationError(
-                    {"release": "Linha de base de origem e subordinado devem usar a mesma versão SCF."}
+                    {"release": gettext("Source and subordinate base line shall use the same SCF version.")}
                 )
         elif self.parent_revision_id:
-            raise ValidationError({"parent_revision": "Linha de base institucional não possui revisão pai."})
+            raise ValidationError(
+                {"parent_revision": gettext("Organizational baseline has no parent review.")}
+            )
 
     def __str__(self) -> str:
-        return f"{self.program.code} · revisão {self.revision} · SCF {self.release.version}"
+        return gettext("{value0} · revision {value1} · SCF {value2}").format(
+            value0=f"{self.program.code}", value1=f"{self.revision}", value2=f"{self.release.version}"
+        )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("state").first()
             if previous and previous.state != BaselineState.DRAFT:
-                raise ValidationError("Revisões de linha de base ativadas são imutáveis.")
+                raise ValidationError(gettext("Activated baseline revisions are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state != BaselineState.DRAFT:
-            raise ValidationError("Revisões de linha de base ativadas não podem ser excluídas.")
+            raise ValidationError(gettext("Activated baseline revisions cannot be deleted."))
         return super().delete(*args, **kwargs)
 
 
 class RequirementClass(models.TextChoices):
-    MCR = "MCR", "Requisito mínimo de conformidade"
-    DSR = "DSR", "Requisito discricionário de segurança"
+    MCR = "MCR", gettext_lazy("Minimum compliance requirement")
+    DSR = "DSR", gettext_lazy("Security discretionary requirement")
 
 
 class DraftBaselineComponent:
@@ -412,7 +579,7 @@ class DraftBaselineComponent:
             .get(pk=self.baseline_id)
         )
         if state != BaselineState.DRAFT:
-            raise ValidationError("Os componentes de uma linha de base ativa são imutáveis.")
+            raise ValidationError(gettext("The components of an active baseline are immutable."))
 
     @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -426,33 +593,47 @@ class DraftBaselineComponent:
 
 
 class BaselineRequirementSource(models.TextChoices):
-    SCF_SOURCE = "SCF_SOURCE", "Fonte SCF migrada"
-    LOCAL = "LOCAL", "Obrigação local migrada"
-    NORMATIVE = "NORMATIVE", "Normativo aprovado"
+    SCF_SOURCE = "SCF_SOURCE", gettext_lazy("Migrated SCF Source")
+    LOCAL = "LOCAL", gettext_lazy("Migrated local obligation")
+    NORMATIVE = "NORMATIVE", gettext_lazy("Approved standard")
 
 
 class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
-    baseline = models.ForeignKey(BaselineRevision, on_delete=models.CASCADE, related_name="requirements")
+    baseline = models.ForeignKey(
+        BaselineRevision,
+        on_delete=models.CASCADE,
+        related_name="requirements",
+        verbose_name=gettext_lazy("Baseline"),
+    )
     source_revision = models.ForeignKey(
         GuidingDocumentRevision,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="baseline_snapshots",
+        verbose_name=gettext_lazy("Source revision"),
     )
-    source_type = models.CharField(max_length=12, choices=BaselineRequirementSource.choices)
-    classification = models.CharField(max_length=3, choices=RequirementClass.choices)
-    rationale = models.TextField(blank=True)
-    title = models.CharField(max_length=240)
-    reference = models.CharField(max_length=180)
-    description = models.TextField()
-    url = models.URLField(blank=True)
-    starts_on = models.DateField(null=True, blank=True)
-    ends_on = models.DateField(null=True, blank=True)
-    content_hash = models.CharField(max_length=64)
-    controls = models.ManyToManyField(SCFControl, related_name="baseline_requirement_snapshots")
+    source_type = models.CharField(
+        max_length=12, choices=BaselineRequirementSource.choices, verbose_name=gettext_lazy("Source type")
+    )
+    classification = models.CharField(
+        max_length=3, choices=RequirementClass.choices, verbose_name=gettext_lazy("Classification")
+    )
+    rationale = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))
+    title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
+    reference = models.CharField(max_length=180, verbose_name=gettext_lazy("Reference"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    url = models.URLField(blank=True, verbose_name=gettext_lazy("Url"))
+    starts_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Start of campaign"))
+    ends_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("End of campaign"))
+    content_hash = models.CharField(max_length=64, verbose_name=gettext_lazy("Content hash"))
+    controls = models.ManyToManyField(
+        SCFControl, related_name="baseline_requirement_snapshots", verbose_name=gettext_lazy("Controls")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Baseline requirement snapshot")
+        verbose_name_plural = gettext_lazy("Baseline requirement snapshots")
         ordering = ["reference", "title"]
         constraints = [
             models.UniqueConstraint(
@@ -464,9 +645,9 @@ class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
-            raise ValidationError({"ends_on": "A vigência final deve ser posterior à inicial."})
+            raise ValidationError({"ends_on": gettext("The final period shall be after the initial period.")})
         if self.source_type == BaselineRequirementSource.NORMATIVE and not self.source_revision_id:
-            raise ValidationError({"source_revision": "Selecione a revisão normativa aprovada."})
+            raise ValidationError({"source_revision": gettext("Select the approved normative review.")})
         if self.source_revision_id:
             if (
                 self.source_revision.document.kind
@@ -474,62 +655,103 @@ class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
                 and self.classification != RequirementClass.MCR
             ):
                 raise ValidationError(
-                    {"classification": "Obrigações externas incluídas na linha de base devem ser MCR."}
+                    {"classification": gettext("External obligations included in the baseline shall be RCM.")}
                 )
             if self.source_revision.state != "APPROVED":
-                raise ValidationError({"source_revision": "Selecione uma revisão normativa aprovada."})
+                raise ValidationError({"source_revision": gettext("Select a approved normative review.")})
             if self.source_revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
                 raise ValidationError(
-                    {"source_revision": "Planos institucionais não são requisitos de conformidade."}
+                    {"source_revision": gettext("Organizational plans are not compliance requirements.")}
                 )
             if self.source_revision.document.unit_id not in {None, self.baseline.program.unit_id}:
-                raise ValidationError({"source_revision": "O normativo está fora do escopo do programa."})
+                raise ValidationError(
+                    {"source_revision": gettext("The regulation is out of the scope of the program.")}
+                )
             if self.source_revision.catalog_release_id != self.baseline.release_id:
                 raise ValidationError(
-                    {"source_revision": "O normativo deve usar a mesma versão SCF da linha de base."}
+                    {
+                        "source_revision": gettext(
+                            "The standard shall use the same SCF version of the baseline."
+                        )
+                    }
                 )
 
 
 class BaselineDirectControl(DraftBaselineComponent, TimeStampedUUIDModel):
-    baseline = models.ForeignKey(BaselineRevision, on_delete=models.CASCADE, related_name="direct_controls")
-    control = models.ForeignKey(SCFControl, on_delete=models.PROTECT, related_name="direct_baseline_uses")
-    rationale = models.TextField(blank=True)
+    baseline = models.ForeignKey(
+        BaselineRevision,
+        on_delete=models.CASCADE,
+        related_name="direct_controls",
+        verbose_name=gettext_lazy("Baseline"),
+    )
+    control = models.ForeignKey(
+        SCFControl,
+        on_delete=models.PROTECT,
+        related_name="direct_baseline_uses",
+        verbose_name=gettext_lazy("Control"),
+    )
+    rationale = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))
 
     class Meta:
+        verbose_name = gettext_lazy("Baseline direct control")
+        verbose_name_plural = gettext_lazy("Baseline direct controls")
         constraints = [
             models.UniqueConstraint(fields=["baseline", "control"], name="uniq_baseline_direct_control")
         ]
 
     def clean(self) -> None:
         if self.baseline_id and self.control_id and self.baseline.release_id != self.control.release_id:
-            raise ValidationError({"control": "O controle deve pertencer à versão SCF da linha de base."})
+            raise ValidationError(
+                {"control": gettext("The control must belong to the SCF version of the baseline.")}
+            )
 
 
 class ExecutionMode(models.TextChoices):
-    CENTRAL = "CENTRAL", "Central"
-    LOCAL = "LOCAL", "Local"
+    CENTRAL = "CENTRAL", gettext_lazy("Central")
+    LOCAL = "LOCAL", gettext_lazy("Local")
 
 
 class ProgramControl(TimeStampedUUIDModel):
     products = models.ManyToManyField(
-        "governance.Product", blank=True, related_name="compliance_controls", verbose_name="Produtos"
+        "governance.Product",
+        blank=True,
+        related_name="compliance_controls",
+        verbose_name=gettext_lazy("Products"),
     )
     applications = models.ManyToManyField(
-        "governance.Application", blank=True, related_name="compliance_controls", verbose_name="Aplicações"
+        "governance.Application",
+        blank=True,
+        related_name="compliance_controls",
+        verbose_name=gettext_lazy("Applications"),
     )
     configuration_items = models.ManyToManyField(
         "governance.ConfigurationItem",
         blank=True,
         related_name="compliance_controls",
-        verbose_name="Itens de configuração",
+        verbose_name=gettext_lazy("Configuration Items"),
     )
-    baseline = models.ForeignKey(BaselineRevision, on_delete=models.CASCADE, related_name="controls")
-    control = models.ForeignKey(SCFControl, on_delete=models.PROTECT, related_name="program_controls")
-    classification = models.CharField(max_length=3, choices=RequirementClass.choices)
-    origins = models.JSONField(default=list)
-    inherited = models.BooleanField(default=False)
+    baseline = models.ForeignKey(
+        BaselineRevision,
+        on_delete=models.CASCADE,
+        related_name="controls",
+        verbose_name=gettext_lazy("Baseline"),
+    )
+    control = models.ForeignKey(
+        SCFControl,
+        on_delete=models.PROTECT,
+        related_name="program_controls",
+        verbose_name=gettext_lazy("Control"),
+    )
+    classification = models.CharField(
+        max_length=3, choices=RequirementClass.choices, verbose_name=gettext_lazy("Classification")
+    )
+    origins = models.JSONField(default=list, verbose_name=gettext_lazy("Origins"))
+    inherited = models.BooleanField(default=False, verbose_name=gettext_lazy("Inherited"))
     execution_mode = models.CharField(
-        max_length=8, choices=ExecutionMode.choices, default=ExecutionMode.LOCAL
+        max_length=8,
+        choices=ExecutionMode.choices,
+        default=ExecutionMode.LOCAL,
+        verbose_name=gettext_lazy("Execution mode"),
     )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -537,21 +759,38 @@ class ProgramControl(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="owned_compliance_controls",
+        verbose_name=gettext_lazy("Owner"),
     )
     target_maturity = models.PositiveSmallIntegerField(
-        null=True, blank=True, validators=[MinValueValidator(0), MaxValueValidator(5)]
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Target maturity"),
     )
     cadence = models.CharField(
-        max_length=16, choices=ControlCadence.choices, default=ControlCadence.UNSPECIFIED
+        max_length=16,
+        choices=ControlCadence.choices,
+        default=ControlCadence.UNSPECIFIED,
+        verbose_name=gettext_lazy("Cadence"),
     )
-    next_due = models.DateField(null=True, blank=True)
-    local_title = models.CharField(max_length=500, blank=True)
-    implementation_guidance = models.TextField(blank=True)
-    services = models.ManyToManyField(Service, blank=True, related_name="compliance_controls")
-    processes = models.ManyToManyField(ITProcess, blank=True, related_name="compliance_controls")
-    contracts = models.ManyToManyField(Contract, blank=True, related_name="compliance_controls")
+    next_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Next due"))
+    local_title = models.CharField(max_length=500, blank=True, verbose_name=gettext_lazy("Local title"))
+    implementation_guidance = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Implementation guidance")
+    )
+    services = models.ManyToManyField(
+        Service, blank=True, related_name="compliance_controls", verbose_name=gettext_lazy("Services")
+    )
+    processes = models.ManyToManyField(
+        ITProcess, blank=True, related_name="compliance_controls", verbose_name=gettext_lazy("Processes")
+    )
+    contracts = models.ManyToManyField(
+        Contract, blank=True, related_name="compliance_controls", verbose_name=gettext_lazy("Contracts")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Program control")
+        verbose_name_plural = gettext_lazy("Program controls")
         ordering = ["control__source_order", "control__code"]
         constraints = [
             models.UniqueConstraint(fields=["baseline", "control"], name="uniq_baseline_program_control")
@@ -563,10 +802,12 @@ class ProgramControl(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.baseline_id and self.control_id and self.baseline.release_id != self.control.release_id:
-            raise ValidationError({"control": "O controle deve pertencer à versão SCF da linha de base."})
+            raise ValidationError(
+                {"control": gettext("The control must belong to the SCF version of the baseline.")}
+            )
         if self.owner_id:
             if not self.owner.is_active:
-                raise ValidationError({"owner": "O responsável operacional deve estar ativo."})
+                raise ValidationError({"owner": gettext("The operational manager shall be active.")})
             unit_id = self.baseline.program.unit_id
             if not has_action_capability(
                 self.owner,
@@ -574,7 +815,13 @@ class ProgramControl(TimeStampedUUIDModel):
                 "create" if self._state.adding else "update",
                 unit_id=str(unit_id or ""),
             ):
-                raise ValidationError({"owner": "O responsável operacional não atua no escopo do programa."})
+                raise ValidationError(
+                    {
+                        "owner": gettext(
+                            "The operational manager does not act within the scope of the program."
+                        )
+                    }
+                )
 
     def __str__(self) -> str:
         return f"{self.baseline.program.code}: {self.control.code}"
@@ -589,7 +836,7 @@ class ProgramControl(TimeStampedUUIDModel):
         if baseline_state == BaselineState.DRAFT:
             self.clean()
         if self._state.adding and baseline_state != BaselineState.DRAFT:
-            raise ValidationError("Controles não podem ser adicionados a uma linha de base ativa.")
+            raise ValidationError(gettext("Controls cannot be added to an active baseline."))
         if self.pk and baseline_state != BaselineState.DRAFT:
             previous = type(self).objects.get(pk=self.pk)
             immutable_fields = (
@@ -605,7 +852,7 @@ class ProgramControl(TimeStampedUUIDModel):
                 "implementation_guidance",
             )
             if any(getattr(previous, field) != getattr(self, field) for field in immutable_fields):
-                raise ValidationError("A configuração de uma linha de base ativa é imutável.")
+                raise ValidationError(gettext("The configuration of an active baseline is unchangeable."))
         super().save(*args, **kwargs)
         if baseline_state == BaselineState.DRAFT and self.owner_id:
             ControlResponsibility.objects.get_or_create(
@@ -628,16 +875,16 @@ class ProgramControl(TimeStampedUUIDModel):
             .get(pk=self.baseline_id)
         )
         if state != BaselineState.DRAFT:
-            raise ValidationError("Controles de uma linha de base ativa não podem ser excluídos.")
+            raise ValidationError(gettext("Controls of an active baseline cannot be deleted."))
         return super().delete(*args, **kwargs)
 
 
 class ResponsibilityKind(models.TextChoices):
-    RESPONSIBLE = "R", "Responsável"
-    ACCOUNTABLE = "A", "Prestador de contas"
-    SUPPORTIVE = "S", "Apoio"
-    CONSULTED = "C", "Consultado"
-    INFORMED = "I", "Informado"
+    RESPONSIBLE = "R", gettext_lazy("Owner")
+    ACCOUNTABLE = "A", gettext_lazy("Accountable")
+    SUPPORTIVE = "S", gettext_lazy("Support")
+    CONSULTED = "C", gettext_lazy("Consulted")
+    INFORMED = "I", gettext_lazy("Informed")
 
 
 class ControlResponsibility(TimeStampedUUIDModel):
@@ -645,15 +892,21 @@ class ControlResponsibility(TimeStampedUUIDModel):
         ProgramControl,
         on_delete=models.CASCADE,
         related_name="responsibilities",
+        verbose_name=gettext_lazy("Program control"),
     )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="control_responsibilities",
+        verbose_name=gettext_lazy("User"),
     )
-    responsibility = models.CharField(max_length=1, choices=ResponsibilityKind.choices)
+    responsibility = models.CharField(
+        max_length=1, choices=ResponsibilityKind.choices, verbose_name=gettext_lazy("Responsibility")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Control responsibility")
+        verbose_name_plural = gettext_lazy("Control responsibilities")
         ordering = ["program_control__control__code", "responsibility", "user__username"]
         constraints = [
             models.UniqueConstraint(
@@ -687,9 +940,11 @@ class ControlResponsibility(TimeStampedUUIDModel):
                     or self.responsibility != ResponsibilityKind.RESPONSIBLE
                 )
             ):
-                raise ValidationError("O responsável operacional deve permanecer com o papel R.")
+                raise ValidationError(gettext("The operational manager shall remain with role R."))
         if not self.user.is_active:
-            raise ValidationError({"user": "A responsabilidade deve ser atribuída a uma pessoa ativa."})
+            raise ValidationError(
+                {"user": gettext("The responsibility shall be assigned to an active person.")}
+            )
         unit_id = self.program_control.baseline.program.unit_id
         if not has_action_capability(
             self.user,
@@ -697,7 +952,9 @@ class ControlResponsibility(TimeStampedUUIDModel):
             "read",
             unit_id=str(unit_id or ""),
         ):
-            raise ValidationError({"user": "A pessoa selecionada não possui atuação no escopo do programa."})
+            raise ValidationError(
+                {"user": gettext("The selected person has no role in the scope of the program.")}
+            )
         if (
             self.responsibility == ResponsibilityKind.ACCOUNTABLE
             and type(self)
@@ -708,7 +965,7 @@ class ControlResponsibility(TimeStampedUUIDModel):
             .exclude(pk=self.pk)
             .exists()
         ):
-            raise ValidationError({"responsibility": "Cada controle deve possuir exatamente um papel A."})
+            raise ValidationError({"responsibility": gettext("Each control must have exactly an A-role.")})
 
     @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -718,7 +975,7 @@ class ControlResponsibility(TimeStampedUUIDModel):
             .get(pk=self.program_control.baseline_id)
         )
         if state != BaselineState.DRAFT:
-            raise ValidationError("A matriz RASCI de uma linha de base ativa é imutável.")
+            raise ValidationError(gettext("The RASCI matrix of an active baseline is unchangeable."))
         self.clean()
         super().save(*args, **kwargs)
 
@@ -730,62 +987,78 @@ class ControlResponsibility(TimeStampedUUIDModel):
             .get(pk=self.program_control.baseline_id)
         )
         if state != BaselineState.DRAFT:
-            raise ValidationError("A matriz RASCI de uma linha de base ativa é imutável.")
+            raise ValidationError(gettext("The RASCI matrix of an active baseline is unchangeable."))
         if (
             self.user_id == self.program_control.owner_id
             and self.responsibility == ResponsibilityKind.RESPONSIBLE
         ):
-            raise ValidationError("O responsável operacional deve permanecer com o papel R.")
+            raise ValidationError(gettext("The operational manager shall remain with role R."))
         return super().delete(*args, **kwargs)
 
 
 class ExceptionStatus(models.TextChoices):
-    REQUESTED = "REQUESTED", "Solicitada"
-    APPROVED = "APPROVED", "Aprovada"
-    REJECTED = "REJECTED", "Rejeitada"
-    REVOKED = "REVOKED", "Revogada"
-    EXPIRED = "EXPIRED", "Expirada"
+    REQUESTED = "REQUESTED", gettext_lazy("Requested")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    REJECTED = "REJECTED", gettext_lazy("Rejected")
+    REVOKED = "REVOKED", gettext_lazy("Repealed")
+    EXPIRED = "EXPIRED", gettext_lazy("Expired")
 
 
 class ControlException(TimeStampedUUIDModel):
-    program_control = models.ForeignKey(ProgramControl, on_delete=models.PROTECT, related_name="exceptions")
-    justification = models.TextField()
-    compensating_controls = models.TextField()
-    valid_until = models.DateField()
+    program_control = models.ForeignKey(
+        ProgramControl,
+        on_delete=models.PROTECT,
+        related_name="exceptions",
+        verbose_name=gettext_lazy("Program control"),
+    )
+    justification = models.TextField(verbose_name=gettext_lazy("Reason"))
+    compensating_controls = models.TextField(verbose_name=gettext_lazy("Compensating controls"))
+    valid_until = models.DateField(verbose_name=gettext_lazy("Valid until"))
     status = models.CharField(
-        max_length=12, choices=ExceptionStatus.choices, default=ExceptionStatus.REQUESTED
+        max_length=12,
+        choices=ExceptionStatus.choices,
+        default=ExceptionStatus.REQUESTED,
+        verbose_name=gettext_lazy("Status"),
     )
     requested_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="requested_control_exceptions"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="requested_control_exceptions",
+        verbose_name=gettext_lazy("Requested by"),
     )
-    requested_at = models.DateTimeField(default=timezone.now)
+    requested_at = models.DateTimeField(default=timezone.now, verbose_name=gettext_lazy("Requested at"))
     decided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="decided_control_exceptions",
+        verbose_name=gettext_lazy("Decided by"),
     )
-    decided_at = models.DateTimeField(null=True, blank=True)
-    decision_notes = models.TextField(blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Decided at"))
+    decision_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Decision notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Control exception")
+        verbose_name_plural = gettext_lazy("Control exceptions")
         ordering = ["status", "valid_until"]
         indexes = [models.Index(fields=["status", "valid_until"], name="control_exception_due_idx")]
 
     def clean(self) -> None:
         if self.program_control_id and not self.program_control.inherited:
             raise ValidationError(
-                {"program_control": "Somente controle institucional herdado aceita exceção."}
+                {"program_control": gettext("Only inherited organizational control accepts exception.")}
             )
         if self.program_control_id and self.program_control.classification == RequirementClass.MCR:
             raise ValidationError(
                 {
-                    "program_control": "Uma exceção não pode suspender a avaliação de MCR. Registre e teste a implementação alternativa do controle."
+                    "program_control": gettext(
+                        "An exception cannot suspend the evaluation of RCM. Register and test the alternative implementation of the control."
+                    )
                 }
             )
         if self.valid_until and self.valid_until <= timezone.localdate():
-            raise ValidationError({"valid_until": "A validade deve ser uma data futura."})
+            raise ValidationError({"valid_until": gettext("The validity must be a future date.")})
 
     @property
     def effective(self) -> bool:
@@ -803,84 +1076,127 @@ class ControlTest(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="current_for_tests",
+        verbose_name=gettext_lazy("Approved revision"),
     )
-    program_control = models.ForeignKey(ProgramControl, on_delete=models.CASCADE, related_name="tests")
-    name = models.CharField(max_length=240)
-    objective = models.TextField()
-    procedure = models.TextField()
-    expected_result = models.TextField()
+    program_control = models.ForeignKey(
+        ProgramControl,
+        on_delete=models.CASCADE,
+        related_name="tests",
+        verbose_name=gettext_lazy("Program control"),
+    )
+    name = models.CharField(max_length=240, verbose_name=gettext_lazy("Name"))
+    objective = models.TextField(verbose_name=gettext_lazy("Objective"))
+    procedure = models.TextField(verbose_name=gettext_lazy("Procedure"))
+    expected_result = models.TextField(verbose_name=gettext_lazy("Expected result"))
     default_executor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="default_compliance_tests",
+        verbose_name=gettext_lazy("Default executor"),
     )
-    active = models.BooleanField(default=True)
-    sort_order = models.PositiveSmallIntegerField(default=0)
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+    sort_order = models.PositiveSmallIntegerField(default=0, verbose_name=gettext_lazy("Display order"))
 
     class Meta:
+        verbose_name = gettext_lazy("Control test")
+        verbose_name_plural = gettext_lazy("Control tests")
         ordering = ["sort_order", "name"]
 
 
 class CampaignStatus(models.TextChoices):
-    DRAFT = "DRAFT", "Rascunho"
-    ACTIVE = "ACTIVE", "Em execução"
-    COMPLETED = "COMPLETED", "Concluída"
-    CANCELLED = "CANCELLED", "Cancelada"
+    DRAFT = "DRAFT", gettext_lazy("Draft")
+    ACTIVE = "ACTIVE", gettext_lazy("Running")
+    COMPLETED = "COMPLETED", gettext_lazy("Completed")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
 class AssessmentCampaign(TimeStampedUUIDModel):
-    program = models.ForeignKey(ComplianceProgram, on_delete=models.PROTECT, related_name="campaigns")
-    baseline = models.ForeignKey(BaselineRevision, on_delete=models.PROTECT, related_name="campaigns")
-    name = models.CharField(max_length=240)
-    starts_on = models.DateField()
-    due_date = models.DateField()
-    status = models.CharField(max_length=12, choices=CampaignStatus.choices, default=CampaignStatus.DRAFT)
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_assessment_campaigns"
+    program = models.ForeignKey(
+        ComplianceProgram,
+        on_delete=models.PROTECT,
+        related_name="campaigns",
+        verbose_name=gettext_lazy("Program"),
     )
-    completed_at = models.DateTimeField(null=True, blank=True)
+    baseline = models.ForeignKey(
+        BaselineRevision,
+        on_delete=models.PROTECT,
+        related_name="campaigns",
+        verbose_name=gettext_lazy("Baseline"),
+    )
+    name = models.CharField(max_length=240, verbose_name=gettext_lazy("Name"))
+    starts_on = models.DateField(verbose_name=gettext_lazy("Start of campaign"))
+    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    status = models.CharField(
+        max_length=12,
+        choices=CampaignStatus.choices,
+        default=CampaignStatus.DRAFT,
+        verbose_name=gettext_lazy("Status"),
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_assessment_campaigns",
+        verbose_name=gettext_lazy("Created by"),
+    )
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Completed at"))
     cancelled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="cancelled_assessment_campaigns",
+        verbose_name=gettext_lazy("Cancelled by"),
     )
-    cancelled_at = models.DateTimeField(null=True, blank=True)
-    cancellation_reason = models.TextField(blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Cancelled at"))
+    cancellation_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Cancellation reason"))
 
     class Meta:
+        verbose_name = gettext_lazy("Assessment campaign")
+        verbose_name_plural = gettext_lazy("Assessment campaigns")
         ordering = ["-starts_on", "name"]
 
     def clean(self) -> None:
         if self.baseline_id and self.program_id != self.baseline.program_id:
-            raise ValidationError({"baseline": "A linha de base deve pertencer ao programa."})
+            raise ValidationError({"baseline": gettext("The baseline must belong to the program.")})
         if self.starts_on and self.due_date and self.due_date < self.starts_on:
-            raise ValidationError({"due_date": "O prazo deve ser posterior ao início."})
+            raise ValidationError({"due_date": gettext("The period shall be later than the beginning.")})
 
 
 class AssessmentState(models.TextChoices):
-    DRAFT = "RASCUNHO", "Rascunho"
-    IN_PROGRESS = "EM_EXECUCAO", "Em execução"
-    SUBMITTED = "SUBMETIDA", "Submetida"
-    RETURNED = "DEVOLVIDA", "Devolvida"
-    APPROVED = "APROVADA", "Aprovada"
+    DRAFT = "RASCUNHO", gettext_lazy("Draft")
+    IN_PROGRESS = "EM_EXECUCAO", gettext_lazy("Running")
+    SUBMITTED = "SUBMETIDA", gettext_lazy("Submitted")
+    RETURNED = "DEVOLVIDA", gettext_lazy("Returned")
+    APPROVED = "APROVADA", gettext_lazy("Approved")
 
 
 class ConformityResult(models.TextChoices):
-    CONFORMS = "CONFORME", "Conforme"
-    PARTIAL = "PARCIAL", "Parcialmente conforme"
-    NONCONFORMING = "NAO_CONFORME", "Não conforme"
-    NOT_APPLICABLE = "NAO_APLICAVEL", "Não aplicável"
+    CONFORMS = "CONFORME", gettext_lazy("Compliant")
+    PARTIAL = "PARCIAL", gettext_lazy("Partially compliant")
+    NONCONFORMING = "NAO_CONFORME", gettext_lazy("Not conforming")
+    NOT_APPLICABLE = "NAO_APLICAVEL", gettext_lazy("Not applicable")
 
 
 class ControlAssessment(TimeStampedUUIDModel):
-    campaign = models.ForeignKey(AssessmentCampaign, on_delete=models.PROTECT, related_name="assessments")
-    program_control = models.ForeignKey(ProgramControl, on_delete=models.PROTECT, related_name="assessments")
+    campaign = models.ForeignKey(
+        AssessmentCampaign,
+        on_delete=models.PROTECT,
+        related_name="assessments",
+        verbose_name=gettext_lazy("Campaign"),
+    )
+    program_control = models.ForeignKey(
+        ProgramControl,
+        on_delete=models.PROTECT,
+        related_name="assessments",
+        verbose_name=gettext_lazy("Program control"),
+    )
     executor = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="assigned_control_assessments"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="assigned_control_assessments",
+        verbose_name=gettext_lazy("Executor"),
     )
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -888,35 +1204,52 @@ class ControlAssessment(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="review_control_assessments",
+        verbose_name=gettext_lazy("Reviewer"),
     )
-    due_date = models.DateField()
-    state = models.CharField(max_length=16, choices=AssessmentState.choices, default=AssessmentState.DRAFT)
-    result = models.CharField(max_length=20, choices=ConformityResult.choices, blank=True)
+    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    state = models.CharField(
+        max_length=16,
+        choices=AssessmentState.choices,
+        default=AssessmentState.DRAFT,
+        verbose_name=gettext_lazy("Status"),
+    )
+    result = models.CharField(
+        max_length=20, choices=ConformityResult.choices, blank=True, verbose_name=gettext_lazy("Result")
+    )
     actual_maturity = models.PositiveSmallIntegerField(
-        null=True, blank=True, validators=[MinValueValidator(0), MaxValueValidator(5)]
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(5)],
+        verbose_name=gettext_lazy("Actual maturity"),
     )
-    risks = models.ManyToManyField(GovernanceRisk, blank=True, related_name="control_assessments")
-    justification = models.TextField(blank=True)
-    snapshot = models.JSONField(default=dict, editable=False)
+    risks = models.ManyToManyField(
+        GovernanceRisk, blank=True, related_name="control_assessments", verbose_name=gettext_lazy("Risks")
+    )
+    justification = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))
+    snapshot = models.JSONField(default=dict, editable=False, verbose_name=gettext_lazy("Snapshot"))
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="submitted_control_assessments",
+        verbose_name=gettext_lazy("Submitted by"),
     )
-    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Submitted at"))
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="approved_control_assessments",
+        verbose_name=gettext_lazy("Approved by"),
     )
-    approved_at = models.DateTimeField(null=True, blank=True)
-    review_notes = models.TextField(blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
+    review_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Review notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Control assessment")
+        verbose_name_plural = gettext_lazy("Control assessments")
         ordering = ["state", "due_date", "program_control__control__code"]
         constraints = [
             models.UniqueConstraint(
@@ -936,7 +1269,7 @@ class ControlAssessment(TimeStampedUUIDModel):
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("state").first()
             if previous and previous.state == AssessmentState.APPROVED:
-                raise ValidationError("Avaliações aprovadas são imutáveis.")
+                raise ValidationError(gettext("Approved evaluations are immutable."))
             allowed_transitions = {
                 AssessmentState.DRAFT: {
                     AssessmentState.DRAFT,
@@ -958,18 +1291,18 @@ class ControlAssessment(TimeStampedUUIDModel):
                 },
             }
             if previous and self.state not in allowed_transitions.get(previous.state, set()):
-                raise ValidationError("Transição de estado da avaliação inválida.")
+                raise ValidationError(gettext("Invalid evaluation status transition."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == AssessmentState.APPROVED:
-            raise ValidationError("Avaliações aprovadas não podem ser excluídas.")
+            raise ValidationError(gettext("Approved assessments cannot be excluded."))
         return super().delete(*args, **kwargs)
 
 
 class TestResult(models.TextChoices):
-    PASS = "PASS", "Passar"
-    FAIL = "FAIL", "Falhar"
+    PASS = "PASS", gettext_lazy("Pass")
+    FAIL = "FAIL", gettext_lazy("Fail")
 
 
 class TestExecution(TimeStampedUUIDModel):
@@ -979,14 +1312,26 @@ class TestExecution(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="executions",
+        verbose_name=gettext_lazy("Revision"),
     )
-    assessment = models.ForeignKey(ControlAssessment, on_delete=models.CASCADE, related_name="test_runs")
-    test = models.ForeignKey(ControlTest, on_delete=models.PROTECT, null=True, blank=True)
-    test_snapshot = models.JSONField(default=dict, editable=False)
-    result = models.CharField(max_length=16, choices=TestResult.choices, blank=True)
-    notes = models.TextField(blank=True)
+    assessment = models.ForeignKey(
+        ControlAssessment,
+        on_delete=models.CASCADE,
+        related_name="test_runs",
+        verbose_name=gettext_lazy("Assessment"),
+    )
+    test = models.ForeignKey(
+        ControlTest, on_delete=models.PROTECT, null=True, blank=True, verbose_name=gettext_lazy("Test")
+    )
+    test_snapshot = models.JSONField(default=dict, editable=False, verbose_name=gettext_lazy("Test snapshot"))
+    result = models.CharField(
+        max_length=16, choices=TestResult.choices, blank=True, verbose_name=gettext_lazy("Result")
+    )
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Test execution")
+        verbose_name_plural = gettext_lazy("Test executions")
         ordering = ["created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -998,7 +1343,7 @@ class TestExecution(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.result and self.result not in TestResult.values:
-            raise ValidationError({"result": "Selecione Passar ou Falhar para o teste."})
+            raise ValidationError({"result": gettext("Select Pass or Fail for the test.")})
         if self.assessment_id:
             state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
                 pk=self.assessment_id
@@ -1008,9 +1353,9 @@ class TestExecution(TimeStampedUUIDModel):
                 AssessmentState.IN_PROGRESS,
                 AssessmentState.RETURNED,
             }:
-                raise ValidationError("Testes de avaliação submetida ou aprovada são imutáveis.")
+                raise ValidationError(gettext("Trial tests submitted or approved are immutable."))
             if campaign_status != CampaignStatus.ACTIVE:
-                raise ValidationError("Testes de campanha encerrada são imutáveis.")
+                raise ValidationError(gettext("Campaign tests terminated are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
@@ -1022,15 +1367,15 @@ class TestExecution(TimeStampedUUIDModel):
             AssessmentState.IN_PROGRESS,
             AssessmentState.RETURNED,
         }:
-            raise ValidationError("Testes de avaliação submetida ou aprovada não podem ser excluídos.")
+            raise ValidationError(gettext("Tests submitted or approved may not be excluded."))
         if campaign_status != CampaignStatus.ACTIVE:
-            raise ValidationError("Testes de campanha encerrada não podem ser excluídos.")
+            raise ValidationError(gettext("Campaign tests closed cannot be excluded."))
         return super().delete(*args, **kwargs)
 
 
 class EvidenceKind(models.TextChoices):
-    FILE = "FILE", "Arquivo"
-    LINK = "LINK", "Link"
+    FILE = "FILE", gettext_lazy("File")
+    LINK = "LINK", gettext_lazy("Link")
 
 
 def evidence_upload_path(instance: EvidenceArtifact, filename: str) -> str:
@@ -1039,58 +1384,94 @@ def evidence_upload_path(instance: EvidenceArtifact, filename: str) -> str:
 
 
 class EvidenceArtifact(TimeStampedUUIDModel):
-    program = models.ForeignKey(ComplianceProgram, on_delete=models.PROTECT, related_name="evidence")
+    program = models.ForeignKey(
+        ComplianceProgram,
+        on_delete=models.PROTECT,
+        related_name="evidence",
+        verbose_name=gettext_lazy("Program"),
+    )
     assessment = models.ForeignKey(
-        ControlAssessment, on_delete=models.PROTECT, related_name="evidence", null=True, blank=True
+        ControlAssessment,
+        on_delete=models.PROTECT,
+        related_name="evidence",
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Assessment"),
     )
     test_execution = models.ForeignKey(
-        TestExecution, on_delete=models.PROTECT, related_name="evidence", null=True, blank=True
+        TestExecution,
+        on_delete=models.PROTECT,
+        related_name="evidence",
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Test execution"),
     )
     finding_action = models.ForeignKey(
-        "FindingAction", on_delete=models.PROTECT, related_name="evidence", null=True, blank=True
+        "FindingAction",
+        on_delete=models.PROTECT,
+        related_name="evidence",
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Finding action"),
     )
-    kind = models.CharField(max_length=8, choices=EvidenceKind.choices)
-    title = models.CharField(max_length=240)
-    description = models.TextField(blank=True)
-    url = models.URLField(blank=True)
-    file = models.FileField(upload_to=evidence_upload_path, max_length=500, blank=True)
-    original_name = models.CharField(max_length=255, blank=True)
-    mime_type = models.CharField(max_length=120, blank=True)
-    size = models.PositiveBigIntegerField(default=0)
-    sha256 = models.CharField(max_length=64, blank=True)
-    erl_code = models.CharField(max_length=40, blank=True)
-    shared_with_descendants = models.BooleanField(default=False)
+    kind = models.CharField(max_length=8, choices=EvidenceKind.choices, verbose_name=gettext_lazy("List"))
+    title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
+    url = models.URLField(blank=True, verbose_name=gettext_lazy("Url"))
+    file = models.FileField(
+        upload_to=evidence_upload_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV File")
+    )
+    original_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Original name"))
+    mime_type = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Mime type"))
+    size = models.PositiveBigIntegerField(default=0, verbose_name=gettext_lazy("Size"))
+    sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Sha256"))
+    erl_code = models.CharField(max_length=40, blank=True, verbose_name=gettext_lazy("Erl code"))
+    shared_with_descendants = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("Shared with descendants")
+    )
     uploaded_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="uploaded_compliance_evidence"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="uploaded_compliance_evidence",
+        verbose_name=gettext_lazy("Uploaded by"),
     )
     supersedes = models.ForeignKey(
-        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="successors"
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="successors",
+        verbose_name=gettext_lazy("Supersedes"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("Evidence artifact")
+        verbose_name_plural = gettext_lazy("Evidence artifacts")
         ordering = ["-created_at"]
 
     def clean(self) -> None:
         if self.kind == EvidenceKind.FILE and not self.file:
-            raise ValidationError({"file": "Selecione o arquivo da evidência."})
+            raise ValidationError({"file": gettext("Select the evidence file.")})
         if self.kind == EvidenceKind.FILE and self.url:
-            raise ValidationError({"url": "Evidência em arquivo não pode conter um link."})
+            raise ValidationError({"url": gettext("File evidence cannot contain a link.")})
         if self.kind == EvidenceKind.LINK and not self.url:
-            raise ValidationError({"url": "Informe o endereço da evidência."})
+            raise ValidationError({"url": gettext("Please state the address of the evidence.")})
         if self.kind == EvidenceKind.LINK and self.file:
-            raise ValidationError({"file": "Evidência em link não pode conter um arquivo."})
+            raise ValidationError({"file": gettext("Link evidence cannot contain a file.")})
         if self.assessment_id and self.assessment.campaign.program_id != self.program_id:
-            raise ValidationError({"assessment": "A avaliação deve pertencer ao mesmo programa."})
+            raise ValidationError({"assessment": gettext("The evaluation must belong to the same program.")})
         if self.test_execution_id and self.test_execution.assessment_id != self.assessment_id:
-            raise ValidationError({"test_execution": "O teste deve pertencer à avaliação informada."})
+            raise ValidationError(
+                {"test_execution": gettext("The test must be part of the informed evaluation.")}
+            )
         if self.assessment_id and self.finding_action_id:
             raise ValidationError(
-                "A evidência deve pertencer a uma avaliação ou a uma providência, não a ambas."
+                gettext("The evidence must belong to an evaluation or action, not to both.")
             )
         if self.finding_action_id and self.finding_action.finding.program_id != self.program_id:
-            raise ValidationError({"finding_action": "A providência deve pertencer ao mesmo programa."})
+            raise ValidationError({"finding_action": gettext("Action must belong to the same program.")})
         if self.finding_action_id and self.erl_code:
-            raise ValidationError({"erl_code": "Evidência de providência não utiliza referência ERL."})
+            raise ValidationError({"erl_code": gettext("Evidence of action does not use ERL reference.")})
         if (
             self.erl_code
             and self.assessment_id
@@ -1098,12 +1479,16 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 code=self.erl_code
             ).exists()
         ):
-            raise ValidationError({"erl_code": "O ERL deve estar relacionado ao controle SCF avaliado."})
+            raise ValidationError(
+                {"erl_code": gettext("The ERL should be related to the assessed SCF control.")}
+            )
         if self.supersedes_id and self.supersedes.program_id != self.program_id:
-            raise ValidationError({"supersedes": "A evidência sucedida deve pertencer ao mesmo programa."})
+            raise ValidationError(
+                {"supersedes": gettext("The successful evidence must belong to the same program.")}
+            )
         if self.supersedes_id and bool(self.assessment_id) != bool(self.supersedes.assessment_id):
             raise ValidationError(
-                {"supersedes": ("Evidências de avaliação e de providência não podem suceder umas às outras.")}
+                {"supersedes": (gettext("Evidence of evaluation and action cannot succeed each other."))}
             )
         if (
             self.supersedes_id
@@ -1112,14 +1497,16 @@ class EvidenceArtifact(TimeStampedUUIDModel):
             != self.assessment.program_control.control_id
         ):
             raise ValidationError(
-                {"supersedes": "A evidência sucedida deve estar relacionada ao mesmo controle SCF."}
+                {"supersedes": gettext("Successful evidence should be related to the same SCF control.")}
             )
         if (
             self.supersedes_id
             and self.finding_action_id
             and self.supersedes.finding_action_id != self.finding_action_id
         ):
-            raise ValidationError({"supersedes": "A evidência sucedida deve pertencer à mesma providência."})
+            raise ValidationError(
+                {"supersedes": gettext("Successful evidence must belong to the same action.")}
+            )
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.assessment_id:
@@ -1132,14 +1519,14 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 AssessmentState.RETURNED,
             }:
                 raise ValidationError(
-                    "Evidências de avaliação submetida ou aprovada não podem ser excluídas."
+                    gettext("Evidence of evaluation submitted or approved may not be excluded.")
                 )
             if campaign_status != CampaignStatus.ACTIVE:
-                raise ValidationError("Evidências de campanha encerrada não podem ser excluídas.")
+                raise ValidationError(gettext("End of campaign evidence cannot be excluded."))
         if self.finding_action_id:
             status = FindingAction.objects.values_list("status", flat=True).get(pk=self.finding_action_id)
             if status == FindingActionStatus.COMPLETED:
-                raise ValidationError("Evidências de providência concluída não podem ser excluídas.")
+                raise ValidationError(gettext("Evidence of completed action cannot be excluded."))
         return super().delete(*args, **kwargs)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1152,13 +1539,15 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 AssessmentState.IN_PROGRESS,
                 AssessmentState.RETURNED,
             }:
-                raise ValidationError("Evidências não podem ser anexadas à avaliação submetida ou aprovada.")
+                raise ValidationError(
+                    gettext("Evidence may not be attached to the evaluation submitted or approved.")
+                )
             if campaign_status != CampaignStatus.ACTIVE:
-                raise ValidationError("Evidências não podem ser anexadas a campanha encerrada.")
+                raise ValidationError(gettext("Evidence cannot be attached to the closed campaign."))
         if self._state.adding and self.finding_action_id:
             status = FindingAction.objects.values_list("status", flat=True).get(pk=self.finding_action_id)
             if status == FindingActionStatus.COMPLETED:
-                raise ValidationError("Evidências não podem ser anexadas a providência concluída.")
+                raise ValidationError(gettext("Evidence cannot be attached to the completed action."))
         if self.pk:
             previous = (
                 type(self).objects.select_related("assessment", "finding_action").filter(pk=self.pk).first()
@@ -1173,35 +1562,37 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                     AssessmentState.RETURNED,
                 }
             ):
-                raise ValidationError("Evidências de avaliação submetida ou aprovada são imutáveis.")
+                raise ValidationError(
+                    gettext("Evidence of evaluation submitted or approved is unchangeable.")
+                )
             if previous and previous.assessment_id:
                 campaign_status = AssessmentCampaign.objects.values_list("status", flat=True).get(
                     pk=previous.assessment.campaign_id
                 )
                 if campaign_status != CampaignStatus.ACTIVE:
-                    raise ValidationError("Evidências de campanha encerrada são imutáveis.")
+                    raise ValidationError(gettext("Ended campaign evidence is immutable."))
             if (
                 previous
                 and previous.finding_action_id
                 and previous.finding_action.status == FindingActionStatus.COMPLETED
             ):
-                raise ValidationError("Evidências de providência concluída são imutáveis.")
+                raise ValidationError(gettext("Evidences of completed action are immutable."))
         super().save(*args, **kwargs)
 
 
 class FindingSeverity(models.TextChoices):
-    UNTRIAGED = "UNTRIAGED", "Não triado"
-    LOW = "LOW", "Baixa"
-    MEDIUM = "MEDIUM", "Média"
-    HIGH = "HIGH", "Alta"
-    CRITICAL = "CRITICAL", "Crítica"
+    UNTRIAGED = "UNTRIAGED", gettext_lazy("Untriaged")
+    LOW = "LOW", gettext_lazy("Low")
+    MEDIUM = "MEDIUM", gettext_lazy("Medium")
+    HIGH = "HIGH", gettext_lazy("High")
+    CRITICAL = "CRITICAL", gettext_lazy("Critical")
 
 
 class ExternalAuditEngagementStatus(models.TextChoices):
-    PLANNED = "PLANNED", "Planejada"
-    IN_PROGRESS = "IN_PROGRESS", "Em andamento"
-    REPORT_RECEIVED = "REPORT_RECEIVED", "Relatório recebido"
-    CLOSED = "CLOSED", "Encerrada"
+    PLANNED = "PLANNED", gettext_lazy("Planned")
+    IN_PROGRESS = "IN_PROGRESS", gettext_lazy("In progress")
+    REPORT_RECEIVED = "REPORT_RECEIVED", gettext_lazy("Report received")
+    CLOSED = "CLOSED", gettext_lazy("Closed")
 
 
 class ExternalAuditEngagement(TimeStampedUUIDModel):
@@ -1209,26 +1600,33 @@ class ExternalAuditEngagement(TimeStampedUUIDModel):
         ComplianceProgram,
         on_delete=models.PROTECT,
         related_name="external_audit_engagements",
+        verbose_name=gettext_lazy("Program"),
     )
-    reference = models.CharField(max_length=120)
-    title = models.CharField(max_length=240)
-    audit_firm = models.CharField(max_length=240)
-    scope = models.TextField()
-    starts_on = models.DateField()
-    expected_report_on = models.DateField(null=True, blank=True)
+    reference = models.CharField(max_length=120, verbose_name=gettext_lazy("Reference"))
+    title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
+    audit_firm = models.CharField(max_length=240, verbose_name=gettext_lazy("Audit firm"))
+    scope = models.TextField(verbose_name=gettext_lazy("Coverage"))
+    starts_on = models.DateField(verbose_name=gettext_lazy("Start of campaign"))
+    expected_report_on = models.DateField(
+        null=True, blank=True, verbose_name=gettext_lazy("Expected report on")
+    )
     status = models.CharField(
         max_length=20,
         choices=ExternalAuditEngagementStatus.choices,
         default=ExternalAuditEngagementStatus.PLANNED,
+        verbose_name=gettext_lazy("Status"),
     )
-    notes = models.TextField(blank=True)
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
     registered_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="registered_external_audit_engagements",
+        verbose_name=gettext_lazy("Registered by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("External audit engagement")
+        verbose_name_plural = gettext_lazy("External audit engagements")
         ordering = ["-starts_on", "reference"]
         constraints = [
             models.UniqueConstraint(
@@ -1243,16 +1641,16 @@ class ExternalAuditEngagement(TimeStampedUUIDModel):
     def clean(self) -> None:
         if self.expected_report_on and self.expected_report_on < self.starts_on:
             raise ValidationError(
-                {"expected_report_on": "A previsão do relatório não pode anteceder o início."}
+                {"expected_report_on": gettext("The report's forecast cannot precede the start.")}
             )
 
 
 class ExternalAuditDiligenceStatus(models.TextChoices):
-    RECEIVED = "RECEIVED", "Recebida"
-    IN_PROGRESS = "IN_PROGRESS", "Em atendimento"
-    UNDER_REVIEW = "UNDER_REVIEW", "Em revisão pela 2ª linha"
-    RESPONDED = "RESPONDED", "Respondida"
-    CLOSED = "CLOSED", "Encerrada"
+    RECEIVED = "RECEIVED", gettext_lazy("Received")
+    IN_PROGRESS = "IN_PROGRESS", gettext_lazy("In attendance")
+    UNDER_REVIEW = "UNDER_REVIEW", gettext_lazy("In revision by the 2nd line")
+    RESPONDED = "RESPONDED", gettext_lazy("Answered")
+    CLOSED = "CLOSED", gettext_lazy("Closed")
 
 
 class ExternalAuditDiligence(TimeStampedUUIDModel):
@@ -1260,33 +1658,39 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
         ExternalAuditEngagement,
         on_delete=models.PROTECT,
         related_name="diligences",
+        verbose_name=gettext_lazy("Engagement"),
     )
-    reference = models.CharField(max_length=120)
-    title = models.CharField(max_length=240)
-    request_text = models.TextField()
-    received_on = models.DateField()
-    response_due_date = models.DateField()
+    reference = models.CharField(max_length=120, verbose_name=gettext_lazy("Reference"))
+    title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
+    request_text = models.TextField(verbose_name=gettext_lazy("Request text"))
+    received_on = models.DateField(verbose_name=gettext_lazy("Received on"))
+    response_due_date = models.DateField(verbose_name=gettext_lazy("Response due date"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_external_audit_diligences",
+        verbose_name=gettext_lazy("Owner"),
     )
     status = models.CharField(
         max_length=20,
         choices=ExternalAuditDiligenceStatus.choices,
         default=ExternalAuditDiligenceStatus.RECEIVED,
+        verbose_name=gettext_lazy("Status"),
     )
-    closure_notes = models.TextField(blank=True)
+    closure_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Closure notes"))
     closed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="closed_external_audit_diligences",
+        verbose_name=gettext_lazy("Closed by"),
     )
-    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Closing date"))
 
     class Meta:
+        verbose_name = gettext_lazy("External audit diligence")
+        verbose_name_plural = gettext_lazy("External audit diligences")
         ordering = ["status", "response_due_date", "reference"]
         constraints = [
             models.UniqueConstraint(
@@ -1308,16 +1712,18 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
         if self.received_on and self.engagement_id:
             if self.received_on < self.engagement.starts_on:
                 raise ValidationError(
-                    {"received_on": "A diligência não pode anteceder o início da auditoria."}
+                    {"received_on": gettext("The diligence shall not precede the beginning of the audit.")}
                 )
         if self.response_due_date and self.received_on:
             if self.response_due_date < self.received_on:
                 raise ValidationError(
-                    {"response_due_date": "O prazo de resposta não pode anteceder o recebimento."}
+                    {"response_due_date": gettext("The deadline for reply cannot precede receipt.")}
                 )
         if self.owner_id:
             if not self.owner.is_active:
-                raise ValidationError({"owner": "O responsável pela diligência deve estar ativo."})
+                raise ValidationError(
+                    {"owner": gettext("The person in charge of the stagecoach must be active.")}
+                )
             if not has_action_capability(
                 self.owner,
                 CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
@@ -1325,7 +1731,11 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
                 unit_id=str(self.engagement.program.unit_id or ""),
             ):
                 raise ValidationError(
-                    {"owner": "O responsável pela diligência não atua no escopo do programa."}
+                    {
+                        "owner": gettext(
+                            "The person responsible for the diligence does not act within the scope of the program."
+                        )
+                    }
                 )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1341,7 +1751,7 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
             if previous and any(
                 getattr(previous, field) != getattr(self, field) for field in immutable_fields
             ):
-                raise ValidationError("A solicitação original da diligência é imutável.")
+                raise ValidationError(gettext("The original request of the stagecoach is immutable."))
         super().save(*args, **kwargs)
 
     @property
@@ -1361,9 +1771,9 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
 
 
 class DiligenceArtifactDirection(models.TextChoices):
-    RECEIVED = "RECEIVED", "Recebido com a diligência"
-    RESPONSE = "RESPONSE", "Documento ou evidência da resposta"
-    DELIVERY = "DELIVERY", "Comprovante de envio"
+    RECEIVED = "RECEIVED", gettext_lazy("Received with the request")
+    RESPONSE = "RESPONSE", gettext_lazy("Document or evidence of response")
+    DELIVERY = "DELIVERY", gettext_lazy("Proof of shipment")
 
 
 def diligence_artifact_upload_path(instance: ExternalAuditDiligenceArtifact, filename: str) -> str:
@@ -1376,43 +1786,60 @@ class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
         ExternalAuditDiligence,
         on_delete=models.PROTECT,
         related_name="artifacts",
+        verbose_name=gettext_lazy("Diligence"),
     )
-    direction = models.CharField(max_length=12, choices=DiligenceArtifactDirection.choices)
-    title = models.CharField(max_length=240)
-    description = models.TextField(blank=True)
-    url = models.URLField(blank=True)
-    file = models.FileField(upload_to=diligence_artifact_upload_path, max_length=500, blank=True)
-    original_name = models.CharField(max_length=255, blank=True, editable=False)
-    mime_type = models.CharField(max_length=120, blank=True, editable=False)
-    size = models.PositiveBigIntegerField(default=0, editable=False)
-    sha256 = models.CharField(max_length=64, editable=False)
+    direction = models.CharField(
+        max_length=12,
+        choices=DiligenceArtifactDirection.choices,
+        verbose_name=gettext_lazy("Target direction"),
+    )
+    title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
+    url = models.URLField(blank=True, verbose_name=gettext_lazy("Url"))
+    file = models.FileField(
+        upload_to=diligence_artifact_upload_path,
+        max_length=500,
+        blank=True,
+        verbose_name=gettext_lazy("CSV File"),
+    )
+    original_name = models.CharField(
+        max_length=255, blank=True, editable=False, verbose_name=gettext_lazy("Original name")
+    )
+    mime_type = models.CharField(
+        max_length=120, blank=True, editable=False, verbose_name=gettext_lazy("Mime type")
+    )
+    size = models.PositiveBigIntegerField(default=0, editable=False, verbose_name=gettext_lazy("Size"))
+    sha256 = models.CharField(max_length=64, editable=False, verbose_name=gettext_lazy("Sha256"))
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="uploaded_external_audit_diligence_artifacts",
+        verbose_name=gettext_lazy("Uploaded by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("External audit diligence artifact")
+        verbose_name_plural = gettext_lazy("External audit diligence artifacts")
         ordering = ["direction", "created_at"]
 
     def clean(self) -> None:
         if bool(self.file) == bool(self.url):
-            raise ValidationError("Informe exatamente um arquivo ou um link.")
+            raise ValidationError(gettext("Report exactly a file or a link."))
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError("Documentos de diligência são imutáveis.")
+            raise ValidationError(gettext("Industrious documents are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Documentos de diligência não podem ser excluídos.")
+        raise ValidationError(gettext("Disciplinary documents cannot be excluded."))
 
 
 class DiligenceResponseStatus(models.TextChoices):
-    SUBMITTED = "SUBMITTED", "Submetida"
-    APPROVED = "APPROVED", "Aprovada"
-    REJECTED = "REJECTED", "Devolvida"
-    SENT = "SENT", "Enviada"
+    SUBMITTED = "SUBMITTED", gettext_lazy("Submitted")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    REJECTED = "REJECTED", gettext_lazy("Returned")
+    SENT = "SENT", gettext_lazy("Sent")
 
 
 class ExternalAuditDiligenceResponse(TimeStampedUUIDModel):
@@ -1420,35 +1847,45 @@ class ExternalAuditDiligenceResponse(TimeStampedUUIDModel):
         ExternalAuditDiligence,
         on_delete=models.PROTECT,
         related_name="responses",
+        verbose_name=gettext_lazy("Diligence"),
     )
-    revision = models.PositiveIntegerField()
-    response_text = models.TextField()
-    status = models.CharField(max_length=12, choices=DiligenceResponseStatus.choices)
+    revision = models.PositiveIntegerField(verbose_name=gettext_lazy("Revision"))
+    response_text = models.TextField(verbose_name=gettext_lazy("Response text"))
+    status = models.CharField(
+        max_length=12, choices=DiligenceResponseStatus.choices, verbose_name=gettext_lazy("Status")
+    )
     prepared_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="prepared_external_audit_diligence_responses",
+        verbose_name=gettext_lazy("Prepared by"),
     )
-    review_notes = models.TextField(blank=True)
+    review_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Review notes"))
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="reviewed_external_audit_diligence_responses",
+        verbose_name=gettext_lazy("Reviewed by"),
     )
-    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Reviewed at"))
     sent_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="sent_external_audit_diligence_responses",
+        verbose_name=gettext_lazy("Sent by"),
     )
-    sent_at = models.DateTimeField(null=True, blank=True)
-    delivery_reference = models.CharField(max_length=240, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Sent at"))
+    delivery_reference = models.CharField(
+        max_length=240, blank=True, verbose_name=gettext_lazy("Delivery reference")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("External audit diligence response")
+        verbose_name_plural = gettext_lazy("External audit diligence responses")
         ordering = ["-revision"]
         constraints = [
             models.UniqueConstraint(
@@ -1464,19 +1901,19 @@ class ExternalAuditDiligenceResponse(TimeStampedUUIDModel):
             if previous and any(
                 getattr(previous, field) != getattr(self, field) for field in immutable_fields
             ):
-                raise ValidationError("O conteúdo original da resposta é imutável.")
+                raise ValidationError(gettext("The original content of the answer is unchangeable."))
             if previous and previous.status == DiligenceResponseStatus.SENT:
-                raise ValidationError("Respostas enviadas são imutáveis.")
+                raise ValidationError(gettext("Answers sent are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("O histórico de respostas não pode ser excluído.")
+        raise ValidationError(gettext("The response history cannot be deleted."))
 
 
 class DiligenceExtensionStatus(models.TextChoices):
-    REQUESTED = "REQUESTED", "Solicitada"
-    APPROVED = "APPROVED", "Aprovada"
-    REJECTED = "REJECTED", "Rejeitada"
+    REQUESTED = "REQUESTED", gettext_lazy("Requested")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    REJECTED = "REJECTED", gettext_lazy("Rejected")
 
 
 class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
@@ -1484,19 +1921,22 @@ class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
         ExternalAuditDiligence,
         on_delete=models.PROTECT,
         related_name="deadline_extensions",
+        verbose_name=gettext_lazy("Diligence"),
     )
-    previous_due_date = models.DateField()
-    requested_due_date = models.DateField()
-    justification = models.TextField()
+    previous_due_date = models.DateField(verbose_name=gettext_lazy("Previous due date"))
+    requested_due_date = models.DateField(verbose_name=gettext_lazy("Requested due date"))
+    justification = models.TextField(verbose_name=gettext_lazy("Reason"))
     status = models.CharField(
         max_length=12,
         choices=DiligenceExtensionStatus.choices,
         default=DiligenceExtensionStatus.REQUESTED,
+        verbose_name=gettext_lazy("Status"),
     )
     requested_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="requested_external_audit_diligence_extensions",
+        verbose_name=gettext_lazy("Requested by"),
     )
     decided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1504,11 +1944,14 @@ class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="decided_external_audit_diligence_extensions",
+        verbose_name=gettext_lazy("Decided by"),
     )
-    decided_at = models.DateTimeField(null=True, blank=True)
-    decision_notes = models.TextField(blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Decided at"))
+    decision_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Decision notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("External audit diligence extension")
+        verbose_name_plural = gettext_lazy("External audit diligence extensions")
         ordering = ["-created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -1522,7 +1965,7 @@ class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
         if self.requested_due_date and self.previous_due_date:
             if self.requested_due_date <= self.previous_due_date:
                 raise ValidationError(
-                    {"requested_due_date": "O novo prazo deve ser posterior ao prazo vigente."}
+                    {"requested_due_date": gettext("The new deadline shall be after the current deadline.")}
                 )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1538,13 +1981,13 @@ class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
             if previous and any(
                 getattr(previous, field) != getattr(self, field) for field in immutable_fields
             ):
-                raise ValidationError("A solicitação original de prorrogação é imutável.")
+                raise ValidationError(gettext("The original extension request is unchangeable."))
             if previous and previous.status != DiligenceExtensionStatus.REQUESTED:
-                raise ValidationError("Prorrogações decididas são imutáveis.")
+                raise ValidationError(gettext("Decided prorogations are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("O histórico de prorrogações não pode ser excluído.")
+        raise ValidationError(gettext("The extension history cannot be deleted."))
 
 
 def external_audit_report_upload_path(instance: ExternalAuditReport, filename: str) -> str:
@@ -1557,29 +2000,40 @@ class ExternalAuditReport(TimeStampedUUIDModel):
         ExternalAuditEngagement,
         on_delete=models.PROTECT,
         related_name="reports",
+        verbose_name=gettext_lazy("Engagement"),
     )
     program = models.ForeignKey(
-        ComplianceProgram, on_delete=models.PROTECT, related_name="external_audit_reports"
+        ComplianceProgram,
+        on_delete=models.PROTECT,
+        related_name="external_audit_reports",
+        verbose_name=gettext_lazy("Program"),
     )
-    reference = models.CharField(max_length=120)
-    title = models.CharField(max_length=240)
-    issuer = models.CharField(max_length=240)
-    issued_on = models.DateField()
-    received_on = models.DateField()
-    response_due_date = models.DateField()
-    file = models.FileField(upload_to=external_audit_report_upload_path, max_length=500)
-    original_name = models.CharField(max_length=255, editable=False)
-    mime_type = models.CharField(max_length=120, editable=False)
-    size = models.PositiveBigIntegerField(default=0, editable=False)
-    sha256 = models.CharField(max_length=64, editable=False)
-    notes = models.TextField(blank=True)
+    reference = models.CharField(max_length=120, verbose_name=gettext_lazy("Reference"))
+    title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
+    issuer = models.CharField(max_length=240, verbose_name=gettext_lazy("Issuer"))
+    issued_on = models.DateField(verbose_name=gettext_lazy("Issued on"))
+    received_on = models.DateField(verbose_name=gettext_lazy("Received on"))
+    response_due_date = models.DateField(verbose_name=gettext_lazy("Response due date"))
+    file = models.FileField(
+        upload_to=external_audit_report_upload_path, max_length=500, verbose_name=gettext_lazy("CSV File")
+    )
+    original_name = models.CharField(
+        max_length=255, editable=False, verbose_name=gettext_lazy("Original name")
+    )
+    mime_type = models.CharField(max_length=120, editable=False, verbose_name=gettext_lazy("Mime type"))
+    size = models.PositiveBigIntegerField(default=0, editable=False, verbose_name=gettext_lazy("Size"))
+    sha256 = models.CharField(max_length=64, editable=False, verbose_name=gettext_lazy("Sha256"))
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
     registered_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="registered_external_audit_reports",
+        verbose_name=gettext_lazy("Registered by"),
     )
 
     class Meta:
+        verbose_name = gettext_lazy("External audit report")
+        verbose_name_plural = gettext_lazy("External audit reports")
         ordering = ["-received_on", "reference"]
         constraints = [
             models.UniqueConstraint(
@@ -1593,18 +2047,22 @@ class ExternalAuditReport(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.engagement_id and self.engagement.program_id != self.program_id:
-            raise ValidationError({"engagement": "A auditoria externa deve pertencer ao mesmo programa."})
+            raise ValidationError(
+                {"engagement": gettext("The external audit shall belong to the same programme.")}
+            )
         if self.engagement_id and self.issued_on:
             if self.issued_on < self.engagement.starts_on:
-                raise ValidationError({"issued_on": "O relatório não pode anteceder o início da auditoria."})
+                raise ValidationError(
+                    {"issued_on": gettext("The report shall not precede the beginning of the audit.")}
+                )
         if self.issued_on and self.received_on and self.received_on < self.issued_on:
-            raise ValidationError({"received_on": "O recebimento não pode anteceder a emissão."})
+            raise ValidationError({"received_on": gettext("The receipt may not precede the issue.")})
         if self.received_on and self.response_due_date and self.response_due_date < self.received_on:
             raise ValidationError(
-                {"response_due_date": "O prazo de resposta não pode anteceder o recebimento."}
+                {"response_due_date": gettext("The deadline for reply cannot precede receipt.")}
             )
         if self.sha256 and len(self.sha256) != 64:
-            raise ValidationError({"sha256": "O hash SHA-256 do relatório é inválido."})
+            raise ValidationError({"sha256": gettext("Invalid hash SHA-256 in the report.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
@@ -1628,27 +2086,33 @@ class ExternalAuditReport(TimeStampedUUIDModel):
             if previous and any(
                 getattr(previous, field) != getattr(self, field) for field in immutable_fields
             ):
-                raise ValidationError("A fonte do relatório de auditoria é imutável.")
+                raise ValidationError(gettext("The source of the audit report is unchangeable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("Relatórios de auditoria registrados não podem ser excluídos.")
+        raise ValidationError(gettext("Registered audit reports cannot be deleted."))
 
 
 class RiskDisposition(models.TextChoices):
-    PENDING = "PENDING", "Triagem pendente"
-    LINKED = "LINKED", "Vinculado a risco"
-    NOT_APPLICABLE = "NOT_APPLICABLE", "Não requer vínculo"
+    PENDING = "PENDING", gettext_lazy("Screening pending")
+    LINKED = "LINKED", gettext_lazy("Linked to risk")
+    NOT_APPLICABLE = "NOT_APPLICABLE", gettext_lazy("No link required")
 
 
 class ComplianceFinding(TimeStampedUUIDModel):
-    program = models.ForeignKey(ComplianceProgram, on_delete=models.PROTECT, related_name="findings")
+    program = models.ForeignKey(
+        ComplianceProgram,
+        on_delete=models.PROTECT,
+        related_name="findings",
+        verbose_name=gettext_lazy("Program"),
+    )
     assessment = models.ForeignKey(
         ControlAssessment,
         on_delete=models.PROTECT,
         related_name="findings",
         null=True,
         blank=True,
+        verbose_name=gettext_lazy("Assessment"),
     )
     external_report = models.ForeignKey(
         ExternalAuditReport,
@@ -1656,13 +2120,17 @@ class ComplianceFinding(TimeStampedUUIDModel):
         related_name="findings",
         null=True,
         blank=True,
+        verbose_name=gettext_lazy("External report"),
     )
-    reference = models.CharField(max_length=120, blank=True)
-    title = models.CharField(max_length=240)
-    description = models.TextField()
-    recommendation = models.TextField(blank=True)
+    reference = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Reference"))
+    title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    recommendation = models.TextField(blank=True, verbose_name=gettext_lazy("Recommendation for acceptance"))
     severity = models.CharField(
-        max_length=12, choices=FindingSeverity.choices, default=FindingSeverity.UNTRIAGED
+        max_length=12,
+        choices=FindingSeverity.choices,
+        default=FindingSeverity.UNTRIAGED,
+        verbose_name=gettext_lazy("Severity"),
     )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1670,17 +2138,31 @@ class ComplianceFinding(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="owned_compliance_findings",
+        verbose_name=gettext_lazy("Owner"),
     )
-    response_due_date = models.DateField(null=True, blank=True)
-    remediation_due_date = models.DateField(null=True, blank=True)
-    legacy_workflow = models.JSONField(default=dict, blank=True, editable=False)
+    response_due_date = models.DateField(
+        null=True, blank=True, verbose_name=gettext_lazy("Response due date")
+    )
+    remediation_due_date = models.DateField(
+        null=True, blank=True, verbose_name=gettext_lazy("Remediation due date")
+    )
+    legacy_workflow = models.JSONField(
+        default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Legacy workflow")
+    )
     risk_disposition = models.CharField(
-        max_length=20, choices=RiskDisposition.choices, default=RiskDisposition.PENDING
+        max_length=20,
+        choices=RiskDisposition.choices,
+        default=RiskDisposition.PENDING,
+        verbose_name=gettext_lazy("Risk disposition"),
     )
-    risk_justification = models.TextField(blank=True)
-    risks = models.ManyToManyField(GovernanceRisk, blank=True, related_name="compliance_findings")
+    risk_justification = models.TextField(blank=True, verbose_name=gettext_lazy("Risk justification"))
+    risks = models.ManyToManyField(
+        GovernanceRisk, blank=True, related_name="compliance_findings", verbose_name=gettext_lazy("Risks")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Compliance finding")
+        verbose_name_plural = gettext_lazy("Compliance findings")
         ordering = ["-created_at", "-severity"]
         constraints = [
             models.CheckConstraint(
@@ -1707,43 +2189,61 @@ class ComplianceFinding(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if bool(self.assessment_id) == bool(self.external_report_id):
-            raise ValidationError("Informe exatamente uma origem para o achado.")
+            raise ValidationError(gettext("Report exactly one source for the find."))
         if self.assessment_id:
             if self.assessment.campaign.program_id != self.program_id:
-                raise ValidationError({"assessment": "A avaliação deve pertencer ao mesmo programa."})
+                raise ValidationError(
+                    {"assessment": gettext("The evaluation must belong to the same program.")}
+                )
             if self.response_due_date:
                 raise ValidationError(
-                    {"response_due_date": ("Prazo de resposta só se aplica a achado de relatório externo.")}
+                    {
+                        "response_due_date": (
+                            gettext("Response time only applies to the finding of an external report.")
+                        )
+                    }
                 )
         if self.external_report_id:
             if self.external_report.program_id != self.program_id:
-                raise ValidationError({"external_report": "O relatório deve pertencer ao mesmo programa."})
+                raise ValidationError(
+                    {"external_report": gettext("The report must belong to the same program.")}
+                )
             if not self.reference.strip():
-                raise ValidationError({"reference": "Informe a referência do achado no relatório."})
+                raise ValidationError(
+                    {"reference": gettext("Report the reference to the finding in the report.")}
+                )
             if not self.response_due_date:
-                raise ValidationError({"response_due_date": "Informe o prazo de resposta do achado."})
+                raise ValidationError({"response_due_date": gettext("Report the deadline for the find.")})
             if self.response_due_date and self.response_due_date < self.external_report.received_on:
                 raise ValidationError(
                     {
                         "response_due_date": (
-                            "O prazo de resposta não pode anteceder o recebimento do relatório."
+                            gettext("The deadline for reply shall not precede receipt of the report.")
                         )
                     }
                 )
         if self.risk_disposition == RiskDisposition.NOT_APPLICABLE and not self.risk_justification.strip():
             raise ValidationError(
-                {"risk_justification": "Justifique por que o achado não requer vínculo com risco."}
+                {"risk_justification": gettext("Justify why the finding does not require a link with risk.")}
             )
         if self.owner_id:
             if not self.owner.is_active:
-                raise ValidationError({"owner": "O responsável pelo achado deve estar ativo."})
+                raise ValidationError(
+                    {"owner": gettext("The person responsible for the finding must be active.")}
+                )
             if not has_action_capability(
                 self.owner,
                 CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
                 "create" if self._state.adding else "update",
                 unit_id=str(self.program.unit_id or ""),
             ):
-                raise ValidationError({"owner": "O responsável pelo achado não atua no escopo do programa."})
+                raise ValidationError(
+                    {
+                        "owner": gettext(
+                            "The person responsible for the finding does not act within the scope of the program."
+                        )
+                    }
+                )
         if (
             self.pk
             and self.remediation_due_date
@@ -1752,7 +2252,9 @@ class ComplianceFinding(TimeStampedUUIDModel):
             raise ValidationError(
                 {
                     "remediation_due_date": (
-                        "O prazo do achado não pode anteceder o prazo de uma providência existente."
+                        gettext(
+                            "The date of the finding cannot precede the deadline of an existing provision."
+                        )
                     )
                 }
             )
@@ -1770,11 +2272,13 @@ class ComplianceFinding(TimeStampedUUIDModel):
                 "recommendation",
             )
             if previous and any(getattr(previous, field) != getattr(self, field) for field in source_fields):
-                raise ValidationError("A origem e o conteúdo original do achado são imutáveis.")
+                raise ValidationError(
+                    gettext("The origin and original content of the finding are immutable.")
+                )
             if previous and previous.legacy_workflow != self.legacy_workflow:
-                raise ValidationError("O histórico do antigo fluxo de achados é imutável.")
+                raise ValidationError(gettext("The history of the old flow of findings is unchangeable."))
         if self._state.adding and self.legacy_workflow:
-            raise ValidationError("Novos achados não possuem ciclo de conclusão.")
+            raise ValidationError(gettext("New findings do not have a completion cycle."))
         super().save(*args, **kwargs)
 
     @property
@@ -1785,7 +2289,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
 
     @property
     def risk_link_label(self) -> str:
-        return "Riscos vinculados" if self.risks.exists() else "Vínculo com risco pendente"
+        return gettext("Linked risks") if self.risks.exists() else gettext("Liaison with pending risk")
 
     @property
     def overdue(self) -> bool:
@@ -1805,35 +2309,47 @@ class ComplianceFinding(TimeStampedUUIDModel):
 
 
 class FindingActionStatus(models.TextChoices):
-    OPEN = "OPEN", "Não iniciada"
-    IN_PROGRESS = "IN_PROGRESS", "Em andamento"
-    COMPLETED = "COMPLETED", "Concluída"
+    OPEN = "OPEN", gettext_lazy("Not started")
+    IN_PROGRESS = "IN_PROGRESS", gettext_lazy("In progress")
+    COMPLETED = "COMPLETED", gettext_lazy("Completed")
 
 
 class FindingAction(TimeStampedUUIDModel):
-    finding = models.ForeignKey(ComplianceFinding, on_delete=models.PROTECT, related_name="actions")
-    title = models.CharField(max_length=240)
-    description = models.TextField()
+    finding = models.ForeignKey(
+        ComplianceFinding,
+        on_delete=models.PROTECT,
+        related_name="actions",
+        verbose_name=gettext_lazy("Finding"),
+    )
+    title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="assigned_finding_actions",
+        verbose_name=gettext_lazy("Owner"),
     )
-    due_date = models.DateField()
+    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
     status = models.CharField(
-        max_length=16, choices=FindingActionStatus.choices, default=FindingActionStatus.OPEN
+        max_length=16,
+        choices=FindingActionStatus.choices,
+        default=FindingActionStatus.OPEN,
+        verbose_name=gettext_lazy("Status"),
     )
-    completion_notes = models.TextField(blank=True)
+    completion_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Completion notes"))
     completed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="completed_finding_actions",
+        verbose_name=gettext_lazy("Completed by"),
     )
-    completed_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Completed at"))
 
     class Meta:
+        verbose_name = gettext_lazy("Finding action")
+        verbose_name_plural = gettext_lazy("Finding actions")
         ordering = ["status", "due_date", "title"]
         indexes = [models.Index(fields=["status", "due_date"], name="finding_action_due_idx")]
 
@@ -1845,69 +2361,89 @@ class FindingAction(TimeStampedUUIDModel):
         if not self.finding_id or not self.owner_id:
             return
         if not self.owner.is_active:
-            raise ValidationError({"owner": "O responsável pela providência deve estar ativo."})
+            raise ValidationError({"owner": gettext("The person responsible for the action must be active.")})
         if not has_action_capability(
             self.owner,
             CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
             "create" if self._state.adding else "update",
             unit_id=str(self.finding.program.unit_id or ""),
         ):
-            raise ValidationError({"owner": "O responsável pela providência não atua no escopo do programa."})
+            raise ValidationError(
+                {
+                    "owner": gettext(
+                        "The person responsible for action does not act within the scope of the program."
+                    )
+                }
+            )
         if self.finding.remediation_due_date and self.due_date > self.finding.remediation_due_date:
             raise ValidationError(
-                {"due_date": "O prazo da providência não pode ultrapassar o prazo do achado."}
+                {"due_date": gettext("The period of action may not exceed the deadline of the finding.")}
             )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("status").first()
             if previous and previous.status == FindingActionStatus.COMPLETED:
-                raise ValidationError("Providências concluídas são imutáveis.")
+                raise ValidationError(gettext("Completed actions are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.status == FindingActionStatus.COMPLETED:
-            raise ValidationError("Providências concluídas não podem ser excluídas.")
+            raise ValidationError(gettext("Actions completed cannot be excluded."))
         return super().delete(*args, **kwargs)
 
 
 class FindingResponseStatus(models.TextChoices):
-    SUBMITTED = "SUBMITTED", "Submetida"
-    APPROVED = "APPROVED", "Aprovada"
-    REJECTED = "REJECTED", "Devolvida"
-    SENT = "SENT", "Enviada"
+    SUBMITTED = "SUBMITTED", gettext_lazy("Submitted")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    REJECTED = "REJECTED", gettext_lazy("Returned")
+    SENT = "SENT", gettext_lazy("Sent")
 
 
 class FindingResponse(TimeStampedUUIDModel):
-    finding = models.ForeignKey(ComplianceFinding, on_delete=models.PROTECT, related_name="responses")
-    revision = models.PositiveIntegerField()
-    response_text = models.TextField()
-    status = models.CharField(max_length=12, choices=FindingResponseStatus.choices)
+    finding = models.ForeignKey(
+        ComplianceFinding,
+        on_delete=models.PROTECT,
+        related_name="responses",
+        verbose_name=gettext_lazy("Finding"),
+    )
+    revision = models.PositiveIntegerField(verbose_name=gettext_lazy("Revision"))
+    response_text = models.TextField(verbose_name=gettext_lazy("Response text"))
+    status = models.CharField(
+        max_length=12, choices=FindingResponseStatus.choices, verbose_name=gettext_lazy("Status")
+    )
     prepared_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="prepared_finding_responses",
+        verbose_name=gettext_lazy("Prepared by"),
     )
-    review_notes = models.TextField(blank=True)
+    review_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Review notes"))
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="reviewed_finding_responses",
+        verbose_name=gettext_lazy("Reviewed by"),
     )
-    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Reviewed at"))
     sent_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="sent_finding_responses",
+        verbose_name=gettext_lazy("Sent by"),
     )
-    sent_at = models.DateTimeField(null=True, blank=True)
-    delivery_reference = models.CharField(max_length=240, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Sent at"))
+    delivery_reference = models.CharField(
+        max_length=240, blank=True, verbose_name=gettext_lazy("Delivery reference")
+    )
 
     class Meta:
+        verbose_name = gettext_lazy("Finding response")
+        verbose_name_plural = gettext_lazy("Finding responses")
         ordering = ["-revision"]
         constraints = [
             models.UniqueConstraint(fields=["finding", "revision"], name="uniq_finding_response_revision")
@@ -1920,43 +2456,50 @@ class FindingResponse(TimeStampedUUIDModel):
             if previous and any(
                 getattr(previous, field) != getattr(self, field) for field in immutable_fields
             ):
-                raise ValidationError("O conteúdo original da resposta é imutável.")
+                raise ValidationError(gettext("The original content of the answer is unchangeable."))
             if previous and previous.status == FindingResponseStatus.SENT:
-                raise ValidationError("Respostas enviadas são imutáveis.")
+                raise ValidationError(gettext("Answers sent are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("O histórico de respostas não pode ser excluído.")
+        raise ValidationError(gettext("The response history cannot be deleted."))
 
 
 class FindingDeadlineKind(models.TextChoices):
-    RESPONSE = "RESPONSE", "Prazo de resposta"
-    REMEDIATION = "REMEDIATION", "Prazo das providências"
+    RESPONSE = "RESPONSE", gettext_lazy("Time limit for reply")
+    REMEDIATION = "REMEDIATION", gettext_lazy("Deadline for action")
 
 
 class DeadlineExtensionStatus(models.TextChoices):
-    REQUESTED = "REQUESTED", "Solicitada"
-    APPROVED = "APPROVED", "Aprovada"
-    REJECTED = "REJECTED", "Rejeitada"
+    REQUESTED = "REQUESTED", gettext_lazy("Requested")
+    APPROVED = "APPROVED", gettext_lazy("Approved")
+    REJECTED = "REJECTED", gettext_lazy("Rejected")
 
 
 class FindingDeadlineExtension(TimeStampedUUIDModel):
     finding = models.ForeignKey(
-        ComplianceFinding, on_delete=models.PROTECT, related_name="deadline_extensions"
+        ComplianceFinding,
+        on_delete=models.PROTECT,
+        related_name="deadline_extensions",
+        verbose_name=gettext_lazy("Finding"),
     )
-    kind = models.CharField(max_length=12, choices=FindingDeadlineKind.choices)
-    previous_due_date = models.DateField()
-    requested_due_date = models.DateField()
-    justification = models.TextField()
+    kind = models.CharField(
+        max_length=12, choices=FindingDeadlineKind.choices, verbose_name=gettext_lazy("List")
+    )
+    previous_due_date = models.DateField(verbose_name=gettext_lazy("Previous due date"))
+    requested_due_date = models.DateField(verbose_name=gettext_lazy("Requested due date"))
+    justification = models.TextField(verbose_name=gettext_lazy("Reason"))
     status = models.CharField(
         max_length=12,
         choices=DeadlineExtensionStatus.choices,
         default=DeadlineExtensionStatus.REQUESTED,
+        verbose_name=gettext_lazy("Status"),
     )
     requested_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="requested_finding_deadline_extensions",
+        verbose_name=gettext_lazy("Requested by"),
     )
     decided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1964,11 +2507,14 @@ class FindingDeadlineExtension(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="decided_finding_deadline_extensions",
+        verbose_name=gettext_lazy("Decided by"),
     )
-    decided_at = models.DateTimeField(null=True, blank=True)
-    decision_notes = models.TextField(blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Decided at"))
+    decision_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Decision notes"))
 
     class Meta:
+        verbose_name = gettext_lazy("Finding deadline extension")
+        verbose_name_plural = gettext_lazy("Finding deadline extensions")
         ordering = ["-created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -1982,7 +2528,7 @@ class FindingDeadlineExtension(TimeStampedUUIDModel):
         if self.requested_due_date and self.previous_due_date:
             if self.requested_due_date <= self.previous_due_date:
                 raise ValidationError(
-                    {"requested_due_date": "O novo prazo deve ser posterior ao prazo vigente."}
+                    {"requested_due_date": gettext("The new deadline shall be after the current deadline.")}
                 )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1999,13 +2545,13 @@ class FindingDeadlineExtension(TimeStampedUUIDModel):
             if previous and any(
                 getattr(previous, field) != getattr(self, field) for field in immutable_fields
             ):
-                raise ValidationError("A solicitação original de prorrogação é imutável.")
+                raise ValidationError(gettext("The original extension request is unchangeable."))
             if previous and previous.status != DeadlineExtensionStatus.REQUESTED:
-                raise ValidationError("Prorrogações decididas são imutáveis.")
+                raise ValidationError(gettext("Decided prorogations are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError("O histórico de prorrogações não pode ser excluído.")
+        raise ValidationError(gettext("The extension history cannot be deleted."))
 
 
 class ReportFormat(models.TextChoices):
@@ -2014,10 +2560,10 @@ class ReportFormat(models.TextChoices):
 
 
 class ReportStatus(models.TextChoices):
-    PENDING = "PENDING", "Pendente"
-    PROCESSING = "PROCESSING", "Processando"
-    READY = "READY", "Pronto"
-    FAILED = "FAILED", "Falhou"
+    PENDING = "PENDING", gettext_lazy("Pending")
+    PROCESSING = "PROCESSING", gettext_lazy("Processing")
+    READY = "READY", gettext_lazy("Ready")
+    FAILED = "FAILED", gettext_lazy("Failed")
 
 
 def report_upload_path(instance: ComplianceReport, filename: str) -> str:
@@ -2025,41 +2571,63 @@ def report_upload_path(instance: ComplianceReport, filename: str) -> str:
 
 
 class ComplianceReport(TimeStampedUUIDModel):
-    program = models.ForeignKey(ComplianceProgram, on_delete=models.PROTECT, related_name="reports")
+    program = models.ForeignKey(
+        ComplianceProgram,
+        on_delete=models.PROTECT,
+        related_name="reports",
+        verbose_name=gettext_lazy("Program"),
+    )
     campaign = models.ForeignKey(
-        AssessmentCampaign, on_delete=models.PROTECT, null=True, blank=True, related_name="reports"
+        AssessmentCampaign,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reports",
+        verbose_name=gettext_lazy("Campaign"),
     )
-    format = models.CharField(max_length=4, choices=ReportFormat.choices)
-    status = models.CharField(max_length=12, choices=ReportStatus.choices, default=ReportStatus.PENDING)
+    format = models.CharField(max_length=4, choices=ReportFormat.choices, verbose_name=gettext_lazy("Format"))
+    status = models.CharField(
+        max_length=12,
+        choices=ReportStatus.choices,
+        default=ReportStatus.PENDING,
+        verbose_name=gettext_lazy("Status"),
+    )
     requested_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="compliance_reports"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="compliance_reports",
+        verbose_name=gettext_lazy("Requested by"),
     )
-    snapshot = models.JSONField(default=dict, blank=True)
-    file = models.FileField(upload_to=report_upload_path, max_length=500, blank=True)
-    filename = models.CharField(max_length=255, blank=True)
-    sha256 = models.CharField(max_length=64, blank=True)
-    generated_at = models.DateTimeField(null=True, blank=True)
-    error = models.TextField(blank=True)
+    snapshot = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Snapshot"))
+    file = models.FileField(
+        upload_to=report_upload_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV File")
+    )
+    filename = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Filename"))
+    sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Sha256"))
+    generated_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Generated at"))
+    error = models.TextField(blank=True, verbose_name=gettext_lazy("Error"))
 
     class Meta:
+        verbose_name = gettext_lazy("Compliance report")
+        verbose_name_plural = gettext_lazy("Compliance reports")
         ordering = ["-created_at"]
 
     def clean(self) -> None:
         if self.campaign_id and self.campaign.program_id != self.program_id:
-            raise ValidationError({"campaign": "A campanha deve pertencer ao programa."})
+            raise ValidationError({"campaign": gettext("The campaign must belong to the program.")})
         if self.program_id and not self.campaign_id and not self.program.current_baseline_id:
-            raise ValidationError("O programa precisa possuir uma linha de base ativa para gerar relatório.")
+            raise ValidationError(gettext("The program needs to have an active baseline to generate report."))
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("status").first()
             if previous and previous.status == ReportStatus.READY:
-                raise ValidationError("Relatórios concluídos e seus snapshots são imutáveis.")
+                raise ValidationError(gettext("Completed reports and their snapshots are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.status == ReportStatus.READY:
-            raise ValidationError("Relatórios concluídos não podem ser excluídos.")
+            raise ValidationError(gettext("Completed reports cannot be excluded."))
         return super().delete(*args, **kwargs)
 
 

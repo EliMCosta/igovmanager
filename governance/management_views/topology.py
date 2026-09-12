@@ -12,6 +12,8 @@ from django.db.models import (
 from django.http import HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import (
@@ -95,9 +97,7 @@ def topology(request: HttpRequest) -> HttpResponse:
             "impacted_services": impacted_services,
             "impacted_processes": impacted_processes,
             "can_scope_node": bool(root and root.kind == NodeKind.CI and root.external_source),
-            "can_edit_edges": has_action_capability(
-                request.user, CapabilityCode.TOPOLOGY_MANAGE, "update"
-            ),
+            "can_edit_edges": has_action_capability(request.user, CapabilityCode.TOPOLOGY_MANAGE, "update"),
         },
     )
 
@@ -140,21 +140,21 @@ def topology_inventory_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Rótulo, origem, identificador ou observação",
+                placeholder=gettext("Label, origin, identifier or observation"),
             ),
             choice_filter(
                 "type",
-                "Tipo",
+                gettext("Type"),
                 inventory_type,
-                [("nodes", "Nós ativos"), ("relations", "Relações visíveis")],
-                empty_label="Nós ativos",
+                [("nodes", gettext("We are active.")), ("relations", gettext("Visible relations"))],
+                empty_label=gettext("We are active."),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
-            "relações visíveis" if inventory_type == "relations" else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            gettext("visible relationships") if inventory_type == "relations" else None,
         ],
     )
     return render(
@@ -199,7 +199,10 @@ def topology_matrix(request: HttpRequest) -> HttpResponse:
             "consumer_query": consumer_query,
             "dependency_query": dependency_query,
             "dependency_kind": dependency_kind,
-            "dependency_kinds": ((NodeKind.CI, "Item de configuração"), (NodeKind.CONTRACT, "Contrato")),
+            "dependency_kinds": (
+                (NodeKind.CI, gettext("Configuration Item")),
+                (NodeKind.CONTRACT, gettext("Contract")),
+            ),
         },
     )
 
@@ -240,7 +243,13 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
 
     def rows():
         yield "\ufeff" + writer.writerow(
-            ["Tipo do consumidor", "Consumidor", "Tipo da dependência", "Dependência", "Profundidade"]
+            [
+                gettext("Consumer type"),
+                gettext("Consumer"),
+                gettext("Dependency Type"),
+                gettext("Dependence"),
+                gettext("Depth"),
+            ]
         )
         for item in relations.iterator(chunk_size=1000):
             yield writer.writerow(
@@ -289,14 +298,14 @@ def topology_node_scope(request: HttpRequest, pk) -> HttpResponse:
         ):
             raise PermissionDenied
         form.save()
-        messages.success(request, "Escopo do nó atualizado.")
+        messages.success(request, gettext("Node scope updated."))
         return redirect(f"{reverse('management:topology')}?root={node.pk}")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": f"Definir unidade de {node.label}",
+            "title": format_lazy(gettext_lazy("Set unit of {value0}"), value0=f"{node.label}"),
             "cancel_url": f"{reverse('management:topology')}?root={node.pk}",
         },
     )
@@ -328,7 +337,8 @@ def edge_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         saved = form.save()
         messages.success(
-            request, "Relação atualizada na topologia." if edge else "Relação adicionada à topologia."
+            request,
+            gettext("Relation updated in topology.") if edge else gettext("Relationship added to topology."),
         )
         return redirect(f"{reverse('management:topology')}?root={saved.source_id}")
     return render(
@@ -336,8 +346,10 @@ def edge_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": "Editar relação" if edge else "Nova relação",
-            "submit_confirmation": "Confirma a alteração desta relação de dependência?" if edge else "",
+            "title": gettext("Edit Relationship") if edge else gettext("New Relationship"),
+            "submit_confirmation": gettext("Do you confirm the change in this dependency relationship?")
+            if edge
+            else "",
             "cancel_url": (
                 f"{reverse('management:topology')}?root={edge.source_id}"
                 if edge
@@ -366,7 +378,7 @@ def edge_delete(request: HttpRequest, pk) -> HttpResponse:
     if request.method == "POST":
         reason = request.POST.get("reason", "").strip()
         if not reason:
-            messages.error(request, "Informe a justificativa para remover a relação.")
+            messages.error(request, gettext("Inform the justification for removing the relationship."))
         else:
             source_id = edge.source_id
             with transaction.atomic():
@@ -390,16 +402,18 @@ def edge_delete(request: HttpRequest, pk) -> HttpResponse:
                     metadata={"reason": reason},
                 )
                 edge.delete()
-            messages.success(request, "Relação removida e matriz de alcance recalculada.")
+            messages.success(request, gettext("Recalculated relationship and range matrix."))
             return redirect(f"{reverse('management:topology')}?root={source_id}")
     return render(
         request,
         "management/confirm_action.html",
         {
-            "title": "Remover relação",
+            "title": gettext_lazy("Remove relation"),
             "description": str(edge),
-            "warning": "A relação será removida da topologia e o impacto transitivo será recalculado.",
-            "submit_label": "Remover relação",
+            "warning": gettext(
+                "The relationship will be removed from the topology and the transitive impact will be recalculated."
+            ),
+            "submit_label": gettext("Remove relation"),
             "cancel_url": f"{reverse('management:topology')}?root={edge.source_id}",
         },
     )

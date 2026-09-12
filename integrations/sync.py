@@ -8,6 +8,7 @@ from typing import Any
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from core.models import OrganizationUnit
 from governance.models import (
@@ -21,8 +22,6 @@ from governance.models import (
     SupplierStatus,
     TopologyEdge,
     TopologyNode,
-    normalize_cnpj,
-    validate_cnpj,
 )
 from integrations.glpi import BaseGLPIClient, GLPIError
 from integrations.models import (
@@ -87,18 +86,16 @@ def _decimal(value: Any) -> str | None:
     if value in (None, ""):
         return None
     try:
-        return str(Decimal(str(value)).quantize(Decimal("0.01")))
-    except (InvalidOperation, ValueError):
-        return None
+        from babel.numbers import get_currency_precision
 
+        from core.localization import organization_settings, validate_money
 
-def _safe_cnpj(value: Any) -> str:
-    cnpj = normalize_cnpj(str(value or ""))
-    try:
-        validate_cnpj(cnpj)
-    except ValidationError:
-        return ""
-    return cnpj
+        amount = Decimal(str(value))
+        validate_money(amount)
+        precision = get_currency_precision(organization_settings().currency)
+        return format(amount, f".{precision}f")
+    except (InvalidOperation, ValueError) as exc:
+        raise GLPIError(gettext("Invalid monetary amount received from GLPI.")) from exc
 
 
 def _contract_number_and_year(item: dict, external_id: str, start_date: str | None) -> tuple[str, int]:
@@ -138,7 +135,9 @@ def _duration_months(start: str | None, end: str | None) -> int | None:
     return max(0, months + int(last.day > first.day))
 
 
-def normalize_external(entity_type: str, item_type: str, item: dict, external_id: str) -> dict:
+def normalize_external(
+    entity_type: str, item_type: str, item: dict, external_id: str, *, tax_country: str
+) -> dict:
     if entity_type == ExternalEntityType.CI:
         return {
             "label": str(item.get("name") or f"{item_type} {external_id}")[:255],
@@ -146,9 +145,12 @@ def normalize_external(entity_type: str, item_type: str, item: dict, external_id
         }
     if entity_type == ExternalEntityType.SUPPLIER:
         return {
-            "legal_name": str(item.get("name") or f"Fornecedor GLPI {external_id}")[:255],
+            "legal_name": str(
+                item.get("name") or gettext("GLPI {value0} Supplier").format(value0=f"{external_id}")
+            )[:255],
             "trade_name": str(item.get("commercial_name") or item.get("comment") or "")[:255],
-            "cnpj": _safe_cnpj(item.get("registration_number") or item.get("cnpj") or item.get("tax_id")),
+            "tax_id": str(item.get("registration_number") or item.get("tax_id") or "").strip(),
+            "tax_country": tax_country,
             "status": (SupplierStatus.INACTIVE if item.get("is_deleted", False) else SupplierStatus.ACTIVE),
         }
     if entity_type == ExternalEntityType.CONTRACT:
@@ -158,7 +160,11 @@ def normalize_external(entity_type: str, item_type: str, item: dict, external_id
         return {
             "number": number,
             "year": year,
-            "object": str(item.get("name") or item.get("comment") or f"Contrato GLPI {external_id}"),
+            "object": str(
+                item.get("name")
+                or item.get("comment")
+                or gettext("GLPI {value0} contract").format(value0=f"{external_id}")
+            ),
             "start_date": start,
             "end_date": end,
             "current_value": _decimal(item.get("cost") or item.get("value")),
@@ -202,7 +208,8 @@ def local_payload(mapping: ExternalMapping) -> dict:
         return {
             "legal_name": item.legal_name,
             "trade_name": item.trade_name,
-            "cnpj": item.cnpj,
+            "tax_id": item.tax_id,
+            "tax_country": item.tax_country,
             "status": item.status,
         }
     if isinstance(item, Contract):
@@ -218,7 +225,7 @@ def local_payload(mapping: ExternalMapping) -> dict:
             "object": item.object,
             "start_date": instrument.start_date.isoformat() if instrument and instrument.start_date else None,
             "end_date": item.current_end_date.isoformat() if item.current_end_date else None,
-            "current_value": str(item.current_value) if item.current_value is not None else None,
+            "current_value": _decimal(item.current_value),
             "status": item.status,
             "supplier_external_id": supplier_mapping.external_id if supplier_mapping else "",
         }
@@ -244,6 +251,10 @@ def local_payload(mapping: ExternalMapping) -> dict:
 
 def _shared_external(entity_type: str, payload: dict) -> dict:
     ignored = {"entity_external_id", "entity_name"}
+    if entity_type == ExternalEntityType.SUPPLIER:
+        # GLPI exposes an address country, not an issuing jurisdiction. Keep the
+        # locally confirmed tax country independent of shared supplier fields.
+        return {key: value for key, value in payload.items() if key != "tax_country"}
     if entity_type == ExternalEntityType.CONTRACT:
         return {key: value for key, value in payload.items() if key not in ignored}
     return payload
@@ -298,7 +309,11 @@ def _contract_supplier(mapping: ExternalMapping, external: dict) -> Supplier:
             defaults={"entity_type": ExternalEntityType.SUPPLIER},
         )
         if supplier_mapping.entity_type != ExternalEntityType.SUPPLIER:
-            raise GLPIError(f"O identificador GLPI Supplier:{supplier_id} já possui um tipo incompatível.")
+            raise GLPIError(
+                gettext("The GLPI Supplier:{value0} identifier already has an incompatible type.").format(
+                    value0=f"{supplier_id}"
+                )
+            )
     if supplier_mapping and supplier_mapping.local_id:
         supplier = Supplier.objects.filter(pk=supplier_mapping.local_id).first()
         if supplier:
@@ -308,13 +323,13 @@ def _contract_supplier(mapping: ExternalMapping, external: dict) -> Supplier:
     )[:255]
     supplier = Supplier.objects.filter(
         legal_name=label,
-        cnpj="",
+        tax_id="",
         notes=PENDING_SUPPLIER_NOTE,
     ).first()
     if not supplier:
         supplier = Supplier.objects.create(
             legal_name=label,
-            cnpj="",
+            tax_id="",
             notes=PENDING_SUPPLIER_NOTE,
         )
     if supplier_mapping and not supplier_mapping.local_id:
@@ -328,7 +343,10 @@ def _contract_unit(mapping: ExternalMapping, external: dict) -> OrganizationUnit
     code = f"GLPI-{str(mapping.connection_id)[:8]}-{external_id}"[:32]
     unit, _ = OrganizationUnit.objects.get_or_create(
         code=code,
-        defaults={"name": external.get("entity_name") or f"Entidade GLPI {external_id}"},
+        defaults={
+            "name": external.get("entity_name")
+            or gettext("GLPI entity {value0}").format(value0=f"{external_id}")
+        },
     )
     return unit
 
@@ -358,7 +376,9 @@ def apply_external(mapping: ExternalMapping, external: dict, raw: dict | None = 
             item = Supplier(legal_name=external["legal_name"])
         item.legal_name = external["legal_name"]
         item.trade_name = external["trade_name"]
-        item.cnpj = external["cnpj"]
+        if item.tax_id != external["tax_id"] or not item.tax_country:
+            item.tax_country = external["tax_country"] if external["tax_id"] else ""
+        item.tax_id = external["tax_id"]
         item.status = external["status"]
         item.full_clean()
         item.save()
@@ -414,7 +434,7 @@ def apply_external(mapping: ExternalMapping, external: dict, raw: dict | None = 
         )
         ci_node = TopologyNode.objects.filter(pk=ci_mapping.local_id).first() if ci_mapping else None
         if not contract_node or not ci_node:
-            raise GLPIError("Associação contrato–CI referencia itens ainda não conciliados.")
+            raise GLPIError(gettext("Contract–CI association references items not yet reconciled."))
         item, _ = TopologyEdge.objects.get_or_create(
             source=ci_node,
             target=contract_node,
@@ -469,16 +489,24 @@ def _mark_relation_deleted(mapping: ExternalMapping, external: dict) -> External
 def to_glpi_payload(mapping: ExternalMapping, local: dict) -> dict:
     if mapping.entity_type == ExternalEntityType.SUPPLIER:
         if local["status"] not in {SupplierStatus.ACTIVE, SupplierStatus.INACTIVE}:
-            raise GLPIError(f"O estado local de fornecedor {local['status']} não possui equivalente no GLPI.")
+            raise GLPIError(
+                gettext("The local supplier status {value0} has no GLPI equivalent.").format(
+                    value0=f"{local['status']}"
+                )
+            )
         return {
             "name": local["legal_name"],
             "comment": local["trade_name"],
-            "registration_number": local["cnpj"],
+            "registration_number": local["tax_id"],
             "is_deleted": local["status"] == SupplierStatus.INACTIVE,
         }
     if mapping.entity_type == ExternalEntityType.CONTRACT:
         if local["status"] not in {ContractStatus.NORMAL, ContractStatus.CLOSED}:
-            raise GLPIError(f"O estado local de contrato {local['status']} não possui equivalente no GLPI.")
+            raise GLPIError(
+                gettext("The local contract status {value0} has no equivalent in GLPI.").format(
+                    value0=f"{local['status']}"
+                )
+            )
         payload = {
             "name": local["object"][:255],
             "num": f"{local['number']}/{local['year']}",
@@ -495,7 +523,7 @@ def to_glpi_payload(mapping: ExternalMapping, local: dict) -> dict:
             "items_id": local["ci_external_id"],
             "itemtype": local["ci_external_type"],
         }
-    raise GLPIError(f"O tipo {mapping.entity_type} é somente leitura no GLPI.")
+    raise GLPIError(gettext("Type {value0} is read-only in GLPI.").format(value0=f"{mapping.entity_type}"))
 
 
 def sync_external_item(
@@ -507,8 +535,10 @@ def sync_external_item(
 ) -> ExternalMapping:
     external_id = str(item.get("id") or "")
     if not external_id:
-        raise GLPIError(f"{item_type} sem identificador externo.")
-    external = normalize_external(entity_type, item_type, item, external_id)
+        raise GLPIError(gettext("{value0} without external identifier.").format(value0=f"{item_type}"))
+    external = normalize_external(
+        entity_type, item_type, item, external_id, tax_country=connection.supplier_tax_country
+    )
     mapping, _ = ExternalMapping.objects.get_or_create(
         connection=connection,
         external_type=item_type,
@@ -516,7 +546,9 @@ def sync_external_item(
         defaults={"entity_type": entity_type},
     )
     if mapping.entity_type != entity_type:
-        raise GLPIError(f"Mapeamento {mapping.pk} possui tipo local incompatível.")
+        raise GLPIError(
+            gettext("Mapping {value0} has incompatible local type.").format(value0=f"{mapping.pk}")
+        )
     if mapping.state == SyncState.CONFLICT:
         return mapping
     _link_existing(mapping, external)
@@ -558,7 +590,7 @@ def sync_external_item(
                 mapping,
                 current_local,
                 shared_external,
-                "Registro local existente diverge do primeiro conteúdo recebido do GLPI.",
+                gettext("Existing local record differs from the first content received from GLPI."),
             )
         return _mark_synced(mapping, external)
 
@@ -569,7 +601,7 @@ def sync_external_item(
             mapping,
             current_local,
             shared_external,
-            "GLPI e plataforma alteraram campos compartilhados desde a última sincronização.",
+            gettext("GLPI and platform have changed shared fields since the last sync."),
         )
     if external_changed:
         apply_external(mapping, external, item)
@@ -580,7 +612,7 @@ def sync_external_item(
                 mapping,
                 current_local,
                 shared_external,
-                "O registro local divergiu, mas a conexão está configurada como somente leitura.",
+                gettext("The local record diverged, but the connection is configured as read-only."),
             )
         client.update(item_type, external_id, to_glpi_payload(mapping, current_local))
         written_item = client.get(item_type, external_id)
@@ -589,6 +621,7 @@ def sync_external_item(
             item_type,
             written_item,
             external_id,
+            tax_country=connection.supplier_tax_country,
         )
         written_shared = _shared_external(entity_type, written_external)
         if written_shared != current_local:
@@ -596,7 +629,7 @@ def sync_external_item(
                 mapping,
                 current_local,
                 written_shared,
-                "O GLPI não persistiu todos os campos compartilhados enviados pelo GovTIC.",
+                gettext("GLPI did not persist in all shared fields sent by GovTIC."),
             )
         return _mark_synced(mapping, written_external)
     return mapping
@@ -610,7 +643,7 @@ def _created_id(result: Any) -> str:
     else:
         value = None
     if not value:
-        raise GLPIError("O GLPI não retornou o identificador do registro criado.")
+        raise GLPIError(gettext("GLPI did not return the identifier of the created record."))
     return str(value)
 
 
@@ -639,7 +672,9 @@ def _create_mapping_for_local(
         state=SyncState.PENDING,
     )
     written_item = client.get(item_type, external_id)
-    written_external = normalize_external(entity_type, item_type, written_item, external_id)
+    written_external = normalize_external(
+        entity_type, item_type, written_item, external_id, tax_country=connection.supplier_tax_country
+    )
     written_shared = _shared_external(entity_type, written_external)
     projected_local = _project_local(local_payload(mapping), written_shared)
     if written_shared != projected_local:
@@ -647,7 +682,7 @@ def _create_mapping_for_local(
             mapping,
             projected_local,
             written_shared,
-            "O GLPI não persistiu todos os campos do novo registro enviado pelo GovTIC.",
+            gettext("GLPI did not persist in all fields of the new record sent by GovTIC."),
         )
     return _mark_synced(mapping, written_external)
 
@@ -672,7 +707,7 @@ def push_unmapped(
         if (deadline is not None and time.monotonic() >= deadline) or (
             max_items is not None and created >= max_items
         ):
-            raise GLPIError("O envio GLPI excedeu o orçamento total da sincronização.")
+            raise GLPIError(gettext("The GLPI shipment exceeded the total budget for synchronization."))
         _create_mapping_for_local(connection, client, ExternalEntityType.SUPPLIER, "Supplier", supplier)
         created += 1
 
@@ -684,7 +719,7 @@ def push_unmapped(
         if (deadline is not None and time.monotonic() >= deadline) or (
             max_items is not None and created >= max_items
         ):
-            raise GLPIError("O envio GLPI excedeu o orçamento total da sincronização.")
+            raise GLPIError(gettext("The GLPI shipment exceeded the total budget for synchronization."))
         _create_mapping_for_local(connection, client, ExternalEntityType.CONTRACT, "Contract", contract)
         created += 1
 
@@ -701,7 +736,7 @@ def push_unmapped(
         if (deadline is not None and time.monotonic() >= deadline) or (
             max_items is not None and created >= max_items
         ):
-            raise GLPIError("O envio GLPI excedeu o orçamento total da sincronização.")
+            raise GLPIError(gettext("The GLPI shipment exceeded the total budget for synchronization."))
         contract_mapping = ExternalMapping.objects.filter(
             connection=connection,
             entity_type=ExternalEntityType.CONTRACT,
@@ -727,29 +762,33 @@ def reconcile_mapping(mapping: ExternalMapping, choice: str, client: BaseGLPICli
         .get(pk=mapping.pk)
     )
     if not mapping.connection.enabled:
-        raise ValidationError("A conexão está desabilitada.")
+        raise ValidationError(gettext("The connection is disabled."))
     if mapping.state != SyncState.CONFLICT or choice not in {"local", "external"}:
-        raise ValidationError("O mapeamento não possui um conflito conciliável.")
+        raise ValidationError(gettext("The mapping does not have a conciliable conflict."))
     selected = mapping.conflict.get(choice)
     if not isinstance(selected, dict):
-        raise ValidationError("O conteúdo escolhido não está disponível para conciliação.")
+        raise ValidationError(gettext("The content chosen is not available for conciliation."))
     external = mapping.conflict.get("external")
     previous_local = mapping.conflict.get("local")
     if not isinstance(external, dict) or not isinstance(previous_local, dict):
-        raise ValidationError("O conflito não possui as duas versões necessárias para conciliação.")
+        raise ValidationError(
+            gettext("The conflict does not have the two versions necessary for conciliation.")
+        )
     current_local = _project_local(local_payload(mapping), previous_local)
     if current_local != previous_local:
         return _mark_conflict(
             mapping,
             current_local,
             external,
-            "O registro local mudou após a identificação do conflito. Revise as versões e escolha novamente.",
+            gettext(
+                "The local record changed after the conflict was identified. Review the versions and choose again."
+            ),
         )
     if choice == "external":
         apply_external(mapping, selected)
         return _mark_synced(mapping, selected)
     if mapping.connection.direction != SyncDirection.BIDIRECTIONAL:
-        raise ValidationError("Escolher a versão local exige uma conexão bidirecional.")
+        raise ValidationError(gettext("Choosing the local version requires a bidirectional connection."))
     client.update(
         mapping.external_type,
         mapping.external_id,
@@ -761,6 +800,7 @@ def reconcile_mapping(mapping: ExternalMapping, choice: str, client: BaseGLPICli
         mapping.external_type,
         written_item,
         mapping.external_id,
+        tax_country=mapping.connection.supplier_tax_country,
     )
     written_shared = _shared_external(mapping.entity_type, written_external)
     if written_shared != selected:
@@ -768,6 +808,6 @@ def reconcile_mapping(mapping: ExternalMapping, choice: str, client: BaseGLPICli
             mapping,
             selected,
             written_shared,
-            "O GLPI não persistiu a versão local escolhida na conciliação.",
+            gettext("The GLPI did not persist in the local version chosen in the conciliation."),
         )
     return _mark_synced(mapping, written_external)

@@ -16,6 +16,8 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
@@ -120,14 +122,14 @@ def contract_list(request: HttpRequest) -> HttpResponse:
     summary_value = queryset.aggregate(value=Sum("current_value"))["value"]
     page = _page(request, queryset)
     focus_labels = {
-        "active": "contratos ativos",
-        "action-required": "contratos ativos que exigem ação de renovação",
-        "critical-action": "contratos críticos que exigem ação",
+        "active": gettext("active contracts"),
+        "action-required": gettext("active contracts requiring renewal action"),
+        "critical-action": gettext("critical contracts requiring action"),
     }
     horizon_labels = {
-        "90": "vigência nos próximos 90 dias",
-        "180": "vigência nos próximos 180 dias",
-        "365": "vigência nos próximos 365 dias",
+        "90": gettext("duration within the next 90 days"),
+        "180": gettext("duration within the next 180 days"),
+        "365": gettext("duration within the next 365 days"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:contract-list"),
@@ -136,38 +138,42 @@ def contract_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Número, objeto ou fornecedor",
+                placeholder=gettext("Number, object or supplier"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
                 [
-                    ("active", "Ativos"),
-                    ("action-required", "Ativos que exigem ação"),
-                    ("critical-action", "Críticos que exigem ação"),
+                    ("active", gettext("Assets")),
+                    ("action-required", gettext("Assets requiring action")),
+                    ("critical-action", gettext("Critics That Require Action")),
                 ],
-                empty_label="Histórico completo",
+                empty_label=gettext("Full History"),
             ),
             choice_filter(
                 "state",
-                "Situação da renovação",
+                gettext("Renewal situation"),
                 state,
                 RenewalState.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
             choice_filter(
                 "horizon",
-                "Horizonte da vigência",
+                gettext("Term of validity"),
                 horizon,
-                [("90", "Próximos 90 dias"), ("180", "Próximos 180 dias"), ("365", "Próximos 365 dias")],
-                empty_label="Todas as vigências",
+                [
+                    ("90", gettext("Next 90 days")),
+                    ("180", gettext("Next 180 days")),
+                    ("365", gettext("Next 365 days")),
+                ],
+                empty_label=gettext("All durations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             focus_labels.get(focus),
             dict(RenewalState.choices).get(state),
             horizon_labels.get(horizon),
@@ -183,7 +189,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
             "horizon": horizon,
             "focus": focus,
             "filter_summary": summary_value,
-            "filter_summary_label": "Valor vigente do conjunto",
+            "filter_summary_label": gettext("Current value of the set"),
             "filter_summary_format": "currency",
             "has_filter_summary": bool(query or focus or state or horizon),
             **filters,
@@ -202,14 +208,14 @@ def contract_create(request: HttpRequest) -> HttpResponse:
     )
     if request.method == "POST" and form.is_valid():
         contract = form.save()
-        messages.success(request, "Contrato criado.")
+        messages.success(request, gettext("Contract created."))
         return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Novo contrato",
+            "title": gettext_lazy("New contract"),
             "cancel_url": reverse("management:contract-list"),
         },
     )
@@ -275,14 +281,14 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
     )
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Contrato atualizado.")
+        messages.success(request, gettext("Contract up-to-date."))
         return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": f"Editar {contract.display_number}",
+            "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{contract.display_number}"),
             "cancel_url": reverse("management:contract-detail", args=[contract.pk]),
             "contract": contract,
         },
@@ -311,7 +317,7 @@ def _contract_child(request, pk, form_class, label: str, child_pk=None):
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, "Registro salvo.")
+            messages.success(request, gettext("Record saved."))
             return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
@@ -327,22 +333,22 @@ def _contract_child(request, pk, form_class, label: str, child_pk=None):
 
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
 def instrument_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
-    return _contract_child(request, pk, ContractInstrumentForm, "Instrumento", child_pk)
+    return _contract_child(request, pk, ContractInstrumentForm, gettext("Instrument"), child_pk)
 
 
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
 def assignment_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
-    return _contract_child(request, pk, ContractAssignmentForm, "Responsável", child_pk)
+    return _contract_child(request, pk, ContractAssignmentForm, gettext("Owner"), child_pk)
 
 
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
 def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
-    return _contract_child(request, pk, FinancialEntryForm, "Lançamento", child_pk)
+    return _contract_child(request, pk, FinancialEntryForm, gettext("Launch"), child_pk)
 
 
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
 def obligation_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
-    return _contract_child(request, pk, ContractObligationForm, "Obrigação", child_pk)
+    return _contract_child(request, pk, ContractObligationForm, gettext("Obligation"), child_pk)
 
 
 CONTRACT_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT,)
@@ -496,9 +502,11 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
     )
     if review:
         if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied("Somente fiscalizações editáveis podem ser alteradas.")
+            raise PermissionDenied(gettext("Only editable contractual revisions can be changed."))
         if review.prepared_by_id != request.user.pk:
-            raise PermissionDenied("Somente quem preparou a fiscalização pode alterá-la.")
+            raise PermissionDenied(
+                gettext("Only those who have prepared the contractual review can change it.")
+            )
     form = ContractPerformanceReviewForm(request.POST or None, instance=review)
     form.fields["measurements"].queryset = visible_indicator_measurements_for_units(
         IndicatorMeasurement.objects.filter(
@@ -522,18 +530,22 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, "Fiscalização contratual salva como rascunho.")
+            messages.success(request, gettext("Contract review saved as draft."))
             return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Fiscalização mensal",
+            "title": gettext_lazy("Monthly contractual review"),
             "cancel_url": reverse("management:contract-detail", args=[contract.pk]),
             "contract": contract,
             "review": review,
-            "navigation_review_label": (f"Fiscalização {review.reference_month:%m/%Y}" if review else ""),
+            "navigation_review_label": (
+                gettext("Contract revision {value0}").format(value0=f"{review.reference_month:%m/%Y}")
+                if review
+                else ""
+            ),
         },
     )
 
@@ -562,7 +574,7 @@ def contract_review_submit(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={review.prepared_by_id},
         )
         submit_contract_review(review, request.user, reviewer)
-        messages.success(request, "Fiscalização enviada ao revisor responsável.")
+        messages.success(request, gettext("Contract revision sent to the responsible reviewer."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return _contract_review_redirect(request, review)
@@ -580,7 +592,7 @@ def contract_review_return(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         return_contract_review(review, request.user, reason=_posted_reason(request))
-        messages.success(request, "Fiscalização devolvida para correção.")
+        messages.success(request, gettext("Contract revision returned for correction."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return _contract_review_redirect(request, review)
@@ -598,7 +610,7 @@ def contract_review_approve(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         approve_contract_review(review, request.user)
-        messages.success(request, "Fiscalização aprovada e memória de cálculo congelada.")
+        messages.success(request, gettext("Approved contractual review and frozen calculation memory."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return _contract_review_redirect(request, review)
@@ -622,7 +634,7 @@ def contract_review_reassign(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={review.prepared_by_id},
         )
         reassign_contract_review(review, request.user, reviewer, reason=reason)
-        messages.success(request, "Revisor da fiscalização alterado.")
+        messages.success(request, gettext("Reviewer of the amended contractual review."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return _contract_review_redirect(request, review)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from compliance.models import (
@@ -245,8 +246,6 @@ class ControlResponsibilitySerializer(serializers.ModelSerializer):
         return obj.user.get_full_name() or obj.user.username
 
 
-
-
 class ProgramControlSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
     control_code = serializers.CharField(source="control.code", read_only=True)
     control_title = serializers.CharField(source="control.title", read_only=True)
@@ -311,11 +310,13 @@ class CampaignSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         controls = attrs.get("controls") or []
         if not controls:
-            raise serializers.ValidationError({"controls": "Selecione ao menos um controle para a campanha."})
+            raise serializers.ValidationError(
+                {"controls": gettext("Select at least one control for the campaign.")}
+            )
         program = attrs.get("program")
         if program and any(item.baseline_id != program.current_baseline_id for item in controls):
             raise serializers.ValidationError(
-                {"controls": "Todos os controles devem pertencer à linha de base ativa do programa."}
+                {"controls": gettext("All controls must belong to the active baseline of the program.")}
             )
         if (
             program
@@ -323,7 +324,7 @@ class CampaignSerializer(serializers.ModelSerializer):
             and any(item.execution_mode != ExecutionMode.LOCAL for item in controls)
         ):
             raise serializers.ValidationError(
-                {"controls": "Programas de unidade aceitam somente controles de execução local."}
+                {"controls": gettext("Unit programs only accept local execution controls.")}
             )
         return attrs
 
@@ -382,7 +383,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
             visible = visible.filter(unit_id=self.instance.campaign.program.unit_id)
         if len(risks) != visible.filter(pk__in=[risk.pk for risk in risks]).count():
             raise serializers.ValidationError(
-                "Os riscos devem estar acessíveis e pertencer ao escopo do programa."
+                gettext("Risks must be accessible and be within the scope of the program.")
             )
         return risks
 
@@ -475,7 +476,7 @@ class FindingSerializer(serializers.ModelSerializer):
             "legacy_workflow",
         }
         if removed_fields.intersection(self.initial_data):
-            raise serializers.ValidationError("Achados não possuem ciclo de conclusão ou encerramento.")
+            raise serializers.ValidationError(gettext("Findings do not have a completion or closure cycle."))
         return attrs
 
     class Meta:

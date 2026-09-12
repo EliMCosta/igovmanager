@@ -10,9 +10,11 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.localization import localized_date
 from core.models import CapabilityCode
 from core.permissions import (
     has_action_capability,
@@ -92,9 +94,9 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(next_review__lt=timezone.localdate())
     page = _page(request, queryset)
     labels = {
-        "active": "planos de continuidade vigentes",
-        "attention": "planos de continuidade em atenção",
-        "overdue": "planos de continuidade com revisão vencida",
+        "active": gettext("current continuity plans"),
+        "attention": gettext("Continuity plans in attention"),
+        "overdue": gettext("Continuity plans with expired review"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:continuity-list"),
@@ -103,31 +105,31 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Código, plano, escopo, estratégia ou unidade",
+                placeholder=gettext("Code, plan, scope, strategy or unit"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
                 [
-                    ("active", "Vigentes"),
-                    ("attention", "Em atenção"),
-                    ("overdue", "Revisão vencida"),
+                    ("active", gettext("Watchers")),
+                    ("attention", gettext("In Attention")),
+                    ("overdue", gettext("Review overdue")),
                 ],
-                empty_label="Histórico completo",
+                empty_label=gettext("Full History"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 ContinuityPlanStatus.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
             dict(ContinuityPlanStatus.choices).get(status),
         ],
@@ -148,10 +150,7 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
 @capabilities_required(*CONTINUITY_WRITE_ROLES)
 def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
-    if not any(
-        has_action_capability(request.user, role, action)
-        for role in CONTINUITY_WRITE_ROLES
-    ):
+    if not any(has_action_capability(request.user, role, action) for role in CONTINUITY_WRITE_ROLES):
         raise PermissionDenied
     plan = get_object_or_404(ContinuityPlan, pk=pk) if pk else None
     if plan:
@@ -167,7 +166,7 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
             ContinuityPlanStatus.REVIEW_REQUIRED,
             ContinuityPlanStatus.APPROVED,
         }:
-            raise PermissionDenied("O plano não está disponível para alteração.")
+            raise PermissionDenied(gettext("The plan is not available for change."))
     form = ContinuityPlanForm(request.POST or None, instance=plan)
     _limit_linked_choices(form, request, *CONTINUITY_WRITE_ROLES)
     if request.method == "POST" and form.is_valid():
@@ -185,14 +184,14 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
             item.approved_at = None
         item.full_clean()
         item.save()
-        messages.success(request, "Plano de continuidade salvo.")
+        messages.success(request, gettext("Continuity plan saved."))
         return redirect("management:continuity-detail", pk=item.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Plano de continuidade",
+            "title": gettext_lazy("Continuity plan"),
             "cancel_url": (
                 reverse("management:continuity-detail", args=[plan.pk])
                 if plan
@@ -289,28 +288,32 @@ def continuity_exercise_edit(
         *CONTINUITY_WRITE_ROLES,
     )
     if plan.status == ContinuityPlanStatus.RETIRED:
-        raise PermissionDenied("Planos retirados não recebem novos exercícios.")
+        raise PermissionDenied(gettext("Plans withdrawn do not receive new exercises."))
     exercise = get_object_or_404(ContinuityExercise, pk=exercise_pk, plan=plan) if exercise_pk else None
     if exercise and exercise.outcome != "PLANNED":
-        raise PermissionDenied("Somente exercícios planejados podem ser alterados.")
+        raise PermissionDenied(gettext("Only planned exercises can be altered."))
     form = ContinuityExerciseForm(request.POST or None, instance=exercise)
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         saved.plan = plan
         saved.full_clean()
         saved.save()
-        messages.success(request, "Planejamento do exercício salvo.")
+        messages.success(request, gettext("Exercise planning saved."))
         return redirect("management:continuity-detail", pk=plan.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Planejar exercício de continuidade",
+            "title": gettext_lazy("Planning continuity exercise"),
             "cancel_url": reverse("management:continuity-detail", args=[plan.pk]),
             "plan": plan,
             "exercise": exercise,
-            "navigation_exercise_label": (f"Exercício {exercise.scheduled_for:%d/%m/%Y}" if exercise else ""),
+            "navigation_exercise_label": (
+                gettext("Financial year {value0}").format(value0=localized_date(exercise.scheduled_for))
+                if exercise
+                else ""
+            ),
         },
     )
 
@@ -328,7 +331,7 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
         *CONTINUITY_WRITE_ROLES,
     )
     if exercise.outcome != "PLANNED":
-        raise PermissionDenied("O exercício já foi encerrado.")
+        raise PermissionDenied(gettext("The exercise has already been terminated."))
     form = ContinuityExerciseCompletionForm(
         request.POST or None,
         instance=exercise,
@@ -350,19 +353,21 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Exercício concluído e encerramento preenchido automaticamente.")
+            messages.success(request, gettext("Exercise completed and closed automatically completed."))
             return redirect("management:continuity-detail", pk=exercise.plan_id)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Concluir exercício de continuidade",
-            "submit_label": "Concluir exercício",
+            "title": gettext_lazy("Conclude continuity exercise"),
+            "submit_label": gettext("Complete exercise"),
             "cancel_url": reverse("management:continuity-detail", args=[exercise.plan_id]),
             "plan": exercise.plan,
             "exercise": exercise,
-            "navigation_exercise_label": f"Exercício {exercise.scheduled_for:%d/%m/%Y}",
+            "navigation_exercise_label": gettext("Financial year {value0}").format(
+                value0=localized_date(exercise.scheduled_for)
+            ),
         },
     )
 
@@ -386,7 +391,7 @@ def continuity_exercise_cancel(request: HttpRequest, pk) -> HttpResponse:
             request.user,
             reason=_posted_reason(request),
         )
-        messages.success(request, "Exercício cancelado com histórico preservado.")
+        messages.success(request, gettext("Exercise cancelled with preserved history."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:continuity-detail", pk=exercise.plan_id)
@@ -404,7 +409,7 @@ def continuity_retire(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         retire_continuity_plan(plan, request.user, reason=_posted_reason(request))
-        messages.success(request, "Plano retirado; seu histórico permanece disponível.")
+        messages.success(request, gettext("Plan withdrawn; its history remains available."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:continuity-detail", pk=pk)
@@ -428,7 +433,7 @@ def continuity_submit(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={request.user.pk, plan.owner_id},
         )
         submit_continuity_plan(plan, request.user, reviewer)
-        messages.success(request, "Plano enviado ao revisor responsável.")
+        messages.success(request, gettext("Plan sent to the reviewer responsible."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:continuity-detail", pk=pk)
@@ -446,7 +451,7 @@ def continuity_return(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         return_continuity_plan(plan, request.user, reason=_posted_reason(request))
-        messages.success(request, "Plano devolvido para correção.")
+        messages.success(request, gettext("Plan returned for correction."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:continuity-detail", pk=pk)
@@ -464,7 +469,7 @@ def continuity_approve(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         approve_continuity_plan(plan, request.user)
-        messages.success(request, "Plano aprovado.")
+        messages.success(request, gettext("Plan approved."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:continuity-detail", pk=pk)
@@ -488,7 +493,7 @@ def continuity_reassign(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={plan.owner_id, plan.submitted_by_id},
         )
         reassign_continuity_plan(plan, request.user, reviewer, reason=reason)
-        messages.success(request, "Revisor do plano alterado.")
+        messages.success(request, gettext("Reviewer of the amended plan."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:continuity-detail", pk=pk)

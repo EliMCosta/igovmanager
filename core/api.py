@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models.deletion import ProtectedError
+from django.utils.translation import gettext_lazy
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
@@ -9,7 +10,7 @@ from rest_framework.views import exception_handler as drf_exception_handler
 
 class ProtectedDeletionConflict(APIException):
     status_code = 409
-    default_detail = "Este registro possui vínculos protegidos e não pode ser excluído."
+    default_detail = gettext_lazy("This record has protected bonds and cannot be excluded.")
     default_code = "protected_deletion"
 
 

@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from django import forms, template
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
+from django.utils.translation import gettext
 
 register = template.Library()
 
@@ -165,43 +166,37 @@ def management_breadcrumbs(context):
 
 
 @register.filter
-def brl(value) -> str:
-    try:
-        number = Decimal(str(value or 0))
-    except (InvalidOperation, ValueError):
-        return "—"
-    formatted = f"{number:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
-    return f"R$ {formatted}"
+def money(value) -> str:
+    from core.localization import format_money
+
+    return format_money(value)
 
 
 @register.filter
-def ptbr_number(value) -> str:
-    try:
-        number = Decimal(str(value))
-    except (InvalidOperation, ValueError, TypeError):
-        return "—"
-    places = max(0, min(4, -number.as_tuple().exponent))
-    formatted = f"{number:,.{places}f}".replace(",", "_").replace(".", ",").replace("_", ".")
-    return formatted
+def localized_number(value) -> str:
+    from django.utils.formats import number_format
 
-
-@register.filter
-def ptbr_date(value) -> str:
     if value in (None, ""):
         return "—"
-    if isinstance(value, datetime):
-        return value.strftime("%d/%m/%Y %H:%M")
-    if isinstance(value, date):
-        return value.strftime("%d/%m/%Y")
-    try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        try:
-            parsed_date = date.fromisoformat(str(value))
-        except ValueError:
-            return str(value)
-        return parsed_date.strftime("%d/%m/%Y")
-    return parsed.strftime("%d/%m/%Y" if "T" not in str(value) else "%d/%m/%Y %H:%M")
+    return number_format(Decimal(str(value)), use_l10n=True, force_grouping=True)
+
+
+@register.filter
+def localized_date(value) -> str:
+    from django.utils import timezone
+    from django.utils.formats import date_format
+
+    if value in (None, ""):
+        return "—"
+    if isinstance(value, str):
+        value = (
+            datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if "T" in value or " " in value
+            else date.fromisoformat(value)
+        )
+    if isinstance(value, datetime) and timezone.is_aware(value):
+        value = timezone.localtime(value)
+    return date_format(value, "SHORT_DATETIME_FORMAT" if isinstance(value, datetime) else "SHORT_DATE_FORMAT")
 
 
 @register.filter
@@ -224,13 +219,13 @@ def status_class(value: str) -> str:
             "INVALID",
             "ERROR",
             "CRITICAL",
-            "CRÍTICO",
+            gettext("CRITICAL"),
             "MISSED",
             "FAILED",
             "REJECTED",
             "NONCOMPLIANT",
             "NAO_CONFORME",
-            "NÃO CONFORME",
+            gettext("DO NOT CONFORM"),
         ]
     ):
         return "danger"
@@ -242,10 +237,10 @@ def status_class(value: str) -> str:
             "WARNING",
             "PENDING",
             "RETRY",
-            "SEM DATA",
+            gettext("WITHOUT DATE"),
             "AT_RISK",
             "ALTO",
-            "MÉDIO",
+            gettext("MEDIUM"),
             "ASSESSED",
             "PARTIAL",
             "PARCIAL",
@@ -265,7 +260,7 @@ def status_class(value: str) -> str:
             "READY",
             "VALID",
             "ON_TRACK",
-            "EM DIA",
+            gettext("IN A DAY"),
             "APPROVED",
             "ACHIEVED",
             "IMPLEMENTED",
@@ -324,7 +319,9 @@ def planning_relations(item, user):
             result.append(
                 {
                     "title": str(action),
-                    "context": f"{action.plan_revision.plan.code} · revisão {action.plan_revision.revision}",
+                    "context": gettext("{value0} · revision {value1}").format(
+                        value0=f"{action.plan_revision.plan.code}", value1=f"{action.plan_revision.revision}"
+                    ),
                     "url": cycle_url(
                         action.plan_revision.plan.cycle,
                         "plan",
@@ -362,7 +359,7 @@ def planning_relations(item, user):
                 result.append(
                     {
                         "title": risk.title,
-                        "context": "Risco do plano · " + risk.plan_revision.plan.code,
+                        "context": gettext("Risk of plan ·") + risk.plan_revision.plan.code,
                         "url": cycle_url(
                             risk.plan_revision.plan.cycle,
                             "plan",
@@ -411,12 +408,31 @@ def audit_portfolio_reference(context, event):
 @register.simple_tag(takes_context=True)
 def portfolio_relations(context, record):
     from core.permissions import scope_queryset
+
     request = context.get("request")
     if record is None or request is None:
         return []
     groups = []
-    for name, label in (("products", "Produtos"), ("applications", "Aplicações"), ("configuration_items", "Itens de configuração")):
+    for name, label in (
+        ("products", gettext("Products")),
+        ("applications", gettext("Applications")),
+        ("configuration_items", gettext("Configuration Items")),
+    ):
         if hasattr(record, name):
             records = scope_queryset(getattr(record, name).all(), request.user)
-            groups.append({"label": label, "records": [portfolio_reference(context, item) for item in records]})
+            groups.append(
+                {"label": label, "records": [portfolio_reference(context, item) for item in records]}
+            )
     return groups
+
+
+@register.filter
+def snapshot_label(value, kind):
+    from core.localization import snapshot_choice_label
+
+    return snapshot_choice_label(value, kind)
+
+
+@register.filter
+def snapshot_status(value, resource_type):
+    return snapshot_label(value, "SupplierStatus" if resource_type == "SUPPLIER" else "ContractStatus")

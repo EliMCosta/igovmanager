@@ -19,10 +19,10 @@
   };
   async function refresh(url = window.location.href) {
     const response = await fetch(url, { headers: { "X-Board-Request": "1" } });
-    if (!response.ok || response.redirected) throw new Error("Não foi possível atualizar o quadro. Recarregue a página.");
+    if (!response.ok || response.redirected) throw new Error(gettext("Unable to update the board. Reload the page."));
     const doc = new DOMParser().parseFromString(await response.text(), "text/html");
     const replacement = doc.querySelector("[data-work-board]");
-    if (!replacement || replacement.dataset.workBoard !== root.dataset.workBoard) throw new Error("Não foi possível atualizar o quadro. Recarregue a página.");
+    if (!replacement || replacement.dataset.workBoard !== root.dataset.workBoard) throw new Error(gettext("Unable to update the board. Reload the page."));
     const metrics = document.querySelector("[data-work-metrics]");
     const updatedMetrics = doc.querySelector("[data-work-metrics]");
     if (metrics && updatedMetrics) metrics.replaceWith(updatedMetrics);
@@ -36,13 +36,13 @@
   }
   async function save(form, data) {
     setBusy(true);
-    announce("Salvando movimentação…");
+    announce(gettext("Saving drive..."));
     try {
       const response = await fetch(form.getAttribute("action"), {
         method: "POST", body: data, headers: { "X-Board-Request": "1" },
       });
       if (response.redirected || !response.headers.get("Content-Type")?.includes("application/json")) {
-        throw new Error("Não foi possível confirmar a movimentação. Atualize o quadro antes de tentar novamente.");
+        throw new Error(gettext("Unable to confirm drive. Update frame before trying again."));
       }
       const result = await response.json();
       if (response.ok || response.status === 409) {
@@ -50,9 +50,9 @@
         root.tabIndex = -1;
         root.focus({ preventScroll: true });
       }
-      announce(result.message || "Não foi possível mover o cartão.");
+      announce(result.message || gettext("Could not move card."));
     } catch (error) {
-      announce(error.message || "Falha de conexão. Atualize o quadro antes de tentar novamente.");
+      announce(error.message || gettext("Connection failure. Update the frame before trying again."));
       root.querySelector("[data-work-refresh]").hidden = false;
     } finally {
       setBusy(false);
@@ -104,7 +104,7 @@
       try {
         await refresh(link.href || window.location.href);
         if (link.href) history.replaceState(null, "", link.href);
-        announce("Quadro atualizado.");
+        announce(gettext("Frame updated."));
       } catch (error) {
         announce(error.message);
       } finally { setBusy(false); }
@@ -142,7 +142,7 @@
       if (root.dataset.workBoard === "tasks") {
         const action = actions[column.dataset.workColumn];
         if (column === card.closest("[data-work-column]") || ![...form.elements.namedItem("action").options].some(option => option.value === action)) {
-          announce("Movimentação indisponível para esta situação."); return;
+          announce(gettext("Movement unavailable for this situation.")); return;
         }
         data.set("action", action);
         if (reasons.has(action)) {
@@ -154,7 +154,7 @@
         }
       } else {
         if (![...form.elements.destination.options].some(option => option.value === column.dataset.workColumn)) {
-          announce("Reabra a entrega antes de transferi-la para outra sprint."); return;
+          announce(gettext("Reopen the delivery before transferring it to another sprint.")); return;
         }
         const reference = event.target.closest("[data-work-card]");
         if (reference === card) return;

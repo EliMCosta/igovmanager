@@ -3,6 +3,8 @@ from __future__ import annotations
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     ComplianceFinding,
@@ -45,43 +47,46 @@ def can_manage_risk(user, risk: GovernanceRisk | None = None) -> bool:
     if risk is None:
         return any(has_action_capability(user, role, "update") for role in RISK_WRITE_ROLES)
     return any(
-        has_action_capability(user, role, "update", unit_id=str(risk.unit_id))
-        for role in RISK_WRITE_ROLES
+        has_action_capability(user, role, "update", unit_id=str(risk.unit_id)) for role in RISK_WRITE_ROLES
     )
 
 
 def _ensure_risk_manager(actor, risk: GovernanceRisk) -> None:
     if not can_manage_risk(actor, risk):
-        raise PermissionDenied("Você não pode manter riscos neste escopo.")
+        raise PermissionDenied(gettext("You can't keep risks in this scope."))
 
 
 def ensure_risk_treatment_owner(actor, risk: GovernanceRisk, changes: dict) -> None:
     if actor.pk == risk.owner_id:
         return
     if changes.get("_acceptance_changed"):
-        raise PermissionDenied("Somente o responsável pelo risco pode registrar tratamento ou aceitação.")
+        raise PermissionDenied(
+            gettext("Only the person responsible for the risk can register treatment or acceptance.")
+        )
     if any(
         field in changes and getattr(risk, field) != value
         for field, value in changes.items()
         if field in RISK_TREATMENT_FIELDS
     ):
-        raise PermissionDenied("Somente o responsável pelo risco pode registrar tratamento ou aceitação.")
+        raise PermissionDenied(
+            gettext("Only the person responsible for the risk can register treatment or acceptance.")
+        )
 
 
 def _current_policy() -> RiskPolicy:
     policy = RiskPolicy.current()
     if policy is None:
-        raise ValidationError("Não há uma política de risco aprovada e vigente.")
+        raise ValidationError(gettext("There is no approved and effective risk policy."))
     return policy
 
 
 @transaction.atomic
 def approve_risk_policy(policy: RiskPolicy, actor) -> RiskPolicy:
     if not has_action_capability(actor, CapabilityCode.GOVERNANCE_MANAGE, "approve", unit_id=""):
-        raise PermissionDenied("Somente a governança institucional pode aprovar a política de risco.")
+        raise PermissionDenied(gettext("Only organizational governance can approve risk policy."))
     policy = RiskPolicy.objects.select_for_update().get(pk=policy.pk)
     if policy.state != RiskPolicyState.DRAFT:
-        raise ValidationError("Somente uma política em rascunho pode ser aprovada.")
+        raise ValidationError(gettext("Only a draft policy can be approved."))
     policy.state = RiskPolicyState.APPROVED
     policy.approved_by = actor
     policy.approved_at = timezone.now()
@@ -138,7 +143,9 @@ def record_risk_snapshot(
 
     validate_risk_progress(risk, rationale=rationale)
     if risk.response == RiskResponse.ACCEPT and actor.pk != risk.owner_id:
-        raise PermissionDenied("Somente o responsável pelo risco pode registrar tratamento ou aceitação.")
+        raise PermissionDenied(
+            gettext("Only the person responsible for the risk can register treatment or acceptance.")
+        )
     policy = _current_policy()
     if risk.response == RiskResponse.ACCEPT and not accepted_until:
         accepted_until = (
@@ -154,9 +161,9 @@ def record_risk_snapshot(
             or ""
         )
     if risk.response == RiskResponse.ACCEPT and not accepted_until:
-        raise ValidationError({"accepted_until": "A aceitação deve possuir prazo de validade."})
+        raise ValidationError({"accepted_until": gettext("Acceptance shall be valid.")})
     if risk.response == RiskResponse.ACCEPT and not rationale.strip():
-        raise ValidationError({"rationale": "Justifique a aceitação do risco."})
+        raise ValidationError({"rationale": gettext("Justify acceptance of the risk.")})
     values = _history_values(risk, policy, actor, decision, rationale.strip())
     values["accepted_until"] = accepted_until
     values["reporting_snapshot"] = {
@@ -209,7 +216,9 @@ def assess_risk(
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     _ensure_risk_manager(actor, risk)
     if actor.pk != risk.owner_id:
-        raise PermissionDenied("A avaliação deve ser registrada pelo responsável pelo risco.")
+        raise PermissionDenied(
+            gettext("The assessment shall be recorded by the person responsible for the risk.")
+        )
     for field, value in {
         "probability": inherent_probability,
         "impact": inherent_impact,
@@ -253,7 +262,7 @@ def set_risk_controls(risk: GovernanceRisk, actor, controls) -> GovernanceRisk:
         allowed = allowed.filter(baseline__program__unit_id=risk.unit_id)
     allowed_ids = {item.pk for item in allowed}
     if any(control.pk not in allowed_ids for control in controls):
-        raise PermissionDenied("Um controle relacionado está fora do escopo do risco.")
+        raise PermissionDenied(gettext("A related control is beyond the scope of risk."))
     controls = list(allowed.filter(pk__in=[control.pk for control in controls]))
     current_ids = set(risk.program_controls.values_list("pk", flat=True))
     requested_ids = {control.pk for control in controls}
@@ -321,8 +330,13 @@ def reconcile_baseline_risk_controls(baseline, actor) -> None:
             notify(
                 link.risk.owner,
                 key=f"risk-control-removed:{baseline.pk}:{link.pk}",
-                title=f"Reavalie o risco {link.risk.code}",
-                message=f"O controle {link.program_control.control.code} deixou de integrar a linha de base vigente. Revise o tratamento e os vínculos do risco.",
+                title=format_lazy(gettext_lazy("Re-assess risk {value0}"), value0=f"{link.risk.code}"),
+                message=format_lazy(
+                    gettext_lazy(
+                        "Control {value0} no longer integrates the current baseline. Review the treatment and the links of risk."
+                    ),
+                    value0=f"{link.program_control.control.code}",
+                ),
                 link=f"/gestao/governanca/riscos/{link.risk_id}/",
                 severity=NotificationSeverity.WARNING,
             )
@@ -386,11 +400,13 @@ def schedule_risk_reviews() -> dict:
             notify(
                 recipient,
                 key=f"risk-review:{risk.pk}:{today}:{recipient.pk}",
-                title=f"Reavaliação de risco: {risk.code}",
+                title=format_lazy(gettext_lazy("Risk reassessment: {value0}"), value0=f"{risk.code}"),
                 message=(
-                    "A exposição exige deliberação da governança institucional."
+                    gettext("The exhibition requires deliberation of organizational governance.")
                     if posture["escalation_required"]
-                    else "A revisão está vencendo ou a aceitação perdeu a validade. Registre uma nova avaliação."
+                    else gettext(
+                        "The review is winning or acceptance has lost its validity. Register a new review."
+                    )
                 ),
                 link=f"/gestao/governanca/riscos/{risk.pk}/",
                 severity=NotificationSeverity.CRITICAL

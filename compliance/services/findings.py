@@ -5,6 +5,8 @@ from django.db import transaction
 from django.db.models import Max, Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     ComplianceFinding,
@@ -30,6 +32,7 @@ from compliance.permissions import (
     can_review_program,
 )
 from compliance.services.evidence import inspect_evidence_file
+from core.localization import localized_date
 from core.models import AuditEvent, BackgroundJob, Notification, NotificationSeverity
 
 
@@ -39,10 +42,10 @@ def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFin
         ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
     )
     if not can_edit_finding(actor, finding):
-        raise ValidationError("O usuário não pode vincular riscos a este achado.")
+        raise ValidationError(gettext("The user cannot link risks to this finding."))
     risks = list(risks)
     if not risks:
-        raise ValidationError("Crie ou vincule ao menos um risco no registro central de riscos.")
+        raise ValidationError(gettext("Create or link at least one risk in the central risk record."))
     from governance.services.institutional_risks import central_manager, visible_risks
 
     visible = visible_risks(actor)
@@ -53,7 +56,7 @@ def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFin
         ).distinct()
     risk_ids = {risk.pk for risk in risks}
     if set(visible.filter(pk__in=risk_ids).values_list("pk", flat=True)) != risk_ids:
-        raise ValidationError("Os riscos devem estar acessíveis e pertencer ao escopo do programa.")
+        raise ValidationError(gettext("Risks must be accessible and be within the scope of the program."))
     previous_ids = set(finding.risks.values_list("pk", flat=True))
     finding.risks.set(risks)
     finding.risk_disposition = RiskDisposition.LINKED
@@ -75,8 +78,10 @@ def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFin
             _notify_assignment(
                 recipient=risk.owner,
                 key=f"compliance-finding-risk:{finding.pk}:{risk.pk}",
-                title=f"Novo achado vinculado ao risco {risk.code}",
-                message="Avalie a exposição identificada pelo achado e revise o tratamento na gestão de riscos.",
+                title=format_lazy(gettext_lazy("New finding linked to risk {value0}"), value0=f"{risk.code}"),
+                message=gettext_lazy(
+                    "Evaluate the exposure identified by the finding and review the treatment in risk management."
+                ),
                 link=reverse("management:risk-detail", args=[risk.pk]),
             )
     return finding
@@ -122,11 +127,11 @@ def create_external_audit_report(
         .get(pk=engagement.pk)
     )
     if not can_register_external_report(actor, engagement.program, action="create"):
-        raise ValidationError("Somente a 2ª linha pode registrar relatórios de auditoria externa.")
+        raise ValidationError(gettext("Only the second line can record external audit reports."))
     if engagement.status == ExternalAuditEngagementStatus.CLOSED:
-        raise ValidationError("A auditoria externa está encerrada.")
+        raise ValidationError(gettext("The external audit is closed."))
     if upload is None:
-        raise ValidationError("Anexe o relatório original.")
+        raise ValidationError(gettext("Attach the original report."))
     original_name, size, mime_type, digest = inspect_evidence_file(upload)
     report = ExternalAuditReport(
         engagement=engagement,
@@ -173,9 +178,9 @@ def create_external_finding(
         .get(pk=report.pk)
     )
     if not can_register_external_report(actor, report.program, action="create"):
-        raise ValidationError("Somente a 2ª linha pode registrar achados de auditoria externa.")
+        raise ValidationError(gettext("Only the second line can record external audit findings."))
     if report.engagement.status == ExternalAuditEngagementStatus.CLOSED:
-        raise ValidationError("A auditoria externa está encerrada.")
+        raise ValidationError(gettext("The external audit is closed."))
     finding = ComplianceFinding(
         program=report.program,
         external_report=report,
@@ -193,9 +198,14 @@ def create_external_finding(
     _notify_assignment(
         recipient=finding.owner,
         key=f"compliance-external-finding-assigned:{finding.pk}:{finding.owner_id}",
-        title=f"Achado externo atribuído: {finding.reference}",
+        title=format_lazy(
+            gettext_lazy("External finding attributed: {value0}"), value0=f"{finding.reference}"
+        ),
         message=(
-            f"Prepare a resposta até {finding.response_due_date:%d/%m/%Y} e registre as providências cabíveis."
+            format_lazy(
+                gettext_lazy("Prepare the answer by {value0} and register the appropriate arrangements."),
+                value0=localized_date(finding.response_due_date),
+            )
         ),
         link=f"/gestao/conformidade/achados/{finding.pk}/",
     )
@@ -219,7 +229,7 @@ def create_finding_action(
         can_create_finding_action(actor, finding)
         or can_review_program(actor, finding.program, action="approve")
     ):
-        raise ValidationError("O usuário não pode cadastrar providências para este achado.")
+        raise ValidationError(gettext("The user cannot register arrangements for this finding."))
     action = FindingAction(
         finding=finding,
         title=title.strip(),
@@ -232,8 +242,11 @@ def create_finding_action(
     _notify_assignment(
         recipient=action.owner,
         key=f"compliance-finding-action-assigned:{action.pk}:{action.owner_id}",
-        title=f"Providência atribuída: {action.title}",
-        message=f"A providência deve ser concluída até {action.due_date:%d/%m/%Y}.",
+        title=format_lazy(gettext_lazy("Assigned action: {value0}"), value0=f"{action.title}"),
+        message=format_lazy(
+            gettext_lazy("The action must be completed by {value0}."),
+            value0=localized_date(action.due_date),
+        ),
         link=f"/gestao/conformidade/achados/{finding.pk}/",
     )
     return action
@@ -253,18 +266,20 @@ def transition_finding_action(
         .get(pk=action.pk)
     )
     if not can_handle_finding_action(actor, action, permission_action="execute"):
-        raise ValidationError("Somente o responsável ou a coordenação pode atualizar a providência.")
+        raise ValidationError(gettext("Only the responsible or the coordination can update the action."))
     allowed = {
         FindingActionStatus.OPEN: {FindingActionStatus.IN_PROGRESS, FindingActionStatus.COMPLETED},
         FindingActionStatus.IN_PROGRESS: {FindingActionStatus.COMPLETED},
     }
     if target not in allowed.get(action.status, set()):
-        raise ValidationError("Transição de providência inválida.")
+        raise ValidationError(gettext("Invalid action transition."))
     if target == FindingActionStatus.COMPLETED:
         if not completion_notes.strip():
-            raise ValidationError("Registre a conclusão da providência.")
+            raise ValidationError(gettext("Record the conclusion of action."))
         if not action.evidence.exists():
-            raise ValidationError("Anexe ao menos uma evidência antes de concluir a providência.")
+            raise ValidationError(
+                gettext("Attach at least one piece of evidence before you complete the action.")
+            )
         action.completion_notes = completion_notes.strip()
         action.completed_by = actor
         action.completed_at = timezone.now()
@@ -281,17 +296,17 @@ def submit_finding_response(finding: ComplianceFinding, actor, *, response_text:
         .get(pk=finding.pk)
     )
     if not finding.external_report_id:
-        raise ValidationError("Somente achados externos exigem resposta formal à auditoria.")
+        raise ValidationError(gettext("Only external findings require formal response to the audit."))
     if not can_coordinate_findings(actor, finding.program, action="update"):
-        raise ValidationError("O usuário não pode preparar a resposta deste achado.")
+        raise ValidationError(gettext("The user cannot prepare the response of this finding."))
     if not response_text.strip():
-        raise ValidationError("Informe a resposta da administração.")
+        raise ValidationError(gettext("Tell the administration response."))
     if finding.responses.filter(
         status__in={FindingResponseStatus.SUBMITTED, FindingResponseStatus.APPROVED}
     ).exists():
-        raise ValidationError("Já existe uma resposta em revisão ou aprovada para este achado.")
+        raise ValidationError(gettext("There is already an answer in review or approved for this finding."))
     if finding.responses.filter(status=FindingResponseStatus.SENT).exists():
-        raise ValidationError("A resposta formal já foi enviada para este achado.")
+        raise ValidationError(gettext("The formal response has already been sent to this finding."))
     revision = (finding.responses.aggregate(value=Max("revision"))["value"] or 0) + 1
     return FindingResponse.objects.create(
         finding=finding,
@@ -320,13 +335,13 @@ def review_finding_response(
         response.finding.program,
         action="approve" if approve else "review",
     ):
-        raise ValidationError("Somente a 2ª linha pode revisar a resposta.")
+        raise ValidationError(gettext("Only the second line can review the answer."))
     if actor.pk == response.prepared_by_id:
-        raise ValidationError("Quem preparou a resposta não pode aprová-la.")
+        raise ValidationError(gettext("Whoever prepared the answer can't approve it."))
     if response.status != FindingResponseStatus.SUBMITTED:
-        raise ValidationError("Somente respostas submetidas podem ser revisadas.")
+        raise ValidationError(gettext("Only submitted answers can be reviewed."))
     if not approve and not notes.strip():
-        raise ValidationError("Informe o motivo da devolução.")
+        raise ValidationError(gettext("Tell me why you returned it."))
     response.status = FindingResponseStatus.APPROVED if approve else FindingResponseStatus.REJECTED
     response.review_notes = notes.strip()
     response.reviewed_by = actor
@@ -343,16 +358,16 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
         .get(pk=response.pk)
     )
     if not can_review_program(actor, response.finding.program, action="publish"):
-        raise ValidationError("Somente a 2ª linha pode registrar o envio da resposta.")
+        raise ValidationError(gettext("Only the 2nd line can register sending the reply."))
     if response.status != FindingResponseStatus.APPROVED:
-        raise ValidationError("Somente respostas aprovadas podem ser enviadas.")
+        raise ValidationError(gettext("Only approved answers can be sent."))
     if response.finding.deadline_extensions.filter(
         kind=FindingDeadlineKind.RESPONSE,
         status=DeadlineExtensionStatus.REQUESTED,
     ).exists():
-        raise ValidationError("Decida a prorrogação pendente antes de enviar a resposta.")
+        raise ValidationError(gettext("Decide the pending extension before sending the reply."))
     if not delivery_reference.strip():
-        raise ValidationError("Informe o protocolo, mensagem ou referência de envio.")
+        raise ValidationError(gettext("Inform the protocol, message or sending reference."))
     response.status = FindingResponseStatus.SENT
     response.sent_by = actor
     response.sent_at = timezone.now()
@@ -366,7 +381,7 @@ def _validate_deadline_extension_allowed(finding: ComplianceFinding, kind: str) 
         kind == FindingDeadlineKind.RESPONSE
         and finding.responses.filter(status=FindingResponseStatus.SENT).exists()
     ):
-        raise ValidationError("O prazo de resposta não pode ser prorrogado após o envio.")
+        raise ValidationError(gettext("The deadline for replying may not be extended after dispatch."))
 
 
 @transaction.atomic
@@ -384,18 +399,20 @@ def request_deadline_extension(
         .get(pk=finding.pk)
     )
     if not can_coordinate_findings(actor, finding.program, action="create"):
-        raise ValidationError("Somente o responsável ou a coordenação pode solicitar prorrogação.")
+        raise ValidationError(
+            gettext("Only the person responsible or the coordination may request an extension.")
+        )
     if kind == FindingDeadlineKind.RESPONSE:
         if not finding.external_report_id:
-            raise ValidationError("Prazo de resposta só se aplica a achado de relatório externo.")
+            raise ValidationError(gettext("Response time only applies to the finding of an external report."))
         current_due_date = finding.response_due_date
     elif kind == FindingDeadlineKind.REMEDIATION:
         current_due_date = finding.remediation_due_date
     else:
-        raise ValidationError("Tipo de prazo inválido.")
+        raise ValidationError(gettext("Invalid deadline type."))
     _validate_deadline_extension_allowed(finding, kind)
     if not current_due_date:
-        raise ValidationError("Defina o prazo inicial antes de solicitar prorrogação.")
+        raise ValidationError(gettext("Set the initial deadline before requesting an extension."))
     extension = FindingDeadlineExtension(
         finding=finding,
         kind=kind,
@@ -423,23 +440,25 @@ def decide_deadline_extension(
         .get(pk=extension.pk)
     )
     if extension.status != DeadlineExtensionStatus.REQUESTED:
-        raise ValidationError("A solicitação de prorrogação já foi decidida.")
+        raise ValidationError(gettext("The request for extension has already been decided."))
     if not can_review_program(
         actor,
         extension.finding.program,
         action="approve" if approve else "review",
     ):
-        raise ValidationError("Somente a 2ª linha pode decidir a prorrogação.")
+        raise ValidationError(gettext("Only the second line may decide to extend."))
     if actor.pk == extension.requested_by_id:
-        raise ValidationError("O solicitante não pode decidir a própria prorrogação.")
+        raise ValidationError(gettext("The applicant shall not decide on the extension itself."))
     if not approve and not notes.strip():
-        raise ValidationError("Informe o motivo da rejeição.")
+        raise ValidationError(gettext("Inform the reason for the rejection."))
     if approve:
         _validate_deadline_extension_allowed(extension.finding, extension.kind)
     field = "response_due_date" if extension.kind == FindingDeadlineKind.RESPONSE else "remediation_due_date"
     current_due_date = getattr(extension.finding, field)
     if current_due_date != extension.previous_due_date:
-        raise ValidationError("O prazo vigente mudou após a solicitação; registre uma nova prorrogação.")
+        raise ValidationError(
+            gettext("The current deadline changed after the request; register a new extension.")
+        )
     if approve:
         setattr(extension.finding, field, extension.requested_due_date)
         extension.finding.save(update_fields=[field, "updated_at"])

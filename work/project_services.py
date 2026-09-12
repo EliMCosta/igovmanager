@@ -11,6 +11,8 @@ from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
@@ -51,12 +53,12 @@ def lock_graph():
 
 def require_manager(actor, project):
     if not can_manage_project(actor, project):
-        raise PermissionDenied("Você não pode administrar este projeto.")
+        raise PermissionDenied(gettext("You can't run this project."))
 
 
 def require_detail(actor, project):
     if not can_view_project_detail(actor, project):
-        raise PermissionDenied("Detalhes restritos à equipe e gestores autorizados.")
+        raise PermissionDenied(gettext("Details restricted to the team and authorized managers."))
 
 
 def record(project, actor, event, description, metadata=None):
@@ -79,43 +81,49 @@ def validate_structure(task, *, dependencies=None):
     if task.parent_id:
         current = task.parent
         while current:
-            backlog_package = current.structure_type == TaskStructure.PACKAGE and hasattr(current, "backlog_entry")
-            if current.is_terminal and not backlog_package and (
-                task._state.adding
-                or Task.objects.filter(pk=task.pk).exclude(parent_id=task.parent_id).exists()
-            ):
-                raise ValidationError("Não é possível inserir itens em agrupador encerrado.")
-            if connected(current):
-                raise ValidationError(
-                    "Remova as dependências antes de transformar uma tarefa em agrupador."
+            backlog_package = current.structure_type == TaskStructure.PACKAGE and hasattr(
+                current, "backlog_entry"
+            )
+            if (
+                current.is_terminal
+                and not backlog_package
+                and (
+                    task._state.adding
+                    or Task.objects.filter(pk=task.pk).exclude(parent_id=task.parent_id).exists()
                 )
+            ):
+                raise ValidationError(gettext("Cannot insert items into closed grouper."))
+            if connected(current):
+                raise ValidationError(gettext("Remove dependencies before turning a task into a grouper."))
             current = current.parent
     if task.structure_type == TaskStructure.MILESTONE:
         if not task.start_date or task.start_date != task.due_date:
-            raise ValidationError("Um marco exige início e término na mesma data.")
+            raise ValidationError(gettext("A milestone requires beginning and ending on the same date."))
     if not task._state.adding:
         if task.structure_type == TaskStructure.PACKAGE and connected(task):
-            raise ValidationError("Agrupadores não podem possuir dependências.")
+            raise ValidationError(gettext("Groupers can't own dependencies."))
         if task.okr_contributions.exclude(key_result__objective__cycle__project_id=task.project_id).exists():
-            raise ValidationError("Remova as contribuições antes de mover a tarefa.")
+            raise ValidationError(gettext("Remove contributions before moving the task."))
         if task.costs.exists() and (
             task.structure_type != TaskStructure.PACKAGE
             or task.costs.exclude(project_id=task.project_id).exists()
         ):
-            raise ValidationError("Uma entrega com custos deve permanecer como pacote no mesmo projeto.")
+            raise ValidationError(gettext("A cost delivery must remain as a package in the same project."))
         if (
             OKRCheckIn.objects.filter(attachment__task=task)
             .exclude(key_result__objective__cycle__project_id=task.project_id)
             .exists()
         ):
-            raise ValidationError("Uma tarefa com evidência de check-in deve permanecer no mesmo projeto.")
+            raise ValidationError(
+                gettext("A task with evidence of check-in must remain in the same project.")
+            )
         old = Task.objects.filter(pk=task.pk).first()
         if (
             old
             and old.project_id != task.project_id
             and (task.incoming_dependencies.exists() or task.outgoing_dependencies.exists())
         ):
-            raise ValidationError("Remova as dependências antes de mover a tarefa.")
+            raise ValidationError(gettext("Remove dependencies before moving the task."))
 
 
 def validate_draft_task(task, dependencies):
@@ -186,9 +194,9 @@ def rollup(project):
 def validate_dependency(dependency, *, dependencies=None, grouped=None):
     predecessor, successor = dependency.predecessor, dependency.successor
     if predecessor.pk == successor.pk:
-        raise ValidationError("Uma tarefa não pode depender de si mesma.")
+        raise ValidationError(gettext("A task cannot depend on itself."))
     if not predecessor.project_id or not successor.project_id:
-        raise ValidationError("Dependências exigem tarefas de projetos.")
+        raise ValidationError(gettext("Dependencies require project tasks."))
     groups = (
         (is_group(predecessor) or is_group(successor))
         if grouped is None
@@ -198,11 +206,11 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
         )
     )
     if groups:
-        raise ValidationError("Dependências não podem envolver agrupadores.")
+        raise ValidationError(gettext("Dependencies cannot involve groupers."))
     if successor.source_managed:
-        raise ValidationError("Tarefas de origem externa podem ser apenas predecessoras.")
+        raise ValidationError(gettext("External tasks may only be predecessors."))
     if not all((predecessor.start_date, predecessor.due_date, successor.start_date, successor.due_date)):
-        raise ValidationError("As duas tarefas precisam de datas completas.")
+        raise ValidationError(gettext("Both tasks need full dates."))
     graph = defaultdict(list)
     edges = (
         TaskDependency.objects.exclude(pk=dependency.pk).values_list("predecessor_id", "successor_id")
@@ -215,7 +223,7 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
     while pending:
         node = pending.pop()
         if node == predecessor.pk:
-            raise ValidationError("A dependência criaria um ciclo.")
+            raise ValidationError(gettext("Dependency would create a cycle."))
         if node not in visited:
             visited.add(node)
             pending.extend(graph[node])
@@ -223,7 +231,9 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
 
 class WorkCalendar:
     def __init__(self, project):
-        self.exceptions = {exception.date: exception.working for exception in project.calendar_exceptions.all()}
+        self.exceptions = {
+            exception.date: exception.working for exception in project.calendar_exceptions.all()
+        }
 
     def working(self, day):
         return self.exceptions.get(day, day.weekday() < 5)
@@ -330,7 +340,9 @@ def validate_executed_dependency(dependency):
             return
     if event is None or not dependency_ready(dependency, event):
         raise ValidationError(
-            "A relação invalidaria um evento já executado da sucessora; verifique o histórico de execução."
+            gettext(
+                "The relationship would invalidate an already executed event from the successor; check the execution history."
+            )
         )
 
 
@@ -348,7 +360,9 @@ def guard_execution_reset(task, dependencies=None):
             else not execution_not_started(successor)
         )
         if executed:
-            raise ValidationError("O reinício invalidaria uma sucessora já iniciada ou concluída.")
+            raise ValidationError(
+                gettext("Resumption would invalidate a successor already initiated or completed.")
+            )
 
 
 def guard_transition(task, action, *, dependencies=None, grouped=None):
@@ -359,11 +373,15 @@ def guard_transition(task, action, *, dependencies=None, grouped=None):
     )
     children = task.children.exists() if grouped is None else task.pk in grouped
     if group and not (action == "cancel" and not children):
-        raise ValidationError("A situação do agrupador é calculada pelas tarefas filhas.")
+        raise ValidationError(gettext("The situation of the grouper is calculated by the daughter tasks."))
     if action in {"start", "done"} and dependency_conflicts(task, action, dependencies):
-        event = "início" if action == "start" else "conclusão (incluindo requisitos de início)"
+        event = (
+            gettext("start") if action == "start" else gettext("conclusion (including starting requirements)")
+        )
         raise ValidationError(
-            f"Dependência pendente de {event}: evento da predecessora não executado, histórico insuficiente ou intervalo em dias úteis pendente."
+            gettext(
+                "Pending dependence of {value0}: Unexecuted predecessor event, insufficient history or interval on pending business days."
+            ).format(value0=f"{event}")
         )
     if action == "reopen":
         guard_execution_reset(task, dependencies)
@@ -372,7 +390,7 @@ def guard_transition(task, action, *, dependencies=None, grouped=None):
         and task.structure_type == TaskStructure.MILESTONE
         and not task.acceptance_criteria.strip()
     ):
-        raise ValidationError("Registre os critérios de aceite do marco.")
+        raise ValidationError(gettext("Register the accept criteria for the milestone."))
 
 
 @transaction.atomic
@@ -393,15 +411,15 @@ def save_dependency(
         require_manager(actor, instance.predecessor.project)
         require_manager(actor, instance.successor.project)
         if not can_view_task(actor, instance.predecessor) or not can_view_task(actor, instance.successor):
-            raise PermissionDenied("Dependência restrita.")
+            raise PermissionDenied(gettext("Restricted dependence."))
         if not justification.strip():
-            raise ValidationError("Informe a justificativa da alteração da dependência.")
+            raise ValidationError(gettext("Please inform the justification for the change in dependence."))
     predecessor = Task.objects.select_for_update().get(pk=predecessor.pk)
     successor = Task.objects.select_for_update().get(pk=successor.pk)
     for task in (predecessor, successor):
         require_manager(actor, task.project)
         if not can_view_task(actor, task):
-            raise PermissionDenied("Tarefa restrita.")
+            raise PermissionDenied(gettext("Restricted assignment."))
     dependency = instance or TaskDependency(created_by=actor)
     old = (
         {
@@ -426,7 +444,7 @@ def save_dependency(
             project,
             actor,
             "DEPENDENCY_CHANGED",
-            "Dependência removida." if remove else "Dependência registrada.",
+            gettext("Dependence removed.") if remove else gettext("Registered dependence."),
             {
                 "before": old,
                 "predecessor": str(predecessor.pk),
@@ -489,7 +507,14 @@ def schedule_snapshot(projects):
 
 
 def fingerprint(snapshot):
-    return sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
+    def canonical(value):
+        if isinstance(value, dict):
+            return {key: canonical(item) for key, item in value.items() if key != "structure_label"}
+        if isinstance(value, list):
+            return [canonical(item) for item in value]
+        return value
+
+    return sha256(json.dumps(canonical(snapshot), sort_keys=True).encode()).hexdigest()
 
 
 def connected_projects(project):
@@ -518,17 +543,17 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
     }
     for key, change in changes.items():
         if key not in tasks:
-            raise ValidationError("Tarefa fora do cronograma.")
+            raise ValidationError(gettext("Job off schedule."))
         if key in fixed:
             raise ValidationError(
-                "Agrupadores e tarefas iniciadas, encerradas ou externas não podem ser reagendados."
+                gettext("Groupers and tasks initiated, closed or external cannot be rescheduled.")
             )
         start, end = change["start"], change["end"]
         calendar = calendars[tasks[key].project_id]
         if start > end or not calendar.working(start) or not calendar.working(end):
-            raise ValidationError("Informe datas ordenadas em dias úteis.")
+            raise ValidationError(gettext("Report ordered dates on business days."))
         if tasks[key].structure_type == TaskStructure.MILESTONE and start != end:
-            raise ValidationError("Um marco tem duração zero.")
+            raise ValidationError(gettext("A milestone has a zero-duration."))
         dates[key] = (start, end)
     outgoing, indegree = defaultdict(list), dict.fromkeys(tasks, 0)
     for dep in dependencies:
@@ -544,7 +569,7 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
             start, end = dates[right]
             finish = dates[key][1]
             if not all((start, end, finish)):
-                conflicts.append("Dependência sem datas completas.")
+                conflicts.append(gettext("Dependency with no full dates."))
             else:
                 calendar = calendars[tasks[right].project_id]
                 if (
@@ -553,7 +578,9 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
                     and not tasks[key].closed_at
                 ):
                     conflicts.append(
-                        f"{tasks[key].title}: histórico insuficiente para determinar o término efetivo."
+                        gettext("{value0}: insufficient history to determine effective termination.").format(
+                            value0=f"{tasks[key].title}"
+                        )
                     )
                 if tasks[key].status == TaskStatus.DONE and tasks[key].closed_at:
                     finish = timezone.localtime(tasks[key].closed_at).date()
@@ -565,19 +592,25 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
                     and not execution_not_started(tasks[key])
                 ):
                     conflicts.append(
-                        f"{tasks[key].title}: histórico insuficiente para determinar o início efetivo."
+                        gettext("{value0}: insufficient history to determine the effective start.").format(
+                            value0=f"{tasks[key].title}"
+                        )
                     )
                 if actual_start:
                     origin_start = actual_start
                 earliest = dependency_bound(dep, origin_start, finish, calendar)
                 if earliest is None:
-                    conflicts.append("Histórico ou datas insuficientes para calcular a dependência.")
+                    conflicts.append(gettext("Insufficient history or dates to calculate dependency."))
                     earliest = start
                 if dep.dependency_type[1] == "F":
                     earliest = calendar.add(earliest, -max(0, calendar.duration(start, end) - 1))
                 if start < earliest:
                     if right in fixed:
-                        conflicts.append(f"{tasks[right].title}: tarefa fixa conflita com a precedência.")
+                        conflicts.append(
+                            gettext("{value0}: fixed task conflicted with precedence.").format(
+                                value0=f"{tasks[right].title}"
+                            )
+                        )
                     else:
                         duration = calendar.duration(start, end)
                         dates[right] = (
@@ -590,22 +623,28 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
             if not indegree[right]:
                 queue.append(right)
     if processed != len(tasks):
-        raise ValidationError("O cronograma contém um ciclo.")
+        raise ValidationError(gettext("The schedule contains a cycle."))
     project_dates = project_dates or {}
     if set(project_dates) - {str(p.pk) for p in projects}:
-        raise ValidationError("Projeto fora do cronograma.")
+        raise ValidationError(gettext("Project off schedule."))
     for item in projects:
         limits = project_dates.get(str(item.pk), {"start": item.planned_start, "end": item.planned_end})
         if limits["start"] > limits["end"]:
-            raise ValidationError("Período de projeto inválido.")
+            raise ValidationError(gettext("Invalid project period."))
         for key, task in tasks.items():
             if task.project_id == item.pk and key not in grouped_ids:
                 if any(day and not limits["start"] <= day <= limits["end"] for day in dates[key]):
                     conflicts.append(
-                        f"{item.code}: inclua explicitamente um período que comporte todas as tarefas."
+                        gettext("{value0}: explicitly include a period that carries out all tasks.").format(
+                            value0=f"{item.code}"
+                        )
                     )
         if item.okr_cycles.filter(Q(start_date__lt=limits["start"]) | Q(end_date__gt=limits["end"])).exists():
-            conflicts.append(f"{item.code}: o período deixaria ciclos OKR fora do projeto.")
+            conflicts.append(
+                gettext("{value0}: the period would leave OKR cycles out of the project.").format(
+                    value0=f"{item.code}"
+                )
+            )
     proposed = [
         {
             "id": key,
@@ -633,7 +672,7 @@ def simulate_schedule(*, actor, project, changes, project_dates=None):
     }
     if any(not can_view_task(actor, task) for task in tasks.values()):
         raise PermissionDenied(
-            "O cronograma contém tarefas restritas; procure um gestor com acesso ao conjunto."
+            gettext("The schedule contains restricted tasks; look for a manager with access to the set.")
         )
     snapshot = schedule_snapshot(projects)
     proposed, conflicts = calculate_schedule(
@@ -667,14 +706,14 @@ def apply_schedule(*, actor, project, token):
     try:
         payload = signing.loads(token, salt="work.schedule", max_age=3600)
     except signing.BadSignature as exc:
-        raise ProjectConflict("A simulação expirou ou é inválida; simule novamente.") from exc
+        raise ProjectConflict(gettext("The simulation has expired or is invalid; simulate again.")) from exc
     if payload["actor"] != actor.pk or payload["project"] != str(project.pk):
-        raise PermissionDenied("Esta simulação pertence a outro usuário ou projeto.")
+        raise PermissionDenied(gettext("This simulation belongs to another user or project."))
     projects = connected_projects(project)
     list(Project.objects.select_for_update().filter(pk__in=[p.pk for p in projects]).order_by("pk"))
     list(Task.objects.select_for_update().filter(project__in=projects).order_by("pk"))
     if fingerprint(schedule_snapshot(projects)) != payload["fingerprint"]:
-        raise ProjectConflict("O cronograma mudou; simule novamente.")
+        raise ProjectConflict(gettext("The schedule has changed; simulate again."))
     changes = {
         key: {k: date.fromisoformat(v) for k, v in val.items()} for key, val in payload["changes"].items()
     }
@@ -704,7 +743,7 @@ def apply_schedule(*, actor, project, token):
             item,
             actor,
             "SCHEDULE_APPLIED",
-            "Cronograma reagendado após simulação.",
+            gettext("Time frame rescheduled after simulation."),
             {
                 "changes": [
                     c for c in result["changes"] if Task.objects.filter(pk=c["id"], project=item).exists()
@@ -720,9 +759,9 @@ def create_baseline(*, actor, project, title, justification):
     lock_graph()
     require_manager(actor, project)
     if not justification.strip():
-        raise ValidationError("Informe a justificativa da linha de base.")
+        raise ValidationError(gettext("Please state the justification for the baseline."))
     if any(not can_view_task(actor, t) for t in project.tasks.all()):
-        raise PermissionDenied("O projeto contém tarefas restritas.")
+        raise PermissionDenied(gettext("The project contains restricted tasks."))
     baseline = ScheduleBaseline(
         project=project,
         title=title,
@@ -731,14 +770,14 @@ def create_baseline(*, actor, project, title, justification):
         created_by=actor,
     )
     if not baseline_visible(actor, baseline):
-        raise PermissionDenied("A linha de base contém dependências restritas.")
+        raise PermissionDenied(gettext("The baseline contains restricted dependencies."))
     baseline.full_clean()
     baseline.save()
     record(
         project,
         actor,
         "BASELINE_CREATED",
-        "Linha de base registrada.",
+        gettext("Baseline registered."),
         {"baseline": str(baseline.pk), "justification": justification},
     )
     return baseline
@@ -752,15 +791,15 @@ def move_card(*, actor, task, version, action="", justification="", before=None)
     task = Task.objects.select_for_update().get(pk=task.pk)
     require_detail(actor, task.project)
     if not can_view_task(actor, task):
-        raise PermissionDenied("Tarefa restrita.")
+        raise PermissionDenied(gettext("Restricted assignment."))
     try:
         expected_version = parse_datetime(version)
     except (ValueError, TypeError):
         expected_version = None
     if task.updated_at != expected_version:
-        raise ProjectConflict("O cartão mudou; atualize o quadro.")
+        raise ProjectConflict(gettext("The card changed; update the frame."))
     if is_group(task):
-        raise ValidationError("Agrupadores não são cartões.")
+        raise ValidationError(gettext("Groupers aren't cards."))
     if action:
         task = transition_task(actor=actor, task=task, action=action, justification=justification)
     elif not has_action_capability(
@@ -769,7 +808,7 @@ def move_card(*, actor, task, version, action="", justification="", before=None)
         "update",
         unit_id=str(task.unit_id or ""),
     ) or (task.assignee_id != actor.pk and not can_manage_task(actor, task)):
-        raise PermissionDenied("Você não pode ordenar este cartão.")
+        raise PermissionDenied(gettext("You can't order this card."))
     siblings = list(
         Task.objects.select_for_update()
         .filter(project=task.project, status=task.status)
@@ -781,7 +820,7 @@ def move_card(*, actor, task, version, action="", justification="", before=None)
             (i for i, t in enumerate(siblings) if str(t.pk) == str(before) and can_view_task(actor, t)), None
         )
         if index is None:
-            raise ValidationError("Posição de destino inválida.")
+            raise ValidationError(gettext("Invalid destination position."))
         siblings.insert(index, task)
     else:
         siblings.append(task)
@@ -793,7 +832,7 @@ def move_card(*, actor, task, version, action="", justification="", before=None)
         task.project,
         actor,
         "BOARD_MOVED",
-        "Cartão movimentado.",
+        gettext("Busy card."),
         {"task": str(task.pk), "status": task.status},
     )
     task.refresh_from_db()
@@ -891,13 +930,12 @@ def can_reference(actor, obj):
     )
 
     if not any(
-        has_action_capability(actor, capability, "read")
-        for capability in GOVERNANCE_READ_CAPABILITIES
+        has_action_capability(actor, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
     ):
         return False
-    return globally_scoped(actor, capability=CapabilityCode.PROJECTS_MANAGE) or str(obj.unit_id) in permitted_unit_ids(
-        actor, capability=CapabilityCode.PROJECTS_MANAGE
-    )
+    return globally_scoped(actor, capability=CapabilityCode.PROJECTS_MANAGE) or str(
+        obj.unit_id
+    ) in permitted_unit_ids(actor, capability=CapabilityCode.PROJECTS_MANAGE)
 
 
 @transaction.atomic
@@ -911,11 +949,11 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     if instance:
         instance = model.objects.select_for_update().get(pk=instance.pk)
         if resource_project(instance).pk != project.pk:
-            raise PermissionDenied("Registro de outro projeto.")
+            raise PermissionDenied(gettext("Registration of another project."))
         if model == OKRCheckIn:
-            raise ValidationError("Registre uma correção para preservar o histórico.")
+            raise ValidationError(gettext("Register a fix to preserve the history."))
         if model == ProjectChange:
-            raise ValidationError("Solicitações são imutáveis; registre outra solicitação.")
+            raise ValidationError(gettext("Requests are immutable; register another request."))
     obj = instance or model()
     old = {field: str(getattr(obj, field)) for field in RESOURCE_FIELDS[kind]} if instance else None
     old_cycle = resource_cycle(obj) if instance else None
@@ -930,35 +968,35 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     if any(f.name == "project" for f in model._meta.fields):
         obj.project = project
     if resource_project(obj).pk != project.pk:
-        raise PermissionDenied("Vínculo de outro projeto.")
+        raise PermissionDenied(gettext("Link to another project."))
     if not instance and any(f.name == "created_by" for f in model._meta.fields):
         obj.created_by = actor
     cycle = resource_cycle(obj)
     if old_cycle and cycle and old_cycle.pk != cycle.pk:
-        raise ValidationError("O ciclo de um registro é imutável; use o transporte de objetivo.")
+        raise ValidationError(gettext("The cycle of a record is immutable; use objective transport."))
     if cycle and model != OKRCheckIn:
         if cycle.state == OKRCycle.State.CLOSED:
-            raise ValidationError("O ciclo está encerrado.")
+            raise ValidationError(gettext("The cycle is closed."))
         if cycle.state == OKRCycle.State.ACTIVE and not justification.strip():
-            raise ValidationError("Ajustes em ciclo ativo exigem justificativa.")
+            raise ValidationError(gettext("Adjustments in active cycle require justification."))
     if model == OKRCheckIn:
         result = obj.key_result
         if not (
             can_manage_project(actor, project) or actor.pk in {result.owner_id, result.objective.owner_id}
         ):
-            raise PermissionDenied("Somente responsáveis e gestores podem registrar check-ins.")
+            raise PermissionDenied(gettext("Only guardians and managers can register check-ins."))
     for field in ("task", "delivery"):
         linked = getattr(obj, field, None)
         if linked and not can_view_task(actor, linked):
-            raise PermissionDenied("Tarefa restrita.")
+            raise PermissionDenied(gettext("Restricted assignment."))
     if isinstance(obj, OKRCheckIn) and obj.attachment_id:
         obj.attachment = TaskAttachment.objects.select_for_update().get(pk=obj.attachment_id)
         if not can_view_task(actor, obj.attachment.task):
-            raise PermissionDenied("Evidência restrita.")
+            raise PermissionDenied(gettext("Limited evidence."))
     for field in ("indicator", "institutional_risk"):
         linked = getattr(obj, field, None)
         if linked and not can_reference(actor, linked):
-            raise PermissionDenied("Referência institucional fora do seu acesso.")
+            raise PermissionDenied(gettext("Organizational reference outside your access."))
     obj.full_clean()
     obj.save()
     if isinstance(obj, OKRCycle):
@@ -967,14 +1005,14 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
             .filter(Q(date__lt=obj.start_date) | Q(date__gt=obj.end_date))
             .exists()
         ):
-            raise ValidationError("O período deixaria medições fora do ciclo.")
+            raise ValidationError(gettext("The period would leave measurements out of the cycle."))
         for result in KeyResult.objects.filter(objective__cycle=obj):
             result.full_clean()
     record(
         project,
         actor,
         "PROJECT_RECORD_SAVED",
-        "Registro do projeto atualizado.",
+        gettext("Project log updated."),
         {
             "resource": kind,
             "id": str(obj.pk),
@@ -994,7 +1032,7 @@ def transition_cycle(*, actor, cycle, action, justification=""):
     if action == "activate" and cycle.state == OKRCycle.State.DRAFT:
         objectives = list(cycle.objectives.all())
         if not objectives or any(not obj.key_results.exists() for obj in objectives):
-            raise ValidationError("Cada ciclo exige objetivos com resultados-chave.")
+            raise ValidationError(gettext("Each cycle requires goals with key results."))
         cycle.full_clean()
         for obj in objectives:
             obj.full_clean()
@@ -1003,7 +1041,7 @@ def transition_cycle(*, actor, cycle, action, justification=""):
         cycle.state = OKRCycle.State.ACTIVE
     elif action == "close" and cycle.state == OKRCycle.State.ACTIVE:
         if not justification.strip():
-            raise ValidationError("Registre a avaliação final do ciclo.")
+            raise ValidationError(gettext("Record the final cycle evaluation."))
         cycle.state = OKRCycle.State.CLOSED
         cycle.final_assessment = {
             "assessment": justification,
@@ -1030,13 +1068,13 @@ def transition_cycle(*, actor, cycle, action, justification=""):
             ],
         }
     else:
-        raise ValidationError("Transição de ciclo inválida.")
+        raise ValidationError(gettext("Invalid cycle transition."))
     cycle.save()
     record(
         cycle.project,
         actor,
         "OKR_CYCLE_TRANSITION",
-        "Situação do ciclo OKR alterada.",
+        gettext("Altered OKR cycle situation."),
         {"cycle": str(cycle.pk), "state": cycle.state, "justification": justification},
     )
     return cycle
@@ -1053,7 +1091,7 @@ def carry_objective(*, actor, objective, target_cycle):
         or target_cycle.state != OKRCycle.State.DRAFT
         or target_cycle.start_date <= objective.cycle.end_date
     ):
-        raise ValidationError("Escolha um ciclo posterior em rascunho no mesmo projeto.")
+        raise ValidationError(gettext("Choose a later cycle in draft in the same project."))
     copied = OKRObjective(
         cycle=target_cycle, title=objective.title, owner=objective.owner, original=objective
     )
@@ -1077,7 +1115,7 @@ def carry_objective(*, actor, objective, target_cycle):
         target_cycle.project,
         actor,
         "OKR_CARRIED",
-        "Objetivo copiado para o próximo ciclo, sem medições ou contribuições.",
+        gettext("Objective copied for the next cycle, without measurements or contributions."),
         {"original": str(objective.pk), "copy": str(copied.pk)},
     )
     return copied
@@ -1091,12 +1129,12 @@ def decide_change(*, actor, change, approve, justification):
     change = ProjectChange.objects.select_for_update().get(pk=change.pk)
     require_manager(actor, change.project)
     if change.state != "PENDING" or not justification.strip():
-        raise ValidationError("A decisão exige solicitação pendente e justificativa.")
+        raise ValidationError(gettext("The decision requires pending request and justification."))
     if approve:
         if change.proposed_scope:
             charter = ProjectCharter.objects.select_for_update().filter(project=change.project).first()
             if charter is None:
-                raise ValidationError("Cadastre o termo de abertura antes de alterar seu escopo.")
+                raise ValidationError(gettext("List the opening term before changing its scope."))
             charter.scope = change.proposed_scope
             charter.save()
         dates = {
@@ -1116,7 +1154,7 @@ def decide_change(*, actor, change, approve, justification):
         change.project,
         actor,
         "CHANGE_DECIDED",
-        "Solicitação de mudança decidida.",
+        gettext("Request for a decided change."),
         {"change": str(change.pk), "state": change.state, "justification": justification},
     )
     return change
@@ -1141,9 +1179,9 @@ def emit_okr_reminders(*, today=None):
             continue
         notification = _notify(
             result.owner,
-            key=f"work:okr:{result.pk}:{week.isoformat()}",
-            title="Check-in semanal de OKR",
-            message=f"Atualize a medição: {result.title}",
+            key="work:okr:{value0}:{value1}".format(value0=f"{result.pk}", value1=f"{week.isoformat()}"),
+            title=gettext_lazy("OKR weekly check-in"),
+            message=format_lazy(gettext_lazy("Update measurement: {value0}"), value0=f"{result.title}"),
             link=reverse("management:project-workspace", args=[result.objective.cycle.project_id, "okrs"]),
         )
         sent += notification is not None
@@ -1162,23 +1200,23 @@ def remove_resource(*, actor, project, kind, instance, justification):
     lock_graph()
     require_manager(actor, project)
     if kind not in {"calendario", "contribuicoes"}:
-        raise ValidationError("Este registro deve ser preservado no histórico.")
+        raise ValidationError(gettext("This record must be preserved in history."))
     instance = RESOURCE_MODELS[kind].objects.select_for_update().get(pk=instance.pk)
     if resource_project(instance).pk != project.pk:
-        raise PermissionDenied("Registro de outro projeto.")
+        raise PermissionDenied(gettext("Registration of another project."))
     if not justification.strip():
-        raise ValidationError("Informe a justificativa da remoção.")
+        raise ValidationError(gettext("Please state the justification for the removal."))
     cycle = resource_cycle(instance)
     if cycle and cycle.state == OKRCycle.State.CLOSED:
-        raise ValidationError("O ciclo está encerrado.")
+        raise ValidationError(gettext("The cycle is closed."))
     if isinstance(instance, KRContribution) and not can_view_task(actor, instance.task):
-        raise PermissionDenied("Tarefa restrita.")
+        raise PermissionDenied(gettext("Restricted assignment."))
     before = {field: str(getattr(instance, field)) for field in RESOURCE_FIELDS[kind]}
     instance.delete()
     record(
         project,
         actor,
         "PROJECT_RECORD_REMOVED",
-        "Registro removido do projeto.",
+        gettext("Log removed from project."),
         {"resource": kind, "before": before, "justification": justification},
     )

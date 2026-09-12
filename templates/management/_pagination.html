@@ -1,19 +1,20 @@
+{% load i18n %}
 {% load govtic %}
 {% if page.paginator.num_pages > 1 %}
-<nav class="list-pagination mt-3" aria-label="Paginação">
+<nav class="list-pagination mt-3" aria-label="{% translate "Pagination" %}">
   <ul class="pagination mb-0">
     {% if page.has_previous %}
       {% page_url page_parameter|default:"page" page.previous_page_number as previous_url %}
-      <li class="page-item">{% module_link previous_url %}<a class="page-link" href="{{ previous_url }}" aria-label="Anterior" title="Anterior">{% include "_action_icon.html" with name="back" label="Anterior" %}</a>{% endmodule_link %}</li>
+      <li class="page-item">{% module_link previous_url %}<a class="page-link" href="{{ previous_url }}" aria-label="{% translate "Prev" %}" title="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</a>{% endmodule_link %}</li>
     {% else %}
-      <li class="page-item disabled"><span class="page-link" aria-disabled="true" aria-label="Anterior">{% include "_action_icon.html" with name="back" label="Anterior" %}</span></li>
+      <li class="page-item disabled"><span class="page-link" aria-disabled="true" aria-label="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</span></li>
     {% endif %}
-    <li class="page-item active" aria-current="page"><span class="page-link">Página {{ page.number }} de {{ page.paginator.num_pages }}</span></li>
+    <li class="page-item active" aria-current="page"><span class="page-link">{% translate "Page" %} {{ page.number }} {% translate "of" %} {{ page.paginator.num_pages }}</span></li>
     {% if page.has_next %}
       {% page_url page_parameter|default:"page" page.next_page_number as next_url %}
-      <li class="page-item">{% module_link next_url %}<a class="page-link" href="{{ next_url }}" aria-label="Próxima" title="Próxima">{% include "_action_icon.html" with name="next" label="Próxima" %}</a>{% endmodule_link %}</li>
+      <li class="page-item">{% module_link next_url %}<a class="page-link" href="{{ next_url }}" aria-label="{% translate "Next" %}" title="{% translate "Next" %}">{% include "_action_icon.html" with name="next" label=_("Next") %}</a>{% endmodule_link %}</li>
     {% else %}
-      <li class="page-item disabled"><span class="page-link" aria-disabled="true" aria-label="Próxima">{% include "_action_icon.html" with name="next" label="Próxima" %}</span></li>
+      <li class="page-item disabled"><span class="page-link" aria-disabled="true" aria-label="{% translate "Next" %}">{% include "_action_icon.html" with name="next" label=_("Next") %}</span></li>
     {% endif %}
   </ul>
 </nav>

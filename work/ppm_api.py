@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -164,7 +165,7 @@ class ManagementRelationsMixin:
         serializer.is_valid(raise_exception=True)
         relation = get_object_or_404(relation_rows(), pk=serializer.validated_data["id"])
         if subject not in (relation.source, relation.target):
-            raise ValidationError("Relação não pertence ao registro.")
+            raise ValidationError(gettext("Relationship doesn't belong to the record."))
         run(remove_relation, actor=request.user, relation=relation)
         return Response(status=204)
 
@@ -231,7 +232,7 @@ class GroupViewSet(
         serializer.is_valid(raise_exception=True)
         link = get_object_or_404(ManagementMembership, pk=serializer.validated_data["id"])
         if link.parent != subject:
-            raise ValidationError("Associação não pertence ao registro.")
+            raise ValidationError(gettext("Association doesn't belong to the record."))
         run(dissociate, actor=request.user, membership=link)
         return Response(status=204)
 

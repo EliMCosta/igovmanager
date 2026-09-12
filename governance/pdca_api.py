@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers, viewsets
 from rest_framework.decorators import action
@@ -30,16 +31,18 @@ class CommitmentSerializer(PlanningContentSerializer):
         revision = attrs.get("plan_revision") or self.instance.plan_revision
         action_item = attrs.get("action") or getattr(self.instance, "action", None)
         if action_item and not visible_actions(revision, user).filter(pk=action_item.pk).exists():
-            raise serializers.ValidationError({"action": "A ação não está disponível nesta revisão."})
+            raise serializers.ValidationError(
+                {"action": gettext("The action is not available in this review.")}
+            )
         baseline = attrs.get("baseline")
         if baseline and not scoped_programs(user).filter(pk=baseline.program_id).exists():
-            raise serializers.ValidationError({"baseline": "A linha de base está fora do seu acesso."})
+            raise serializers.ValidationError({"baseline": gettext("The baseline is out of your reach.")})
         continuity = attrs.get("continuity_plan")
         if (
             continuity
             and not scope_queryset(m.ContinuityPlan.objects.all(), user).filter(pk=continuity.pk).exists()
         ):
-            raise serializers.ValidationError({"continuity_plan": "O plano está fora do seu acesso."})
+            raise serializers.ValidationError({"continuity_plan": gettext("The plan is out of your reach.")})
         return attrs
 
 
@@ -96,7 +99,7 @@ class PlanningCommitmentViewSet(PlanningPlanContentViewSet):
         values = CopySerializer(data=request.data)
         values.is_valid(raise_exception=True)
         if not item.baseline_id:
-            raise serializers.ValidationError("O compromisso não possui linha de base.")
+            raise serializers.ValidationError(gettext("The commitment has no baseline."))
         try:
             result = pdca.copy_catalog_controls(
                 actor=request.user,
@@ -158,7 +161,7 @@ class PlanningActionAccessMixin:
             not scoped_planning_cycles(self.request.user).filter(pk=revision.plan.cycle_id).exists()
             or not visible_actions(revision, self.request.user).filter(pk=action_item.pk).exists()
         ):
-            raise serializers.ValidationError("O compromisso está fora do seu acesso.")
+            raise serializers.ValidationError(gettext("The compromise is beyond your access."))
 
 
 class PlanningAuthorizationViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):
@@ -210,7 +213,7 @@ class PlanningReviewViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):
         if serializer.instance and (
             serializer.instance.action_id != action_item.pk or serializer.instance.period_id != period.pk
         ):
-            raise serializers.ValidationError("Uma análise não pode mudar de ação ou período.")
+            raise serializers.ValidationError(gettext("An analysis cannot change action or period."))
         try:
             serializer.save(updated_by=self.request.user)
         except DjangoValidationError as exc:
@@ -255,10 +258,10 @@ class PlanningImprovementViewSet(PlanningActionAccessMixin, viewsets.ModelViewSe
         self.check_action(review.action)
         ensure_cycle_monitor(self.request.user, review.action.plan_revision.plan.cycle)
         if serializer.instance and serializer.instance.review_id != review.pk:
-            raise serializers.ValidationError("A melhoria não pode mudar de análise.")
+            raise serializers.ValidationError(gettext("The improvement cannot change analysis."))
         task = serializer.validated_data.get("task")
         if task and not task_queryset_for_user(self.request.user).filter(pk=task.pk).exists():
-            raise serializers.ValidationError({"task": "A tarefa está fora do seu acesso."})
+            raise serializers.ValidationError({"task": gettext("The task is beyond your access.")})
         try:
             serializer.save()
         except DjangoValidationError as exc:

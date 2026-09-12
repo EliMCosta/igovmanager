@@ -1,44 +1,45 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load static %}
 {% static 'img/icons.svg' as icon_sprite %}
-{% block title %}Configurar autenticador · Governança de TIC{% endblock %}
+{% block title %}{% translate "Configure Authenticator · ICT Governance" %}{% endblock %}
 {% block content %}
 <section class="login-section">
   <div class="container">
     <div class="login-shell">
-      <aside class="login-context" aria-label="Configuração de segurança">
+      <aside class="login-context" aria-label="{% translate "Security settings" %}">
         <div>
           <span class="brand-mark" aria-hidden="true">G</span>
-          <h2>Proteja a conta administrativa</h2>
-          <p>O acesso permanecerá restrito até que o autenticador seja confirmado.</p>
+          <h2>{% translate "Protect the administrative account" %}</h2>
+          <p>{% translate "Access will remain restricted until the authenticator is confirmed." %}</p>
         </div>
-        <span class="login-context-note"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> MFA obrigatório para a conta local</span>
+        <span class="login-context-note"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Compulsory MFA for local account" %}</span>
       </aside>
       <div class="login-card">
-        <span class="eyebrow text-primary">Primeiro acesso</span>
-        <h1>Configurar autenticador</h1>
-        <p>Leia o QR Code com seu aplicativo autenticador ou cadastre a chave manualmente. Depois, confirme o primeiro código gerado.</p>
+        <span class="eyebrow text-primary">{% translate "First access" %}</span>
+        <h1>{% translate "Configure Authenticator" %}</h1>
+        <p>{% translate "Read QR Code with your authenticator application or register the key manually. Then confirm the first code generated." %}</p>
 
         <div class="text-center my-4">
-          <img class="img-fluid border rounded bg-white p-2" src="{% url 'totp-setup-qr' %}" alt="QR Code para cadastrar o autenticador TOTP" width="280" height="280">
+          <img class="img-fluid border rounded bg-white p-2" src="{% url 'totp-setup-qr' %}" alt="{% translate "QR Code to register the TOTP authenticator" %}" width="280" height="280">
         </div>
 
         <div class="mb-4">
-          <span class="form-label d-block">Chave manual</span>
+          <span class="form-label d-block">{% translate "Manual key" %}</span>
           <code class="d-block border rounded p-3 text-break user-select-all">{{ grouped_secret }}</code>
-          <div class="form-text">Emissor: GovTIC · Conta: {{ request.user.get_username }}</div>
+          <div class="form-text">{% translate "Issuer: GovTIC · Account:" %} {{ request.user.get_username }}</div>
         </div>
 
         <form method="post" novalidate>
           {% csrf_token %}
           {% include "management/_form_errors.html" %}
           {% include "management/_form_field.html" with field=form.totp field_class="mb-3" %}
-          <button class="btn btn-primary btn-lg w-100 mt-2" type="submit">Confirmar e continuar</button>
+          <button class="btn btn-primary btn-lg w-100 mt-2" type="submit">{% translate "Confirm and continue" %}</button>
         </form>
 
         <form method="post" action="{% url 'logout' %}" class="mt-3 text-center">
           {% csrf_token %}
-          <button class="btn btn-link" type="submit">Sair e configurar depois</button>
+          <button class="btn btn-link" type="submit">{% translate "Quit and configure later" %}</button>
         </form>
       </div>
     </div>

@@ -6,7 +6,6 @@ from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
 from core.models import AuditEvent
-from tests.planning_helpers import planned_objective
 
 PREVIOUS = ("governance", "0005_application_configurationitem_product_and_more")
 CURRENT = ("governance", "0008_portfolio_identifier_protection")
@@ -26,8 +25,10 @@ def test_portfolio_migration_preserves_all_consumers_and_history(unit, user_fact
     ]
     executor.migrate(before_targets)
     old = executor.loader.project_state(before_targets).apps
+
     def get(name):
         return old.get_model("governance", name)
+
     today = timezone.localdate()
     sources = []
     consumers = []
@@ -69,12 +70,61 @@ def test_portfolio_migration_preserves_all_consumers_and_history(unit, user_fact
         get("TopologyReachability").objects.create(
             ancestor_id=node_ids[0], descendant_id=node_ids[1], depth=1
         )
-        get("PlanningTemplate").objects.get_or_create(code="SISP", defaults={"name": "SISP", "is_default": True})
-        get("ReferenceValue").objects.get_or_create(kind="CONTINUITY_STRATEGY", code="RESTORE", defaults={"label": "Restauração"})
-        get("ReferenceValue").objects.get_or_create(kind="INDICATOR_UNIT", code="COUNT", defaults={"label": "Quantidade"})
-        objective = planned_objective(code="MIG", owner=actor, unit=unit)
-        version = get("ICTStrategicObjectiveVersion").objects.get(objective_id=objective.pk)
-        revision = version.plan_revision
+        get("PlanningTemplate").objects.get_or_create(
+            code="SISP", defaults={"name": "SISP", "is_default": True}
+        )
+        get("ReferenceValue").objects.get_or_create(
+            kind="CONTINUITY_STRATEGY", code="RESTORE", defaults={"label": "Restauração"}
+        )
+        get("ReferenceValue").objects.get_or_create(
+            kind="INDICATOR_UNIT", code="COUNT", defaults={"label": "Quantidade"}
+        )
+        # Build the fixture with the historical registry; live model signals
+        # require fields introduced after the schema being tested here.
+        body = get("GovernanceBody").objects.create(code="MIG", name="Migration", chair_id=actor.pk)
+        cycle = get("PlanningCycle").objects.create(
+            code="MIG",
+            title="Migration",
+            mode="CONSOLIDATED",
+            scope="SELECTED_UNITS",
+            template=get("PlanningTemplate").objects.get(code="SISP"),
+            owner_id=actor.pk,
+            preparation_body=body,
+            inventory_body=body,
+            final_body=body,
+            created_by_id=actor.pk,
+        )
+        cycle.covered_units.add(unit.pk)
+        plan = get("ICTPlan").objects.create(cycle=cycle, kind="CONSOLIDATED", code="MIG", title="Migration")
+        foundation = get("PlanningFoundationRevision").objects.create(
+            cycle=cycle,
+            revision=1,
+            created_by_id=actor.pk,
+            work_start=today,
+            work_end=today + timedelta(days=30),
+        )
+        revision = get("ICTPlanRevision").objects.create(
+            plan=plan,
+            foundation=foundation,
+            revision=1,
+            state="APPROVED",
+            created_by_id=actor.pk,
+            start_date=today,
+            end_date=today + timedelta(days=365),
+            next_review=today + timedelta(days=180),
+            approved_by_id=actor.pk,
+            approved_at=timezone.now(),
+        )
+        get("ICTPlan").objects.filter(pk=plan.pk).update(current_revision=revision)
+        objective = get("ICTStrategicObjective").objects.create(code="MIG", unit_id=unit.pk)
+        version = get("ICTStrategicObjectiveVersion").objects.create(
+            objective=objective,
+            plan_revision=revision,
+            title="Migration",
+            owner_id=actor.pk,
+            start_date=today,
+            target_date=today + timedelta(days=180),
+        )
         campaign = get("PlanningNeedCampaign").objects.create(
             foundation_id=revision.foundation_id,
             title="Necessidades",
@@ -115,8 +165,10 @@ def test_portfolio_migration_preserves_all_consumers_and_history(unit, user_fact
             residual_impact=2,
             next_review=today + timedelta(days=30),
         )
+
         def comp(name):
             return old.get_model("compliance", name)
+
         release = comp("SCFCatalogRelease").objects.create(
             version="MIG", source_hash="a" * 64, source_name="Origem", imported_by_id=actor.pk
         )

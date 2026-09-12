@@ -4806,3 +4806,30 @@ a.panel:focus-visible {
 @media (pointer: coarse), (max-width: 991.98px) {
   .action-menu-popup .dropdown-item, .list-pagination .page-link, .secondary-navigation a { min-height: 44px; min-width: 44px; }
 }
+
+.language-selector {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) auto;
+  align-items: center;
+  gap: .4rem .5rem;
+}
+.language-selector label {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: .8rem;
+}
+.language-selector select { min-width: 0; }
+.sidebar .language-selector {
+  margin: 0 1rem 1rem;
+  color: #e1efeb;
+}
+.sidebar .language-selector label { color: #e1efeb; }
+.sidebar .language-selector .btn {
+  color: #e1efeb;
+  border-color: #94b6ad;
+  background: transparent;
+}
+.sidebar .language-selector .btn:hover {
+  color: #102f29;
+  background: #e1efeb;
+}

@@ -18,3 +18,4 @@ tests
 secure-controls-framework-scf-*.csv
 PAINEL_CONTRATOS_GERENCIAL_ESTRATEGICO_v2.xlsx
 # Especificação de Requisitos e Arquitet.md
+locale/**/*.mo

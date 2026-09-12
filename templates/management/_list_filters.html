@@ -1,4 +1,5 @@
-<form method="get" class="filter-toolbar mb-3" aria-label="Filtrar lista">
+{% load i18n %}
+<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter List" %}">
   {% for control in filter_controls %}
   {% if forloop.first and control.type == 'search' %}
   <div class="filter-search">
@@ -28,12 +29,12 @@
         {% endif %}
         {% endfor %}
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="Aplicar filtros" aria-label="Aplicar filtros">{% include "_action_icon.html" with name="filter" label="Aplicar filtros" %}</button>
+      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
   {% endif %}
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="Filtrar" aria-label="Filtrar">{% include "_action_icon.html" with name="search" label="Filtrar" %}</button>
-  {% if active_filter %}{% module_link clear_filter_url hide %}<a class="filter-clear" href="{{ clear_filter_url }}">Limpar filtro</a>{% endmodule_link %}{% endif %}
-  <span class="filter-result-count"><strong>{{ filter_total }}</strong> resultado{{ filter_total|pluralize }}</span>
+  <button class="btn-icon btn btn-outline-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
+  {% if active_filter %}{% module_link clear_filter_url hide %}<a class="filter-clear" href="{{ clear_filter_url }}">{% translate "Clear Filter" %}</a>{% endmodule_link %}{% endif %}
+  <span class="filter-result-count"><strong>{{ filter_total }}</strong> {% blocktranslate count count=filter_total|default:0 %}result{% plural %}results{% endblocktranslate %}</span>
 </form>
 {% include "management/_filter_summary.html" %}

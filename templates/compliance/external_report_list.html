@@ -1,15 +1,16 @@
 {% extends "management/base.html" %}
-{% block title %}Relatórios de auditoria{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Audit reports" %}{% endblock %}
 {% block content %}
 
 <div class="content-heading">
-  <div><h1>Relatórios de auditoria independente</h1><p>Fontes externas imutáveis utilizadas para registrar achados, respostas e providências.</p></div>
-  {% include "compliance/_creation_menu.html" with label="Registrar relatório" prompt="Escolha a auditoria externa que recebeu o relatório." options=creation_options only %}
+  <div><h1>{% translate "Independent audit reports" %}</h1><p>{% translate "Unchangeable external sources used to record findings, responses and measures." %}</p></div>
+  {% include "compliance/_creation_menu.html" with label=_("Register report") prompt=_("Choose the external audit that received the report.") options=creation_options only %}
 </div>
-<div class="workflow-hint" role="note"><strong>Registro contextual:</strong> cada relatório pertence a uma auditoria externa. Depois do registro, abra o relatório para cadastrar seus achados.</div>
+<div class="workflow-hint" role="note"><strong>{% translate "Context record:" %}</strong> {% translate "Each report belongs to an external audit. After registration, open the report to register your findings." %}</div>
 {% include "management/_list_filters.html" %}
-<div class="panel table-responsive"><table class="table"><thead><tr><th>Referência</th><th>Auditoria/campanha</th><th>Empresa</th><th>Programa</th><th>Recebido</th><th>Prazo de resposta</th><th>Achados</th></tr></thead><tbody>
-{% for item in reports %}<tr><td>{% module_link 'compliance:external-report-detail' %}<a href="{% url 'compliance:external-report-detail' item.pk %}">{{ item.reference }} — {{ item.title }}</a>{% endmodule_link %}</td><td>{% module_link 'compliance:external-audit-engagement-detail' %}<a href="{% url 'compliance:external-audit-engagement-detail' item.engagement_id %}">{{ item.engagement.reference }}</a>{% endmodule_link %}</td><td>{{ item.issuer }}</td><td>{{ item.program.code }}</td><td>{{ item.received_on|date:"d/m/Y" }}</td><td>{{ item.response_due_date|date:"d/m/Y" }}</td><td>{{ item.findings.count }}</td></tr>{% empty %}<tr><td colspan="7">Nenhum relatório externo registrado.</td></tr>{% endfor %}
+<div class="panel table-responsive"><table class="table"><thead><tr><th>{% translate "Reference" %}</th><th>{% translate "Audit/campaign" %}</th><th>{% translate "Company" %}</th><th>{% translate "Program" %}</th><th>{% translate "Received" %}</th><th>{% translate "Time limit for reply" %}</th><th>{% translate "Found" %}</th></tr></thead><tbody>
+{% for item in reports %}<tr><td>{% module_link "compliance:external-report-detail" %}<a href="{% url 'compliance:external-report-detail' item.pk %}">{{ item.reference }} — {{ item.title }}</a>{% endmodule_link %}</td><td>{% module_link "compliance:external-audit-engagement-detail" %}<a href="{% url 'compliance:external-audit-engagement-detail' item.engagement_id %}">{{ item.engagement.reference }}</a>{% endmodule_link %}</td><td>{{ item.issuer }}</td><td>{{ item.program.code }}</td><td>{{ item.received_on|date:"SHORT_DATE_FORMAT" }}</td><td>{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</td><td>{{ item.findings.count }}</td></tr>{% empty %}<tr><td colspan="7">{% translate "No external reports recorded." %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% include "management/_pagination.html" %}
 {% endblock %}

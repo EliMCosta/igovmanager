@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext
 from django.views.decorators.http import require_GET, require_POST
 
 from compliance.permissions import can_access_compliance
@@ -38,10 +39,10 @@ def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
         try:
             UUID(selected_id)
         except ValueError as exc:
-            raise Http404("Unidade fora do escopo disponível.") from exc
+            raise Http404(gettext("Unit out of range available.")) from exc
         selected = available_management_units(request.user).filter(pk=selected_id).first()
         if selected is None:
-            raise Http404("Unidade fora do escopo disponível.")
+            raise Http404(gettext("Unit out of range available."))
         request.session[MANAGEMENT_UNIT_SCOPE_SESSION_KEY] = str(selected.pk)
     else:
         request.session.pop(MANAGEMENT_UNIT_SCOPE_SESSION_KEY, None)
@@ -60,7 +61,7 @@ def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
 def dashboard(request: HttpRequest) -> HttpResponse:
     tab = request.GET.get("tab", "summary")
     if tab not in {"summary", "planning", "risks-contracts", "compliance"}:
-        raise Http404("Aba desconhecida.")
+        raise Http404(gettext("Unknown flap."))
     if tab == "compliance" and not can_access_compliance(request.user):
         raise PermissionDenied
     selected = getattr(request, "management_unit_scope", None)
@@ -101,25 +102,25 @@ def notification_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="notification-filters",
         controls=[
-            search_filter("q", "Pesquisar", query, placeholder="Título ou mensagem"),
+            search_filter("q", gettext("Search"), query, placeholder=gettext("Title or message")),
             choice_filter(
                 "read",
-                "Leitura",
+                gettext("Reading"),
                 read_state,
-                [("unread", "Não lidas"), ("read", "Lidas")],
-                empty_label="Todas",
+                [("unread", gettext("Unread")), ("read", gettext("Read"))],
+                empty_label=gettext("All"),
             ),
             choice_filter(
                 "severity",
-                "Severidade",
+                gettext("Severity"),
                 severity,
                 NotificationSeverity.choices,
-                empty_label="Todas as severidades",
+                empty_label=gettext("All severity"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
-            {"unread": "não lidas", "read": "lidas"}.get(read_state),
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            {"unread": gettext("unread"), "read": "lidas"}.get(read_state),
             dict(NotificationSeverity.choices).get(severity),
         ],
     )

@@ -3,6 +3,7 @@ from __future__ import annotations
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext, gettext_lazy
 
 from .auth_throttle import (
     check_authentication_throttle,
@@ -24,9 +25,9 @@ TOTP_FIELD_KWARGS = {
     "min_length": 6,
     "max_length": 6,
     "error_messages": {
-        "invalid": "Informe exatamente os 6 dígitos do autenticador.",
-        "min_length": "Informe exatamente os 6 dígitos do autenticador.",
-        "max_length": "Informe exatamente os 6 dígitos do autenticador.",
+        "invalid": gettext_lazy("Report exactly the 6 digits of the authenticator."),
+        "min_length": gettext_lazy("Report exactly the 6 digits of the authenticator."),
+        "max_length": gettext_lazy("Report exactly the 6 digits of the authenticator."),
     },
     "widget": forms.TextInput(
         attrs={
@@ -40,10 +41,11 @@ TOTP_FIELD_KWARGS = {
 
 class TotpAuthenticationForm(AuthenticationForm):
     totp = forms.RegexField(
-        label="Código TOTP — conta local de contingência",
+        label=gettext_lazy("TOTP code — local contingency account"),
         help_text=(
-            "Informe os 6 dígitos se o MFA da conta administrativa local já estiver configurado. "
-            "No primeiro acesso e no acesso institucional, deixe em branco."
+            gettext_lazy(
+                "Please enter the 6 digits if the MFA of the local administrative account is already configured. At first access and organizational access, leave it blank."
+            )
         ),
         **TOTP_FIELD_KWARGS,
     )
@@ -72,18 +74,20 @@ class TotpAuthenticationForm(AuthenticationForm):
         if credential is None:
             clear_totp_verification(self.request, user)
             if not TotpEnrollmentAuthorization.objects.filter(user=user).exists():
-                raise ValidationError("O cadastro do MFA exige uma redefinição administrativa explícita.")
+                raise ValidationError(
+                    gettext("The registration of the MFA requires an explicit administrative redefinition.")
+                )
             return
         if not verify_and_consume_totp(user, self.cleaned_data.get("totp", "")):
             clear_totp_verification(self.request, user)
-            raise ValidationError("Código TOTP inválido.")
+            raise ValidationError(gettext("Invalid TOTP code."))
         defer_totp_verification(self.request, user)
 
 
 class TotpSetupForm(forms.Form):
     totp = forms.RegexField(
-        label="Código de confirmação",
-        help_text="Informe o código de 6 dígitos exibido pelo aplicativo autenticador.",
+        label=gettext_lazy("Confirmation code"),
+        help_text=gettext_lazy("Enter the 6-digit code displayed by the authenticator application."),
         **TOTP_FIELD_KWARGS,
     )
 
@@ -98,5 +102,5 @@ class TotpSetupForm(forms.Form):
         value = self.cleaned_data["totp"]
         self.matched_counter = matching_totp_counter(self.secret, value)
         if self.matched_counter is None:
-            raise ValidationError("Código TOTP inválido. Verifique o relógio do dispositivo.")
+            raise ValidationError(gettext("Invalid TOTP code. Check the device clock."))
         return value

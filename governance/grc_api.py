@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from rest_framework import decorators, response, serializers, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -16,7 +17,7 @@ class StrictSerializer(serializers.ModelSerializer):
     def to_internal_value(self, data):
         unknown = set(data) - {k for k, f in self.fields.items() if not f.read_only}
         if unknown:
-            raise ValidationError({key: "Campo desconhecido ou somente leitura." for key in unknown})
+            raise ValidationError({key: gettext("Unknown field or read only.") for key in unknown})
         return super().to_internal_value(data)
 
 
@@ -177,7 +178,7 @@ class GRCReportSerializer(StrictSerializer):
             or obj.profile.program_id != obj.program_id
             or obj.profile.unit_id != obj.unit_id
         ):
-            raise ValidationError("Modelo fora do escopo.")
+            raise ValidationError(gettext("Model out of scope."))
         return attrs
 
 
@@ -238,7 +239,7 @@ class GRCReportViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def revisar(self, request, pk=None):
         if request.data.get("outcome") not in {"VALIDATED", "RETURNED"}:
-            raise ValidationError("Selecione VALIDATED ou RETURNED.")
+            raise ValidationError(gettext("Select VALIDATED or RETURNED."))
         try:
             item = reports.review_report(
                 self.get_object(),

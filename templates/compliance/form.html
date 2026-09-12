@@ -1,21 +1,22 @@
-{% extends "management/base.html" %}{% load static govtic %}{% static 'img/icons.svg' as icon_sprite %}
+{% extends "management/base.html" %}
+{% load i18n %}{% load static govtic %}{% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">Conformidade</span><h1>{{ title }}</h1><p>Campos marcados com asterisco são obrigatórios.</p></div></div>
-{% if campaign_preparation and finding %}<div class="alert alert-info">Nova avaliação para verificar a correção de {% module_link 'compliance:finding-detail' %}<a href="{% url 'compliance:finding-detail' finding.pk %}">{{ finding.title }}</a>{% endmodule_link %}. Confira o controle da linha de base vigente, o revisor e o prazo. Os testes começarão sem resultados; registre evidências da nova verificação.</div>{% endif %}
+<div class="content-heading"><div><span class="eyebrow text-primary">{% translate "Compliance" %}</span><h1>{{ title }}</h1><p>{% translate "Fields marked with asterisk are mandatory." %}</p></div></div>
+{% if campaign_preparation and finding %}<div class="alert alert-info">{% translate "New evaluation to check the correction of" %} {% module_link "compliance:finding-detail" %}<a href="{% url 'compliance:finding-detail' finding.pk %}">{{ finding.title }}</a>{% endmodule_link %}{% translate ". Check the control of the current baseline, reviewer and deadline. Tests will start without results; register evidence of the new verification." %}</div>{% endif %}
 {% if campaign_preparation %}
-<section class="panel mb-3" aria-label="Preparar testes da campanha">
-  <h2 class="h5">1. Prepare os testes dos controles</h2>
-  <p>Cadastre pelo menos um teste ativo para cada controle antes de criar a campanha. Os testes serão vinculados automaticamente às avaliações.</p>
-  {% if program.current_baseline_id %}{% module_link 'compliance:baseline-detail' hide %}<a class="btn btn-outline-primary" href="{% url 'compliance:baseline-detail' program.current_baseline_id %}" target="_blank" rel="noopener">Preparar testes dos controles <span class="visually-hidden">(abre em nova aba)</span></a>{% endmodule_link %}{% endif %}
-  <h2 class="h5 mt-3">2. Crie a campanha</h2>
-  <p class="mb-0">Selecione os controles preparados e defina o período e o revisor. Depois, os executores registrarão os resultados em “Realizar teste”.</p>
+<section class="panel mb-3" aria-label="{% translate "Prepare campaign tests" %}">
+  <h2 class="h5">{% translate "1. Prepare the controls tests" %}</h2>
+  <p>{% translate "Register at least one active test for each control before creating the campaign. Tests will be automatically linked to reviews." %}</p>
+  {% if program.current_baseline_id %}{% module_link "compliance:baseline-detail" hide %}<a class="btn btn-outline-primary" href="{% url 'compliance:baseline-detail' program.current_baseline_id %}" target="_blank" rel="noopener">{% translate "Prepare control tests" %} <span class="visually-hidden">{% translate "(Opens in new tab)" %}</span></a>{% endmodule_link %}{% endif %}
+  <h2 class="h5 mt-3">{% translate "2. Create the campaign" %}</h2>
+  <p class="mb-0">{% translate "Select the prepared controls and set the period and the reviewer. Then, the executables will register the results in “Realize test”." %}</p>
 </section>
 {% endif %}
 <div class="panel form-panel"><form method="post" enctype="multipart/form-data" novalidate data-track-unsaved>{% csrf_token %}
   {% include "management/_form_errors.html" %}
-  <section class="form-section" aria-labelledby="compliance-form-main-title"><h2 id="compliance-form-main-title">Dados principais</h2><div class="form-fields-grid">
+  <section class="form-section" aria-labelledby="compliance-form-main-title"><h2 id="compliance-form-main-title">{% translate "Main data" %}</h2><div class="form-fields-grid">
   {% for field in form %}{% include "management/_form_field.html" %}{% endfor %}
   </div></section>
-  <div class="form-actions-sticky"><button class="btn btn-primary" type="submit">{% if campaign_preparation %}Criar campanha{% else %}Salvar{% endif %}</button>{% module_link cancel_url hide %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancelar</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>Alterações ainda não salvas</span></div>
+  <div class="form-actions-sticky"><button class="btn btn-primary" type="submit">{% if campaign_preparation %}{% translate "Create Campaign" %}{% else %}{% translate "Save" %}{% endif %}</button>{% module_link cancel_url hide %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}">{% translate "Cancel" %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span></div>
 </form></div>{% include "compliance/_attribution.html" %}{% endblock %}

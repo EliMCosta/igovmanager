@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
@@ -80,10 +81,10 @@ class ResponsibilitySourceAdapter:
         field = task.source_snapshot.get("assignment_field", "")
         if field not in ASSIGNABLE_FIELDS.get(model_label, set()):
             raise ValidationError(
-                "Esta responsabilidade não possui campo de executor ou revisor reatribuível."
+                gettext("This responsibility has no executable field or reassurance reviewer.")
             )
         if assignee is None:
-            raise ValidationError("A origem desta responsabilidade exige uma pessoa responsável.")
+            raise ValidationError(gettext("The origin of this responsibility requires a responsible person."))
         model = apps.get_model(model_label)
         source = model.objects.select_for_update().get(pk=task.source_object_id)
         if model_label == "governance.planningmonitoringperiod" and field == "decision_recorder":

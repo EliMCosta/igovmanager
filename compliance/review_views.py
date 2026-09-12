@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from compliance.models import ControlTest, ControlTestRevision
@@ -24,10 +25,10 @@ class RevisionForm(forms.ModelForm):
         model = ControlTestRevision
         fields = list(procedures.CONTENT)
         labels = {
-            "name": "Nome",
-            "objective": "Objetivo",
-            "procedure": "Procedimento",
-            "expected_result": "Resultado esperado",
+            "name": gettext_lazy("Name"),
+            "objective": gettext_lazy("Objective"),
+            "procedure": gettext_lazy("Procedure"),
+            "expected_result": gettext_lazy("Expected result"),
         }
         widgets = {
             f: forms.Textarea(attrs={"rows": 3, "class": "form-control"})
@@ -64,7 +65,7 @@ def test_revisions(request, pk):
                         notes=request.POST.get("notes", ""),
                     )
             else:
-                raise ValidationError("Confira os dados do procedimento.")
+                raise ValidationError(gettext("Check the procedure data."))
         except ValidationError as exc:
             messages.error(request, " ".join(exc.messages))
         else:
@@ -89,19 +90,21 @@ def test_revisions(request, pk):
 
 class DispositionForm(forms.Form):
     decision = forms.ChoiceField(
-        label="Destinação",
+        label=gettext_lazy("Destination"),
         choices=[
-            ("CORRECT", "Corrigir execução"),
-            ("REPLAN", "Revisar planejamento"),
-            ("KEEP", "Manter planejamento"),
+            ("CORRECT", gettext_lazy("Correct execution")),
+            ("REPLAN", gettext_lazy("Review Planning")),
+            ("KEEP", gettext_lazy("Keep Planning")),
         ],
     )
-    rationale = forms.CharField(label="Justificativa", widget=forms.Textarea(attrs={"rows": 3}))
-    title = forms.CharField(label="Providência", required=False)
+    rationale = forms.CharField(label=gettext_lazy("Reason"), widget=forms.Textarea(attrs={"rows": 3}))
+    title = forms.CharField(label=gettext_lazy("Action"), required=False)
     owner = forms.ModelChoiceField(
-        label="Responsável", queryset=get_user_model().objects.filter(is_active=True), required=False
+        label=gettext_lazy("Owner"), queryset=get_user_model().objects.filter(is_active=True), required=False
     )
-    due_date = forms.DateField(label="Prazo", required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    due_date = forms.DateField(
+        label=gettext_lazy("Time limit"), required=False, widget=forms.DateInput(attrs={"type": "date"})
+    )
 
     def __init__(self, *args, actor, finding, **kwargs):
         super().__init__(*args, **kwargs)
@@ -147,5 +150,5 @@ def request_rta(request, pk):
     from compliance.services.reports import create_rta
 
     create_rta(a, request.user)
-    messages.success(request, "RTA solicitado. O arquivo estará disponível em Exportações e relatórios.")
+    messages.success(request, gettext("RTA requested. The file will be available in Exports and reports."))
     return redirect("compliance:report-list")

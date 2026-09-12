@@ -6,6 +6,8 @@ from collections import defaultdict
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.urls import reverse
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import CatalogImportStatus, SCFCatalogImport
 from core.models import BackgroundJob, JobStatus
@@ -167,7 +169,7 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
             elif outcome == "reopened":
                 result.reopened += 1
         except Exception:
-            logger.exception("Falha ao reconciliar a responsabilidade %s.", key)
+            logger.exception(gettext("Failure to reconcile responsibility %s."), key)
             result.failures += 1
 
     if result.failures:
@@ -221,14 +223,16 @@ def _operation_specs() -> list[SourceTaskSpec]:
                 source_type="operation",
                 source_object_id=str(job.pk),
                 responsibility_key="dead-job",
-                title=f"Trabalho com erro definitivo: {job.job_type}",
+                title=format_lazy(
+                    gettext_lazy("Work with definitive error: {value0}"), value0=f"{job.job_type}"
+                ),
                 description=job.last_error[:2000],
                 unit_id=None,
                 required_capability_id="operation.jobs.execute",
                 priority=WorkPriority.URGENT,
                 kind=TaskKind.ALERT,
                 origin=TaskOrigin.OPERATION,
-                domain="Fila de processamento",
+                domain="processamento",
                 source_url=reverse("management:job-detail", args=[job.pk]),
                 snapshot={"access_capability": "operation.jobs.retry"},
             )
@@ -239,14 +243,19 @@ def _operation_specs() -> list[SourceTaskSpec]:
                 source_type="operation",
                 source_object_id=str(mapping.pk),
                 responsibility_key="glpi-conflict",
-                title=f"Resolver conflito GLPI: {mapping.entity_type} {mapping.external_id}",
-                description=mapping.last_error or "Há divergências entre o registro local e o GLPI.",
+                title=format_lazy(
+                    gettext_lazy("Solve GLPI conflict: {value0} {value1}"),
+                    value0=f"{mapping.entity_type}",
+                    value1=f"{mapping.external_id}",
+                ),
+                description=mapping.last_error
+                or gettext("There are differences between the local registry and GLPI."),
                 unit_id=None,
                 required_capability_id="operation.synced-data.execute",
                 priority=WorkPriority.HIGH,
                 kind=TaskKind.ALERT,
                 origin=TaskOrigin.OPERATION,
-                domain="Integrações",
+                domain="integracoes",
                 source_url=reverse("management:integration-mapping-detail", args=[mapping.pk]),
                 snapshot={"access_capability": "operation.synced-data.execute"},
             )
@@ -257,14 +266,16 @@ def _operation_specs() -> list[SourceTaskSpec]:
                 source_type="operation",
                 source_object_id=str(batch.pk),
                 responsibility_key="contract-import-confirmation",
-                title=f"Confirmar importação de contratos: {batch.original_name}",
-                description="O lote foi validado e aguarda confirmação.",
+                title=format_lazy(
+                    gettext_lazy("Confirm import of contracts: {value0}"), value0=f"{batch.original_name}"
+                ),
+                description=gettext("The batch has been validated and is awaiting confirmation."),
                 unit_id=None,
                 assignee_id=batch.uploaded_by_id,
                 priority=WorkPriority.HIGH,
                 kind=TaskKind.EXECUTE,
                 origin=TaskOrigin.OPERATION,
-                domain="Importações",
+                domain="importacoes",
                 source_url=reverse("management:import-detail", args=[batch.pk]),
                 snapshot={
                     "access_capability": "operation.contract-imports.manage",
@@ -280,14 +291,16 @@ def _operation_specs() -> list[SourceTaskSpec]:
                 source_type="operation",
                 source_object_id=str(batch.pk),
                 responsibility_key="scf-import-confirmation",
-                title=f"Confirmar importação SCF: {batch.original_name}",
-                description="O catálogo foi validado e aguarda confirmação.",
+                title=format_lazy(
+                    gettext_lazy("Confirm SCF import: {value0}"), value0=f"{batch.original_name}"
+                ),
+                description=gettext("The catalog has been validated and is awaiting confirmation."),
                 unit_id=None,
                 assignee_id=batch.uploaded_by_id,
                 priority=WorkPriority.HIGH,
                 kind=TaskKind.EXECUTE,
                 origin=TaskOrigin.OPERATION,
-                domain="Importações",
+                domain="importacoes",
                 source_url=reverse("management:scf-import-detail", args=[batch.pk]),
                 snapshot={
                     "access_capability": "compliance.catalog.import",
@@ -312,7 +325,7 @@ def reconcile_operational_tasks() -> dict[str, int]:
             elif outcome == "reopened":
                 result.reopened += 1
         except Exception:
-            logger.exception("Falha ao reconciliar a tarefa operacional %s.", spec.source_key)
+            logger.exception(gettext("Failed to reconcile operational task %s."), spec.source_key)
             result.failures += 1
     if result.failures:
         return result.as_dict()

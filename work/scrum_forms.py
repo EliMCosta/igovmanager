@@ -1,17 +1,20 @@
 from django import forms
+from django.utils.translation import gettext_lazy
 
 from .forms import StyledFormMixin, StyledModelForm
 from .models import Sprint, Task
 
 
 class BacklogForm(StyledFormMixin, forms.Form):
-    title = forms.CharField(label="Título", max_length=240, required=False)
-    description = forms.CharField(label="Descrição", required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    title = forms.CharField(label=gettext_lazy("Title"), max_length=240, required=False)
+    description = forms.CharField(
+        label=gettext_lazy("Description"), required=False, widget=forms.Textarea(attrs={"rows": 3})
+    )
     acceptance_criteria = forms.CharField(
-        label="Critérios de aceite", required=False, widget=forms.Textarea(attrs={"rows": 3})
+        label=gettext_lazy("Acceptance criteria"), required=False, widget=forms.Textarea(attrs={"rows": 3})
     )
     delivery_id = forms.ModelChoiceField(
-        label="Entrega existente", queryset=Task.objects.none(), required=False
+        label=gettext_lazy("Existing delivery"), queryset=Task.objects.none(), required=False
     )
 
     def __init__(self, *args, instance, actor, existing=False, **kwargs):

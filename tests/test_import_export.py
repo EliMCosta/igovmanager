@@ -29,28 +29,29 @@ from governance.templatetags.govtic import status_class
 @pytest.mark.parametrize(
     "column,value",
     [
-        ("ANO", "1899"),
-        ("ANO", "2201"),
-        ("ANO", "99999999999999999999"),
-        ("Nº CONTRATO", "C" * 61),
-        ("EMPRESA", "E" * 256),
-        ("ÁREA DO GESTOR", "U" * 33),
-        ("GESTOR", "G" * 181),
-        ("MATRÍCULA GESTOR", "M" * 81),
-        ("FISCAL", "F" * 181),
-        ("MATRÍCULA DO FISCAL", "M" * 81),
-        ("PROCESSO SEI CONTRATAÇÃO", "P" * 81),
-        ("PROCESSO SEI PAGAMENTO", "P" * 81),
+        ("year", "1899"),
+        ("year", "2201"),
+        ("year", "99999999999999999999"),
+        ("number", "C" * 61),
+        ("supplier_name", "E" * 256),
+        ("unit", "U" * 33),
+        ("manager", "G" * 181),
+        ("manager_registration", "M" * 81),
+        ("technical_reviewer", "F" * 181),
+        ("technical_reviewer_registration", "M" * 81),
+        ("procurement_process", "P" * 81),
+        ("payment_process", "P" * 81),
     ],
 )
 def test_import_validates_model_limits_before_confirmation(column, value, user_factory):
     raw = {
-        "Nº CONTRATO": "1",
-        "ANO": "2026",
-        "EMPRESA": "Fornecedor",
-        "CNPJ": "11222333000181",
-        "OBJETO": "Serviço",
-        "ÁREA DO GESTOR": "TIC",
+        "number": "1",
+        "year": "2026",
+        "supplier_name": "Fornecedor",
+        "tax_id": "11222333000181",
+        "tax_country": "BR",
+        "object": "Serviço",
+        "unit": "TIC",
         column: value,
     }
     output = io.StringIO()
@@ -71,7 +72,7 @@ def test_import_reuses_unit_code_case_insensitively(unit, user_factory):
     from core.models import OrganizationUnit
 
     content = (
-        "Nº CONTRATO;ANO;EMPRESA;CNPJ;OBJETO;ÁREA DO GESTOR\n1;2026;Fornecedor;11222333000181;Serviço;tic\n"
+        "number;year;supplier_name;tax_id;tax_country;object;unit\n1;2026;Fornecedor;11222333000181;BR;Serviço;tic\n"
     ).encode()
     batch = stage_csv(content, "unit.csv", user_factory(role=Role.ADMIN))
     confirm_import(batch)
@@ -106,69 +107,71 @@ def test_export_distinguishes_zero_value_from_missing_value(unit, user_factory):
     )
     generate_export(export)
     rows = {
-        row["Contrato"]: row
+        row["Contract"]: row
         for row in csv.DictReader(io.StringIO(bytes(export.content).decode("utf-8-sig")), delimiter=";")
     }
-    assert rows["ZERO/2026"]["Valor vigente"] == "0.00"
-    assert rows["UNKNOWN/2026"]["Valor vigente"] == ""
+    assert rows["ZERO/2026"]["Current value"] == "R$0.00"
+    assert rows["UNKNOWN/2026"]["Current value"] == "—"
 
 
 @pytest.fixture
 def contract_csv() -> tuple[bytes, str]:
     """Build the representative CSV in memory so the suite is self-contained."""
     headers = [
-        "Nº CONTRATO",
-        "ANO",
-        "EMPRESA",
-        "CNPJ",
-        "OBJETO",
-        "ÁREA DO GESTOR",
-        "GESTOR",
-        "MATRÍCULA GESTOR",
-        "FISCAL",
-        "MATRÍCULA DO FISCAL",
-        "STATUS",
-        "FASE DO CONTRATO",
-        "PROCESSO SEI CONTRATAÇÃO",
-        "PROCESSO SEI PAGAMENTO",
-        "INICIADO",
-        "INICIAL",
-        "FINAL",
-        "VALOR ORIGINAL",
-        "INICIAL 1º",
-        "FINAL 1º",
-        "VALOR 1º",
+        "number",
+        "year",
+        "supplier_name",
+        "tax_id",
+        "tax_country",
+        "object",
+        "unit",
+        "manager",
+        "manager_registration",
+        "technical_reviewer",
+        "technical_reviewer_registration",
+        "status",
+        "phase",
+        "procurement_process",
+        "payment_process",
+        "renewal_started",
+        "start_date",
+        "end_date",
+        "value",
+        "addendum_1_start_date",
+        "addendum_1_end_date",
+        "addendum_1_value",
     ]
     output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=headers, delimiter=";", lineterminator="\n")
     writer.writeheader()
     for index in range(1, 35):
         row = {
-            "Nº CONTRATO": str(index),
-            "ANO": 2026,
-            "EMPRESA": "Fornecedor Exemplo S.A.",
-            "CNPJ": "11222333000181",
-            "OBJETO": f"Serviço continuado {index}",
-            "ÁREA DO GESTOR": "TIC",
-            "GESTOR": "Gestora Exemplo" if index <= 30 else "",
-            "MATRÍCULA GESTOR": "1001",
-            "FISCAL": "Fiscal Exemplo",
-            "MATRÍCULA DO FISCAL": "2001",
-            "STATUS": "ANDAMENTO NORMAL",
-            "FASE DO CONTRATO": "EXECUÇÃO",
-            "PROCESSO SEI CONTRATAÇÃO": f"00001.{index:06d}/2026-00",
-            "PROCESSO SEI PAGAMENTO": f"00002.{index:06d}/2026-00",
-            "INICIADO": "NÃO",
-            "INICIAL": date(2026, 1, 1),
-            "FINAL": date(2026, 12, 31),
-            "VALOR ORIGINAL": 100_000 + index,
+            "number": str(index),
+            "year": 2026,
+            "supplier_name": "Fornecedor Exemplo S.A.",
+            "tax_id": "11222333000181",
+            "tax_country": "BR",
+            "object": f"Serviço continuado {index}",
+            "unit": "TIC",
+            "manager": "Gestora Exemplo" if index <= 30 else "",
+            "manager_registration": "1001",
+            "technical_reviewer": "Fiscal Exemplo",
+            "technical_reviewer_registration": "2001",
+            "status": "NORMAL",
+            "phase": "EXECUTION",
+            "procurement_process": f"00001.{index:06d}/2026-00",
+            "payment_process": f"00002.{index:06d}/2026-00",
+            "renewal_started": "FALSE",
+            "start_date": date(2026, 1, 1),
+            "end_date": date(2026, 12, 31),
+            "value": 100_000 + index,
         }
         if index == 1:
             row.update(
                 {
-                    "INICIAL 1º": date(2027, 1, 1),
-                    "FINAL 1º": date(2027, 12, 31),
-                    "VALOR 1º": 110_000,
+                    "addendum_1_start_date": date(2027, 1, 1),
+                    "addendum_1_end_date": date(2027, 12, 31),
+                    "addendum_1_value": 110_000,
                 }
             )
         writer.writerow(row)
@@ -202,9 +205,7 @@ def test_uploaded_csv_is_staged_asynchronously_and_raw_content_is_removed(user_f
 
 
 def test_contract_import_form_accepts_csv_and_rejects_xlsx():
-    csv_form = ImportUploadForm(
-        files={"file": SimpleUploadedFile("contratos.csv", "Nº CONTRATO;ANO".encode())}
-    )
+    csv_form = ImportUploadForm(files={"file": SimpleUploadedFile("contratos.csv", b"number;year")})
     xlsx_form = ImportUploadForm(files={"file": SimpleUploadedFile("contratos.xlsx", b"PK")})
 
     assert csv_form.is_valid()

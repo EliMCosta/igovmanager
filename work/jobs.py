@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from django.utils.translation import gettext
+
 from core.jobs import job_handler
 
 from .reconciliation import reconcile_all_tasks
@@ -10,7 +12,7 @@ from .services import emit_deadline_alerts
 def reconcile_work(payload: dict) -> dict:
     result = reconcile_all_tasks()
     if result["failures"]:
-        raise RuntimeError(f"Reconciliação de tarefas concluída com falhas: {result}")
+        raise RuntimeError(gettext("Reconciliation of failed tasks: {value0}").format(value0=f"{result}"))
     return result
 
 

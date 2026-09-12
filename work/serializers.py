@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -135,8 +136,6 @@ class TaskRequirementSerializer(serializers.Serializer):
     label = serializers.CharField()
 
 
-
-
 class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
     release_summary = serializers.SerializerMethodField()
 
@@ -145,6 +144,7 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
         if not request or not can_view_project_detail(request.user, obj):
             return []
         from .release_services import project_release_rows
+
         return project_release_rows(request.user, {obj.pk})
 
     outcomes = serializers.SerializerMethodField()
@@ -227,9 +227,11 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
     def validate(self, attrs):
         if self.instance:
             if "code" in attrs and attrs["code"].strip().upper() != self.instance.code:
-                raise serializers.ValidationError({"code": "O código do projeto é imutável."})
+                raise serializers.ValidationError({"code": gettext("The project code is unchangeable.")})
             if "unit" in attrs and attrs["unit"] != self.instance.unit:
-                raise serializers.ValidationError({"unit": "A unidade líder do projeto é imutável."})
+                raise serializers.ValidationError(
+                    {"unit": gettext("The project's leading unit is immutable.")}
+                )
         return attrs
 
 
@@ -363,17 +365,19 @@ class TaskSerializer(serializers.ModelSerializer):
         capability = attrs.get("required_capability", getattr(self.instance, "required_capability", None))
         assignee = attrs.get("assignee", getattr(self.instance, "assignee", None))
         if role and capability:
-            raise serializers.ValidationError("Selecione papel ou permissão, nunca ambos.")
+            raise serializers.ValidationError(gettext("Select role or permission, never both."))
         if not assignee and not (role or capability):
-            raise serializers.ValidationError("Informe responsável ou função requerida.")
+            raise serializers.ValidationError(gettext("Report responsible or function required."))
         if self.instance:
             if self.instance.source_managed and attrs:
                 raise serializers.ValidationError(
-                    "Campos controlados pela origem não podem ser alterados por PATCH."
+                    gettext("Fields controlled by origin cannot be changed by PATCH.")
                 )
             controlled = {"assignee", "required_role", "required_capability"} & set(attrs)
             if controlled:
-                raise serializers.ValidationError("Use as ações próprias de atribuição e devolução à fila.")
+                raise serializers.ValidationError(
+                    gettext("Use your own attribution and back-to-row actions.")
+                )
         return attrs
 
 
@@ -409,12 +413,12 @@ class TaskPoolPolicySerializer(serializers.ModelSerializer):
         role = attrs.get("required_role", getattr(self.instance, "required_role", None))
         capability = attrs.get("required_capability", getattr(self.instance, "required_capability", None))
         if bool(role) == bool(capability):
-            raise serializers.ValidationError("Selecione exatamente um papel ou uma permissão.")
+            raise serializers.ValidationError(gettext("Select exactly a role or permission."))
         if self.instance:
             immutable = {"unit", "required_role", "required_capability"} & set(attrs)
             if immutable:
                 raise serializers.ValidationError(
-                    "Escopo e requisito da política são imutáveis; crie outra política."
+                    gettext("Scope and policy requirement are immutable; create another policy.")
                 )
         return attrs
 

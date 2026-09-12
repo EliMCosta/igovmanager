@@ -10,9 +10,12 @@ from django.forms import modelform_factory
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 from rest_framework.exceptions import ValidationError as APIValidationError
 
+from core.localization import localized_date
 from governance import release_api as api
 from governance.forms import FIELD_LABELS
 from governance.release_models import (
@@ -31,17 +34,17 @@ from integrations.release_models import ReleaseExecution, ReleaseExecutor
 from work.release_models import ReleaseDelivery, VersionProject
 
 RESOURCES = {
-    "releases": (Release, api.ReleaseSerializer, "Lançamentos"),
-    "versoes": (ItemVersion, api.VersionSerializer, "Versões"),
-    "documentos": (TechnicalDocument, api.DocumentSerializer, "Documentos técnicos"),
-    "destinos": (DeploymentTarget, api.TargetSerializer, "Ambientes e públicos"),
-    "executores": (ReleaseExecutor, api.ExecutorSerializer, "Executores"),
-    "itens": (ReleaseItem, api.ReleaseItemSerializer, "Itens do lançamento"),
-    "etapas": (ReleaseStage, api.StageSerializer, "Etapas"),
-    "itens-etapa": (StageItem, api.StageItemSerializer, "Itens da etapa"),
-    "dependencias": (VersionDependency, api.DependencySerializer, "Dependências aceitas"),
-    "projetos": (VersionProject, api.ContributionSerializer, "Projetos contribuintes"),
-    "entregas": (ReleaseDelivery, api.DeliverySerializer, "Entregas e marcos"),
+    "releases": (Release, api.ReleaseSerializer, gettext_lazy("Launches")),
+    "versoes": (ItemVersion, api.VersionSerializer, gettext_lazy("Versions")),
+    "documentos": (TechnicalDocument, api.DocumentSerializer, gettext_lazy("Technical documents")),
+    "destinos": (DeploymentTarget, api.TargetSerializer, gettext_lazy("Environment and public")),
+    "executores": (ReleaseExecutor, api.ExecutorSerializer, gettext_lazy("Executors")),
+    "itens": (ReleaseItem, api.ReleaseItemSerializer, gettext_lazy("Launch Items")),
+    "etapas": (ReleaseStage, api.StageSerializer, gettext_lazy("Steps")),
+    "itens-etapa": (StageItem, api.StageItemSerializer, gettext_lazy("Step Items")),
+    "dependencias": (VersionDependency, api.DependencySerializer, gettext_lazy("Dependencies Accepted")),
+    "projetos": (VersionProject, api.ContributionSerializer, gettext_lazy("Contributing projects")),
+    "entregas": (ReleaseDelivery, api.DeliverySerializer, gettext_lazy("Deliveries and milestones")),
 }
 
 
@@ -131,16 +134,16 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
     form = form_class(data, files, instance=instance, initial=initial)
     for name, field in form.fields.items():
         field.label = {
-            "release": "Lançamento",
-            "stage": "Etapa",
-            "item": "Item do lançamento",
-            "source": "Versão de origem",
-            "accepted_version": "Versão aceita",
-            "version": "Versão",
-            "contribution": "Contribuição do projeto",
-            "target": "Ambiente e público",
-            "secret": "Segredo compartilhado",
-            "required": "Obrigatória",
+            "release": gettext("Launch"),
+            "stage": gettext("Step"),
+            "item": gettext("Launch Item"),
+            "source": gettext("Source version"),
+            "accepted_version": gettext("Accepted version"),
+            "version": gettext("Version"),
+            "contribution": gettext("Project contribution"),
+            "target": gettext("Environment and public"),
+            "secret": gettext("Shared secret"),
+            "required": gettext("Mandatory"),
         }.get(name, FIELD_LABELS.get(name, field.label))
         if hasattr(field, "queryset"):
             field.queryset = api.scoped(actor, field.queryset.model)
@@ -150,7 +153,7 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
             field.widget = forms.PasswordInput(render_value=False)
             if instance:
                 field.required = False
-                field.help_text = "Deixe vazio para manter o segredo atual."
+                field.help_text = gettext("Leave it empty to keep the current secret.")
         field.widget.attrs["class"] = (
             "form-check-input"
             if isinstance(field.widget, forms.CheckboxInput)
@@ -195,7 +198,7 @@ def edit_record(request, kind, pk=None):
                 view = api.ReleaseResourceViewSet(request=request, kwargs={"pk": pk})
                 view.serializer_class = serializer_class
                 view.save_record(serializer, creating=not bool(pk))
-                messages.success(request, "Registro salvo.")
+                messages.success(request, gettext("Record saved."))
                 return redirect(detail_url(kind, serializer.instance))
             except (ValidationError, APIValidationError) as exc:
                 form.add_error(None, str(exc))
@@ -236,23 +239,23 @@ def version_edit(request, pk=None):
             key = f"{name}:{target.pk}"
             targets[key] = target
             label = {
-                "product": "Produto",
-                "service": "Serviço",
-                "application": "Aplicação",
-                "configuration_item": "Item de configuração",
-                "technical_document": "Documento técnico",
-                "guiding_document": "Documento direcionador",
+                "product": gettext("Product"),
+                "service": gettext("Service"),
+                "application": gettext("Application"),
+                "configuration_item": gettext("Configuration Item"),
+                "technical_document": gettext("Technical document"),
+                "guiding_document": gettext("Reference document"),
             }[name]
             choices.append((key, f"{label} · {target}"))
 
     class VersionForm(forms.Form):
-        target = forms.ChoiceField(label="Item do catálogo", choices=choices)
-        label = forms.CharField(label="Identificador da versão", max_length=80)
+        target = forms.ChoiceField(label=gettext("Catalog item"), choices=choices)
+        label = forms.CharField(label=gettext("Version identifier"), max_length=80)
         notes = forms.CharField(
-            label="Notas de alteração", required=False, widget=forms.Textarea(attrs={"rows": 3})
+            label=gettext("Amendment notes"), required=False, widget=forms.Textarea(attrs={"rows": 3})
         )
-        url = forms.URLField(label="Link do artefato", required=False)
-        file = forms.FileField(label="Arquivo do artefato", required=False)
+        url = forms.URLField(label=gettext("Artefact Link"), required=False)
+        file = forms.FileField(label=gettext("Artifact file"), required=False)
 
     target = targets.get(selection)
     initial = {"target": selection}
@@ -281,7 +284,7 @@ def version_edit(request, pk=None):
             form.fields[f"content_{name}"] = field
         if field_name == "guiding_document":
             form.fields["guiding_revision"] = forms.ModelChoiceField(
-                label="Revisão direcionadora",
+                label=gettext("Document review"),
                 queryset=target.revisions.all(),
                 initial=version.guiding_revision_id if version else None,
             )
@@ -339,7 +342,7 @@ def version_edit(request, pk=None):
         request,
         "management/form.html",
         {
-            "title": "Editar versão" if pk else "Nova versão",
+            "title": gettext("Edit Version") if pk else gettext("New version"),
             "form": form,
             "cancel_url": reverse("management:release-workspace", args=["versoes"]),
         },
@@ -376,10 +379,10 @@ def record_detail(request, kind="releases", pk=None):
                 }
             )
         for relation, label, route in (
-            ("risks", "Riscos relacionados", "management:risk-detail"),
-            ("contracts", "Contratos relacionados", "management:contract-detail"),
-            ("continuity_plans", "Planos de continuidade", "management:continuity-detail"),
-            ("evidence", "Evidências de conformidade", None),
+            ("risks", gettext("Related risks"), "management:risk-detail"),
+            ("contracts", gettext("Related contracts"), "management:contract-detail"),
+            ("continuity_plans", gettext("Continuity plans"), "management:continuity-detail"),
+            ("evidence", gettext("Evidence of compliance"), None),
         ):
             manager = getattr(obj, relation)
             records = manager.filter(pk__in=api.scoped(request.user, manager.model).values("pk"))
@@ -396,24 +399,24 @@ def record_detail(request, kind="releases", pk=None):
                 )
         context["events"] = obj.events.select_related("actor", "stage")[:100]
         if obj.state in {"DRAFT", "APPROVED"} and not obj.stages.filter(actual_start__isnull=False).exists():
-            actions.append(("cancel", "Cancelar lançamento", True))
+            actions.append(("cancel", gettext("Cancel Launch"), True))
         if obj.state == "DRAFT":
-            actions.append(("approve-release", "Aprovar lançamento", False))
+            actions.append(("approve-release", gettext("Approving Launch"), False))
         elif obj.state in {"APPROVED", "RUNNING"}:
-            actions.append(("replan", "Replanejar", True))
+            actions.append(("replan", gettext("Replan"), True))
         if (
             obj.state == "RUNNING"
             and not obj.stages.filter(required=True)
             .exclude(state__in=["ACCEPTED", "ROLLED_BACK", "FAILED"])
             .exists()
         ):
-            actions.append(("close", "Aceitar resultados e encerrar", True))
+            actions.append(("close", gettext("Accept results and close"), True))
     elif kind == "etapas":
         context["readiness"] = services.readiness(obj, actor=request.user)
         context["graph"] = services.version_graph(actor=request.user, stage=obj)
         groups.append(
             {
-                "title": "Itens da etapa",
+                "title": gettext_lazy("Step Items"),
                 "rows": [
                     row_data("itens-etapa", row)
                     for row in api.scoped(request.user, StageItem).filter(stage=obj)
@@ -425,11 +428,11 @@ def record_detail(request, kind="releases", pk=None):
         )
         context["executions"] = api.scoped(request.user, ReleaseExecution).filter(stage=obj)
         if obj.state in {"PLANNED", "BLOCKED"} and obj.release.state in {"APPROVED", "RUNNING"}:
-            actions.append(("execute", "Executar na janela", False))
+            actions.append(("execute", gettext("Run in Window"), False))
         if obj.state == "DEPLOYED":
-            actions.append(("accept-stage", "Aceitar e disponibilizar", True))
+            actions.append(("accept-stage", gettext("Accept and make available"), True))
         if obj.state in {"DEPLOYED", "ACCEPTED", "FAILED"}:
-            actions.append(("rollback", "Solicitar reversão", True))
+            actions.append(("rollback", gettext("Request reversion"), True))
     elif kind == "versoes":
         context["content"] = [
             (FIELD_LABELS.get(key, key.replace("_", " ").capitalize()), value)
@@ -464,7 +467,7 @@ def record_detail(request, kind="releases", pk=None):
             )
         groups.append(
             {
-                "title": "Lançamentos",
+                "title": gettext_lazy("Launches"),
                 "rows": [
                     row_data("releases", row)
                     for row in api.scoped(request.user, Release).filter(items__version=obj)
@@ -473,9 +476,9 @@ def record_detail(request, kind="releases", pk=None):
             }
         )
         if obj.state == "DRAFT":
-            actions.append(("approve-version", "Aprovar versão", False))
+            actions.append(("approve-version", gettext("Approve version"), False))
         if obj.state != "RETIRED" and not obj.installed_at.exists() and not obj.available_at.exists():
-            actions.append(("retire", "Retirar versão", False))
+            actions.append(("retire", gettext("Remove Version"), False))
         context["new_version_url"] = reverse("management:release-version-create") + f"?origin={obj.pk}"
         context["new_project_url"] = reverse("management:release-project-create", args=[obj.pk])
         context["download_url"] = (
@@ -484,7 +487,7 @@ def record_detail(request, kind="releases", pk=None):
     elif kind == "documentos":
         groups.append(
             {
-                "title": "Versões do documento",
+                "title": gettext_lazy("Document Versions"),
                 "rows": [
                     row_data("versoes", row)
                     for row in api.scoped(request.user, ItemVersion).filter(technical_document=obj)
@@ -496,7 +499,7 @@ def record_detail(request, kind="releases", pk=None):
     elif kind == "projetos":
         groups.append(
             {
-                "title": "Entregas e marcos",
+                "title": gettext_lazy("Deliveries and milestones"),
                 "rows": [
                     row_data("entregas", row)
                     for row in api.scoped(request.user, ReleaseDelivery).filter(contribution=obj)
@@ -505,7 +508,7 @@ def record_detail(request, kind="releases", pk=None):
             }
         )
     elif kind == "entregas" and not obj.accepted_at:
-        actions.append(("accept-delivery", "Aceitar entrega", True))
+        actions.append(("accept-delivery", gettext("Accept Delivery"), True))
     elif kind == "destinos":
         context["graph"] = services.version_graph(actor=request.user, target=obj)
         context["baseline_versions"] = api.scoped(request.user, ItemVersion).filter(
@@ -536,36 +539,36 @@ def record_detail(request, kind="releases", pk=None):
     ]
     labels = {
         **FIELD_LABELS,
-        "state": "Situação",
-        "approved_at": "Aprovado em",
-        "completed_at": "Concluído em",
-        "actual_start": "Início real",
-        "actual_end": "Fim real",
-        "accepted_at": "Aceito em",
-        "acceptance_notes": "Evidência do aceite",
-        "blocker": "Pendência",
-        "unit": "Unidade",
-        "owner": "Responsável",
-        "target": "Ambiente e público",
-        "release": "Lançamento",
-        "version": "Versão",
-        "source": "Versão de origem",
-        "accepted_version": "Versão aceita",
-        "change": "Mudança",
-        "executor": "Executor",
-        "project": "Projeto",
+        "state": gettext("Status"),
+        "approved_at": gettext("Approved"),
+        "completed_at": gettext("Done at"),
+        "actual_start": gettext("Real start"),
+        "actual_end": gettext("Real end"),
+        "accepted_at": gettext("Accepted"),
+        "acceptance_notes": gettext("Evidence of acceptance"),
+        "blocker": gettext("Pendence"),
+        "unit": gettext("Unit"),
+        "owner": gettext("Owner"),
+        "target": gettext("Environment and public"),
+        "release": gettext("Launch"),
+        "version": gettext("Version"),
+        "source": gettext("Source version"),
+        "accepted_version": gettext("Accepted version"),
+        "change": gettext("Change"),
+        "executor": gettext("Executor"),
+        "project": gettext("Project"),
         "task": "Entrega / marco",
-        "origin": "Versão anterior",
-        "guiding_revision": "Revisão documental",
-        "relation": "Relação",
-        "required": "Obrigatória",
-        "url": "Link do artefato",
-        "sha256": "Integridade do arquivo",
-        "original_name": "Arquivo",
+        "origin": gettext("Previous version"),
+        "guiding_revision": gettext("Document review"),
+        "relation": gettext("Relationship"),
+        "required": gettext("Mandatory"),
+        "url": gettext("Artefact Link"),
+        "sha256": gettext("File Integrity"),
+        "original_name": gettext("File"),
         "size": "Tamanho (bytes)",
-        "approved_by": "Aprovado por",
-        "accepted_by": "Aceito por",
-        "contribution": "Contribuição do projeto",
+        "approved_by": gettext("Approved by"),
+        "accepted_by": gettext("Accepted by"),
+        "contribution": gettext("Project contribution"),
     }
     fields = []
     for field in obj._meta.fields:
@@ -581,14 +584,14 @@ def record_detail(request, kind="releases", pk=None):
         if field.choices:
             value = getattr(obj, f"get_{field.name}_display")()
         elif isinstance(value, datetime):
-            value = timezone.localtime(value).strftime("%d/%m/%Y %H:%M")
+            value = str(localized_date(timezone.localtime(value)))
         elif isinstance(value, bool):
-            value = "Sim" if value else "Não"
+            value = gettext("Yes") if value else gettext("No")
         elif field.is_relation and value:
             value = (
                 str(value)
                 if api.scoped(request.user, field.related_model).filter(pk=value.pk).exists()
-                else "Sem acesso ao registro"
+                else gettext("No log access")
             )
         fields.append((labels.get(field.name, field.verbose_name), value))
     context["fields"] = fields
@@ -646,7 +649,7 @@ def record_action(request, kind, pk, operation):
             if operation == "rollback":
                 kwargs["action"] = "ROLLBACK"
             fn(**kwargs)
-        messages.success(request, "Operação registrada.")
+        messages.success(request, gettext("Operation registered."))
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
     return redirect(detail_url(kind, obj))
@@ -686,5 +689,9 @@ def project_create(request, pk):
     return render(
         request,
         "management/form.html",
-        {"title": f"Novo projeto · {version}", "form": form, "cancel_url": detail_url("versoes", version)},
+        {
+            "title": format_lazy(gettext_lazy("New project · {value0}"), value0=f"{version}"),
+            "form": form,
+            "cancel_url": detail_url("versoes", version),
+        },
     )

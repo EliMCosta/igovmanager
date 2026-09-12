@@ -11,13 +11,14 @@ import httpx
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from integrations.models import GLPIConnection, GLPIVersion
 from integrations.security import validate_outbound_url
 
 logger = logging.getLogger(__name__)
 
-GOVTIC_CONTRACT_COST_NAME = "GovTIC — valor vigente"
+GOVTIC_CONTRACT_COST_NAME = "GovTIC — valor vigente"  # Stable name of existing remote cost records.
 _MISSING = object()
 COMPATIBILITY_ITEM_TYPES = (
     "Computer",
@@ -47,27 +48,29 @@ def _bounded_request(
     try:
         validate_outbound_url(url)
     except ValidationError as exc:
-        raise GLPIError("O destino GLPI não passou pela política de rede aprovada.") from exc
+        raise GLPIError(
+            gettext("The GLPI destination did not go through the approved network policy.")
+        ) from exc
     headers = dict(kwargs.pop("headers", {}))
     headers.setdefault("Accept-Encoding", "identity")
     try:
         with httpx.Client(timeout=timeout, verify=verify, follow_redirects=False) as client:
             with client.stream(method, url, headers=headers, **kwargs) as streamed:
                 if 300 <= streamed.status_code < 400:
-                    raise GLPIError("Redirecionamentos do GLPI não são permitidos.")
+                    raise GLPIError(gettext("GLPI redirects are not allowed."))
                 declared_length = streamed.headers.get("Content-Length")
                 if declared_length:
                     try:
                         if int(declared_length) > settings.GLPI_MAX_RESPONSE_BYTES:
-                            raise GLPIError("A resposta do GLPI excede o limite de tamanho.")
+                            raise GLPIError(gettext("GLPI's response exceeds the size limit."))
                     except ValueError as exc:
-                        raise GLPIError("O GLPI retornou Content-Length inválido.") from exc
+                        raise GLPIError(gettext("GLPI returned invalid Content-Length.")) from exc
                 chunks = []
                 received = 0
                 for chunk in streamed.iter_bytes():
                     received += len(chunk)
                     if received > settings.GLPI_MAX_RESPONSE_BYTES:
-                        raise GLPIError("A resposta do GLPI excede o limite de tamanho.")
+                        raise GLPIError(gettext("GLPI's response exceeds the size limit."))
                     chunks.append(chunk)
                 return httpx.Response(
                     status_code=streamed.status_code,
@@ -78,7 +81,7 @@ def _bounded_request(
     except GLPIError:
         raise
     except httpx.HTTPError as exc:
-        raise GLPIError("Falha de rede ao consultar o GLPI.") from exc
+        raise GLPIError(gettext("Network failure when consulting GLPI.")) from exc
 
 
 class BaseGLPIClient:
@@ -155,13 +158,14 @@ class LegacyGLPIClient(BaseGLPIClient):
         )
         if response.is_error:
             raise GLPIError(
-                f"A API legada do GLPI recusou initSession com HTTP {response.status_code}: "
-                f"{response.text[:500]}"
+                gettext("GLPI's legacy API refused initsession with HTTP {value0}: {value1}").format(
+                    value0=f"{response.status_code}", value1=f"{response.text[:500]}"
+                )
             )
         try:
             self._token = response.json()["session_token"]
         except (KeyError, TypeError, ValueError) as exc:
-            raise GLPIError("O GLPI não retornou um token de sessão válido.") from exc
+            raise GLPIError(gettext("GLPI did not return a valid session token.")) from exc
         return self._token
 
     def close(self) -> None:
@@ -207,7 +211,9 @@ class LegacyGLPIClient(BaseGLPIClient):
             response = self._send(method, path, **kwargs)
         if response.is_error:
             raise GLPIError(
-                f"A API legada do GLPI retornou HTTP {response.status_code}: {response.text[:500]}"
+                gettext("GLPI legacy API returned HTTP {value0}: {value1}").format(
+                    value0=f"{response.status_code}", value1=f"{response.text[:500]}"
+                )
             )
         return response.json() if response.content else None
 
@@ -247,15 +253,21 @@ class LegacyGLPIClient(BaseGLPIClient):
             )
             fingerprint = tuple(str(item.get("id") or "") for item in page)
             if page and fingerprint in seen_pages:
-                raise GLPIError(f"A paginação de {item_type} não avançou.")
+                raise GLPIError(
+                    gettext("The pagination of {value0} did not advance.").format(value0=f"{item_type}")
+                )
             seen_pages.add(fingerprint)
             result.extend(page)
             if len(result) > settings.GLPI_SYNC_MAX_ITEMS:
-                raise GLPIError(f"A listagem de {item_type} excedeu o limite de itens.")
+                raise GLPIError(
+                    gettext("The {value0} listing exceeded the item limit.").format(value0=f"{item_type}")
+                )
             if len(page) < limit:
                 return result
             start += len(page)
-        raise GLPIError(f"A listagem de {item_type} excedeu o limite de páginas.")
+        raise GLPIError(
+            gettext("The {value0} listing exceeded the page limit.").format(value0=f"{item_type}")
+        )
 
     @staticmethod
     def _group_by_contract(rows: list[dict]) -> dict[str, list[dict]]:
@@ -288,7 +300,11 @@ class LegacyGLPIClient(BaseGLPIClient):
         try:
             return Decimal(str(value))
         except (InvalidOperation, TypeError, ValueError) as exc:
-            raise GLPIError(f"O GLPI retornou um valor monetário inválido em {context}.") from exc
+            raise GLPIError(
+                gettext("The GLPI returned an invalid monetary value in {value0}.").format(
+                    value0=f"{context}"
+                )
+            ) from exc
 
     def _enrich_contract(self, item: dict) -> dict:
         item = dict(item)
@@ -296,8 +312,9 @@ class LegacyGLPIClient(BaseGLPIClient):
         suppliers = self._supplier_rows().get(contract_id, [])
         if len(suppliers) > 1:
             raise GLPIError(
-                f"O contrato GLPI {contract_id} possui {len(suppliers)} fornecedores; "
-                "o modelo de contratos do GovTIC aceita exatamente um."
+                gettext(
+                    "The GLPI {value0} contract has {value1} suppliers; the GovTIC contract model accepts exactly one."
+                ).format(value0=f"{contract_id}", value1=f"{len(suppliers)}")
             )
         item["suppliers_id"] = suppliers[0].get("suppliers_id") if suppliers else None
 
@@ -333,7 +350,7 @@ class LegacyGLPIClient(BaseGLPIClient):
     def get(self, item_type: str, external_id: str) -> dict:
         result = self.request("GET", f"{item_type}/{external_id}")
         if not isinstance(result, dict):
-            raise GLPIError(f"O GLPI retornou um {item_type} inválido.")
+            raise GLPIError(gettext("The GLPI returned one {value0}  invalid.").format(value0=f"{item_type}"))
         if item_type == "Contract":
             return self._enrich_contract(result)
         return result
@@ -355,7 +372,11 @@ class LegacyGLPIClient(BaseGLPIClient):
         else:
             value = None
         if not value:
-            raise GLPIError(f"O GLPI não retornou o identificador de {item_type} criado.")
+            raise GLPIError(
+                gettext("The GLPI did not return the created {value0} identifier.").format(
+                    value0=f"{item_type}"
+                )
+            )
         return str(value)
 
     def _sync_contract_supplier(self, contract_id: str, desired: Any) -> None:
@@ -364,8 +385,9 @@ class LegacyGLPIClient(BaseGLPIClient):
         rows = self._supplier_rows().get(contract_id, [])
         if len(rows) > 1:
             raise GLPIError(
-                f"O contrato GLPI {contract_id} possui múltiplos fornecedores e não pode "
-                "ser sobrescrito pelo modelo singular do GovTIC."
+                gettext(
+                    "The GLPI {value0} contract has multiple suppliers and cannot be overwritten by the unique GovTIC model."
+                ).format(value0=f"{contract_id}")
             )
         desired_id = str(desired or "")
         current_id = str(rows[0].get("suppliers_id") or "") if rows else ""
@@ -394,7 +416,9 @@ class LegacyGLPIClient(BaseGLPIClient):
         managed = [row for row in rows if row.get("name") == GOVTIC_CONTRACT_COST_NAME]
         if len(managed) > 1:
             raise GLPIError(
-                f"O contrato GLPI {contract_id} possui custos duplicados gerenciados pelo GovTIC."
+                gettext("The GLPI {value0} contract has duplicate costs managed by GovTIC.").format(
+                    value0=f"{contract_id}"
+                )
             )
 
         other_rows = [row for row in rows if row not in managed]
@@ -405,15 +429,16 @@ class LegacyGLPIClient(BaseGLPIClient):
         if desired in (None, ""):
             if other_rows:
                 raise GLPIError(
-                    f"O contrato GLPI {contract_id} possui custos externos que impedem "
-                    "definir o valor vigente como vazio."
+                    gettext(
+                        "The GLPI {value0} contract has external costs that prevent defining the current value as void."
+                    ).format(value0=f"{contract_id}")
                 )
             if managed:
                 self.delete("ContractCost", str(managed[0]["id"]))
                 self._contract_costs = None
             return
 
-        target = self._decimal(desired, context=f"contrato {contract_id}")
+        target = self._decimal(desired, context=gettext("contract {value0}").format(value0=f"{contract_id}"))
         other_total = sum(
             (self._decimal(row.get("cost"), context=f"ContractCost {row.get('id')}") for row in other_rows),
             Decimal("0"),
@@ -421,8 +446,9 @@ class LegacyGLPIClient(BaseGLPIClient):
         managed_value = target - other_total
         if managed_value < 0:
             raise GLPIError(
-                f"O valor solicitado para o contrato GLPI {contract_id} é menor que a soma "
-                "dos custos externos não gerenciados pelo GovTIC."
+                gettext(
+                    "The amount requested for the GLPI {value0} contract is less than the sum of external costs not managed by GovTIC."
+                ).format(value0=f"{contract_id}")
             )
 
         if managed:
@@ -561,13 +587,17 @@ class V11GLPIClient(BaseGLPIClient):
             verify=self.connection.verify_tls,
         )
         if response.is_error:
-            raise GLPIError(f"OAuth2 do GLPI 11 retornou HTTP {response.status_code}: {response.text[:500]}")
+            raise GLPIError(
+                gettext("GLPI 11 OAuth2 returned HTTP {value0}: {value1}").format(
+                    value0=f"{response.status_code}", value1=f"{response.text[:500]}"
+                )
+            )
         try:
             data = response.json()
             self.connection.access_token = data["access_token"]
             expires_in = int(data.get("expires_in", 3600))
         except (KeyError, TypeError, ValueError) as exc:
-            raise GLPIError("O GLPI 11 não retornou um token OAuth2 válido.") from exc
+            raise GLPIError(gettext("GLPI 11 did not return a valid OAuth2 token.")) from exc
         self.connection.refresh_token = data.get("refresh_token", "")
         self.connection.token_expires_at = timezone.now() + timedelta(seconds=expires_in)
         if not self.connection._state.adding:
@@ -609,7 +639,9 @@ class V11GLPIClient(BaseGLPIClient):
             response = self._send(method, path, **kwargs)
         if response.is_error:
             raise GLPIError(
-                f"A API v2.3 do GLPI 11 retornou HTTP {response.status_code}: {response.text[:500]}"
+                gettext("GLPI 11 v2.3 API returned HTTP {value0}: {value1}").format(
+                    value0=f"{response.status_code}", value1=f"{response.text[:500]}"
+                )
             )
         return response.json() if response.content else None
 
@@ -617,7 +649,11 @@ class V11GLPIClient(BaseGLPIClient):
         try:
             return self.ROUTES[item_type]
         except KeyError as exc:
-            raise GLPIError(f"O tipo {item_type} não possui rota compatível na API do GLPI 11.") from exc
+            raise GLPIError(
+                gettext("Type {value0} does not have a compatible route in the GLPI 11 API.").format(
+                    value0=f"{item_type}"
+                )
+            ) from exc
 
     def list(self, item_type: str, *, start: int = 0, limit: int = 200) -> list[dict]:
         if item_type in self.LEGACY_TYPES:
@@ -638,7 +674,7 @@ class V11GLPIClient(BaseGLPIClient):
             return self.legacy.get(item_type, external_id)
         result = self.request("GET", f"{self._route(item_type)}/{external_id}")
         if not isinstance(result, dict):
-            raise GLPIError(f"O GLPI 11 retornou um {item_type} inválido.")
+            raise GLPIError(gettext("GLPI 11 returned an invalid {value0}.").format(value0=f"{item_type}"))
         return result
 
     def update(self, item_type: str, external_id: str, payload: dict) -> Any:
@@ -676,4 +712,4 @@ def close_client(client: BaseGLPIClient) -> None:
     try:
         client.close()
     except Exception:
-        logger.warning("Falha ao encerrar a sessão do cliente GLPI.", exc_info=True)
+        logger.warning(gettext("Failed to close the GLPI client session."), exc_info=True)

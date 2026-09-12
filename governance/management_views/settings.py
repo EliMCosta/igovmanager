@@ -12,6 +12,7 @@ from django.db.models import (
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_http_methods, require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
@@ -82,7 +83,7 @@ def module_settings(request: HttpRequest) -> HttpResponse:
                 before={"disabled_keys": before},
                 after={"disabled_keys": disabled},
             )
-        messages.success(request, "Módulos e menus atualizados.")
+        messages.success(request, gettext("Updated modules and menus."))
         return redirect("management:module-settings")
     enabled = set(form["enabled_keys"].value() or ())
     sections = []
@@ -131,6 +132,9 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
         request,
         "management/settings_overview.html",
         {
+            "can_manage_organization": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "update", unit_id=""
+            ),
             "user_count": get_user_model().objects.count(),
             "role_count": AccessRole.objects.filter(active=True).count(),
             "unit_count": OrganizationUnit.objects.filter(active=True).count(),
@@ -176,21 +180,21 @@ def unit_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Código, unidade ou unidade superior",
+                placeholder=gettext("Code, unit or higher unit"),
             ),
             choice_filter(
                 "active",
-                "Situação",
+                gettext("Status"),
                 active,
-                [("yes", "Ativas"), ("no", "Inativas")],
-                empty_label="Todas as situações",
+                [("yes", gettext("Active")), ("no", gettext("Inactive"))],
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
-            {"yes": "unidades ativas", "no": "unidades inativas"}.get(active),
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            {"yes": gettext("Active units"), "no": gettext("inactive units")}.get(active),
         ],
     )
     return render(
@@ -224,14 +228,14 @@ def unit_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 actor=request.user,
                 after={"code": form.instance.code, "active": form.instance.active},
             )
-        messages.success(request, "Unidade salva.")
+        messages.success(request, gettext("Unit saved."))
         return redirect("management:unit-list")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Unidade organizacional",
+            "title": gettext_lazy("Organisation"),
             "cancel_url": reverse("management:unit-list"),
         },
     )
@@ -334,7 +338,7 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
     responsible = get_object_or_404(get_user_model(), pk=pk) if pk else None
     if responsible and responsible.is_superuser:
-        raise PermissionDenied("A conta administrativa de contingência não pode ser alterada aqui.")
+        raise PermissionDenied(gettext("The contingency administrative account cannot be changed here."))
     form = ResponsibleForm(request.POST or None, instance=responsible)
     if request.method == "POST" and form.is_valid():
         _require_config_action(
@@ -346,19 +350,19 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
             form.save()
             AuditEvent.append(
                 action="settings.user.saved",
-                object_type="User",
+                object_type=gettext("User"),
                 object_id=str(form.instance.pk),
                 actor=request.user,
                 after={"username": form.instance.username, "active": form.instance.is_active},
             )
-        messages.success(request, "Responsável salvo e disponível nos campos de seleção.")
+        messages.success(request, gettext("Responsible saved and available in the selection fields."))
         return redirect("management:user-detail", pk=form.instance.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Usuário",
+            "title": gettext_lazy("User"),
             "cancel_url": (
                 reverse("management:user-detail", args=[responsible.pk])
                 if responsible
@@ -400,29 +404,31 @@ def access_role_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Código, papel, descrição ou permissão",
+                placeholder=gettext("Code, role, description or permission"),
             ),
             choice_filter(
                 "type",
-                "Tipo",
+                gettext("Type"),
                 role_type,
-                [("protected", "Padrão protegido"), ("custom", "Personalizado")],
-                empty_label="Todos os tipos",
+                [("protected", gettext("Protected pattern")), ("custom", gettext("Custom"))],
+                empty_label=gettext("All types"),
             ),
             choice_filter(
                 "active",
-                "Situação",
+                gettext("Status"),
                 active,
-                [("yes", "Ativos"), ("no", "Inativos")],
-                empty_label="Todas as situações",
+                [("yes", gettext("Assets")), ("no", gettext("Inactive"))],
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
-            {"protected": "papéis padrão protegidos", "custom": "papéis personalizados"}.get(role_type),
-            {"yes": "papéis ativos", "no": "papéis inativos"}.get(active),
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            {"protected": gettext("default protected roles"), "custom": gettext("custom roles")}.get(
+                role_type
+            ),
+            {"yes": gettext("active roles"), "no": gettext("inactive roles")}.get(active),
         ],
     )
     return render(
@@ -517,21 +523,21 @@ def segregation_rule_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Papel, código ou justificativa",
+                placeholder=gettext("role, code or justification"),
             ),
             choice_filter(
                 "active",
-                "Situação",
+                gettext("Status"),
                 active,
-                [("yes", "Ativas"), ("no", "Inativas")],
-                empty_label="Todas as situações",
+                [("yes", gettext("Active")), ("no", gettext("Inactive"))],
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
-            {"yes": "regras ativas", "no": "regras inativas"}.get(active),
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            {"yes": gettext("active rules"), "no": gettext("inactive rules")}.get(active),
         ],
     )
     return render(
@@ -582,15 +588,15 @@ def segregation_rule_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
-            messages.success(request, "Regra de segregação salva.")
+            messages.success(request, gettext("Segregation rule saved."))
             return redirect("management:segregation-rule-list")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Matriz de segregação",
-            "description": "Papéis incompatíveis não podem ser atribuídos à mesma pessoa, em nenhuma unidade.",
+            "title": gettext_lazy("Segregation matrix"),
+            "description": gettext("Incompatible roles cannot be attributed to the same person in any unit."),
             "cancel_url": reverse("management:segregation-rule-list"),
         },
     )
@@ -609,7 +615,7 @@ def segregation_rule_delete(request: HttpRequest, pk) -> HttpResponse:
             object_id=str(pk),
             actor=request.user,
         )
-    messages.success(request, "Regra de segregação removida.")
+    messages.success(request, gettext("Segregation rule removed."))
     return redirect("management:segregation-rule-list")
 
 
@@ -633,9 +639,7 @@ def access_role_edit(request: HttpRequest, code: str | None = None) -> HttpRespo
                 before = {
                     "name": role.name if role else None,
                     "active": role.active if role else None,
-                    "capabilities": (
-                        list(role.capabilities.values_list("code", flat=True)) if role else []
-                    ),
+                    "capabilities": (list(role.capabilities.values_list("code", flat=True)) if role else []),
                 }
                 saved = form.save()
                 AuditEvent.append(
@@ -653,15 +657,15 @@ def access_role_edit(request: HttpRequest, code: str | None = None) -> HttpRespo
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
-            messages.success(request, "Papel salvo.")
+            messages.success(request, gettext("role saved."))
             return redirect("management:access-role-detail", code=saved.code)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Papel de acesso",
-            "description": "Combine permissões de acesso e aplique o papel por escopo.",
+            "title": gettext_lazy("Access role"),
+            "description": gettext("Combine access permissions and apply the role by scope."),
             "cancel_url": (
                 reverse("management:access-role-detail", args=[role.code])
                 if role
@@ -679,7 +683,7 @@ def access_role_clone(request: HttpRequest, code: str) -> HttpResponse:
     source = get_object_or_404(AccessRole.objects.prefetch_related("capabilities"), pk=code)
     initial = {
         "code": f"{source.code}_COPY",
-        "name": f"Cópia de {source.name}",
+        "name": gettext("Copy {value0}").format(value0=f"{source.name}"),
         "description": source.description,
         "active": True,
         "capabilities": source.capabilities.all(),
@@ -696,14 +700,14 @@ def access_role_clone(request: HttpRequest, code: str) -> HttpResponse:
                 actor=request.user,
                 metadata={"source_role": source.code},
             )
-        messages.success(request, "Papel clonado.")
+        messages.success(request, gettext("Cloned role."))
         return redirect("management:access-role-detail", code=saved.code)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Clonar papel",
+            "title": gettext_lazy("Cloning role"),
             "cancel_url": reverse("management:access-role-detail", args=[source.code]),
         },
     )
@@ -726,7 +730,7 @@ def access_role_deactivate(request: HttpRequest, code: str) -> HttpResponse:
             object_id=role.code,
             actor=request.user,
         )
-    messages.success(request, "Papel desativado; atribuições e histórico foram preservados.")
+    messages.success(request, gettext("role disabled; attributions and history were preserved."))
     return redirect("management:access-role-detail", code=role.code)
 
 
@@ -739,7 +743,7 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
     assignment = get_object_or_404(RoleAssignment, pk=pk) if pk else None
     if assignment and assignment.source == AssignmentSource.LDAP:
-        raise PermissionDenied("Papéis sincronizados pelo LDAP devem ser alterados no diretório.")
+        raise PermissionDenied(gettext("roles synchronized by LDAP should be changed in the directory."))
     form = RoleAssignmentForm(request.POST or None, instance=assignment)
     if request.method == "POST" and form.is_valid():
         _require_config_action(
@@ -767,14 +771,14 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
-            messages.success(request, "Papel atribuído.")
+            messages.success(request, gettext("role assigned."))
             return redirect("management:user-detail", pk=item.user_id)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Atribuição de papel",
+            "title": gettext_lazy("role assignment"),
             "cancel_url": (
                 reverse("management:user-detail", args=[assignment.user_id])
                 if assignment
@@ -793,7 +797,7 @@ def role_assignment_delete(request: HttpRequest, pk) -> HttpResponse:
     _require_config_action(request, CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE, "delete")
     assignment = get_object_or_404(RoleAssignment, pk=pk)
     if assignment.source == AssignmentSource.LDAP:
-        raise PermissionDenied("Papéis sincronizados pelo LDAP devem ser alterados no diretório.")
+        raise PermissionDenied(gettext("roles synchronized by LDAP should be changed in the directory."))
     user_id = assignment.user_id
     before = {
         "user": user_id,
@@ -813,7 +817,7 @@ def role_assignment_delete(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
         return redirect("management:user-detail", pk=user_id)
-    messages.success(request, "Atribuição local removida.")
+    messages.success(request, gettext("Local assignment removed."))
     return redirect("management:user-detail", pk=user_id)
 
 
@@ -843,29 +847,29 @@ def reference_value_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Código, rótulo ou descrição",
+                placeholder=gettext("Code, label or description"),
             ),
             choice_filter(
                 "kind",
-                "Lista",
+                gettext("List"),
                 kind,
                 ReferenceValueKind.choices,
-                empty_label="Todas as listas",
+                empty_label=gettext("All lists"),
             ),
             choice_filter(
                 "active",
-                "Situação",
+                gettext("Status"),
                 active,
-                [("yes", "Ativos"), ("no", "Inativos")],
-                empty_label="Todas as situações",
+                [("yes", gettext("Assets")), ("no", gettext("Inactive"))],
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             dict(ReferenceValueKind.choices).get(kind),
-            {"yes": "valores ativos", "no": "valores inativos"}.get(active),
+            {"yes": gettext("asset values"), "no": gettext("inactive values")}.get(active),
         ],
     )
     return render(
@@ -899,14 +903,14 @@ def reference_value_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 actor=request.user,
                 after={"code": form.instance.code, "active": form.instance.active},
             )
-        messages.success(request, "Valor de seleção salvo.")
+        messages.success(request, gettext("Selection value saved."))
         return redirect("management:reference-value-list")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Valor de seleção",
+            "title": gettext_lazy("Selection value"),
             "cancel_url": reverse("management:reference-value-list"),
         },
     )

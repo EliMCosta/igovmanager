@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from core.jobs import job_handler
 from integrations.glpi import GLPIError, client_for, close_client
@@ -40,9 +41,9 @@ def sync_connection(payload: dict) -> dict:
             start = 0
             while True:
                 if time.monotonic() >= deadline:
-                    raise GLPIError("A sincronização GLPI excedeu o prazo total.")
+                    raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
                 if pages >= settings.GLPI_SYNC_MAX_PAGES:
-                    raise GLPIError("A sincronização GLPI excedeu o limite de páginas.")
+                    raise GLPIError(gettext("GLPI synchronization exceeded the page limit."))
                 items = client.list(item_type, start=start, limit=200)
                 pages += 1
                 fingerprint = (
@@ -50,10 +51,14 @@ def sync_connection(payload: dict) -> dict:
                     tuple(str(item.get("id") or "") for item in items),
                 )
                 if items and fingerprint in seen_pages:
-                    raise GLPIError(f"A paginação GLPI de {item_type} não avançou.")
+                    raise GLPIError(
+                        gettext("The GLPI pagination of {value0} did not advance.").format(
+                            value0=f"{item_type}"
+                        )
+                    )
                 seen_pages.add(fingerprint)
                 if processed + len(items) > settings.GLPI_SYNC_MAX_ITEMS:
-                    raise GLPIError("A sincronização GLPI excedeu o limite total de itens.")
+                    raise GLPIError(gettext("GLPI synchronization exceeded the total limit of items."))
                 for item in items:
                     try:
                         sync_external_item(connection, client, entity_type, item_type, item)
@@ -75,7 +80,7 @@ def sync_connection(payload: dict) -> dict:
                     break
                 start += len(items)
         if time.monotonic() >= deadline:
-            raise GLPIError("A sincronização GLPI excedeu o prazo total.")
+            raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
         pushed = push_unmapped(
             connection,
             client,
@@ -113,7 +118,7 @@ def process_webhook(payload: dict) -> dict:
     external_id = str(data.get("id") or data.get("item_id") or embedded.get("id") or "")
     if not resolved or not external_id:
         event.state = WebhookState.FAILED
-        event.error = "Payload sem tipo ou identificador externo reconhecido."
+        event.error = gettext("Payload without recognized external type or identifier.")
         event.processed_at = timezone.now()
         event.save(update_fields=["state", "error", "processed_at"])
         raise ValueError(event.error)
@@ -121,7 +126,7 @@ def process_webhook(payload: dict) -> dict:
     client = None
     try:
         if not event.connection.enabled:
-            raise ValidationError("A conexão está desabilitada.")
+            raise ValidationError(gettext("The connection is disabled."))
         client = client_for(event.connection)
         incoming = client.get(item_type, external_id)
         incoming = {**incoming, "id": incoming.get("id") or external_id}
@@ -153,7 +158,7 @@ def process_webhook(payload: dict) -> dict:
 def reconcile_mapping_job(payload: dict) -> dict:
     mapping = ExternalMapping.objects.select_related("connection").get(pk=payload["mapping_id"])
     if not mapping.connection.enabled:
-        raise ValidationError("A conexão está desabilitada.")
+        raise ValidationError(gettext("The connection is disabled."))
     client = client_for(mapping.connection)
     try:
         mapping = reconcile_mapping(mapping, payload["choice"], client)

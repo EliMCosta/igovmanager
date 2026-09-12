@@ -10,6 +10,7 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     ProgramControl,
@@ -124,14 +125,14 @@ def governance_profile_edit(request: HttpRequest) -> HttpResponse:
     form = GovernanceProfileForm(request.POST or None, instance=profile)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Perfil institucional atualizado.")
+        messages.success(request, gettext("Organizational profile updated."))
         return redirect("management:organization")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Perfil institucional",
+            "title": gettext_lazy("Organizational profile"),
             "cancel_url": reverse("management:organization"),
         },
     )
@@ -170,14 +171,14 @@ def governance_body_edit(request: HttpRequest, pk=None) -> HttpResponse:
         item.full_clean(exclude=["members"])
         item.save()
         form.save_m2m()
-        messages.success(request, "Instância de governança salva.")
+        messages.success(request, gettext("Governing body saved."))
         return redirect("management:organization")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Instância de governança",
+            "title": gettext_lazy("Governance body"),
             "cancel_url": reverse("management:organization"),
         },
     )
@@ -203,7 +204,7 @@ def objective_list(request: HttpRequest) -> HttpResponse:
                 [
                     item.code,
                     item.display_definition.title if item.display_definition else "",
-                    item.unit.code if item.unit_id else "Institucional",
+                    item.unit.code if item.unit_id else gettext("Organizational"),
                 ]
             ).casefold()
         ]
@@ -219,9 +220,9 @@ def objective_list(request: HttpRequest) -> HttpResponse:
         items = [item for item in items if item.status == status]
     page = _page(request, items)
     labels = {
-        "current": "objetivos com definição vigente",
-        "open": "objetivos abertos com definição vigente",
-        "attention": "objetivos em atenção com definição vigente",
+        "current": gettext("objectives with current definition"),
+        "open": gettext("open objectives with current definition"),
+        "attention": gettext("objectives in attention with current definition"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:objective-list"),
@@ -230,31 +231,31 @@ def objective_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Código, objetivo ou unidade",
+                placeholder=gettext("Code, objective or unit"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
                 [
-                    ("current", "Definição vigente"),
-                    ("open", "Abertos com definição vigente"),
-                    ("attention", "Em atenção com definição vigente"),
+                    ("current", gettext("Existing definition")),
+                    ("open", gettext("Open with current definition")),
+                    ("attention", gettext("In attention with current definition")),
                 ],
-                empty_label="Histórico completo",
+                empty_label=gettext("Full History"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 ObjectiveStatus.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
             dict(ObjectiveStatus.choices).get(status),
         ],
@@ -340,7 +341,7 @@ def decision_list(request: HttpRequest) -> HttpResponse:
         if focus == "overdue":
             queryset = queryset.filter(due_date__lt=timezone.localdate())
     page = _page(request, queryset)
-    labels = {"open": "decisões abertas", "overdue": "decisões abertas vencidas"}
+    labels = {"open": gettext("open decisions"), "overdue": gettext("Open decisions won")}
     filters = list_filter_context(
         clear_url=reverse("management:decision-list"),
         total=page.paginator.count,
@@ -348,27 +349,27 @@ def decision_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Referência, decisão, instância ou responsável",
+                placeholder=gettext("Reference, decision, body or responsible"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
-                [("open", "Abertas"), ("overdue", "Abertas vencidas")],
-                empty_label="Histórico completo",
+                [("open", gettext("Open")), ("overdue", gettext("Opens won"))],
+                empty_label=gettext("Full History"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 DecisionStatus.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
             dict(DecisionStatus.choices).get(status),
         ],
@@ -402,8 +403,7 @@ def decision_detail(request: HttpRequest, pk) -> HttpResponse:
 def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
     if not any(
-        has_action_capability(request.user, capability, action)
-        for capability in GOVERNANCE_WRITE_ROLES
+        has_action_capability(request.user, capability, action) for capability in GOVERNANCE_WRITE_ROLES
     ):
         raise PermissionDenied
     decision = get_object_or_404(GovernanceDecision, pk=pk) if pk else None
@@ -415,7 +415,7 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
             *GOVERNANCE_WRITE_ROLES,
         )
         if decision.status == DecisionStatus.IMPLEMENTED:
-            raise PermissionDenied("Decisões implementadas são registros encerrados.")
+            raise PermissionDenied(gettext("Decisions implemented are closed records."))
     form = GovernanceDecisionForm(request.POST or None, instance=decision)
     _limit_form_units(
         form,
@@ -426,14 +426,14 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
     _limit_linked_choices(form, request, *GOVERNANCE_WRITE_ROLES)
     if request.method == "POST" and form.is_valid():
         item = form.save()
-        messages.success(request, "Decisão registrada.")
+        messages.success(request, gettext("It's a registered decision."))
         return redirect("management:decision-detail", pk=item.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Decisão de governança",
+            "title": gettext_lazy("Governance decision"),
             "cancel_url": (
                 reverse("management:decision-detail", args=[decision.pk])
                 if decision

@@ -15,6 +15,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from compliance.forms import (
@@ -197,10 +199,12 @@ def _filtered_url(route_name: str, **filters) -> str:
 def _program_action_options(programs, route_name: str, *, show_baseline: bool = False) -> list[dict]:
     options = []
     for program in programs:
-        scope = program.unit.code if program.unit_id else "Institucional"
+        scope = program.unit.code if program.unit_id else gettext("Organizational")
         details = [scope]
         if show_baseline and program.current_baseline_id:
-            details.append(f"linha de base r{program.current_baseline.revision}")
+            details.append(
+                gettext("baseline r{value0}").format(value0=f"{program.current_baseline.revision}")
+            )
         options.append(
             {
                 "label": f"{program.code} — {program.name}",
@@ -411,27 +415,27 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
 
     result_labels = dict(ConformityResult.choices)
     for row in rows:
-        row["result_label"] = result_labels.get(row["result"], "Não avaliado")
+        row["result_label"] = result_labels.get(row["result"], gettext("Not evaluated"))
     page = _page(request, rows)
     applied_filters = [
         label
         for label in [
-            {"evaluated": "avaliados", "pending": "não avaliados"}.get(evaluation),
-            "resultados em atenção" if result == "attention" else result_labels.get(result),
+            {"evaluated": "avaliados", "pending": gettext("not evaluated")}.get(evaluation),
+            gettext("results in attention") if result == "attention" else result_labels.get(result),
             dict(RequirementClass.choices).get(classification),
             f"fonte: {source}" if source else None,
             {
-                "no-test": "sem teste cadastrado",
-                "no-approved-test": "sem procedimento aprovado",
-                "rasci-gap": "lacuna RASCI",
-                "exception": "com exceção efetiva",
+                "no-test": gettext("no registered test"),
+                "no-approved-test": gettext("without approved procedure"),
+                "rasci-gap": gettext("RASCI gap"),
+                "exception": gettext("with effective exception"),
             }.get(issue),
             {
-                "measured": "maturidade medida",
-                "target-defined": "meta de maturidade definida",
-                "below-target": "maturidade abaixo da meta",
-            }.get(maturity, f"maturidade {maturity}" if maturity else None),
-            f"busca: “{query}”" if query else None,
+                "measured": gettext("measured maturity"),
+                "target-defined": gettext("defined maturity target"),
+                "below-target": gettext("maturity below target"),
+            }.get(maturity, gettext("maturity {value0}").format(value0=f"{maturity}") if maturity else None),
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
         ]
         if label
     ]
@@ -459,26 +463,26 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
             "issue": issue,
             "maturity": maturity,
             "evaluation_choices": [
-                ("evaluated", "Avaliados"),
-                ("pending", "Não avaliados"),
+                ("evaluated", gettext("Evaluated")),
+                ("pending", gettext("Not evaluated")),
             ],
             "result_choices": [
-                ("attention", "Parcial ou não conforme"),
+                ("attention", gettext("Partial or not compliant")),
                 *ConformityResult.choices,
             ],
             "classification_choices": RequirementClass.choices,
             "source_choices": available_sources,
             "issue_choices": [
-                ("no-test", "Sem teste cadastrado"),
-                ("no-approved-test", "Sem procedimento aprovado"),
-                ("rasci-gap", "Lacuna RASCI"),
-                ("exception", "Exceção efetiva"),
+                ("no-test", gettext("No test registered")),
+                ("no-approved-test", gettext("No approved procedure")),
+                ("rasci-gap", gettext("RASCI gap")),
+                ("exception", gettext("Effective exception")),
             ],
             "maturity_choices": [
-                ("measured", "Com maturidade medida"),
-                ("target-defined", "Com meta definida"),
-                ("below-target", "Abaixo da meta"),
-                *[(str(value), f"Maturidade {value}") for value in range(6)],
+                ("measured", gettext("With measured maturity")),
+                ("target-defined", gettext("With defined target")),
+                ("below-target", gettext("Beneath the goal")),
+                *[(str(value), gettext("Maturity {value0}").format(value0=f"{value}")) for value in range(6)],
             ],
             "applied_filters": applied_filters,
             "posture": posture,
@@ -553,7 +557,7 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
         )
         rows.append(
             {
-                "type": "Achado interno" if item.assessment_id else "Achado externo",
+                "type": gettext("Internal finding") if item.assessment_id else gettext("External Find"),
                 "title": item.title,
                 "reference": item.source_label,
                 "program": item.program,
@@ -582,7 +586,7 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
     for item in diligences.select_related("engagement__program", "owner"):
         rows.append(
             {
-                "type": "Diligência externa",
+                "type": gettext("External Diligence"),
                 "title": item.title,
                 "reference": f"{item.engagement.reference} · {item.reference}",
                 "program": item.engagement.program,
@@ -606,23 +610,23 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
     )
     type_labels = {
         "finding": "achados",
-        "internal-finding": "achados internos",
-        "external-finding": "achados externos",
-        "external-diligence": "diligências externas",
+        "internal-finding": gettext("internal findings"),
+        "external-finding": gettext("external findings"),
+        "external-diligence": gettext("external diligence"),
     }
     deadline_labels = {
-        "response-overdue": "respostas de achados vencidas",
-        "remediation-overdue": "providências de achados vencidas",
-        "diligence-overdue": "diligências vencidas",
+        "response-overdue": gettext("responses of unsuccessful findings"),
+        "remediation-overdue": gettext("Provisions for past findings"),
+        "diligence-overdue": gettext("expired diligences"),
     }
     applied_filters = [
-        "em aberto",
+        gettext("open"),
         *[
             label
             for label in [
                 type_labels.get(tracking_type),
                 deadline_labels.get(deadline),
-                f"busca: “{query}”" if query else None,
+                gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             ]
             if label
         ],
@@ -638,15 +642,15 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
             "tracking_type": tracking_type,
             "deadline": deadline,
             "type_choices": [
-                ("finding", "Todos os achados"),
-                ("internal-finding", "Achado interno"),
-                ("external-finding", "Achado externo"),
-                ("external-diligence", "Diligência externa"),
+                ("finding", gettext("All findings")),
+                ("internal-finding", gettext("Internal finding")),
+                ("external-finding", gettext("External Find")),
+                ("external-diligence", gettext("External Diligence")),
             ],
             "deadline_choices": [
-                ("response-overdue", "Resposta de achado vencida"),
-                ("remediation-overdue", "Providência de achado vencida"),
-                ("diligence-overdue", "Diligência vencida"),
+                ("response-overdue", gettext("Achieved finding response")),
+                ("remediation-overdue", gettext("Action of an unsuccessful finding")),
+                ("diligence-overdue", gettext("Diligence Overcome")),
             ],
             "applied_filters": applied_filters,
         },
@@ -675,21 +679,23 @@ def catalog_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "version",
-                "Versão",
+                gettext("Version"),
                 version,
                 placeholder="Ex.: 2025.1",
                 wide=False,
             ),
             search_filter(
                 "source",
-                "Origem ou responsável",
+                gettext("Origin or responsible"),
                 source,
-                placeholder="Arquivo de origem ou usuário",
+                placeholder=gettext("Source or user file"),
             ),
         ],
         active_labels=[
-            f"versão contém “{version}”" if version else None,
-            f"origem ou responsável contém “{source}”" if source else None,
+            gettext("version contains “{value0}”").format(value0=f"{version}") if version else None,
+            gettext("origin or responsible contains “{value0}”").format(value0=f"{source}")
+            if source
+            else None,
         ],
     )
     return render(
@@ -764,18 +770,18 @@ def import_upload(request: HttpRequest) -> HttpResponse:
                 unique_key=f"compliance-catalog-validate:{batch.pk}",
                 priority=20,
             )
-            messages.success(request, "CSV recebido. A validação foi enviada para a fila.")
+            messages.success(request, gettext("CSV received. Validation has been sent to queue."))
             return redirect("management:scf-import-detail", pk=batch.pk)
     return render(
         request,
         "management/form.html",
         {
             "cancel_url": reverse("management:import-list"),
-            "description": "Envie o CSV oficial para validação antes da importação atômica.",
-            "eyebrow": "Operação · Importações",
+            "description": gettext("Send the official CSV for validation before the atomic import."),
+            "eyebrow": gettext("Operation · Imports"),
             "form": form,
-            "submit_label": "Enviar para validação",
-            "title": "Importar catálogo SCF",
+            "submit_label": gettext("Send to Validation"),
+            "title": gettext_lazy("Import SCF catalog"),
         },
     )
 
@@ -807,7 +813,7 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
     with transaction.atomic():
         batch = get_object_or_404(SCFCatalogImport.objects.select_for_update(), pk=pk)
         if batch.status != CatalogImportStatus.VALIDATED:
-            messages.error(request, "A importação ainda não está validada.")
+            messages.error(request, gettext("Import is not yet validated."))
         else:
             job, created = BackgroundJob.enqueue(
                 "compliance.catalog.import",
@@ -833,7 +839,7 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
                         "updated_at",
                     ]
                 )
-            messages.success(request, "Importação atômica enviada para a fila.")
+            messages.success(request, gettext("Atomic import sent to the queue."))
     return redirect("management:scf-import-detail", pk=batch.pk)
 
 
@@ -877,8 +883,8 @@ def program_list(request: HttpRequest) -> HttpResponse:
             and program.current_baseline.state == BaselineState.ACTIVE
         )
     focus_labels = {
-        "scope": "programas no escopo",
-        "active": "programas não arquivados",
+        "scope": gettext("programs in the scope"),
+        "active": gettext("programs not archived"),
     }
     filters = list_filter_context(
         clear_url=reverse("compliance:program-list"),
@@ -887,27 +893,27 @@ def program_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Código, programa ou unidade",
+                placeholder=gettext("Code, program or unit"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
-                [("scope", "No meu escopo"), ("active", "Não arquivados")],
-                empty_label="Histórico completo",
+                [("scope", gettext("In my scope")), ("active", gettext("Not archived"))],
+                empty_label=gettext("Full History"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 ProgramStatus.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             focus_labels.get(focus),
             dict(ProgramStatus.choices).get(status),
         ],
@@ -949,14 +955,14 @@ def program_edit(request: HttpRequest, pk=None) -> HttpResponse:
             raise PermissionDenied
         candidate.full_clean()
         candidate.save()
-        messages.success(request, "Programa salvo.")
+        messages.success(request, gettext("Program saved."))
         return redirect("compliance:program-detail", pk=candidate.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Programa de conformidade",
+            "title": gettext_lazy("Conformity programme"),
             "cancel_url": (
                 reverse("compliance:program-detail", args=[instance.pk])
                 if instance
@@ -1017,14 +1023,16 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
         else:
             for warning in warnings:
                 messages.warning(request, warning)
-            messages.success(request, "Revisão criada em rascunho para configuração e adoção explícita.")
+            messages.success(
+                request, gettext("Review created in draft for explicit configuration and adoption.")
+            )
             return redirect("compliance:baseline-detail", pk=baseline.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Nova revisão da linha de base",
+            "title": gettext_lazy("New revision of baseline"),
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
             "program": program,
         },
@@ -1073,7 +1081,7 @@ def _draft_baseline(request, pk, *, action: str):
     baseline = get_object_or_404(BaselineRevision.objects.select_related("program", "release"), pk=pk)
     ensure_program_access(request.user, baseline.program, manage=True, action=action)
     if baseline.state != BaselineState.DRAFT:
-        raise PermissionDenied("A linha de base ativa é imutável.")
+        raise PermissionDenied(gettext("The active baseline is unchangeable."))
     return baseline
 
 
@@ -1093,7 +1101,7 @@ def baseline_add_requirement(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Normativo adicionado e controles recalculados.")
+            messages.success(request, gettext("Added norm and recalculated controls."))
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:baseline-detail", pk=baseline.pk)
@@ -1111,7 +1119,7 @@ def baseline_add_direct(request: HttpRequest, pk) -> HttpResponse:
             item.full_clean()
             item.save()
             rebuild_baseline_controls(baseline)
-        messages.success(request, "Controle DSR adicionado.")
+        messages.success(request, gettext("DSR control added."))
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:baseline-detail", pk=baseline.pk)
@@ -1125,7 +1133,7 @@ def baseline_remove_requirement(request: HttpRequest, pk) -> HttpResponse:
     with transaction.atomic():
         item.delete()
         rebuild_baseline_controls(baseline)
-    messages.success(request, "Requisito removido e controles recalculados.")
+    messages.success(request, gettext("Request removed and recalculated controls."))
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 
@@ -1137,7 +1145,7 @@ def baseline_remove_direct(request: HttpRequest, pk) -> HttpResponse:
     with transaction.atomic():
         item.delete()
         rebuild_baseline_controls(baseline)
-    messages.success(request, "Controle DSR removido e linha de base recalculada.")
+    messages.success(request, gettext("Removed DSR control and recalculated baseline."))
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 
@@ -1157,7 +1165,7 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
         with transaction.atomic():
             baseline = BaselineRevision.objects.select_for_update().get(pk=baseline.pk)
             if baseline.state != BaselineState.DRAFT:
-                raise PermissionDenied("A linha de base ativa é imutável.")
+                raise PermissionDenied(gettext("The active baseline is unchangeable."))
             updated = baseline.controls.update(**updates, updated_at=timezone.now())
             ControlResponsibility.objects.filter(
                 program_control__baseline=baseline,
@@ -1194,7 +1202,7 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
                     "cadence": updates.get("cadence", ""),
                 },
             )
-        messages.success(request, "Configuração padrão aplicada aos controles do rascunho.")
+        messages.success(request, gettext("Default configuration applied to draft controls."))
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:baseline-detail", pk=baseline.pk)
@@ -1209,7 +1217,7 @@ def baseline_activate(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Linha de base ativado. A revisão tornou-se imutável.")
+        messages.success(request, gettext("Baseline activated. The review has become immutable."))
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 
@@ -1218,7 +1226,7 @@ def program_control_edit(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
     ensure_program_access(request.user, item.baseline.program, manage=True, action="update")
     if item.baseline.state != BaselineState.DRAFT:
-        raise PermissionDenied("Controles de linha de base ativa são imutáveis.")
+        raise PermissionDenied(gettext("Active baseline controls are immutable."))
     form = ProgramControlForm(request.POST or None, instance=item)
     from core.permissions import scope_queryset
 
@@ -1226,14 +1234,14 @@ def program_control_edit(request: HttpRequest, pk) -> HttpResponse:
         form.fields[field].queryset = scope_queryset(form.fields[field].queryset, request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Configuração local do controle salva.")
+        messages.success(request, gettext("Local settings of the saved control."))
         return redirect("compliance:baseline-detail", pk=item.baseline_id)
     return render(
         request,
         "compliance/program_control_form.html",
         {
             "form": form,
-            "title": f"Configurar {item.control.code}",
+            "title": format_lazy(gettext_lazy("Configure {value0}"), value0=f"{item.control.code}"),
             "cancel_url": reverse("compliance:baseline-detail", args=[item.baseline_id]),
             "item": item,
             "responsibility_form": ControlResponsibilityForm(program_control=item),
@@ -1247,7 +1255,7 @@ def control_responsibility_add(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
     ensure_program_access(request.user, item.baseline.program, manage=True, action="assign")
     if item.baseline.state != BaselineState.DRAFT:
-        raise PermissionDenied("A matriz RASCI de uma linha de base ativa é imutável.")
+        raise PermissionDenied(gettext("The RASCI matrix of an active baseline is unchangeable."))
     form = ControlResponsibilityForm(request.POST, program_control=item)
     if form.is_valid():
         assignment = form.save(commit=False)
@@ -1258,7 +1266,7 @@ def control_responsibility_add(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Responsabilidade adicionada à matriz RASCI.")
+            messages.success(request, gettext("Responsibility added to the RASCI matrix."))
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:program-control-edit", pk=item.pk)
@@ -1274,12 +1282,12 @@ def control_responsibility_remove(request: HttpRequest, pk) -> HttpResponse:
     item = assignment.program_control
     ensure_program_access(request.user, item.baseline.program, manage=True, action="assign")
     if item.baseline.state != BaselineState.DRAFT:
-        raise PermissionDenied("A matriz RASCI de uma linha de base ativa é imutável.")
+        raise PermissionDenied(gettext("The RASCI matrix of an active baseline is unchangeable."))
     if assignment.responsibility == ResponsibilityKind.RESPONSIBLE and assignment.user_id == item.owner_id:
-        messages.error(request, "O responsável operacional deve permanecer com o papel R.")
+        messages.error(request, gettext("The operational manager shall remain with role R."))
     else:
         assignment.delete()
-        messages.success(request, "Responsabilidade removida da matriz RASCI.")
+        messages.success(request, gettext("Responsibility removed from the RASCI matrix."))
     return redirect("compliance:program-control-edit", pk=item.pk)
 
 
@@ -1310,7 +1318,7 @@ def control_test_create(request: HttpRequest, pk) -> HttpResponse:
         from compliance.services.procedures import draft_revision
 
         draft_revision(test, request.user)
-        messages.success(request, "Procedimento criado em rascunho. Submeta-o à revisão antes de usar.")
+        messages.success(request, gettext("Procedure created in draft. Submit it to revision before use."))
         return redirect("compliance:test-revisions", pk=test.pk)
         return redirect(cancel_url)
     return render(
@@ -1318,7 +1326,7 @@ def control_test_create(request: HttpRequest, pk) -> HttpResponse:
         "compliance/form.html",
         {
             "form": form,
-            "title": f"Novo teste — {item.control.code}",
+            "title": format_lazy(gettext_lazy("New test — {value0}"), value0=f"{item.control.code}"),
             "cancel_url": cancel_url,
         },
     )
@@ -1339,14 +1347,14 @@ def exception_create(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Exceção enviada para decisão de outro gestor global.")
+            messages.success(request, gettext("Exception sent to another global manager's decision."))
             return redirect("compliance:program-detail", pk=item.baseline.program_id)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": f"Solicitar exceção — {item.control.code}",
+            "title": format_lazy(gettext_lazy("Request exception — {value0}"), value0=f"{item.control.code}"),
             "cancel_url": reverse("compliance:program-detail", args=[item.baseline.program_id]),
         },
     )
@@ -1372,7 +1380,7 @@ def exception_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Decisão registrada.")
+        messages.success(request, gettext("It's a registered decision."))
     return redirect("compliance:program-detail", pk=exception.program_control.baseline.program_id)
 
 
@@ -1422,8 +1430,8 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
     ]
     page = _page(request, campaigns)
     deadline_labels = {
-        "overdue": "prazo vencido",
-        "next-30": "prazo nos próximos 30 dias",
+        "overdue": gettext("deadline expired"),
+        "next-30": gettext("deadline within the next 30 days"),
     }
     filters = list_filter_context(
         clear_url=reverse("compliance:campaign-list"),
@@ -1432,27 +1440,27 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Campanha, programa ou versão da linha de base",
+                placeholder=gettext("Campaign, program or version of the baseline"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 CampaignStatus.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
             choice_filter(
                 "deadline",
-                "Prazo",
+                gettext("Time limit"),
                 deadline,
-                [("overdue", "Vencido"), ("next-30", "Próximos 30 dias")],
-                empty_label="Todos os prazos",
+                [("overdue", gettext("Expired")), ("next-30", gettext("Next 30 days"))],
+                empty_label=gettext("All deadlines"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             dict(CampaignStatus.choices).get(status),
             deadline_labels.get(deadline),
         ],
@@ -1494,7 +1502,12 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
             controls,
             control__code=finding.assessment.program_control.control.code,
         )
-        initial.update({"name": f"Reavaliação — {control.control.code}", "controls": [control.pk]})
+        initial.update(
+            {
+                "name": gettext("Reassessment — {value0}").format(value0=f"{control.control.code}"),
+                "controls": [control.pk],
+            }
+        )
         reviewer = finding.assessment.reviewer
         if (
             reviewer
@@ -1528,14 +1541,14 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Campanha iniciada e executores notificados.")
+            messages.success(request, gettext("Campaign initiated and executioners notified."))
             return redirect("compliance:campaign-detail", pk=campaign.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Reavaliar controle" if finding else "Nova campanha de avaliação",
+            "title": gettext("Reevaluate control") if finding else gettext("New evaluation campaign"),
             "finding": finding,
             "campaign_preparation": True,
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
@@ -1617,7 +1630,7 @@ def campaign_cancel(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Campanha cancelada com histórico preservado.")
+        messages.success(request, gettext("Campaign cancelled with preserved history."))
     return redirect("compliance:campaign-detail", pk=pk)
 
 
@@ -1634,7 +1647,7 @@ def program_archive(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Programa arquivado.")
+        messages.success(request, gettext("Program's on file."))
     return redirect("compliance:program-detail", pk=pk)
 
 
@@ -1707,9 +1720,9 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
     ]
     page = _page(request, queryset)
     focus_labels = {
-        "open": "avaliações abertas de campanhas em execução",
-        "overdue": "avaliações vencidas de campanhas em execução",
-        "latest-approved": "última avaliação aprovada por controle",
+        "open": gettext("open evaluations of ongoing campaigns"),
+        "overdue": gettext("Achieved evaluations of running campaigns"),
+        "latest-approved": gettext("last evaluation approved by control"),
     }
     for assessment in page:
         assessment.can_execute = can_execute_assessment(request.user, assessment)
@@ -1720,31 +1733,31 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Controle, campanha, programa ou executor",
+                placeholder=gettext("Control, campaign, program or executable"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
                 [
-                    ("open", "Abertas em campanhas em execução"),
-                    ("overdue", "Vencidas em campanhas em execução"),
-                    ("latest-approved", "Última aprovada por controle"),
+                    ("open", gettext("Open in running campaigns")),
+                    ("overdue", gettext("Expired in running campaigns")),
+                    ("latest-approved", gettext("Last approved by Control")),
                 ],
-                empty_label="Histórico completo",
+                empty_label=gettext("Full History"),
             ),
             choice_filter(
                 "state",
-                "Situação",
+                gettext("Status"),
                 state,
                 AssessmentState.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             focus_labels.get(focus),
             dict(AssessmentState.choices).get(state),
         ],
@@ -1821,29 +1834,31 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Evidência, arquivo, ERL, programa ou controle",
+                placeholder=gettext("Evidence, file, ERL, program or control"),
             ),
             choice_filter(
                 "kind",
-                "Tipo",
+                gettext("Type"),
                 kind,
                 EvidenceKind.choices,
-                empty_label="Todos os tipos",
+                empty_label=gettext("All types"),
             ),
             choice_filter(
                 "sharing",
-                "Visibilidade",
+                gettext("Visibility"),
                 sharing,
-                [("shared", "Compartilháveis"), ("restricted", "Restritas")],
-                empty_label="Todas",
+                [("shared", gettext("Shareable")), ("restricted", gettext("Restricted"))],
+                empty_label=gettext("All"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             dict(EvidenceKind.choices).get(kind),
-            {"shared": "evidências compartilháveis", "restricted": "evidências restritas"}.get(sharing),
+            {"shared": gettext("shareable evidence"), "restricted": gettext("restricted evidence")}.get(
+                sharing
+            ),
         ],
     )
     return render(
@@ -1912,7 +1927,9 @@ def assessment_add_test(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Teste adicionado à avaliação. Registre o resultado antes de submeter.")
+            messages.success(
+                request, gettext("Test added to the evaluation. Register the result before submitting.")
+            )
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:assessment-detail", pk=assessment.pk)
@@ -1979,15 +1996,19 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                     except ValidationError as exc:
                         messages.warning(
                             request,
-                            "Rascunho e evidências salvos. A submissão está pendente: " + _error_message(exc),
+                            gettext("Draft and evidence saved. Submission is pending:") + _error_message(exc),
                         )
                         return redirect("compliance:assessment-execute", pk=assessment.pk)
-                    messages.success(request, "Avaliação submetida para revisão de conformidade da 2ª linha.")
+                    messages.success(
+                        request, gettext("Assessment submitted for conformity review of the 2nd line.")
+                    )
                 elif request.POST.get("intent") == "save":
-                    messages.success(request, "Rascunho e evidências salvos. Você pode continuar nesta tela.")
+                    messages.success(
+                        request, gettext("Draft and evidence saved. You can continue on this screen.")
+                    )
                     return redirect("compliance:assessment-execute", pk=assessment.pk)
                 else:
-                    messages.success(request, "Execução salva em rascunho.")
+                    messages.success(request, gettext("Execution saved in draft."))
                 return redirect("compliance:assessment-detail", pk=assessment.pk)
     return render(
         request,
@@ -2011,7 +2032,7 @@ def assessment_submit(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Avaliação submetida para revisão de conformidade da 2ª linha.")
+        messages.success(request, gettext("Assessment submitted for conformity review of the 2nd line."))
     return redirect("compliance:assessment-detail", pk=assessment.pk)
 
 
@@ -2061,14 +2082,16 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
                     action_details=action_details,
                 )
                 if finding_details or action_details:
-                    messages.success(request, "Revisão aprovada e encaminhamento da correção registrado.")
+                    messages.success(
+                        request, gettext("Approved review and referral of the registered correction.")
+                    )
                     return redirect("compliance:finding-detail", pk=assessment.findings.get().pk)
             else:
                 return_assessment(assessment, request.user, form.cleaned_data["notes"])
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Revisão registrada.")
+            messages.success(request, gettext("Review registered."))
             return redirect("compliance:assessment-detail", pk=assessment.pk)
     return assessment_detail(request, pk, review_form=form)
 
@@ -2106,7 +2129,7 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Evidência registrada com hash SHA-256.")
+            messages.success(request, gettext("Evidence recorded with hash SHA-256."))
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:assessment-detail", pk=assessment.pk)
@@ -2124,7 +2147,7 @@ def evidence_remove(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Evidência de rascunho excluída.")
+        messages.success(request, gettext("Excluded draft evidence."))
     return redirect("compliance:assessment-detail", pk=assessment_id)
 
 
@@ -2202,20 +2225,20 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Referência, auditoria, empresa, escopo ou programa",
+                placeholder=gettext("Reference, audit, company, scope or program"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 ExternalAuditEngagementStatus.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             dict(ExternalAuditEngagementStatus.choices).get(status),
         ],
     )
@@ -2264,14 +2287,14 @@ def external_audit_engagement_create(request: HttpRequest, program_pk) -> HttpRe
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Auditoria externa registrada.")
+            messages.success(request, gettext("External audit recorded."))
             return redirect("compliance:external-audit-engagement-detail", pk=engagement.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Registrar auditoria ou campanha externa",
+            "title": gettext_lazy("Register audit or external campaign"),
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
             "program": program,
         },
@@ -2308,7 +2331,7 @@ def external_audit_engagement_close(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Auditoria externa encerrada.")
+        messages.success(request, gettext("External audit complete."))
     return redirect("compliance:external-audit-engagement-detail", pk=engagement.pk)
 
 
@@ -2333,14 +2356,14 @@ def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> Http
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Diligência registrada e responsável notificado.")
+            messages.success(request, gettext("Diligence registered and responsible notified."))
             return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": f"Nova diligência · {engagement.reference}",
+            "title": format_lazy(gettext_lazy("New diligence · {value0}"), value0=f"{engagement.reference}"),
             "cancel_url": reverse("compliance:external-audit-engagement-detail", args=[engagement.pk]),
             "engagement": engagement,
         },
@@ -2366,11 +2389,11 @@ def external_audit_diligence_detail(request: HttpRequest, pk) -> HttpResponse:
             "response_send_form": FindingResponseSendForm(),
             "next_action": diligence_next_action(diligence),
             "workflow_steps": [
-                "Receber",
-                "Preparar resposta",
-                "Revisar",
-                "Enviar",
-                "Encerrar",
+                gettext("Receive"),
+                gettext("Prepare response"),
+                gettext("Review"),
+                gettext("Send"),
+                gettext("Close"),
             ],
         },
     )
@@ -2405,9 +2428,9 @@ def external_audit_diligence_artifact_upload(request: HttpRequest, pk) -> HttpRe
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Documento da diligência registrado.")
+            messages.success(request, gettext("Document of the registered diligence."))
     else:
-        messages.error(request, "Informe exatamente um arquivo ou link válido.")
+        messages.error(request, gettext("Please provide exactly a valid file or link."))
     return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
 
 
@@ -2459,7 +2482,7 @@ def external_audit_diligence_response_submit(request: HttpRequest, pk) -> HttpRe
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Resposta submetida à revisão da 2ª linha.")
+            messages.success(request, gettext("Response submitted to revision of the 2nd line."))
     return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
 
 
@@ -2483,7 +2506,7 @@ def external_audit_diligence_response_review(request: HttpRequest, pk, decision:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Revisão da resposta registrada.")
+            messages.success(request, gettext("Review of the registered response."))
     return redirect("compliance:external-audit-diligence-detail", pk=response.diligence_id)
 
 
@@ -2506,7 +2529,7 @@ def external_audit_diligence_response_send(request: HttpRequest, pk) -> HttpResp
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Envio da resposta à diligência registrado.")
+            messages.success(request, gettext("I'm sending the response to the registered stagecoach."))
     return redirect("compliance:external-audit-diligence-detail", pk=response.diligence_id)
 
 
@@ -2530,14 +2553,14 @@ def external_audit_diligence_extension_request(request: HttpRequest, pk) -> Http
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Solicitação de prorrogação registrada.")
+            messages.success(request, gettext("Request for an extension registered."))
             return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Solicitar prorrogação da diligência",
+            "title": gettext_lazy("Request extension of diligence"),
             "cancel_url": reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]),
             "diligence": diligence,
         },
@@ -2562,7 +2585,7 @@ def external_audit_diligence_extension_decide(request: HttpRequest, pk, decision
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Decisão sobre a prorrogação registrada.")
+        messages.success(request, gettext("Decision on the extension recorded."))
     return redirect("compliance:external-audit-diligence-detail", pk=extension.diligence_id)
 
 
@@ -2575,7 +2598,7 @@ def external_audit_diligence_close(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Diligência encerrada.")
+        messages.success(request, gettext("Diligence terminated."))
     return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
 
 
@@ -2636,8 +2659,8 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
     ]
     page = _page(request, reports)
     deadline_labels = {
-        "overdue": "prazo de resposta vencido",
-        "next-30": "prazo de resposta nos próximos 30 dias",
+        "overdue": gettext("deadline of response expired"),
+        "next-30": gettext("response time within the next 30 days"),
     }
     filters = list_filter_context(
         clear_url=reverse("compliance:external-report-list"),
@@ -2646,20 +2669,20 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Referência, relatório, auditoria, empresa ou programa",
+                placeholder=gettext("Reference, report, audit, undertaking or programme"),
             ),
             choice_filter(
                 "deadline",
-                "Prazo de resposta",
+                gettext("Time limit for reply"),
                 deadline,
-                [("overdue", "Vencido"), ("next-30", "Próximos 30 dias")],
-                empty_label="Todos os prazos",
+                [("overdue", gettext("Expired")), ("next-30", gettext("Next 30 days"))],
+                empty_label=gettext("All deadlines"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             deadline_labels.get(deadline),
         ],
     )
@@ -2703,14 +2726,14 @@ def external_report_create(request: HttpRequest, engagement_pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Relatório externo registrado com hash de integridade.")
+            messages.success(request, gettext("External report recorded with integrity hash."))
             return redirect("compliance:external-report-detail", pk=report.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Registrar relatório de auditoria independente",
+            "title": gettext_lazy("Register independent audit report"),
             "cancel_url": reverse("compliance:external-audit-engagement-detail", args=[engagement.pk]),
             "engagement": engagement,
         },
@@ -2791,14 +2814,14 @@ def external_finding_create(request: HttpRequest, report_pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Achado externo registrado e atribuído.")
+            messages.success(request, gettext("External finding recorded and assigned."))
             return redirect("compliance:finding-detail", pk=finding.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": f"Novo achado · {report.reference}",
+            "title": format_lazy(gettext_lazy("New finding · {value0}"), value0=f"{report.reference}"),
             "cancel_url": reverse("compliance:external-report-detail", args=[report.pk]),
             "report": report,
         },
@@ -2880,28 +2903,28 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Referência, achado, programa, controle ou responsável",
+                placeholder=gettext("Reference, finding, program, control or responsible"),
             ),
             choice_filter(
                 "origin",
-                "Origem",
+                gettext("Origin"),
                 origin,
-                [("internal", "Interna"), ("external", "Externa")],
-                empty_label="Todas as origens",
+                [("internal", gettext("Internal")), ("external", gettext("External"))],
+                empty_label=gettext("All origins"),
             ),
             choice_filter(
                 "severity",
-                "Severidade",
+                gettext("Severity"),
                 severity,
                 FindingSeverity.choices,
-                empty_label="Todas as severidades",
+                empty_label=gettext("All severity"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
-            {"internal": "achados internos", "external": "achados externos"}.get(origin),
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            {"internal": gettext("internal findings"), "external": gettext("external findings")}.get(origin),
             dict(FindingSeverity.choices).get(severity),
         ],
     )
@@ -2984,14 +3007,14 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
     form = FindingForm(request.POST or None, instance=finding, program=finding.program)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Responsável e prazos do achado atualizados.")
+        messages.success(request, gettext("Responsible and deadlines of the updated finding."))
         return redirect("compliance:finding-detail", pk=finding.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Triar achado e definir prazos",
+            "title": gettext_lazy("Triar found and set deadlines"),
             "cancel_url": reverse("compliance:finding-detail", args=[finding.pk]),
             "finding": finding,
         },
@@ -3011,7 +3034,7 @@ def finding_link_risks(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Achado encaminhado ao registro central de riscos.")
+            messages.success(request, gettext("Found sent to the central risk registry."))
     else:
         messages.error(request, _error_message(ValidationError(form.errors.as_text())))
     return redirect("compliance:finding-detail", pk=finding.pk)
@@ -3040,14 +3063,14 @@ def finding_action_create(request: HttpRequest, finding_pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Providência adicionada ao achado.")
+            messages.success(request, gettext("Action added to the find."))
             return redirect("compliance:finding-detail", pk=finding.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Adicionar providência",
+            "title": gettext_lazy("Add action"),
             "cancel_url": reverse("compliance:finding-detail", args=[finding.pk]),
             "finding": finding,
         },
@@ -3102,7 +3125,7 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Situação da providência atualizada.")
+            messages.success(request, gettext("Status of the updated action."))
     return redirect("compliance:finding-detail", pk=action.finding_id)
 
 
@@ -3132,9 +3155,9 @@ def finding_action_evidence_upload(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Evidência da providência adicionada.")
+            messages.success(request, gettext("Evidence of action added."))
     else:
-        messages.error(request, "Informe exatamente um arquivo ou link válido.")
+        messages.error(request, gettext("Please provide exactly a valid file or link."))
     return redirect("compliance:finding-detail", pk=action.finding_id)
 
 
@@ -3150,7 +3173,7 @@ def finding_action_evidence_remove(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Evidência da providência excluída.")
+        messages.success(request, gettext("Evidence of the excluded action."))
     return redirect("compliance:finding-detail", pk=finding_id)
 
 
@@ -3165,7 +3188,7 @@ def finding_response_submit(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Nova versão da resposta submetida à 2ª linha.")
+            messages.success(request, gettext("New version of the response submitted to the 2nd line."))
     return redirect("compliance:finding-detail", pk=finding.pk)
 
 
@@ -3191,9 +3214,9 @@ def finding_response_review(request: HttpRequest, pk, decision: str) -> HttpResp
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Revisão da resposta registrada.")
+            messages.success(request, gettext("Review of the registered response."))
     else:
-        messages.error(request, "Informe o motivo da devolução.")
+        messages.error(request, gettext("Tell me why you returned it."))
     return redirect("compliance:finding-detail", pk=response.finding_id)
 
 
@@ -3218,9 +3241,9 @@ def finding_response_send(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, "Envio da resposta registrado.")
+            messages.success(request, gettext("I'm sending you the registered response."))
     else:
-        messages.error(request, "Informe a referência de envio.")
+        messages.error(request, gettext("Report the shipping reference."))
     return redirect("compliance:finding-detail", pk=response.finding_id)
 
 
@@ -3242,14 +3265,14 @@ def finding_deadline_extension_request(request: HttpRequest, finding_pk) -> Http
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, "Solicitação de prorrogação registrada.")
+            messages.success(request, gettext("Request for an extension registered."))
             return redirect("compliance:finding-detail", pk=finding.pk)
     return render(
         request,
         "compliance/form.html",
         {
             "form": form,
-            "title": "Solicitar prorrogação de prazo",
+            "title": gettext_lazy("Request deadline extension"),
             "cancel_url": reverse("compliance:finding-detail", args=[finding.pk]),
             "finding": finding,
         },
@@ -3276,7 +3299,7 @@ def finding_deadline_extension_decide(request: HttpRequest, pk, decision: str) -
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Decisão sobre a prorrogação registrada.")
+        messages.success(request, gettext("Decision on the extension recorded."))
     return redirect("compliance:finding-detail", pk=extension.finding_id)
 
 
@@ -3324,27 +3347,27 @@ def report_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Programa, campanha, arquivo ou solicitante",
+                placeholder=gettext("Program, campaign, file or requester"),
             ),
             choice_filter(
                 "status",
-                "Situação",
+                gettext("Status"),
                 status,
                 ReportStatus.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
             choice_filter(
                 "format",
-                "Formato",
+                gettext("Format"),
                 report_format,
                 ReportFormat.choices,
-                empty_label="Todos os formatos",
+                empty_label=gettext("All formats"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             dict(ReportStatus.choices).get(status),
             dict(ReportFormat.choices).get(report_format),
         ],
@@ -3403,7 +3426,7 @@ def report_request(request: HttpRequest, program_pk) -> HttpResponse:
                     priority=60,
                 )
         messages.success(
-            request, "Exportação enviada para processamento. A lista será atualizada automaticamente."
+            request, gettext("Export sent for processing. The list will be updated automatically.")
         )
         return redirect("compliance:report-list")
     return render(
@@ -3411,7 +3434,7 @@ def report_request(request: HttpRequest, program_pk) -> HttpResponse:
         "compliance/form.html",
         {
             "form": form,
-            "title": "Exportar resultados de conformidade",
+            "title": gettext_lazy("Export compliance results"),
             "cancel_url": reverse("compliance:report-list"),
             "program": program,
         },

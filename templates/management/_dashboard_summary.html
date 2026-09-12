@@ -1,6 +1,7 @@
+{% load i18n %}
 {% load govtic %}
 <section aria-labelledby="executive-pulse-title" class="mb-3">
-  <h2 class="visually-hidden" id="executive-pulse-title">Pulso executivo</h2>
+  <h2 class="visually-hidden" id="executive-pulse-title">{% translate "Executive pulse" %}</h2>
   <div class="row g-3 dashboard-metrics">
     {% for kpi in kpis %}
       <div class="col-sm-6 col-xl-4">
@@ -10,7 +11,7 @@
             <span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ kpi.icon }}"></use></svg></span>
           </div>
           {% if kpi.state == 'restricted' %}<strong>—</strong><small>{{ kpi.detail }}</small>{% else %}
-            {% module_link kpi.value_url %}<a class="metric-value-link{% if kpi.format == 'currency' %} metric-currency{% endif %}" href="{{ kpi.value_url }}" aria-label="{{ kpi.label }}: {% if kpi.format == 'percent' %}{{ kpi.value }} por cento{% else %}{{ kpi.value }}{% endif %}">{% if kpi.format == 'currency' %}{{ kpi.value|brl }}{% elif kpi.format == 'percent' %}{{ kpi.value }}%{% else %}{{ kpi.value }}{% endif %}</a>{% endmodule_link %}
+            {% module_link kpi.value_url %}<a class="metric-value-link{% if kpi.format == 'currency' %} metric-currency{% endif %}" href="{{ kpi.value_url }}" aria-label="{{ kpi.label }}: {% if kpi.format == 'percent' %}{{ kpi.value }} por cento{% else %}{{ kpi.value }}{% endif %}">{% if kpi.format == 'currency' %}{{ kpi.value|money }}{% elif kpi.format == 'percent' %}{{ kpi.value }}%{% else %}{{ kpi.value }}{% endif %}</a>{% endmodule_link %}
             <small>{% module_link kpi.detail_url %}<a href="{{ kpi.detail_url }}">{{ kpi.detail }}</a>{% endmodule_link %}</small>
           {% endif %}
         </article>
@@ -20,7 +21,7 @@
 </section>
 
 <section class="mb-3" aria-labelledby="domain-overview-title">
-  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">Cobertura integrada</span><h2 id="domain-overview-title">Panorama por domínio</h2></div></div>
+  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">{% translate "Integrated coverage" %}</span><h2 id="domain-overview-title">{% translate "Panorama by domain" %}</h2></div></div>
   <div class="row g-3">
     {% for domain in domain_overview %}
       <div class="col-md-6 col-xxl-4">
@@ -31,13 +32,13 @@
               <div>
                 <dt>{% if item.state == 'restricted' %}<span>{{ item.label }}</span>{% else %}{% module_link item.url %}<a href="{{ item.url }}">{{ item.label }}</a>{% endmodule_link %}{% endif %}</dt>
                 <dd>
-                  {% if item.state == 'restricted' %}<strong>—</strong>{% elif item.state == 'empty' %}{% module_link item.url %}<a href="{{ item.url }}"><strong>Sem dados</strong></a>{% endmodule_link %}{% else %}{% module_link item.url %}<a href="{{ item.url }}"><strong>{% if item.format == 'decimal' %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}</strong></a>{% endmodule_link %}{% endif %}
-                  {% if item.details %}<span>{% for detail in item.details %}{% if not forloop.first %} · {% endif %}{% module_link detail.url %}<a href="{{ detail.url }}">{% if detail.format == 'currency' %}{{ detail.value|brl }}{% else %}{{ detail.value }}{% endif %} {{ detail.label }}</a>{% endmodule_link %}{% endfor %}</span>{% elif item.detail %}<span>{% if item.detail_format == 'currency' %}{% module_link item.url %}<a href="{{ item.url }}">{{ item.detail|brl }} sob gestão</a>{% endmodule_link %}{% else %}{{ item.detail }}{% endif %}</span>{% endif %}
+                  {% if item.state == 'restricted' %}<strong>—</strong>{% elif item.state == 'empty' %}{% module_link item.url %}<a href="{{ item.url }}"><strong>{% translate "No data" %}</strong></a>{% endmodule_link %}{% else %}{% module_link item.url %}<a href="{{ item.url }}"><strong>{% if item.format == 'decimal' %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}</strong></a>{% endmodule_link %}{% endif %}
+                  {% if item.details %}<span>{% for detail in item.details %}{% if not forloop.first %} · {% endif %}{% module_link detail.url %}<a href="{{ detail.url }}">{% if detail.format == 'currency' %}{{ detail.value|money }}{% else %}{{ detail.value }}{% endif %} {{ detail.label }}</a>{% endmodule_link %}{% endfor %}</span>{% elif item.detail %}<span>{% if item.detail_format == 'currency' %}{% module_link item.url %}<a href="{{ item.url }}">{{ item.detail|money }} {% translate "under management" %}</a>{% endmodule_link %}{% else %}{{ item.detail }}{% endif %}</span>{% endif %}
                 </dd>
               </div>
             {% endfor %}
           </dl>
-          {% module_link domain.url %}<a class="dashboard-domain-link" href="{{ domain.url }}">Explorar domínio <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
+          {% module_link domain.url %}<a class="dashboard-domain-link" href="{{ domain.url }}">{% translate "Explore domain" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
         </article>
       </div>
     {% endfor %}
@@ -47,20 +48,20 @@
 <div class="row g-3">
   <div class="col-12">
     <section class="panel dashboard-priority-panel h-100" aria-labelledby="scope-priorities-title">
-      <div class="panel-heading"><div><span class="eyebrow text-primary">Agenda crítica</span><h2 id="scope-priorities-title" tabindex="-1">Prioridades do escopo</h2></div><span class="dashboard-count">{{ priorities|length }} de até 12</span></div>
+      <div class="panel-heading"><div><span class="eyebrow text-primary">{% translate "Critical agenda" %}</span><h2 id="scope-priorities-title" tabindex="-1">{% translate "Scope Priorities" %}</h2></div><span class="dashboard-count">{{ priorities|length }} {% translate "up to 12" %}</span></div>
       {% if priorities %}
         <div class="table-responsive">
           <table class="table dashboard-priority-table align-middle">
-            <thead><tr><th>Prioridade</th><th>Unidade</th><th>Prazo</th></tr></thead>
+            <thead><tr><th>{% translate "Priority" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Time limit" %}</th></tr></thead>
             <tbody>
               {% for item in priorities %}
-                <tr><td><span class="badge text-bg-{{ item.tone }}">{{ item.domain }}</span>{% module_link item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% endmodule_link %}<small>{{ item.state }}</small></td><td>{{ item.unit }}</td><td>{% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"d/m/Y" }}</time>{% else %}<span class="text-muted">Sem data</span>{% endif %}</td></tr>
+                <tr><td><span class="badge text-bg-{{ item.tone }}">{{ item.domain }}</span>{% module_link item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% endmodule_link %}<small>{{ item.state }}</small></td><td>{{ item.unit }}</td><td>{% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}</td></tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
       {% else %}
-        <div class="dashboard-list-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>Nenhuma prioridade crítica identificada neste escopo.</span></div>
+        <div class="dashboard-list-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>{% translate "No critical priority identified in this scope." %}</span></div>
       {% endif %}
     </section>
   </div>

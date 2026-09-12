@@ -27,7 +27,7 @@
   if (sidebar && toggle) {
     const dismissButtons = document.querySelectorAll("[data-sidebar-dismiss]");
     const mobileViewport = window.matchMedia("(max-width: 991.98px)");
-    const navigation = sidebar.querySelector('nav[aria-label="Seções da gestão"]');
+    const navigation = sidebar.querySelector("nav[aria-label=\"Management sections\"]");
     const currentLink = sidebar.querySelector('a[aria-current]');
     let sidebarHadFocus = false;
     document.addEventListener("focusin", (event) => {
@@ -237,7 +237,7 @@
     if (!option) return;
     option.disabled = false;
     option.classList.remove("is-selected");
-    option.querySelector(".control-option-action").textContent = "Adicionar";
+    option.querySelector(".control-option-action").textContent = gettext("Add");
   };
 
   document.addEventListener("click", (event) => {
@@ -283,18 +283,18 @@
     copy.append(strong, document.createTextNode(` — ${option.dataset.controlTitle}`));
     const small = document.createElement("small");
     small.textContent = option.dataset.controlDomain;
-    if (option.dataset.controlOwner) small.textContent += ` · Dono / executor inicial: ${option.dataset.controlOwner}`;
+    if (option.dataset.controlOwner) small.textContent += interpolate(gettext("· Initial owner/executor: %(value0)s"), {value0: option.dataset.controlOwner}, true);
     copy.appendChild(small);
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.controlRemove = "";
     button.setAttribute("aria-label", `Remover ${option.dataset.controlCode}`);
-    button.textContent = "×";
+    button.textContent = gettext("×");
     label.append(checkbox, copy, button);
     picker.querySelector("[data-control-selected]").appendChild(label);
     option.disabled = true;
     option.classList.add("is-selected");
-    option.querySelector(".control-option-action").textContent = "Selecionado";
+    option.querySelector(".control-option-action").textContent = gettext("Selected");
     picker.dispatchEvent(new Event("change", { bubbles: true }));
     button.focus();
   });
@@ -317,7 +317,7 @@
     if (!event.target.matches("[data-control-query]")) return;
     const picker = event.target.closest("[data-control-picker]");
     invalidateSearch(picker);
-    searchStatus(picker, "Buscando controles…", true);
+    searchStatus(picker, gettext("Searching for controls..."), true);
   });
   // Capture before HTMX serializes the changed catalog and starts its request.
   document.addEventListener("change", (event) => {
@@ -335,7 +335,7 @@
     const picker = searchPicker(event);
     if (!picker) return;
     searches.set(picker, { xhr: event.detail.xhr, path: event.detail.requestConfig.path });
-    searchStatus(picker, "Buscando controles…", true);
+    searchStatus(picker, gettext("Searching for controls..."), true);
   });
   document.addEventListener("htmx:beforeSwap", (event) => {
     const picker = searchPicker(event);
@@ -354,8 +354,8 @@
     if (!picker || searches.get(picker)?.xhr !== event.detail.xhr) return;
     const failed = !event.detail.successful;
     searchStatus(picker, failed
-      ? "Não foi possível buscar os controles. Tente novamente."
-      : "Busca concluída.", false, failed);
+      ? gettext("Could not fetch controls. Try again.")
+      : gettext("Search complete."), false, failed);
   });
   document.addEventListener("htmx:afterSwap", (event) => {
     const picker = searchPicker(event);
@@ -364,7 +364,7 @@
     picker.querySelectorAll("[data-control-option]").forEach((option) => {
       option.disabled = selected.has(option.dataset.controlId);
       option.classList.toggle("is-selected", option.disabled);
-      option.querySelector(".control-option-action").textContent = option.disabled ? "Selecionado" : "Adicionar";
+      option.querySelector(".control-option-action").textContent = option.disabled ? gettext("Selected") : gettext("Add");
     });
     // Pagination replaces the button that had focus.
     if (!document.activeElement || document.activeElement === document.body) {

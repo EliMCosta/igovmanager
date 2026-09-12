@@ -1,4 +1,5 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% load govtic %}
 {% block title %}{{ plan.code }}{% endblock %}
 {% block content %}
@@ -6,83 +7,83 @@
   <div>
     <span class="eyebrow text-primary">{{ plan.code }} · {{ plan.strategy.label }}</span>
     <h1>{{ plan.title }}</h1>
-    <p>{% if plan.product %}{% portfolio_reference plan.product as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}Alvo fora do escopo{% endif %}{% elif plan.application %}{% portfolio_reference plan.application as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}Alvo fora do escopo{% endif %}{% elif plan.configuration_item %}{% portfolio_reference plan.configuration_item as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}Alvo fora do escopo{% endif %}{% elif plan.process %}{% module_link 'management:process-detail' %}<a href="{% url 'management:process-detail' plan.process.pk %}">{{ plan.process.name }}</a>{% endmodule_link %}{% else %}{% module_link 'management:service-detail' %}<a href="{% url 'management:service-detail' plan.service.pk %}">{{ plan.service.name }}</a>{% endmodule_link %}{% endif %} · {{ plan.get_status_display }}</p>
+    <p>{% if plan.product %}{% portfolio_reference plan.product as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.application %}{% portfolio_reference plan.application as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.configuration_item %}{% portfolio_reference plan.configuration_item as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.process %}{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' plan.process.pk %}">{{ plan.process.name }}</a>{% endmodule_link %}{% else %}{% module_link "management:service-detail" %}<a href="{% url 'management:service-detail' plan.service.pk %}">{{ plan.service.name }}</a>{% endmodule_link %}{% endif %} · {{ plan.get_status_display }}</p>
   </div>
   <div class="d-flex gap-2 flex-wrap">
-    {% if can_operate %}{% module_link 'management:continuity-exercise-create' hide %}<a class="btn btn-outline-primary" href="{% url 'management:continuity-exercise-create' plan.pk %}">Planejar exercício</a>{% endmodule_link %}{% endif %}
+    {% if can_operate %}{% module_link "management:continuity-exercise-create" hide %}<a class="btn btn-outline-primary" href="{% url 'management:continuity-exercise-create' plan.pk %}">{% translate "Planning exercise" %}</a>{% endmodule_link %}{% endif %}
     {% url 'management:continuity-edit' plan.pk as edit_url %}
     {% url 'management:continuity-submit' plan.pk as submit_url %}
     {% url 'management:continuity-return' plan.pk as return_url %}
     {% url 'management:continuity-approve' plan.pk as approve_url %}
     {% url 'management:continuity-reassign' plan.pk as reassign_url %}
-    {% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label="Aprovar plano" csrf_token=csrf_token only %}
+    {% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve plan") csrf_token=csrf_token only %}
     {% if can_operate %}
       <details class="workflow-action">
-        <summary class="btn btn-outline-danger">Retirar plano</summary>
-        {% module_link 'management:continuity-retire' hide %}<form method="post" action="{% url 'management:continuity-retire' plan.pk %}" class="workflow-popover">{% csrf_token %}<label class="form-label">Justificativa<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label><button class="btn btn-danger" data-confirm="Confirma a retirada deste plano?">Confirmar retirada</button></form>{% endmodule_link %}
+        <summary class="btn btn-outline-danger">{% translate "Withdraw Plan" %}</summary>
+        {% module_link "management:continuity-retire" hide %}<form method="post" action="{% url 'management:continuity-retire' plan.pk %}" class="workflow-popover">{% csrf_token %}<label class="form-label">{% translate "Reason" %}<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label><button class="btn btn-danger" data-confirm="{% translate "Do you confirm the withdrawal of this plan?" %}">{% translate "Confirm withdrawal" %}</button></form>{% endmodule_link %}
       </details>
     {% endif %}
   </div>
 </div>
 
 {% if plan.return_reason %}
-  <div class="alert alert-warning"><strong>Última devolução:</strong> {{ plan.return_reason }}{% if plan.returned_by %} · {{ plan.returned_by.get_full_name|default:plan.returned_by.username }}{% endif %}</div>
+  <div class="alert alert-warning"><strong>{% translate "Last return:" %}</strong> {{ plan.return_reason }}{% if plan.returned_by %} · {{ plan.returned_by.get_full_name|default:plan.returned_by.username }}{% endif %}</div>
 {% endif %}
-{% if plan.retire_reason %}<div class="alert alert-secondary"><strong>Retirado:</strong> {{ plan.retire_reason }}{% if plan.retired_by %} · {{ plan.retired_by.get_full_name|default:plan.retired_by.username }} em {{ plan.retired_at|date:"d/m/Y H:i" }}{% endif %}</div>{% endif %}
+{% if plan.retire_reason %}<div class="alert alert-secondary"><strong>{% translate "Withdrawn:" %}</strong> {{ plan.retire_reason }}{% if plan.retired_by %} · {{ plan.retired_by.get_full_name|default:plan.retired_by.username }} {% translate "ed" %} {{ plan.retired_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</div>{% endif %}
 
 <div class="row g-3 mb-3">
   <div class="col-md-4"><article class="metric-card compact"><span>RTO</span><strong>{{ plan.target.rto_hours|default:"—" }} h</strong></article></div>
   <div class="col-md-4"><article class="metric-card compact"><span>RPO</span><strong>{{ plan.target.rpo_hours|default:"—" }} h</strong></article></div>
-  <div class="col-md-4"><article class="metric-card compact {% if plan.review_overdue %}metric-attention{% endif %}"><span>Próxima revisão</span><strong class="metric-date">{{ plan.next_review|date:"d/m/Y" }}</strong></article></div>
+  <div class="col-md-4"><article class="metric-card compact {% if plan.review_overdue %}metric-attention{% endif %}"><span>{% translate "Next revision" %}</span><strong class="metric-date">{{ plan.next_review|date:"SHORT_DATE_FORMAT" }}</strong></article></div>
 </div>
 
 <section class="panel mb-3">
   <dl class="detail-grid">
-    <div><dt>Responsável</dt><dd>{{ plan.owner.get_full_name|default:plan.owner.username }}</dd></div>
-    <div><dt>Revisor</dt><dd>{% if plan.reviewer %}{{ plan.reviewer.get_full_name|default:plan.reviewer.username }}{% else %}—{% endif %}</dd></div>
-    <div><dt>Aprovador</dt><dd>{% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% else %}—{% endif %}</dd></div>
-    <div class="detail-field-wide"><dt>Critérios de ativação</dt><dd class="preline">{{ plan.activation_criteria }}</dd></div>
-    <div class="detail-field-wide"><dt>Dependências críticas</dt><dd class="preline">{{ plan.dependencies|default:"—" }}</dd></div>
-    <div class="detail-field-wide"><dt>Procedimento de recuperação</dt><dd class="preline">{{ plan.recovery_procedure }}</dd></div>
-    <div class="detail-field-wide"><dt>Plano de comunicação</dt><dd class="preline">{{ plan.communication_plan }}</dd></div>
+    <div><dt>{% translate "Owner" %}</dt><dd>{{ plan.owner.get_full_name|default:plan.owner.username }}</dd></div>
+    <div><dt>{% translate "Reviewer" %}</dt><dd>{% if plan.reviewer %}{{ plan.reviewer.get_full_name|default:plan.reviewer.username }}{% else %}—{% endif %}</dd></div>
+    <div><dt>{% translate "Approver" %}</dt><dd>{% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% else %}—{% endif %}</dd></div>
+    <div class="detail-field-wide"><dt>{% translate "Activation criteria" %}</dt><dd class="preline">{{ plan.activation_criteria }}</dd></div>
+    <div class="detail-field-wide"><dt>{% translate "Critical dependencies" %}</dt><dd class="preline">{{ plan.dependencies|default:"—" }}</dd></div>
+    <div class="detail-field-wide"><dt>{% translate "Recovery procedure" %}</dt><dd class="preline">{{ plan.recovery_procedure }}</dd></div>
+    <div class="detail-field-wide"><dt>{% translate "Communication plan" %}</dt><dd class="preline">{{ plan.communication_plan }}</dd></div>
   </dl>
-  {% if plan.document_url %}{% module_link plan.document_url %}<a href="{{ plan.document_url }}" rel="noopener">Abrir documento do plano ↗</a>{% endmodule_link %}{% endif %}
+  {% if plan.document_url %}{% module_link plan.document_url %}<a href="{{ plan.document_url }}" rel="noopener">{% translate "Open Plan Document" %}</a>{% endmodule_link %}{% endif %}
 </section>
 
 <section class="panel">
-  <h2>Exercícios</h2>
+  <h2>{% translate "Exercises" %}</h2>
   <div class="table-responsive operational-table">
     <table class="table">
-      <thead><tr><th>Data</th><th>Tipo</th><th>Resultado</th><th>RTO alcançado</th><th>RPO alcançado</th><th>Ações</th></tr></thead>
+      <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Type" %}</th><th>{% translate "Result" %}</th><th>{% translate "RTO achieved" %}</th><th>{% translate "RPO achieved" %}</th><th>{% translate "Actions" %}</th></tr></thead>
       <tbody>
         {% for item in plan.exercises.all %}
           <tr>
-            <td data-label="Data">{{ item.occurred_on|default:item.scheduled_for|date:"d/m/Y" }}<small class="d-block">Planejado: {{ item.scheduled_for|date:"d/m/Y" }}</small></td>
-            <td data-label="Tipo">{{ item.exercise_type.label }}</td>
-            <td data-label="Resultado">{{ item.get_outcome_display }}{% if item.legacy_unplanned %}<small class="d-block">Registro anterior ao planejamento integrado; planeje os próximos exercícios.</small>{% endif %}</td>
-            <td data-label="RTO alcançado">{{ item.achieved_rto_hours|default:"—" }} h {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}</td>
-            <td data-label="RPO alcançado">{{ item.achieved_rpo_hours|default:"—" }} h {% if item.met_rpo is True %}✓{% elif item.met_rpo is False %}<span class="text-danger">✕</span>{% endif %}</td>
-            <td data-label="Ações">
+            <td data-label="{% translate "Date" %}">{{ item.occurred_on|default:item.scheduled_for|date:"SHORT_DATE_FORMAT" }}<small class="d-block">{% translate "Planned:" %} {{ item.scheduled_for|date:"SHORT_DATE_FORMAT" }}</small></td>
+            <td data-label="{% translate "Type" %}">{{ item.exercise_type.display_label }}</td>
+            <td data-label="{% translate "Result" %}">{{ item.get_outcome_display }}{% if item.legacy_unplanned %}<small class="d-block">{% translate "Registration prior to integrated planning; plan the next exercises." %}</small>{% endif %}</td>
+            <td data-label="{% translate "RTO achieved" %}">{{ item.achieved_rto_hours|default:"—" }} h {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}</td>
+            <td data-label="{% translate "RPO achieved" %}">{{ item.achieved_rpo_hours|default:"—" }} h {% if item.met_rpo is True %}✓{% elif item.met_rpo is False %}<span class="text-danger">✕</span>{% endif %}</td>
+            <td data-label="{% translate "Actions" %}">
               {% if item.outcome == 'PLANNED' and can_operate %}
                 <div class="d-flex gap-2 flex-wrap">
-                  {% module_link 'management:continuity-exercise-edit' hide %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:continuity-exercise-edit' plan.pk item.pk %}" title="Editar" aria-label="Editar">{% include "_action_icon.html" with name="edit" label="Editar" %}</a>{% endmodule_link %}
-                  {% module_link 'management:continuity-exercise-complete' hide %}<a class="btn btn-sm btn-primary" href="{% url 'management:continuity-exercise-complete' item.pk %}">Concluir</a>{% endmodule_link %}
-                  <details class="workflow-action"><summary class="btn btn-sm btn-outline-danger">Cancelar</summary>{% module_link 'management:continuity-exercise-cancel' hide %}<form method="post" action="{% url 'management:continuity-exercise-cancel' item.pk %}" class="workflow-popover">{% csrf_token %}<label class="form-label">Motivo<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label><button class="btn btn-sm btn-danger" data-confirm="Confirma o cancelamento do exercício?">Confirmar</button></form>{% endmodule_link %}</details>
+                  {% module_link _("management:continuity-exercise-edit") hide %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:continuity-exercise-edit' plan.pk item.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
+                  {% module_link "management:continuity-exercise-complete" hide %}<a class="btn btn-sm btn-primary" href="{% url 'management:continuity-exercise-complete' item.pk %}">{% translate "Finish" %}</a>{% endmodule_link %}
+                  <details class="workflow-action"><summary class="btn btn-sm btn-outline-danger">{% translate "Cancel" %}</summary>{% module_link "management:continuity-exercise-cancel" hide %}<form method="post" action="{% url 'management:continuity-exercise-cancel' item.pk %}" class="workflow-popover">{% csrf_token %}<label class="form-label">{% translate "Reason" %}<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label><button class="btn btn-sm btn-danger" data-confirm="{% translate "Do you confirm the cancellation of the exercise?" %}">{% translate "Confirm" %}</button></form>{% endmodule_link %}</details>
                 </div>
               {% elif item.outcome == 'CANCELLED' %}
                 <span>{{ item.cancellation_reason }}</span>
               {% else %}
-                <details><summary>Consultar resultado completo</summary>
-                  <dl class="detail-grid"><div><dt>Responsável</dt><dd>{{ item.led_by.get_full_name|default:item.led_by.username }}</dd></div>
-                  <div class="detail-field-wide"><dt>Achados</dt><dd class="preline">{{ item.findings|default:"—" }}</dd></div>
-                  <div class="detail-field-wide"><dt>Ações corretivas</dt><dd class="preline">{{ item.corrective_actions|default:"—" }}</dd></div>
-                  <div><dt>Prazo das ações</dt><dd>{{ item.action_due|date:"d/m/Y"|default:"—" }}</dd></div></dl>
-                </details>{% if item.closed_at %}<small class="d-block">Encerrado em {{ item.closed_at|date:"d/m/Y" }}</small>{% endif %}
+                <details><summary>{% translate "See full result" %}</summary>
+                  <dl class="detail-grid"><div><dt>{% translate "Owner" %}</dt><dd>{{ item.led_by.get_full_name|default:item.led_by.username }}</dd></div>
+                  <div class="detail-field-wide"><dt>{% translate "Found" %}</dt><dd class="preline">{{ item.findings|default:"—" }}</dd></div>
+                  <div class="detail-field-wide"><dt>{% translate "Remedial actions" %}</dt><dd class="preline">{{ item.corrective_actions|default:"—" }}</dd></div>
+                  <div><dt>{% translate "Time limit for shares" %}</dt><dd>{{ item.action_due|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd></div></dl>
+                </details>{% if item.closed_at %}<small class="d-block">{% translate "Closed at" %} {{ item.closed_at|date:"SHORT_DATE_FORMAT" }}</small>{% endif %}
               {% endif %}
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="6">Nenhum exercício registrado.</td></tr>
+          <tr><td colspan="6">{% translate "No recorded exercise." %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -1,5 +1,6 @@
+{% load i18n %}
 {% if recorders %}
-<label class="form-label" for="recorder-{{ gate }}">Responsável por registrar a decisão</label>
-<select class="form-select mb-2" id="recorder-{{ gate }}" name="recorder" required><option value="">Selecione</option>{% for person in recorders %}<option value="{{ person.pk }}">{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
+<label class="form-label" for="recorder-{{ gate }}">{% translate "Responsible for registering the decision" %}</label>
+<select class="form-select mb-2" id="recorder-{{ gate }}" name="recorder" required><option value="">{% translate "Select" %}</option>{% for person in recorders %}<option value="{{ person.pk }}">{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
 <button class="btn btn-primary">{{ button_label }}</button>
-{% else %}<p class="alert alert-warning">Nenhum registrador elegível. A coordenação deve verificar os integrantes e as permissões de aprovação da instância responsável. O registrador precisa ser diferente do submetente.</p>{% endif %}
+{% else %}<p class="alert alert-warning">{% translate "No eligible registrar. The coordination must verify the members and approval permissions of the responsible instance. The registrar must be different from the subject." %}</p>{% endif %}

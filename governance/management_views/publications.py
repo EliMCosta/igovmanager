@@ -11,6 +11,7 @@ from django.forms import ModelChoiceField
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
@@ -91,18 +92,18 @@ def page_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="page-filters",
         controls=[
-            search_filter("q", "Pesquisar", query, placeholder="Título, slug ou conteúdo"),
+            search_filter("q", gettext("Search"), query, placeholder=gettext("Title, slug or content")),
             choice_filter(
                 "active",
-                "Situação",
+                gettext("Status"),
                 active,
-                [("yes", "Ativas"), ("no", "Inativas")],
-                empty_label="Todas as situações",
+                [("yes", gettext("Active")), ("no", gettext("Inactive"))],
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
-            {"yes": "páginas ativas", "no": "páginas inativas"}.get(active),
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            {"yes": gettext("active pages"), "no": gettext("inactive pages")}.get(active),
         ],
     )
     return render(
@@ -121,14 +122,14 @@ def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
     form = InstitutionalPageForm(request.POST or None, instance=page)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Página institucional salva.")
+        messages.success(request, gettext("Organizational page saved."))
         return redirect("management:page-list")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Página institucional",
+            "title": gettext_lazy("Organizational Page"),
             "cancel_url": reverse("management:page-list"),
         },
     )
@@ -163,17 +164,17 @@ def publication_list(request: HttpRequest) -> HttpResponse:
         total=page.paginator.count,
         filter_id="publication-filters",
         controls=[
-            search_filter("q", "Pesquisar", query, placeholder="Título da publicação"),
+            search_filter("q", gettext("Search"), query, placeholder=gettext("Title of publication")),
             choice_filter(
                 "state",
-                "Situação",
+                gettext("Status"),
                 state,
                 PublicationState.choices,
-                empty_label="Todas as situações",
+                empty_label=gettext("All situations"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             dict(PublicationState.choices).get(state),
         ],
     )
@@ -207,12 +208,12 @@ def _publication_source_title(resource) -> str:
 def _publication_source_units(resource) -> tuple[list[str], str]:
     if isinstance(resource, ICTPlan):
         if resource.cycle.scope == "INSTITUTIONAL":
-            return ["global"], "Institucional"
+            return ["global"], gettext("Organizational")
         units = list(resource.cycle.covered_units.all())
         return [str(unit.pk) for unit in units], ", ".join(unit.code for unit in units)
     unit = getattr(resource, "unit", None)
     if unit is None:
-        return ["global"], "Institucional"
+        return ["global"], gettext("Organizational")
     return [str(unit.pk)], f"{unit.code} — {unit.name}"
 
 
@@ -257,8 +258,7 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
             continue
         for resource in queryset.iterator(chunk_size=200):
             if not any(
-                can_prepare_resource(request.user, resource, action=action)
-                for action in ("create", "update")
+                can_prepare_resource(request.user, resource, action=action) for action in ("create", "update")
             ):
                 continue
             title = _publication_source_title(resource)
@@ -271,7 +271,7 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
             unit_ids, unit_label = _publication_source_units(resource)
             for unit_id in unit_ids:
                 if unit_id == "global":
-                    unit_options[unit_id] = "Institucional / sem unidade"
+                    unit_options[unit_id] = gettext("Organisational / without unit")
                 else:
                     unit = next(
                         (
@@ -344,7 +344,7 @@ def publication_prepare(request: HttpRequest, resource_type: str, pk) -> HttpRes
         if isinstance(resource, GuidingDocument):
             return redirect("management:guiding-document-detail", pk=resource.pk)
         return redirect("management:publication-list")
-    messages.success(request, "Rascunho criado com os campos públicos autorizados.")
+    messages.success(request, gettext("Draft created with the authorized public fields."))
     return redirect("management:publication-detail", pk=publication.pk)
 
 
@@ -371,7 +371,7 @@ def publication_plan_preview_download(request: HttpRequest, pk) -> HttpResponse:
         kind__in={PlanningArtifactKind.GENERATED_PUBLIC, PlanningArtifactKind.SIGNED_PUBLIC},
     )
     if not artifact.file:
-        raise Http404("O PDF público desta publicação não está disponível.")
+        raise Http404(gettext("The public PDF to this publication is not available."))
     response = FileResponse(
         artifact.file.open("rb"),
         as_attachment=True,
@@ -404,12 +404,12 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
         if publication.state not in {PublicationState.DRAFT, PublicationState.RETURNED} or not can_prepare:
             raise PermissionDenied
         if publication.updated_by_id != request.user.pk and not can_override_owner:
-            raise PermissionDenied("Somente o editor atual pode alterar este rascunho.")
+            raise PermissionDenied(gettext("Only the current editor can change this draft."))
         if form.is_valid():
             item = form.save(commit=False)
             item.updated_by = request.user
             item.save()
-            messages.success(request, "Rascunho atualizado.")
+            messages.success(request, gettext("Draft updated."))
             return redirect("management:publication-detail", pk=publication.pk)
     workflow = _workflow_actions(
         request.user,
@@ -500,7 +500,8 @@ def publication_submit(request: HttpRequest, pk) -> HttpResponse:
     try:
         if publication.resource_type == PublicationResource.PLAN:
             reviewer = ModelChoiceField(
-                queryset=get_user_model().objects.filter(is_active=True), label="Revisor responsável"
+                queryset=get_user_model().objects.filter(is_active=True),
+                label=gettext("Responsible reviewer"),
             ).clean(request.POST.get("reviewer"))
         else:
             reviewer = _posted_reviewer(
@@ -510,7 +511,7 @@ def publication_submit(request: HttpRequest, pk) -> HttpResponse:
                 exclude_user_ids={request.user.pk},
             )
         submit_for_review(publication, request.user, reviewer)
-        messages.success(request, "Rascunho enviado para revisão.")
+        messages.success(request, gettext("Draft sent for review."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:publication-detail", pk=pk)
@@ -522,7 +523,7 @@ def publication_return(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(Publication, pk=pk)
     try:
         return_for_revision(publication, request.user, reason=_posted_reason(request))
-        messages.success(request, "Publicação devolvida ao editor.")
+        messages.success(request, gettext("Publication returned to the editor."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:publication-detail", pk=pk)
@@ -534,7 +535,7 @@ def publication_approve(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(Publication, pk=pk)
     try:
         approve(publication, request.user)
-        messages.success(request, "Versão aprovada e publicada.")
+        messages.success(request, gettext("Approved and published version."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:publication-detail", pk=pk)
@@ -549,7 +550,8 @@ def publication_reassign(request: HttpRequest, pk) -> HttpResponse:
     try:
         if publication.resource_type == PublicationResource.PLAN:
             reviewer = ModelChoiceField(
-                queryset=get_user_model().objects.filter(is_active=True), label="Revisor responsável"
+                queryset=get_user_model().objects.filter(is_active=True),
+                label=gettext("Responsible reviewer"),
             ).clean(request.POST.get("reviewer"))
             reason = _posted_reason(request)
         else:
@@ -560,7 +562,7 @@ def publication_reassign(request: HttpRequest, pk) -> HttpResponse:
                 exclude_user_ids={publication.submitted_by_id},
             )
         reassign_publication(publication, request.user, reviewer, reason=reason)
-        messages.success(request, "Revisor da publicação alterado.")
+        messages.success(request, gettext("Revision of the amended publication."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:publication-detail", pk=pk)
@@ -575,7 +577,7 @@ def publication_withdraw(request: HttpRequest, pk) -> HttpResponse:
             request.user,
             reason=_posted_reason(request),
         )
-        messages.success(request, "Publicação retirada do portal.")
+        messages.success(request, gettext("Publication withdrawn from the portal."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:publication-detail", pk=pk)

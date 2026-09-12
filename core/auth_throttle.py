@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from .models import AuthenticationThrottle
 
@@ -40,7 +41,7 @@ def check_authentication_throttle(request, username: str) -> None:
         blocked_until__gt=now,
     ).exists():
         raise ValidationError(
-            "Muitas tentativas de autenticação. Aguarde antes de tentar novamente.",
+            gettext("Many authentication attempts. Wait before you try again."),
             code="authentication_throttled",
         )
 

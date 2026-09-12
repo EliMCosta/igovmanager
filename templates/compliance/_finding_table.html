@@ -1,23 +1,24 @@
+{% load i18n %}
 <div class="panel table-responsive">
   <table class="table">
     <thead>
       <tr>
         <th>{{ origin_heading }}</th>
-        <th>Achado</th>
-        <th>Responsável</th>
-        {% if show_response_due %}<th>Prazo da resposta</th>{% endif %}
-        <th>Prazo das providências</th>
-        <th>Registro de riscos</th>
+        <th>{% translate "Found" %}</th>
+        <th>{% translate "Owner" %}</th>
+        {% if show_response_due %}<th>{% translate "Time limit for reply" %}</th>{% endif %}
+        <th>{% translate "Deadline for action" %}</th>
+        <th>{% translate "Risk recording" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for item in findings %}
         <tr>
           <td>{{ item.source_label }}</td>
-          <td>{% module_link 'compliance:finding-detail' %}<a href="{% url 'compliance:finding-detail' item.pk %}">{{ item.title }}</a>{% endmodule_link %}<br><small>{{ item.get_severity_display }}</small></td>
-          <td>{{ item.owner|default:"Não atribuído" }}</td>
-          {% if show_response_due %}<td>{{ item.response_due_date|date:"d/m/Y" }}{% if item.response_overdue %} <span class="badge text-bg-danger">atrasada</span>{% endif %}</td>{% endif %}
-          <td>{{ item.remediation_due_date|date:"d/m/Y"|default:"—" }}{% if item.overdue %} <span class="badge text-bg-danger">atrasadas</span>{% endif %}</td>
+          <td>{% module_link "compliance:finding-detail" %}<a href="{% url 'compliance:finding-detail' item.pk %}">{{ item.title }}</a>{% endmodule_link %}<br><small>{{ item.get_severity_display }}</small></td>
+          <td>{{ item.owner|default:_("Not allocated") }}</td>
+          {% if show_response_due %}<td>{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if item.response_overdue %} <span class="badge text-bg-danger">{% translate "late" %}</span>{% endif %}</td>{% endif %}
+          <td>{{ item.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if item.overdue %} <span class="badge text-bg-danger">{% translate "late" %}</span>{% endif %}</td>
           <td>{{ item.risk_link_label }}</td>
         </tr>
       {% empty %}

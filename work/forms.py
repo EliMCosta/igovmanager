@@ -3,6 +3,7 @@ from __future__ import annotations
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import F, Q
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit
 from core.permissions import action_capability_candidates, globally_scoped, permitted_unit_ids, scope_queryset
@@ -51,15 +52,15 @@ class ProjectForm(StyledModelForm):
             "planned_end",
         ]
         labels = {
-            "code": "Código",
-            "title": "Título",
-            "description": "Descrição",
-            "unit": "Unidade líder",
-            "manager": "Responsável principal",
-            "priority": "Prioridade",
-            "institutional_objective": "OEI preponderante (PEI)",
-            "planned_start": "Início planejado",
-            "planned_end": "Fim planejado",
+            "code": gettext_lazy("Code"),
+            "title": gettext_lazy("Title"),
+            "description": gettext_lazy("Description"),
+            "unit": gettext_lazy("Lead Unit"),
+            "manager": gettext_lazy("Lead owner"),
+            "priority": gettext_lazy("Priority"),
+            "institutional_objective": gettext_lazy("Primary organizational objective"),
+            "planned_start": gettext_lazy("Planned Start"),
+            "planned_end": gettext_lazy("Planned End"),
         }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 5}),
@@ -67,9 +68,13 @@ class ProjectForm(StyledModelForm):
             "planned_end": forms.DateInput(attrs={"type": "date"}),
         }
         help_texts = {
-            "manager_role": "Tradicional e Tradicional + OKR: gestor de projeto. Ágil: Scrum Master ou líder técnico, conforme a responsabilidade. Scrum Master atua na efetividade do Scrum; líder técnico orienta o trabalho técnico.",
+            "manager_role": gettext_lazy(
+                "Traditional and Traditional + OKR: project manager. Agile: Scrum Master or technical leader, as the responsibility. Scrum Master acts in the effectiveness of Scrum; technical leader guides technical work."
+            ),
             "product_manager": "Opcional.",
-            "approach": "Ágil permite habilitar opcionalmente Backlog de Produto e Sprints. Desativar preserva os registros para consulta.",
+            "approach": gettext_lazy(
+                "Agile allows optionally enabling Product Backlog and Sprints. Disable preserves the logs for query."
+            ),
         }
 
     def __init__(self, *args, actor=None, **kwargs):
@@ -126,7 +131,7 @@ class ProjectMemberForm(StyledModelForm):
     class Meta:
         model = ProjectMember
         fields = ["user", "unit"]
-        labels = {"user": "Participante", "unit": "Unidade representada"}
+        labels = {"user": gettext_lazy("Contributor"), "unit": gettext_lazy("Unit represented")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -158,24 +163,29 @@ class TaskForm(StyledModelForm):
         ]
         labels = {
             "project": "Projeto (opcional)",
-            "unit": "Unidade executora",
-            "title": "Título",
-            "description": "Descrição",
-            "priority": "Prioridade",
-            "kind": "Tipo de responsabilidade",
-            "start_date": "Data inicial",
-            "due_date": "Prazo",
-            "assignee": "Responsável",
-            "required_role": "Papel requerido",
-            "required_capability": "Permissão requerida",
+            "unit": gettext_lazy("Executor unit"),
+            "title": gettext_lazy("Title"),
+            "description": gettext_lazy("Description"),
+            "priority": gettext_lazy("Priority"),
+            "kind": gettext_lazy("Type of liability"),
+            "start_date": gettext_lazy("Start date"),
+            "due_date": gettext_lazy("Time limit"),
+            "assignee": gettext_lazy("Owner"),
+            "required_role": gettext_lazy("Required role"),
+            "required_capability": gettext_lazy("Permission requested"),
         }
         help_texts = {
             "structure_type": (
-                "Entregas ficam na raiz do projeto e contêm pacotes de trabalho, tarefas e marcos. Pacotes não contêm outros pacotes. "
-                "Tarefas correspondem às atividades executáveis do cronograma e marcos indicam eventos de duração zero no cronograma."
+                gettext_lazy(
+                    "Delivery is at the bottom of the project and contains work packages, tasks and milestones. Packages do not contain other packages. Tasks correspond to schedule executable activities and milestones indicate events of zero duration on the schedule."
+                )
             ),
-            "parent": "Selecione a entrega, o pacote de trabalho ou a tarefa a que este item pertence. Para passos simples de uma tarefa, prefira o checklist; subtarefas continuam disponíveis.",
-            "acceptance_criteria": "Condições verificáveis para aceitar a entrega ou concluir a tarefa.",
+            "parent": gettext_lazy(
+                "Select the delivery, work package or task to which this item belongs. For simple steps of a task, prefer the checklist; subtasks remain available."
+            ),
+            "acceptance_criteria": gettext_lazy(
+                "Verifiable conditions for accepting delivery or completing the task."
+            ),
         }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 5}),
@@ -208,9 +218,13 @@ class TaskForm(StyledModelForm):
             if current_project
             else Task.objects.none()
         )
-        structure_type = self.data.get("structure_type", "ACTIVITY") if self.is_bound else self.instance.structure_type
+        structure_type = (
+            self.data.get("structure_type", "ACTIVITY") if self.is_bound else self.instance.structure_type
+        )
         if structure_type == "PACKAGE":
-            self.fields["parent"].queryset = self.fields["parent"].queryset.filter(structure_type="PACKAGE", parent__isnull=True)
+            self.fields["parent"].queryset = self.fields["parent"].queryset.filter(
+                structure_type="PACKAGE", parent__isnull=True
+            )
         elif structure_type == "MILESTONE":
             self.fields["parent"].queryset = self.fields["parent"].queryset.filter(structure_type="PACKAGE")
         if current_project and self.instance._state.adding and structure_type != "PACKAGE":
@@ -251,23 +265,23 @@ class TaskForm(StyledModelForm):
 
                 cleaned["parent"] = default_delivery(project, self.actor)
             else:
-                self.add_error("parent", "Selecione um agrupador do projeto.")
+                self.add_error("parent", gettext("Select a project grouper."))
         assignee = cleaned.get("assignee")
         role = cleaned.get("required_role")
         capability = cleaned.get("required_capability")
         if role and capability:
-            raise forms.ValidationError("Selecione um papel ou uma permissão, nunca ambos.")
+            raise forms.ValidationError(gettext("Select a role or permission, never both."))
         if not assignee and not (role or capability):
-            raise forms.ValidationError("Informe um responsável ou uma função requerida.")
+            raise forms.ValidationError(gettext("Inform a responsible person or a required function."))
         return cleaned
 
 
 class TaskAssignmentForm(StyledFormMixin, forms.Form):
     assignee = forms.ModelChoiceField(
-        label="Responsável",
+        label=gettext_lazy("Owner"),
         queryset=get_user_model().objects.none(),
         required=True,
-        empty_label="Selecione o responsável",
+        empty_label=gettext_lazy("Select the person responsible"),
     )
 
     def __init__(self, *args, **kwargs):
@@ -280,7 +294,7 @@ class TaskAssignmentForm(StyledFormMixin, forms.Form):
 
 class ReasonForm(StyledFormMixin, forms.Form):
     justification = forms.CharField(
-        label="Justificativa",
+        label=gettext_lazy("Reason"),
         min_length=3,
         widget=forms.Textarea(attrs={"rows": 3}),
     )
@@ -291,7 +305,7 @@ class ReasonForm(StyledFormMixin, forms.Form):
 
 
 class ChecklistItemForm(StyledFormMixin, forms.Form):
-    title = forms.CharField(label="Novo item", max_length=240)
+    title = forms.CharField(label=gettext_lazy("New Item"), max_length=240)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -300,8 +314,10 @@ class ChecklistItemForm(StyledFormMixin, forms.Form):
 
 class CommentForm(StyledFormMixin, forms.Form):
     body = forms.CharField(
-        label="Comentário",
-        widget=forms.Textarea(attrs={"rows": 4, "placeholder": "Use @usuario para mencionar alguém."}),
+        label=gettext_lazy("Comment"),
+        widget=forms.Textarea(
+            attrs={"rows": 4, "placeholder": gettext_lazy("Use @usuario to mention someone.")}
+        ),
     )
 
     def __init__(self, *args, **kwargs):
@@ -310,7 +326,7 @@ class CommentForm(StyledFormMixin, forms.Form):
 
 
 class AttachmentForm(StyledFormMixin, forms.Form):
-    file = forms.FileField(label="Arquivo")
+    file = forms.FileField(label=gettext_lazy("File"))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -322,10 +338,10 @@ class TaskPoolPolicyForm(StyledModelForm):
         model = TaskPoolPolicy
         fields = ["unit", "required_role", "required_capability", "self_claim_enabled"]
         labels = {
-            "unit": "Unidade",
-            "required_role": "Papel exato",
-            "required_capability": "Permissão",
-            "self_claim_enabled": "Permitir assumir tarefas",
+            "unit": gettext_lazy("Unit"),
+            "required_role": gettext_lazy("Exact role"),
+            "required_capability": gettext_lazy("Permission"),
+            "self_claim_enabled": gettext_lazy("Allow to take on tasks"),
         }
 
     def __init__(self, *args, **kwargs):
@@ -339,5 +355,5 @@ class TaskPoolPolicyForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         if bool(cleaned.get("required_role")) == bool(cleaned.get("required_capability")):
-            raise forms.ValidationError("Selecione exatamente um papel ou uma permissão.")
+            raise forms.ValidationError(gettext("Select exactly a role or permission."))
         return cleaned

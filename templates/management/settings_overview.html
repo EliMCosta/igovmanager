@@ -1,58 +1,62 @@
 {% extends "management/base.html" %}
-{% block title %}Configurações{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Settings" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
   <div>
-    <span class="eyebrow text-primary">Administração</span>
-    <h1>Configurações</h1>
-    <p>Gerencie os acessos, a estrutura e os dados da aplicação.</p>
+    <span class="eyebrow text-primary">{% translate "Administration" %}</span>
+    <h1>{% translate "Settings" %}</h1>
+    <p>{% translate "Manage access, organizational structure and application settings." %}</p>
   </div>
 </div>
 <div class="settings-overview">
+{% if can_manage_organization %}
+<a class="settings-card" href="{% url 'management:governance-profile-edit' %}"><h3>{% translate "Organization" %}</h3><p>{% translate "Language, time zone, currency and contract requirements." %}</p></a>
+{% endif %}
 {% if can_administer_access %}
 {% if can_manage_access_roles %}
   <section class="settings-section" aria-labelledby="settings-modules-title">
     <div class="settings-section-heading">
-      <h2 id="settings-modules-title">Funcionalidades</h2>
-      <p>Escolha os módulos disponíveis para toda a organização.</p>
+      <h2 id="settings-modules-title">{% translate "Features" %}</h2>
+      <p>{% translate "Choose the modules available for the entire organization." %}</p>
     </div>
     <div class="settings-grid">
       <a class="settings-card" href="{% url 'management:module-settings' %}">
-        <h3>Módulos e menus</h3>
-        <p>Habilite módulos e submenus da gestão e suas APIs.</p>
+        <h3>{% translate "Modules and menus" %}</h3>
+        <p>{% translate "Enable modules, menus and their APIs." %}</p>
       </a>
     </div>
   </section>
 {% endif %}
   <section class="settings-section" aria-labelledby="settings-access-title">
     <div class="settings-section-heading">
-      <h2 id="settings-access-title">Acessos</h2>
-      <p>Controle quem pode acessar a aplicação e o que cada pessoa pode fazer.</p>
+      <h2 id="settings-access-title">{% translate "Access management" %}</h2>
+      <p>{% translate "Control who can access the application and what each person can do." %}</p>
     </div>
     <div class="settings-grid">
       {% if can_manage_users %}<a class="settings-card" href="{% url 'management:user-list' %}">
         <span class="settings-card-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"></path></svg></span>
-        <h3>Usuários</h3>
-        <p>Gerencie identidades e atribuições de acesso locais ou sincronizadas com LDAP.</p>
+        <h3>{% translate "Users" %}</h3>
+        <p>{% translate "Manage local access identities and assignments or synchronized with LDAP." %}</p>
         <div class="settings-card-footer">
-          <span><strong>{{ user_count }}</strong> {{ user_count|pluralize:"usuário cadastrado,usuários cadastrados" }}</span>
+          <span><strong>{{ user_count }}</strong> {% blocktranslate count count=user_count %}registered user{% plural %}registered users{% endblocktranslate %}</span>
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
       </a>{% endif %}
       {% if can_manage_access_roles %}<a class="settings-card" href="{% url 'management:access-role-list' %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg></span>
-        <h3>Papéis e permissões</h3>
-        <p>Defina responsabilidades e capacidades de negócio para cada papel.</p>
+        <h3>{% translate "Roles and permissions" %}</h3>
+        <p>{% translate "Define responsibilities and business capabilities for each role." %}</p>
         <div class="settings-card-footer">
-          <span><strong>{{ role_count }}</strong> {{ role_count|pluralize:"papel ativo,papéis ativos" }}</span>
+          <span><strong>{{ role_count }}</strong> {% blocktranslate count count=role_count %}active role{% plural %}active roles{% endblocktranslate %}</span>
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
       </a>{% endif %}
       {% if can_manage_sod %}<a class="settings-card" href="{% url 'management:segregation-rule-list' %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#shield"></use></svg></span>
-        <h3>Matriz de segregação</h3>
-        <p>Defina quais combinações de papéis não podem ser atribuídas à mesma pessoa.</p>
-        <div class="settings-card-footer"><span>Regras editáveis</span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></div>
+        <h3>{% translate "Segregation matrix" %}</h3>
+        <p>{% translate "Define which combinations of roles cannot be assigned to the same person." %}</p>
+        <div class="settings-card-footer"><span>{% translate "Editable rules" %}</span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></div>
       </a>{% endif %}
     </div>
   </section>
@@ -60,17 +64,17 @@
 {% if can_view_units or can_view_integrations or can_view_reference_data %}
   <section class="settings-section" aria-labelledby="settings-data-title">
     <div class="settings-section-heading">
-      <h2 id="settings-data-title">Organização e dados</h2>
-      <p>Mantenha a estrutura organizacional, as conexões e os cadastros de apoio.</p>
+      <h2 id="settings-data-title">{% translate "Organisation and data" %}</h2>
+      <p>{% translate "Maintain organizational structure, connections and support records." %}</p>
     </div>
     <div class="settings-grid">
       {% if can_view_units %}
       <a class="settings-card" href="{% url 'management:unit-list' %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg></span>
-        <h3>Unidades organizacionais</h3>
-        <p>Organize a estrutura e o escopo de atuação das unidades.</p>
+        <h3>{% translate "Organizational units" %}</h3>
+        <p>{% translate "Organize the structure and scope of the units." %}</p>
         <div class="settings-card-footer">
-          <span><strong>{{ unit_count }}</strong> {{ unit_count|pluralize:"unidade ativa,unidades ativas" }}</span>
+          <span><strong>{{ unit_count }}</strong> {% blocktranslate count count=unit_count %}active unit{% plural %}active units{% endblocktranslate %}</span>
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
       </a>
@@ -78,10 +82,10 @@
       {% if can_view_integrations %}
       <a class="settings-card" href="{% url 'management:integration-list' %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#integration"></use></svg></span>
-        <h3>Integrações</h3>
-        <p>Acompanhe conexões com o GLPI, sincronizações e conflitos.</p>
+        <h3>{% translate "Integrations" %}</h3>
+        <p>{% translate "Follow connections with GLPI, syncs and conflicts." %}</p>
         <div class="settings-card-footer">
-          <span><strong>{{ integration_count }}</strong> {{ integration_count|pluralize:"conexão habilitada,conexões habilitadas" }}</span>
+          <span><strong>{{ integration_count }}</strong> {% blocktranslate count count=integration_count %}enabled connection{% plural %}enabled connections{% endblocktranslate %}</span>
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
       </a>
@@ -89,10 +93,10 @@
       {% if can_view_reference_data %}
       <a class="settings-card" href="{% url 'management:reference-value-list' %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#services"></use></svg></span>
-        <h3>Listas auxiliares</h3>
-        <p>Mantenha os valores disponíveis nos campos de seleção dos formulários.</p>
+        <h3>{% translate "Auxiliary lists" %}</h3>
+        <p>{% translate "Keep the available values in the form selection fields." %}</p>
         <div class="settings-card-footer">
-          <span><strong>{{ reference_count }}</strong> {{ reference_count|pluralize:"valor ativo,valores ativos" }}</span>
+          <span><strong>{{ reference_count }}</strong> {% blocktranslate count count=reference_count %}active value{% plural %}active values{% endblocktranslate %}</span>
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
       </a>

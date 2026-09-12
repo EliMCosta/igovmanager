@@ -1,7 +1,8 @@
 {% extends "management/base.html" %}
-{% block title %}Listas auxiliares{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Auxiliary lists" %}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">Configurações</span><h1>Listas auxiliares</h1><p>Valores usados nos campos de seleção. Desative registros para preservar referências históricas.</p></div><a class="btn btn-primary" href="{% url 'management:reference-value-create' %}">Novo valor</a></div>
+<div class="content-heading"><div><span class="eyebrow text-primary">{% translate "Settings" %}</span><h1>{% translate "Auxiliary lists" %}</h1><p>{% translate "Values used in the selection fields. Disable records to preserve historical references." %}</p></div><a class="btn btn-primary" href="{% url 'management:reference-value-create' %}">{% translate "New Value" %}</a></div>
 {% include "management/_list_filters.html" %}
-<section class="panel"><div class="table-responsive"><table class="table"><thead><tr><th>Lista</th><th>Código</th><th>Rótulo</th><th>Situação</th><th></th></tr></thead><tbody>{% for item in page %}<tr><td>{{ item.get_kind_display }}</td><td>{{ item.code }}</td><td>{{ item.label }}</td><td>{{ item.active|yesno:'Ativo,Inativo' }}</td><td><a href="{% url 'management:reference-value-edit' item.pk %}">Editar</a></td></tr>{% empty %}<tr><td colspan="5">Nenhum valor corresponde aos filtros.</td></tr>{% endfor %}</tbody></table></div></section>{% include "management/_pagination.html" with page=page %}
+<section class="panel"><div class="table-responsive"><table class="table"><thead><tr><th>{% translate "List" %}</th><th>{% translate "Code" %}</th><th>{% translate "Label" %}</th><th>{% translate "Status" %}</th><th></th></tr></thead><tbody>{% for item in page %}<tr><td>{{ item.get_kind_display }}</td><td>{{ item.code }}</td><td>{{ item.label }}</td><td>{{ item.active|yesno:_("Active, Inactive") }}</td><td><a href="{% url 'management:reference-value-edit' item.pk %}">{% translate "Edit" %}</a></td></tr>{% empty %}<tr><td colspan="5">{% translate "No value matches the filters." %}</td></tr>{% endfor %}</tbody></table></div></section>{% include "management/_pagination.html" with page=page %}
 {% endblock %}

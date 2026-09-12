@@ -10,6 +10,7 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.html import format_html
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.models import (
@@ -100,15 +101,15 @@ def integration_edit(request: HttpRequest, pk=None) -> HttpResponse:
         ):
             raise PermissionDenied
         form.save()
-        messages.success(request, "Conexão GLPI salva.")
+        messages.success(request, gettext("GLPI connection saved."))
         return redirect("management:integration-list")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Conexão GLPI",
-            "description": "Selecione a versão e informe as credenciais exigidas pelas APIs do GLPI.",
+            "title": gettext_lazy("GLPI Connection"),
+            "description": gettext("Select the version and report the credentials required by GLPI APIs."),
             "form_kind": "glpi",
             "form_version": request.POST.get("version") or (connection.version if connection else "11"),
             "cancel_url": reverse("management:integration-list"),
@@ -135,7 +136,7 @@ def integration_test(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, "Conexão e autenticação validadas com sucesso.")
+        messages.success(request, gettext("Successfully validated connection and authentication."))
     return redirect("management:integration-list")
 
 
@@ -161,7 +162,7 @@ def integration_sync(request: HttpRequest, pk) -> HttpResponse:
     messages.success(
         request,
         format_html(
-            'Sincronização enfileirada. <a href="{}">Acompanhar trabalho</a>.',
+            gettext('Synchronization queued. <a href="{}">Track job</a>.'),
             reverse("management:job-detail", args=[job.pk]),
         ),
     )
@@ -212,7 +213,7 @@ def integration_reconcile(request: HttpRequest, pk, choice: str) -> HttpResponse
     if choice not in {"local", "external"}:
         raise Http404
     if request.POST.get("confirm") != "yes":
-        messages.error(request, "Marque a confirmação explícita antes de conciliar o conflito.")
+        messages.error(request, gettext("Mark the explicit confirmation before reconciling the conflict."))
         return redirect("management:integration-mapping-detail", pk=pk)
     try:
         job = request_mapping_reconciliation(mapping, choice=choice)
@@ -222,7 +223,7 @@ def integration_reconcile(request: HttpRequest, pk, choice: str) -> HttpResponse
     messages.success(
         request,
         format_html(
-            'Conciliação colocada na fila. <a href="{}">Acompanhar trabalho</a>.',
+            gettext('Reconciliation queued. <a href="{}">Track job</a>.'),
             reverse("management:job-detail", args=[job.pk]),
         ),
     )

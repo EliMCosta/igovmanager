@@ -8,6 +8,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     AssessmentCampaign,
@@ -37,6 +39,7 @@ from compliance.models import (
 )
 from compliance.permissions import can_execute_assessment, can_manage_program, can_review_program
 from compliance.services.procedures import test_snapshot
+from core.localization import localized_choice_label, localized_date
 from core.models import (
     AuditEvent,
     BackgroundJob,
@@ -149,14 +152,14 @@ def start_campaign(
         .get(pk=program.pk)
     )
     if not can_manage_program(actor, program, action="create"):
-        raise ValidationError("O usuário não pode iniciar campanhas neste escopo.")
+        raise ValidationError(gettext("The user cannot start campaigns in this scope."))
     if program.status == "ARCHIVED":
-        raise ValidationError("Programas arquivados não recebem novas campanhas.")
+        raise ValidationError(gettext("Filed programs don't get new campaigns."))
     baseline = program.current_baseline
     if not baseline or baseline.state != BaselineState.ACTIVE:
-        raise ValidationError("O programa precisa possuir uma linha de base ativa.")
+        raise ValidationError(gettext("The program needs to have an active baseline."))
     if due_date < starts_on:
-        raise ValidationError("O prazo deve ser posterior ao início.")
+        raise ValidationError(gettext("The period shall be later than the beginning."))
     from governance.services.pdca import require_baseline
 
     require_baseline(baseline, on_date=starts_on)
@@ -169,21 +172,25 @@ def start_campaign(
         eligible_ids = set(queryset.filter(pk__in=selected_ids).values_list("pk", flat=True))
         if eligible_ids != selected_ids:
             raise ValidationError(
-                "Todos os controles selecionados devem estar disponíveis para execução nesta campanha."
+                gettext("All selected controls must be available for execution in this campaign.")
             )
         queryset = queryset.filter(pk__in=selected_ids)
     items = list(queryset)
     if not items:
-        raise ValidationError("Nenhum controle local foi selecionado para a campanha.")
+        raise ValidationError(gettext("No local control was selected for the campaign."))
     for item in items:
         if not item.tests.filter(active=True, approved_revision__state="APPROVED").exists():
             raise ValidationError(
-                f"O controle {item.control.code} exige pelo menos um procedimento de teste aprovado."
+                gettext("Control {value0} requires at least one approved test procedure.").format(
+                    value0=f"{item.control.code}"
+                )
             )
     if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
-        raise ValidationError("O revisor deve possuir papel de Gestor de conformidade no escopo do programa.")
+        raise ValidationError(
+            gettext("The reviewer shall have the role of Conformity Manager within the scope of the program.")
+        )
     if reviewer and any(item.owner_id == reviewer.pk for item in items):
-        raise ValidationError("O revisor não pode ser executor de um controle da campanha.")
+        raise ValidationError(gettext("The reviewer cannot run a campaign control."))
     campaign = AssessmentCampaign.objects.create(
         program=program,
         baseline=baseline,
@@ -218,8 +225,12 @@ def start_campaign(
         _notify(
             item.owner,
             key=f"compliance-assigned:{assessment.pk}",
-            title=f"Avaliação atribuída: {item.control.code}",
-            message=f"A campanha {campaign.name} vence em {due_date:%d/%m/%Y}.",
+            title=format_lazy(gettext_lazy("Assigned assessment: {value0}"), value0=f"{item.control.code}"),
+            message=format_lazy(
+                gettext_lazy("The {value0} campaign wins at {value1}."),
+                value0=f"{campaign.name}",
+                value1=localized_date(due_date),
+            ),
             link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
         )
     return campaign
@@ -238,12 +249,12 @@ def cancel_campaign(
         .get(pk=campaign.pk)
     )
     if not can_manage_program(actor, campaign.program, action="delete"):
-        raise ValidationError("O usuário não pode cancelar esta campanha.")
+        raise ValidationError(gettext("The user cannot cancel this campaign."))
     if campaign.status not in {CampaignStatus.DRAFT, CampaignStatus.ACTIVE}:
-        raise ValidationError("Somente campanhas abertas podem ser canceladas.")
+        raise ValidationError(gettext("Only open campaigns can be cancelled."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe o motivo do cancelamento.")
+        raise ValidationError(gettext("Inform the reason for the cancellation."))
     campaign.status = CampaignStatus.CANCELLED
     campaign.cancelled_by = actor
     campaign.cancelled_at = timezone.now()
@@ -279,24 +290,26 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
         assessment.campaign.program,
         action="create",
     ):
-        raise ValidationError("Somente o executor ou gestor do programa pode adicionar testes.")
+        raise ValidationError(gettext("Only the program executable or manager can add tests."))
     if assessment.campaign.status != CampaignStatus.ACTIVE or assessment.state not in {
         AssessmentState.DRAFT,
         AssessmentState.IN_PROGRESS,
         AssessmentState.RETURNED,
     }:
-        raise ValidationError("A avaliação não está disponível para adicionar testes.")
+        raise ValidationError(gettext("The evaluation is not available to add tests."))
     if assessment.executor_id == actor.pk and not can_execute_assessment(actor, assessment):
-        raise ValidationError("O executor não possui permissão para executar a avaliação neste escopo.")
+        raise ValidationError(
+            gettext("The executable is not allowed to perform the evaluation in this scope.")
+        )
     test = ControlTest.objects.filter(
         pk=test_id,
         program_control_id=assessment.program_control_id,
         active=True,
     ).first()
     if test is None:
-        raise ValidationError("Selecione um teste ativo do controle desta avaliação.")
+        raise ValidationError(gettext("Select an active test of the control of this evaluation."))
     if assessment.test_runs.filter(test=test).exists():
-        raise ValidationError("Este teste já foi adicionado à avaliação.")
+        raise ValidationError(gettext("This test has already been added to the evaluation."))
     return TestExecution.objects.create(
         assessment=assessment,
         test=test,
@@ -308,32 +321,36 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
 def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
     issues = []
     if not assessment.test_runs.exists():
-        issues.append("Adicione pelo menos um teste e registre seu resultado antes de submeter a avaliação.")
+        issues.append(
+            gettext("Add at least one test and register your result before submitting the evaluation.")
+        )
     if assessment.result not in ConformityResult.values or assessment.actual_maturity is None:
-        issues.append("Informe o resultado geral e a maturidade atual.")
+        issues.append(gettext("Report the overall result and current maturity."))
     if (
         assessment.result in {ConformityResult.CONFORMS, ConformityResult.PARTIAL}
         and not assessment.evidence.exists()
     ):
-        issues.append("Resultado conforme ou parcial exige ao menos uma evidência.")
+        issues.append(gettext("Result according to or partial requires at least one evidence."))
     if assessment.result == ConformityResult.NOT_APPLICABLE and not assessment.justification.strip():
-        issues.append("Resultado não aplicável exige justificativa.")
+        issues.append(gettext("Result not applicable requires justification."))
     if assessment.test_runs.filter(Q(result="") | Q(result__isnull=True)).exists():
-        issues.append("Registre o resultado de todos os testes antes de submeter.")
+        issues.append(gettext("Record the results of all tests before submitting."))
     if (
         assessment.result == ConformityResult.CONFORMS
         and assessment.test_runs.exclude(result=TestResult.PASS).exists()
     ):
-        issues.append("Resultado conforme exige que todos os testes tenham passado.")
+        issues.append(gettext("Result as required that all tests have passed."))
 
     if (
         assessment.test_runs.exclude(result__in=TestResult.values)
         .exclude(Q(result="") | Q(result__isnull=True))
         .exists()
     ):
-        issues.append("Selecione Passar ou Falhar para todos os testes antes de submeter.")
+        issues.append(gettext("Select Pass or Fail for all tests before submitting."))
     if assessment.test_runs.filter(result=TestResult.FAIL).exists() and not assessment.risks.exists():
-        issues.append("Há teste com falha. Vincule um ou mais riscos existentes ou novos antes de submeter.")
+        issues.append(
+            gettext("There is test with failure. Link one or more existing or new risks before submitting.")
+        )
     return issues
 
 
@@ -351,13 +368,15 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
         .get(pk=assessment.pk)
     )
     if assessment.campaign.status != CampaignStatus.ACTIVE:
-        raise ValidationError("A campanha não está em execução.")
+        raise ValidationError(gettext("The campaign is not running."))
     if assessment.executor_id != actor.pk:
-        raise ValidationError("Somente o executor designado pode submeter a avaliação.")
+        raise ValidationError(gettext("Only the designated executor may submit the evaluation."))
     if not can_execute_assessment(actor, assessment):
-        raise ValidationError("O executor não possui permissão para executar a avaliação neste escopo.")
+        raise ValidationError(
+            gettext("The executable is not allowed to perform the evaluation in this scope.")
+        )
     if assessment.state not in {AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED}:
-        raise ValidationError("A avaliação não está disponível para submissão.")
+        raise ValidationError(gettext("The evaluation is not available for submission."))
     validate_assessment_result(assessment)
     assessment.state = AssessmentState.SUBMITTED
     assessment.submitted_by = actor
@@ -371,8 +390,14 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
         _notify(
             reviewer,
             key=(f"compliance-submitted:{assessment.pk}:{assessment.submitted_at.isoformat()}:{reviewer.pk}"),
-            title=f"Avaliação submetida: {assessment.program_control.control.code}",
-            message=f"{actor.get_username()} submeteu a avaliação para revisão.",
+            title=format_lazy(
+                gettext_lazy("Assessment submitted: {value0}"),
+                value0=f"{assessment.program_control.control.code}",
+            ),
+            message=format_lazy(
+                gettext_lazy("{value0} submitted the evaluation for review."),
+                value0=f"{actor.get_username()}",
+            ),
             link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
         )
     return assessment
@@ -386,35 +411,37 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
         .get(pk=assessment.pk)
     )
     if assessment.campaign.status != CampaignStatus.ACTIVE:
-        raise ValidationError("A campanha não está em execução.")
+        raise ValidationError(gettext("The campaign is not running."))
     if assessment.state != AssessmentState.SUBMITTED:
-        raise ValidationError("Somente avaliação submetida pode ser devolvida.")
+        raise ValidationError(gettext("Only submitted evaluation can be returned."))
     if actor.pk == assessment.executor_id:
-        raise ValidationError("O executor não pode revisar a própria avaliação.")
+        raise ValidationError(gettext("The executor may not review the evaluation itself."))
     if not can_review_program(
         actor,
         assessment.campaign.program,
         action="review",
     ):
-        raise ValidationError("O usuário não pode revisar avaliações neste escopo.")
+        raise ValidationError(gettext("The user cannot review evaluations in this scope."))
     if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
-        raise ValidationError("A avaliação está atribuída a outro revisor.")
+        raise ValidationError(gettext("The evaluation is attributed to another reviewer."))
     if not has_action_capability(
         actor,
         CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
         "review",
         unit_id=str(assessment.campaign.program.unit_id or ""),
     ):
-        raise ValidationError("O usuário não possui permissão para revisar avaliações neste escopo.")
+        raise ValidationError(gettext("The user is not allowed to review evaluations in this scope."))
     if not notes.strip():
-        raise ValidationError("Informe o motivo da devolução.")
+        raise ValidationError(gettext("Tell me why you returned it."))
     assessment.state = AssessmentState.RETURNED
     assessment.review_notes = notes
     assessment.save(update_fields=["state", "review_notes", "updated_at"])
     _notify(
         assessment.executor,
         key=f"compliance-returned:{assessment.pk}:{assessment.updated_at.isoformat()}",
-        title=f"Avaliação devolvida: {assessment.program_control.control.code}",
+        title=format_lazy(
+            gettext_lazy("Returned assessment: {value0}"), value0=f"{assessment.program_control.control.code}"
+        ),
         message=notes,
         link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
         severity=NotificationSeverity.WARNING,
@@ -440,26 +467,26 @@ def approve_assessment(
         .get(pk=assessment.pk)
     )
     if assessment.campaign.status != CampaignStatus.ACTIVE:
-        raise ValidationError("A campanha não está em execução.")
+        raise ValidationError(gettext("The campaign is not running."))
     if assessment.state != AssessmentState.SUBMITTED:
-        raise ValidationError("Somente avaliação submetida pode ser aprovada.")
+        raise ValidationError(gettext("Only submitted evaluation can be approved."))
     if actor.pk == assessment.executor_id:
-        raise ValidationError("O executor não pode aprovar a própria avaliação.")
+        raise ValidationError(gettext("The executor shall not approve the evaluation itself."))
     if not can_review_program(
         actor,
         assessment.campaign.program,
         action="approve",
     ):
-        raise ValidationError("O usuário não pode revisar avaliações neste escopo.")
+        raise ValidationError(gettext("The user cannot review evaluations in this scope."))
     if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
-        raise ValidationError("A avaliação está atribuída a outro revisor.")
+        raise ValidationError(gettext("The evaluation is attributed to another reviewer."))
     if not has_action_capability(
         actor,
         CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
         "approve",
         unit_id=str(assessment.campaign.program.unit_id or ""),
     ):
-        raise ValidationError("O usuário não possui permissão para aprovar avaliações neste escopo.")
+        raise ValidationError(gettext("The user is not allowed to approve evaluations in this scope."))
     has_finding = (
         assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
         or assessment.test_runs.filter(result=TestResult.FAIL).exists()
@@ -471,10 +498,12 @@ def approve_assessment(
             action="create",
         ):
             raise ValidationError(
-                "O encaminhamento exige permissão para coordenar achados e uma avaliação com deficiência."
+                gettext(
+                    "The referral requires permission to coordinate findings and a disability assessment."
+                )
             )
         if finding_details and set(finding_details) - {"severity", "remediation_due_date"}:
-            raise ValidationError("Campos inválidos para encaminhar o achado.")
+            raise ValidationError(gettext("Invalid fields to forward the find."))
     now = timezone.now()
     validate_assessment_result(assessment)
     assessment.state = AssessmentState.APPROVED
@@ -514,8 +543,13 @@ def approve_assessment(
             _notify(
                 finding.owner,
                 key=f"compliance-finding-assigned:{finding.pk}:{finding.owner_id}",
-                title=f"Achado do controle {assessment.program_control.control.code}",
-                message="Como Dono do controle, tome ciência do achado e providencie sua solução.",
+                title=format_lazy(
+                    gettext_lazy("Finding Control {value0}"),
+                    value0=f"{assessment.program_control.control.code}",
+                ),
+                message=gettext_lazy(
+                    "As the Control Owner, be aware of the finding and provide your solution."
+                ),
                 link=f"/gestao/conformidade/achados/{finding.pk}/",
                 severity=NotificationSeverity.WARNING,
             )
@@ -529,8 +563,10 @@ def approve_assessment(
     _notify(
         assessment.executor,
         key=f"compliance-approved:{assessment.pk}",
-        title=f"Avaliação aprovada: {assessment.program_control.control.code}",
-        message="O resultado foi aprovado e tornou-se imutável.",
+        title=format_lazy(
+            gettext_lazy("Approved assessment: {value0}"), value0=f"{assessment.program_control.control.code}"
+        ),
+        message=gettext_lazy("The result was approved and became immutable."),
         link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
     )
     return assessment
@@ -586,15 +622,17 @@ def decide_exception(
         "approve",
         unit_id="",
     ):
-        raise ValidationError("Somente outro Gestor de governança global pode decidir a exceção.")
+        raise ValidationError(gettext("Only another Global Governance Manager can decide the exception."))
     if exception.status != ExceptionStatus.REQUESTED:
-        raise ValidationError("A exceção já foi decidida.")
+        raise ValidationError(gettext("The exception has already been decided."))
     if actor.pk == exception.requested_by_id:
-        raise ValidationError("O solicitante não pode decidir a própria exceção.")
+        raise ValidationError(gettext("The applicant may not decide his own exception."))
     if approve and exception.program_control.classification == RequirementClass.MCR:
-        raise ValidationError("Uma exceção não pode suspender a avaliação de MCR.")
+        raise ValidationError(gettext("An exception cannot suspend the RCM assessment."))
     if approve and exception.valid_until < timezone.localdate():
-        raise ValidationError("A validade da exceção já terminou; registre uma nova solicitação.")
+        raise ValidationError(
+            gettext("The validity of the exception has already ended; register a new request.")
+        )
     exception.status = ExceptionStatus.APPROVED if approve else ExceptionStatus.REJECTED
     exception.decided_by = actor
     exception.decided_at = timezone.now()
@@ -603,8 +641,11 @@ def decide_exception(
     _notify(
         exception.requested_by,
         key=f"compliance-exception:{exception.pk}:{exception.status}",
-        title=f"Exceção {exception.get_status_display().lower()}",
-        message=notes or f"A solicitação foi {exception.get_status_display().lower()}.",
+        title=format_lazy(
+            gettext_lazy("Exception {value0}"), value0=localized_choice_label(exception, "status", lower=True)
+        ),
+        message=notes
+        or gettext("The request was {value0}.").format(value0=f"{exception.get_status_display().lower()}"),
         link=f"/gestao/conformidade/programas/{exception.program_control.baseline.program_id}/",
     )
     return exception
@@ -627,8 +668,11 @@ def schedule_compliance_work() -> dict:
         _notify(
             exception.requested_by,
             key=f"compliance-exception-expired:{exception.pk}",
-            title=f"Exceção expirada: {exception.program_control.control.code}",
-            message="O controle voltou a exigir avaliação.",
+            title=format_lazy(
+                gettext_lazy("Expired exception: {value0}"),
+                value0=f"{exception.program_control.control.code}",
+            ),
+            message=gettext_lazy("Control's back to demanding an evaluation."),
             link="/gestao/conformidade/avaliacoes/",
             severity=NotificationSeverity.WARNING,
         )
@@ -647,12 +691,16 @@ def schedule_compliance_work() -> dict:
         _notify(
             diligence.owner,
             key=f"external-audit-diligence-due:{diligence.pk}:{today.isoformat()}",
-            title=("Diligência atrasada" if overdue else "Prazo de diligência próximo")
+            title=(gettext("Delayed diligence") if overdue else gettext("NEXT DETAILED TIME"))
             + f": {diligence.reference}",
             message=(
-                f"O prazo venceu em {diligence.response_due_date:%d/%m/%Y}."
+                gettext("The deadline has expired at {value0}.").format(
+                    value0=localized_date(diligence.response_due_date)
+                )
                 if overdue
-                else f"A resposta vence em {diligence.response_due_date:%d/%m/%Y}."
+                else gettext("The answer is {value0}.").format(
+                    value0=localized_date(diligence.response_due_date)
+                )
             ),
             link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
             severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
@@ -665,8 +713,13 @@ def schedule_compliance_work() -> dict:
                         "external-audit-diligence-escalation:"
                         f"{diligence.pk}:{today.isoformat()}:{reviewer.pk}"
                     ),
-                    title=f"Escalonamento de diligência atrasada: {diligence.reference}",
-                    message=f"O prazo venceu em {diligence.response_due_date:%d/%m/%Y}.",
+                    title=format_lazy(
+                        gettext_lazy("Delayed stage planning: {value0}"), value0=f"{diligence.reference}"
+                    ),
+                    message=format_lazy(
+                        gettext_lazy("The deadline has expired at {value0}."),
+                        value0=localized_date(diligence.response_due_date),
+                    ),
                     link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
                     severity=NotificationSeverity.CRITICAL,
                 )
@@ -688,12 +741,16 @@ def schedule_compliance_work() -> dict:
         _notify(
             finding.owner,
             key=f"compliance-finding-response:{finding.pk}:{today.isoformat()}",
-            title=("Resposta atrasada" if overdue else "Prazo de resposta próximo")
+            title=(gettext("Delayed response") if overdue else gettext("Next response deadline"))
             + f": {finding.source_label}",
             message=(
-                f"O prazo de resposta venceu em {finding.response_due_date:%d/%m/%Y}."
+                gettext("The response deadline expired at {value0}.").format(
+                    value0=localized_date(finding.response_due_date)
+                )
                 if overdue
-                else f"A resposta vence em {finding.response_due_date:%d/%m/%Y}."
+                else gettext("The answer is {value0}.").format(
+                    value0=localized_date(finding.response_due_date)
+                )
             ),
             link=f"/gestao/conformidade/achados/{finding.pk}/",
             severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
@@ -703,8 +760,13 @@ def schedule_compliance_work() -> dict:
                 _notify(
                     reviewer,
                     key=f"compliance-finding-response-escalation:{finding.pk}:{today.isoformat()}:{reviewer.pk}",
-                    title=f"Escalonamento de resposta atrasada: {finding.source_label}",
-                    message=f"O prazo de resposta venceu em {finding.response_due_date:%d/%m/%Y}.",
+                    title=format_lazy(
+                        gettext_lazy("Delayed response schedule: {value0}"), value0=f"{finding.source_label}"
+                    ),
+                    message=format_lazy(
+                        gettext_lazy("The response deadline expired at {value0}."),
+                        value0=localized_date(finding.response_due_date),
+                    ),
                     link=f"/gestao/conformidade/achados/{finding.pk}/",
                     severity=NotificationSeverity.CRITICAL,
                 )
@@ -717,12 +779,16 @@ def schedule_compliance_work() -> dict:
         _notify(
             action.owner,
             key=f"compliance-finding-action:{action.pk}:{today.isoformat()}",
-            title=("Providência atrasada" if days < 0 else "Prazo de providência próximo")
+            title=(gettext("Delayed Action") if days < 0 else gettext("Time limit for next action"))
             + f": {action.finding.source_label}",
             message=(
-                f"A providência {action.title} venceu em {action.due_date:%d/%m/%Y}."
+                gettext("Action {value0} won in {value1}.").format(
+                    value0=f"{action.title}", value1=localized_date(action.due_date)
+                )
                 if days < 0
-                else f"A providência {action.title} vence em {action.due_date:%d/%m/%Y}."
+                else gettext("Action {value0} wins at {value1}.").format(
+                    value0=f"{action.title}", value1=localized_date(action.due_date)
+                )
             ),
             link=f"/gestao/conformidade/achados/{action.finding_id}/",
             severity=NotificationSeverity.CRITICAL if days < 0 else NotificationSeverity.WARNING,
@@ -739,7 +805,7 @@ def schedule_compliance_work() -> dict:
         .filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode=ExecutionMode.LOCAL))
     )
     due_items = _without_effective_exceptions(due_items, today)
-    recurrence_name = f"Recorrência {today:%d/%m/%Y}"
+    recurrence_name = gettext("Recurrence {value0}").format(value0=localized_date(today))
     cancelled_recurrences = set(
         AssessmentCampaign.objects.filter(
             name=recurrence_name,
@@ -762,8 +828,13 @@ def schedule_compliance_work() -> dict:
                 _notify(
                     assessment.executor,
                     key=f"compliance-overdue:{assessment.pk}:{today.isoformat()}",
-                    title=f"Avaliação atrasada: {item.control.code}",
-                    message=f"O prazo venceu em {assessment.due_date:%d/%m/%Y}.",
+                    title=format_lazy(
+                        gettext_lazy("Late evaluation: {value0}"), value0=f"{item.control.code}"
+                    ),
+                    message=format_lazy(
+                        gettext_lazy("The deadline has expired at {value0}."),
+                        value0=localized_date(assessment.due_date),
+                    ),
                     link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
                     severity=NotificationSeverity.CRITICAL,
                 )
@@ -780,7 +851,7 @@ def schedule_compliance_work() -> dict:
             _notify(
                 item.owner,
                 key=f"compliance-planning-required:{item.baseline_id}:{today}:{item.owner_id}",
-                title="Avaliação interna depende de planejamento",
+                title=gettext_lazy("Internal evaluation depends on planning"),
                 message=planning_coverage[item.baseline_id],
                 link="/gestao/governanca/planejamento/",
                 severity=NotificationSeverity.WARNING,
@@ -790,8 +861,8 @@ def schedule_compliance_work() -> dict:
             _notify(
                 item.owner,
                 key=f"procedure-required:{item.pk}:{today}",
-                title="Preparar procedimento de teste",
-                message="A recorrência exige pelo menos um procedimento aprovado.",
+                title=gettext_lazy("Prepare test procedure"),
+                message=gettext_lazy("Recurrence requires at least one approved procedure."),
                 link=f"/gestao/conformidade/baselines/{item.baseline_id}/",
             )
             continue
@@ -829,8 +900,8 @@ def schedule_compliance_work() -> dict:
             _notify(
                 item.owner,
                 key=f"compliance-due:{assessment.pk}",
-                title=f"Avaliação vencendo: {item.control.code}",
-                message="A avaliação recorrente está disponível para execução.",
+                title=format_lazy(gettext_lazy("Assessment due soon: {value0}"), value0=f"{item.control.code}"),
+                message=gettext_lazy("The recurrent assessment is available for execution."),
                 link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
                 severity=NotificationSeverity.WARNING,
             )

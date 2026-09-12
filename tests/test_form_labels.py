@@ -47,12 +47,12 @@ def test_management_forms_use_portuguese_labels() -> None:
             "number": "Número",
             "object": "Objeto do contrato",
             "phase": "Fase",
-            "procurement_process": "Processo de contratação",
+            "procurement_process": "Referência de contratação",
         },
         FinancialEntryForm: {
             "entry_type": "Tipo de lançamento",
             "occurred_on": "Data do lançamento",
-            "fiscal_year": "Exercício financeiro",
+            "fiscal_year": "Exercício",
         },
         InstitutionalPageForm: {
             "summary": "Resumo",
@@ -65,7 +65,7 @@ def test_management_forms_use_portuguese_labels() -> None:
             "direction": "Direção da sincronização",
             "verify_tls": "Validar certificado TLS",
         },
-        ContractPerformanceReviewForm: {"summary": "Relatório da fiscalização"},
+        ContractPerformanceReviewForm: {"summary": "Relatório da revisão contratual"},
     }
 
     for form_class, labels in expected_labels.items():

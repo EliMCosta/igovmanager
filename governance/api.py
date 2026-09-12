@@ -9,6 +9,7 @@ from django.db.models.deletion import ProtectedError
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
+from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import decorators, permissions, response, serializers, status, viewsets
 from rest_framework.exceptions import APIException, PermissionDenied
@@ -389,7 +390,7 @@ class RolePermission(permissions.BasePermission):
 def _request_reviewer_id(request):
     reviewer_id = request.data.get("reviewer")
     if not reviewer_id:
-        raise serializers.ValidationError({"reviewer": "Selecione um revisor responsável."})
+        raise serializers.ValidationError({"reviewer": gettext("Select a responsible reviewer.")})
     try:
         reviewer_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(reviewer_id)
     except serializers.ValidationError as exc:
@@ -409,7 +410,9 @@ def _request_reviewer(request, *, roles, unit_id=None, exclude_user_ids=()):
         .first()
     )
     if reviewer is None:
-        raise serializers.ValidationError({"reviewer": "O revisor não é elegível neste escopo."})
+        raise serializers.ValidationError(
+            {"reviewer": gettext("The reviewer is not eligible in this scope.")}
+        )
     return reviewer
 
 
@@ -417,8 +420,8 @@ def _request_reason(request, field="reason") -> str:
     try:
         return serializers.CharField(
             error_messages={
-                "null": "Informe uma justificativa.",
-                "blank": "Informe uma justificativa.",
+                "null": gettext("Please state a justification."),
+                "blank": gettext("Please state a justification."),
             }
         ).run_validation(request.data.get(field))
     except serializers.ValidationError as exc:
@@ -465,7 +468,9 @@ class PlanningDecisionInputSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         if bool(attrs.get("evidence")) == bool(attrs.get("evidence_url")):
-            raise serializers.ValidationError("Informe exatamente uma evidência: arquivo PDF ou URL.")
+            raise serializers.ValidationError(
+                gettext("Please provide exactly one piece of evidence: PDF file or URL.")
+            )
         return attrs
 
 
@@ -488,7 +493,7 @@ class PlanningLegacyInputSerializer(serializers.Serializer):
     def validate(self, attrs):
         if bool(attrs.get("decision_evidence")) == bool(attrs.get("decision_evidence_url")):
             raise serializers.ValidationError(
-                "Informe exatamente uma evidência da decisão: arquivo PDF ou URL."
+                gettext("Inform exactly one evidence of the decision: PDF file or URL.")
             )
         return attrs
 
@@ -501,7 +506,7 @@ class PlanningAnnualCloneInputSerializer(serializers.Serializer):
 def _planning_recorder(value):
     recorder = get_user_model().objects.filter(pk=value, is_active=True).first()
     if recorder is None:
-        raise serializers.ValidationError({"recorder": "O registrador informado não está ativo."})
+        raise serializers.ValidationError({"recorder": gettext("The reported registrar is not active.")})
     return recorder
 
 
@@ -554,7 +559,7 @@ class ScopedModelViewSet(viewsets.ModelViewSet):
             has_action_capability(self.request.user, role, action, unit_id=unit_id)
             for role in self.write_roles
         ):
-            raise PermissionDenied("O registro está fora do seu escopo de unidade.")
+            raise PermissionDenied(gettext("The record is beyond your scope of unity."))
 
     def perform_create(self, serializer):
         self._check_write_scope(serializer)
@@ -614,7 +619,7 @@ class ITProcessViewSet(ScopedModelViewSet):
         if services is serializers.empty:
             return
         if any(not allowed.filter(pk=item.pk).exists() for item in services):
-            raise PermissionDenied("Um serviço vinculado está fora do seu escopo de unidade.")
+            raise PermissionDenied(gettext("A linked service is outside your scope of unity."))
 
     def perform_create(self, serializer):
         self._check_services(serializer)
@@ -641,7 +646,7 @@ class SupplierViewSet(viewsets.ModelViewSet):
             _request_action(self, self.request),
             unit_id="",
         ):
-            raise PermissionDenied("Fornecedores exigem escopo global.")
+            raise PermissionDenied(gettext("Suppliers require global scope."))
 
     def perform_create(self, serializer):
         self._check_global_write()
@@ -693,7 +698,7 @@ class ContractChildViewSet(viewsets.ModelViewSet):
             )
             for role in self.write_roles
         ):
-            raise PermissionDenied("O contrato está fora do seu escopo de unidade.")
+            raise PermissionDenied(gettext("The contract is beyond your scope of unity."))
 
     def perform_create(self, serializer):
         self._check_contract_scope(serializer)
@@ -765,7 +770,9 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
         )
         allowed_ids = set(allowed.values_list("pk", flat=True))
         if any(item.pk not in allowed_ids for item in measurements):
-            raise PermissionDenied("Uma medição vinculada está fora do escopo visível da fiscalização.")
+            raise PermissionDenied(
+                gettext("A linked measurement is outside the visible scope of the contractual review.")
+            )
 
     def perform_create(self, serializer):
         self._check_contract_scope(serializer)
@@ -774,17 +781,21 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
 
     def perform_update(self, serializer):
         if serializer.instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied("Somente fiscalizações editáveis podem ser alteradas.")
+            raise PermissionDenied(gettext("Only editable contractual revisions can be changed."))
         if serializer.instance.prepared_by_id != self.request.user.pk:
-            raise PermissionDenied("Somente quem preparou a fiscalização pode alterá-la.")
+            raise PermissionDenied(
+                gettext("Only those who have prepared the contractual review can change it.")
+            )
         self._check_measurements(serializer)
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
         if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied("Somente fiscalizações editáveis podem ser excluídas.")
+            raise PermissionDenied(gettext("Only editable contractual revisions can be excluded."))
         if instance.prepared_by_id != self.request.user.pk:
-            raise PermissionDenied("Somente quem preparou a fiscalização pode excluí-la.")
+            raise PermissionDenied(
+                gettext("Only those who have prepared the contractual review can exclude it.")
+            )
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
@@ -897,7 +908,7 @@ class GovernanceBodyViewSet(ScopedModelViewSet):
             instance.delete()
         except ProtectedError as exc:
             raise serializers.ValidationError(
-                "Instâncias vinculadas a decisões ou revisões normativas não podem ser excluídas."
+                gettext("Instances linked to normative decisions or revisions cannot be excluded.")
             ) from exc
 
 
@@ -945,7 +956,7 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        raise PermissionDenied("Ciclos de planejamento preservam histórico e não podem ser excluídos.")
+        raise PermissionDenied(gettext("Planning cycles preserve history and cannot be excluded."))
 
     @decorators.action(detail=True, methods=["post"], url_path="clonar-revisao-anual")
     def clone_annual(self, request, pk=None):
@@ -994,7 +1005,9 @@ class PlanningTeamMemberViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        raise PermissionDenied("Desative a participação para preservar a composição histórica da equipe.")
+        raise PermissionDenied(
+            gettext("Disable participation to preserve the historical composition of the team.")
+        )
 
 
 class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
@@ -1067,7 +1080,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
         except (DjangoValidationError, ObjectDoesNotExist) as exc:
             if isinstance(exc, DjangoValidationError):
                 _raise_planning_validation(exc)
-            raise serializers.ValidationError("Cadastre a campanha antes de abri-la.") from exc
+            raise serializers.ValidationError(gettext("Register the campaign before you open it.")) from exc
         return response.Response({"id": campaign.pk, "state": campaign.state})
 
     @decorators.action(detail=True, methods=["post"], url_path="encerrar-campanha")
@@ -1118,7 +1131,7 @@ class PlanningNeedCampaignViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         ensure_cycle_manager(self.request.user, serializer.instance.foundation.cycle, action="update")
         if serializer.instance.state != PlanningNeedCampaignState.DRAFT:
-            raise serializers.ValidationError("Somente uma campanha em rascunho pode ser editada.")
+            raise serializers.ValidationError(gettext("Only a draft campaign can be edited."))
         try:
             serializer.save()
         except DjangoValidationError as exc:
@@ -1127,7 +1140,9 @@ class PlanningNeedCampaignViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         ensure_cycle_manager(self.request.user, instance.foundation.cycle, action="delete")
         if instance.state != PlanningNeedCampaignState.DRAFT or instance.needs.exists():
-            raise serializers.ValidationError("A campanha já possui histórico e não pode ser excluída.")
+            raise serializers.ValidationError(
+                gettext("The campaign already has history and cannot be excluded.")
+            )
         instance.delete()
 
 
@@ -1306,7 +1321,7 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
     def upload_signed(self, request, pk=None):
         upload = request.FILES.get("file")
         if upload is None:
-            raise serializers.ValidationError({"file": "Envie o PDF assinado."})
+            raise serializers.ValidationError({"file": gettext("Send the signed PDF.")})
         try:
             artifact = upload_signed_artifact(
                 self.get_object(),
@@ -1363,7 +1378,7 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
         for field in ("services", "processes", "contracts"):
             values = serializer.validated_data.get(field)
             if values is not None and any(item.unit_id not in allowed_unit_ids for item in values):
-                raise PermissionDenied("Um objeto relacionado está fora do seu escopo de contribuição.")
+                raise PermissionDenied(gettext("A related object is outside its scope of contribution."))
 
     def perform_create(self, serializer):
         campaign = serializer.validated_data["campaign"]
@@ -1386,7 +1401,7 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
         }:
-            raise PermissionDenied("A necessidade não está editável por você.")
+            raise PermissionDenied(gettext("The need is not editable by you."))
         try:
             ensure_need_campaign_collecting(campaign, need=item)
             serializer.save()
@@ -1399,7 +1414,7 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
         }:
-            raise PermissionDenied("A necessidade não pode ser excluída por você.")
+            raise PermissionDenied(gettext("Need cannot be excluded by you."))
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -1441,11 +1456,13 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
     def score(self, request, pk=None):
         raw_scores = request.data.get("scores")
         if not isinstance(raw_scores, dict):
-            raise serializers.ValidationError({"scores": "Informe um objeto de notas por critério."})
+            raise serializers.ValidationError({"scores": gettext("Report an object of notes by criterion.")})
         values = {}
         for code, item in raw_scores.items():
             if not isinstance(item, dict) or "value" not in item:
-                raise serializers.ValidationError({"scores": f"Nota inválida para {code}."})
+                raise serializers.ValidationError(
+                    {"scores": gettext("Invalid note for {value0}.").format(value0=f"{code}")}
+                )
             values[code] = (
                 serializers.IntegerField(min_value=0, max_value=5).run_validation(item["value"]),
                 serializers.CharField(allow_blank=True).run_validation(item.get("rationale", "")),
@@ -1538,7 +1555,7 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
     def _ensure_editable(self, revision, *, action):
         ensure_cycle_manager(self.request.user, revision.plan.cycle, action=action)
         if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
-            raise serializers.ValidationError("A revisão do plano não está editável.")
+            raise serializers.ValidationError(gettext("The revision of the plan is not editable."))
 
     def perform_create(self, serializer):
         self._ensure_editable(serializer.validated_data["plan_revision"], action="create")
@@ -1653,7 +1670,7 @@ class PlanningPlanContentViewSet(viewsets.ModelViewSet):
     def _ensure_revision(self, revision, *, action):
         ensure_cycle_manager(self.request.user, revision.plan.cycle, action=action)
         if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
-            raise serializers.ValidationError("A revisão do plano não está editável.")
+            raise serializers.ValidationError(gettext("The revision of the plan is not editable."))
 
     def perform_create(self, serializer):
         self._ensure_revision(serializer.validated_data["plan_revision"], action="create")
@@ -1691,7 +1708,7 @@ class ICTStrategicObjectiveVersionViewSet(PlanningPlanContentViewSet):
     def _check_objective_scope(self, serializer):
         objective = serializer.validated_data.get("objective")
         if objective and objective.pk not in {item.pk for item in objective_catalog(self.request.user)}:
-            raise PermissionDenied("O objetivo está fora do seu escopo de planejamento.")
+            raise PermissionDenied(gettext("The goal is beyond your planning scope."))
         for field, model in (("services", Service), ("processes", ITProcess)):
             values = serializer.validated_data.get(field)
             if values is None:
@@ -1702,7 +1719,7 @@ class ICTStrategicObjectiveVersionViewSet(PlanningPlanContentViewSet):
                 roles=(CapabilityCode.PLANNING_MANAGE,),
             )
             if any(not allowed.filter(pk=item.pk).exists() for item in values):
-                raise PermissionDenied("Um objeto relacionado está fora do seu escopo.")
+                raise PermissionDenied(gettext("A related object is out of its scope."))
 
     def perform_create(self, serializer):
         self._check_objective_scope(serializer)
@@ -1738,7 +1755,7 @@ class ICTObjectiveAlignmentViewSet(viewsets.ModelViewSet):
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
-            raise serializers.ValidationError("O OETIC não está editável.")
+            raise serializers.ValidationError(gettext("The IT strategic objective is not editable."))
 
     def perform_create(self, serializer):
         self._ensure_objective(serializer.validated_data["ict_objective_version"], action="create")
@@ -1883,7 +1900,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             None,
             "",
         }:
-            raise serializers.ValidationError("Informe measurement ou actual_value, não ambos.")
+            raise serializers.ValidationError(gettext("Report measurement or current_value, not both."))
         try:
             item = set_planning_indicator_measurement(
                 period,
@@ -1977,7 +1994,7 @@ class GuidingDocumentViewSet(ScopedModelViewSet):
 
     def perform_destroy(self, instance):
         if instance.revisions.exists():
-            raise PermissionDenied("Documentos com histórico não podem ser excluídos.")
+            raise PermissionDenied(gettext("Documents with history cannot be deleted."))
         super().perform_destroy(instance)
 
 
@@ -2021,7 +2038,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
             action,
             unit_id=unit_id,
         ):
-            raise PermissionDenied("A revisão do documento está fora do seu escopo.")
+            raise PermissionDenied(gettext("The review of the document is beyond its scope."))
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -2042,7 +2059,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                     GuidingDocumentRevisionState.RETURNED,
                 ]
             ).exists():
-                raise serializers.ValidationError("O documento já possui uma revisão em andamento.")
+                raise serializers.ValidationError(gettext("The document already has a review in progress."))
             revision = GuidingDocumentRevision(
                 document=document,
                 revision=(
@@ -2072,7 +2089,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                 revision.source_sha256 = hashlib.sha256(url.encode()).hexdigest()
             else:
                 raise serializers.ValidationError(
-                    "Informe exatamente uma fonte coerente com o tipo: PDF ou link oficial."
+                    gettext("Report exactly a source consistent with the type: PDF or official link.")
                 )
             try:
                 revision.full_clean(exclude=["content_hash", "controls"])
@@ -2102,12 +2119,12 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                 GuidingDocumentRevisionState.DRAFT,
                 GuidingDocumentRevisionState.RETURNED,
             }:
-                raise serializers.ValidationError("Somente revisões editáveis podem ser alteradas.")
+                raise serializers.ValidationError(gettext("Only editable revisions can be changed."))
             data = dict(serializer.validated_data)
             document = data.pop("document", revision.document)
             if document.pk != revision.document_id:
                 raise serializers.ValidationError(
-                    {"document": "Uma revisão não pode ser movida para outro documento."}
+                    {"document": gettext("A revision cannot be moved to another document.")}
                 )
             controls = data.pop("controls", None)
             upload = data.pop("file", None)
@@ -2120,7 +2137,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
             revision.source_kind = source_kind
             if source_kind == "FILE":
                 if url:
-                    raise serializers.ValidationError("Uma revisão em arquivo não pode possuir link oficial.")
+                    raise serializers.ValidationError(gettext("A file revision cannot have official link."))
                 if upload:
                     try:
                         name, size, mime, digest = inspect_guiding_document_pdf(upload)
@@ -2132,11 +2149,11 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                     revision.mime_type = mime
                     revision.source_sha256 = digest
                 if not revision.file:
-                    raise serializers.ValidationError("Envie o arquivo PDF.")
+                    raise serializers.ValidationError(gettext("Send the PDF file."))
                 revision.url = ""
             elif source_kind == "LINK":
                 if upload or not url:
-                    raise serializers.ValidationError("Informe somente o link oficial.")
+                    raise serializers.ValidationError(gettext("Please inform only the official link."))
                 import hashlib
 
                 revision.file = ""
@@ -2146,7 +2163,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                 revision.mime_type = "text/uri-list"
                 revision.source_sha256 = hashlib.sha256(url.encode()).hexdigest()
             else:
-                raise serializers.ValidationError("Tipo de fonte inválido.")
+                raise serializers.ValidationError(gettext("Invalid font type."))
             revision.content_hash = ""
             try:
                 revision.full_clean(exclude=["content_hash", "controls"])
@@ -2172,7 +2189,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                 GuidingDocumentRevisionState.DRAFT,
                 GuidingDocumentRevisionState.RETURNED,
             }:
-                raise serializers.ValidationError("Somente revisões editáveis podem ser excluídas.")
+                raise serializers.ValidationError(gettext("Only editable revisions can be excluded."))
             file_name = revision.file.name if revision.file else ""
             storage = revision.file.storage if file_name else None
             revision.delete()
@@ -2246,9 +2263,9 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
             )
             for capability in self.read_roles
         ):
-            raise PermissionDenied("A revisão do documento está fora do seu escopo de exportação.")
+            raise PermissionDenied(gettext("The review of the document is outside its export scope."))
         if not item.file:
-            raise serializers.ValidationError("A revisão utiliza um link oficial.")
+            raise serializers.ValidationError(gettext("The review uses an official link."))
         response_file = FileResponse(item.file.open("rb"), content_type="application/pdf")
         response_file["Content-Disposition"] = content_disposition_header(
             True, item.original_name or f"{item.document.code}.pdf"
@@ -2277,12 +2294,12 @@ def _ensure_institutional_revision(user, revision, *, action) -> None:
         action,
         unit_id=str(revision.document.unit_id or ""),
     ):
-        raise PermissionDenied("O plano institucional está fora do seu escopo.")
+        raise PermissionDenied(gettext("The organizational plan is out of its scope."))
     if revision.state not in {
         GuidingDocumentRevisionState.DRAFT,
         GuidingDocumentRevisionState.RETURNED,
     }:
-        raise serializers.ValidationError("O conteúdo desta revisão é imutável.")
+        raise serializers.ValidationError(gettext("The content of this review is unchangeable."))
 
 
 class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
@@ -2468,7 +2485,7 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
             raise PermissionDenied
         if policy.state != "DRAFT":
             _raise_planning_validation(
-                DjangoValidationError("Políticas aprovadas ou substituídas são imutáveis.")
+                DjangoValidationError(gettext("Approved or replaced policies are immutable."))
             )
         try:
             serializer.save()
@@ -2536,7 +2553,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
                 continue
             allowed = scope_queryset(model.objects.all(), self.request.user, roles=role_scope)
             if any(not allowed.filter(pk=item.pk).exists() for item in values):
-                raise PermissionDenied("Um objeto relacionado está fora do seu escopo.")
+                raise PermissionDenied(gettext("A related object is out of its scope."))
 
         controls = getattr(serializer, "_program_controls", None)
         if controls is not None:
@@ -2552,7 +2569,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
                 not institutional and any(control.baseline.program.unit_id != unit.pk for control in controls)
             ):
                 raise serializers.ValidationError(
-                    {"program_control_ids": "Os controles devem pertencer à unidade do risco."}
+                    {"program_control_ids": gettext("The controls must belong to the risk unit.")}
                 )
 
     def perform_create(self, serializer):
@@ -2664,7 +2681,9 @@ class PerformanceIndicatorViewSet(ScopedModelViewSet):
                 if serializer.validated_data[name] != getattr(current, name)
             }
             if changed:
-                raise PermissionDenied("A definição de um indicador medido é imutável; crie uma nova versão.")
+                raise PermissionDenied(
+                    gettext("The definition of a measured indicator is immutable; create a new version.")
+                )
         super().perform_update(serializer)
 
 
@@ -2704,7 +2723,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
             indicator = serializer.instance.indicator
         if serializer.instance is None and indicator is not None and not indicator.active:
             raise serializers.ValidationError(
-                {"indicator": "Selecione um indicador ativo para registrar a medição."}
+                {"indicator": gettext("Select an active indicator to record the measurement.")}
             )
         action = _request_action(self, self.request)
         if not indicator or not any(
@@ -2716,7 +2735,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
             )
             for role in self.write_roles
         ):
-            raise PermissionDenied("O indicador está fora do seu escopo.")
+            raise PermissionDenied(gettext("The indicator is out of its scope."))
 
     def perform_create(self, serializer):
         self._check_indicator(serializer)
@@ -2724,28 +2743,28 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         if serializer.instance.source_monitoring_period_id:
-            raise PermissionDenied("Medições do planejamento são editadas no período de origem.")
+            raise PermissionDenied(gettext("Planning measurements are edited in the period of origin."))
         if serializer.instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied("Somente medições editáveis podem ser alteradas.")
+            raise PermissionDenied(gettext("Only editable measurements can be changed."))
         if serializer.instance.measured_by_id != self.request.user.pk:
-            raise PermissionDenied("Somente quem registrou a medição pode alterá-la.")
+            raise PermissionDenied(gettext("Only those who recorded the measurement can change it."))
         self._check_indicator(serializer)
         serializer.save()
 
     def perform_destroy(self, instance):
         if instance.source_monitoring_period_id:
-            raise PermissionDenied("Medições do planejamento são geridas pelo período de origem.")
+            raise PermissionDenied(gettext("Planning measurements are managed by the period of origin."))
         if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied("Somente medições editáveis podem ser excluídas.")
+            raise PermissionDenied(gettext("Only editable measurements can be excluded."))
         if instance.measured_by_id != self.request.user.pk:
-            raise PermissionDenied("Somente quem registrou a medição pode excluí-la.")
+            raise PermissionDenied(gettext("Only those who recorded the measurement can exclude it."))
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
         measurement = self.get_object()
         if measurement.source_monitoring_period_id:
-            raise PermissionDenied("A medição será submetida com o período de planejamento.")
+            raise PermissionDenied(gettext("The measurement will be submitted with the planning period."))
         reviewer = _request_reviewer(
             request,
             roles=(CapabilityCode.INDICATORS_REVIEW,),
@@ -2762,7 +2781,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
     def return_item(self, request, pk=None):
         measurement = self.get_object()
         if measurement.source_monitoring_period_id:
-            raise PermissionDenied("A medição será decidida com o período de planejamento.")
+            raise PermissionDenied(gettext("The measurement will be decided with the planning period."))
         try:
             measurement = return_measurement(measurement, request.user, reason=_request_reason(request))
         except DjangoValidationError as exc:
@@ -2773,7 +2792,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
     def approve(self, request, pk=None):
         measurement = self.get_object()
         if measurement.source_monitoring_period_id:
-            raise PermissionDenied("A medição será decidida com o período de planejamento.")
+            raise PermissionDenied(gettext("The measurement will be decided with the planning period."))
         try:
             measurement = approve_measurement(measurement, request.user)
         except DjangoValidationError as exc:
@@ -2784,7 +2803,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
     def reassign(self, request, pk=None):
         measurement = self.get_object()
         if measurement.source_monitoring_period_id:
-            raise PermissionDenied("O revisor é definido pelo período de planejamento.")
+            raise PermissionDenied(gettext("The reviewer is defined by the planning period."))
         reviewer = _request_reviewer(
             request,
             roles=(CapabilityCode.INDICATORS_REVIEW,),
@@ -2826,7 +2845,7 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
             return
         visible = scoped_topology_nodes(self.request.user, roles=self.write_roles)
         if any(not visible.filter(pk=item.pk).exists() for item in targets):
-            raise PermissionDenied("Um alvo da mudança está fora do seu escopo.")
+            raise PermissionDenied(gettext("A target of change is beyond your scope."))
 
     def perform_create(self, serializer):
         self._check_targets(serializer)
@@ -2834,7 +2853,7 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
 
     def perform_update(self, serializer):
         if serializer.instance.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
-            raise PermissionDenied("A mudança avaliada não pode ter seu escopo alterado.")
+            raise PermissionDenied(gettext("The change evaluated cannot have its scope altered."))
         self._check_targets(serializer)
         super().perform_update(serializer)
 
@@ -2869,7 +2888,7 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
             "approve",
             unit_id=str(change.unit_id),
         ):
-            raise PermissionDenied("A decisão exige o papel de gestor de governança.")
+            raise PermissionDenied(gettext("The decision requires the role of governance manager."))
         try:
             change = decide_change(
                 change,
@@ -2943,14 +2962,14 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
             ContinuityPlanStatus.REVIEW_REQUIRED,
             ContinuityPlanStatus.APPROVED,
         }:
-            raise PermissionDenied("O plano não está disponível para alteração.")
+            raise PermissionDenied(gettext("The plan is not available for change."))
         if serializer.instance.status == "APPROVED" and serializer.validated_data:
             serializer.save(status="REVIEW_REQUIRED", approved_by=None, approved_at=None)
             return
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
-        raise PermissionDenied("Retire o plano para preservar seu histórico.")
+        raise PermissionDenied(gettext("Remove the plan to preserve your history."))
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
@@ -2996,7 +3015,7 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
             "approve",
             unit_id=str(plan.unit_id),
         ):
-            raise PermissionDenied("A aprovação exige o papel de gestor de governança.")
+            raise PermissionDenied(gettext("Approval requires the role of governance manager."))
         try:
             plan = approve_continuity_plan(plan, request.user)
         except DjangoValidationError as exc:
@@ -3046,15 +3065,15 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
             has_action_capability(self.request.user, role, action, unit_id=str(plan.unit_id))
             for role in self.write_roles
         ):
-            raise PermissionDenied("O plano está fora do seu escopo.")
+            raise PermissionDenied(gettext("The plan is beyond your scope."))
         if plan.status == ContinuityPlanStatus.RETIRED:
-            raise PermissionDenied("Planos retirados não recebem exercícios.")
+            raise PermissionDenied(gettext("Retired plans don't get exercise."))
         if (
             serializer.instance is not None
             and "plan" in serializer.validated_data
             and serializer.instance.plan_id != plan.pk
         ):
-            raise PermissionDenied("Um exercício não pode ser movido para outro plano.")
+            raise PermissionDenied(gettext("An exercise cannot be moved to another plan."))
 
     def perform_create(self, serializer):
         self._check_plan(serializer)
@@ -3062,12 +3081,12 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         if serializer.instance.outcome != ExerciseOutcome.PLANNED:
-            raise PermissionDenied("Somente exercícios planejados podem ser alterados.")
+            raise PermissionDenied(gettext("Only planned exercises can be altered."))
         self._check_plan(serializer)
         serializer.save()
 
     def perform_destroy(self, instance):
-        raise PermissionDenied("Conclua ou cancele o exercício para preservar seu histórico.")
+        raise PermissionDenied(gettext("Complete or cancel the exercise to preserve your history."))
 
     @decorators.action(detail=True, methods=["post"])
     def complete(self, request, pk=None):
@@ -3115,7 +3134,7 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
     def _check_supplier(self, serializer):
         supplier = serializer.validated_data.get("supplier") or getattr(serializer.instance, "supplier", None)
         if not supplier or not scoped_suppliers(self.request.user).filter(pk=supplier.pk).exists():
-            raise PermissionDenied("O fornecedor está fora do seu escopo.")
+            raise PermissionDenied(gettext("The supplier is out of its scope."))
 
     def perform_create(self, serializer):
         self._check_supplier(serializer)
@@ -3123,7 +3142,7 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
 
     def perform_update(self, serializer):
         if serializer.instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
-            raise PermissionDenied("Somente avaliações editáveis podem ser alteradas.")
+            raise PermissionDenied(gettext("Only editable evaluations can be changed."))
         if serializer.instance.evaluator_id != self.request.user.pk:
             if not has_action_capability(
                 self.request.user,
@@ -3132,18 +3151,18 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
                 unit_id=str(serializer.instance.unit_id),
             ):
                 raise PermissionDenied(
-                    "Somente o avaliador ou quem pode reatribuir pode alterar a avaliação."
+                    gettext("Only the evaluator or those who can reassign can change the evaluation.")
                 )
             if set(serializer.validated_data) - {"evaluator"}:
-                raise PermissionDenied("A reatribuição pode alterar somente o avaliador.")
+                raise PermissionDenied(gettext("Reassignment can only change the evaluator."))
         self._check_supplier(serializer)
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
         if instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
-            raise PermissionDenied("Somente avaliações editáveis podem ser excluídas.")
+            raise PermissionDenied(gettext("Only editable evaluations can be excluded."))
         if instance.evaluator_id != self.request.user.pk:
-            raise PermissionDenied("Somente o avaliador responsável pode excluir a avaliação.")
+            raise PermissionDenied(gettext("Only the responsible evaluator can exclude the evaluation."))
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
@@ -3211,7 +3230,9 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
             .first()
         )
         if responsible is None:
-            raise serializers.ValidationError({"responsible": "O responsável não é elegível neste escopo."})
+            raise serializers.ValidationError(
+                {"responsible": gettext("The person responsible is not eligible in this scope.")}
+            )
         try:
             evaluation = complete_supplier_action(
                 evaluation,
@@ -3318,7 +3339,9 @@ class SegregationPermission(permissions.BasePermission):
 class SegregationConflict(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_code = "segregation_conflict"
-    default_detail = "A alteração criaria um conflito de segregação com atribuições existentes."
+    default_detail = gettext_lazy(
+        "The amendment would create a segregation conflict with existing assignments."
+    )
 
 
 class OrganizationUnitViewSet(viewsets.ModelViewSet):
@@ -3347,7 +3370,7 @@ class OrganizationUnitViewSet(viewsets.ModelViewSet):
         )
 
     def perform_destroy(self, instance):
-        raise PermissionDenied("Desative a unidade para preservar o histórico.")
+        raise PermissionDenied(gettext("Disable the unit to preserve the history."))
 
 
 class ResponsibleViewSet(viewsets.ModelViewSet):
@@ -3360,7 +3383,7 @@ class ResponsibleViewSet(viewsets.ModelViewSet):
         item = serializer.save()
         AuditEvent.append(
             action="settings.user.created",
-            object_type="User",
+            object_type=gettext("User"),
             object_id=str(item.pk),
             actor=self.request.user,
         )
@@ -3368,17 +3391,17 @@ class ResponsibleViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def perform_update(self, serializer):
         if serializer.instance.is_superuser:
-            raise PermissionDenied("A conta administrativa de contingência não pode ser alterada aqui.")
+            raise PermissionDenied(gettext("The contingency administrative account cannot be changed here."))
         item = serializer.save()
         AuditEvent.append(
             action="settings.user.updated",
-            object_type="User",
+            object_type=gettext("User"),
             object_id=str(item.pk),
             actor=self.request.user,
         )
 
     def perform_destroy(self, instance):
-        raise PermissionDenied("Desative o responsável para preservar o histórico.")
+        raise PermissionDenied(gettext("Disable the person responsible to preserve the history."))
 
 
 class RoleAssignmentViewSet(viewsets.ModelViewSet):
@@ -3405,7 +3428,7 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
         if not pairs:
             return None
         return {
-            "role": "A atribuição viola a Matriz de Segregação de Funções.",
+            "role": gettext("The assignment violates the Function Segregation Matrix."),
             "users": [user.username],
             "pairs": [{"role_a": item.role_a_id, "role_b": item.role_b_id} for item in pairs],
         }
@@ -3433,7 +3456,7 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def perform_update(self, serializer):
         if serializer.instance.source == AssignmentSource.LDAP:
-            raise PermissionDenied("Atribuições LDAP devem ser alteradas no diretório.")
+            raise PermissionDenied(gettext("LDAP assignments should be changed in the directory."))
         try:
             item = serializer.save(source=AssignmentSource.LOCAL)
         except DjangoValidationError as exc:
@@ -3455,7 +3478,7 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def perform_destroy(self, instance):
         if instance.source == AssignmentSource.LDAP:
-            raise PermissionDenied("Atribuições LDAP devem ser alteradas no diretório.")
+            raise PermissionDenied(gettext("LDAP assignments should be changed in the directory."))
         object_id = str(instance.pk)
         instance.delete()
         AuditEvent.append(
@@ -3490,7 +3513,7 @@ class SegregationRuleViewSet(viewsets.ModelViewSet):
     @staticmethod
     def _conflict_detail(exc, role_a, role_b):
         return {
-            "detail": "A alteração criaria um conflito de segregação com atribuições existentes.",
+            "detail": gettext("The amendment would create a segregation conflict with existing assignments."),
             "users": users_with_conflict(role_a.pk, role_b.pk),
             "pairs": [{"role_a": role_a.pk, "role_b": role_b.pk}],
             "validation": exc.message_dict if hasattr(exc, "message_dict") else exc.messages,
@@ -3574,7 +3597,9 @@ class AccessRoleViewSet(viewsets.ModelViewSet):
                 role = serializer.instance
                 raise SegregationConflict(
                     {
-                        "detail": "A reativação criaria um conflito de segregação com atribuições existentes.",
+                        "detail": gettext(
+                            "Reactivation would create a segregation conflict with existing assignments."
+                        ),
                         "users": users_with_activation_conflict(role.pk),
                         "pairs": [
                             {"role_a": rule.role_a_id, "role_b": rule.role_b_id}
@@ -3600,7 +3625,7 @@ class AccessRoleViewSet(viewsets.ModelViewSet):
         )
 
     def perform_destroy(self, instance):
-        raise PermissionDenied("Desative o papel para preservar atribuições e histórico.")
+        raise PermissionDenied(gettext("Disable the role to preserve attributions and history."))
 
 
 class ReferenceValueViewSet(viewsets.ModelViewSet):
@@ -3629,7 +3654,7 @@ class ReferenceValueViewSet(viewsets.ModelViewSet):
         )
 
     def perform_destroy(self, instance):
-        raise PermissionDenied("Desative o valor para preservar o histórico.")
+        raise PermissionDenied(gettext("Disable the value to preserve the history."))
 
 
 class TopologyNodeViewSet(ScopedModelViewSet):
@@ -3655,7 +3680,7 @@ class TopologyNodeViewSet(ScopedModelViewSet):
             max_depth = min(max(int(request.query_params.get("depth", 2)), 1), 6)
         except (TypeError, ValueError):
             return response.Response(
-                {"detail": "depth deve ser um número entre 1 e 6."},
+                {"detail": gettext("Depth must be a number between 1 and 6.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return response.Response(graph_payload(node, max_depth=max_depth, visible_nodes=self.get_queryset()))
@@ -3748,7 +3773,7 @@ class TopologyEdgeViewSet(viewsets.ModelViewSet):
         for field in ("source", "target"):
             node = serializer.validated_data.get(field) or getattr(serializer.instance, field, None)
             if not node or not visible_nodes.filter(pk=node.pk).exists():
-                raise PermissionDenied("Um dos nós está fora do seu escopo de unidade.")
+                raise PermissionDenied(gettext("One of the nodes is out of its scope of unity."))
 
     def perform_create(self, serializer):
         self._check_node_scope(serializer)
@@ -3804,7 +3829,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
                 get_user_model().objects.filter(pk=_request_reviewer_id(request), is_active=True).first()
             )
             if reviewer is None:
-                raise serializers.ValidationError({"reviewer": "Selecione um publicador ativo."})
+                raise serializers.ValidationError({"reviewer": gettext("Select an active publisher.")})
         else:
             reviewer = _request_reviewer(
                 request,
@@ -3856,7 +3881,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
                 get_user_model().objects.filter(pk=_request_reviewer_id(request), is_active=True).first()
             )
             if reviewer is None:
-                raise serializers.ValidationError({"reviewer": "Selecione um publicador ativo."})
+                raise serializers.ValidationError({"reviewer": gettext("Select an active publisher.")})
         else:
             reviewer = _request_reviewer(
                 request,
@@ -3892,12 +3917,12 @@ class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
 
     def list(self, request, *args, **kwargs):
         if not self._has_import_access(request.user):
-            return response.Response({"detail": "Sem permissão."}, status=status.HTTP_403_FORBIDDEN)
+            return response.Response({"detail": gettext("No permission.")}, status=status.HTTP_403_FORBIDDEN)
         return super().list(request, *args, **kwargs)
 
     def retrieve(self, request, *args, **kwargs):
         if not self._has_import_access(request.user):
-            return response.Response({"detail": "Sem permissão."}, status=status.HTTP_403_FORBIDDEN)
+            return response.Response({"detail": gettext("No permission.")}, status=status.HTTP_403_FORBIDDEN)
         return super().retrieve(request, *args, **kwargs)
 
     @decorators.action(
@@ -3907,16 +3932,16 @@ class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
     )
     def upload(self, request):
         if not self._has_import_access(request.user, write=True):
-            return response.Response({"detail": "Sem permissão."}, status=status.HTTP_403_FORBIDDEN)
+            return response.Response({"detail": gettext("No permission.")}, status=status.HTTP_403_FORBIDDEN)
         uploaded = request.FILES.get("file")
         if not uploaded or not uploaded.name.lower().endswith(".csv"):
             return response.Response(
-                {"detail": "Envie o campo file com um arquivo CSV."},
+                {"detail": gettext("Send the file field with a CSV file.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if uploaded.size > 20 * 1024 * 1024:
             return response.Response(
-                {"detail": "O arquivo não pode exceder 20 MiB."},
+                {"detail": gettext("The file must not exceed 20 MiB.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         try:
@@ -3939,10 +3964,10 @@ class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
     def confirm(self, request, pk=None):
         batch = get_object_or_404(ImportBatch, pk=pk)
         if not self._has_import_access(request.user, write=True):
-            return response.Response({"detail": "Sem permissão."}, status=status.HTTP_403_FORBIDDEN)
+            return response.Response({"detail": gettext("No permission.")}, status=status.HTTP_403_FORBIDDEN)
         if batch.status != ImportStatus.VALIDATED or batch.rows.filter(status="INVALID").exists():
             return response.Response(
-                {"detail": "O lote não está validado ou contém linhas inválidas."},
+                {"detail": gettext("The batch is not validated or contains invalid lines.")},
                 status=status.HTTP_409_CONFLICT,
             )
         job, _ = BackgroundJob.enqueue(

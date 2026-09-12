@@ -401,6 +401,6 @@ def test_exception_form_handles_a_control_that_does_not_accept_exceptions(
         },
     )
     assert response.status_code == 200
-    assert "Somente controle institucional herdado aceita exceção" in response.content.decode()
+    assert "Somente controle organizacional herdado aceita exceção" in response.content.decode()
     assert response.context["form"]["justification"].value() == "Justificativa preservada"
     assert not item.exceptions.exists()

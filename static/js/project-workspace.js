@@ -73,7 +73,7 @@
     const persist = () => {
       document.dispatchEvent(new CustomEvent("project-view-save"));
       try { sessionStorage.setItem(storageKey, JSON.stringify(capture())); }
-      catch { if (message) message.textContent = "O navegador não permite guardar a visualização nesta sessão. Ela não será restaurada após recarregar."; }
+      catch { if (message) message.textContent = gettext("The browser does not allow saving the preview in this session. It will not be restored after reloading."); }
     };
     const updateBounds = () => {
       const top = placeholder.hidden ? viewport.getBoundingClientRect().top + window.scrollY : placeholder.getBoundingClientRect().top + window.scrollY;
@@ -118,14 +118,14 @@
       viewport.dataset.projectViewMode = mode;
       placeholder.hidden = mode === "normal";
       document.documentElement.classList.toggle("project-view-expanded", mode !== "normal");
-      const label = mode === "normal" ? originalLabel : "Contrair";
+      const label = mode === "normal" ? originalLabel : "Contract";
       expand.querySelector("[data-action-label]").textContent = label;
       expand.setAttribute("aria-label", label);
       expand.title = label;
       window.GovActionUI?.updateLabel(expand, label);
       expand.setAttribute("aria-pressed", String(mode !== "normal"));
       full.hidden = mode === "normal";
-      full.textContent = mode === "fullscreen" ? "Voltar ao projeto" : "Tela cheia";
+      full.textContent = mode === "fullscreen" ? gettext("Back to project") : gettext("Full screen");
       full.title = full.textContent;
       window.GovActionUI?.setIcon(full, mode === "fullscreen" ? "exit_fullscreen" : "fullscreen", full.textContent);
       updateBounds();
@@ -211,7 +211,7 @@
       const host = document.getElementById("project-gantt");
       const list = document.querySelector("[data-gantt-list]");
       const selection = document.querySelector("[data-gantt-selection]");
-      const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+      const dateFormat = new Intl.DateTimeFormat(window.govticLocale.language, { day: "2-digit", month: "short", year: "numeric" });
       const formatDate = value => dateFormat.format(new Date(`${value}T12:00:00`));
       const dateKey = day => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
       const workingExceptions = new Map(exceptions.map(item => [item.date, item.working]));
@@ -233,17 +233,17 @@
         const dates = document.createElement("span");
         dates.textContent = `${formatDate(task.start)} → ${formatDate(task.end)}`;
         const owner = document.createElement("span");
-        owner.textContent = `${task.assignee_name} · Prioridade ${task.priority_label.toLowerCase()} · ${task.progress}% concluído`;
+        owner.textContent = interpolate(gettext("%(value0)s · Priority %(value1)s · %(value2)s% completed"), {value0: task.assignee_name, value1: task.priority_label.toLowerCase(), value2: task.progress}, true);
         selection.replaceChildren(link, status, dates, owner);
         if (task.overdue || task.blocked_by_dependency) {
           const warning = document.createElement("span");
           warning.className = "project-text-overdue";
-          warning.textContent = [task.overdue && "Atrasada", task.blocked_start && "Dependência pendente de início", task.blocked_finish && "Dependência pendente de conclusão"].filter(Boolean).join(" · ");
+          warning.textContent = [task.overdue && gettext("Late"), task.blocked_start && gettext("Start dependency pending"), task.blocked_finish && gettext("Finish dependency pending")].filter(Boolean).join(" · ");
           selection.append(warning);
         }
       };
       const chart = new window.Gantt(host, tasks, {
-        view_mode: "Week", language: "pt", readonly: true,
+        view_mode: "Week", language: window.govticLocale.language.split('-')[0], readonly: true,
         bar_height: 14, padding: 17, upper_header_height: 36, lower_header_height: 30,
         container_height: Math.min(480, 76 + tasks.length * 31 + 18),
         infinite_padding: false, scroll_to: tasks.reduce((start, task) => task.start < start ? task.start : start, tasks[0].start),
@@ -263,7 +263,7 @@
           wrapper.setAttribute("tabindex", "0");
           wrapper.setAttribute("role", "button");
           wrapper.setAttribute("aria-pressed", "false");
-          wrapper.setAttribute("aria-label", `${task.name}, ${task.status_label}, ${formatDate(task.start)} a ${formatDate(task.end)}. Ver detalhes`);
+          wrapper.setAttribute("aria-label", interpolate(gettext("%(value0)s, %(value1)s, %(value2)s to %(value3)s. See details"), {value0: task.name, value1: task.status_label, value2: formatDate(task.start), value3: formatDate(task.end)}, true));
           if (task.type === "MILESTONE") {
             const bar = wrapper.querySelector(".bar");
             if (!bar.dataset.milestone) {
@@ -333,7 +333,7 @@
   }
   const filters = document.querySelector("[data-project-filters]");
   if (filters) {
-    document.querySelectorAll('nav[aria-label="Visões do projeto"] a').forEach(link => {
+    document.querySelectorAll("[data-project-tabs] a").forEach(link => {
       if (/\/(trabalho|kanban|gantt)\/$/.test(link.pathname)) link.search = window.location.search;
     });
   }
@@ -345,31 +345,31 @@
   let pendingForm = null;
   const reasonDialog = document.querySelector("[data-move-dialog]");
   const reasonLabels = {
-    wait: "Motivo da espera",
-    block: "Motivo do bloqueio",
-    cancel: "Motivo do cancelamento",
-    reopen: "Motivo da reabertura",
+    wait: gettext("Reason for waiting"),
+    block: gettext("Reason for blocking"),
+    cancel: gettext("Reason for cancellation"),
+    reopen: gettext("Reason for reopening"),
   };
   const updateAction = form => {
     const action = form.elements.action.value;
     const reasonLabel = reasonLabels[action];
     const reason = form.querySelector("[data-action-reason]");
     reason.hidden = !reasonLabel;
-    reason.querySelector("label").textContent = reasonLabel ? `${reasonLabel} (obrigatório)` : "Justificativa";
+    reason.querySelector("label").textContent = reasonLabel ? interpolate(gettext("%(value0)s (required)"), {value0: reasonLabel}, true) : gettext("Reason");
     form.elements.justification.required = Boolean(reasonLabel);
-    form.elements.justification.placeholder = reasonLabel ? "Explique o motivo" : "";
+    form.elements.justification.placeholder = reasonLabel ? gettext("Explain why") : "";
     form.elements.justification.disabled = !reasonLabel;
     const button = form.querySelector("[data-action-submit]");
     button.disabled = form.elements.action.selectedOptions[0].disabled;
-    button.textContent = button.disabled ? "Selecione uma ação" : action ? form.elements.action.selectedOptions[0].textContent : "Mover para o fim";
+    button.textContent = button.disabled ? gettext("Select an action") : action ? form.elements.action.selectedOptions[0].textContent : gettext("Move to the end");
     button.classList.toggle("btn-outline-danger", action === "cancel");
     button.classList.toggle("btn-outline-primary", action !== "cancel");
     form.querySelector("[data-action-help]").textContent = button.disabled
-      ? "Escolha uma ação para alterar a situação da tarefa."
+      ? gettext("Choose an action to change the task status.")
       : action === "cancel"
-      ? "A tarefa será marcada como cancelada. O cartão continuará no histórico do projeto."
-      : action ? "Altera a situação da tarefa e move o cartão para a coluna correspondente."
-        : "Move o cartão para o final da coluna atual, sem alterar a situação.";
+      ? gettext("The task will be marked as cancelled. The card will continue in the project history.")
+      : action ? gettext("Change the task status and move the card to the corresponding column.")
+        : gettext("Move the card to the end of the current column without changing its status.");
   };
   board.querySelectorAll(".project-card-form").forEach(form => {
     updateAction(form);
@@ -399,7 +399,7 @@
       form.elements.before.value = "";
       updateAction(form);
       form.closest("details").querySelector("summary").focus();
-      announcement.textContent = "Movimentação cancelada.";
+      announcement.textContent = gettext("Move cancelled.");
     }
   });
   let submitting = false;
@@ -412,7 +412,7 @@
     } else {
       submitting = true;
       board.setAttribute("aria-busy", "true");
-      announcement.textContent = "Aplicando movimentação…";
+      announcement.textContent = gettext("Applying move...");
       try {
         const response = await fetch(form.getAttribute("action"), {
           method: "POST",
@@ -420,15 +420,15 @@
           headers: { Accept: "application/json" },
         });
         if (!response.headers.get("Content-Type")?.includes("application/json")) {
-          throw new Error("Não foi possível confirmar a movimentação. Atualize o quadro e verifique sua sessão antes de tentar novamente.");
+          throw new Error(gettext("Unable to confirm the move. Refresh the board and check your session before trying again."));
         }
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Não foi possível aplicar a movimentação.");
-        if (typeof result.url !== "string" || !result.url) throw new Error("Resposta inválida. Atualize o quadro para conferir a movimentação.");
+        if (!response.ok) throw new Error(result.error || gettext("Could not apply move."));
+        if (typeof result.url !== "string" || !result.url) throw new Error(gettext("Invalid response. Refresh the board to check the move."));
         window.location.assign(result.url);
       } catch (error) {
         announcement.textContent = error instanceof TypeError
-          ? "Falha de conexão. Não foi possível confirmar a movimentação. Atualize o quadro antes de tentar novamente."
+          ? gettext("Connection failure. Unable to confirm the move. Refresh the board before trying again.")
           : error.message;
       } finally {
         submitting = false;
@@ -453,7 +453,7 @@
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setDragImage(dragged, 30, 20);
     dragged.classList.add("is-dragging");
-    announcement.textContent = `Movendo ${dragged.querySelector("h4").textContent}. Solte em uma coluna.`;
+    announcement.textContent = interpolate(gettext("Moving %(value0)s, drop it in a column."), {value0: dragged.querySelector("h4").textContent}, true);
   });
   const dropPosition = event => {
     const card = event.target.closest("[data-task]");
@@ -495,8 +495,8 @@
     const action = previous === target ? "" : actions[target];
     if (![...form.elements.action.options].some(option => option.value === action && !option.disabled)) {
       announcement.textContent = previous === "TODO" && target === "WAITING"
-        ? "A tarefa precisa estar em andamento antes de ficar aguardando. Para registrar um impedimento antes do início, use Bloqueada e informe o motivo."
-        : "Movimentação indisponível para seu perfil ou para o estado atual da tarefa. Consulte as opções em Ações da tarefa.";
+        ? gettext("The task needs to be in progress before waiting. To register an impediment before starting, use Locked and inform the reason.")
+        : gettext("Unavailable move to your profile or the current status of the task. Please refer to the options in Task Actions.");
       return;
     }
     form.elements.action.value = action;

@@ -29,14 +29,14 @@
       if (loading) loading.hidden = true;
       if (status) {
         status.textContent = data.truncated
-          ? "O subgrafo foi limitado a 500 nós. Reduza a profundidade para ver os detalhes."
-          : `${data.nodes.length} nós e ${data.edges.length} relações carregados.`;
+          ? gettext("The graph was limited to 500 nodes. Reduce the depth to see details.")
+          : interpolate(gettext("%(value0)s nodes and %(value1)s relationships loaded."), {value0: data.nodes.length, value1: data.edges.length}, true);
       }
     })
     .catch(() => {
-      container.textContent = "Não foi possível carregar o grafo.";
+      container.textContent = gettext("Could not load graph.");
       container.setAttribute("aria-busy", "false");
       if (loading) loading.hidden = true;
-      if (status) status.textContent = "Falha ao carregar a representação visual. Use a representação textual abaixo.";
+      if (status) status.textContent = gettext("Loading visual representation failed. Use the textual representation below.");
     });
 })();

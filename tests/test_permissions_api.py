@@ -22,7 +22,9 @@ from governance.services.attention import _DashboardAccess, _scoped_guiding_docu
 
 @pytest.mark.django_db
 def test_api_protected_deletion_returns_conflict_and_preserves_records(client, unit, user_factory):
-    supplier = Supplier.objects.create(legal_name="Fornecedor protegido", cnpj="11222333000181")
+    supplier = Supplier.objects.create(
+        legal_name="Fornecedor protegido", tax_id="11222333000181", tax_country="BR"
+    )
     contract = Contract.objects.create(
         number="PROTECTED",
         year=2026,
@@ -118,8 +120,12 @@ def test_architect_can_create_only_in_assigned_unit(client, unit, other_unit, us
 
 @pytest.mark.django_db
 def test_supplier_and_topology_reads_do_not_cross_unit_boundaries(client, unit, other_unit, user_factory):
-    visible_supplier = Supplier.objects.create(legal_name="Fornecedor TIC", cnpj="11222333000181")
-    hidden_supplier = Supplier.objects.create(legal_name="Fornecedor ADM", cnpj="19131243000197")
+    visible_supplier = Supplier.objects.create(
+        legal_name="Fornecedor TIC", tax_id="11222333000181", tax_country="BR"
+    )
+    hidden_supplier = Supplier.objects.create(
+        legal_name="Fornecedor ADM", tax_id="19131243000197", tax_country="BR"
+    )
     Contract.objects.create(number="1", year=2026, object="TIC", supplier=visible_supplier, unit=unit)
     Contract.objects.create(number="2", year=2026, object="ADM", supplier=hidden_supplier, unit=other_unit)
     visible_service = Service.objects.create(

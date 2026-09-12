@@ -6,7 +6,7 @@
   let dialog, body, status, closeButton, currentURL, origin, dirty = false, changed = false, busy = false;
   const pending = () => viewport.dataset.ganttPending === "true";
   const say = message => { status.textContent = message; };
-  const mayLeave = () => !dirty || window.confirm("Descartar as alterações não salvas deste formulário?");
+  const mayLeave = () => !dirty || window.confirm(gettext("Discard unsaved changes from this form?"));
   function close() {
     if (busy || !mayLeave()) return;
     window.GovActionUI?.dispose(dialog);
@@ -30,10 +30,10 @@
     if (pending()) {
       const warning = document.createElement("div");
       warning.className = "alert alert-info";
-      warning.textContent = "Há alterações pendentes no Gantt. Aplique ou descarte o rascunho antes de gravar alterações nos detalhes. ";
+      warning.textContent = gettext("There are pending changes in Gantt. Apply or discard the draft before saving changes to the details.");
       const back = document.createElement("button");
       back.type = "button"; back.className = "btn btn-sm btn-outline-primary";
-      back.textContent = "Voltar ao cronograma"; back.addEventListener("click", close);
+      back.textContent = gettext("Back to schedule"); back.addEventListener("click", close);
       warning.append(back); content.prepend(warning);
       content.querySelectorAll("form button, form input:not([type=hidden]), form select, form textarea").forEach(control => { control.disabled = true; });
       content.querySelectorAll("a[href]").forEach(link => {
@@ -50,17 +50,17 @@
   }
   async function load(url, form = null, submitter = null) {
     if (busy) return;
-    if (form && pending()) { say("Aplique ou descarte o rascunho do Gantt antes de editar os detalhes."); return; }
+    if (form && pending()) { say(gettext("Apply or discard Gantt's draft before editing the details.")); return; }
     busy = true; closeButton.disabled = true;
     body.inert = true; body.setAttribute("aria-busy", "true"); say("Carregando…");
     try {
       const options = { credentials: "same-origin", headers: { "X-Project-Dialog": "1" } };
       if (form) { options.method = "POST"; options.body = new FormData(form, submitter); }
       const response = await fetch(url, options);
-      if (!response.ok) throw new Error(response.status === 403 ? "Você não tem permissão para esta ação." : "Não foi possível carregar ou salvar a tarefa. Tente novamente.");
+      if (!response.ok) throw new Error(response.status === 403 ? gettext("You're not allowed to take this action.") : gettext("Unable to load or save task. Try again."));
       const document = new DOMParser().parseFromString(await response.text(), "text/html");
       const content = document.querySelector("[data-project-task-content]");
-      if (!content) throw new Error("Resposta inesperada. Verifique sua sessão antes de tentar novamente.");
+      if (!content) throw new Error(gettext("Unexpected response. Check your session before you try again."));
       const errors = [...content.querySelectorAll(".alert-danger")];
       if (form && errors.length && !content.hasAttribute("data-form-invalid")) {
         say(errors.map(error => error.textContent.trim()).join(" · "));
@@ -70,9 +70,9 @@
       if (form && !content.hasAttribute("data-form-invalid")) changed = true;
       dirty = Boolean(form && content.hasAttribute("data-form-invalid"));
       prepare(content);
-      say(content.hasAttribute("data-form-invalid") ? "Corrija os campos indicados para salvar." : "");
+      say(content.hasAttribute("data-form-invalid") ? gettext("Correct the fields indicated to save.") : "");
     } catch (error) {
-      say(error instanceof TypeError ? "Falha de conexão. Confira se a operação foi gravada antes de tentar novamente." : error.message);
+      say(error instanceof TypeError ? gettext("Connection failure. Check if the operation was saved before attempting again.") : error.message);
     } finally {
       busy = false; closeButton.disabled = false;
       body.inert = false; body.removeAttribute("aria-busy");
@@ -88,7 +88,7 @@
     body = dialog.querySelector(".project-task-dialog-body");
     status = dialog.querySelector("[role=status]");
     closeButton = dialog.querySelector("[data-task-dialog-close]");
-    closeButton.textContent = viewport.querySelector("#project-gantt") ? "Voltar ao cronograma" : "Voltar ao quadro";
+    closeButton.textContent = viewport.querySelector("#project-gantt") ? gettext("Back to schedule") : gettext("Back to the board");
     window.GovActionUI?.setIcon(closeButton, "close", closeButton.textContent);
     closeButton.addEventListener("click", close);
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
@@ -108,14 +108,14 @@
       const url = new URL(target.href);
       if (url.origin !== location.origin || !taskPath.test(url.pathname)) return;
       event.preventDefault(); event.stopPropagation();
-      if (pending() && url.pathname.endsWith("/editar/")) { say("Aplique ou descarte o rascunho do Gantt antes de editar os detalhes."); return; }
+      if (pending() && url.pathname.endsWith("/editar/")) { say(gettext("Apply or discard Gantt's draft before editing the details.")); return; }
       if (mayLeave()) load(url.href);
     });
     dialog.addEventListener("submit", event => {
       event.preventDefault(); event.stopPropagation();
       const form = event.target;
       const url = new URL(form.action);
-      if (url.origin !== location.origin || !/\/tarefas\/[0-9a-f-]{36}\//i.test(url.pathname)) { say("Esta ação não está disponível nos detalhes da tarefa."); return; }
+      if (url.origin !== location.origin || !/\/tarefas\/[0-9a-f-]{36}\//i.test(url.pathname)) { say(gettext("This action is not available in the task details.")); return; }
       const confirmation = event.submitter?.dataset.confirm;
       if (confirmation && !window.confirm(confirmation)) return;
       load(url.href, form, event.submitter);

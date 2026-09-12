@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.urls import reverse
+from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     AssessmentCampaign,
@@ -69,56 +70,65 @@ def _active_users_for_program(program):
 class ComplianceStyledForm(forms.ModelForm):
     def _save_m2m(self):
         from governance.services.portfolio import preserve_hidden_portfolio_links
-        preserve_hidden_portfolio_links(self.instance, self.cleaned_data, {name: field.queryset for name, field in self.fields.items() if name in {"products", "applications", "configuration_items"}})
+
+        preserve_hidden_portfolio_links(
+            self.instance,
+            self.cleaned_data,
+            {
+                name: field.queryset
+                for name, field in self.fields.items()
+                if name in {"products", "applications", "configuration_items"}
+            },
+        )
         super()._save_m2m()
 
     field_labels = {
-        "active": "Ativo",
-        "actual_maturity": "Maturidade atual (0–5)",
-        "baseline": "Linha de base de controles",
-        "state": "Situação",
-        "status": "Situação",
-        "cadence": "Cadência",
-        "classification": "Classificação MCR/DSR",
-        "compensating_controls": "Controles compensatórios",
-        "control": "Controle SCF",
-        "controls": "Controles SCF relacionados",
-        "contracts": "Contratos relacionados",
-        "code": "Código",
-        "default_executor": "Executor padrão",
-        "description": "Descrição",
-        "due_date": "Prazo",
-        "ends_on": "Fim da vigência",
-        "erl_code": "Referência ERL",
-        "execution_mode": "Modo de execução",
-        "expected_result": "Resultado esperado",
-        "implementation_guidance": "Orientação local em português",
-        "local_title": "Título local",
-        "maturity": "Maturidade",
-        "name": "Nome",
-        "notes": "Observações",
-        "objective": "Objetivo do teste",
-        "owner": "Responsável",
-        "parent": "Programa institucional",
-        "parent_revision": "Revisão institucional",
-        "processes": "Processos relacionados",
-        "procedure": "Procedimento",
-        "rationale": "Justificativa da inclusão",
-        "reference": "Referência",
-        "release": "Versão do catálogo SCF",
-        "result": "Resultado",
-        "reviewer": "Revisor da 2ª linha",
-        "services": "Serviços relacionados",
-        "severity": "Severidade",
-        "shared_with_descendants": "Compartilhar com unidades descendentes",
-        "sort_order": "Ordem",
-        "source": "Fonte externa ou perfil SCF",
-        "starts_on": "Início da vigência",
+        "active": gettext_lazy("Active"),
+        "actual_maturity": gettext_lazy("Current maturity (0–5)"),
+        "baseline": gettext_lazy("Control Baseline"),
+        "state": gettext_lazy("Status"),
+        "status": gettext_lazy("Status"),
+        "cadence": gettext_lazy("Cadence"),
+        "classification": gettext_lazy("MCR/DSR classification"),
+        "compensating_controls": gettext_lazy("Compensatory controls"),
+        "control": gettext_lazy("SCF Control"),
+        "controls": gettext_lazy("Related SCF controls"),
+        "contracts": gettext_lazy("Related contracts"),
+        "code": gettext_lazy("Code"),
+        "default_executor": gettext_lazy("Default Executor"),
+        "description": gettext_lazy("Description"),
+        "due_date": gettext_lazy("Time limit"),
+        "ends_on": gettext_lazy("End of validity"),
+        "erl_code": gettext_lazy("Reference ERL"),
+        "execution_mode": gettext_lazy("Execution mode"),
+        "expected_result": gettext_lazy("Expected result"),
+        "implementation_guidance": gettext_lazy("Local Orientation in Portuguese"),
+        "local_title": gettext_lazy("Local title"),
+        "maturity": gettext_lazy("Maturity"),
+        "name": gettext_lazy("Name"),
+        "notes": gettext_lazy("Notes"),
+        "objective": gettext_lazy("Test objective"),
+        "owner": gettext_lazy("Owner"),
+        "parent": gettext_lazy("Organisational programme"),
+        "parent_revision": gettext_lazy("Organisational review"),
+        "processes": gettext_lazy("Related cases"),
+        "procedure": gettext_lazy("Procedure"),
+        "rationale": gettext_lazy("Justification of inclusion"),
+        "reference": gettext_lazy("Reference"),
+        "release": gettext_lazy("SCF catalogue version"),
+        "result": gettext_lazy("Result"),
+        "reviewer": gettext_lazy("2nd row reviewer"),
+        "services": gettext_lazy("Related services"),
+        "severity": gettext_lazy("Severity"),
+        "shared_with_descendants": gettext_lazy("Share with descending units"),
+        "sort_order": gettext_lazy("Order"),
+        "source": gettext_lazy("External source or SCF profile"),
+        "starts_on": gettext_lazy("Start of validity"),
         "target_maturity": "Maturidade-alvo (0–5)",
-        "title": "Título",
-        "unit": "Unidade",
-        "url": "Endereço eletrônico",
-        "valid_until": "Validade",
+        "title": gettext_lazy("Title"),
+        "unit": gettext_lazy("Unit"),
+        "url": gettext_lazy("E-mail"),
+        "valid_until": gettext_lazy("Validity"),
     }
 
     def __init__(self, *args, **kwargs):
@@ -146,19 +156,19 @@ class ComplianceStyledForm(forms.ModelForm):
 
 
 class CatalogUploadForm(forms.Form):
-    file = forms.FileField(label="Arquivo CSV do SCF")
+    file = forms.FileField(label=gettext_lazy("SCF CSV File"))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["file"].widget.attrs.update({"class": "form-control", "accept": ".csv,text/csv"})
-        self.fields["file"].help_text = "CSV oficial em UTF-8, com até 20 MiB."
+        self.fields["file"].help_text = gettext("CSV official at UTF-8, with up to 20 MiB.")
 
     def clean_file(self):
         upload = self.cleaned_data["file"]
         if upload.size > MAX_EVIDENCE_SIZE:
-            raise ValidationError("O CSV excede o limite de 20 MiB.")
+            raise ValidationError(gettext("The CSV exceeds the 20 MiB limit."))
         if not upload.name.casefold().endswith(".csv"):
-            raise ValidationError("Selecione um arquivo CSV.")
+            raise ValidationError(gettext("Select a CSV file."))
         return upload
 
 
@@ -174,12 +184,12 @@ class ProgramForm(ComplianceStyledForm):
 
 class BaselineCreateForm(forms.Form):
     release = forms.ModelChoiceField(
-        label="Versão do catálogo SCF", queryset=SCFCatalogRelease.objects.none()
+        label=gettext_lazy("SCF catalogue version"), queryset=SCFCatalogRelease.objects.none()
     )
     parent_revision = forms.ModelChoiceField(
-        label="Revisão institucional", queryset=BaselineRevision.objects.none(), required=False
+        label=gettext_lazy("Organisational review"), queryset=BaselineRevision.objects.none(), required=False
     )
-    notes = forms.CharField(label="Observações", widget=forms.Textarea, required=False)
+    notes = forms.CharField(label=gettext_lazy("Notes"), widget=forms.Textarea, required=False)
 
     def __init__(self, *args, program=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -201,18 +211,18 @@ class BaselineCreateForm(forms.Form):
         parent = data.get("parent_revision")
         release = data.get("release")
         if parent and release and parent.release_id != release.pk:
-            self.add_error("release", "A versão deve ser a mesma da revisão institucional.")
+            self.add_error("release", gettext("The version should be the same as the organizational review."))
         return data
 
 
 class BaselineRequirementForm(forms.Form):
     source_revision = forms.ModelChoiceField(
-        label="Normativo aprovado",
+        label=gettext_lazy("Approved standard"),
         queryset=GuidingDocumentRevision.objects.none(),
     )
-    classification = forms.ChoiceField(label="Classe", choices=RequirementClass.choices)
+    classification = forms.ChoiceField(label=gettext_lazy("Class"), choices=RequirementClass.choices)
     rationale = forms.CharField(
-        label="Justificativa",
+        label=gettext_lazy("Reason"),
         widget=forms.Textarea(attrs={"rows": 3}),
         required=False,
     )
@@ -242,7 +252,9 @@ class BaselineRequirementForm(forms.Form):
             in {GuidingDocumentKind.LAW, GuidingDocumentKind.REGULATION, GuidingDocumentKind.CONTRACTUAL}
             and data.get("classification") != RequirementClass.MCR
         ):
-            self.add_error("classification", "Obrigações externas incluídas na linha de base devem ser MCR.")
+            self.add_error(
+                "classification", gettext("External obligations included in the baseline shall be RCM.")
+            )
         return data
 
 
@@ -272,7 +284,7 @@ class DirectControlForm(ComplianceStyledForm):
                 ],
                 "release_field_id": "",
                 "multiple": False,
-                "help": "Pesquise no catálogo SCF da linha de base e escolha um controle.",
+                "help": gettext("Search the SCF catalogue of the baseline and choose a control."),
             }
 
 
@@ -322,16 +334,19 @@ class ProgramControlForm(ComplianceStyledForm):
 
 class BaselineDefaultsForm(forms.Form):
     owner = forms.ModelChoiceField(
-        label="Responsável padrão", queryset=get_user_model().objects.filter(is_active=True)
+        label=gettext_lazy("Default responsible"), queryset=get_user_model().objects.filter(is_active=True)
     )
-    target_maturity = forms.IntegerField(label="Maturidade-alvo padrão", min_value=0, max_value=5)
+    target_maturity = forms.IntegerField(
+        label=gettext_lazy("Standard target maturity"), min_value=0, max_value=5
+    )
     execution_mode = forms.ChoiceField(
-        label="Modo de execução", choices=ProgramControl._meta.get_field("execution_mode").choices
+        label=gettext_lazy("Execution mode"), choices=ProgramControl._meta.get_field("execution_mode").choices
     )
     cadence = forms.ChoiceField(
-        label="Cadência (opcional)",
+        label=gettext_lazy("Cadence (optional)"),
         required=False,
-        choices=[("", "Manter cadência importada")] + list(ProgramControl._meta.get_field("cadence").choices),
+        choices=[("", gettext_lazy("Keep cadence imported"))]
+        + list(ProgramControl._meta.get_field("cadence").choices),
     )
 
     def __init__(self, *args, baseline=None, **kwargs):
@@ -359,7 +374,7 @@ class ControlTestForm(ComplianceStyledForm):
 class AssessmentTestForm(forms.Form):
     test = forms.ModelChoiceField(
         queryset=ControlTest.objects.none(),
-        label="Teste",
+        label=gettext_lazy("Test"),
         widget=forms.Select(attrs={"class": "form-select"}),
     )
 
@@ -373,16 +388,16 @@ class AssessmentTestForm(forms.Form):
 
 class CampaignForm(ComplianceStyledForm):
     reviewer = forms.ModelChoiceField(
-        label="Revisor da 2ª linha", queryset=get_user_model().objects.none(), required=False
+        label=gettext_lazy("2nd row reviewer"), queryset=get_user_model().objects.none(), required=False
     )
     domains = forms.ModelMultipleChoiceField(
-        label="Domínios", queryset=SCFDomain.objects.none(), required=False
+        label=gettext_lazy("Fields"), queryset=SCFDomain.objects.none(), required=False
     )
     sources = forms.ModelMultipleChoiceField(
-        label="Fontes", queryset=SCFReferenceSource.objects.none(), required=False
+        label=gettext_lazy("Fonts"), queryset=SCFReferenceSource.objects.none(), required=False
     )
     controls = forms.ModelMultipleChoiceField(
-        label="Controles", queryset=ProgramControl.objects.none(), required=True
+        label=gettext_lazy("Controls"), queryset=ProgramControl.objects.none(), required=True
     )
 
     class Meta:
@@ -444,13 +459,15 @@ class CampaignForm(ComplianceStyledForm):
                         "code": item.control.code,
                         "title": item.control.title,
                         "domain": item.control.domain.name,
-                        "owner": str(item.owner) if item.owner_id else "Não atribuído",
+                        "owner": str(item.owner) if item.owner_id else gettext("Not allocated"),
                     }
                     for item in selected_items
                 ],
                 "release_field_id": "",
                 "multiple": True,
-                "help": "Cadastre os testes antes de selecionar os controles. Os testes ativos serão vinculados automaticamente às avaliações ao criar a campanha.",
+                "help": gettext(
+                    "List the tests before selecting the controls. Active tests will be automatically linked to evaluations when creating the campaign."
+                ),
             }
         for name in ("reviewer", "domains", "sources", "controls"):
             self.fields[name].widget.attrs["class"] = "form-select"
@@ -466,7 +483,7 @@ class CampaignForm(ComplianceStyledForm):
             if missing_tests:
                 self.add_error(
                     "controls",
-                    "Cadastre pelo menos um teste ativo antes de criar a campanha para: "
+                    gettext("List at least one active test before creating the campaign for:")
                     + ", ".join(missing_tests)
                     + ".",
                 )
@@ -497,8 +514,10 @@ class AssessmentForm(ComplianceStyledForm):
         super().__init__(*args, **kwargs)
         risk_form = RiskLinkForm(program=self.instance.campaign.program, user=user)
         self.fields["risks"].queryset = risk_form.fields["risks"].queryset
-        self.fields["risks"].label = "Riscos vinculados"
-        self.fields["risks"].help_text = "Se algum teste falhar, vincule um ou mais riscos antes de submeter."
+        self.fields["risks"].label = gettext("Linked risks")
+        self.fields["risks"].help_text = gettext(
+            "If any test fails, link one or more risks before submitting."
+        )
 
 
 class TestExecutionForm(ComplianceStyledForm):
@@ -512,21 +531,23 @@ TestExecutionFormSet = forms.modelformset_factory(TestExecution, form=TestExecut
 
 
 class EvidenceForm(forms.Form):
-    title = forms.CharField(label="Título", max_length=240)
-    description = forms.CharField(label="Descrição", widget=forms.Textarea(attrs={"rows": 3}), required=False)
-    file = forms.FileField(label="Arquivo privado", required=False)
-    url = forms.URLField(label="Link", required=False)
-    erl_code = forms.ChoiceField(label="Referência ERL", choices=(), required=False)
+    title = forms.CharField(label=gettext_lazy("Title"), max_length=240)
+    description = forms.CharField(
+        label=gettext_lazy("Description"), widget=forms.Textarea(attrs={"rows": 3}), required=False
+    )
+    file = forms.FileField(label=gettext_lazy("Private file"), required=False)
+    url = forms.URLField(label=gettext_lazy("Link"), required=False)
+    erl_code = forms.ChoiceField(label=gettext_lazy("Reference ERL"), choices=(), required=False)
     supersedes = forms.ModelChoiceField(
-        label="Substitui a evidência", queryset=EvidenceArtifact.objects.none(), required=False
+        label=gettext_lazy("Replaces the evidence"), queryset=EvidenceArtifact.objects.none(), required=False
     )
     shared_with_descendants = forms.BooleanField(
-        label="Compartilhar com unidades descendentes", required=False
+        label=gettext_lazy("Share with descending units"), required=False
     )
 
     def __init__(self, *args, assessment=None, **kwargs):
         super().__init__(*args, **kwargs)
-        choices = [("", "Sem ERL específico")]
+        choices = [("", gettext("No specific ERL"))]
         if assessment:
             choices.extend(
                 (code, code)
@@ -549,13 +570,13 @@ class EvidenceForm(forms.Form):
     def clean(self):
         data = super().clean()
         if bool(data.get("file")) == bool(data.get("url")):
-            raise ValidationError("Informe exatamente um arquivo ou um link.")
+            raise ValidationError(gettext("Report exactly a file or a link."))
         return data
 
 
 class ReviewForm(forms.Form):
     notes = forms.CharField(
-        label="Observações da revisão", widget=forms.Textarea(attrs={"rows": 3}), required=False
+        label=gettext_lazy("Remarks of the review"), widget=forms.Textarea(attrs={"rows": 3}), required=False
     )
 
     def __init__(self, *args, required=False, **kwargs):
@@ -566,27 +587,29 @@ class ReviewForm(forms.Form):
 
 class AssessmentReviewForm(ReviewForm):
     severity = forms.ChoiceField(
-        label="Severidade do achado",
-        choices=[("", "Definir depois"), *FindingSeverity.choices],
+        label=gettext_lazy("Severity of the Find"),
+        choices=[("", gettext_lazy("Set later")), *FindingSeverity.choices],
         required=False,
     )
     remediation_due_date = forms.DateField(
-        label="Prazo das providências",
+        label=gettext_lazy("Deadline for action"),
         widget=forms.DateInput(attrs={"type": "date"}),
         required=False,
     )
-    create_action = forms.BooleanField(label="Cadastrar a primeira providência", required=False)
-    action_title = forms.CharField(label="Providência", max_length=240, required=False)
+    create_action = forms.BooleanField(label=gettext_lazy("Registering the First Provision"), required=False)
+    action_title = forms.CharField(label=gettext_lazy("Action"), max_length=240, required=False)
     action_description = forms.CharField(
-        label="Descrição da correção", widget=forms.Textarea(attrs={"rows": 3}), required=False
+        label=gettext_lazy("Description of correction"),
+        widget=forms.Textarea(attrs={"rows": 3}),
+        required=False,
     )
     action_owner = forms.ModelChoiceField(
-        label="Executor da providência",
+        label=gettext_lazy("Executor of action"),
         queryset=get_user_model().objects.none(),
         required=False,
     )
     action_due_date = forms.DateField(
-        label="Prazo da providência",
+        label=gettext_lazy("Deadline for action"),
         widget=forms.DateInput(attrs={"type": "date"}),
         required=False,
     )
@@ -616,23 +639,26 @@ class AssessmentReviewForm(ReviewForm):
             self.data.get(self.add_prefix(name)) for name in self.base_fields if name != "notes"
         ):
             raise ValidationError(
-                "O encaminhamento exige permissão para coordenar achados e uma avaliação com deficiência."
+                gettext(
+                    "The referral requires permission to coordinate findings and a disability assessment."
+                )
             )
         if not data.get("create_action") and any(
             data.get(name) for name in ("action_title", "action_description", "action_due_date")
         ):
-            self.add_error("create_action", "Marque esta opção para salvar a providência preenchida.")
+            self.add_error("create_action", gettext("Check this option to save the filled action."))
         if data.get("create_action"):
             for name in ("action_title", "action_description", "action_owner", "action_due_date"):
                 if not data.get(name):
-                    self.add_error(name, "Informe este campo para cadastrar a providência.")
+                    self.add_error(name, gettext("Inform this field to register action."))
             if (
                 data.get("action_due_date")
                 and data.get("remediation_due_date")
                 and data["action_due_date"] > data["remediation_due_date"]
             ):
                 self.add_error(
-                    "action_due_date", "O prazo da providência não pode ultrapassar o prazo do achado."
+                    "action_due_date",
+                    gettext("The period of action may not exceed the deadline of the finding."),
                 )
         return data
 
@@ -660,14 +686,14 @@ class FindingForm(ComplianceStyledForm):
         if self.instance.assessment_id:
             self.fields.pop("response_due_date")
         else:
-            self.fields["response_due_date"].label = "Prazo para resposta"
-        self.fields["remediation_due_date"].label = "Prazo das providências"
+            self.fields["response_due_date"].label = gettext("Time limit for reply")
+        self.fields["remediation_due_date"].label = gettext("Deadline for action")
         for name in ("response_due_date", "remediation_due_date"):
             if name not in self.fields:
                 continue
             if getattr(self.instance, name):
                 self.fields[name].disabled = True
-                self.fields[name].help_text = "Use uma solicitação de prorrogação para alterar este prazo."
+                self.fields[name].help_text = gettext("Use an extension request to change this deadline.")
 
 
 class ExternalAuditReportForm(ComplianceStyledForm):
@@ -692,11 +718,11 @@ class ExternalAuditReportForm(ComplianceStyledForm):
         super().__init__(*args, **kwargs)
         self.instance.engagement = engagement
         self.instance.program = engagement.program
-        self.fields["reference"].label = "Número ou referência do relatório"
-        self.fields["issued_on"].label = "Data de emissão"
-        self.fields["received_on"].label = "Data de recebimento"
-        self.fields["response_due_date"].label = "Prazo padrão para resposta"
-        self.fields["file"].label = "Relatório original"
+        self.fields["reference"].label = gettext("Report number or reference")
+        self.fields["issued_on"].label = gettext("Date of issue")
+        self.fields["received_on"].label = gettext("Date of receipt")
+        self.fields["response_due_date"].label = gettext("Default deadline for response")
+        self.fields["file"].label = gettext("Original report")
 
 
 class ExternalAuditEngagementForm(ComplianceStyledForm):
@@ -719,11 +745,11 @@ class ExternalAuditEngagementForm(ComplianceStyledForm):
     def __init__(self, *args, program=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.program = program
-        self.fields["reference"].label = "Referência da auditoria ou campanha"
-        self.fields["audit_firm"].label = "Empresa de auditoria"
-        self.fields["scope"].label = "Escopo"
-        self.fields["starts_on"].label = "Data de início"
-        self.fields["expected_report_on"].label = "Previsão do relatório"
+        self.fields["reference"].label = gettext("Reference of audit or campaign")
+        self.fields["audit_firm"].label = gettext("Auditing company")
+        self.fields["scope"].label = gettext("Scope")
+        self.fields["starts_on"].label = gettext("Start date")
+        self.fields["expected_report_on"].label = gettext("Report forecast")
 
 
 class ExternalAuditDiligenceForm(ComplianceStyledForm):
@@ -745,11 +771,11 @@ class ExternalAuditDiligenceForm(ComplianceStyledForm):
     def __init__(self, *args, engagement=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.engagement = engagement
-        self.fields["reference"].label = "Referência da diligência"
-        self.fields["request_text"].label = "Solicitação recebida"
-        self.fields["received_on"].label = "Data de recebimento"
-        self.fields["response_due_date"].label = "Prazo para resposta"
-        self.fields["owner"].label = "Responsável da 1ª linha"
+        self.fields["reference"].label = gettext("Reference of diligence")
+        self.fields["request_text"].label = gettext("Request received")
+        self.fields["received_on"].label = gettext("Date of receipt")
+        self.fields["response_due_date"].label = gettext("Time limit for reply")
+        self.fields["owner"].label = gettext("Head of the 1st line")
         self.fields["owner"].queryset = _active_users_for_program(engagement.program)
 
 
@@ -771,7 +797,7 @@ class ExternalAuditDiligenceArtifactForm(ComplianceStyledForm):
     def clean(self):
         data = super().clean()
         if bool(data.get("file")) == bool(data.get("url")):
-            raise ValidationError("Informe exatamente um arquivo ou um link.")
+            raise ValidationError(gettext("Report exactly a file or a link."))
         return data
 
 
@@ -784,12 +810,12 @@ class ExternalAuditDiligenceExtensionForm(ComplianceStyledForm):
     def __init__(self, *args, diligence=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.diligence = diligence
-        self.fields["requested_due_date"].label = "Novo prazo solicitado"
+        self.fields["requested_due_date"].label = gettext("New deadline requested")
 
     def clean_requested_due_date(self):
         value = self.cleaned_data["requested_due_date"]
         if self.diligence and value <= self.diligence.response_due_date:
-            raise ValidationError("O novo prazo deve ser posterior ao prazo vigente.")
+            raise ValidationError(gettext("The new deadline shall be after the current deadline."))
         return value
 
 
@@ -816,13 +842,13 @@ class ExternalFindingForm(ComplianceStyledForm):
         self.report = report
         self.instance.program = report.program
         self.instance.external_report = report
-        self.fields["reference"].label = "Referência do achado no relatório"
-        self.fields["description"].label = "Texto original do achado"
-        self.fields["recommendation"].label = "Recomendação da auditoria"
+        self.fields["reference"].label = gettext("Reference of finding in the report")
+        self.fields["description"].label = gettext("Original Find Text")
+        self.fields["recommendation"].label = gettext("Audit recommendation")
         self.fields["owner"].queryset = _active_users_for_program(report.program)
-        self.fields["response_due_date"].label = "Prazo para resposta"
+        self.fields["response_due_date"].label = gettext("Time limit for reply")
         self.fields["response_due_date"].initial = report.response_due_date
-        self.fields["remediation_due_date"].label = "Prazo inicial das providências"
+        self.fields["remediation_due_date"].label = gettext("Initial period of action")
 
 
 class FindingActionForm(ComplianceStyledForm):
@@ -835,7 +861,7 @@ class FindingActionForm(ComplianceStyledForm):
         super().__init__(*args, **kwargs)
         if finding:
             self.fields["owner"].queryset = _active_users_for_program(finding.program)
-        self.fields["due_date"].label = "Prazo da providência"
+        self.fields["due_date"].label = gettext("Deadline for action")
 
 
 class FindingDeadlineExtensionForm(ComplianceStyledForm):
@@ -849,16 +875,16 @@ class FindingDeadlineExtensionForm(ComplianceStyledForm):
         self.finding = finding
         choices = []
         if finding and finding.remediation_due_date:
-            choices.append((FindingDeadlineKind.REMEDIATION, "Prazo das providências"))
+            choices.append((FindingDeadlineKind.REMEDIATION, gettext("Deadline for action")))
         if (
             finding
             and finding.external_report_id
             and not finding.responses.filter(status=FindingResponseStatus.SENT).exists()
         ):
-            choices.insert(0, (FindingDeadlineKind.RESPONSE, "Prazo de resposta"))
+            choices.insert(0, (FindingDeadlineKind.RESPONSE, gettext("Time limit for reply")))
         self.fields["kind"].choices = choices
-        self.fields["requested_due_date"].label = "Novo prazo solicitado"
-        self.fields["justification"].label = "Justificativa da prorrogação"
+        self.fields["requested_due_date"].label = gettext("New deadline requested")
+        self.fields["justification"].label = gettext("Justification of the extension")
 
     def clean(self):
         data = super().clean()
@@ -870,14 +896,14 @@ class FindingDeadlineExtensionForm(ComplianceStyledForm):
             else self.finding.remediation_due_date
         )
         if not current:
-            raise ValidationError("Defina o prazo inicial antes de solicitar prorrogação.")
+            raise ValidationError(gettext("Set the initial deadline before requesting an extension."))
         if data.get("requested_due_date") and data["requested_due_date"] <= current:
-            raise ValidationError("O novo prazo deve ser posterior ao prazo vigente.")
+            raise ValidationError(gettext("The new deadline shall be after the current deadline."))
         return data
 
 
 class FindingResponseForm(forms.Form):
-    response_text = forms.CharField(label="Resposta da administração", widget=forms.Textarea)
+    response_text = forms.CharField(label=gettext_lazy("Administration response"), widget=forms.Textarea)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -885,7 +911,9 @@ class FindingResponseForm(forms.Form):
 
 
 class FindingResponseReviewForm(forms.Form):
-    notes = forms.CharField(label="Observações da revisão", widget=forms.Textarea, required=False)
+    notes = forms.CharField(
+        label=gettext_lazy("Remarks of the review"), widget=forms.Textarea, required=False
+    )
 
     def __init__(self, *args, required=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -894,7 +922,9 @@ class FindingResponseReviewForm(forms.Form):
 
 
 class FindingResponseSendForm(forms.Form):
-    delivery_reference = forms.CharField(label="Protocolo, mensagem ou referência de envio", max_length=240)
+    delivery_reference = forms.CharField(
+        label=gettext_lazy("Protocol, message or sending reference"), max_length=240
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -902,7 +932,7 @@ class FindingResponseSendForm(forms.Form):
 
 
 class FindingActionCompletionForm(forms.Form):
-    completion_notes = forms.CharField(label="Conclusão da providência", widget=forms.Textarea)
+    completion_notes = forms.CharField(label=gettext_lazy("Conclusion of action"), widget=forms.Textarea)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -910,10 +940,12 @@ class FindingActionCompletionForm(forms.Form):
 
 
 class FindingActionEvidenceForm(forms.Form):
-    title = forms.CharField(label="Título", max_length=240)
-    description = forms.CharField(label="Descrição", widget=forms.Textarea(attrs={"rows": 3}), required=False)
-    file = forms.FileField(label="Arquivo privado", required=False)
-    url = forms.URLField(label="Link", required=False)
+    title = forms.CharField(label=gettext_lazy("Title"), max_length=240)
+    description = forms.CharField(
+        label=gettext_lazy("Description"), widget=forms.Textarea(attrs={"rows": 3}), required=False
+    )
+    file = forms.FileField(label=gettext_lazy("Private file"), required=False)
+    url = forms.URLField(label=gettext_lazy("Link"), required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -923,15 +955,17 @@ class FindingActionEvidenceForm(forms.Form):
     def clean(self):
         data = super().clean()
         if bool(data.get("file")) == bool(data.get("url")):
-            raise ValidationError("Informe exatamente um arquivo ou um link.")
+            raise ValidationError(gettext("Report exactly a file or a link."))
         return data
 
 
 class RiskLinkForm(forms.Form):
     risks = forms.ModelMultipleChoiceField(
-        label="Riscos existentes",
+        label=gettext_lazy("Existing risks"),
         queryset=GovernanceRisk.objects.none(),
-        help_text="Vincule os riscos expostos pelo achado. Avaliação e tratamento são feitos em Gestão de riscos.",
+        help_text=gettext_lazy(
+            "Link the risks exposed by the finding. Evaluation and treatment are done in Risk Management."
+        ),
     )
 
     def __init__(self, *args, program=None, finding=None, user=None, **kwargs):
@@ -953,13 +987,13 @@ class RiskLinkForm(forms.Form):
 
 class ReportRequestForm(forms.Form):
     campaign = forms.ModelChoiceField(
-        label="Campanha (opcional)",
+        label=gettext_lazy("Campaign (optional)"),
         queryset=AssessmentCampaign.objects.none(),
         required=False,
     )
     format = forms.ChoiceField(
-        label="Formato",
-        choices=[*ReportFormat.choices, ("BOTH", "PDF e CSV")],
+        label=gettext_lazy("Format"),
+        choices=[*ReportFormat.choices, ("BOTH", gettext_lazy("PDF and CSV"))],
         initial=ReportFormat.PDF,
     )
 

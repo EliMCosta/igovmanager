@@ -16,7 +16,7 @@
       const title = trigger.getAttribute('title') || trigger.getAttribute('data-bs-original-title') || trigger.getAttribute('aria-label');
       const instance = bootstrap.Tooltip.getOrCreateInstance(target, {
         container: trigger.closest('dialog, [data-project-viewport]') || document.body,
-        trigger: 'hover focus',
+        trigger: "hover focus",
         // Immediate dismissal allows dialogs/HTMX to dispose safely during navigation.
         animation: false,
         ...(dropdown ? { title } : {}),
@@ -43,7 +43,7 @@
   }
   function setIcon(button, name, label) {
     const template = document.querySelector(`template[data-action-icon="${name}"]`);
-    if (!template) throw new Error(`Ícone de ação não registrado: ${name}`);
+    if (!template) throw new Error(interpolate(gettext("Unregistered Action Icon: %(value0)s"), {value0: name}, true));
     button.replaceChildren(template.content.cloneNode(true));
     button.classList.add('btn-icon');
     updateLabel(button, label);
@@ -62,17 +62,17 @@
     const items = [...group.querySelectorAll(scoped ? '[data-secondary-action]' : ':scope > a, :scope > form, :scope > details')];
     if (!items.length) { if (!scoped) group.hidden = true; return; }
     const wrapper = document.createElement('div');
-    wrapper.className = 'dropdown action-menu';
+    wrapper.className = "dropdown action-menu";
     const trigger = document.createElement('button');
-    trigger.type = 'button'; trigger.className = 'btn btn-icon btn-outline-secondary';
+    trigger.type = 'button'; trigger.className = "btn btn-icon btn-outline-secondary";
     trigger.dataset.bsToggle = 'dropdown'; trigger.dataset.actionTooltip = '';
-    const label = group.dataset.actionMenu || 'Mais ações';
+    const label = group.dataset.actionMenu || gettext("More actions");
     trigger.title = label; trigger.setAttribute('aria-label', label); trigger.setAttribute('aria-expanded', 'false');
     const icon = document.querySelector(`template[data-action-icon="${group.dataset.actionMenuIcon || 'more'}"]`);
     trigger.append(icon.content.cloneNode(true));
     trigger.querySelector('[data-action-label]').textContent = label;
     const menu = document.createElement('div');
-    menu.className = 'dropdown-menu action-menu-popup'; menu.id = `action-menu-${++sequence}`;
+    menu.className = "dropdown-menu action-menu-popup"; menu.id = `action-menu-${++sequence}`;
     menu.setAttribute('popover', 'manual'); trigger.setAttribute('aria-controls', menu.id);
     wrapper.append(trigger, menu); group.append(wrapper);
     const panels = document.createElement('div'); panels.className = 'action-panels';
@@ -96,11 +96,11 @@
         item.setAttribute('role', 'region'); item.setAttribute('aria-label', text);
         const heading = document.createElement('h3'); heading.className = 'h6'; heading.textContent = text;
         summary.after(heading);
-        const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn btn-outline-secondary mt-2'; cancel.textContent = 'Cancelar';
+        const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = "btn btn-outline-secondary mt-2"; cancel.textContent = gettext("Cancel");
         const close = () => { item.open = false; item.hidden = true; control.setAttribute('aria-expanded', 'false'); };
         cancel.addEventListener('click', () => { close(); trigger.focus(); });
         item.addEventListener('keydown', event => {
-          if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); trigger.focus(); }
+          if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); trigger.focus(); }
         });
         item.append(cancel); panels.append(item);
         control.addEventListener('click', () => {
@@ -126,14 +126,14 @@
     trigger.addEventListener('shown.bs.dropdown', () => { tips.get(trigger)?.hide(); menu.showPopover(); positionMenu(menu, trigger); });
     trigger.addEventListener('hide.bs.dropdown', () => { if (menu.matches(':popover-open')) menu.hidePopover(); });
     const keyboard = event => {
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Escape'].includes(event.key)) return;
+      if (!['ArrowDown', 'ArrowUp', "Home", "End", "Escape"].includes(event.key)) return;
       event.preventDefault(); event.stopPropagation();
-      if (event.key === 'Escape') { dropdown.hide(); trigger.focus(); return; }
+      if (event.key === "Escape") { dropdown.hide(); trigger.focus(); return; }
       dropdown.show();
       const controls = [...menu.querySelectorAll('.dropdown-item:not(:disabled):not([aria-disabled=true])')];
       if (!controls.length) return;
       const current = controls.indexOf(document.activeElement);
-      const index = event.key === 'Home' ? 0 : event.key === 'End' ? controls.length - 1
+      const index = event.key === "Home" ? 0 : event.key === "End" ? controls.length - 1
         : current < 0 ? (event.key === 'ArrowUp' ? controls.length - 1 : 0)
           : (current + (event.key === 'ArrowUp' ? -1 : 1) + controls.length) % controls.length;
       controls[index].focus();
@@ -156,15 +156,15 @@
     }
   }
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') tips.forEach(tip => tip.hide());
+    if (event.key === "Escape") tips.forEach(tip => tip.hide());
   }, true);
   const reposition = () => menus.forEach(({ menu }, trigger) => {
     if (menu.matches(':popover-open')) positionMenu(menu, trigger);
   });
   window.addEventListener('resize', reposition);
   document.addEventListener('scroll', reposition, true);
-  document.addEventListener('htmx:load', event => initialize(event.detail.elt));
-  document.addEventListener('htmx:beforeCleanupElement', event => dispose(event.detail.elt));
+  document.addEventListener("htmx:load", event => initialize(event.detail.elt));
+  document.addEventListener("htmx:beforeCleanupElement", event => dispose(event.detail.elt));
   window.GovActionUI = { initialize, dispose, updateLabel, setIcon };
   initialize();
 })();

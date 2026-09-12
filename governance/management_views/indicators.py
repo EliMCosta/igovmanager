@@ -11,9 +11,11 @@ from django.db.models import (
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.localization import localized_date
 from core.models import CapabilityCode
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
@@ -152,17 +154,17 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
     if nature:
         queryset = queryset.filter(nature=nature)
     page = _page(request, queryset)
-    result_labels = {**dict(MeasurementResult.choices), "NO_DATA": "Sem medição aprovada"}
+    result_labels = {**dict(MeasurementResult.choices), "NO_DATA": gettext("No measurement approved")}
     for item in page:
         item.dashboard_actual = item._dashboard_actual
         item.dashboard_period_end = item._dashboard_period_end
         item.dashboard_result = item._dashboard_result
         item.dashboard_result_label = result_labels[item._dashboard_result]
     labels = {
-        "active": "indicadores ativos",
-        "inactive": "indicadores inativos",
-        "attention": "indicadores ativos em atenção",
-        "measured": "indicadores ativos com medição aprovada",
+        "active": gettext("active indicators"),
+        "inactive": gettext("Inactive indicators"),
+        "attention": gettext("active indicators in attention"),
+        "measured": gettext("Asset indicators with approved measurement"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:indicator-list"),
@@ -171,46 +173,46 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
         controls=[
             search_filter(
                 "q",
-                "Pesquisar",
+                gettext("Search"),
                 query,
-                placeholder="Código, indicador ou unidade",
+                placeholder=gettext("Code, indicator or unit"),
             ),
             choice_filter(
                 "focus",
-                "Foco",
+                gettext("Focus"),
                 focus,
                 [
-                    ("active", "Ativos"),
-                    ("inactive", "Inativos"),
-                    ("attention", "Ativos em atenção"),
-                    ("measured", "Ativos com medição aprovada"),
+                    ("active", gettext("Assets")),
+                    ("inactive", gettext("Inactive")),
+                    ("attention", gettext("Assets in attention")),
+                    ("measured", gettext("Assets with approved measurement")),
                 ],
-                empty_label="Histórico completo",
+                empty_label=gettext("Full History"),
             ),
             choice_filter(
                 "result",
-                "Resultado",
+                gettext("Result"),
                 result,
-                [*MeasurementResult.choices, ("NO_DATA", "Sem medição aprovada")],
-                empty_label="Todos os resultados",
+                [*MeasurementResult.choices, ("NO_DATA", gettext("No measurement approved"))],
+                empty_label=gettext("All results"),
             ),
             choice_filter(
                 "level",
-                "Nível",
+                gettext("Level"),
                 level,
                 IndicatorManagementLevel.choices,
-                empty_label="Todos os níveis",
+                empty_label=gettext("All levels"),
             ),
             choice_filter(
                 "nature",
-                "Natureza",
+                gettext("Nature"),
                 nature,
                 IndicatorNature.choices,
-                empty_label="Todas as naturezas",
+                empty_label=gettext("All natures"),
             ),
         ],
         active_labels=[
-            f"busca: “{query}”" if query else None,
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
             result_labels.get(result),
             dict(IndicatorManagementLevel.choices).get(level),
@@ -285,22 +287,24 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
             if protected & set(form.changed_data):
                 form.add_error(
                     None,
-                    "A definição de um indicador com medições aprovadas é imutável; desative-o e crie uma nova versão.",
+                    gettext(
+                        "The definition of an indicator with approved measurements is immutable; disable it and create a new version."
+                    ),
                 )
             else:
                 item = form.save()
-                messages.success(request, "Indicador salvo.")
+                messages.success(request, gettext("Indicator saved."))
                 return redirect("management:indicator-detail", pk=item.pk)
         else:
             item = form.save()
-            messages.success(request, "Indicador salvo.")
+            messages.success(request, gettext("Indicator saved."))
             return redirect("management:indicator-detail", pk=item.pk)
     return render(
         request,
         "management/indicator_form.html",
         {
             "form": form,
-            "title": "Indicador",
+            "title": gettext_lazy("Indicator"),
             "cancel_url": (
                 reverse("management:indicator-detail", args=[indicator.pk])
                 if indicator
@@ -398,7 +402,7 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         raise PermissionDenied
     indicator = get_object_or_404(PerformanceIndicator, pk=pk)
     if measurement_pk is None and not indicator.active:
-        raise PermissionDenied("Não é possível medir um indicador inativo.")
+        raise PermissionDenied(gettext("Unable to measure an inactive indicator."))
     _check_action_unit(
         request.user,
         indicator.unit_id,
@@ -412,11 +416,13 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
     )
     if measurement:
         if measurement.source_monitoring_period_id:
-            raise PermissionDenied("Medições originadas no planejamento são editadas no período.")
+            raise PermissionDenied(
+                gettext("Measurements originated in the planning are edited in the period.")
+            )
         if measurement.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied("Somente medições editáveis podem ser alteradas.")
+            raise PermissionDenied(gettext("Only editable measurements can be changed."))
         if measurement.measured_by_id != request.user.pk:
-            raise PermissionDenied("Somente quem registrou a medição pode alterá-la.")
+            raise PermissionDenied(gettext("Only those who recorded the measurement can change it."))
     form = IndicatorMeasurementForm(request.POST or None, instance=measurement)
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
@@ -431,19 +437,22 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, "Medição salva como rascunho editável.")
+            messages.success(request, gettext("Measurement saved as editable draft."))
             return redirect("management:indicator-detail", pk=indicator.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": "Editar medição" if measurement else "Nova medição",
+            "title": gettext("Edit Measurement") if measurement else gettext("New measurement"),
             "cancel_url": reverse("management:indicator-detail", args=[indicator.pk]),
             "indicator": indicator,
             "measurement": measurement,
             "navigation_measurement_label": (
-                f"Medição {measurement.period_start:%d/%m/%Y}–{measurement.period_end:%d/%m/%Y}"
+                gettext("Measurement {value0}–{value1}").format(
+                    value0=localized_date(measurement.period_start),
+                    value1=localized_date(measurement.period_end),
+                )
                 if measurement
                 else ""
             ),
@@ -469,7 +478,7 @@ def measurement_submit(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={measurement.measured_by_id},
         )
         submit_measurement(measurement, request.user, reviewer)
-        messages.success(request, "Medição enviada ao revisor responsável.")
+        messages.success(request, gettext("Measurement sent to the responsible reviewer."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:indicator-detail", pk=measurement.indicator_id)
@@ -487,7 +496,7 @@ def measurement_return(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         return_measurement(measurement, request.user, reason=_posted_reason(request))
-        messages.success(request, "Medição devolvida para correção.")
+        messages.success(request, gettext("Measurement returned for correction."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:indicator-detail", pk=measurement.indicator_id)
@@ -505,7 +514,7 @@ def measurement_approve(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         approve_measurement(measurement, request.user)
-        messages.success(request, "Medição aprovada e bloqueada para edição.")
+        messages.success(request, gettext("Measurement approved and blocked for editing."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:indicator-detail", pk=measurement.indicator_id)
@@ -529,7 +538,7 @@ def measurement_reassign(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={measurement.measured_by_id},
         )
         reassign_measurement(measurement, request.user, reviewer, reason=reason)
-        messages.success(request, "Revisor da medição alterado.")
+        messages.success(request, gettext("Measurement reviewer changed."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:indicator-detail", pk=measurement.indicator_id)

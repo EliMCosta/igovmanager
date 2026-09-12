@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
 from core.permissions import scope_queryset
@@ -15,18 +16,18 @@ from governance.forms import FIELD_LABELS
 from governance.services import planning as domain
 
 TABS = (
-    ("overview", "Visão geral"),
-    ("preparation", "Preparação"),
-    ("needs", "Necessidades"),
-    ("plan", "Plano"),
-    ("execution", "Acompanhamento"),
-    ("versions", "Histórico e publicação"),
+    ("overview", gettext_lazy("Overview")),
+    ("preparation", gettext_lazy("Preparation")),
+    ("needs", gettext_lazy("Needs")),
+    ("plan", gettext_lazy("Plan")),
+    ("execution", gettext_lazy("Monitoring")),
+    ("versions", gettext_lazy("History and publication")),
 )
 SECTIONS = (
-    ("strategy", "Estratégia"),
-    ("actions", "Metas e ações"),
-    ("resources", "Recursos e riscos"),
-    ("approvals", "Revisar e submeter"),
+    ("strategy", gettext_lazy("Strategy")),
+    ("actions", gettext_lazy("Targets and actions")),
+    ("resources", gettext_lazy("Resources and risks")),
+    ("approvals", gettext_lazy("Review and submit")),
 )
 
 
@@ -41,7 +42,11 @@ def suggest_content_defaults(form, parent, actor):
             return
         form.initial[name] = value
         field = form.fields[name]
-        field.help_text = f"{field.help_text} {explanation} Revise antes de salvar.".strip()
+        field.help_text = (
+            gettext("{value0} {value1} Review before saving.")
+            .format(value0=f"{field.help_text}", value1=f"{explanation}")
+            .strip()
+        )
 
     context = None
     for name in ("document_revision", "strategic_objective", "goal", "action"):
@@ -66,7 +71,7 @@ def suggest_content_defaults(form, parent, actor):
             candidates = list(choices[:2])
             candidate = candidates[0] if len(candidates) == 1 else None
             if candidate:
-                suggest(name, candidate.pk, "Única opção disponível neste contexto.")
+                suggest(name, candidate.pk, gettext("Only option available in this context."))
         else:
             candidate = None
         if name in ("strategic_objective", "goal", "action"):
@@ -75,43 +80,51 @@ def suggest_content_defaults(form, parent, actor):
     if isinstance(form.instance, m.PlanningGoal) and context is not None:
         deadline = min(context.target_date, parent.end_date)
         if deadline >= parent.start_date:
-            suggest("target_date", deadline, "Prazo sugerido a partir do objetivo e da vigência do plano.")
+            suggest(
+                "target_date",
+                deadline,
+                gettext("The proposed deadline from the objective and duration of the plan."),
+            )
     elif isinstance(form.instance, m.PlanningAction) and context is not None:
-        suggest("planned_start", parent.start_date, "Início sugerido a partir da vigência do plano.")
-        suggest("planned_end", context.target_date, "Prazo sugerido a partir da meta.")
+        suggest("planned_start", parent.start_date, gettext("Suggested start from the duration of the plan."))
+        suggest("planned_end", context.target_date, gettext("Suggested deadline from the finish line."))
     elif isinstance(form.instance, m.PlanningMilestone) and context is not None:
-        suggest("due_date", context.planned_end, "Prazo sugerido a partir da ação.")
+        suggest("due_date", context.planned_end, gettext("Suggested deadline from the action."))
     if context is not None and "owner" in form.fields and context.owner.is_active:
-        suggest("owner", context.owner_id, "Responsável sugerido a partir do vínculo selecionado.")
+        suggest("owner", context.owner_id, gettext("Responsible suggested from the selected link."))
 
 
 GROUPS = {
     "preparation": (
-        ("referencia", m.PlanningReferenceDocument, "Referências"),
-        ("principio", m.PlanningPrinciple, "Princípios e diretrizes"),
-        ("secao-base", m.PlanningFoundationSection, "Seções complementares"),
+        ("referencia", m.PlanningReferenceDocument, gettext_lazy("References")),
+        ("principio", m.PlanningPrinciple, gettext_lazy("Principles and guidelines")),
+        ("secao-base", m.PlanningFoundationSection, gettext_lazy("Complementary sections")),
     ),
     "needs": (
-        ("swot", m.PlanningSWOTItem, "Análise SWOT"),
-        ("secao-base", m.PlanningFoundationSection, "Seções do diagnóstico"),
+        ("swot", m.PlanningSWOTItem, gettext_lazy("SWOT Analysis")),
+        ("secao-base", m.PlanningFoundationSection, gettext_lazy("Diagnostic sections")),
     ),
     "strategy": (
-        ("tema", m.PlanningStrategicTheme, "Temas"),
-        ("secao-plano", m.PlanningPlanSection, "Textos complementares"),
+        ("tema", m.PlanningStrategicTheme, gettext_lazy("Themes")),
+        ("secao-plano", m.PlanningPlanSection, gettext_lazy("Complementary texts")),
     ),
     "actions": (
-        ("anexo", m.PlanningAnnex, "Anexos temáticos"),
-        ("proposta-melhoria", m.PlanningImprovementProposal, "Propostas de melhoria recebidas"),
-        ("compromisso", m.PlanningManagementCommitment, "Compromissos de controles e continuidade"),
-        ("meta", m.PlanningGoal, "Metas"),
-        ("acao", m.PlanningAction, "Ações"),
-        ("marco", m.PlanningMilestone, "Marcos"),
+        ("anexo", m.PlanningAnnex, gettext_lazy("Thematic Annexes")),
+        (
+            "proposta-melhoria",
+            m.PlanningImprovementProposal,
+            gettext_lazy("Proposals for improvement received"),
+        ),
+        ("compromisso", m.PlanningManagementCommitment, gettext_lazy("Control commitments and continuity")),
+        ("meta", m.PlanningGoal, gettext_lazy("Targets")),
+        ("acao", m.PlanningAction, gettext_lazy("Actions")),
+        ("marco", m.PlanningMilestone, gettext_lazy("Milestones")),
     ),
     "resources": (
-        ("pessoal", m.PlanningPersonnelAction, "Pessoal"),
-        ("orcamento", m.PlanningBudgetItem, "Orçamento"),
-        ("risco", m.PlanningRisk, "Riscos"),
-        ("fator-critico", m.PlanningCriticalSuccessFactor, "Fatores críticos de sucesso"),
+        ("pessoal", m.PlanningPersonnelAction, gettext_lazy("Staff")),
+        ("orcamento", m.PlanningBudgetItem, gettext_lazy("Budget")),
+        ("risco", m.PlanningRisk, gettext_lazy("Risks")),
+        ("fator-critico", m.PlanningCriticalSuccessFactor, gettext_lazy("Critical success factors")),
     ),
 }
 
@@ -322,7 +335,7 @@ def workspace(request, cycle):
     if selected_id and revision is None:
         from django.http import Http404
 
-        raise Http404("Revisão inexistente neste ciclo.")
+        raise Http404(gettext("Nonexistent review in this cycle."))
     if revision is None:
         revision = next((r for r in revisions if r.state in {"DRAFT", "RETURNED", "REVIEW"}), None)
         revision = revision or next((p.current_revision for p in plans if p.current_revision_id), None)
@@ -487,13 +500,29 @@ def workspace(request, cycle):
     issue_links = []
     for message in issues:
         target = "approvals"
-        if any(word in message for word in ("necessidade", "meta", "ação", "destinação", "PDTI")):
+        if any(
+            word in message
+            for word in (
+                "necessidade",
+                "meta",
+                gettext("action"),
+                gettext("destination"),
+                gettext("IT tactical plan"),
+            )
+        ):
             target = "actions"
         if any(
-            word in message for word in ("pessoal", "orçamento", "orçamentário", "riscos", "fatores críticos")
+            word in message
+            for word in (
+                "pessoal",
+                gettext("budget"),
+                gettext("budget"),
+                "riscos",
+                gettext("critical factors"),
+            )
         ):
             target = "resources"
-        if any(word in message for word in ("OETIC", "indicador", "alinhamento")):
+        if any(word in message for word in (gettext("IT strategic objective"), "indicador", "alinhamento")):
             target = "strategy"
         destination = url("preparation") if "institucional vigente" in message else url("plan", target)
         issue_links.append((message, destination))
@@ -515,9 +544,9 @@ def workspace(request, cycle):
                     {
                         "message": f"{need.code}: "
                         + (
-                            "concluir triagem e alinhamento"
+                            gettext("complete triage and alignment")
                             if need.state == "SUBMITTED"
-                            else "corrigir e reenviar necessidade"
+                            else gettext("correct and resend need")
                         ),
                         "owner": cycle.owner if need.state == "SUBMITTED" else need.requester,
                         "url": url("needs") + f"#need-{need.pk}",
@@ -535,8 +564,10 @@ def workspace(request, cycle):
     if can_manage and gate_recorders is not None and not gate_recorders:
         overview_pending.append(
             {
-                "message": "Configurar um responsável elegível para registrar a decisão; submetente e registrador devem ser pessoas diferentes.",
-                "owner": "Administração de acessos e colegiado",
+                "message": gettext_lazy(
+                    "Setting up a responsible person eligible to register the decision; subject and registrar must be different people."
+                ),
+                "owner": gettext("Administration of accesses and colleges"),
                 "url": url(
                     "preparation" if preparation_editable else "needs" if diagnosis_editable else "plan",
                     "approvals",
@@ -599,7 +630,11 @@ def workspace(request, cycle):
         "editable": editable,
         "preparation_editable": preparation_editable,
         "diagnosis_editable": diagnosis_editable,
-        "triage_actions": (("return", "Devolver"), ("reject", "Rejeitar"), ("merge", "Fundir")),
+        "triage_actions": (
+            ("return", gettext("Return")),
+            ("reject", gettext("Reject")),
+            ("merge", gettext("Blend")),
+        ),
         "campaign": campaign,
         "needs": needs,
         "criteria": criteria,
@@ -671,11 +706,11 @@ def monitoring_workspace(period, user, *, mine=False):
     cycle = period.plan_revision.plan.cycle
     groups = []
     for kind, label, relation, field in (
-        ("objective", "Objetivos", "objective_updates", "objective_version"),
-        ("action", "Ações", "action_updates", "action"),
-        ("indicator", "Indicadores", "indicator_measurements", "commitment"),
-        ("budget", "Orçamento", "budget_updates", "budget_item"),
-        ("risk", "Riscos", "risk_updates", "risk"),
+        ("objective", gettext("Objectives"), "objective_updates", "objective_version"),
+        ("action", gettext("Actions"), "action_updates", "action"),
+        ("indicator", gettext("Indicators"), "indicator_measurements", "commitment"),
+        ("budget", gettext("Budget"), "budget_updates", "budget_item"),
+        ("risk", gettext("Risks"), "risk_updates", "risk"),
     ):
         updates = {getattr(x, field + "_id"): x for x in getattr(period, relation).all()}
         previous_period = (
@@ -771,9 +806,9 @@ def planning_form_sections(form):
     main, optional = [], []
     for field in form:
         (optional if field.name in optional_names and not field.field.required else main).append(field)
-    result = [{"title": "Dados principais", "fields": main, "secondary": False}]
+    result = [{"title": gettext_lazy("Main data"), "fields": main, "secondary": False}]
     if optional:
         result.append(
-            {"title": "Vínculos e informações complementares", "fields": optional, "secondary": True}
+            {"title": gettext_lazy("Links and additional information"), "fields": optional, "secondary": True}
         )
     return result

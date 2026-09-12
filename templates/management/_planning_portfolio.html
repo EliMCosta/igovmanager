@@ -1,3 +1,4 @@
-{% if plan.kind != 'PETI' %}
-<p>{% if plan.visible_portfolio %}{% module_link 'management:ppm-detail' hide %}<a href="{% url 'management:ppm-detail' 'portfolio' plan.visible_portfolio.pk %}">Portfólio {{ plan.visible_portfolio.title }}</a>{% endmodule_link %}{% elif can_manage %}{% module_link 'management:planning-portfolio' hide %}<a href="{% url 'management:planning-portfolio' plan.pk %}">Associar portfólio do PDTI</a>{% endmodule_link %}{% endif %}</p>
+{% load i18n %}
+{% if plan.kind != _("IT strategic plan") %}
+<p>{% if plan.visible_portfolio %}{% module_link "management:ppm-detail" hide %}<a href="{% url 'management:ppm-detail' 'portfolio' plan.visible_portfolio.pk %}">{% translate "Portfolio" %} {{ plan.visible_portfolio.title }}</a>{% endmodule_link %}{% elif can_manage %}{% module_link "management:planning-portfolio" hide %}<a href="{% url 'management:planning-portfolio' plan.pk %}">{% translate "Associate IT Tactical Plan portfolio" %}</a>{% endmodule_link %}{% endif %}</p>
 {% endif %}

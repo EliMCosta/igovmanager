@@ -9,7 +9,9 @@ from django.db.models import Max, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils.http import content_disposition_header, http_date
+from django.utils.translation import get_language, gettext
 
+from core.localization import snapshot_choice_code
 from core.spreadsheets import safe_csv_writer
 from governance.models import (
     GuidingDocument,
@@ -60,7 +62,7 @@ def _search_snapshots(snapshots, query: str):
 def _invalid_search_response(request: HttpRequest) -> HttpResponse:
     return _cache_response(
         request,
-        HttpResponse("A pesquisa não pode exceder 100 caracteres.", status=400),
+        HttpResponse(gettext("Search cannot exceed 100 characters."), status=400),
     )
 
 
@@ -113,8 +115,8 @@ def home(request: HttpRequest) -> HttpResponse:
             (_decimal(item.payload.get("current_value")) for item in contracts), Decimal("0")
         ),
         "risk_count": sum(
-            item.payload.get("renewal_state")
-            in {"Iniciar renovação", "Renovação urgente", "Vencido", "Sem data"}
+            snapshot_choice_code(item.payload.get("renewal_state"), "RenewalState")
+            in {"START", "URGENT", "EXPIRED", "NO_DATE"}
             for item in contracts
         ),
         "institutional": institutional,
@@ -146,23 +148,23 @@ def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpR
 
 
 def services(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.SERVICE, "Catálogo de serviços")
+    return resource_list(request, PublicationResource.SERVICE, gettext("Service Catalogue"))
 
 
 def processes(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.PROCESS, "Catálogo de processos de TI")
+    return resource_list(request, PublicationResource.PROCESS, gettext("Catalog of IT processes"))
 
 
 def suppliers(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.SUPPLIER, "Fornecedores")
+    return resource_list(request, PublicationResource.SUPPLIER, gettext("Suppliers"))
 
 
 def contracts(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.CONTRACT, "Contratos")
+    return resource_list(request, PublicationResource.CONTRACT, gettext("Contracts"))
 
 
 def planning(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.PLAN, "Planejamento de TIC")
+    return resource_list(request, PublicationResource.PLAN, gettext("IT planning"))
 
 
 def _public_guiding_document_snapshots():
@@ -193,21 +195,30 @@ def contracts_csv(request: HttpRequest) -> HttpResponse:
     if request.GET:
         return _cache_response(
             request,
-            HttpResponse("Esta exportação não aceita parâmetros de consulta.", status=400),
+            HttpResponse(gettext("This export does not accept query parameters."), status=400),
         )
     snapshots = published_snapshots(PublicationResource.CONTRACT)
     count = snapshots.count()
     if count > PUBLIC_CONTRACT_EXPORT_MAX_ITEMS:
         return _cache_response(
             request,
-            HttpResponse("A exportação excede o limite de 10.000 contratos.", status=413),
+            HttpResponse(gettext("Exports exceed the limit of 10,000 contracts."), status=413),
         )
     writer = safe_csv_writer(_CsvEcho(), delimiter=";", lineterminator="\n")
 
     def rows():
         yield b"\xef\xbb\xbf"
         yield writer.writerow(
-            ["Contrato", "Fornecedor", "CNPJ", "Objeto", "Início", "Fim", "Valor", "Situação"]
+            [
+                gettext("Contract"),
+                gettext("Supplier"),
+                gettext("Tax identifier"),
+                gettext("Subject matter"),
+                gettext("Start"),
+                gettext("End"),
+                gettext("Amount"),
+                gettext("Status"),
+            ]
         ).encode("utf-8")
         for snapshot in snapshots.iterator(chunk_size=200):
             data = snapshot.payload
@@ -227,8 +238,8 @@ def contracts_csv(request: HttpRequest) -> HttpResponse:
     response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = 'attachment; filename="contratos-publicados.csv"'
     version = _public_corpus_last_modified()
-    checksum = hashlib.sha256(f"contracts:{count}:{version}".encode()).hexdigest()
-    return _cache_response(request, response, checksum)
+    checksum = hashlib.sha256(f"contracts:{count}:{version}:{get_language()}".encode()).hexdigest()
+    return _cache_response(request, response, checksum, include_last_modified=False)
 
 
 def resource_detail(request: HttpRequest, resource_type: str, slug: str) -> HttpResponse:

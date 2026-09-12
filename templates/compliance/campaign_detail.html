@@ -1,34 +1,35 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% block title %}{{ campaign.name }}{% endblock %}
 {% block content %}
 <div class="content-heading">
   <div>
-    <span class="eyebrow">{{ campaign.program.code }} · linha de base r{{ campaign.baseline.revision }}</span>
+    <span class="eyebrow">{{ campaign.program.code }} {% translate "· baseline r" %}{{ campaign.baseline.revision }}</span>
     <h1>{{ campaign.name }}</h1>
-    <p>{{ campaign.starts_on|date:"d/m/Y" }} a {{ campaign.due_date|date:"d/m/Y" }} · {{ campaign.get_status_display }}</p>
+    <p>{{ campaign.starts_on|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ campaign.due_date|date:"SHORT_DATE_FORMAT" }} · {{ campaign.get_status_display }}</p>
   </div>
-  {% if can_export %}{% module_link 'compliance:report-request' hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}" title="Exportar resultados" aria-label="Exportar resultados">{% include "_action_icon.html" with name="download" label="Exportar resultados" %}</a>{% endmodule_link %}{% endif %}
+  {% if can_export %}{% module_link "compliance:report-request" hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}" title="{% translate "Export Results" %}" aria-label="{% translate "Export Results" %}">{% include "_action_icon.html" with name="download" label=_("Export Results") %}</a>{% endmodule_link %}{% endif %}
   {% if can_manage and campaign.status == 'ACTIVE' %}
     <details class="sensitive-action">
-      <summary class="btn btn-outline-danger">Cancelar campanha</summary>
-      {% module_link 'compliance:campaign-cancel' hide %}<form class="panel mt-2" method="post" action="{% url 'compliance:campaign-cancel' campaign.pk %}">
+      <summary class="btn btn-outline-danger">{% translate "Cancel campaign" %}</summary>
+      {% module_link "compliance:campaign-cancel" hide %}<form class="panel mt-2" method="post" action="{% url 'compliance:campaign-cancel' campaign.pk %}">
         {% csrf_token %}
-        <label class="form-label" for="campaign-cancel-reason">Justificativa *</label>
+        <label class="form-label" for="campaign-cancel-reason">{% translate "Rationale *" %}</label>
         <textarea class="form-control" id="campaign-cancel-reason" name="reason" rows="3" required></textarea>
-        <button class="btn btn-danger btn-sm mt-3" data-confirm="As avaliações abertas serão preservadas somente para histórico. Confirma o cancelamento?">Confirmar cancelamento</button>
+        <button class="btn btn-danger btn-sm mt-3" data-confirm="{% translate "Open reviews will be preserved for history only. Can you confirm the cancellation?" %}">{% translate "Confirm cancellation" %}</button>
       </form>{% endmodule_link %}
     </details>
   {% endif %}
 </div>
 
 {% if campaign.status == 'CANCELLED' %}
-  <div class="alert alert-secondary"><strong>Campanha cancelada.</strong> {{ campaign.cancellation_reason }}{% if campaign.cancelled_by %}<br><small>Por {{ campaign.cancelled_by.get_full_name|default:campaign.cancelled_by.username }}, em {{ campaign.cancelled_at|date:"d/m/Y H:i" }}.</small>{% endif %}</div>
+  <div class="alert alert-secondary"><strong>{% translate "Campaign cancelled." %}</strong> {{ campaign.cancellation_reason }}{% if campaign.cancelled_by %}<br><small>{% translate "For" %} {{ campaign.cancelled_by.get_full_name|default:campaign.cancelled_by.username }}{% translate "," %} {{ campaign.cancelled_at|date:"SHORT_DATETIME_FORMAT" }}.</small>{% endif %}</div>
 {% endif %}
 
 <div class="panel table-responsive operational-table">
   <table class="table">
-    <thead><tr><th>Controle</th><th>Executor da 1ª linha</th><th>Revisor da 2ª linha</th><th>Resultado</th><th>Situação</th></tr></thead>
-    <tbody>{% for item in assessments %}<tr><td data-label="Controle">{% module_link 'compliance:assessment-detail' %}<a href="{% url 'compliance:assessment-detail' item.pk %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}</td><td data-label="Executor">{{ item.executor }}</td><td data-label="Revisor">{{ item.reviewer|default:"Não atribuído" }}</td><td data-label="Resultado">{{ item.get_result_display|default:"—" }}</td><td data-label="Situação">{{ item.get_state_display }}</td></tr>{% empty %}<tr><td colspan="5">Nenhuma avaliação nesta campanha.</td></tr>{% endfor %}</tbody>
+    <thead><tr><th>{% translate "Control" %}</th><th>{% translate "1st row executioner" %}</th><th>{% translate "2nd row reviewer" %}</th><th>{% translate "Result" %}</th><th>{% translate "Status" %}</th></tr></thead>
+    <tbody>{% for item in assessments %}<tr><td data-label="{% translate "Control" %}">{% module_link "compliance:assessment-detail" %}<a href="{% url 'compliance:assessment-detail' item.pk %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}</td><td data-label="{% translate "Executor" %}">{{ item.executor }}</td><td data-label="{% translate "Reviewer" %}">{{ item.reviewer|default:_("Not allocated") }}</td><td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td><td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No reviews in this campaign." %}</td></tr>{% endfor %}</tbody>
   </table>
 </div>
 {% endblock %}

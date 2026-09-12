@@ -19,8 +19,8 @@
   const workAdd = (value, count) => { const direction = Math.sign(count); while (count) { value = add(value, direction); if (working(value)) count -= direction; } return value; };
   const duration = task => { let count = 0; for (let day = task.start; day <= task.end; day = add(day, 1)) if (working(day)) count++; return Math.max(1, count); };
   const escape = value => { const span = document.createElement("span"); span.textContent = value; return span.innerHTML; };
-  const labels = { TODO: "A fazer", IN_PROGRESS: "Em andamento", WAITING: "Aguardando", BLOCKED: "Bloqueada", DONE: "Concluída", CANCELLED: "Cancelada" };
-  const actions = { start: "Iniciar / retomar", wait: "Aguardar", block: "Bloquear", done: "Concluir", cancel: "Cancelar tarefa", reopen: "Reabrir" };
+  const labels = { TODO: gettext("To do"), IN_PROGRESS: gettext("In progress"), WAITING: gettext("Waiting"), BLOCKED: gettext("Blocked"), DONE: gettext("Completed"), CANCELLED: gettext("Cancelled") };
+  const actions = { start: gettext("Start / resume"), wait: gettext("Wait"), block: gettext("Block"), done: gettext("Finish"), cancel: gettext("Cancel Task"), reopen: gettext("Reopen") };
   const targets = { start: "IN_PROGRESS", wait: "WAITING", block: "BLOCKED", done: "DONE", cancel: "CANCELLED", reopen: "TODO" };
   const storageKey = `gantt-view:${base.project}`;
   let active = false, busy = false, selected = null, selectedLink = null, linking = null, pointer = null;
@@ -90,17 +90,17 @@
     };
     tasks.filter(task => !current(task.parent)).forEach(roll);
     for (const task of tasks) {
-      task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : "Fila de tarefas");
+      task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : gettext("To-do queue"));
       task.status_label = labels[task.status];
       task.structure_role = task.structure_role || (task.type === "PACKAGE" ? (task.parent ? "WORK_PACKAGE" : "DELIVERY") : task.type === "MILESTONE" ? "MILESTONE" : current(task.parent)?.type === "ACTIVITY" ? "SUBTASK" : "TASK");
-      task.structure_label = { DELIVERY: "Entrega/Fase", WORK_PACKAGE: "Pacote de trabalho", TASK: "Tarefa", SUBTASK: "Subtarefa", MILESTONE: "Marco" }[task.structure_role];
+      task.structure_label = { DELIVERY: gettext("Delivery / phase"), WORK_PACKAGE: gettext("Work Package"), TASK: gettext("Task"), SUBTASK: gettext("Subtask"), MILESTONE: gettext("Milestone") }[task.structure_role];
       task.progress = task.leaf_total ? Math.round(task.leaf_done * 100 / task.leaf_total) : task.status === "DONE" ? 100 : 0;
     }
     const ordered = [];
     const visit = task => { ordered.push(task); tasks.filter(child => child.parent === task.id).forEach(visit); };
     tasks.filter(task => !current(task.parent)).forEach(visit);
     tasks = ordered;
-    if (selected && !current(selected)) { selected = null; $("[data-gantt-selection]").replaceChildren(node("span", "Selecione uma tarefa para editar.")); }
+    if (selected && !current(selected)) { selected = null; $("[data-gantt-selection]").replaceChildren(node("span", gettext("Select a task to edit."))); }
     if (selectedLink && !dependencies.some(dep => dep.id === selectedLink)) selectedLink = null;
   }
 
@@ -111,15 +111,15 @@
     $("[data-gantt-review]").disabled = busy || !history.length;
     $("[data-gantt-new]").disabled = busy || !base.can_create;
     $("[data-gantt-discard]").disabled = busy;
-    $("[data-gantt-discard]").textContent = history.length ? "Descartar e sair" : "Sair da edição";
+    $("[data-gantt-discard]").textContent = history.length ? gettext("Discard and exit") : gettext("Exit editing");
     root.setAttribute("aria-busy", String(busy));
   }
 
   function push(batch) {
     if (busy || !batch.length) return;
-    if (operations().length + batch.length > 200) { say("O rascunho atingiu o limite de alterações. Aplique ou desfaça alterações antes de continuar."); return; }
+    if (operations().length + batch.length > 200) { say(gettext("The draft has reached the limit of changes. Apply or undo changes before continuing.")); return; }
     history.push(batch); future = []; reviewToken = null; previewChanges = [];
-    derive(); draw(); controls(); say(`${operations().length} alterações pendentes. Revise para aplicar.`);
+    derive(); draw(); controls(); say(interpolate(ngettext("%(value0)s pending change.", "%(value0)s pending changes.", operations().length), {value0: operations().length}, true));
   }
 
   function choose(id, focus = false, toggle = false, preserve = false) {
@@ -137,12 +137,12 @@
     const task = current(id);
     if (task) {
       const selection = $("[data-gantt-selection]");
-      selection.replaceChildren(node("span", `${selectedIds.size} selecionada(s) · Ctrl + clique para selecionar`), node("strong", task.title), node("span", `${task.structure_label ? `${task.structure_label} · ` : ""}${task.status_label} · ${task.assignee_name} · ${task.start || "Sem início"} → ${task.end || "Sem término"}`),
-        button("Editar tarefa", () => taskPanel(id)), button("Dependências", () => dependencyPanel(id)));
-      if (detailURLs.get(id)) selection.append(node("a", "Ver detalhes", { href: detailURLs.get(id) }));
-      if (!canDates(task)) selection.append(node("span", isGroup(task) ? "Datas calculadas pelos filhos." : task.capabilities.reason || "Esta tarefa não permite reagendamento."));
+      selection.replaceChildren(node("span", interpolate(gettext("%(value0)s selected · Ctrl + click to select"), {value0: selectedIds.size}, true)), node("strong", task.title), node("span", `${task.structure_label ? `${task.structure_label} · ` : ""}${task.status_label} · ${task.assignee_name} · ${task.start || gettext("No start date")} → ${task.end || gettext("No end date")}`),
+        button(gettext("Edit Task"), () => taskPanel(id)), button(gettext("Dependencies"), () => dependencyPanel(id)));
+      if (detailURLs.get(id)) selection.append(node("a", gettext("View details"), { href: detailURLs.get(id) }));
+      if (!canDates(task)) selection.append(node("span", isGroup(task) ? gettext("Dates calculated by the children.") : task.capabilities.reason || gettext("This task does not allow rescheduling.")));
     }
-    if (!task) $("[data-gantt-selection]").replaceChildren(node("span", "0 selecionadas · Ctrl + clique para selecionar"));
+    if (!task) $("[data-gantt-selection]").replaceChildren(node("span", gettext("0 selected · Ctrl + click to select")));
     if (focus) host.focus({ preventScroll: true });
   }
 
@@ -153,12 +153,12 @@
     selectedIds = new Set([...selectedIds].filter(id => shownIds.has(id)));
     if (selected && !shownIds.has(selected)) {
       selected = [...selectedIds].at(-1) || null;
-      if (!selected) $("[data-gantt-selection]").replaceChildren(node("span", "0 selecionadas · Ctrl + clique para selecionar"));
+      if (!selected) $("[data-gantt-selection]").replaceChildren(node("span", gettext("0 selected · Ctrl + click to select")));
     }
     const hierarchyControls = $("[data-hierarchy-controls]");
     if (hierarchyControls) hierarchyControls.hidden = !tasks.some(isGroup);
     const heading = node("div", null, { class: "project-gantt-list-heading" });
-    heading.append(node("span", "Item do cronograma / responsável"), node("span", "Progresso"));
+    heading.append(node("span", gettext("Schedule item / responsible")), node("span", gettext("Progress")));
     list.replaceChildren(heading);
     for (const task of rows) {
       const row = node("div", null, { class: `project-gantt-row project-status-${task.status.toLowerCase()}${isGroup(task) ? " is-group" : ""}`, "data-gantt-row": task.id, "data-structure-role": task.structure_role });
@@ -180,7 +180,7 @@
       if (["DELIVERY", "WORK_PACKAGE"].includes(task.structure_role)) description.append(node("span", "", {
         class: `project-gantt-kind project-gantt-kind-${task.structure_role.toLowerCase()}`, "aria-hidden": "true", title: task.structure_label,
       }));
-      description.append([task.structure_label, task.status_label, task.assignee_name || "Fila de tarefas"].filter(Boolean).join(" · "));
+      description.append([task.structure_label, task.status_label, task.assignee_name || gettext("To-do queue")].filter(Boolean).join(" · "));
       copy.append(title, description);
       const locate = button(`${task.progress}% →`, () => { choose(task.id, true); chart?.set_scroll_position(task.start); });
       locate.className = "project-gantt-locate"; locate.setAttribute("aria-label", `Localizar ${task.title}`);
@@ -191,7 +191,7 @@
     }
     host.replaceChildren(); chart = null;
     if (!rows.length) {
-      host.append(node("p", "Nenhum item programado nesta seleção. Use Nova tarefa ou selecione um item sem programação.", { class: "p-3" }));
+      host.append(node("p", gettext("No item programmed in this selection. Use New task or select an item without programming."), { class: "p-3" }));
       list.style.height = "120px";
       if (selected) choose(selected, false, false, true);
       return;
@@ -202,16 +202,16 @@
       dependencies: dependencies.filter(dep => dep.successor === task.id && shown.has(dep.predecessor)).map(dep => dep.predecessor),
       custom_class: `project-status-${task.status.toLowerCase()}`,
     })), {
-      view_mode: scale.value, language: "pt", readonly: true, bar_height: 14, padding: 17,
+      view_mode: scale.value, language: window.govticLocale.language.split('-')[0], readonly: true, bar_height: 14, padding: 17,
       upper_header_height: 36, lower_header_height: 30, container_height: Math.min(480, 76 + rows.length * 31 + 18),
       infinite_padding: false, scroll_to: rows.map(task => task.start).sort()[0], auto_move_label: false,
       move_dependencies: false, snap_at: "1d", popup: false, today_button: false,
-      is_weekend: day => !working(key(day)), holidays: { "#f1f4f9": "weekend", "#fff0f3": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: escape(day.label || "Exceção de calendário") })) },
+      is_weekend: day => !working(key(day)), holidays: { "#f1f4f9": "weekend", "#fff0f3": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: escape(day.label || gettext("Calendar exception")) })) },
     });
     for (const wrapper of host.querySelectorAll(".bar-wrapper")) {
       const task = current(wrapper.dataset.id), bar = wrapper.querySelector(".bar");
       wrapper.setAttribute("role", "button"); wrapper.setAttribute("tabindex", "0");
-      wrapper.setAttribute("aria-label", `${task.title}, ${task.structure_label}, ${task.status_label}, ${task.progress}% concluído, ${task.start} a ${task.end}. Enter para editar.`);
+      wrapper.setAttribute("aria-label", interpolate(gettext("%(value0)s, %(value1)s, %(value2)s, %(value3)s% completed, %(value4)s to %(value5)s. Enter to edit."), {value0: task.title, value1: task.structure_label, value2: task.status_label, value3: task.progress, value4: task.start, value5: task.end}, true));
       const x = Number(bar.getAttribute("x")), y = Number(bar.getAttribute("y")), width = Number(bar.getAttribute("width"));
       const height = Number(bar.getAttribute("height"));
       if (task.type === "MILESTONE") {
@@ -233,7 +233,7 @@
       if (!isGroup(task)) for (const port of ["S", "F"]) wrapper.append(svg("circle", {
         cx: port === "S" ? x - 11 : x + (task.type === "MILESTONE" ? 14 : width) + 11,
         cy: y + height / 2, r: 6, "data-gesture": "link", "data-port": port, class: "gantt-link-target",
-        "aria-label": `${port === "S" ? "Início" : "Término"} de ${task.title}`, role: "button",
+        "aria-label": interpolate(gettext("%(point)s of %(task)s"), {point: port === "S" ? gettext("Start") : gettext("End"), task: task.title}, true), role: "button",
       }));
     }
     window.GanttGroups.render(host, tasks);
@@ -279,31 +279,31 @@
   function taskPanel(id = null, initialDay = null) {
     if (busy) return;
     const task = id ? current(id) : null;
-    if (!task && !base.can_create) { say("Você não tem permissão para criar tarefas neste projeto."); return; }
+    if (!task && !base.can_create) { say(gettext("You are not allowed to create tasks in this project.")); return; }
     if (task) { selected = id; if (!selectedIds.has(id)) selectedIds = new Set([id]); }
-    const content = panel(task ? "Editar tarefa" : "Nova tarefa");
+    const content = panel(task ? gettext("Edit Task") : gettext("New Task"));
     const form = node("form", null); content.append(form);
     if (!task) {
       const unplanned = tasks.filter(item => !item.start || !item.end);
       if (unplanned.length) {
-        const picker = field(form, "Ou programar tarefa existente", "existing", "", [{ id: "", label: "Criar nova" }, ...unplanned.map(item => ({ id: item.id, label: item.title }))]);
+        const picker = field(form, gettext("Or program existing task"), "existing", "", [{ id: "", label: gettext("Create New") }, ...unplanned.map(item => ({ id: item.id, label: item.title }))]);
         picker.addEventListener("change", () => { if (picker.value) taskPanel(picker.value); });
       }
     }
-    const title = field(form, "Título", "title", task?.title || ""); title.required = true; title.maxLength = 240;
-    const start = field(form, "Início", "start", task?.start || initialDay || defaultDay()); start.required = true;
-    const end = field(form, "Término", "end", task?.end || initialDay || start.value); end.required = true;
+    const title = field(form, gettext("Title"), "title", task?.title || ""); title.required = true; title.maxLength = 240;
+    const start = field(form, gettext("Start"), "start", task?.start || initialDay || defaultDay()); start.required = true;
+    const end = field(form, gettext("End"), "end", task?.end || initialDay || start.value); end.required = true;
     for (const input of [start, end]) { input.min = base.start; input.max = base.end; }
-    const assignee = field(form, "Responsável", "assignee", task?.assignee ?? base.actor, [{ id: "", label: "Fila de tarefas" }, ...base.users]);
-    const reason = field(form, "Justificativa (quando exigida)", "justification"); reason.maxLength = 4000;
+    const assignee = field(form, gettext("Owner"), "assignee", task?.assignee ?? base.actor, [{ id: "", label: gettext("To-do queue") }, ...base.users]);
+    const reason = field(form, gettext("Justification (when required)"), "justification"); reason.maxLength = 4000;
     let type, parent, role, capability, criteria, action;
     if (!task) {
-      type = field(form, "Tipo", "structure_type", "ACTIVITY", [{ id: "ACTIVITY", label: "Tarefa" }, { id: "MILESTONE", label: "Marco" }]);
+      type = field(form, gettext("Type"), "structure_type", "ACTIVITY", [{ id: "ACTIVITY", label: gettext("Task") }, { id: "MILESTONE", label: gettext("Milestone") }]);
       const parents = base.tasks.filter(item => item.type !== "MILESTONE" && !item.source_managed && !["DONE", "CANCELLED"].includes(item.status));
       const deliveries = parents.filter(item => item.structure_role === "DELIVERY");
-      parent = field(form, "Agrupador", "parent", deliveries.length === 1 ? deliveries[0].id : "", [{ id: "", label: "Selecione" }, ...parents.map(item => ({ id: item.id, label: item.title }))]);
+      parent = field(form, gettext("Parent item"), "parent", deliveries.length === 1 ? deliveries[0].id : "", [{ id: "", label: gettext("Select") }, ...parents.map(item => ({ id: item.id, label: item.title }))]);
       parent.required = true;
-      form.append(node("p", "Para passos simples de uma tarefa, prefira o checklist. Subtarefas continuam disponíveis.", { class: "small text-muted" }));
+      form.append(node("p", gettext("For simple steps of a task, prefer the checklist. Subtasks remain available."), { class: "small text-muted" }));
       type.addEventListener("change", () => {
         for (const option of parent.options) {
           const candidate = current(option.value);
@@ -311,9 +311,9 @@
         }
         if (parent.selectedOptions[0]?.disabled) parent.value = "";
       });
-      role = field(form, "Papel requerido (fila de tarefas)", "required_role", "", [{ id: "", label: "Nenhum" }, ...base.roles]);
-      capability = field(form, "Permissão requerida (fila de tarefas)", "required_capability", "", [{ id: "", label: "Nenhuma" }, ...base.capabilities]);
-      criteria = field(form, "Critérios de aceite", "acceptance_criteria");
+      role = field(form, gettext("Required role (to-do line)"), "required_role", "", [{ id: "", label: gettext("None") }, ...base.roles]);
+      capability = field(form, gettext("Permission requested (to-do list)"), "required_capability", "", [{ id: "", label: gettext("None") }, ...base.capabilities]);
+      criteria = field(form, gettext("Acceptance criteria"), "acceptance_criteria");
       type.addEventListener("change", () => { end.disabled = type.value === "MILESTONE"; if (end.disabled) end.value = start.value; });
       start.addEventListener("change", () => { if (type.value === "MILESTONE") end.value = start.value; });
     } else {
@@ -321,22 +321,22 @@
       assignee.disabled = task.source_managed || ["DONE", "CANCELLED"].includes(task.status) || !task.capabilities.assign;
       start.disabled = end.disabled = !canDates(task);
       if (task.type === "MILESTONE") { end.disabled = true; start.addEventListener("change", () => { end.value = start.value; }); }
-      action = field(form, "Alterar situação", "action", "", [{ id: "", label: "Manter situação" }, ...draftActions(task).map(value => ({ id: value, label: actions[value] }))]);
-      content.append(button("Dependências", () => dependencyPanel(id)));
-      if (!canDates(task)) form.append(node("p", task.capabilities.reason || "Datas indisponíveis para esta tarefa."));
+      action = field(form, gettext("Change status"), "action", "", [{ id: "", label: gettext("Keep status") }, ...draftActions(task).map(value => ({ id: value, label: actions[value] }))]);
+      content.append(button(gettext("Dependencies"), () => dependencyPanel(id)));
+      if (!canDates(task)) form.append(node("p", task.capabilities.reason || gettext("Dates unavailable for this task.")));
     }
     const error = node("p", "", { role: "alert", class: "project-text-overdue" }); form.append(error);
-    form.append(node("button", "Adicionar ao rascunho", { type: "submit", class: "btn btn-primary" }), button("Fechar", closePanel));
+    form.append(node("button", gettext("Add to draft"), { type: "submit", class: "btn btn-primary" }), button(gettext("Close"), closePanel));
     form.addEventListener("submit", event => {
       event.preventDefault();
       if (busy) return;
       const batch = [];
       if (!task || canDates(task)) {
-        if (start.value > end.value || !working(start.value) || !working(end.value)) { error.textContent = "Informe datas ordenadas em dias úteis."; return; }
+        if (start.value > end.value || !working(start.value) || !working(end.value)) { error.textContent = gettext("Report ordered dates on business days."); return; }
       }
       if (!task) {
-        if (!assignee.value && !role.value && !capability.value) { error.textContent = "Informe um responsável ou uma função requerida."; return; }
-        if (role.value && capability.value) { error.textContent = "Selecione um papel ou uma permissão, nunca ambos."; return; }
+        if (!assignee.value && !role.value && !capability.value) { error.textContent = gettext("Inform a responsible person or a required function."); return; }
+        if (role.value && capability.value) { error.textContent = gettext("Select a role or permission, never both."); return; }
         selected = `new:${++nextRef}`; selectedIds = new Set([selected]);
         batch.push({ type: "create", ref: selected, title: title.value, start: start.value, end: end.value,
           structure_type: type.value, parent: parent.value || null, assignee: assignee.value ? Number(assignee.value) : null,
@@ -346,7 +346,7 @@
         if (!start.disabled && (start.value !== task.start || end.value !== task.end)) batch.push({ type: "dates", ref: id, start: start.value, end: end.value });
         if (!assignee.disabled && String(assignee.value) !== String(task.assignee ?? "")) batch.push({ type: "assign", ref: id, assignee: assignee.value ? Number(assignee.value) : null, justification: reason.value });
         if (action.value) batch.push({ type: "transition", ref: id, action: action.value, justification: reason.value });
-        if (batch.some(op => (op.type === "assign" && op.assignee === null) || (op.type === "transition" && ["wait", "block", "cancel", "reopen"].includes(op.action))) && !reason.value.trim()) { error.textContent = "Informe a justificativa da ação."; return; }
+        if (batch.some(op => (op.type === "assign" && op.assignee === null) || (op.type === "transition" && ["wait", "block", "cancel", "reopen"].includes(op.action))) && !reason.value.trim()) { error.textContent = gettext("Please state the justification for the action."); return; }
       }
       closePanel(); push(batch);
     });
@@ -355,35 +355,35 @@
   function dependencyPanel(id, depId = null, successorId = null, remove = false) {
     if (busy) return;
     const dep = dependencies.find(item => item.id === depId);
-    const content = panel(dep ? "Editar dependência" : "Dependências");
+    const content = panel(dep ? gettext("Edit Dependency") : gettext("Dependencies"));
     const form = node("form", null); content.append(form);
     const choices = tasks.filter(task => !isGroup(task) && task.start && task.end).map(task => ({ id: task.id, label: task.title }));
     const external = dep && !current(dep.predecessor);
-    const predecessorChoices = external ? [{ id: dep.predecessor, label: dep.predecessor_title || base.dependencies.find(item => item.id === dep.id)?.predecessor_title || "Predecessora externa" }, ...choices] : choices;
-    const predecessor = field(form, "Predecessora", "predecessor", dep?.predecessor || id, predecessorChoices);
-    const successor = field(form, "Sucessora", "successor", dep?.successor || successorId || "", [{ id: "", label: "Selecione" }, ...choices.filter(choice => !current(choice.id).source_managed)]);
+    const predecessorChoices = external ? [{ id: dep.predecessor, label: dep.predecessor_title || base.dependencies.find(item => item.id === dep.id)?.predecessor_title || gettext("External Predecessor") }, ...choices] : choices;
+    const predecessor = field(form, gettext("Predecessor"), "predecessor", dep?.predecessor || id, predecessorChoices);
+    const successor = field(form, gettext("Successor"), "successor", dep?.successor || successorId || "", [{ id: "", label: gettext("Select") }, ...choices.filter(choice => !current(choice.id).source_managed)]);
     if (external) { predecessor.disabled = true; successor.disabled = true; }
-    const dependencyType = field(form, "Tipo de dependência", "dependency_type", dep?.dependency_type || "FS", [{ id: "FS", label: "FS · Término → início" }, { id: "SS", label: "SS · Início → início" }, { id: "FF", label: "FF · Término → término" }, { id: "SF", label: "SF · Início → término" }]);
-    const lag = field(form, "Intervalo em dias úteis", "lag", dep?.lag || 0); lag.min = 0; lag.max = 3650; lag.required = true;
-    const reason = field(form, "Justificativa da alteração / remoção", "justification"); reason.required = !!dep;
+    const dependencyType = field(form, gettext("Type of dependency"), "dependency_type", dep?.dependency_type || "FS", [{ id: "FS", label: gettext("FS · Finish → Start") }, { id: "SS", label: gettext("SS · Start → Start") }, { id: "FF", label: gettext("FF · Finish → Finish") }, { id: "SF", label: gettext("SF · Start → Finish") }]);
+    const lag = field(form, gettext("Interval in business days"), "lag", dep?.lag || 0); lag.min = 0; lag.max = 3650; lag.required = true;
+    const reason = field(form, gettext("Justification of the change/removal"), "justification"); reason.required = !!dep;
     const error = node("p", "", { role: "alert", class: "project-text-overdue" }); form.append(error);
     const commit = deleting => {
       if (busy) return;
-      if (dep && !reason.value.trim()) { error.textContent = "Informe a justificativa."; return; }
-      if (!deleting && (!successor.value || predecessor.value === successor.value)) { error.textContent = "Selecione duas tarefas diferentes."; return; }
+      if (dep && !reason.value.trim()) { error.textContent = gettext("Please state the justification."); return; }
+      if (!deleting && (!successor.value || predecessor.value === successor.value)) { error.textContent = gettext("Select two different tasks."); return; }
       const op = deleting ? { type: "remove_dependency", ref: dep.id, justification: reason.value } : {
         type: "dependency", ref: dep?.id || `link:${++nextRef}`, predecessor: predecessor.value, successor: successor.value, dependency_type: dependencyType.value, lag: Number(lag.value), justification: reason.value,
       };
       closePanel(); selectedLink = null; linking = null; push([op]);
     };
-    form.append(node("button", remove ? "Manter e editar ligação" : "Adicionar ao rascunho", { type: "submit", class: "btn btn-primary" }));
+    form.append(node("button", remove ? gettext("Maintain and edit connection") : gettext("Add to draft"), { type: "submit", class: "btn btn-primary" }));
     form.addEventListener("submit", event => { event.preventDefault(); commit(false); });
-    if (dep) form.append(button("Remover ligação do rascunho", () => commit(true)));
-    form.append(button("Fechar", closePanel));
+    if (dep) form.append(button(gettext("Remove link from draft"), () => commit(true)));
+    form.append(button(gettext("Close"), closePanel));
     if (!dep) {
-      content.append(node("h4", "Ligações existentes"));
+      content.append(node("h4", gettext("Existing links")));
       for (const item of dependencies.filter(item => item.predecessor === id || item.successor === id)) {
-        content.append(button(`${current(item.predecessor)?.title || item.predecessor_title} → ${current(item.successor)?.title || item.successor_title} (${item.dependency_type || "FS"} · ${item.lag} dias úteis)`, () => dependencyPanel(id, item.id)));
+        content.append(button(interpolate(gettext("%(value0)s → %(value1)s (%(value2)s · %(value3)s working days)"), {value0: current(item.predecessor)?.title || item.predecessor_title, value1: current(item.successor)?.title || item.successor_title, value2: item.dependency_type || "FS", value3: item.lag}, true), () => dependencyPanel(id, item.id)));
       }
     }
   }
@@ -396,10 +396,10 @@
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
       const texts = value => value && typeof value === "object" ? Object.values(value).flatMap(texts) : [String(value)];
-      const error = new Error(payload ? texts(payload).join(" · ") : "Não foi possível concluir a requisição. Tente novamente.");
+      const error = new Error(payload ? texts(payload).join(" · ") : gettext("Unable to complete the request. Try again."));
       error.status = response.status; throw error;
     }
-    if (!payload || typeof payload !== "object") throw new Error("Resposta inválida do servidor. Verifique sua sessão antes de tentar novamente.");
+    if (!payload || typeof payload !== "object") throw new Error(gettext("Invalid response from the server. Check your session before trying again."));
     return payload;
   }
   function viewState() {
@@ -423,53 +423,53 @@
   }
   async function review() {
     if (busy || !history.length) return;
-    busy = true; controls(); say("Revisando alterações e dependências…");
+    busy = true; controls(); say(gettext("Reviewing changes and dependencies..."));
     try {
       const result = await request(toolbar.dataset.simulateUrl, { version: base.version, operations: operations() });
       reviewToken = result.token;
       previewChanges = result.changes; derive(); draw();
-      const content = panel("Revisar alterações do Gantt");
+      const content = panel(gettext("Review Gantt changes"));
       if (result.conflicts.length) {
         for (const conflict of result.conflicts) content.append(node("p", conflict, { role: "alert", class: "project-text-overdue" }));
       } else {
-        content.append(node("p", `${result.changes.length} itens afetados. Inclui alterações indiretas e itens fora dos filtros atuais.`));
+        content.append(node("p", interpolate(gettext("%(value0)s affected items. Includes indirect changes and items outside the current filters."), {value0: result.changes.length}, true)));
         const table = node("table", null, { class: "table" });
-        const head = node("tr", null); for (const title of ["Item", "Antes", "Depois"]) head.append(node("th", title));
+        const head = node("tr", null); for (const title of [gettext("Item"), gettext("Before"), gettext("After")]) head.append(node("th", title));
         const thead = node("thead", null); thead.append(head); table.append(thead);
         const body = node("tbody", null);
         const describe = (value, kind) => {
-          if (!value) return "Não existe";
-          if (kind === "dependency") return `${current(value.predecessor)?.title || base.tasks.find(task => task.id === value.predecessor)?.title || value.predecessor} → ${current(value.successor)?.title || value.successor} · ${value.dependency_type || "FS"} · ${value.lag} dias úteis`;
+          if (!value) return gettext("Does not exist");
+          if (kind === "dependency") return interpolate(gettext("%(value0)s → %(value1)s · %(value2)s · %(value3)s working days"), {value0: current(value.predecessor)?.title || base.tasks.find(task => task.id === value.predecessor)?.title || value.predecessor, value1: current(value.successor)?.title || value.successor, value2: value.dependency_type || "FS", value3: value.lag}, true);
           const type = value.structure_label;
           const parent = value.parent ? current(value.parent)?.title || base.tasks.find(task => task.id === value.parent)?.title : null;
           const requirement = base.roles.find(item => item.id === value.required_role)?.label || base.capabilities.find(item => item.id === value.required_capability)?.label;
-          return [value.title, type, parent && `Agrupador: ${parent}`, `${value.start || "Sem início"} → ${value.end || "Sem término"}`, labels[value.status], value.assignee_name || "Fila de tarefas", requirement, value.acceptance_criteria && `Aceite: ${value.acceptance_criteria}`].filter(Boolean).join(" · ");
+          return [value.title, type, parent && interpolate(gettext("Parent: %(parent)s"), {parent}, true), `${value.start || gettext("No start date")} → ${value.end || gettext("No end date")}`, labels[value.status], value.assignee_name || gettext("To-do queue"), requirement, value.acceptance_criteria && interpolate(gettext("Acceptance: %(criteria)s"), {criteria: value.acceptance_criteria}, true)].filter(Boolean).join(" · ");
         };
         for (const change of result.changes) {
           const row = node("tr", null);
-          row.append(node("td", `${change.kind === "dependency" ? "Dependência" : change.title}${change.indirect ? " (impacto indireto)" : ""}`), node("td", describe(change.before, change.kind)), node("td", describe(change.after, change.kind)));
+          row.append(node("td", `${change.kind === "dependency" ? gettext("Dependency") : change.title}${change.indirect ? gettext(" (indirect impact)") : ""}`), node("td", describe(change.before, change.kind)), node("td", describe(change.after, change.kind)));
           body.append(row);
         }
         table.append(body); content.append(table);
-        const apply = button("Aplicar todas as alterações", async () => {
+        const apply = button(gettext("Apply all changes"), async () => {
           if (busy || !reviewToken) return;
-          busy = true; controls(); apply.disabled = true; back.disabled = true; say("Aplicando alterações…");
+          busy = true; controls(); apply.disabled = true; back.disabled = true; say(gettext("Applying changes..."));
           try { const result = await request(toolbar.dataset.applyUrl, { token: reviewToken }); selected = result.ids?.[selected] || selected; selectedIds = new Set([...selectedIds].map(id => result.ids?.[id] || id)); reloadSaved(); }
           catch (error) {
             reviewToken = null;
             content.append(node("p", error.message, { role: "alert", class: "project-text-overdue" }));
-            say("Não foi possível confirmar a aplicação. O rascunho foi preservado; revise novamente.");
+            say(gettext("Unable to confirm application. Draft has been preserved; review again."));
           } finally { busy = false; controls(); back.disabled = false; }
         });
         content.append(apply);
       }
-      const back = button("Voltar ao rascunho", closePanel); content.append(back);
-      say(result.conflicts.length ? "Corrija os conflitos para aplicar." : "Revisão pronta. Confira os impactos antes de aplicar.");
+      const back = button(gettext("Back to draft"), closePanel); content.append(back);
+      say(result.conflicts.length ? gettext("Correct the conflicts to apply.") : gettext("Review ready. Check the impacts before applying."));
     } catch (error) {
       say(error.message);
-      const content = panel("Não foi possível revisar");
+      const content = panel(gettext("Unable to review"));
       content.append(node("p", error.message, { role: "alert" }));
-      if (error.status === 409) content.append(button("Atualizar base e revisar novamente", async () => {
+      if (error.status === 409) content.append(button(gettext("Update base and review again"), async () => {
         if (busy) return;
         busy = true; controls();
         try {
@@ -479,11 +479,11 @@
           Object.assign(base, fresh); reviewToken = null; previewChanges = [];
           try { derive(); } catch (error) { Object.assign(base, previous); derive(); throw error; }
           draw(); closePanel();
-          say("Base atualizada. Revise novamente para comparar seu rascunho com os dados atuais.");
+          say(gettext("Updated base. Review again to compare your draft with current data."));
         } catch (failure) { say(failure.message); }
         finally { busy = false; controls(); }
       }));
-      content.append(button("Voltar ao rascunho", closePanel));
+      content.append(button(gettext("Back to draft"), closePanel));
     } finally { busy = false; controls(); }
   }
 
@@ -503,7 +503,7 @@
     return low && Math.abs(xForDay(previous) - x) < Math.abs(xForDay(candidate) - x) ? previous : candidate;
   }
   function proposeDates(task, start, end) {
-    if (start < base.start || end > base.end || start > end) { say("O período deve caber no projeto e o término não pode anteceder o início."); return; }
+    if (start < base.start || end > base.end || start > end) { say(gettext("The period should be in the project and the end cannot precede the beginning.")); return; }
     if (task.start !== start || task.end !== end) push([{ type: "dates", ref: task.id, start, end }]);
   }
   function connectionEdges(destinations) {
@@ -523,12 +523,12 @@
       wrapper.classList.toggle("is-link-destination", connection.destinations.some(item => item.id === wrapper.dataset.id));
       for (const port of wrapper.querySelectorAll("[data-port]")) port.classList.toggle("is-link-destination", connection.destinations.some(item => item.id === wrapper.dataset.id && item.port === port.dataset.port));
     }
-    say(`Clique nos destinos; solte Ctrl para adicionar; Escape cancela · ${edges.length} relações · ${ignored} ignoradas (autorrelações ou duplicatas).`);
+    say(interpolate(gettext("Click destinations; release Ctrl to add; Escape cancels · %(value0)s relationships · %(value1)s ignored (self-links or duplicates)."), {value0: edges.length, value1: ignored}, true));
   }
   function beginConnection(origins, port) {
     const groups = origins.map(current).filter(isGroup);
-    if (groups.length) { say(`Desmarque os agrupadores: ${groups.map(task => task.title).join(", ")}.`); return false; }
-    if (origins.some(id => current(id)?.capabilities.dependencies === false || !current(id).start || !current(id).end)) { say("Uma das origens não permite ligações ou não possui datas completas."); return false; }
+    if (groups.length) { say(interpolate(gettext("Uncheck the groups: %(value0)s."), {value0: groups.map(task => task.title).join(", ")}, true)); return false; }
+    if (origins.some(id => current(id)?.capabilities.dependencies === false || !current(id).start || !current(id).end)) { say(gettext("One of the origins does not allow links or does not have full dates.")); return false; }
     connection = { origins: [...origins], port, destinations: [] };
     root.classList.add("gantt-is-connecting"); connectionFeedback(); return true;
   }
@@ -536,15 +536,15 @@
     const index = connection.destinations.findIndex(item => item.id === id && item.port === port);
     if (index >= 0) { connection.destinations.splice(index, 1); connectionFeedback(); return true; }
     const task = current(id);
-    if (!task || isGroup(task) || task.source_managed || task.capabilities.dependencies === false || !task.start || !task.end) { say("Destino recusado: selecione uma tarefa do projeto com permissão, datas completas e sem origem externa."); return false; }
+    if (!task || isGroup(task) || task.source_managed || task.capabilities.dependencies === false || !task.start || !task.end) { say(gettext("Destination refused: Select a project task with permission, full dates and no external origin.")); return false; }
     const candidates = [...connection.destinations, { id, port }];
     const { edges } = connectionEdges(candidates);
     const graph = new Map();
     for (const dep of [...(base.dependency_graph || []), ...dependencies, ...edges]) { if (!graph.has(dep.predecessor)) graph.set(dep.predecessor, []); graph.get(dep.predecessor).push(dep.successor); }
     const visiting = new Set(), visited = new Set();
     const cyclic = id => { if (visiting.has(id)) return true; if (visited.has(id)) return false; visiting.add(id); if ((graph.get(id) || []).some(cyclic)) return true; visiting.delete(id); visited.add(id); return false; };
-    if ([...graph.keys()].some(cyclic)) { say(`Destino recusado: ${task.title} provocaria um ciclo. Os destinos anteriores foram mantidos.`); return false; }
-    if (operations().length + edges.length > 200) { say("Destino recusado: o conjunto excede o limite de 200 alterações do rascunho."); return false; }
+    if ([...graph.keys()].some(cyclic)) { say(interpolate(gettext("Destination refused: %(value0)s would cause a cycle. Previous destinations were maintained."), {value0: task.title}, true)); return false; }
+    if (operations().length + edges.length > 200) { say(gettext("Destination refused: the set exceeds the limit of 200 draft changes.")); return false; }
     connection.destinations = candidates; connectionFeedback(); return true;
   }
   function endConnection(commit = false) {
@@ -554,12 +554,12 @@
     host.querySelector(".gantt-provisional-links")?.remove();
     host.querySelectorAll(".is-link-destination").forEach(item => item.classList.remove("is-link-destination"));
     if (commit && edges.length) push(edges.map(edge => ({ type: "dependency", ref: `link:${++nextRef}`, ...edge })));
-    say(commit ? `${edges.length} relações adicionadas ao rascunho; ${ignored} ignoradas. Ctrl + clique para selecionar.` : "Ligações canceladas. Seleção preservada.");
+    say(commit ? interpolate(gettext("%(value0)s relations added to the draft; %(value1)s ignored. Ctrl + click to select."), {value0: edges.length, value1: ignored}, true) : gettext("Connections cancelled. Selection preserved."));
   }
   function cancelPointer() {
     endConnection(false);
     if (!pointer) return;
-    pointer = null; linking = null; host.querySelector(".gantt-drag-preview")?.remove(); say("Interação cancelada.");
+    pointer = null; linking = null; host.querySelector(".gantt-drag-preview")?.remove(); say(gettext("Interaction cancelled."));
   }
   function bindPointer() {
     host.addEventListener("pointerdown", event => {
@@ -573,17 +573,17 @@
         if (gesture === "link") {
           if (connection) toggleDestination(task.id, event.target.dataset.port);
           else if (selectedIds.has(task.id)) beginConnection([...selectedIds], event.target.dataset.port);
-          else say("Selecione a barra com Ctrl + clique antes de escolher o nó de origem.");
+          else say(gettext("Select the Ctrl+click bar before choosing the source node."));
         } else if (!connection) choose(task.id, false, true);
         return;
       }
       if (connection) { event.preventDefault(); return; }
       choose(task.id);
       if (!gesture || (gesture !== "link" && !canDates(task))) return;
-      if (gesture === "link" && task.capabilities.dependencies === false) { event.preventDefault(); say("Esta tarefa não permite editar dependências."); return; }
+      if (gesture === "link" && task.capabilities.dependencies === false) { event.preventDefault(); say(gettext("This task does not allow editing dependencies.")); return; }
       event.preventDefault(); event.stopPropagation(); host.focus({ preventScroll: true });
       pointer = { id: task.id, gesture, port: event.target.dataset.port, clientX: event.clientX, clientY: event.clientY, start: task.start, end: task.end, next: null };
-      if (gesture === "link") { linking = task.id; say("Arraste até o nó de início ou término da sucessora. Escape cancela."); }
+      if (gesture === "link") { linking = task.id; say(gettext("Drag to the start or end node of the successor. Escape cancels.")); }
     }, true);
     window.addEventListener("pointermove", event => {
       if (!pointer || busy || pointer.gesture === "link") return;
@@ -614,7 +614,7 @@
         if (target && beginConnection([finished.id], finished.port)) {
           if (toggleDestination(target.dataset.id, port.dataset.port)) endConnection(true);
           else { const reason = message.textContent; endConnection(false); say(reason); }
-        } else say("Ligação cancelada. Solte sobre um nó da sucessora.");
+        } else say(gettext("Link cancelled. Release on a successor node."));
       } else if (finished.next) proposeDates(current(finished.id), finished.next.start, finished.next.end);
     });
     window.addEventListener("keyup", event => { if (event.key === "Control" && connection) endConnection(true); });
@@ -629,7 +629,7 @@
       const hit = event.target.closest("[data-dependency]");
       if (hit) {
         selectedLink = hit.dataset.dependency; selected = null;
-        say("Ligação selecionada. Enter para editar; Delete para remover com justificativa.");
+        say(gettext("Selected link. Enter to edit; Delete to remove with justification."));
         hit.focus();
       }
     });
@@ -649,9 +649,9 @@
     const command = event.ctrlKey || event.metaKey;
     if (command && event.key.toLowerCase() === "z") { event.preventDefault(); undo(event.shiftKey); return; }
     if (command && event.key === "Enter") { event.preventDefault(); review(); return; }
-    if (event.key === "Escape") { event.preventDefault(); cancelPointer(); linking = null; say("Interação cancelada."); return; }
+    if (event.key === "Escape") { event.preventDefault(); cancelPointer(); linking = null; say(gettext("Interaction cancelled.")); return; }
     if (event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key) && selected) {
-      event.preventDefault(); const task = current(selected); if (!canDates(task)) { say(task.capabilities.reason || "Esta tarefa não permite reagendamento."); return; }
+      event.preventDefault(); const task = current(selected); if (!canDates(task)) { say(task.capabilities.reason || gettext("This task does not allow rescheduling.")); return; }
       const delta = event.key === "ArrowRight" ? 1 : -1;
       if (event.shiftKey && task.type !== "MILESTONE") proposeDates(task, task.start, workAdd(task.end, delta));
       else { const start = workAdd(task.start, delta); proposeDates(task, start, task.type === "MILESTONE" ? start : workAdd(start, duration(task) - 1)); }
@@ -671,14 +671,14 @@
       else if (selected) taskPanel(selected);
     } else if (event.key === "Delete" && selectedLink) { event.preventDefault(); dependencyPanel(null, selectedLink, null, true); }
     else if (event.key.toLowerCase() === "n") { event.preventDefault(); taskPanel(); }
-    else if (event.key.toLowerCase() === "l" && selected && !isGroup(current(selected))) { event.preventDefault(); linking = selected; say("Selecione a sucessora com ↑ / ↓ e pressione Enter. Escape cancela."); }
+    else if (event.key.toLowerCase() === "l" && selected && !isGroup(current(selected))) { event.preventDefault(); linking = selected; say(gettext("Select the successor with ↑ / ↓ and press Enter. Escape cancels.")); }
   }
   function undo(redo = false) {
     if (busy) return;
     const from = redo ? future : history, to = redo ? history : future;
     if (!from.length) return;
     to.push(from.pop()); reviewToken = null; previewChanges = []; derive(); draw(); controls();
-    say(`${operations().length} alterações pendentes.`);
+    say(interpolate(ngettext("%(value0)s pending change.", "%(value0)s pending changes.", operations().length), {value0: operations().length}, true));
   }
   function startEditing() {
     if (active || !base.can_edit) return;
@@ -691,8 +691,8 @@
     const oldContainer = $(".gantt-container");
     const oldScroll = oldContainer ? { left: oldContainer.scrollLeft, top: oldContainer.scrollTop } : null;
     const layout = $(".project-gantt-layout");
-    list = node("div", null, { class: "project-gantt-list", "data-gantt-list": "", tabindex: "0", role: "region", "aria-label": "Itens do cronograma" });
-    host = node("div", null, { id: "project-gantt", tabindex: "0", role: "region", "aria-label": "Editor gráfico do cronograma" });
+    list = node("div", null, { class: "project-gantt-list", "data-gantt-list": "", tabindex: "0", role: "region", "aria-label": gettext("Schedule Items") });
+    host = node("div", null, { id: "project-gantt", tabindex: "0", role: "region", "aria-label": gettext("Graphical schedule editor") });
     layout.replaceChildren(list, host);
     $(".project-timeline-empty")?.remove();
     for (const previous of root.querySelectorAll("[data-hierarchy-all]")) {
@@ -705,7 +705,7 @@
     startButton.addEventListener("click", () => chart?.set_scroll_position(visibleTasks().map(task => task.start).sort()[0]));
     todayButton.addEventListener("click", () => chart?.scroll_current());
     list.addEventListener("scroll", () => { if (chart && chart.$container.scrollTop !== list.scrollTop) chart.$container.scrollTop = list.scrollTop; }, { passive: true });
-    bindPointer(); controls(); host.focus(); say("Edição ativa · Ctrl + clique: seleção múltipla.");
+    bindPointer(); controls(); host.focus(); say(gettext("Active editing · Ctrl + click: multiple selection."));
   }
   $("[data-gantt-edit]").addEventListener("click", startEditing);
   $("[data-gantt-new]").addEventListener("click", () => taskPanel());
@@ -715,12 +715,12 @@
   $("[data-gantt-discard]").addEventListener("click", () => {
     if (busy) return;
     if (!history.length) { reloadSaved(); return; }
-    const content = panel("Descartar alterações pendentes?");
-    content.append(node("p", "As alterações deste rascunho serão perdidas e o Gantt voltará ao modo de visualização."), button("Descartar e sair", reloadSaved), button("Continuar editando", closePanel));
+    const content = panel(gettext("Discard pending changes?"));
+    content.append(node("p", gettext("Changes to this draft will be lost and Gantt will return to display mode.")), button(gettext("Discard and exit"), reloadSaved), button(gettext("Continue editing"), closePanel));
   });
   $("[data-gantt-help]").addEventListener("click", () => {
-    const content = panel("Atalhos do Gantt");
-    content.append(node("p", "Ctrl + clique: multiseleção · Ctrl + nó: ligar seleção; clique nos destinos e solte Ctrl · ↑ / ↓: selecionar tarefa · Alt + ← / →: mover um dia útil · Alt + Shift + ← / →: ajustar término · Enter: editar seleção · N: nova tarefa · L: ligar à sucessora · Delete: remover ligação · Ctrl/Cmd + Z: desfazer · Ctrl/Cmd + Shift + Z: refazer · Ctrl/Cmd + Enter: revisar · Escape: cancelar interação."), button("Fechar", closePanel));
+    const content = panel(gettext("Gantt Shortcuts"));
+    content.append(node("p", gettext("Ctrl + click: multiselection · Ctrl + node: link selection; click on destinations and drop Ctrl · ↑ / ↓: select task · Alt + ← / →: move a business day · Alt + Shift + ← / →: adjust termination · Enter: edit selection · N: new task · L: connect to successor · Delete: remove link · Ctrl/Cmd + Z: undo · Ctrl/Cmd + Shift + Z: redo · Ctrl/Cmd + Enter: review · Escape: cancel interaction.")), button(gettext("Close"), closePanel));
   });
   root.addEventListener("keydown", shortcuts);
   window.addEventListener("beforeunload", event => { if (history.length) { event.preventDefault(); event.returnValue = ""; } });

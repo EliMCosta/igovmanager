@@ -58,10 +58,7 @@ def navigation_context(request):
         available = {
             capability
             for role_id, _, capability in rows
-            if capability
-            and not (
-                role_id == Role.ADMIN and not is_configuration_capability(capability)
-            )
+            if capability and not (role_id == Role.ADMIN and not is_configuration_capability(capability))
         }
         result = set()
         for capability in CapabilityCode.values:
@@ -81,8 +78,7 @@ def navigation_context(request):
         if request.user.is_superuser:
             return True
         return any(
-            candidate in global_capabilities
-            for candidate in action_capability_candidates(capability, "read")
+            candidate in global_capabilities for candidate in action_capability_candidates(capability, "read")
         )
 
     access_configuration = {
@@ -137,4 +133,22 @@ def navigation_context(request):
             "units": available_management_units(request.user),
             "selected": getattr(request, "management_unit_scope", None),
         },
+    }
+
+
+def localization_context(request):
+    from django.conf import settings
+
+    from core.localization import organization_settings
+
+    profile = getattr(request, "organization_settings", None) or organization_settings()
+    return {
+        "organization_profile": profile,
+        "locale_config": {
+            "language": getattr(request, "LANGUAGE_CODE", profile.default_language),
+            "currency": profile.currency,
+            "timeZone": profile.time_zone,
+        },
+        "available_languages": settings.LANGUAGES,
+        "locale_preference": getattr(request, "locale_preference", ""),
     }

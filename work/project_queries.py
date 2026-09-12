@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.db.models import Q, Sum
+from django.utils.translation import gettext, gettext_lazy
 
 from .models import KeyResult, OKRObjective, TaskDependency, TaskStatus, TaskStructure
 from .permissions import can_manage_project, can_manage_task, can_view_task, task_queryset_for_user
@@ -49,7 +50,7 @@ def outcomes(project, actor, rows=None):
 def task_structure_label(task, *, activity_ids):
     from .hierarchy import STRUCTURE_LABELS, structure_role
 
-    return STRUCTURE_LABELS[structure_role(task, activity_ids=activity_ids)]
+    return str(STRUCTURE_LABELS[structure_role(task, activity_ids=activity_ids)])
 
 
 def workspace_data(project, actor, *, unit_scope=None):
@@ -61,7 +62,9 @@ def workspace_data(project, actor, *, unit_scope=None):
         queryset.filter(project=project).select_related("parent", "assignee").order_by("position", "pk")
     )
     visible_ids = {t.pk for t in tasks}
-    activity_ids = set(project.tasks.filter(structure_type=TaskStructure.ACTIVITY).values_list("pk", flat=True))
+    activity_ids = set(
+        project.tasks.filter(structure_type=TaskStructure.ACTIVITY).values_list("pk", flat=True)
+    )
     grouped_ids = set(project.tasks.exclude(parent=None).values_list("parent_id", flat=True))
     incoming = list(
         TaskDependency.objects.filter(successor__project=project)
@@ -81,12 +84,16 @@ def workspace_data(project, actor, *, unit_scope=None):
                     {
                         "title": dep.predecessor.title,
                         "status": dep.predecessor.get_status_display(),
-                        "origin": "conclusão" if dep.dependency_type[0] == "F" else "início",
-                        "target": "início" if dep.dependency_type[1] == "S" else "conclusão",
+                        "origin": gettext("conclusion")
+                        if dep.dependency_type[0] == "F"
+                        else gettext("start"),
+                        "target": gettext("start")
+                        if dep.dependency_type[1] == "S"
+                        else gettext("conclusion"),
                         "lag": dep.lag + (dep.dependency_type == "FS"),
                     }
                     if visible
-                    else {"title": "Tarefa restrita"}
+                    else {"title": gettext_lazy("Restricted task")}
                 )
     blocked = blocked_start | blocked_finish
     children = {}
@@ -99,9 +106,7 @@ def workspace_data(project, actor, *, unit_scope=None):
     def visit(task, depth=0):
         from .gantt_services import capabilities
 
-        structure_label = task_structure_label(
-            task, activity_ids=activity_ids
-        )
+        structure_label = task_structure_label(task, activity_ids=activity_ids)
         rows.append(
             {
                 "id": str(task.pk),
@@ -122,7 +127,7 @@ def workspace_data(project, actor, *, unit_scope=None):
                 "assignee": task.assignee_id,
                 "assignee_name": task.assignee.get_full_name() or task.assignee.username
                 if task.assignee
-                else "Fila de tarefas",
+                else gettext("To-do queue"),
                 "unit": str(task.unit_id) if task.unit_id else "",
                 "start": task.start_date.isoformat() if task.start_date else None,
                 "end": task.due_date.isoformat() if task.due_date else None,
@@ -149,7 +154,12 @@ def workspace_data(project, actor, *, unit_scope=None):
         nested = [by_id[str(child.pk)] for child in children.get(task_ids[row["id"]], [])]
         leaves = [child for child in nested if child["status"] != "CANCELLED"]
         if row["group"]:
-            terminal_empty = row["status"] if task_ids[row["id"]] not in grouped_ids and row["status"] in {TaskStatus.DONE, TaskStatus.CANCELLED} else None
+            terminal_empty = (
+                row["status"]
+                if task_ids[row["id"]] not in grouped_ids
+                and row["status"] in {TaskStatus.DONE, TaskStatus.CANCELLED}
+                else None
+            )
             row["start"] = min((child["start"] for child in leaves if child["start"]), default=None)
             row["end"] = max((child["end"] for child in leaves if child["end"]), default=None)
             row["status"] = (

@@ -1,8 +1,9 @@
 {% extends "management/base.html" %}
-{% block title %}Achados{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Found" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><h1>Achados, respostas e providências</h1><p>Gestão conjunta da 1ª e 2ª linhas para achados internos e de relatórios externos.</p></div>
+  <div><h1>{% translate "Findings, Answers and Provisions" %}</h1><p>{% translate "Joint management of the 1st and 2nd lines for internal findings and external reports." %}</p></div>
 </div>
 
 {% include "management/_list_filters.html" %}
@@ -10,23 +11,23 @@
 <section class="mb-5" aria-labelledby="internal-findings-title">
   <div class="panel-heading flex-wrap">
     <div>
-      <h2 class="h4 mb-1" id="internal-findings-title">Achados internos <span class="badge text-bg-light">{{ internal_findings.paginator.count }}</span></h2>
-      <p class="mb-0 text-muted">Gerados automaticamente ao aprovar avaliações parcialmente conformes ou não conformes.</p>
+      <h2 class="h4 mb-1" id="internal-findings-title">{% translate "Internal findings" %} <span class="badge text-bg-light">{{ internal_findings.paginator.count }}</span></h2>
+      <p class="mb-0 text-muted">{% translate "Generated automatically when approving partially compliant or non-compliant assessments." %}</p>
     </div>
   </div>
-  {% include "compliance/_finding_table.html" with findings=internal_findings origin_heading="Controle" empty_message="Nenhum achado interno." only %}
+  {% include "compliance/_finding_table.html" with findings=internal_findings origin_heading="Controle" empty_message=_("No internal findings.") only %}
   {% include "management/_pagination.html" with page=internal_findings page_parameter="internos" %}
 </section>
 
 <section aria-labelledby="external-findings-title">
   <div class="panel-heading flex-wrap">
     <div>
-      <h2 class="h4 mb-1" id="external-findings-title">Achados externos <span class="badge text-bg-light">{{ external_findings.paginator.count }}</span></h2>
-      <p class="mb-0 text-muted">Constatações individualizadas a partir dos relatórios recebidos de auditorias externas.</p>
+      <h2 class="h4 mb-1" id="external-findings-title">{% translate "External findings" %} <span class="badge text-bg-light">{{ external_findings.paginator.count }}</span></h2>
+      <p class="mb-0 text-muted">{% translate "Individual findings from reports received from external audits." %}</p>
     </div>
-    {% include "compliance/_creation_menu.html" with label="Registrar achado externo" prompt="Escolha o relatório de auditoria que originou o achado." options=creation_options only %}
+    {% include "compliance/_creation_menu.html" with label=_("Register external find") prompt=_("Choose the audit report that originated the finding.") options=creation_options only %}
   </div>
-  {% include "compliance/_finding_table.html" with findings=external_findings origin_heading="Relatório · referência" empty_message="Nenhum achado externo." show_response_due=True only %}
+  {% include "compliance/_finding_table.html" with findings=external_findings origin_heading=_("Report · reference") empty_message=_("No external findings.") show_response_due=True only %}
   {% include "management/_pagination.html" with page=external_findings page_parameter="externos" %}
 </section>
 {% endblock %}

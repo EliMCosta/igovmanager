@@ -8,6 +8,7 @@ from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.models import AuditEvent, CapabilityCode
@@ -83,7 +84,7 @@ def institutional_program(request):
 def risk_admit(request, pk):
     risk = _risk(request.user, pk)
     risks.institutionalize(risk, request.user)
-    messages.success(request, "Risco incluído no programa institucional.")
+    messages.success(request, gettext("Risk included in the organizational programme."))
     return redirect("management:risk-detail", pk=pk)
 
 
@@ -111,11 +112,11 @@ def risk_treatment(request, pk):
                 referral = get_object_or_404(risk.referrals, pk=request.POST.get("referral"))
                 risks.return_treatment(referral, request.user, **return_form.cleaned_data)
             else:
-                raise ValidationError("Confira os campos obrigatórios da ação selecionada.")
+                raise ValidationError(gettext("Check the required fields of the selected action."))
         except ValidationError as exc:
             messages.error(request, " ".join(exc.messages))
         else:
-            messages.success(request, "Acompanhamento registrado.")
+            messages.success(request, gettext("Follow-up on the record."))
             return redirect("management:risk-treatment", pk=pk)
     from governance.services.risks import can_manage_risk
 
@@ -370,20 +371,20 @@ def profile_edit(request, pk):
     profile = get_object_or_404(GRCReportProfile, pk=pk)
     reports.ensure_report_access(request.user, profile)
     if profile.owner_id != request.user.pk:
-        raise PermissionDenied("Somente o responsável pode configurar o modelo.")
+        raise PermissionDenied(gettext("Only the person responsible can configure the model."))
     form = GRCReportProfileForm(request.POST or None, instance=profile, actor=request.user)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             record_transition(form.save(), request.user, "REPORT_PROFILE_UPDATE")
-        messages.success(request, "Modelo atualizado para as próximas preparações.")
+        messages.success(request, gettext("Model updated for the next preparations."))
         return redirect("management:grc-report-list")
     return render(
         request,
         "grc/report_form.html",
         {
             "form": form,
-            "title": "Configurar modelo de relatório",
-            "button_label": "Salvar modelo",
+            "title": gettext_lazy("Configure Report Template"),
+            "button_label": gettext("Save Template"),
             "risk_columns": list(reports.RISK_COLUMNS.items()),
             "performance_columns": list(reports.PERFORMANCE_COLUMNS.items()),
             "defaults": reports.DEFAULT_COLUMNS,

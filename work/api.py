@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import FileResponse
 from django.utils.http import content_disposition_header
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import parsers, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -71,7 +72,9 @@ from .project_api import ProjectWorkspaceMixin  # noqa: E402
 from .scrum_api import ProjectScrumMixin  # noqa: E402
 
 
-class ProjectViewSet(ManagementRelationsMixin, ExecutiveMixin, ProjectScrumMixin, ProjectWorkspaceMixin, viewsets.ModelViewSet):
+class ProjectViewSet(
+    ManagementRelationsMixin, ExecutiveMixin, ProjectScrumMixin, ProjectWorkspaceMixin, viewsets.ModelViewSet
+):
     serializer_class = ProjectSerializer
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
@@ -91,7 +94,7 @@ class ProjectViewSet(ManagementRelationsMixin, ExecutiveMixin, ProjectScrumMixin
     def update(self, request, *args, **kwargs):
         project = self.get_object()
         if not can_manage_project(request.user, project):
-            raise PermissionDenied("Você não pode administrar este projeto.")
+            raise PermissionDenied(gettext("You can't run this project."))
         serializer = self.get_serializer(project, data=request.data, partial=kwargs.get("partial", False))
         serializer.is_valid(raise_exception=True)
         project = _run(
@@ -322,7 +325,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     def attachment_add(self, request, pk=None):
         upload = request.FILES.get("file")
         if upload is None:
-            raise ValidationError({"file": "Envie um arquivo."})
+            raise ValidationError({"file": gettext("Send a file.")})
         comment = None
         comment_id = request.data.get("comment")
         if comment_id:
@@ -332,7 +335,7 @@ class TaskViewSet(viewsets.ModelViewSet):
                 task=self.get_object(),
             ).first()
             if comment is None:
-                raise ValidationError({"comment": "Comentário inválido para esta tarefa."})
+                raise ValidationError({"comment": gettext("Invalid comment for this task.")})
         attachment = _run(
             add_attachment,
             actor=request.user,

@@ -82,12 +82,12 @@ def test_queued_webhook_respects_connection_disabled_after_receipt(connection):
     connection.enabled = False
     connection.save()
     with patch("integrations.jobs.client_for") as factory:
-        with pytest.raises(ValidationError, match="desabilitada"):
+        with pytest.raises(ValidationError, match="disabled"):
             process_webhook({"event_id": event.pk})
     factory.assert_not_called()
     event.refresh_from_db()
     assert event.state == WebhookState.FAILED
-    assert "desabilitada" in event.error
+    assert "disabled" in event.error
     assert not ExternalMapping.objects.exists()
 
 

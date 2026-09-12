@@ -2,11 +2,14 @@
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
+from django.utils.translation import gettext, gettext_lazy
 
 
 def default_delivery(project, actor=None):
     candidates = project.tasks.filter(structure_type="PACKAGE", parent__isnull=True, source_managed=False)
-    candidates = candidates.exclude(status="CANCELLED").filter(~Q(status="DONE") | Q(backlog_entry__state="PENDING"))
+    candidates = candidates.exclude(status="CANCELLED").filter(
+        ~Q(status="DONE") | Q(backlog_entry__state="PENDING")
+    )
     if actor is not None:
         from .permissions import can_view_task
 
@@ -14,7 +17,7 @@ def default_delivery(project, actor=None):
     else:
         candidates = list(candidates)
     if len(candidates) != 1:
-        raise ValidationError({"parent": "Selecione uma entrega ou um agrupador do projeto."})
+        raise ValidationError({"parent": gettext("Select a project delivery or grouper.")})
     return candidates[0]
 
 
@@ -25,50 +28,66 @@ def resolve_parent(task, actor=None):
         from .permissions import can_view_task
 
         if not can_view_task(actor, task.parent):
-            raise PermissionDenied("Agrupador restrito.")
+            raise PermissionDenied(gettext("Restricted group."))
 
 
 def validate_hierarchy(task):
     from .models import Task
 
     if task.structure_type != "ACTIVITY" and not task.project_id:
-        raise ValidationError("Pacotes e marcos exigem um projeto.")
+        raise ValidationError(gettext("Packages and milestones require a project."))
     if task.project_id and task.structure_type != "PACKAGE" and not task.parent_id:
-        raise ValidationError({"parent": "Tarefas e marcos do projeto devem pertencer a uma entrega."})
+        raise ValidationError({"parent": gettext("Project tasks and milestones must belong to a delivery.")})
     if task.parent_id:
         parent = task.parent
         if not task.project_id or parent.project_id != task.project_id:
-            raise ValidationError({"parent": "O agrupador deve pertencer ao mesmo projeto."})
+            raise ValidationError({"parent": gettext("The grouper must belong to the same project.")})
         if parent.structure_type == "MILESTONE" or parent.source_managed:
-            raise ValidationError({"parent": "Marcos e itens de origem externa não podem agrupar itens."})
+            raise ValidationError(
+                {"parent": gettext("Marks and items of external origin cannot group items.")}
+            )
         if parent.structure_type == "ACTIVITY" and task.structure_type != "ACTIVITY":
-            raise ValidationError({"parent": "Tarefas agrupam somente subtarefas."})
+            raise ValidationError({"parent": gettext("Tasks group only subtasks.")})
         if task.structure_type == "PACKAGE":
             if parent.structure_type != "PACKAGE" or parent.parent_id:
-                raise ValidationError({"parent": "Pacotes de trabalho não podem conter outros pacotes."})
+                raise ValidationError({"parent": gettext("Work packages cannot contain other packages.")})
             if task.children.filter(structure_type="PACKAGE").exists():
-                raise ValidationError({"parent": "Mover esta entrega criaria pacotes de trabalho aninhados."})
+                raise ValidationError(
+                    {"parent": gettext("Moving this delivery would create nested work packages.")}
+                )
     seen = {task.pk}
     current = task.parent if task.parent_id else None
     while current:
         if current.pk in seen:
-            raise ValidationError("A hierarquia não pode conter ciclos.")
+            raise ValidationError(gettext("The hierarchy cannot contain cycles."))
         seen.add(current.pk)
         current = current.parent
     if not task._state.adding:
         if task.structure_type == "ACTIVITY" and task.children.exclude(structure_type="ACTIVITY").exists():
-            raise ValidationError("Tarefas agrupam somente subtarefas.")
+            raise ValidationError(gettext("Tasks group only subtasks."))
         if task.structure_type == "MILESTONE" and task.children.exists():
-            raise ValidationError("Um marco não pode possuir filhos.")
+            raise ValidationError(gettext("A mark cannot possess children."))
         if task.children.exclude(project_id=task.project_id).exists():
-            raise ValidationError("Não mova um agrupador para outro projeto.")
+            raise ValidationError(gettext("Do not move a grouper to another project."))
     previous = Task.objects.filter(pk=task.pk).first() if not task._state.adding else None
-    if previous and previous.structure_type == "PACKAGE" and previous.parent_id is None and previous.project_id:
-        loses_delivery = task.project_id != previous.project_id or task.parent_id or task.structure_type != "PACKAGE"
-        if loses_delivery and not Task.objects.filter(
-            project_id=previous.project_id, structure_type="PACKAGE", parent__isnull=True
-        ).exclude(pk=task.pk).exists():
-            raise ValidationError("O projeto deve conservar pelo menos uma entrega.")
+    if (
+        previous
+        and previous.structure_type == "PACKAGE"
+        and previous.parent_id is None
+        and previous.project_id
+    ):
+        loses_delivery = (
+            task.project_id != previous.project_id or task.parent_id or task.structure_type != "PACKAGE"
+        )
+        if (
+            loses_delivery
+            and not Task.objects.filter(
+                project_id=previous.project_id, structure_type="PACKAGE", parent__isnull=True
+            )
+            .exclude(pk=task.pk)
+            .exists()
+        ):
+            raise ValidationError(gettext("The project shall keep at least one delivery."))
 
 
 def structure_role(task, *, activity_ids):
@@ -80,6 +99,9 @@ def structure_role(task, *, activity_ids):
 
 
 STRUCTURE_LABELS = {
-    "DELIVERY": "Entrega/Fase", "WORK_PACKAGE": "Pacote de trabalho",
-    "TASK": "Tarefa", "SUBTASK": "Subtarefa", "MILESTONE": "Marco",
+    "DELIVERY": "Entrega/Fase",
+    "WORK_PACKAGE": gettext_lazy("Work Package"),
+    "TASK": gettext_lazy("Task"),
+    "SUBTASK": gettext_lazy("Subtask"),
+    "MILESTONE": gettext_lazy("Milestone"),
 }

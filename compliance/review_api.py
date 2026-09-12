@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import decorators, response, serializers, viewsets
@@ -57,7 +58,7 @@ class ProcedureRevisionViewSet(viewsets.ReadOnlyModelViewSet):
         )
         unknown = set(request.data) - {"test", *procedures.CONTENT}
         if unknown:
-            raise ValidationError("Campos de procedimento desconhecidos.")
+            raise ValidationError(gettext("Fields of procedure unknown."))
         try:
             item = procedures.draft_revision(
                 test, request.user, **{k: v for k, v in request.data.items() if k != "test"}
@@ -78,7 +79,7 @@ class ProcedureRevisionViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def revisar(self, request, pk=None):
         if request.data.get("outcome") not in {"APPROVED", "RETURNED"}:
-            raise ValidationError("Resultado inválido.")
+            raise ValidationError(gettext("Invalid result."))
         try:
             item = procedures.review_revision(
                 self.get_object(),

@@ -9,6 +9,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.models import CapabilityCode
@@ -49,17 +50,17 @@ from .project_services import (
 )
 
 RESOURCE_LABELS = {
-    "calendario": "Calendário do projeto",
-    "ciclos": "Ciclos OKR",
-    "objetivos": "Objetivos",
+    "calendario": gettext_lazy("Project calendar"),
+    "ciclos": gettext_lazy("OKR Cycles"),
+    "objetivos": gettext_lazy("Objectives"),
     "resultados-chave": "Resultados-chave",
     "check-ins": "Check-ins",
-    "contribuicoes": "Contribuições",
-    "abertura": "Termo de abertura e encerramento",
-    "partes-interessadas": "Partes interessadas",
-    "custos": "Custos por entrega ou pacote de trabalho",
-    "riscos": "Riscos do projeto",
-    "mudancas": "Solicitações de mudança",
+    "contribuicoes": gettext_lazy("Contributions"),
+    "abertura": gettext_lazy("Term of opening and closing"),
+    "partes-interessadas": gettext_lazy("Parties concerned"),
+    "custos": gettext_lazy("Costs per delivery or work package"),
+    "riscos": gettext_lazy("Project risks"),
+    "mudancas": gettext_lazy("Requests for change"),
 }
 
 
@@ -67,7 +68,7 @@ def project_for_request(request, pk):
     project = get_object_or_404(project_queryset_for_user(request.user, detail=True), pk=pk)
     scope = active_unit_scope(request.user)
     if scope is not None and not scope.contains(project.unit_id):
-        raise Http404("Projeto fora da unidade analisada.")
+        raise Http404(gettext("Project outside the unit analyzed."))
     require_detail(request.user, project)
     return project
 
@@ -78,7 +79,17 @@ def workspace_url(project, tab="trabalho"):
 
 @login_required
 def workspace(request, pk, tab):
-    if tab not in {"trabalho", "kanban", "gantt", "okrs", "equipe", "historico", "gestao", "backlog", "sprints"}:
+    if tab not in {
+        "trabalho",
+        "kanban",
+        "gantt",
+        "okrs",
+        "equipe",
+        "historico",
+        "gestao",
+        "backlog",
+        "sprints",
+    }:
         raise Http404
     project = project_for_request(request, pk)
     if tab in {"backlog", "sprints"}:
@@ -319,7 +330,7 @@ def cost_delivery(request, project):
     try:
         delivery_id = UUID(value)
     except ValueError as exc:
-        raise Http404("Pacote de trabalho inválido.") from exc
+        raise Http404(gettext("Invalid work package.")) from exc
     return get_object_or_404(
         task_queryset_for_user(request.user), pk=delivery_id, project=project, structure_type="PACKAGE"
     )
@@ -358,7 +369,7 @@ def resource_list(request, pk, kind):
                 from .project_services import can_reference
 
                 if not can_reference(request.user, value):
-                    value = "Referência restrita"
+                    value = gettext("Restricted reference")
             values.append((obj._meta.get_field(name).verbose_name, value))
         rows.append((obj, values))
     return render(
@@ -417,7 +428,7 @@ def resource_edit(request, pk, kind, record_pk=None):
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, "Registro salvo.")
+            messages.success(request, gettext("Record saved."))
             if kind == "custos":
                 url = reverse("management:project-records", args=[pk, kind])
                 return redirect(f"{url}?delivery={values['delivery'].pk}")
@@ -428,8 +439,9 @@ def resource_edit(request, pk, kind, record_pk=None):
         {
             "title": RESOURCE_LABELS[kind],
             "description": (
-                "Registre aqui riscos da execução do projeto. "
-                "Riscos de produtos e serviços devem ser cadastrados em GESTÃO > Riscos."
+                gettext(
+                    "Register here risks of project execution. Risks of products and services should be registered in MANAGEMENT > Risks."
+                )
             )
             if kind == "riscos"
             else "",
@@ -452,7 +464,7 @@ def schedule_edit(request, pk):
             error = "; ".join(exc.messages)
             code = 409 if isinstance(exc, ProjectConflict) else 400
         else:
-            messages.success(request, "Cronograma atualizado.")
+            messages.success(request, gettext("Time frame up."))
             return redirect(workspace_url(project, "gantt"))
     elif request.method == "POST" and form.is_valid():
         values = form.cleaned_data
@@ -525,7 +537,7 @@ def dependency_edit(request, pk, dependency_pk=None):
         request,
         "management/form.html",
         {
-            "title": "Dependência",
+            "title": gettext_lazy("Dependence"),
             "form": form,
             "cancel_url": workspace_url(project, "gantt"),
         },
@@ -546,7 +558,11 @@ def baseline_create(request, pk):
     return render(
         request,
         "management/form.html",
-        {"title": "Registrar linha de base do cronograma", "form": form, "cancel_url": workspace_url(project, "gantt")},
+        {
+            "title": gettext_lazy("Register schedule baseline"),
+            "form": form,
+            "cancel_url": workspace_url(project, "gantt"),
+        },
     )
 
 
@@ -612,7 +628,7 @@ def record_action(request, pk, kind, record_pk):
         elif kind == "mudancas":
             obj = get_object_or_404(ProjectChange, pk=record_pk, project=project)
             if request.POST.get("action") not in {"approve", "reject"}:
-                raise ValidationError("Decisão inválida.")
+                raise ValidationError(gettext("Invalid decision."))
             decide_change(
                 actor=request.user,
                 change=obj,

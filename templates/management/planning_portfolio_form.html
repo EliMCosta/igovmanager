@@ -1,6 +1,7 @@
 {% extends "management/form.html" %}
+{% load i18n %}
 {% block content %}
-{% if not has_portfolios and not form.is_bound %}<div class="content-heading"><div><h1>{{ title }}</h1><p>Nenhum portfólio disponível para associação neste escopo.</p></div></div>{% endif %}
-{% if can_create_portfolio %}<section class="panel mb-3"><h2>Portfólio do PDTI</h2><p>Nome, período e abrangência serão preenchidos a partir do plano para sua revisão.</p><a class="btn btn-primary" href="{% url 'management:ppm-create' 'portfolio' %}?plan={{ plan.pk }}">Criar portfólio do PDTI</a></section>{% endif %}
-{% if has_portfolios or form.is_bound %}{{ block.super }}{% else %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}">Voltar ao planejamento</a>{% endif %}
+{% if not has_portfolios and not form.is_bound %}<div class="content-heading"><div><h1>{{ title }}</h1><p>{% translate "No portfolio available for association in this scope." %}</p></div></div>{% endif %}
+{% if can_create_portfolio %}<section class="panel mb-3"><h2>{% translate "Portfolio of the IT Tactical Plan" %}</h2><p>{% translate "Name, period and coverage will be filled out from the plan for its review." %}</p><a class="btn btn-primary" href="{% url 'management:ppm-create' 'portfolio' %}?plan={{ plan.pk }}">{% translate "Create IT Tactical Plan Portfolio" %}</a></section>{% endif %}
+{% if has_portfolios or form.is_bound %}{{ block.super }}{% else %}<a class="btn btn-outline-secondary" href="{{ cancel_url }}">{% translate "Back to planning" %}</a>{% endif %}
 {% endblock %}

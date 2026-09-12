@@ -1,22 +1,23 @@
 {% extends "management/base.html" %}
+{% load i18n %}
 {% load govtic %}
-{% block title %}Importações{% endblock %}
+{% block title %}{% translate "Imports" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
   <div>
-    <span class="eyebrow text-primary">Operação</span>
-    <h1>Importações</h1>
-    <p>Central de importações em massa, com validação antes da aplicação dos dados.</p>
+    <span class="eyebrow text-primary">{% translate "Operation" %}</span>
+    <h1>{% translate "Imports" %}</h1>
+    <p>{% translate "Central mass imports, with validation prior to data application." %}</p>
   </div>
   <div class="d-flex gap-2 flex-wrap">
-    {% if can_import_contracts %}{% module_link 'management:import-upload' hide %}<a class="btn btn-primary" href="{% url 'management:import-upload' %}">Importar contratos</a>{% endmodule_link %}{% endif %}
-    {% if can_import_scf %}{% module_link 'management:scf-import-upload' hide %}<a class="btn btn-primary" href="{% url 'management:scf-import-upload' %}">Importar catálogo SCF</a>{% endmodule_link %}{% endif %}
+    {% if can_import_contracts %}{% module_link "management:import-upload" hide %}<a class="btn btn-primary" href="{% url 'management:import-upload' %}">{% translate "Import contracts" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_import_scf %}{% module_link "management:scf-import-upload" hide %}<a class="btn btn-primary" href="{% url 'management:scf-import-upload' %}">{% translate "Import SCF catalog" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </div>
 {% include "management/_list_filters.html" %}
 <div class="panel table-responsive">
   <table class="table">
-    <thead><tr><th>Tipo</th><th>Arquivo</th><th>Situação</th><th>Conteúdo</th><th>Enviado por</th><th>Data</th></tr></thead>
+    <thead><tr><th>{% translate "Type" %}</th><th>{% translate "File" %}</th><th>{% translate "Status" %}</th><th>{% translate "Content" %}</th><th>{% translate "Sent by" %}</th><th>{% translate "Date" %}</th></tr></thead>
     <tbody>
       {% for item in page %}
         <tr>
@@ -25,10 +26,10 @@
           <td><span class="badge text-bg-{{ item.status|status_class }}">{{ item.status_label }}</span></td>
           <td>{{ item.summary }}</td>
           <td>{{ item.uploaded_by }}</td>
-          <td>{{ item.created_at|date:"d/m/Y H:i" }}</td>
+          <td>{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6">Nenhuma importação.</td></tr>
+        <tr><td colspan="6">{% translate "No imports." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

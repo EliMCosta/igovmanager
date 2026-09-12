@@ -1,27 +1,28 @@
 {% extends "management/base.html" %}
-{% block title %}Processos{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Processes" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">Portfólio</span><h1>Processos</h1><p>Catálogo governado de processos de tecnologia da informação.</p></div>
-  {% if 'portfolio.processes.create' in capabilities %}{% module_link 'management:process-create' hide %}<a class="btn btn-primary" href="{% url 'management:process-create' %}">Novo processo</a>{% endmodule_link %}{% endif %}
+  <div><span class="eyebrow text-primary">{% translate "Portfolio" %}</span><h1>{% translate "Processes" %}</h1><p>{% translate "governed catalog of information technology processes." %}</p></div>
+  {% if 'portfolio.processes.create' in capabilities %}{% module_link "management:process-create" hide %}<a class="btn btn-primary" href="{% url 'management:process-create' %}">{% translate "New Case" %}</a>{% endmodule_link %}{% endif %}
 </div>
 {% include "management/_list_filters.html" %}
 <div class="panel table-responsive">
   <table class="table table-hover align-middle">
-    <thead><tr><th>Código</th><th>Processo</th><th>Macroprocesso</th><th>Categoria</th><th>Unidade</th><th>Criticidade</th><th>Ciclo de vida</th><th>Próxima revisão</th></tr></thead>
+    <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Process" %}</th><th>{% translate "Macroprocess" %}</th><th>{% translate "Category" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Criticality" %}</th><th>{% translate "Lifecycle" %}</th><th>{% translate "Next revision" %}</th></tr></thead>
     <tbody>
       {% for process in page %}
       <tr>
         <td>{{ process.code }}</td>
-        <td>{% module_link 'management:process-detail' %}<a href="{% url 'management:process-detail' process.pk %}">{{ process.name }}</a>{% endmodule_link %}</td>
-        <td>{% if process.parent %}{% module_link 'management:process-detail' %}<a href="{% url 'management:process-detail' process.parent.pk %}">{{ process.parent.code }} · {{ process.parent.name }}</a>{% endmodule_link %}{% else %}—{% endif %}</td>
-        <td>{{ process.category.label }}</td>
+        <td>{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' process.pk %}">{{ process.name }}</a>{% endmodule_link %}</td>
+        <td>{% if process.parent %}{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' process.parent.pk %}">{{ process.parent.code }} · {{ process.parent.name }}</a>{% endmodule_link %}{% else %}—{% endif %}</td>
+        <td>{{ process.category.display_label }}</td>
         <td>{{ process.unit.code }}</td>
         <td>{{ process.get_criticality_display }}</td>
         <td>{{ process.get_lifecycle_display }}</td>
-        <td>{% if process.review_overdue %}<span class="text-danger">{{ process.next_review|date:"d/m/Y" }}</span>{% else %}{{ process.next_review|date:"d/m/Y" }}{% endif %}</td>
+        <td>{% if process.review_overdue %}<span class="text-danger">{{ process.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}</td>
       </tr>
-      {% empty %}<tr><td colspan="8" class="py-4 text-center text-muted">Nenhum processo encontrado.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="8" class="py-4 text-center text-muted">{% translate "No lawsuits found." %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

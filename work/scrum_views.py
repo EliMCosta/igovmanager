@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.module_access import availability_for_request, require_modules
@@ -34,7 +35,10 @@ def workspace(request, project, tab):
         raise Http404
     context = context_for(request, project, tab)
     items = [
-        item for item in project.backlog_items.select_related("delivery").prefetch_related("sprint_entries__sprint")
+        item
+        for item in project.backlog_items.select_related("delivery").prefetch_related(
+            "sprint_entries__sprint"
+        )
         if can_view_task(request.user, item.delivery)
     ]
     for item in items:
@@ -43,14 +47,22 @@ def workspace(request, project, tab):
     context["board_view"] = tab == "backlog" and request.GET.get("view") == "kanban"
     if context["board_view"]:
         visible = items
-        columns = [{"id": "", "label": "Backlog disponível", "cards": [
-            item for item in visible if item.state == "PENDING" and not item.allocation
-        ]}]
-        sprints = sorted(project.sprints.filter(state__in=["ACTIVE", "PLANNED"]),
-                         key=lambda sprint: (sprint.state != "ACTIVE", sprint.start_date, str(sprint.pk)))
+        columns = [
+            {
+                "id": "",
+                "label": gettext("Backlog available"),
+                "cards": [item for item in visible if item.state == "PENDING" and not item.allocation],
+            }
+        ]
+        sprints = sorted(
+            project.sprints.filter(state__in=["ACTIVE", "PLANNED"]),
+            key=lambda sprint: (sprint.state != "ACTIVE", sprint.start_date, str(sprint.pk)),
+        )
         for sprint in sprints:
-            cards = sorted([item for item in visible if item.allocation and item.allocation.sprint_id == sprint.pk],
-                           key=lambda item: (item.allocation.position, item.allocation.created_at, str(item.pk)))
+            cards = sorted(
+                [item for item in visible if item.allocation and item.allocation.sprint_id == sprint.pk],
+                key=lambda item: (item.allocation.position, item.allocation.created_at, str(item.pk)),
+            )
             columns.append({"id": str(sprint.pk), "label": sprint.title, "sprint": sprint, "cards": cards})
         context["columns"] = columns
     return render(request, "management/project_scrum.html", context)
@@ -84,7 +96,7 @@ def edit(request, pk, kind, record_pk=None):
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
-            messages.success(request, "Registro Scrum salvo.")
+            messages.success(request, gettext("Scrum record saved."))
             return redirect("management:project-workspace", pk=pk, tab=kind)
     context.update(form=form)
     return render(request, "management/project_scrum_form.html", context)
@@ -97,7 +109,8 @@ def detail(request, pk, kind, record_pk):
     if kind == "sprints":
         obj = get_object_or_404(Sprint, project=project, pk=record_pk)
         entries = [
-            entry for entry in obj.items.select_related("item__delivery")
+            entry
+            for entry in obj.items.select_related("item__delivery")
             if can_view_task(request.user, entry.item.delivery)
         ]
         for entry in entries:
@@ -110,9 +123,10 @@ def detail(request, pk, kind, record_pk):
             sprint=obj,
             entries=entries,
             available_items=[
-                item for item in project.backlog_items.filter(state="PENDING").exclude(
-                    sprint_entries__allocated=True
-                ).select_related("delivery")
+                item
+                for item in project.backlog_items.filter(state="PENDING")
+                .exclude(sprint_entries__allocated=True)
+                .select_related("delivery")
                 if can_view_task(request.user, item.delivery)
             ],
             done_count=sum(e.item.state == "DONE" for e in entries if e.allocated),
@@ -133,18 +147,23 @@ def detail(request, pk, kind, record_pk):
                 task.current_parent_title = (
                     task.parent.title
                     if task.parent and can_view_task(request.user, task.parent)
-                    else "Agrupador restrito"
+                    else gettext("Restricted group")
                     if task.parent
-                    else "Raiz do projeto"
+                    else gettext("Project root")
                 )
                 available_tasks.append(task)
         from .scrum_services import descendant_ids
 
-        excluded = {obj.delivery_id, *descendant_ids(dict(project.tasks.values_list("pk", "parent_id")), obj.delivery_id)}
+        excluded = {
+            obj.delivery_id,
+            *descendant_ids(dict(project.tasks.values_list("pk", "parent_id")), obj.delivery_id),
+        }
         destination_parents = [
-            target for target in task_queryset_for_user(request.user).filter(project=project, source_managed=False).exclude(
-                pk__in=excluded
-            ).exclude(structure_type="MILESTONE")
+            target
+            for target in task_queryset_for_user(request.user)
+            .filter(project=project, source_managed=False)
+            .exclude(pk__in=excluded)
+            .exclude(structure_type="MILESTONE")
             if can_view_task(request.user, target) and can_manage_task(request.user, target)
         ]
         context.update(
@@ -171,17 +190,19 @@ def action(request, pk):
             scrum_action(actor=request.user, project=project, **payload.validated_data)
         except PermissionDenied:
             if request.headers.get("X-Board-Request") == "1":
-                return JsonResponse({"message": "Você não tem permissão para esta movimentação."}, status=403)
+                return JsonResponse({"message": gettext_lazy("You're not allowed to move.")}, status=403)
             raise
         except ValidationError as exc:
             error = " ".join(exc.messages)
             status = 409 if isinstance(exc, ProjectConflict) else 400
         else:
             if request.headers.get("X-Board-Request") == "1":
-                return JsonResponse({"message": "Entrega movimentada."})
-            messages.success(request, "Ação Scrum registrada.")
+                return JsonResponse({"message": gettext_lazy("Busy delivery.")})
+            messages.success(request, gettext("Scrum action registered."))
             if payload.validated_data["operation"] == "move":
-                return redirect(reverse("management:project-workspace", args=[pk, "backlog"]) + "?view=kanban")
+                return redirect(
+                    reverse("management:project-workspace", args=[pk, "backlog"]) + "?view=kanban"
+                )
             if payload.validated_data.get("sprint"):
                 return redirect(
                     "management:project-scrum-detail",

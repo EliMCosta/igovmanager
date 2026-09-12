@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.db.models.signals import m2m_changed, post_save, pre_delete, pre_save
 from django.dispatch import receiver
+from django.utils.translation import gettext
 
 from governance.models import Application, ConfigurationItem, GuidingDocument, Product, Service, TopologyEdge
 from governance.release_models import (
@@ -49,7 +50,9 @@ def protect_catalog_content(sender, instance, raw=False, **kwargs):
         and controlled(field, instance.pk)
         and any(getattr(old, name) != getattr(instance, name) for name in CATALOG_FIELDS[field])
     ):
-        raise ValidationError("Este conteúdo é controlado por versões. Crie uma nova versão para alterá-lo.")
+        raise ValidationError(
+            gettext("This content is controlled by versions. Create a new version to change it.")
+        )
 
 
 @receiver(post_save, sender=Product)
@@ -88,13 +91,13 @@ def protect_catalog_edges(sender, instance, raw=False, **kwargs):
         for field in ("product", "service", "application", "configuration_item"):
             pk = getattr(node, field + "_id")
             if pk and controlled(field, pk):
-                raise ValidationError("Altere as dependências em uma nova versão do item.")
+                raise ValidationError(gettext("Change dependencies in a new version of the item."))
 
 
 @receiver(pre_delete, sender=VersionDependency)
 def protect_dependency_delete(sender, instance, **kwargs):
     if ItemVersion.objects.get(pk=instance.source_id).state != "DRAFT":
-        raise ValidationError("Dependências de uma versão aprovada são imutáveis.")
+        raise ValidationError(gettext("Dependencies of an approved version are immutable."))
 
 
 @receiver(pre_delete, sender=ReleaseItem)
@@ -104,7 +107,7 @@ def protect_release_item_delete(sender, instance, **kwargs):
     if Release.objects.get(pk=release.pk).state != "DRAFT" or (
         isinstance(instance, StageItem) and instance.stage.actual_start
     ):
-        raise ValidationError("Replaneje o release antes de alterar seus itens.")
+        raise ValidationError(gettext("Replan the release before changing your items."))
 
 
 def protect_release_relations(sender, instance, action, reverse, pk_set, **kwargs):
@@ -118,7 +121,7 @@ def protect_release_relations(sender, instance, action, reverse, pk_set, **kwarg
         else Release.objects.filter(pk=instance.pk)
     )
     if releases.exclude(state="DRAFT").exists():
-        raise ValidationError("Replaneje o release antes de alterar suas relações.")
+        raise ValidationError(gettext("Replan the release before altering your relationships."))
 
 
 for relation in ("risks", "contracts", "continuity_plans", "evidence"):

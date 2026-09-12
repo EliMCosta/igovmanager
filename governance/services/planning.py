@@ -7,6 +7,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
+from babel.numbers import get_currency_precision
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -14,8 +15,11 @@ from django.db.models import F, Q
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 from weasyprint import HTML
 
+from core.localization import localized_choice_label, localized_date, organization_settings, validate_money
 from core.models import BackgroundJob, CapabilityCode, NotificationSeverity, OrganizationUnit
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
@@ -87,7 +91,7 @@ from governance.services import pdca
 from governance.services.files import inspect_safe_pdf
 from governance.services.review_support import notify, record_transition
 
-AUTOMATIC_RANK_REASON = "Classificação calculada automaticamente."
+AUTOMATIC_RANK_REASON = gettext_lazy("Classification calculated automatically.")
 
 
 def _value(value: Any) -> Any:
@@ -174,7 +178,7 @@ def _content_is_visible(
 def _redacted_item(*, sort_order: int | None = None) -> dict:
     payload = {
         "redacted": True,
-        "marker": "Conteúdo não público omitido.",
+        "marker": gettext("Non-public content omitted."),
     }
     if sort_order is not None:
         payload["sort_order"] = sort_order
@@ -208,6 +212,16 @@ def _plan_content_hash(revision: ICTPlanRevision) -> str:
         need.pop("id", None)
     for action in payload.get("actions", []):
         action.pop("id", None)
+    # Database precision is wider now, but a BRL plan must retain the same
+    # approval hash for 10.00 and 10.0000. Only normalize the copied money
+    # values; stored snapshots and nonmonetary indicator precision stay intact.
+    for collection, field in (("actions", "estimated_cost"), ("budget", "planned_amount")):
+        for item in payload.get(collection, []):
+            if field in item and item[field] is not None:
+                amount = Decimal(str(item[field]))
+                validate_money(amount)
+                precision = get_currency_precision(organization_settings().currency)
+                item[field] = amount.quantize(Decimal(1).scaleb(-precision))
     return _hash(payload)
 
 
@@ -478,9 +492,9 @@ def ensure_cycle_manager(user, cycle: PlanningCycle, *, action: str = "update") 
         CapabilityCode.PLANNING_MANAGE,
         action=action,
     ):
-        raise PermissionDenied("Você não pode elaborar o planejamento neste escopo.")
+        raise PermissionDenied(gettext("You cannot elaborate planning in this scope."))
     if user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
-        raise PermissionDenied("Você não integra a equipe deste ciclo.")
+        raise PermissionDenied(gettext("You're not part of the team of this cycle."))
 
 
 def _has_requested_cycle_scope(
@@ -522,16 +536,16 @@ def ensure_cycle_update_scope(
     ensure_cycle_manager(actor, cycle)
     unit_ids = {str(unit.pk) for unit in requested_units}
     if requested_scope == PlanningScope.SELECTED_UNITS and not unit_ids:
-        raise ValidationError("Selecione ao menos uma unidade para o ciclo.")
+        raise ValidationError(gettext("Select at least one unit for the cycle."))
     if requested_scope == PlanningScope.INSTITUTIONAL and unit_ids:
-        raise ValidationError("Um ciclo institucional não deve limitar unidades.")
+        raise ValidationError(gettext("An organizational cycle should not limit units."))
     if not _has_requested_cycle_scope(actor, requested_scope, unit_ids, action="update"):
-        raise PermissionDenied("Você não pode mover o planejamento para este escopo.")
+        raise PermissionDenied(gettext("You can't move planning to this scope."))
     if not requested_owner.is_active or not _has_requested_cycle_scope(
         requested_owner, requested_scope, unit_ids
     ):
         raise ValidationError(
-            {"owner": "O responsável deve possuir permissão de planejamento em toda a abrangência."}
+            {"owner": gettext("The responsible person must have planning permission throughout the scope.")}
         )
 
 
@@ -542,9 +556,9 @@ def ensure_cycle_monitor(user, cycle: PlanningCycle, *, action: str = "update") 
         CapabilityCode.PLANNING_MONITOR,
         action=action,
     ):
-        raise PermissionDenied("Você não pode consolidar o acompanhamento deste plano.")
+        raise PermissionDenied(gettext("You cannot consolidate the monitoring of this plan."))
     if user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
-        raise PermissionDenied("Você não integra a equipe deste ciclo.")
+        raise PermissionDenied(gettext("You're not part of the team of this cycle."))
 
 
 def ensure_monitor_contributor(
@@ -564,9 +578,9 @@ def ensure_monitor_contributor(
         user.pk == owner_id and _has_cycle_contributor_capability(user, cycle, action=action)
     )
     if not can_monitor and not can_contribute:
-        raise PermissionDenied("Você não pode atualizar o acompanhamento neste escopo.")
+        raise PermissionDenied(gettext("You cannot update the follow-up in this scope."))
     if user.pk != owner_id and user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
-        raise PermissionDenied("Somente o responsável ou a equipe formal pode atualizar o item.")
+        raise PermissionDenied(gettext("Only the person responsible or the formal team can update the item."))
 
 
 def can_update_monitoring_item(user, cycle: PlanningCycle, *, owner_id=None) -> bool:
@@ -580,16 +594,16 @@ def can_update_monitoring_item(user, cycle: PlanningCycle, *, owner_id=None) -> 
 def ensure_need_contributor(user, campaign: PlanningNeedCampaign, unit: OrganizationUnit) -> None:
     cycle = campaign.foundation.cycle
     if cycle.scope == PlanningScope.SELECTED_UNITS and not cycle.covered_units.filter(pk=unit.pk).exists():
-        raise PermissionDenied("A unidade não está coberta pelo ciclo.")
+        raise PermissionDenied(gettext("The unit is not covered by the cycle."))
     if not _has_planning_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=unit.pk):
-        raise PermissionDenied("Você não pode contribuir por esta unidade.")
+        raise PermissionDenied(gettext("You can't contribute for this unit."))
     authorized = campaign.foundation.cycle.team_memberships.filter(
         user=user,
         active=True,
         role__in={PlanningTeamRole.COORDINATOR, PlanningTeamRole.COLLABORATOR},
     ).filter(Q(unit__isnull=True) | Q(unit=unit))
     if not authorized.exists():
-        raise PermissionDenied("Você não está autorizado como contribuidor neste ciclo.")
+        raise PermissionDenied(gettext("You're not authorized as a contributor in this cycle."))
 
 
 def need_contributor_units(user, campaign: PlanningNeedCampaign):
@@ -625,9 +639,9 @@ def ensure_need_campaign_collecting(campaign: PlanningNeedCampaign, *, need=None
     ):
         return
     if campaign.state != PlanningNeedCampaignState.OPEN:
-        raise ValidationError("A campanha não está aberta.")
+        raise ValidationError(gettext("The campaign's not open."))
     if not (campaign.starts_on <= timezone.localdate() <= campaign.ends_on):
-        raise ValidationError("O prazo para contribuir nesta campanha está encerrado.")
+        raise ValidationError(gettext("The deadline for contributing to this campaign is closed."))
 
 
 def ensure_need_alignment_editor(user, need):
@@ -635,17 +649,17 @@ def ensure_need_alignment_editor(user, need):
     if need.state == PlanningNeedState.SUBMITTED:
         ensure_cycle_manager(user, cycle)
         if need.campaign.state not in {PlanningNeedCampaignState.OPEN, PlanningNeedCampaignState.CLOSED}:
-            raise ValidationError("A campanha não permite complementar o alinhamento.")
+            raise ValidationError(gettext("The campaign does not allow complementing alignment."))
     else:
         ensure_need_contributor(user, need.campaign, need.unit)
         if need.requester_id != user.pk or need.state not in {
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
         }:
-            raise PermissionDenied("O alinhamento não está editável por você.")
+            raise PermissionDenied(gettext("The alignment is not editable for you."))
         ensure_need_campaign_collecting(need.campaign, need=need)
     if need.visibility == PlanningVisibility.RESTRICTED and not can_view_cycle(user, cycle, restricted=True):
-        raise PermissionDenied("A necessidade é restrita.")
+        raise PermissionDenied(gettext("The need is restricted."))
 
 
 def _planning_cycle_link(cycle_id, tab: str, revision=None, foundation=None) -> str:
@@ -660,26 +674,26 @@ def _planning_cycle_link(cycle_id, tab: str, revision=None, foundation=None) -> 
 def _validate_cycle_scope(cycle: PlanningCycle) -> None:
     selected = cycle.covered_units.filter(active=True).count()
     if cycle.scope == PlanningScope.SELECTED_UNITS and not selected:
-        raise ValidationError("Selecione ao menos uma unidade ativa para o ciclo.")
+        raise ValidationError(gettext("Select at least one active unit for the cycle."))
     if cycle.scope == PlanningScope.INSTITUTIONAL and cycle.covered_units.exists():
-        raise ValidationError("Um ciclo institucional não deve limitar unidades.")
+        raise ValidationError(gettext("An organizational cycle should not limit units."))
 
 
 def _validate_decision_recorder(recorder, actor, cycle: PlanningCycle, body) -> None:
     if recorder is None or not recorder.is_active:
-        raise ValidationError("Selecione um registrador ativo para a deliberação.")
+        raise ValidationError(gettext("Select an active logger for deliberation."))
     if cycle.external_decisions:
         if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_MANAGE):
             raise ValidationError(
-                "O registrador externo deve ter permissão de gestão de planejamento neste escopo."
+                gettext("The external registrar should have planning management permission in this scope.")
             )
         return
     if recorder.pk == actor.pk:
-        raise ValidationError("O registrador da deliberação deve ser diferente do submetente.")
+        raise ValidationError(gettext("The decision logger shall be different from the subject."))
     if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_APPROVE):
-        raise ValidationError("O registrador não possui a permissão de aprovação neste escopo.")
+        raise ValidationError(gettext("The registrar does not have approval permission in this scope."))
     if recorder.pk != body.chair_id and not body.members.filter(pk=recorder.pk).exists():
-        raise ValidationError("O registrador deve integrar a instância de governança selecionada.")
+        raise ValidationError(gettext("The registrar must integrate the selected governance instance."))
 
 
 @transaction.atomic
@@ -694,7 +708,7 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
         CapabilityCode.PLANNING_MANAGE,
         action="create",
     ):
-        raise PermissionDenied("A criação exige permissão de planejamento em toda a abrangência.")
+        raise PermissionDenied(gettext("Creation requires planning permission throughout the scope."))
     if not _has_cycle_capability(
         cycle.owner,
         cycle,
@@ -702,7 +716,7 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
         action="update",
     ):
         raise ValidationError(
-            {"owner": "O responsável deve possuir permissão de planejamento em toda a abrangência."}
+            {"owner": gettext("The responsible person must have planning permission throughout the scope.")}
         )
     PlanningTeamMember.objects.get_or_create(
         cycle=cycle,
@@ -710,7 +724,7 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
         defaults={"role": PlanningTeamRole.COORDINATOR, "active": True},
     )
     expected = (
-        ((ICTPlanKind.PETI, "PETI"), (ICTPlanKind.PDTI, "PDTI"))
+        ((ICTPlanKind.PETI, gettext("IT strategic plan")), (ICTPlanKind.PDTI, gettext("IT tactical plan")))
         if cycle.mode == PlanningMode.SEPARATE
         else ((ICTPlanKind.CONSOLIDATED, "PETI-PDTI"),)
     )
@@ -729,7 +743,7 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
         )
     unexpected = ICTPlan.objects.filter(cycle=cycle).exclude(kind__in=[item[0] for item in expected])
     if unexpected.exists():
-        raise ValidationError("O ciclo possui tipos de plano incompatíveis com a modalidade.")
+        raise ValidationError(gettext("The cycle has types of plan incompatible with the modality."))
     record_transition(cycle, actor, "PLANNING_CYCLE_INITIALIZE")
     return cycle
 
@@ -1183,7 +1197,7 @@ def plan_payload(
 ) -> dict:
     if revision.state == ICTPlanRevisionState.REVIEW and revision.snapshot:
         if _hash(revision.snapshot) != revision.snapshot_sha256:
-            raise ValidationError("O conteúdo submetido do plano falhou na verificação de integridade.")
+            raise ValidationError(gettext("The submitted contents of the plan failed to check integrity."))
         return deepcopy(revision.snapshot["public" if public else "restricted" if restricted else "internal"])
     themes = _visible(
         PlanningStrategicTheme.objects.filter(plan_revision=revision),
@@ -1575,7 +1589,7 @@ def monitoring_payload(
     submitted = period.state in {PlanningMonitoringState.REVIEW, PlanningMonitoringState.APPROVED}
     if submitted:
         if _hash(period.snapshot["restricted"]) != period.content_hash:
-            raise ValidationError("O relatório submetido falhou na verificação de integridade.")
+            raise ValidationError(gettext("The submitted report failed to check integrity."))
         snapshot = period.snapshot["restricted" if restricted else "internal"]
         evidence = snapshot.get("management_evidence", [])
     else:
@@ -1663,7 +1677,7 @@ def monitoring_payload(
 
 def _decision_evidence(decision: PlanningDecision, *, upload=None, url: str = "") -> None:
     if upload and not url:
-        name, _size, _mime, digest = inspect_safe_pdf(upload, document_label="ata de deliberação")
+        name, _size, _mime, digest = inspect_safe_pdf(upload, document_label=gettext("act of deliberation"))
         decision.evidence = upload
         decision.evidence_name = name
         decision.evidence_sha256 = digest
@@ -1671,7 +1685,7 @@ def _decision_evidence(decision: PlanningDecision, *, upload=None, url: str = ""
         decision.evidence_url = url
         decision.evidence_sha256 = hashlib.sha256(url.encode()).hexdigest()
     else:
-        raise ValidationError("Informe exatamente uma ata em PDF ou uma URL de evidência.")
+        raise ValidationError(gettext("Report exactly a PDF minutes or an evidence URL."))
 
 
 def _create_decision(
@@ -1690,9 +1704,9 @@ def _create_decision(
     evidence_url: str = "",
 ) -> PlanningDecision:
     if outcome not in PlanningDecisionOutcome.values:
-        raise ValidationError("Resultado de deliberação inválido.")
+        raise ValidationError(gettext("Invalid deliberation result."))
     if not reference.strip() or not opinion.strip():
-        raise ValidationError("Informe referência e parecer da deliberação.")
+        raise ValidationError(gettext("Inform reference and opinion of deliberation."))
     kwargs = {
         "foundation": target if isinstance(target, PlanningFoundationRevision) else None,
         "plan_revision": target if isinstance(target, ICTPlanRevision) else None,
@@ -1704,7 +1718,7 @@ def _create_decision(
         else (target.plan.cycle if isinstance(target, ICTPlanRevision) else target.plan_revision.plan.cycle)
     )
     if cycle.external_decisions and (not upload or evidence_url):
-        raise ValidationError("A deliberação externa exige documento PDF anexado.")
+        raise ValidationError(gettext("External deliberation requires attached PDF document."))
     decision = PlanningDecision(
         external=cycle.external_decisions,
         gate=gate,
@@ -1732,7 +1746,7 @@ def _validate_current_guiding_documents(
         )
     )
     if not sources:
-        raise ValidationError("Selecione ao menos um plano institucional vigente e aprovado.")
+        raise ValidationError(gettext("Select at least one current and approved organizational plan."))
     today = timezone.localdate()
     stale = [
         source
@@ -1746,7 +1760,9 @@ def _validate_current_guiding_documents(
     if stale:
         codes = ", ".join(sorted({item.document_revision.document.code for item in stale}))
         raise ValidationError(
-            f"Realinhamento estratégico pendente. Selecione a revisão institucional vigente para: {codes}."
+            gettext(
+                "Strategic realignment pending. Select the current organizational review to: {value0}."
+            ).format(value0=f"{codes}")
         )
     return {source.document_revision_id for source in sources}
 
@@ -1767,14 +1783,20 @@ def _validate_inventory_alignments(
             "institutional_objective_version"
         )
         if not alignments.exists():
-            raise ValidationError(f"A necessidade {need.code} deve estar ligada a ao menos um OEI.")
+            raise ValidationError(
+                gettext(
+                    "The need for {value0} must be linked to at least one organisational objective."
+                ).format(value0=f"{need.code}")
+            )
         if any(
             item.institutional_objective_version.document_revision_id not in source_revision_ids
             or not item.rationale.strip()
             for item in alignments
         ):
             raise ValidationError(
-                f"A necessidade {need.code} possui alinhamento externo ao ciclo ou sem justificativa."
+                gettext(
+                    "The need {value0} has external alignment to the cycle or without justification."
+                ).format(value0=f"{need.code}")
             )
 
 
@@ -1789,9 +1811,9 @@ def preparation_issues(foundation):
         except ValidationError as exc:
             errors.extend(exc.messages)
     if not foundation.cycle.team_memberships.filter(active=True, role=PlanningTeamRole.COORDINATOR).exists():
-        errors.append("Defina ao menos uma coordenação para a equipe de elaboração.")
+        errors.append(gettext("Set at least one coordination for the elaboration team."))
     if not PlanningPrinciple.objects.filter(foundation=foundation).exists():
-        errors.append("Cadastre ao menos um princípio ou diretriz.")
+        errors.append(gettext("Register at least one principle or guideline."))
     return errors
 
 
@@ -1805,7 +1827,7 @@ def inventory_issues(foundation):
     errors = []
     campaign = getattr(foundation, "need_campaign", None)
     if not campaign or campaign.state != PlanningNeedCampaignState.CONSOLIDATED:
-        errors.append("Consolide o inventário de necessidades antes da submissão.")
+        errors.append(gettext("Consolidate the inventory of needs before submission."))
     try:
         source_ids = _validate_current_guiding_documents(foundation)
         _validate_inventory_alignments(foundation, source_ids)
@@ -1830,7 +1852,7 @@ def submit_work_plan(foundation: PlanningFoundationRevision, actor, recorder) ->
         PlanningFoundationState.PREPARATION_DRAFT,
         PlanningFoundationState.PREPARATION_RETURNED,
     }:
-        raise ValidationError("O plano de trabalho não está editável.")
+        raise ValidationError(gettext("The work plan is not editable."))
     _validate_foundation_preparation(foundation)
     payload_hash = _preparation_hash(foundation)
     if foundation.predecessor_id and foundation.predecessor.preparation_hash == payload_hash:
@@ -1874,8 +1896,12 @@ def submit_work_plan(foundation: PlanningFoundationRevision, actor, recorder) ->
     notify(
         recorder,
         key=f"planning-work-plan:{foundation.pk}:{foundation.submitted_at.isoformat()}",
-        title=f"Plano de trabalho aguardando deliberação: {foundation.cycle.code}",
-        message=f"{actor.get_username()} submeteu o plano de trabalho.",
+        title=format_lazy(
+            gettext_lazy("Work plan awaiting deliberation: {value0}"), value0=f"{foundation.cycle.code}"
+        ),
+        message=format_lazy(
+            gettext_lazy("{value0} submitted the work plan."), value0=f"{actor.get_username()}"
+        ),
         link=_planning_cycle_link(foundation.cycle_id, "preparation", foundation=foundation),
     )
     record_transition(foundation, actor, "PLANNING_WORK_PLAN_SUBMIT", metadata={"recorder_id": recorder.pk})
@@ -1900,15 +1926,15 @@ def decide_work_plan(
         .get(pk=foundation.pk)
     )
     if foundation.state != PlanningFoundationState.PREPARATION_REVIEW:
-        raise ValidationError("O plano de trabalho não está em deliberação.")
+        raise ValidationError(gettext("The work plan is not in deliberation."))
     if actor.pk != foundation.decision_recorder_id:
-        raise ValidationError("Somente o registrador designado pode registrar a deliberação.")
+        raise ValidationError(gettext("Only the designated registrar may record the deliberation."))
     _validate_decision_recorder(
         actor, foundation.submitted_by, foundation.cycle, foundation.cycle.preparation_body
     )
     current_hash = _preparation_hash(foundation)
     if current_hash != foundation.preparation_hash:
-        raise ValidationError("O plano de trabalho foi alterado após a submissão.")
+        raise ValidationError(gettext("The work plan was changed after submission."))
     decision = _create_decision(
         gate=PlanningGate.WORK_PLAN,
         target=foundation,
@@ -1932,7 +1958,11 @@ def decide_work_plan(
     notify(
         foundation.submitted_by,
         key=f"planning-work-plan-decision:{decision.pk}",
-        title=f"Plano de trabalho {decision.get_outcome_display().lower()}: {foundation.cycle.code}",
+        title=format_lazy(
+            gettext_lazy("Work plan {value0}: {value1}"),
+            value0=localized_choice_label(decision, "outcome", lower=True),
+            value1=f"{foundation.cycle.code}",
+        ),
         message=opinion,
         link=_planning_cycle_link(foundation.cycle_id, "preparation", foundation=foundation),
         severity=(
@@ -1963,10 +1993,10 @@ def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCam
         }
         or campaign.state != PlanningNeedCampaignState.DRAFT
     ):
-        raise ValidationError("A campanha não pode ser aberta neste estado.")
+        raise ValidationError(gettext("The campaign cannot be opened in this state."))
     today = timezone.localdate()
     if today < campaign.starts_on or today > campaign.ends_on:
-        raise ValidationError("A campanha só pode ser aberta dentro do período de coleta.")
+        raise ValidationError(gettext("The campaign can only be opened within the collection period."))
     campaign.state = PlanningNeedCampaignState.OPEN
     campaign.opened_at = timezone.now()
     campaign.save(update_fields=["state", "opened_at", "updated_at"])
@@ -1983,7 +2013,7 @@ def close_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCa
     )
     ensure_cycle_manager(actor, campaign.foundation.cycle, action="execute")
     if campaign.state != PlanningNeedCampaignState.OPEN:
-        raise ValidationError("Somente uma campanha aberta pode ser encerrada.")
+        raise ValidationError(gettext("Only an open campaign can be closed."))
     campaign.state = PlanningNeedCampaignState.CLOSED
     campaign.closed_at = timezone.now()
     campaign.save(update_fields=["state", "closed_at", "updated_at"])
@@ -2002,10 +2032,10 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
     )
     ensure_need_contributor(actor, need.campaign, need.unit)
     if actor.pk != need.requester_id:
-        raise PermissionDenied("Somente o solicitante pode submeter a necessidade.")
+        raise PermissionDenied(gettext("Only the requester can submit the need."))
     ensure_need_campaign_collecting(need.campaign, need=need)
     if need.state not in {PlanningNeedState.DRAFT, PlanningNeedState.RETURNED}:
-        raise ValidationError("A necessidade não está editável.")
+        raise ValidationError(gettext("The need is not editable."))
     need.state = PlanningNeedState.SUBMITTED
     submission_time = timezone.now()
     need.submitted_at = need.submitted_at or submission_time
@@ -2014,8 +2044,12 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
     notify(
         need.campaign.foundation.cycle.owner,
         key=f"planning-need-submitted:{need.pk}:{submission_time.isoformat()}",
-        title=f"Necessidade submetida: {need.code}",
-        message=f"{actor.get_username()} submeteu uma necessidade por {need.unit.code}.",
+        title=format_lazy(gettext_lazy("Need submitted: {value0}"), value0=f"{need.code}"),
+        message=format_lazy(
+            gettext_lazy("{value0} submitted a need for {value1}."),
+            value0=f"{actor.get_username()}",
+            value1=f"{need.unit.code}",
+        ),
         link=_planning_cycle_link(
             need.campaign.foundation.cycle_id, "needs", foundation=need.campaign.foundation
         ),
@@ -2042,9 +2076,9 @@ def triage_need(
     )
     ensure_cycle_manager(actor, need.campaign.foundation.cycle, action="execute")
     if need.campaign.state not in {PlanningNeedCampaignState.OPEN, PlanningNeedCampaignState.CLOSED}:
-        raise ValidationError("A campanha não permite triagem neste estado.")
+        raise ValidationError(gettext("The campaign doesn't allow triage in this state."))
     if need.state != PlanningNeedState.SUBMITTED:
-        raise ValidationError("Somente necessidades submetidas podem ser triadas.")
+        raise ValidationError(gettext("Only submitted needs can be screened."))
     allowed = {
         PlanningNeedState.RETURNED,
         PlanningNeedState.ACCEPTED,
@@ -2052,7 +2086,7 @@ def triage_need(
         PlanningNeedState.REJECTED,
     }
     if outcome not in allowed:
-        raise ValidationError("Resultado de triagem inválido.")
+        raise ValidationError(gettext("Invalid triage result."))
     if outcome == PlanningNeedState.ACCEPTED:
         source_revision_ids = _validate_current_guiding_documents(need.campaign.foundation)
         alignments = need.institutional_alignments.select_related("institutional_objective_version")
@@ -2060,20 +2094,22 @@ def triage_need(
             item.institutional_objective_version.document_revision_id not in source_revision_ids
             for item in alignments
         ):
-            raise ValidationError("A necessidade só pode ser aceita com alinhamento válido a um OEI.")
+            raise ValidationError(
+                gettext("The need can only be accepted with valid alignment to an organizational goal.")
+            )
     reason = reason.strip()
     if (
         outcome in {PlanningNeedState.RETURNED, PlanningNeedState.MERGED, PlanningNeedState.REJECTED}
         and not reason
     ):
-        raise ValidationError("Informe a justificativa da triagem.")
+        raise ValidationError(gettext("Please state the justification for triage."))
     if outcome == PlanningNeedState.MERGED:
         if merged_into is None or merged_into.campaign_id != need.campaign_id or merged_into.pk == need.pk:
-            raise ValidationError("Selecione uma necessidade válida da mesma campanha para a fusão.")
+            raise ValidationError(gettext("Select a valid need from the same campaign for the merger."))
         if merged_into.state != PlanningNeedState.ACCEPTED:
-            raise ValidationError("A necessidade de destino deve estar aceita.")
+            raise ValidationError(gettext("The need for destiny must be accepted."))
     elif merged_into is not None:
-        raise ValidationError("A necessidade de destino só se aplica à fusão.")
+        raise ValidationError(gettext("The need for destination only applies to the merger."))
     need.state = outcome
     need.decision_reason = reason
     need.merged_into = merged_into
@@ -2092,8 +2128,12 @@ def triage_need(
     notify(
         need.requester,
         key=f"planning-need-triage:{need.pk}:{need.decided_at.isoformat()}",
-        title=f"Necessidade {need.get_state_display().lower()}: {need.code}",
-        message=reason or "A necessidade foi aceita no inventário.",
+        title=format_lazy(
+            gettext_lazy("Need {value0}: {value1}"),
+            value0=localized_choice_label(need, "state", lower=True),
+            value1=f"{need.code}",
+        ),
+        message=reason or gettext("The need was accepted in the inventory."),
         link=_planning_cycle_link(
             need.campaign.foundation.cycle_id, "needs", foundation=need.campaign.foundation
         ),
@@ -2110,10 +2150,14 @@ def triage_need(
 def _validate_criteria(foundation: PlanningFoundationRevision) -> list[PlanningPriorityCriterion]:
     criteria = list(foundation.priority_criteria.order_by("sort_order", "code"))
     if not criteria:
-        raise ValidationError("Cadastre ao menos um critério de priorização.")
+        raise ValidationError(gettext("List at least one prioritization criterion."))
     total = sum((item.weight for item in criteria), Decimal("0"))
     if total != Decimal("100"):
-        raise ValidationError(f"Os pesos dos critérios devem totalizar 100; total atual: {total}.")
+        raise ValidationError(
+            gettext("The weights of the criteria must be 100; current total: {value0}.").format(
+                value0=f"{total}"
+            )
+        )
     return criteria
 
 
@@ -2126,21 +2170,23 @@ def score_need(need: PlanningNeed, actor, scores: dict[str, tuple[int, str]]) ->
     )
     ensure_cycle_manager(actor, need.campaign.foundation.cycle, action="execute")
     if need.state != PlanningNeedState.ACCEPTED:
-        raise ValidationError("Somente necessidades aceitas podem ser pontuadas.")
+        raise ValidationError(gettext("Only accepted needs can be scored."))
     if need.campaign.foundation.state not in {
         PlanningFoundationState.DIAGNOSIS_DRAFT,
         PlanningFoundationState.INVENTORY_RETURNED,
     }:
-        raise ValidationError("As notas do inventário aprovado são imutáveis.")
+        raise ValidationError(gettext("The approved inventory notes are immutable."))
     if need.campaign.state not in {PlanningNeedCampaignState.CLOSED, PlanningNeedCampaignState.CONSOLIDATED}:
-        raise ValidationError("Encerre a campanha antes da pontuação.")
+        raise ValidationError(gettext("Close the campaign before the score."))
     criteria = _validate_criteria(need.campaign.foundation)
     by_code = {item.code: item for item in criteria}
     if set(scores) != set(by_code):
-        raise ValidationError("Informe uma nota para todos os critérios do ciclo.")
+        raise ValidationError(gettext("Please provide a note for all cycle criteria."))
     for code, (value, rationale) in scores.items():
         if not 0 <= int(value) <= 5:
-            raise ValidationError(f"A nota de {code} deve estar entre 0 e 5.")
+            raise ValidationError(
+                gettext("The {value0} banknote should be between 0 and 5.").format(value0=f"{code}")
+            )
         PlanningNeedScore.objects.update_or_create(
             need=need,
             criterion=by_code[code],
@@ -2165,21 +2211,21 @@ def override_need_rank(
     )
     ensure_cycle_manager(actor, need.campaign.foundation.cycle, action="execute")
     if need.state != PlanningNeedState.ACCEPTED:
-        raise ValidationError("Somente necessidades aceitas podem ter a ordem ajustada.")
+        raise ValidationError(gettext("Only accepted needs can have the order adjusted."))
     if need.campaign.foundation.state not in {
         PlanningFoundationState.DIAGNOSIS_DRAFT,
         PlanningFoundationState.INVENTORY_RETURNED,
     }:
-        raise ValidationError("A classificação do inventário aprovado é imutável.")
+        raise ValidationError(gettext("The classification of the approved inventory is unchangeable."))
     reason = reason.strip()
     if rank < 1 or not reason:
-        raise ValidationError("Informe uma posição positiva e a justificativa do ajuste.")
+        raise ValidationError(gettext("Report a positive position and justification for the adjustment."))
     conflict = need.campaign.needs.filter(
         state=PlanningNeedState.ACCEPTED,
         manual_rank=rank,
     ).exclude(pk=need.pk)
     if conflict.exclude(rank_override_reason=AUTOMATIC_RANK_REASON).exists():
-        raise ValidationError("A posição informada já está ocupada.")
+        raise ValidationError(gettext("The informed position is already occupied."))
     conflict.filter(rank_override_reason=AUTOMATIC_RANK_REASON).update(
         manual_rank=None,
         rank_override_reason="",
@@ -2206,16 +2252,18 @@ def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> Planning
     )
     ensure_cycle_manager(actor, campaign.foundation.cycle, action="execute")
     if campaign.state != PlanningNeedCampaignState.CLOSED:
-        raise ValidationError("A campanha deve estar encerrada antes da consolidação.")
+        raise ValidationError(gettext("The campaign must be closed before consolidation."))
     if campaign.needs.filter(state__in=[PlanningNeedState.SUBMITTED, PlanningNeedState.RETURNED]).exists():
-        raise ValidationError("Resolva todas as necessidades pendentes antes de consolidar.")
+        raise ValidationError(gettext("Solve all outstanding needs before consolidating."))
     criteria = _validate_criteria(campaign.foundation)
     accepted = campaign.needs.filter(state=PlanningNeedState.ACCEPTED)
     if not accepted.exists():
-        raise ValidationError("O inventário precisa possuir ao menos uma necessidade aceita.")
+        raise ValidationError(gettext("The inventory needs to have at least one accepted need."))
     for need in accepted:
         if need.scores.count() != len(criteria):
-            raise ValidationError(f"A necessidade {need.code} não possui todas as notas.")
+            raise ValidationError(
+                gettext("Necessity {value0} does not have all the notes.").format(value0=f"{need.code}")
+            )
     ordered = sorted(accepted, key=lambda item: (-item.weighted_score, item.code))
     manually_ranked = [
         need
@@ -2224,7 +2272,7 @@ def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> Planning
     ]
     used_ranks = {need.manual_rank for need in manually_ranked}
     if len(used_ranks) != len(manually_ranked):
-        raise ValidationError("A classificação manual não pode repetir posições.")
+        raise ValidationError(gettext("Manual classification cannot repeat positions."))
 
     next_rank = 1
     for need in ordered:
@@ -2255,7 +2303,7 @@ def submit_inventory(foundation: PlanningFoundationRevision, actor, recorder) ->
         PlanningFoundationState.DIAGNOSIS_DRAFT,
         PlanningFoundationState.INVENTORY_RETURNED,
     }:
-        raise ValidationError("O diagnóstico não está editável.")
+        raise ValidationError(gettext("The diagnosis is not editable."))
     errors = inventory_issues(foundation)
     if errors:
         raise ValidationError(errors)
@@ -2300,8 +2348,12 @@ def submit_inventory(foundation: PlanningFoundationRevision, actor, recorder) ->
     notify(
         recorder,
         key=f"planning-inventory:{foundation.pk}:{foundation.submitted_at.isoformat()}",
-        title=f"Inventário aguardando deliberação: {foundation.cycle.code}",
-        message=f"{actor.get_username()} submeteu o inventário consolidado.",
+        title=format_lazy(
+            gettext_lazy("Inventory awaiting deliberation: {value0}"), value0=f"{foundation.cycle.code}"
+        ),
+        message=format_lazy(
+            gettext_lazy("{value0} submitted the consolidated inventory."), value0=f"{actor.get_username()}"
+        ),
         link=_planning_cycle_link(foundation.cycle_id, "needs", foundation=foundation),
     )
     record_transition(foundation, actor, "PLANNING_INVENTORY_SUBMIT", metadata={"recorder_id": recorder.pk})
@@ -2326,15 +2378,15 @@ def decide_inventory(
         .get(pk=foundation.pk)
     )
     if foundation.state != PlanningFoundationState.INVENTORY_REVIEW:
-        raise ValidationError("O inventário não está em deliberação.")
+        raise ValidationError(gettext("The inventory is not in deliberation."))
     if actor.pk != foundation.decision_recorder_id:
-        raise ValidationError("Somente o registrador designado pode registrar a deliberação.")
+        raise ValidationError(gettext("Only the designated registrar may record the deliberation."))
     _validate_decision_recorder(
         actor, foundation.submitted_by, foundation.cycle, foundation.cycle.inventory_body
     )
     current_hash = _diagnosis_hash(foundation)
     if current_hash != foundation.diagnosis_hash:
-        raise ValidationError("O inventário foi alterado após a submissão.")
+        raise ValidationError(gettext("The inventory was changed after submission."))
     decision = _create_decision(
         gate=PlanningGate.NEEDS_INVENTORY,
         target=foundation,
@@ -2363,7 +2415,11 @@ def decide_inventory(
     notify(
         foundation.submitted_by,
         key=f"planning-inventory-decision:{decision.pk}",
-        title=f"Inventário {decision.get_outcome_display().lower()}: {foundation.cycle.code}",
+        title=format_lazy(
+            gettext_lazy("Inventory {value0}: {value1}"),
+            value0=localized_choice_label(decision, "outcome", lower=True),
+            value1=f"{foundation.cycle.code}",
+        ),
         message=opinion,
         link=_planning_cycle_link(foundation.cycle_id, "needs", foundation=foundation),
         severity=(
@@ -2390,7 +2446,7 @@ def plan_content_issues(
     if revision.origin == ICTPlanOrigin.LEGACY:
         return errors
     if revision.foundation.state != PlanningFoundationState.READY:
-        errors.extend(ValidationError("A base de planejamento deve estar aprovada.").messages)
+        errors.extend(ValidationError(gettext("The planning base should be approved.")).messages)
     stale_commitments = PlanningIndicatorCommitment.objects.filter(plan_revision=revision).exclude(
         definition_hash=F("indicator__definition_hash")
     )
@@ -2400,7 +2456,9 @@ def plan_content_issues(
         )
         errors.extend(
             ValidationError(
-                f"Aceite a definição atual dos indicadores antes de submeter o plano: {codes}."
+                gettext(
+                    "Accept the current definition of the indicators before submitting the plan: {value0}."
+                ).format(value0=f"{codes}")
             ).messages
         )
     try:
@@ -2417,7 +2475,9 @@ def plan_content_issues(
         objectives = ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision)
         if not objectives.exists():
             errors.extend(
-                ValidationError("Cadastre ao menos um Objetivo Estratégico de TIC (OETIC).").messages
+                ValidationError(
+                    gettext("List at least one Strategic ICT Goal (strategic IT objective).")
+                ).messages
             )
         for objective in objectives:
             alignments = ICTObjectiveAlignment.objects.filter(ict_objective_version=objective).select_related(
@@ -2425,7 +2485,11 @@ def plan_content_issues(
             )
             if not alignments.exists():
                 errors.extend(
-                    ValidationError(f"O OETIC {objective.code} deve derivar de ao menos um OEI.").messages
+                    ValidationError(
+                        gettext(
+                            "The IT strategic objective {value0} shall be derived from at least one organisational objective."
+                        ).format(value0=f"{objective.code}")
+                    ).messages
                 )
             if any(
                 item.institutional_objective_version.document_revision_id not in source_revision_ids
@@ -2434,14 +2498,20 @@ def plan_content_issues(
             ):
                 errors.extend(
                     ValidationError(
-                        f"O OETIC {objective.code} possui alinhamento externo ao ciclo ou sem contribuição."
+                        gettext(
+                            "The IT strategic objective {value0} has external alignment to the cycle or no contribution."
+                        ).format(value0=f"{objective.code}")
                     ).messages
                 )
         without_indicator = objectives.exclude(
             pk__in=PlanningIndicatorCommitment.objects.filter(plan_revision=revision).values("objective_id")
         )
         if without_indicator.exists():
-            errors.extend(ValidationError("Cada OETIC deve possuir ao menos um indicador.").messages)
+            errors.extend(
+                ValidationError(
+                    gettext("Each IT strategic objective shall have at least one indicator.")
+                ).messages
+            )
         try:
             _validate_objective_version_overlaps(revision, lock=lock_objectives)
         except ValidationError as exc:
@@ -2450,31 +2520,47 @@ def plan_content_issues(
         goals = PlanningGoal.objects.filter(plan_revision=revision).select_related("strategic_objective")
         actions = PlanningAction.objects.filter(plan_revision=revision)
         if not goals.exists() or not actions.exists():
-            errors.extend(ValidationError("Cadastre metas e ações para o PDTI.").messages)
+            errors.extend(
+                ValidationError(gettext("List goals and actions for the IT tactical plan.")).messages
+            )
         strategic_revision = revision.strategic_plan_revision or revision
         invalid_goal = goals.exclude(strategic_objective__plan_revision=strategic_revision).first()
         if invalid_goal:
             errors.extend(
-                ValidationError(f"A meta {invalid_goal.code} referencia um OETIC inválido.").messages
+                ValidationError(
+                    gettext("The target {value0} refers to an invalid IT strategic goal.").format(
+                        value0=f"{invalid_goal.code}"
+                    )
+                ).messages
             )
         allowed_indicator_revisions = {revision.pk, strategic_revision.pk}
         for goal in goals:
             if goal.indicator_commitments.exclude(plan_revision_id__in=allowed_indicator_revisions).exists():
                 errors.extend(
-                    ValidationError(f"A meta {goal.code} referencia um indicador de outra revisão.").messages
+                    ValidationError(
+                        gettext("The target {value0} refers to an indicator of another revision.").format(
+                            value0=f"{goal.code}"
+                        )
+                    ).messages
                 )
         covered_need_ids = set()
         for action in actions:
             if not action.needs.exists():
                 errors.extend(
-                    ValidationError(f"A ação {action.code} não está vinculada a uma necessidade.").messages
+                    ValidationError(
+                        gettext("Action {value0} is not linked to a need.").format(value0=f"{action.code}")
+                    ).messages
                 )
             invalid_need = action.needs.exclude(
                 campaign__foundation=revision.foundation, state=PlanningNeedState.ACCEPTED
             )
             if invalid_need.exists():
                 errors.extend(
-                    ValidationError(f"A ação {action.code} referencia uma necessidade inválida.").messages
+                    ValidationError(
+                        gettext("The action {value0} refers to an invalid need.").format(
+                            value0=f"{action.code}"
+                        )
+                    ).messages
                 )
             objective_oei_ids = set(
                 action.goal.strategic_objective.institutional_alignments.values_list(
@@ -2491,7 +2577,9 @@ def plan_content_issues(
             if not aligned_need_found:
                 errors.extend(
                     ValidationError(
-                        f"A ação {action.code} precisa cobrir uma necessidade com OEI em comum com seu OETIC."
+                        gettext(
+                            "The {value0} action needs to cover a need with a common organizational goal with its IT strategic goal."
+                        ).format(value0=f"{action.code}")
                     ).messages
                 )
         accepted_need_ids = set(
@@ -2508,48 +2596,64 @@ def plan_content_issues(
             if decision is None or decision.state == PlanningNeedDispositionState.PENDING:
                 errors.extend(
                     ValidationError(
-                        f"Defina a destinação da necessidade {need.code}: incluir ou adiar."
+                        gettext("Define the destination of the need {value0}: include or postpone.").format(
+                            value0=f"{need.code}"
+                        )
                     ).messages
                 )
             elif decision.state == PlanningNeedDispositionState.INCLUDED and need.pk not in covered_need_ids:
                 errors.extend(
                     ValidationError(
-                        f"A necessidade incluída {need.code} deve ser coberta por ao menos uma ação."
+                        gettext("The need included {value0} must be covered by at least one action.").format(
+                            value0=f"{need.code}"
+                        )
                     ).messages
                 )
             elif decision.state == PlanningNeedDispositionState.DEFERRED:
                 if not decision.reason.strip():
-                    errors.extend(ValidationError(f"Justifique o adiamento de {need.code}.").messages)
+                    errors.extend(
+                        ValidationError(
+                            gettext("Justify the delay of {value0}.").format(value0=f"{need.code}")
+                        ).messages
+                    )
                 if need.pk in covered_need_ids:
                     errors.extend(
                         ValidationError(
-                            f"A necessidade adiada {need.code} está vinculada a uma ação; inclua-a no plano ou remova o vínculo."
+                            gettext(
+                                "The need postponed {value0} is linked to an action; include it in the plan or remove the link."
+                            ).format(value0=f"{need.code}")
                         ).messages
                     )
         for model, reason, label in (
             (PlanningPersonnelAction, revision.no_personnel_reason, "pessoal"),
-            (PlanningBudgetItem, revision.no_budget_reason, "orçamento"),
+            (PlanningBudgetItem, revision.no_budget_reason, gettext("budget")),
         ):
             has_items = model.objects.filter(plan_revision=revision).exists()
             if not has_items and not reason.strip():
                 errors.extend(
                     ValidationError(
-                        f"Preencha o plano de {label} ou justifique a ausência de previsão adicional."
+                        gettext(
+                            "Fill out the {value0} plan or justify the lack of additional forecast."
+                        ).format(value0=f"{label}")
                     ).messages
                 )
             if has_items and reason.strip():
                 errors.extend(
                     ValidationError(
-                        f"Remova a declaração de ausência de {label} ou os itens conflitantes."
+                        gettext("Remove the declaration of absence of {value0} or conflicting items.").format(
+                            value0=f"{label}"
+                        )
                     ).messages
                 )
         required = (
-            (PlanningCriticalSuccessFactor, "fatores críticos de sucesso"),
-            (PlanningRisk, "plano de riscos"),
+            (PlanningCriticalSuccessFactor, gettext("critical success factors")),
+            (PlanningRisk, gettext("risk plan")),
         )
         for model, label in required:
             if not model.objects.filter(plan_revision=revision).exists():
-                errors.extend(ValidationError(f"Preencha o {label}.").messages)
+                errors.extend(
+                    ValidationError(gettext("Fill in the {value0}. .").format(value0=f"{label}")).messages
+                )
     return errors
 
 
@@ -2591,9 +2695,9 @@ def _validate_objective_version_overlaps(
         )
         if conflict:
             raise ValidationError(
-                "O objetivo "
-                f"{version.objective.code} já possui definição com vigência sobreposta "
-                f"no plano {conflict.plan_revision.plan.code}."
+                gettext("The target {value0} already has overlapping definition in plan {value1}.").format(
+                    value0=f"{version.objective.code}", value1=f"{conflict.plan_revision.plan.code}"
+                )
             )
 
 
@@ -2679,10 +2783,14 @@ def _retarget_dependent_pdti(
             notify(
                 pdti_revision.submitted_by or revision.plan.cycle.owner,
                 key=f"planning-pdti-returned-for-peti:{pdti_revision.pk}:{revision.pk}",
-                title=f"PDTI devolvido para realinhamento: {pdti_revision.plan.code}",
+                title=format_lazy(
+                    gettext_lazy("Tactical IT plan returned for realignment: {value0}"),
+                    value0=f"{pdti_revision.plan.code}",
+                ),
                 message=(
-                    "Uma nova revisão do PETI foi aprovada. Revise o alinhamento "
-                    "estratégico e submeta novamente a minuta do PDTI."
+                    gettext_lazy(
+                        "A new review of the IT strategic plan has been approved. Review the strategic alignment and re-submit the draft of the IT tactical plan."
+                    )
                 ),
                 link=_planning_cycle_link(revision.plan.cycle_id, "strategy", revision=revision),
                 severity=NotificationSeverity.WARNING,
@@ -2749,8 +2857,18 @@ def _retarget_dependent_pdti(
             notify(
                 revision.plan.cycle.owner,
                 key=f"planning-pdti-retarget-failed:{pdti_revision.pk}:{revision.pk}",
-                title=f"PDTI requer correção de alinhamento: {pdti_revision.plan.code}",
-                message=(f"A nova revisão do PETI não possui correspondência para: {missing_codes}."),
+                title=format_lazy(
+                    gettext_lazy("Tactical IT plan requires alignment correction: {value0}"),
+                    value0=f"{pdti_revision.plan.code}",
+                ),
+                message=(
+                    format_lazy(
+                        gettext_lazy(
+                            "The new revision of the IT strategic plan has no correspondence for: {value0}."
+                        ),
+                        value0=f"{missing_codes}",
+                    )
+                ),
                 link=_planning_cycle_link(revision.plan.cycle_id, "strategy", revision=revision),
                 severity=NotificationSeverity.WARNING,
             )
@@ -2806,8 +2924,14 @@ def _retarget_dependent_pdti(
         notify(
             revision.plan.cycle.owner,
             key=f"planning-pdti-invalidated:{pdti.pk}:{revision.pk}",
-            title=f"PDTI requer revisão: {pdti.code}",
-            message=("A aprovação de uma nova revisão do PETI invalidou o alinhamento do PDTI vigente."),
+            title=format_lazy(
+                gettext_lazy("Tactical IT plan requires review: {value0}"), value0=f"{pdti.code}"
+            ),
+            message=(
+                gettext_lazy(
+                    "The approval of a new revision of the IT strategic plan has invalidated the alignment of the current IT tactical plan."
+                )
+            ),
             link=_planning_cycle_link(revision.plan.cycle_id, "strategy", revision=revision),
             severity=NotificationSeverity.WARNING,
         )
@@ -2825,7 +2949,7 @@ def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
         .first()
     )
     if carried is None:
-        raise ValidationError("A aprovação anterior não pôde ser comprovada para reaproveitamento.")
+        raise ValidationError(gettext("Previous approval could not be proven for reuse."))
     _validate_objective_version_overlaps(revision, lock=True)
     restricted_payload = plan_payload(revision)
     internal = plan_payload(revision, restricted=False)
@@ -2879,7 +3003,7 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     )
     ensure_cycle_manager(actor, revision.plan.cycle, action="publish")
     if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
-        raise ValidationError("A revisão do plano não está editável.")
+        raise ValidationError(gettext("The revision of the plan is not editable."))
     pdca.lock_management_definitions(revision)
     _validate_plan_content(revision, lock_objectives=True)
     current_hash = _plan_content_hash(revision)
@@ -2914,8 +3038,14 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     notify(
         recorder,
         key=f"planning-plan-submit:{revision.pk}:{revision.submitted_at.isoformat()}",
-        title=f"Minuta aguardando deliberação: {revision.plan.code}",
-        message=f"{actor.get_username()} submeteu a revisão {revision.revision}.",
+        title=format_lazy(
+            gettext_lazy("draft awaiting deliberation: {value0}"), value0=f"{revision.plan.code}"
+        ),
+        message=format_lazy(
+            gettext_lazy("{value0} submitted revision {value1}."),
+            value0=f"{actor.get_username()}",
+            value1=f"{revision.revision}",
+        ),
         link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
     )
     record_transition(revision, actor, "PLANNING_PLAN_SUBMIT", metadata={"recorder_id": recorder.pk})
@@ -2946,9 +3076,9 @@ def decide_plan_revision(
         .get(pk=revision.pk)
     )
     if revision.state != ICTPlanRevisionState.REVIEW:
-        raise ValidationError("A minuta não está em deliberação.")
+        raise ValidationError(gettext("The draft is not in deliberation."))
     if actor.pk != revision.decision_recorder_id:
-        raise ValidationError("Somente o registrador designado pode registrar a deliberação.")
+        raise ValidationError(gettext("Only the designated registrar may record the deliberation."))
     _validate_decision_recorder(
         actor, revision.submitted_by, revision.plan.cycle, revision.plan.cycle.final_body
     )
@@ -2957,7 +3087,7 @@ def decide_plan_revision(
         _validate_plan_content(revision, lock_objectives=True)
     current_hash = revision.content_hash
     if outcome == PlanningDecisionOutcome.APPROVED and _plan_content_hash(revision) != current_hash:
-        raise ValidationError("A minuta foi alterada após a submissão; devolva-a para nova submissão.")
+        raise ValidationError(gettext("The draft was changed after submission; return it to new submission."))
     decision = _create_decision(
         gate=PlanningGate.FINAL_DRAFT,
         target=revision,
@@ -3011,7 +3141,11 @@ def decide_plan_revision(
     notify(
         revision.submitted_by,
         key=f"planning-plan-decision:{decision.pk}",
-        title=f"Minuta {decision.get_outcome_display().lower()}: {revision.plan.code}",
+        title=format_lazy(
+            gettext_lazy("Minute {value0}: {value1}"),
+            value0=localized_choice_label(decision, "outcome", lower=True),
+            value1=f"{revision.plan.code}",
+        ),
         message=opinion,
         link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
         severity=(
@@ -3042,7 +3176,7 @@ def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
 def generate_plan_artifacts(revision: ICTPlanRevision) -> dict:
     revision = ICTPlanRevision.objects.select_related("plan", "approved_by").get(pk=revision.pk)
     if revision.state != ICTPlanRevisionState.APPROVED or not revision.snapshot:
-        raise ValidationError("Somente uma revisão aprovada pode gerar artefatos.")
+        raise ValidationError(gettext("Only an approved review can generate artifacts."))
     generated: dict[str, str] = {}
     for kind, public in [
         (PlanningArtifactKind.GENERATED_INTERNAL, False),
@@ -3086,14 +3220,14 @@ def upload_signed_artifact(revision: ICTPlanRevision, actor, *, kind: str, uploa
     )
     ensure_cycle_manager(actor, revision.plan.cycle, action="import")
     if revision.state != ICTPlanRevisionState.APPROVED:
-        raise ValidationError("Somente planos aprovados aceitam contraparte assinada.")
+        raise ValidationError(gettext("Only approved plans accept a signed counterparty."))
     if kind not in {PlanningArtifactKind.SIGNED_INTERNAL, PlanningArtifactKind.SIGNED_PUBLIC}:
-        raise ValidationError("Tipo de contraparte assinada inválido.")
+        raise ValidationError(gettext("Invalid signed counterparty type."))
     if PlanningArtifact.objects.filter(
         plan_revision=revision, kind=kind, state=PlanningArtifactState.READY
     ).exists():
-        raise ValidationError("Retire a contraparte vigente antes de incluir outra.")
-    name, size, _mime, digest = inspect_safe_pdf(upload, document_label="plano assinado")
+        raise ValidationError(gettext("Remove the existing counterparty before including another."))
+    name, size, _mime, digest = inspect_safe_pdf(upload, document_label=gettext("signed plan"))
     artifact = PlanningArtifact(
         plan_revision=revision,
         kind=kind,
@@ -3119,15 +3253,15 @@ def withdraw_artifact(artifact: PlanningArtifact, actor, *, reason: str) -> Plan
     )
     ensure_cycle_manager(actor, artifact.plan_revision.plan.cycle, action="publish")
     if artifact.state != PlanningArtifactState.READY:
-        raise ValidationError("Somente um artefato vigente pode ser retirado.")
+        raise ValidationError(gettext("Only an existing artifact can be removed."))
     if artifact.kind not in {
         PlanningArtifactKind.SIGNED_INTERNAL,
         PlanningArtifactKind.SIGNED_PUBLIC,
     }:
-        raise ValidationError("Somente contrapartes assinadas podem ser retiradas.")
+        raise ValidationError(gettext("Only signed counterparties may be withdrawn."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError("Informe a justificativa da retirada.")
+        raise ValidationError(gettext("Please state the justification for the withdrawal."))
     artifact.state = PlanningArtifactState.WITHDRAWN
     artifact.withdrawn_by = actor
     artifact.withdrawn_at = timezone.now()
@@ -3197,7 +3331,7 @@ def sync_indicator_commitment(
         ICTPlanRevisionState.DRAFT,
         ICTPlanRevisionState.RETURNED,
     }:
-        raise ValidationError("Somente compromissos de minutas editáveis podem ser sincronizados.")
+        raise ValidationError(gettext("Only editable minute appointments can be synchronized."))
     commitment.sync_definition()
     commitment.save(update_fields=["definition_snapshot", "definition_hash", "updated_at"])
     record_transition(
@@ -3230,18 +3364,18 @@ def set_planning_indicator_measurement(
         .get(pk=period.pk)
     )
     if period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
-        raise ValidationError("O período não aceita atualizações.")
+        raise ValidationError(gettext("The period does not accept updates."))
     if existing_link is not None:
         existing_link = PlanningIndicatorMeasurement.objects.select_for_update().get(
             pk=existing_link.pk,
             period=period,
         )
         if existing_link.commitment_id != commitment.pk:
-            raise ValidationError("O compromisso de uma medição registrada é imutável.")
+            raise ValidationError(gettext("The commitment of a recorded measurement is unchangeable."))
     allowed = applicable_indicator_commitments(period.plan_revision)
     commitment = allowed.select_related("indicator").filter(pk=commitment.pk).first()
     if commitment is None:
-        raise ValidationError("O compromisso não pertence ao plano monitorado.")
+        raise ValidationError(gettext("The commitment doesn't belong to the monitored plan."))
     ensure_monitor_contributor(
         actor,
         period.plan_revision.plan.cycle,
@@ -3259,17 +3393,19 @@ def set_planning_indicator_measurement(
             .exists()
         )
         if not measurement_is_visible:
-            raise PermissionDenied("A medição aprovada está fora do seu escopo.")
+            raise PermissionDenied(gettext("The approved measurement is out of its scope."))
         measurement = IndicatorMeasurement.objects.select_for_update().get(pk=existing_measurement.pk)
         if measurement.state != MeasurementState.APPROVED:
-            raise ValidationError("Somente medições aprovadas podem ser reutilizadas.")
+            raise ValidationError(gettext("Only approved measurements can be reused."))
         if measurement.indicator_id != commitment.indicator_id:
-            raise ValidationError("A medição aprovada pertence a outro indicador.")
+            raise ValidationError(gettext("The approved measurement belongs to another indicator."))
         if measurement.period_start != period.period_start or measurement.period_end != period.period_end:
-            raise ValidationError("A medição aprovada não corresponde ao período monitorado.")
+            raise ValidationError(
+                gettext("The approved measurement does not correspond to the period monitored.")
+            )
     else:
         if actual_value is None:
-            raise ValidationError("Informe o valor apurado.")
+            raise ValidationError(gettext("Please state the value."))
         current_link = (
             PlanningIndicatorMeasurement.objects.filter(
                 period=period,
@@ -3300,7 +3436,9 @@ def set_planning_indicator_measurement(
                 measurement.save()
             else:
                 raise ValidationError(
-                    "Já existe uma medição para este indicador e período; aprove-a para reutilizá-la."
+                    gettext(
+                        "There is already a measurement for this indicator and period; approve it to reuse it."
+                    )
                 )
         else:
             measurement = IndicatorMeasurement(
@@ -3349,18 +3487,18 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
         action="publish",
     )
     if period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
-        raise ValidationError("O período não está aberto para consolidação.")
+        raise ValidationError(gettext("The period is not open for consolidation."))
     pdca.validate_monitoring(period)
     missing_objectives = ICTStrategicObjectiveVersion.objects.filter(
         plan_revision=period.plan_revision
     ).exclude(pk__in=period.objective_updates.values("objective_version_id"))
     if missing_objectives.exists():
-        raise ValidationError("Registre a situação de todos os objetivos antes de fechar o período.")
+        raise ValidationError(gettext("Record the situation of all objectives before closing the period."))
     missing_actions = PlanningAction.objects.filter(plan_revision=period.plan_revision).exclude(
         pk__in=period.action_updates.values("action_id")
     )
     if missing_actions.exists():
-        raise ValidationError("Registre a situação de todas as ações antes de fechar o período.")
+        raise ValidationError(gettext("Record the situation of all actions before closing the period."))
     commitments = applicable_indicator_commitments(period.plan_revision)
     missing_commitments = commitments.exclude(pk__in=period.indicator_measurements.values("commitment_id"))
     if missing_commitments.exists():
@@ -3369,7 +3507,9 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
             for commitment in missing_commitments.order_by("sort_order", "created_at", "pk")
         )
         raise ValidationError(
-            f"Registre a medição de todos os indicadores antes de fechar o período: {codes}."
+            gettext("Record measurement of all indicators before closing the period: {value0}.").format(
+                value0=f"{codes}"
+            )
         )
     _validate_decision_recorder(
         recorder, actor, period.plan_revision.plan.cycle, period.plan_revision.plan.cycle.final_body
@@ -3383,7 +3523,9 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
     for measurement in plan_measurements:
         if measurement.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
             raise ValidationError(
-                f"A medição de {measurement.indicator.code} não pode ser submetida neste estado."
+                gettext("The measurement of {value0} cannot be carried out in this state.").format(
+                    value0=f"{measurement.indicator.code}"
+                )
             )
         measurement.state = MeasurementState.REVIEW
         measurement.reviewer = recorder
@@ -3417,8 +3559,15 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
     notify(
         recorder,
         key=f"planning-monitoring-submit:{period.pk}:{period.submitted_at.isoformat()}",
-        title=f"Relatório de acompanhamento aguardando deliberação: {period.plan_revision.plan.code}",
-        message=f"Período de {period.period_start:%d/%m/%Y} a {period.period_end:%d/%m/%Y}.",
+        title=format_lazy(
+            gettext_lazy("Monitoring report pending deliberation: {value0}"),
+            value0=f"{period.plan_revision.plan.code}",
+        ),
+        message=format_lazy(
+            gettext_lazy("Period from {value0} to {value1}."),
+            value0=localized_date(period.period_start),
+            value1=localized_date(period.period_end),
+        ),
         link=reverse("management:planning-monitoring-detail", args=[period.pk]),
     )
     record_transition(period, actor, "PLANNING_MONITORING_SUBMIT", metadata={"recorder_id": recorder.pk})
@@ -3438,9 +3587,9 @@ def reassign_monitoring_recorder(period, actor, recorder):
         )
     )
     if not is_admin:
-        raise PermissionDenied("Você não pode reatribuir a deliberação deste acompanhamento.")
+        raise PermissionDenied(gettext("You cannot reassign the deliberation of this accompaniment."))
     if period.state != PlanningMonitoringState.REVIEW:
-        raise ValidationError("Somente relatórios em deliberação podem ter o registrador substituído.")
+        raise ValidationError(gettext("Only reports in deliberation may have the register replaced."))
     _validate_decision_recorder(recorder, period.submitted_by, cycle, cycle.final_body)
     previous_id = period.decision_recorder_id
     period.decision_recorder = recorder
@@ -3452,7 +3601,7 @@ def reassign_monitoring_recorder(period, actor, recorder):
     notify(
         recorder,
         key=f"planning-monitoring-reassigned:{period.pk}:{period.updated_at.isoformat()}",
-        title="Relatório de acompanhamento atribuído para deliberação",
+        title=gettext_lazy("Accompanying report assigned for deliberation"),
         message=period.plan_revision.plan.code,
         link=reverse("management:planning-monitoring-detail", args=[period.pk]),
     )
@@ -3486,14 +3635,14 @@ def decide_monitoring_period(
         .get(pk=period.pk)
     )
     if period.state != PlanningMonitoringState.REVIEW:
-        raise ValidationError("O relatório não está em deliberação.")
+        raise ValidationError(gettext("The report is not in deliberation."))
     if actor.pk != period.decision_recorder_id:
-        raise ValidationError("Somente o registrador designado pode registrar a deliberação.")
+        raise ValidationError(gettext("Only the designated registrar may record the deliberation."))
     cycle = period.plan_revision.plan.cycle
     _validate_decision_recorder(actor, period.submitted_by, cycle, cycle.final_body)
     current_hash = _hash(monitoring_payload(period))
     if current_hash != period.content_hash:
-        raise ValidationError("O relatório foi alterado após a submissão.")
+        raise ValidationError(gettext("The report was changed after submission."))
     decision = _create_decision(
         gate=PlanningGate.MONITORING_REPORT,
         target=period,
@@ -3523,7 +3672,11 @@ def decide_monitoring_period(
         )
         for measurement in plan_measurements:
             if measurement.state != MeasurementState.REVIEW:
-                raise ValidationError(f"A medição de {measurement.indicator.code} não está em deliberação.")
+                raise ValidationError(
+                    gettext("The {value0} measurement is not in deliberation.").format(
+                        value0=f"{measurement.indicator.code}"
+                    )
+                )
             measurement.state = MeasurementState.APPROVED
             measurement.approved_by = actor
             measurement.approved_at = timezone.now()
@@ -3562,7 +3715,11 @@ def decide_monitoring_period(
     notify(
         period.submitted_by,
         key=f"planning-monitoring-decision:{decision.pk}",
-        title=f"Relatório {decision.get_outcome_display().lower()}: {period.plan_revision.plan.code}",
+        title=format_lazy(
+            gettext_lazy("Report {value0}: {value1}"),
+            value0=localized_choice_label(decision, "outcome", lower=True),
+            value1=f"{period.plan_revision.plan.code}",
+        ),
         message=opinion,
         link=reverse("management:planning-monitoring-detail", args=[period.pk]),
         severity=(
@@ -3872,7 +4029,7 @@ def clone_annual_cycle(
     ensure_cycle_manager(actor, cycle, action="create")
     source = cycle.current_foundation
     if source is None or source.state != PlanningFoundationState.READY:
-        raise ValidationError("O ciclo precisa de uma base aprovada para iniciar a revisão anual.")
+        raise ValidationError(gettext("The cycle needs an approved basis to start the annual review."))
     if (
         cycle.foundation_revisions.exclude(pk=source.pk)
         .filter(
@@ -3887,12 +4044,12 @@ def clone_annual_cycle(
         )
         .exists()
     ):
-        raise ValidationError("O ciclo já possui uma revisão anual em andamento.")
+        raise ValidationError(gettext("The cycle already has an annual review in progress."))
     today = timezone.localdate()
     campaign_starts_on = campaign_starts_on or today
     campaign_ends_on = campaign_ends_on or today + timedelta(days=30)
     if campaign_ends_on < campaign_starts_on:
-        raise ValidationError("O fim da campanha não pode anteceder o início.")
+        raise ValidationError(gettext("The end of the campaign cannot precede the beginning."))
     foundation = _clone_foundation(
         source,
         actor,
@@ -3959,7 +4116,7 @@ def schedule_planning_alerts() -> dict[str, int]:
         notify(
             campaign.foundation.cycle.owner,
             key=f"planning-campaign-due:{campaign.pk}:{campaign.ends_on}",
-            title=f"Coleta de necessidades encerra em {days} dia(s)",
+            title=format_lazy(gettext_lazy("Need collection closes at {value0} days(s)"), value0=f"{days}"),
             message=campaign.title,
             link=_planning_cycle_link(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation),
             severity=NotificationSeverity.WARNING,
@@ -3980,7 +4137,7 @@ def schedule_planning_alerts() -> dict[str, int]:
         notify(
             action.owner,
             key=f"planning-action-overdue:{action.pk}:{today}",
-            title=f"Ação de planejamento vencida: {action.code}",
+            title=format_lazy(gettext_lazy("Planned action expired: {value0}"), value0=f"{action.code}"),
             message=action.title,
             link=_planning_cycle_link(action.plan_revision.plan.cycle_id, "execution"),
             severity=NotificationSeverity.WARNING,
@@ -4004,7 +4161,9 @@ def schedule_planning_alerts() -> dict[str, int]:
         notify(
             milestone.action.owner,
             key=f"planning-milestone-overdue:{milestone.pk}:{today}",
-            title=f"Marco de planejamento vencido: {milestone.action.code}",
+            title=format_lazy(
+                gettext_lazy("Planning milestone overdue: {value0}"), value0=f"{milestone.action.code}"
+            ),
             message=milestone.title,
             link=_planning_cycle_link(
                 milestone.plan_revision.plan.cycle_id, "execution", revision=milestone.plan_revision
@@ -4020,8 +4179,10 @@ def schedule_planning_alerts() -> dict[str, int]:
         notify(
             period.plan_revision.plan.cycle.owner,
             key=f"planning-period-due:{period.pk}:{period.due_date}",
-            title=f"Acompanhamento a fechar: {period.plan_revision.plan.code}",
-            message=f"Prazo em {period.due_date:%d/%m/%Y}.",
+            title=format_lazy(
+                gettext_lazy("Follow-up to close: {value0}"), value0=f"{period.plan_revision.plan.code}"
+            ),
+            message=format_lazy(gettext_lazy("Deadline {value0}."), value0=localized_date(period.due_date)),
             link=reverse("management:planning-monitoring-detail", args=[period.pk]),
             severity=NotificationSeverity.WARNING,
         )
@@ -4033,8 +4194,10 @@ def schedule_planning_alerts() -> dict[str, int]:
         notify(
             revision.plan.cycle.owner,
             key=f"planning-review-due:{revision.pk}:{revision.next_review}",
-            title=f"Revisão anual próxima: {revision.plan.code}",
-            message=f"Revisar até {revision.next_review:%d/%m/%Y}.",
+            title=format_lazy(gettext_lazy("Next annual review: {value0}"), value0=f"{revision.plan.code}"),
+            message=format_lazy(
+                gettext_lazy("Review up to {value0}."), value0=localized_date(revision.next_review)
+            ),
             link=_planning_cycle_link(revision.plan.cycle_id, "versions", revision=revision),
             severity=NotificationSeverity.WARNING,
         )
@@ -4068,7 +4231,7 @@ def register_legacy_plan(
     if plan.revisions.filter(
         state__in=[ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.REVIEW, ICTPlanRevisionState.RETURNED]
     ).exists():
-        raise ValidationError("O plano já possui uma revisão em andamento.")
+        raise ValidationError(gettext("The plan already has a review in progress."))
     revision = ICTPlanRevision(
         plan=plan,
         revision=(plan.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0) + 1,
@@ -4083,7 +4246,7 @@ def register_legacy_plan(
     )
     revision.full_clean(exclude=["approval_carried_from"])
     revision.save()
-    name, size, _mime, digest = inspect_safe_pdf(signed_upload, document_label="plano histórico")
+    name, size, _mime, digest = inspect_safe_pdf(signed_upload, document_label=gettext("historical plan"))
     snapshot = {
         "plan": {
             "id": str(plan.pk),
@@ -4163,7 +4326,7 @@ def set_need_disposition(revision, need, actor, *, state, reason=""):
     if need.visibility == PlanningVisibility.RESTRICTED and not can_view_cycle(
         actor, revision.plan.cycle, restricted=True
     ):
-        raise PermissionDenied("A necessidade é restrita.")
+        raise PermissionDenied(gettext("The need is restricted."))
     item = PlanningNeedDisposition.objects.filter(plan_revision=revision, need=need).first()
     if item is None:
         item = PlanningNeedDisposition(plan_revision=revision, need=need)
