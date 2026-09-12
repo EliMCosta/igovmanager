@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("work", "0003_standardize_display_terminology"),
     ]
@@ -15,9 +14,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="project",
             name="scrum_enabled",
-            field=models.BooleanField(
-                default=False, verbose_name="Habilitar recursos Scrum"
-            ),
+            field=models.BooleanField(default=False, verbose_name="Habilitar recursos Scrum"),
         ),
         migrations.CreateModel(
             name="BacklogItem",
@@ -177,9 +174,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="sprintitem",
-            constraint=models.UniqueConstraint(
-                fields=("sprint", "item"), name="work_sprint_item_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("sprint", "item"), name="work_sprint_item_unique"),
         ),
         migrations.AddConstraint(
             model_name="sprintitem",

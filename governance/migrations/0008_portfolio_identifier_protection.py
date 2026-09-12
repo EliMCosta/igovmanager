@@ -50,9 +50,18 @@ def uninstall(apps, schema_editor):
     # Remove their triggers before core can remove the shared PostgreSQL function.
     models = [apps.get_model("governance", name) for name in ("Product", "Application", "ConfigurationItem")]
     models += [apps.get_model("work", name) for name in ("BacklogItem", "Sprint", "SprintItem")]
-    for app, name in (("governance", "PlanningNeed"), ("governance", "PlanningAction"), ("governance", "ICTStrategicObjectiveVersion"), ("governance", "GovernanceRisk"), ("compliance", "ProgramControl")):
+    for app, name in (
+        ("governance", "PlanningNeed"),
+        ("governance", "PlanningAction"),
+        ("governance", "ICTStrategicObjectiveVersion"),
+        ("governance", "GovernanceRisk"),
+        ("compliance", "ProgramControl"),
+    ):
         model = apps.get_model(app, name)
-        models.extend(model._meta.get_field(field).remote_field.through for field in ("products", "applications", "configuration_items"))
+        models.extend(
+            model._meta.get_field(field).remote_field.through
+            for field in ("products", "applications", "configuration_items")
+        )
     models.append(apps.get_model("work", "Project")._meta.get_field("products").remote_field.through)
     quote = schema_editor.quote_name
     for model in models:

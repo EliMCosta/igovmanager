@@ -629,9 +629,14 @@ def test_release_forms_report_invalid_relationships(release_setup, client, kind,
     }
     if kind == "entregas":
         project = create_project(
-            actor=s["actor"], code="FORM", title="Entregas", description="Validar formulário",
-            manager=s["actor"], unit=s["target"].unit,
-            planned_start=timezone.localdate(), planned_end=timezone.localdate() + timedelta(days=1),
+            actor=s["actor"],
+            code="FORM",
+            title="Entregas",
+            description="Validar formulário",
+            manager=s["actor"],
+            unit=s["target"].unit,
+            planned_start=timezone.localdate(),
+            planned_end=timezone.localdate() + timedelta(days=1),
         )
         contribution = VersionProject.objects.create(version=s["new"], project=project)
         data[kind] = {"contribution": contribution.pk, "task": project.tasks.get(structure_type="PACKAGE").pk}
@@ -653,7 +658,9 @@ def test_guiding_document_links_to_its_versions(release_actor, unit, client):
     client.force_login(release_actor)
     response = client.get(reverse("management:guiding-document-detail", args=[document.pk]))
     assert response.status_code == 200
-    url = reverse("management:release-workspace", args=["versoes"]) + f"?target=guiding_document:{document.pk}"
+    url = (
+        reverse("management:release-workspace", args=["versoes"]) + f"?target=guiding_document:{document.pk}"
+    )
     assert f'href="{url}"' in response.content.decode()
     assert client.get(url).status_code == 200
 

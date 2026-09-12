@@ -105,3 +105,11 @@ Migrações PostgreSQL específicas devem proteger seu código com verificação
 ## API
 
 Com uma sessão autenticada, a documentação interativa fica em `/api/v1/docs/`. Para detectar divergência entre serializers, rotas e OpenAPI, mantenha o comando `spectacular --validate` no ciclo de revisão.
+
+## Gate de release e regressões operacionais
+
+`deploy/release_check.sh` executa a suíte completa, regressões PostgreSQL, Ruff, deriva de migrações, validação OpenAPI, ativos, auditoria das dependências Python/npm, scan das imagens de aplicação/PostgreSQL/nginx/Restic com Trivy e preflight operacional. Informe `GOVTIC_IMAGE`, `TRIVY_IMAGE` por digest e `GOVTIC_ENV_FILE` apontando para uma homologação isolada já inicializada/migrada com a imagem candidata. Configure também `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_TEST_DB=test_govtic_release` para um servidor descartável, separado da homologação. Baixe previamente todas as imagens selecionadas pelo Compose e a imagem Restic. O scanner roda em Podman sobre um arquivo de imagem exportado pelo Podman, sem montar o socket do host. O script não publica imagens nem cria commits. Findings de segurança interrompem a liberação e precisam de correção ou decisão explícita fora do script; não há bypass silencioso.
+
+As regressões de produção ficam em `tests/test_production_readiness.py` e `tests/test_production_postgres.py`. Execute o segundo somente contra PostgreSQL descartável com `config.postgres_test_settings`: o teste provisiona um papel temporário e verifica INSERT permitido, UPDATE/DELETE/TRUNCATE/DDL negados e concorrência da cadeia de auditoria. Os modelos históricos de migração continuam sem instrumentação de escrita; os modelos ativos auditados usam transações nas gravações normais e em lote.
+
+A instrumentação OpenTelemetry fica desabilitada por padrão no desenvolvimento (`OTEL_SDK_DISABLED=true`). Produção exige habilitação e configuração HTTPS válida. Teste exportadores em um coletor isolado, incluindo indisponibilidade, privacidade dos payloads e inicialização de múltiplos workers Gunicorn.

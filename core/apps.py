@@ -10,3 +10,6 @@ class CoreConfig(AppConfig):
 
         protect_framework_identifiers(self.apps)
         from . import signals  # noqa: F401
+        from .audit_writes import install_audit_boundaries
+
+        install_audit_boundaries(self.apps)

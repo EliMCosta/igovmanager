@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:15-alpine
+    image: ${POSTGRES_IMAGE:-docker.io/library/postgres@sha256:a2c20749c564b4eb73a77bfda626f8a3cde1bbfae020fb97c616a00cdc1a2181}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-govtic}
       POSTGRES_USER: ${POSTGRES_USER:-govtic}
@@ -12,10 +12,15 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    logging:
+      driver: k8s-file
+      options:
+        max-size: "10mb"
     restart: unless-stopped
 
   web:
-    image: ${GOVTIC_IMAGE:-govtic:latest}
+    stop_grace_period: 100s
+    image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
     build: .
     environment: &app_environment
       DJANGO_DEBUG: "false"
@@ -25,8 +30,8 @@ services:
       DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-false}
       POSTGRES_HOST: postgres
       POSTGRES_DB: ${POSTGRES_DB:-govtic}
-      POSTGRES_USER: ${POSTGRES_USER:-govtic}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_RUNTIME_USER:-govtic_app}
+      POSTGRES_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Set POSTGRES_RUNTIME_PASSWORD}
       TZ: ${TZ:-America/Sao_Paulo}
       LDAP_URI: ${LDAP_URI:-}
       LDAP_BIND_DN: ${LDAP_BIND_DN:-}
@@ -57,6 +62,23 @@ services:
       JOB_POLL_SECONDS: ${JOB_POLL_SECONDS:-1}
       JOB_LOCK_TIMEOUT_SECONDS: ${JOB_LOCK_TIMEOUT_SECONDS:-900}
       JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-8}
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-false}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-govtic}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_EXPORTER_OTLP_CERTIFICATE: ${OTEL_EXPORTER_OTLP_CERTIFICATE:-}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: ${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:-}
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-0.1}
+      OTEL_METRIC_EXPORT_INTERVAL: ${OTEL_METRIC_EXPORT_INTERVAL:-60000}
+      GOVTIC_RELEASE: ${GOVTIC_IMAGE}
+      SMTP_TIMEOUT: ${SMTP_TIMEOUT:-10}
+      GUNICORN_GRACEFUL_TIMEOUT: ${GUNICORN_GRACEFUL_TIMEOUT:-90}
+      GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-60}
       GUNICORN_WORKERS: ${GUNICORN_WORKERS:-4}
       GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
       PRIVATE_MEDIA_ROOT: /app/private-media
@@ -67,14 +89,37 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--header", "Host: localhost", "http://127.0.0.1:8000/conta/saude/"]
+      test: ["CMD", "curl", "--fail", "--header", "Host: localhost", "http://127.0.0.1:8000/conta/pronto/"]
       interval: 10s
       timeout: 3s
       retries: 12
+    logging:
+      driver: k8s-file
+      options:
+        max-size: "10mb"
     restart: unless-stopped
 
+  maintenance:
+    profiles: [operations]
+    image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
+    entrypoint: ["python"]
+    environment:
+      <<: *app_environment
+      POSTGRES_USER: ${POSTGRES_USER:-govtic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      POSTGRES_RUNTIME_USER: ${POSTGRES_RUNTIME_USER:-govtic_app}
+      POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Set POSTGRES_RUNTIME_PASSWORD}
+    volumes:
+      - static_data:/app/staticfiles
+      - private_media:/app/private-media
+    logging:
+      driver: k8s-file
+      options:
+        max-size: "10mb"
+
   worker:
-    image: ${GOVTIC_IMAGE:-govtic:latest}
+    stop_grace_period: 16m
+    image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
     command: ["python", "manage.py", "runworker"]
     environment: *app_environment
     volumes:
@@ -82,10 +127,19 @@ services:
     depends_on:
       web:
         condition: service_healthy
+    logging:
+      driver: k8s-file
+      options:
+        max-size: "10mb"
+    healthcheck:
+      test: ["CMD", "python", "-m", "core.worker_health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     restart: unless-stopped
 
   proxy:
-    image: nginx:1.27-alpine
+    image: ${NGINX_IMAGE:-docker.io/library/nginx@sha256:862dc06c359bfe5d3211e4106269f040d261e269e58ebf17060d8328c45067c0}
     ports:
       - "${HTTP_PORT:-8084}:8080"
     volumes:
@@ -96,6 +150,10 @@ services:
     depends_on:
       web:
         condition: service_healthy
+    logging:
+      driver: k8s-file
+      options:
+        max-size: "10mb"
     restart: unless-stopped
 
 volumes:

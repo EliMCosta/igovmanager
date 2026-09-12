@@ -437,14 +437,24 @@ FIELD_DESCRIPTIONS = {
         "Please state the date on which the exercise and its actions have been terminated."
     ),
     "tax_country": gettext_lazy("Country that issued the supplier’s tax identifier."),
-    "supplier_tax_country": gettext_lazy("Issuing country to use when importing a new tax identifier from GLPI."),
+    "supplier_tax_country": gettext_lazy(
+        "Issuing country to use when importing a new tax identifier from GLPI."
+    ),
     "default_language": gettext_lazy("Language used when no account or browser preference is available."),
     "time_zone": gettext_lazy("Time zone used to display dates and times for this organization."),
-    "currency": gettext_lazy("Currency used throughout the installation. It cannot change after financial values are recorded."),
+    "currency": gettext_lazy(
+        "Currency used throughout the installation. It cannot change after financial values are recorded."
+    ),
     "require_tax_id": gettext_lazy("Mark contracts incomplete when the supplier has no tax identifier."),
-    "require_procurement_reference": gettext_lazy("Mark contracts incomplete when no procurement reference is recorded."),
-    "require_technical_reviewer": gettext_lazy("Mark contracts incomplete when no technical reviewer is assigned."),
-    "require_administrative_reviewer": gettext_lazy("Mark contracts incomplete when no administrative reviewer is assigned."),
+    "require_procurement_reference": gettext_lazy(
+        "Mark contracts incomplete when no procurement reference is recorded."
+    ),
+    "require_technical_reviewer": gettext_lazy(
+        "Mark contracts incomplete when no technical reviewer is assigned."
+    ),
+    "require_administrative_reviewer": gettext_lazy(
+        "Mark contracts incomplete when no administrative reviewer is assigned."
+    ),
     "tax_id": gettext_lazy("Enter the supplier’s tax identifier, if available."),
     "code": gettext_lazy("Please enter a short and unique code in the context of this registration."),
     "communication_plan": gettext_lazy("Describe how stakeholders will be reported during the contingency."),

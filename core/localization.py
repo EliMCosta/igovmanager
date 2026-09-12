@@ -37,7 +37,9 @@ def validate_tax_identity(tax_id, country):
     if tax_id and not country:
         raise ValidationError({"tax_country": _("Select the country issuing the tax identifier.")})
     if country and (
-        len(country) != 2 or country not in Locale("en").territories or country in {"EU", "UN", "ZZ", "QO", "XA", "XB"}
+        len(country) != 2
+        or country not in Locale("en").territories
+        or country in {"EU", "UN", "ZZ", "QO", "XA", "XB"}
     ):
         raise ValidationError({"tax_country": _("Select a valid country.")})
 

@@ -173,7 +173,7 @@ export LOCAL_ADMIN_PASSWORD='uma-nova-senha-com-14-ou-mais-caracteres'
 
 ## Ambiente local de aceite com dados realistas
 
-O arquivo `compose.acceptance.yml` é independente da pilha de produção. Ele inicia PostgreSQL 15, OpenLDAP, MariaDB 10.11, GLPI 10.0.26, Mailpit 1.31.0, inicializador, aplicação, worker, Nginx e, sob o perfil `test`, Playwright 1.62.1. Todos os serviços publicados escutam apenas em `127.0.0.1`.
+O arquivo `compose.acceptance.yml` é independente da pilha de produção. Ele inicia PostgreSQL 15, OpenLDAP, MariaDB 10.11, GLPI 10.0.26, Mailpit 1.31.0, RustFS, inicializador, aplicação, worker, Nginx e, sob o perfil `test`, Playwright 1.62.1. Todos os serviços publicados escutam apenas em `127.0.0.1`.
 
 O comando abaixo é autocontido. Por padrão, monta `fixtures/scf.csv`, confere versão, hash e totais estruturais, valida a configuração Django e a cobertura das migrações, aplica todas as migrações pendentes, provisiona LDAP/GLPI e carrega o cenário sintético antes de liberar a aplicação:
 
@@ -203,9 +203,18 @@ Endereços padrão:
 - GovTIC: <http://127.0.0.1:8084/>;
 - GLPI: <http://127.0.0.1:8081/>;
 - Mailpit: <http://127.0.0.1:8025/>;
+- RustFS S3: <http://127.0.0.1:9000/>;
+- Console RustFS: <http://127.0.0.1:9001/rustfs/console/>;
 - LDAP: `ldap://127.0.0.1:10389`.
 
 As portas podem ser alteradas com `ACCEPTANCE_HTTP_PORT`, `ACCEPTANCE_GLPI_PORT`, `ACCEPTANCE_MAILPIT_PORT` e `ACCEPTANCE_LDAP_PORT`. `ACCEPTANCE_SCF_SOURCE` substitui o CSV empacotado quando necessário. O runner aceita `ACCEPTANCE_BASE_URL` quando precisar testar outro endereço. `LDAP_GROUP_ROLE_MAP_FILE` aponta, dentro do contêiner, para o JSON de papéis; por padrão usa o arquivo versionado `deploy/ldap-demo/role-map.json` sem duplicá-lo no Compose.
+
+RustFS usa `ACCEPTANCE_RUSTFS_PORT` e `ACCEPTANCE_RUSTFS_CONSOLE_PORT` para as portas locais. Dentro da rede Compose, o endpoint S3 é `http://rustfs:9000`, com região `us-east-1` e endereçamento por caminho. Crie os buckets de teste pelo console; os objetos persistem no volume `acceptance_rustfs_data`. Esse serviço HTTP é exclusivo do aceite local; o fluxo de backup de produção continua exigindo RustFS externo com HTTPS. Para acrescentá-lo a uma pilha já ativa:
+
+```bash
+podman compose -f compose.acceptance.yml up -d --no-deps rustfs
+podman compose -f compose.acceptance.yml ps rustfs
+```
 
 ### Credenciais exclusivamente locais
 
@@ -220,8 +229,11 @@ As portas podem ser alteradas com `ACCEPTANCE_HTTP_PORT`, `ACCEPTANCE_GLPI_PORT`
 | Interface GLPI | `glpi` / `glpi` |
 | App-Token GLPI | `govtic-e2e-app-token` |
 | User-Token GLPI | `govtic-e2e-user-token` |
+| RustFS (console e S3) | `govtic-acceptance` / `govtic-rustfs-acceptance-only` |
 
 Os tokens podem ser substituídos por `GLPI10_E2E_APP_TOKEN` e `GLPI10_E2E_USER_TOKEN`; os mesmos valores precisam chegar ao provisionador e aos testes.
+
+As credenciais RustFS podem ser substituídas por `ACCEPTANCE_RUSTFS_ACCESS_KEY` e `ACCEPTANCE_RUSTFS_SECRET_KEY`.
 
 ### Aceitação no navegador e GLPI oficial
 
@@ -247,7 +259,7 @@ GLPI10_E2E_USER_TOKEN=govtic-e2e-user-token \
 ./.venv/bin/pytest tests/test_glpi_official_images.py
 ```
 
-Os volumes nomeados permanecem após os testes para inspeção. Isso inclui bancos, objetos GLPI, mensagens do Mailpit, mídia privada, estáticos, cache Nginx e a chave TOTP cadastrada pelo runner. O reset determinístico abaixo remove todo esse estado do ambiente de aceite:
+Os volumes nomeados permanecem após os testes para inspeção. Isso inclui bancos, objetos GLPI, mensagens do Mailpit, buckets/objetos RustFS, mídia privada, estáticos, cache Nginx e a chave TOTP cadastrada pelo runner. O reset determinístico abaixo remove todo esse estado do ambiente de aceite:
 
 ```bash
 podman compose -f compose.acceptance.yml down -v
@@ -255,23 +267,16 @@ podman compose -f compose.acceptance.yml down -v
 
 ## Pilha completa com Podman
 
-Para uma implantação com TLS terminado pelo Nginx do projeto, configure `.env`, os caminhos do certificado e da chave e execute:
+A implantação de produção usa web/worker sem privilégios de proprietário, migrações explícitas, OpenTelemetry via OTLP/HTTPS e backups Restic em RustFS externo. Configure `.env.example` em um arquivo protegido, imagens por digest, senhas distintas, TLS e endpoints reais conforme [Operação](docs/operations.md).
 
 ```bash
-podman compose -f compose.yml -f compose.tls.yml up -d --build
-podman compose -f compose.yml -f compose.tls.yml ps
-podman compose -f compose.yml -f compose.tls.yml logs -f web worker proxy postgres
+export GOVTIC_ENV_FILE=/etc/govtic/production.env
+./.venv/bin/python -m deploy.operations init-repository
+./deploy/bootstrap.sh
+./.venv/bin/python -m deploy.operations preflight
 ```
 
-O serviço `web` aplica migrações e coleta os arquivos estáticos antes de iniciar o Gunicorn. O `worker` inicia após a aplicação ficar saudável.
-
-O `compose.yml` sem TLS pressupõe um terminador HTTPS confiável à frente do Nginx. Como os cookies autenticados são seguros fora do modo debug, HTTP direto não é adequado para a área de gestão em uma configuração de produção.
-
-Para encerrar os serviços sem remover os volumes:
-
-```bash
-podman compose -f compose.yml -f compose.tls.yml down
-```
+`bootstrap` é exclusivo da primeira instalação. Atualizações usam `deploy/upgrade.sh IMAGEM@sha256:DIGEST`; web não aplica migrações ao reiniciar. Restaurações falhadas mantêm a plataforma em manutenção. Os procedimentos completos de backup, exercício isolado, rollback, agendamento e liberação estão em [Operação](docs/operations.md).
 
 ## Testes e qualidade
 

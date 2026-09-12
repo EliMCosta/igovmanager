@@ -790,7 +790,8 @@ def test_normative_revocation_locks_instrument_before_revision(
 
     revoke_revision(revision, author, reason="Revogação para validar a ordem dos bloqueios.")
 
-    assert lock_order == ["document", "revision"]
+    # Audit snapshots may reacquire rows already locked by this transaction.
+    assert list(dict.fromkeys(lock_order)) == ["document", "revision"]
 
 
 @pytest.mark.django_db

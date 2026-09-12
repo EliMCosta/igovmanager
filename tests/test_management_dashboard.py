@@ -928,9 +928,7 @@ def test_dashboard_marks_compliance_as_restricted_for_unrelated_role(client, uni
 
 
 @pytest.mark.django_db
-def test_finding_action_owner_needs_compliance_permission_to_see_task(
-    tmp_path, client, unit, user_factory
-):
+def test_finding_action_owner_needs_compliance_permission_to_see_task(tmp_path, client, unit, user_factory):
     coordinator = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
     action_owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     today = timezone.localdate()

@@ -158,9 +158,7 @@ class Project(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="work_projects",
-        help_text=gettext_lazy(
-            "The main organizational objective supported by the project."
-        ),
+        help_text=gettext_lazy("The main organizational objective supported by the project."),
         verbose_name=gettext_lazy("Organizational objective"),
     )
     created_by = models.ForeignKey(

@@ -152,18 +152,20 @@ API_ACTION_REQUIREMENTS = {
 # Integration administration and webhooks remain operational independently of menus.
 API_EXEMPT_ROUTES = frozenset({("integrations", "glpi-webhook")})
 
-API_MODULES.update({
-    "governance.release_api.VersionViewSet": ("releases",),
-    "governance.release_api.DependencyViewSet": ("releases",),
-    "governance.release_api.TechnicalDocumentViewSet": ("releases",),
-    "governance.release_api.ReleaseViewSet": ("releases",),
-    "governance.release_api.ReleaseItemViewSet": ("releases",),
-    "governance.release_api.ReleaseStageViewSet": ("releases",),
-    "governance.release_api.StageItemViewSet": ("releases",),
-    "governance.release_api.DeploymentTargetViewSet": ("releases",),
-    "governance.release_api.DeploymentStateViewSet": ("releases",),
-    "governance.release_api.ReleaseExecutionViewSet": ("releases",),
-    "governance.release_api.ReleaseExecutorViewSet": ("releases",),
-    "governance.release_api.VersionProjectViewSet": ("releases",),
-    "governance.release_api.ReleaseDeliveryViewSet": ("releases",),
-})
+API_MODULES.update(
+    {
+        "governance.release_api.VersionViewSet": ("releases",),
+        "governance.release_api.DependencyViewSet": ("releases",),
+        "governance.release_api.TechnicalDocumentViewSet": ("releases",),
+        "governance.release_api.ReleaseViewSet": ("releases",),
+        "governance.release_api.ReleaseItemViewSet": ("releases",),
+        "governance.release_api.ReleaseStageViewSet": ("releases",),
+        "governance.release_api.StageItemViewSet": ("releases",),
+        "governance.release_api.DeploymentTargetViewSet": ("releases",),
+        "governance.release_api.DeploymentStateViewSet": ("releases",),
+        "governance.release_api.ReleaseExecutionViewSet": ("releases",),
+        "governance.release_api.ReleaseExecutorViewSet": ("releases",),
+        "governance.release_api.VersionProjectViewSet": ("releases",),
+        "governance.release_api.ReleaseDeliveryViewSet": ("releases",),
+    }
+)

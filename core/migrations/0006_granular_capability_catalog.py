@@ -94,9 +94,7 @@ def migrate_role_capabilities(apps, schema_editor):
             ):
                 code = f"{resource}.{action}"
                 if code in capability_codes:
-                    rows.append(
-                        through(accessrole_id=role.pk, capability_id=code)
-                    )
+                    rows.append(through(accessrole_id=role.pk, capability_id=code))
     through.objects.bulk_create(rows, ignore_conflicts=True)
 
 
@@ -141,8 +139,7 @@ def migrate_task_capability_references(apps, schema_editor):
         replacement = f"{resource}.{PREFERRED_ACTIONS[action]}"
         if replacement not in available:
             raise RuntimeError(
-                f"A migração não encontrou a permissão granular {replacement!r} "
-                f"para a referência {legacy!r}."
+                f"A migração não encontrou a permissão granular {replacement!r} para a referência {legacy!r}."
             )
         Task.objects.filter(required_capability_id=legacy).update(required_capability_id=replacement)
         TaskPoolPolicy.objects.filter(required_capability_id=legacy).update(

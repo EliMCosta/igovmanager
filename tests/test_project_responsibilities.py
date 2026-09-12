@@ -283,7 +283,12 @@ def test_project_manager_edits_and_executes_member_task(client, project_values, 
     task.refresh_from_db()
     assert task.title == "Entrega revisada pelo gestor"
     move_card(actor=manager, task=task, version=task.updated_at.isoformat(), action="start")
-    for action, status in [("wait", "WAITING"), ("block", "BLOCKED"), ("start", "IN_PROGRESS"), ("done", "DONE")]:
+    for action, status in [
+        ("wait", "WAITING"),
+        ("block", "BLOCKED"),
+        ("start", "IN_PROGRESS"),
+        ("done", "DONE"),
+    ]:
         response = client.post(
             f"/api/v1/tarefas/{task.pk}/{action}/", {"justification": "Atualização pelo gestor"}
         )
@@ -294,9 +299,7 @@ def test_project_manager_edits_and_executes_member_task(client, project_values, 
         assert task.updated_by_id == manager.pk
 
 
-def test_task_execution_does_not_extend_to_other_members_or_read_only_managers(
-    project_values, user_factory
-):
+def test_task_execution_does_not_extend_to_other_members_or_read_only_managers(project_values, user_factory):
     from django.core.exceptions import PermissionDenied
 
     from core.models import Capability

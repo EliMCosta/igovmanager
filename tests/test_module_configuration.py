@@ -325,8 +325,8 @@ def test_api_function_routes_require_explicit_exemption():
 
 
 def test_portfolios_are_a_feature_of_the_projects_module():
-    assert MODULES['ppm'].parent == 'projects'
-    assert not ModuleAvailability(['projects']).route_enabled('management:ppm-dashboard')
-    assert not ModuleAvailability(['ppm']).route_enabled('management:ppm-dashboard')
-    assert ModuleAvailability(['ppm']).route_enabled('management:project-list')
-    assert not ModuleAvailability(['projects']).allows(API_MODULES['work.ppm_api.PortfolioViewSet'])
+    assert MODULES["ppm"].parent == "projects"
+    assert not ModuleAvailability(["projects"]).route_enabled("management:ppm-dashboard")
+    assert not ModuleAvailability(["ppm"]).route_enabled("management:ppm-dashboard")
+    assert ModuleAvailability(["ppm"]).route_enabled("management:project-list")
+    assert not ModuleAvailability(["projects"]).allows(API_MODULES["work.ppm_api.PortfolioViewSet"])

@@ -1,6 +1,8 @@
 const { test, expect } = require("@playwright/test");
+const { loadTranslations } = require("./helpers");
 
 test.beforeEach(async ({ page }) => {
+  await loadTranslations(page);
   await page.setContent(`
     <label><input type="checkbox" data-board-compact>Compacto</label>
     <div class="project-board" data-project-board>

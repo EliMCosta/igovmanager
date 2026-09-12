@@ -1001,15 +1001,17 @@ class AuditEvent(ImmutableIdentityModel):
         after: dict[str, Any] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> AuditEvent:
+        from core.audit import redact
+
         with transaction.atomic():
             if connection.vendor == "postgresql":
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_047])
             previous = cls.objects.order_by("-id").only("entry_hash").first()
             occurred_at = timezone.now()
-            safe_before = json.loads(json.dumps(before or {}, default=str))
-            safe_after = json.loads(json.dumps(after or {}, default=str))
-            safe_metadata = json.loads(json.dumps(metadata or {}, default=str))
+            safe_before = json.loads(json.dumps(redact(before or {}), default=str))
+            safe_after = json.loads(json.dumps(redact(after or {}), default=str))
+            safe_metadata = json.loads(json.dumps(redact(metadata or {}), default=str))
             payload = {
                 "occurred_at": occurred_at.isoformat(),
                 "actor": actor.get_username() if actor else "",
@@ -1109,6 +1111,9 @@ class BackgroundJob(ImmutableIdentityModel):
     id = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False, verbose_name=gettext_lazy("Id")
     )
+    trace_context = models.JSONField(default=dict, blank=True, editable=False)
+    actor_id = models.BigIntegerField(null=True, blank=True, editable=False)
+    request_id = models.UUIDField(null=True, blank=True, editable=False)
     job_type = models.CharField(max_length=100, db_index=True, verbose_name=gettext_lazy("Job type"))
     payload = models.JSONField(default=dict, verbose_name=gettext_lazy("Payload"))
     priority = models.SmallIntegerField(default=100, db_index=True, verbose_name=gettext_lazy("Priority"))
@@ -1160,7 +1165,13 @@ class BackgroundJob(ImmutableIdentityModel):
             from core.localization import locale_snapshot
 
             payload = {**(payload or {}), "_locale": locale_snapshot()}
+        from core.audit import audit_actor_id, audit_request_id
+        from core.telemetry import capture_context
+
         defaults = {
+            "trace_context": capture_context(),
+            "actor_id": audit_actor_id.get(),
+            "request_id": audit_request_id.get(),
             "job_type": job_type,
             "payload": payload or {},
             "run_at": run_at or timezone.now(),

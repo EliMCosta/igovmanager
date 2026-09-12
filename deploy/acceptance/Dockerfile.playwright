@@ -3,6 +3,8 @@ FROM mcr.microsoft.com/playwright:v1.62.1-noble
 WORKDIR /work
 COPY package.json package-lock.json ./
 RUN npm ci
+COPY static ./static
+RUN npm run build
 COPY acceptance ./acceptance
 
 CMD ["npm", "run", "test:acceptance"]

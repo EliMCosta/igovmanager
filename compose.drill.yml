@@ -1,0 +1,4 @@
+# Restore drills must have no network path to production integrations.
+networks:
+  default:
+    internal: true

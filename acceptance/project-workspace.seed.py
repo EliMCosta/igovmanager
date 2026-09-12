@@ -31,10 +31,14 @@ def main():
         username=f"projects.browser.{suffix}", password="local-browser-test-only"
     )
     role = AccessRole.objects.create(code=f"PROJECT_BROWSER_{suffix}", name="Gestor de projetos de aceitação")
-    role.capabilities.add(*Capability.objects.filter(code__in={
-        *granular_codes_for_capability(CapabilityCode.PROJECTS_MANAGE),
-        *granular_codes_for_capability(CapabilityCode.TASKS_MANAGE),
-    }))
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                *granular_codes_for_capability(CapabilityCode.PROJECTS_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.TASKS_MANAGE),
+            }
+        )
+    )
     RoleAssignment.objects.create(user=actor, role=role)
     today = timezone.localdate()
     project = create_project(

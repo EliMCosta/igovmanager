@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from itertools import count
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -24,6 +25,14 @@ from work.project_services import (
 from work.services import transition_task
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def working_day_clock(monkeypatch):
+    """Execution-gate scenarios need a workday regardless of the CI calendar."""
+    ticks = count()
+    monday = datetime(2026, 9, 14, 15, tzinfo=UTC)
+    monkeypatch.setattr(timezone, "now", lambda: monday + timedelta(microseconds=next(ticks)))
 
 
 @pytest.fixture

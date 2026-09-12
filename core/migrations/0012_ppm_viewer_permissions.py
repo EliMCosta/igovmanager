@@ -9,7 +9,8 @@ def forward(apps, schema_editor):
     for code in ("portfolio.programs.read", "portfolio.management_portfolios.read"):
         capability = capability_model.objects.using(alias).get(code=code)
         role_model.capabilities.through.objects.using(alias).get_or_create(
-            accessrole_id=viewer.pk, capability_id=capability.pk,
+            accessrole_id=viewer.pk,
+            capability_id=capability.pk,
         )
 
 

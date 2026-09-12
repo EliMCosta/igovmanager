@@ -1,0 +1,12 @@
+[Unit]
+Description=GovTIC operational metrics and HTTPS probe
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/govtic
+Environment=GOVTIC_ENV_FILE=/etc/govtic/production.env
+ExecStart=/opt/govtic/.venv/bin/python -m deploy.monitor
+UMask=0077
+TimeoutStartSec=90s

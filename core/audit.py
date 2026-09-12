@@ -56,4 +56,41 @@ def serialize_instance(instance: models.Model) -> dict[str, Any]:
             data[field.name] = f"<protegido: {len(value)} bytes>" if value else ""
             continue
         data[field.name] = json_value(field.value_from_object(instance))
-    return data
+    return redact(data)
+
+
+SENSITIVE_KEYS = {
+    "password",
+    "app_token",
+    "user_token",
+    "client_secret",
+    "oauth_password",
+    "access_token",
+    "refresh_token",
+    "secret",
+    "webhook_secret",
+    "content",
+    "source_content",
+    "authorization",
+    "cookie",
+    "set_cookie",
+    "credentials",
+    "bind_password",
+    "totp_secret",
+    "recovery_codes",
+    "private_key",
+}
+
+
+def redact(value):
+    if isinstance(value, dict):
+        return {
+            str(key): "<protegido: omitido>"
+            if str(key).lower().replace("-", "_") in SENSITIVE_KEYS
+            or str(key).lower().endswith(("_password", "_secret", "_token"))
+            else redact(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [redact(item) for item in value]
+    return json_value(value)

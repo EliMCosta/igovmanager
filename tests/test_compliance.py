@@ -1630,7 +1630,9 @@ def test_assessment_approval_advances_due_date_after_owner_role_is_removed(
 
 
 @pytest.mark.django_db
-def test_external_audit_finding_tracks_response_and_providences_separately(client, tmp_path, user_factory, unit):
+def test_external_audit_finding_tracks_response_and_providences_separately(
+    client, tmp_path, user_factory, unit
+):
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     action_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -1741,7 +1743,9 @@ def test_external_audit_finding_tracks_response_and_providences_separately(clien
         RoleAssignment.objects.create(user=reader, role=scoped_role)
         client.force_login(reader)
         for action in ("read", "create", "update", "publish"):
-            scoped_role.capabilities.set({"compliance.read", "compliance.findings.read", f"compliance.findings.{action}"})
+            scoped_role.capabilities.set(
+                {"compliance.read", "compliance.findings.read", f"compliance.findings.{action}"}
+            )
             detail = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
             assert detail.status_code == 200
             assert detail.context["can_submit_response"] == (action == "update")

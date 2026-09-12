@@ -201,6 +201,37 @@ services:
       retries: 20
     restart: unless-stopped
 
+  rustfs:
+    cpus: 1.0
+    mem_limit: 1g
+    image: docker.io/rustfs/rustfs@sha256:8d8bfa61f3a20cdcf644562bb8c3a314ca03c66a9827f6056f741e787bf0c804
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_REGION: us-east-1
+      RUSTFS_ACCESS_KEY: ${ACCEPTANCE_RUSTFS_ACCESS_KEY:-govtic-acceptance}
+      RUSTFS_SECRET_KEY: ${ACCEPTANCE_RUSTFS_SECRET_KEY:-govtic-rustfs-acceptance-only}
+    ports:
+      - "127.0.0.1:${ACCEPTANCE_RUSTFS_PORT:-9000}:9000"
+      - "127.0.0.1:${ACCEPTANCE_RUSTFS_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - acceptance_rustfs_data:/data
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9000/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    logging:
+      driver: k8s-file
+      options:
+        max-size: "10mb"
+    restart: unless-stopped
+
   init:
     cpus: 2.0
     mem_limit: 2g
@@ -321,6 +352,7 @@ volumes:
   acceptance_mariadb_data:
   acceptance_glpi_data:
   acceptance_mailpit_data:
+  acceptance_rustfs_data:
   acceptance_private_media:
   acceptance_static_data:
   acceptance_nginx_cache:

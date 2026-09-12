@@ -1,4 +1,7 @@
 const { test, expect } = require("@playwright/test");
+const { loadTranslations } = require("./helpers");
+
+test.beforeEach(async ({ page }) => loadTranslations(page));
 
 async function setup(page, overrides = {}, edit = true) {
   const tasks = [

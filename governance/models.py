@@ -6002,9 +6002,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="indicators",
-        help_text=gettext_lazy(
-            "Organizational objective for which this indicator measures a key result."
-        ),
+        help_text=gettext_lazy("Organizational objective for which this indicator measures a key result."),
         verbose_name=gettext_lazy("Organizational objective"),
     )
     unit_of_measure = models.ForeignKey(

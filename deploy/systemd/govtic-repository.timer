@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly GovTIC backup repository verification
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00
+Persistent=true
+Unit=govtic-operation@check-repository.service
+
+[Install]
+WantedBy=timers.target

@@ -96,9 +96,7 @@ def project_queryset_for_user(user, *, detail: bool = False) -> QuerySet[Project
     queryset = Project.objects.select_related("unit", "manager")
     assignments = RoleAssignment.objects.filter(user=user, role__active=True)
     assignments = assignments.filter(
-        role__capabilities__code__in=action_capability_candidates(
-            CapabilityCode.PROJECTS_MANAGE, "read"
-        )
+        role__capabilities__code__in=action_capability_candidates(CapabilityCode.PROJECTS_MANAGE, "read")
     )
     if assignments.filter(unit__isnull=True).exists():
         candidate = queryset
@@ -230,10 +228,7 @@ def can_execute_task(user, task: Task) -> bool:
             unit_id=_scope_value(task.unit_id),
         )
         and source_can_view(user=user, task=task)
-        and (
-            task.assignee_id == user.pk
-            or (task.project_id and can_manage_project(user, task.project))
-        )
+        and (task.assignee_id == user.pk or (task.project_id and can_manage_project(user, task.project)))
     )
 
 
@@ -295,19 +290,17 @@ def task_queryset_for_user(
     ).prefetch_related("project__memberships", "followers")
     if not user.is_authenticated or not user.is_active:
         return queryset.none()
-    if not has_action_capability(user, CapabilityCode.TASKS_MANAGE, "read", unit_id="") and not has_action_capability(
-        user, CapabilityCode.TASKS_MANAGE, "read"
-    ):
+    if not has_action_capability(
+        user, CapabilityCode.TASKS_MANAGE, "read", unit_id=""
+    ) and not has_action_capability(user, CapabilityCode.TASKS_MANAGE, "read"):
         return queryset.none()
     managed = Q(project__manager=user) | Q(project__created_by=user)
     management_assignments = RoleAssignment.objects.filter(
-            Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
-            user=user,
-            role__active=True,
-            role__capabilities__code__in=action_capability_candidates(
-                CapabilityCode.TASKS_MANAGE, "update"
-            ),
-        )
+        Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
+        user=user,
+        role__active=True,
+        role__capabilities__code__in=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "update"),
+    )
     managed |= Q(Exists(management_assignments))
     direct = (
         Q(assignee=user)
@@ -332,16 +325,12 @@ def task_queryset_for_user(
     read_assignments = RoleAssignment.objects.filter(
         user=user,
         role__active=True,
-        role__capabilities__code__in=action_capability_candidates(
-            CapabilityCode.TASKS_MANAGE, "read"
-        ),
+        role__capabilities__code__in=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "read"),
     )
     if read_assignments.filter(unit__isnull=True).exists():
         authorized_scope = Q()
     else:
-        authorized_scope = Q(
-            unit_id__in=read_assignments.filter(unit__isnull=False).values("unit_id")
-        )
+        authorized_scope = Q(unit_id__in=read_assignments.filter(unit__isnull=False).values("unit_id"))
     if claimable_only or managed_only:
         automatic_access = Q(pk__in=[])
     else:

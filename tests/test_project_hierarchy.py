@@ -22,22 +22,39 @@ def test_initial_delivery_and_default_task_parent(project_setup):  # noqa: F811
     rows = workspace_data(project, actor)["tasks"]
     assert rows[0]["structure_type"] == "PACKAGE"
     assert [(r["structure_role"], r["structure_label"]) for r in rows] == [
-        ("DELIVERY", "Entrega/Fase"), ("TASK", "Tarefa")
+        ("DELIVERY", "Entrega/Fase"),
+        ("TASK", "Tarefa"),
     ]
 
 
 def test_packages_are_siblings_and_task_subtrees_remain_allowed(project_setup):  # noqa: F811
     actor, project = project_setup
     delivery = project.tasks.get()
-    package = create_task(actor=actor, project=project, assignee=actor, title="Pacote", structure_type="PACKAGE", parent=delivery)
+    package = create_task(
+        actor=actor,
+        project=project,
+        assignee=actor,
+        title="Pacote",
+        structure_type="PACKAGE",
+        parent=delivery,
+    )
     with pytest.raises(ValidationError, match="outros pacotes"):
-        create_task(actor=actor, project=project, assignee=actor, title="Inválido", structure_type="PACKAGE", parent=package)
+        create_task(
+            actor=actor,
+            project=project,
+            assignee=actor,
+            title="Inválido",
+            structure_type="PACKAGE",
+            parent=package,
+        )
     task = create_task(actor=actor, project=project, assignee=actor, title="Tarefa", parent=package)
     child = create_task(actor=actor, project=project, assignee=actor, title="Subtarefa", parent=task)
     roles = {row["id"]: row["structure_role"] for row in editor_data(actor=actor, project=project)["tasks"]}
     assert roles[str(package.pk)] == "WORK_PACKAGE"
     assert roles[str(child.pk)] == "SUBTASK"
-    other = create_task(actor=actor, project=project, assignee=actor, title="Outra entrega", structure_type="PACKAGE")
+    other = create_task(
+        actor=actor, project=project, assignee=actor, title="Outra entrega", structure_type="PACKAGE"
+    )
     with pytest.raises(ValidationError, match="aninhados"):
         update_task(actor=actor, task=delivery, parent=other)
     with pytest.raises(ValidationError, match="Selecione"):
@@ -60,7 +77,15 @@ def test_gantt_requires_parent_when_deliveries_are_ambiguous(project_setup):  # 
     actor, project = project_setup
     create_task(actor=actor, project=project, assignee=actor, title="Outra entrega", structure_type="PACKAGE")
     data = editor_data(actor=actor, project=project)
-    operation = {"type": "create", "ref": "new:task", "title": "Escolher entrega", "structure_type": "ACTIVITY", "assignee": actor.pk, "start": "2026-09-14", "end": "2026-09-14"}
+    operation = {
+        "type": "create",
+        "ref": "new:task",
+        "title": "Escolher entrega",
+        "structure_type": "ACTIVITY",
+        "assignee": actor.pk,
+        "start": "2026-09-14",
+        "end": "2026-09-14",
+    }
     result = simulate_gantt(actor=actor, project=project, version=data["version"], operations=[operation])
     assert result["token"] is None and "Selecione" in str(result["conflicts"])
 
@@ -70,17 +95,31 @@ def test_scrum_move_requires_a_destination_outside_current_delivery(project_setu
     from work.services import update_project
 
     actor, project = project_setup
-    project = update_project(actor=actor, project=project, approach="SCRUM", manager_role="SCRUM_MASTER", scrum_enabled=True)
+    project = update_project(
+        actor=actor, project=project, approach="SCRUM", manager_role="SCRUM_MASTER", scrum_enabled=True
+    )
     initial = project.tasks.get()
     item = save_scrum(actor=actor, project=project, kind="backlog", values={"delivery_id": initial.pk})
     task = create_task(actor=actor, project=project, assignee=actor, title="Mover", parent=initial)
-    other = create_task(actor=actor, project=project, assignee=actor, title="Outro destino", structure_type="PACKAGE")
+    other = create_task(
+        actor=actor, project=project, assignee=actor, title="Outro destino", structure_type="PACKAGE"
+    )
     client.force_login(actor)
     url = reverse("project-detail", args=[project.pk]) + "scrum/acoes/"
     payload = {"operation": "unlink_task", "item": str(item.pk), "task": str(task.pk)}
     assert client.post(url, payload, content_type="application/json").status_code == 400
-    assert client.post(url, {**payload, "destination_parent": str(initial.pk)}, content_type="application/json").status_code == 400
-    assert client.post(url, {**payload, "destination_parent": str(other.pk)}, content_type="application/json").status_code == 200
+    assert (
+        client.post(
+            url, {**payload, "destination_parent": str(initial.pk)}, content_type="application/json"
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            url, {**payload, "destination_parent": str(other.pk)}, content_type="application/json"
+        ).status_code
+        == 200
+    )
     assert Task.objects.get(pk=task.pk).parent_id == other.pk
 
 
@@ -97,9 +136,18 @@ def test_concurrent_delivery_moves_preserve_last_delivery(project_setup):  # noq
         pytest.skip("Exige PostgreSQL para validar travas concorrentes")
     actor, project = project_setup
     first = project.tasks.get()
-    second = create_task(actor=actor, project=project, assignee=actor, title="Outra entrega", structure_type="PACKAGE")
-    destination = create_project(actor=actor, code="DESTINATION", title="Destino", description="Destino", manager=actor,
-        planned_start=project.planned_start, planned_end=project.planned_end)
+    second = create_task(
+        actor=actor, project=project, assignee=actor, title="Outra entrega", structure_type="PACKAGE"
+    )
+    destination = create_project(
+        actor=actor,
+        code="DESTINATION",
+        title="Destino",
+        description="Destino",
+        manager=actor,
+        planned_start=project.planned_start,
+        planned_end=project.planned_end,
+    )
     barrier = Barrier(2)
 
     def move(task):
@@ -130,8 +178,15 @@ def test_project_creation_rolls_back_if_delivery_creation_fails(project_setup, m
 
     monkeypatch.setattr(Task, "save", reject_delivery)
     with pytest.raises(ValidationError, match="Falha ao criar entrega"):
-        create_project(actor=actor, code="ROLLBACK", title="Atômico", description="Atômico", manager=actor,
-                       planned_start=project.planned_start, planned_end=project.planned_end)
+        create_project(
+            actor=actor,
+            code="ROLLBACK",
+            title="Atômico",
+            description="Atômico",
+            manager=actor,
+            planned_start=project.planned_start,
+            planned_end=project.planned_end,
+        )
     assert not Project.objects.filter(code="ROLLBACK").exists()
 
 
@@ -147,8 +202,14 @@ def test_forms_and_api_require_valid_project_groups(project_setup, client):  # n
     created = client.post("/api/v1/tarefas/", payload, content_type="application/json")
     assert created.status_code == 201, created.content
     assert created.json()["parent"] == str(delivery.pk)
-    package = create_task(actor=actor, project=project, assignee=actor, parent=delivery,
-                          title="Pacote", structure_type="PACKAGE")
+    package = create_task(
+        actor=actor,
+        project=project,
+        assignee=actor,
+        parent=delivery,
+        title="Pacote",
+        structure_type="PACKAGE",
+    )
     invalid = {**payload, "structure_type": "PACKAGE", "parent": str(package.pk)}
     assert client.post("/api/v1/tarefas/", invalid, content_type="application/json").status_code == 400
     create_task(actor=actor, project=project, assignee=actor, title="Outra entrega", structure_type="PACKAGE")

@@ -7,7 +7,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("core", "0010_portfolio_permissions"),
         ("work", "0009_required_project_deliveries"),

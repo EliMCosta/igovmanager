@@ -139,9 +139,7 @@ def test_responsible_api_creates_exactly_one_identity_record(client, user_factor
 
 
 @pytest.mark.django_db
-def test_access_administration_is_global_and_default_roles_are_editable(
-    client, unit, user_factory
-):
+def test_access_administration_is_global_and_default_roles_are_editable(client, unit, user_factory):
     delegated_role = AccessRole.objects.create(
         code="SETTINGS_OPERATOR",
         name="Operador de configurações",

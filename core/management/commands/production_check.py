@@ -1,0 +1,104 @@
+"""Fail closed on production settings and database privileges."""
+
+import json
+import os
+from pathlib import Path
+
+from django.conf import settings
+from django.core import checks
+from django.core.management.base import BaseCommand, CommandError
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+
+from core.telemetry import validate_configuration
+
+
+class Command(BaseCommand):
+    help = "Validate production configuration and (unless --offline) runtime database privileges."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--offline", action="store_true")
+
+    def handle(self, *args, **options):
+        errors = [
+            str(issue)
+            for issue in checks.run_checks(include_deployment_checks=True)
+            if issue.level >= checks.WARNING
+        ]
+        if settings.DEBUG or connection.vendor != "postgresql":
+            errors.append("Production requires DEBUG=false and PostgreSQL")
+        if not settings.ALLOWED_HOSTS or any(host in {"*", "testserver"} for host in settings.ALLOWED_HOSTS):
+            errors.append("Explicit production ALLOWED_HOSTS are required")
+        if not settings.CSRF_TRUSTED_ORIGINS or any(
+            not origin.startswith("https://") for origin in settings.CSRF_TRUSTED_ORIGINS
+        ):
+            errors.append("Explicit HTTPS CSRF origins are required")
+        if settings.LDAP_URI and (
+            not settings.LDAP_TLS_VALIDATE
+            or not (settings.LDAP_URI.startswith("ldaps://") or settings.LDAP_START_TLS)
+        ):
+            errors.append("LDAP requires verified TLS")
+        for value in (settings.SECRET_KEY, settings.DATABASES["default"]["PASSWORD"]):
+            if len(value) < 20 or any(
+                word in value.lower()
+                for word in ("troque-", "changeme", "example", "dev-only", "replace-with", "placeholder")
+            ):
+                errors.append("Replace weak or placeholder production secrets")
+        if not settings.EMAIL_TIMEOUT or not 1 <= settings.EMAIL_TIMEOUT <= 60:
+            errors.append("SMTP timeout must be between 1 and 60 seconds")
+        try:
+            validate_configuration()
+        except Exception as exc:
+            errors.append(str(exc))
+        if os.getenv("OTEL_SDK_DISABLED", "true").lower() != "false":
+            errors.append("Production requires OTEL_SDK_DISABLED=false")
+        if not options["offline"]:
+            for path in (settings.MEDIA_ROOT, settings.STATIC_ROOT):
+                if not Path(path).is_dir() or not os.access(path, os.W_OK):
+                    errors.append(f"Required volume is not writable: {path}")
+            try:
+                if connection.pg_version < 150000:
+                    errors.append("PostgreSQL 15 or newer is required")
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls FROM pg_roles WHERE rolname=current_user"
+                    )
+                    if any(cursor.fetchone()):
+                        errors.append("Runtime database role has administrative privileges")
+                    cursor.execute(
+                        "SELECT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user))"
+                    )
+                    if cursor.fetchone()[0]:
+                        errors.append("Runtime database role must not have other role memberships")
+                    cursor.execute(
+                        "SELECT has_schema_privilege(current_user, 'public', 'CREATE'), has_database_privilege(current_user, current_database(), 'CREATE'), has_database_privilege(current_user, current_database(), 'TEMP')"
+                    )
+                    if any(cursor.fetchone()):
+                        errors.append("Runtime database role can create database objects")
+                    cursor.execute(
+                        "SELECT EXISTS(SELECT 1 FROM pg_class WHERE relnamespace='public'::regnamespace AND pg_has_role(current_user, relowner, 'USAGE'))"
+                    )
+                    if cursor.fetchone()[0]:
+                        errors.append("Runtime database role owns objects or inherits an owner role")
+                    for privilege in ("UPDATE", "DELETE", "TRUNCATE", "TRIGGER"):
+                        cursor.execute(
+                            "SELECT has_table_privilege(current_user, 'core_auditevent', %s)", [privilege]
+                        )
+                        if cursor.fetchone()[0]:
+                            errors.append(f"Runtime role has forbidden audit privilege: {privilege}")
+                    for privilege in ("SELECT", "INSERT"):
+                        cursor.execute(
+                            "SELECT has_table_privilege(current_user, 'core_auditevent', %s)", [privilege]
+                        )
+                        if not cursor.fetchone()[0]:
+                            errors.append(f"Runtime role lacks audit privilege: {privilege}")
+                executor = MigrationExecutor(connection)
+                if executor.migration_plan(executor.loader.graph.leaf_nodes()):
+                    errors.append("Unapplied migrations")
+            except Exception:
+                errors.append(
+                    "Database preflight failed; check connectivity and schema using operator credentials"
+                )
+        if errors:
+            raise CommandError("\n".join(errors))
+        self.stdout.write(json.dumps({"status": "ok", "database_checked": not options["offline"]}))

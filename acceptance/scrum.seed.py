@@ -54,7 +54,9 @@ planning_helpers._counter = int(suffix, 16)
 plan_execution(project=project)
 project = transition_project(actor=actor, project=project, target_status="ACTIVE")
 task = create_task(actor=actor, project=project, title="Implementar atendimento", assignee=actor)
-delivery = update_task(actor=actor, task=project.tasks.get(parent=None, structure_type="PACKAGE"), title="Entrega reutilizada")
+delivery = update_task(
+    actor=actor, task=project.tasks.get(parent=None, structure_type="PACKAGE"), title="Entrega reutilizada"
+)
 client = Client()
 client.force_login(actor)
 fixture = {

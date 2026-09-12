@@ -44,8 +44,15 @@ def test_preview_rejects_missing_operation_permission(project_setup, permission)
     task = task_for(actor, project, "Permissão específica")
     actor.role_assignments.get().role.capabilities.remove(f"management.tasks.{permission}")
     operation = (
-        {"type": "create", "ref": "new:denied", "title": "Sem permissão", "structure_type": "ACTIVITY",
-         "start": working(project), "end": working(project), "assignee": actor.pk}
+        {
+            "type": "create",
+            "ref": "new:denied",
+            "title": "Sem permissão",
+            "structure_type": "ACTIVITY",
+            "start": working(project),
+            "end": working(project),
+            "assignee": actor.pk,
+        }
         if permission == "create"
         else {"type": "assign", "ref": str(task.pk), "assignee": actor.pk}
     )

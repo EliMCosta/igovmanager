@@ -2,6 +2,20 @@ const { expect } = require("@playwright/test");
 
 const PASSWORD = process.env.ACCEPTANCE_PASSWORD || "GovTicDemo!2026";
 
+async function loadTranslations(page) {
+  const options = { headers: { "Accept-Language": "pt-BR" } };
+  const response = await page.request.get("/jsi18n/", options);
+  expect(response.status()).toBe(200);
+  const home = await page.request.get("/", options);
+  expect(home.status()).toBe(200);
+  const locale = (await home.text()).match(/<script id="locale-config"[^>]*>([\s\S]*?)<\/script>/);
+  expect(locale).not.toBeNull();
+  const config = JSON.stringify(JSON.parse(locale[1]));
+  const content = `${await response.text()}\nwindow.govticLocale = Object.freeze(${config});`;
+  await page.addInitScript({ content });
+  await page.addScriptTag({ content });
+}
+
 async function login(page, username, { totp = "" } = {}) {
   await page.goto("/conta/entrar/");
   await page.getByLabel(/usuário/i).fill(username);
@@ -38,6 +52,7 @@ function paginatedResults(payload) {
 }
 
 module.exports = {
+  loadTranslations,
   PASSWORD,
   csrfToken,
   expectManagementHome,

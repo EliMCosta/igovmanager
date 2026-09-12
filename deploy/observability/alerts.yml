@@ -1,0 +1,64 @@
+# OTLP metric names normalized by a Prometheus-compatible backend.
+# Scope these rules to the production deployment in the backend before enabling.
+groups:
+  - name: govtic-production
+    rules:
+      - alert: GovTICUnavailable
+        expr: govtic_probe_available == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "GovTIC HTTPS readiness probe is failing"}
+      - alert: GovTICTelemetryMissing
+        expr: absent_over_time(govtic_probe_available[5m])
+        labels: {severity: critical}
+        annotations: {summary: "GovTIC operational monitoring has stopped reporting"}
+      - alert: GovTICHighErrorRate
+        expr: sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count[5m])), 0.001) > 0.01
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "GovTIC server errors exceed 1%"}
+      - alert: GovTICHighLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "GovTIC request p95 exceeds one second"}
+      - alert: GovTICWorkerStalled
+        expr: time() - max(govtic_worker_heartbeat_seconds) > 900 or absent_over_time(govtic_worker_heartbeat_seconds[5m])
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "GovTIC worker has stopped progressing beyond its default lease"}
+      - alert: GovTICQueueDelayed
+        expr: govtic_queue_oldest_due_age_seconds > 300
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Runnable GovTIC jobs have waited more than five minutes"}
+      - alert: GovTICDeadJobs
+        expr: govtic_queue_jobs{job_state="DEAD"} > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "GovTIC jobs exhausted their retries; inspect the restricted queue UI"}
+      - alert: GovTICBackupOverdue
+        expr: govtic_backup_age_seconds > 86400
+        labels: {severity: critical}
+        annotations: {summary: "GovTIC encrypted off-host backup failed or exceeded the 24-hour RPO"}
+      - alert: GovTICAuditVerificationOverdue
+        expr: govtic_audit_age_seconds > 90000
+        labels: {severity: critical}
+        annotations: {summary: "GovTIC audit verification failed or is overdue"}
+      - alert: GovTICRecoveryDrillOverdue
+        expr: govtic_drill_age_seconds > 2764800
+        labels: {severity: warning}
+        annotations: {summary: "GovTIC isolated recovery drill failed or is older than 32 days"}
+      - alert: GovTICRepositoryCheckOverdue
+        expr: govtic_repository_age_seconds > 691200
+        labels: {severity: critical}
+        annotations: {summary: "GovTIC repository integrity check failed or is older than eight days"}
+      - alert: GovTICDiskSpaceLow
+        expr: govtic_volume_free_ratio < 0.15
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "GovTIC data volume has less than 15% free space"}
+      - alert: GovTICTLSExpiring
+        expr: govtic_tls_remaining_seconds < 1209600
+        labels: {severity: warning}
+        annotations: {summary: "GovTIC TLS certificate expires within 14 days or could not be verified"}

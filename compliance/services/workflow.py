@@ -900,7 +900,9 @@ def schedule_compliance_work() -> dict:
             _notify(
                 item.owner,
                 key=f"compliance-due:{assessment.pk}",
-                title=format_lazy(gettext_lazy("Assessment due soon: {value0}"), value0=f"{item.control.code}"),
+                title=format_lazy(
+                    gettext_lazy("Assessment due soon: {value0}"), value0=f"{item.control.code}"
+                ),
                 message=gettext_lazy("The recurrent assessment is available for execution."),
                 link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
                 severity=NotificationSeverity.WARNING,

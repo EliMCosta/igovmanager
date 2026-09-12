@@ -40,6 +40,7 @@ def env_json_object(name: str, *, file_name: str | None = None) -> dict:
 
 
 DEBUG = env_bool("DJANGO_DEBUG", True)
+PRODUCTION_CHECKS = not DEBUG
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if DEBUG:
@@ -73,6 +74,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "core.health.HealthMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -184,6 +186,7 @@ SECURE_REFERRER_POLICY = "same-origin"
 
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = os.getenv("SMTP_HOST", "localhost")
+EMAIL_TIMEOUT = int(os.getenv("SMTP_TIMEOUT", "10"))
 EMAIL_PORT = int(os.getenv("SMTP_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("SMTP_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("SMTP_PASSWORD", "")
@@ -265,14 +268,12 @@ JOB_MAX_ATTEMPTS = int(os.getenv("JOB_MAX_ATTEMPTS", "8"))
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {
-        "verbose": {"format": "{asctime} {levelname} {name} request_id={request_id} {message}", "style": "{"}
-    },
-    "filters": {"request_id": {"()": "core.logging.RequestIdFilter"}},
+    "formatters": {"json": {"()": "core.logging.JsonFormatter"}},
     "handlers": {
-        "console": {"class": "logging.StreamHandler", "formatter": "verbose", "filters": ["request_id"]}
+        "console": {"class": "logging.StreamHandler", "formatter": "json"},
+        "otel": {"class": "core.logging.OtelHandler"},
     },
-    "root": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO")},
+    "root": {"handlers": ["console", "otel"], "level": os.getenv("LOG_LEVEL", "INFO")},
 }
 
 # Destinations for release automation are explicitly provisioned by operations.

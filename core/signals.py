@@ -146,6 +146,14 @@ def should_audit(instance) -> bool:
         return False
     if instance._meta.app_label == "compliance" and instance._meta.model_name.startswith("scf"):
         return False
+    if instance._meta.app_label == "auth":
+        return instance._meta.model_name in {
+            "user",
+            "group",
+            "user_groups",
+            "user_user_permissions",
+            "group_permissions",
+        }
     return instance._meta.app_label in {
         "core",
         "governance",
@@ -159,7 +167,7 @@ def should_audit(instance) -> bool:
 def capture_before(sender, instance, raw=False, **kwargs):
     if raw or not should_audit(instance) or instance._state.adding:
         return
-    previous = sender.objects.filter(pk=instance.pk).first()
+    previous = sender.objects.select_for_update(of=("self",)).filter(pk=instance.pk).first()
     instance._audit_before = serialize_instance(previous) if previous else {}
 
 

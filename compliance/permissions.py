@@ -337,9 +337,7 @@ def can_download_evidence(user, evidence) -> bool:
     read_capability = _read_capability(user)
     if not scoped_evidence(user).filter(pk=evidence.pk).exists():
         return False
-    if has_action_capability(
-        user, read_capability, "export", unit_id=str(evidence.program.unit_id or "")
-    ):
+    if has_action_capability(user, read_capability, "export", unit_id=str(evidence.program.unit_id or "")):
         return True
     if evidence.program.unit_id is not None or not evidence.shared_with_descendants:
         return False

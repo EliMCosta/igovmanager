@@ -531,7 +531,9 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     assert software.product_manager == context.users["katia.tic"]
     assert software.backlog_items.count() == 8
     assert software.tasks.filter(structure_type="ACTIVITY").count() == 16
-    assert set(software.tasks.filter(structure_type="ACTIVITY").values_list("status", flat=True)) == set(TaskStatus.values)
+    assert set(software.tasks.filter(structure_type="ACTIVITY").values_list("status", flat=True)) == set(
+        TaskStatus.values
+    )
     assert software.sprints.filter(state="PLANNED").count() == 2
     active_sprint = software.sprints.get(state="ACTIVE")
     assert active_sprint.items.filter(allocated=True).count() == 3
@@ -539,12 +541,19 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     closed_sprint = software.sprints.get(state="CLOSED")
     assert not closed_sprint.items.filter(allocated=True).exists()
     assert closed_sprint.items.get().result["outcome"] == "DONE"
-    response = client.get(reverse("management:project-workspace", args=[software.pk, "backlog"]), {"view": "kanban"})
+    response = client.get(
+        reverse("management:project-workspace", args=[software.pk, "backlog"]), {"view": "kanban"}
+    )
     assert response.status_code == 200
     assert len(response.context["columns"]) == 4
     assert len(response.context["columns"][0]["cards"]) == 2
     assert response.context["columns"][1]["id"] == str(active_sprint.pk)
-    assert client.get(reverse("management:project-scrum-detail", args=[software.pk, "sprints", closed_sprint.pk])).status_code == 200
+    assert (
+        client.get(
+            reverse("management:project-scrum-detail", args=[software.pk, "sprints", closed_sprint.pk])
+        ).status_code
+        == 200
+    )
     Project.objects.filter(pk=software.pk).update(scrum_enabled=False)
     with pytest.raises(CommandError, match="software Scrum"):
         synthetic._verify_execution_data()

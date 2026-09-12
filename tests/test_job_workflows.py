@@ -115,9 +115,29 @@ def test_worker_survives_database_failure_while_recording_handler_error(monkeypa
 
     from core.management.commands import runworker
 
-    broken_job = Mock(id=1, job_type="review.retry", payload={})
+    broken_job = Mock(
+        spec=BackgroundJob,
+        id=1,
+        pk=1,
+        job_type="review.retry",
+        payload={},
+        trace_context={},
+        actor_id=None,
+        request_id=None,
+        attempts=1,
+    )
     broken_job.fail.side_effect = OperationalError("Banco indisponível")
-    next_job = Mock(id=2, job_type="review.retry", payload={})
+    next_job = Mock(
+        spec=BackgroundJob,
+        id=2,
+        pk=2,
+        job_type="review.retry",
+        payload={},
+        trace_context={},
+        actor_id=None,
+        request_id=None,
+        attempts=1,
+    )
     handler = Mock(side_effect=[RuntimeError("Falha de integração"), {"processed": 1}])
     monkeypatch.setattr(runworker, "load_handlers", lambda: None)
     monkeypatch.setattr(runworker, "schedule_periodic_jobs", lambda: None)

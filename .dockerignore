@@ -1,5 +1,8 @@
 .git
-.env
+.env*
+!.env.example
+*.pem
+*.key
 .venv
 .pytest_cache
 .ruff_cache

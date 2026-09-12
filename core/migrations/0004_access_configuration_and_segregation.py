@@ -4,11 +4,31 @@ import uuid
 
 
 CONFIGURATION_CAPABILITIES = {
-    "settings.access-catalog.view": ("Consultar catálogo de permissões", "SETTINGS", "Consultar o catálogo de permissões disponíveis."),
-    "settings.access-roles.manage": ("Administrar papéis e permissões", "SETTINGS", "Criar, editar, ativar e desativar papéis e suas permissões."),
-    "settings.access-assignments.manage": ("Administrar atribuições de papéis", "SETTINGS", "Atribuir e remover papéis de usuários."),
-    "settings.sod.manage": ("Administrar matriz de segregação", "SETTINGS", "Editar a matriz de incompatibilidade entre papéis."),
-    "settings.users.manage": ("Administrar usuários", "SETTINGS", "Administrar usuários e seus dados de referência."),
+    "settings.access-catalog.view": (
+        "Consultar catálogo de permissões",
+        "SETTINGS",
+        "Consultar o catálogo de permissões disponíveis.",
+    ),
+    "settings.access-roles.manage": (
+        "Administrar papéis e permissões",
+        "SETTINGS",
+        "Criar, editar, ativar e desativar papéis e suas permissões.",
+    ),
+    "settings.access-assignments.manage": (
+        "Administrar atribuições de papéis",
+        "SETTINGS",
+        "Atribuir e remover papéis de usuários.",
+    ),
+    "settings.sod.manage": (
+        "Administrar matriz de segregação",
+        "SETTINGS",
+        "Editar a matriz de incompatibilidade entre papéis.",
+    ),
+    "settings.users.manage": (
+        "Administrar usuários",
+        "SETTINGS",
+        "Administrar usuários e seus dados de referência.",
+    ),
 }
 
 
@@ -50,9 +70,7 @@ def seed_access_configuration(apps, schema_editor):
         conflicts = list(
             RoleAssignment.objects.filter(role_id=role_a, role__active=True)
             .filter(
-                user_id__in=RoleAssignment.objects.filter(
-                    role_id=role_b, role__active=True
-                ).values("user_id")
+                user_id__in=RoleAssignment.objects.filter(role_id=role_b, role__active=True).values("user_id")
             )
             .values_list("user__username", flat=True)[:10]
         )
@@ -79,7 +97,9 @@ def seed_access_configuration(apps, schema_editor):
         if not role.capabilities.exclude(code__startswith="compliance.assurance.").exists():
             continue
         role_code = role.code
-        add_rule("AUDITOR", role_code, "Independência da função de auditoria em relação à gestão de conformidade.")
+        add_rule(
+            "AUDITOR", role_code, "Independência da função de auditoria em relação à gestão de conformidade."
+        )
     add_rule("EDITOR", "PUBLISHER", "Separar preparação de conteúdo da publicação.")
     add_rule("CONTRACT_MANAGER", "CONTRACT_INSPECTOR", "Separar gestão contratual da fiscalização.")
 
@@ -93,7 +113,11 @@ def unseed_access_configuration(apps, schema_editor):
     if admin is not None:
         admin.description = "Administração integral da aplicação."
         admin.save(update_fields=["description"])
-        admin.capabilities.set(Capability.objects.exclude(code__startswith="settings.access-").exclude(code="settings.sod.manage").exclude(code="settings.users.manage"))
+        admin.capabilities.set(
+            Capability.objects.exclude(code__startswith="settings.access-")
+            .exclude(code="settings.sod.manage")
+            .exclude(code="settings.users.manage")
+        )
     Capability.objects.filter(code__in=CONFIGURATION_CAPABILITIES).delete()
 
 
@@ -104,7 +128,10 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="SegregationRule",
             fields=[
-                ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
                 ("created_at", models.DateTimeField(auto_now_add=True)),
                 ("updated_at", models.DateTimeField(auto_now=True)),
                 ("reason", models.TextField()),
@@ -132,7 +159,9 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="segregationrule",
-            constraint=models.UniqueConstraint(fields=("role_a", "role_b"), name="uniq_segregation_role_pair"),
+            constraint=models.UniqueConstraint(
+                fields=("role_a", "role_b"), name="uniq_segregation_role_pair"
+            ),
         ),
         migrations.RunPython(seed_access_configuration, unseed_access_configuration),
     ]

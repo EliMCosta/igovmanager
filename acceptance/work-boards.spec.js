@@ -1,4 +1,7 @@
 const { test, expect } = require("@playwright/test");
+const { loadTranslations } = require("./helpers");
+
+test.beforeEach(async ({ page }) => loadTranslations(page));
 
 function fixture(kind = "tasks") {
   const ids = kind === "tasks" ? ["TODO", "IN_PROGRESS", "WAITING"] : ["", "sprint-a", "sprint-b"];

@@ -51,6 +51,9 @@ class RequestContextMiddleware:
         except (ValueError, TypeError):
             request_id = uuid.uuid4()
         request.request_id = request_id
+        from opentelemetry import trace
+
+        trace.get_current_span().set_attribute("request.id", str(request_id))
         bind_management_unit_scope(request)
         actor_token = audit_actor_id.set(request.user.pk if request.user.is_authenticated else None)
         request_token = audit_request_id.set(request_id)

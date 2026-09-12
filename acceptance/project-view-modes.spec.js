@@ -1,5 +1,8 @@
 const fs = require("node:fs");
 const { test, expect } = require("@playwright/test");
+const { loadTranslations } = require("./helpers");
+
+test.beforeEach(async ({ page }) => loadTranslations(page));
 const taskURL = "http://workspace.test/gestao/tarefas/11111111-1111-1111-1111-111111111111/";
 const styles = ["static/vendor/bootstrap.min.css", "static/css/govtic.css", "static/css/project-workspace.css"].map(path => fs.readFileSync(path, "utf8")).join("\n");
 const scripts = ["static/js/project-workspace.js", "static/js/project-task-dialog.js"].map(path => fs.readFileSync(path, "utf8")).join("\n");

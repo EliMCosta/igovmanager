@@ -114,9 +114,10 @@ def test_parent_selection_never_grants_child_permissions(user_factory, scope_tre
     }
     RoleAssignment.objects.create(user=user, role=Role.VIEWER, unit=scope_tree["tic"])
     assert set(scope_queryset(Service.objects.all(), user)) == {services["root"], services["tic"]}
-    assert set(
-        scope_queryset(Service.objects.all(), user, capability=CapabilityCode.SERVICES_MANAGE)
-    ) == {services["root"], services["tic"]}
+    assert set(scope_queryset(Service.objects.all(), user, capability=CapabilityCode.SERVICES_MANAGE)) == {
+        services["root"],
+        services["tic"],
+    }
 
 
 def test_compliance_uses_authorized_descendants_and_institutional_records(client, user_factory, scope_tree):

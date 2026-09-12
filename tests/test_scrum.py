@@ -430,7 +430,12 @@ def test_add_existing_delivery_and_reject_invalid_identity(scrum_setup):
     with pytest.raises(ProjectConflict, match="já pertence"):
         save_scrum(actor=actor, project=project, kind="backlog", values={"delivery_id": delivery.pk})
     with pytest.raises(ValidationError, match="permanecer"):
-        update_task(actor=actor, task=delivery, structure_type="ACTIVITY", parent=project.tasks.get(title="Entrega principal"))
+        update_task(
+            actor=actor,
+            task=delivery,
+            structure_type="ACTIVITY",
+            parent=project.tasks.get(title="Entrega principal"),
+        )
     with pytest.raises(ValidationError):
         save_scrum(
             actor=actor,
@@ -590,9 +595,10 @@ def test_restricted_deliveries_hidden_across_scrum_views(scrum_setup, client, us
         reverse("management:project-scrum-edit", args=[project.pk, "backlog", item.pk]),
     ):
         assert client.get(url).status_code == 403
-    assert client.patch(
-        base + f"scrum/backlog/{item.pk}/", {}, content_type="application/json"
-    ).status_code == 403
+    assert (
+        client.patch(base + f"scrum/backlog/{item.pk}/", {}, content_type="application/json").status_code
+        == 403
+    )
     for operation in ("complete", "archive", "order_backlog", "allocate", "remove", "order_sprint"):
         response = client.post(
             base + "scrum/acoes/",
@@ -612,8 +618,13 @@ def test_accepted_delivery_cannot_lose_descendants_to_another_project(scrum_setu
     child = task_for(actor, project, "Pacote filho", structure_type="PACKAGE", parent=item.delivery)
     act(actor, project, "complete", item=item.pk)
     other = create_project(
-        actor=actor, code="OTHER", title="Outro projeto", description="Outro projeto", manager=actor,
-        planned_start=project.planned_start, planned_end=project.planned_end,
+        actor=actor,
+        code="OTHER",
+        title="Outro projeto",
+        description="Outro projeto",
+        manager=actor,
+        planned_start=project.planned_start,
+        planned_end=project.planned_end,
     )
     with pytest.raises(ValidationError, match="Reabra"):
         update_task(actor=actor, task=child, project=other, parent=None)

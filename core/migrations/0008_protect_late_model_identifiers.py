@@ -15,17 +15,14 @@ def install(apps, schema_editor):
     for table, columns in TABLE_COLUMNS.items():
         if vendor == "postgresql":
             condition = " OR ".join(
-                f"NEW.{quote(column)} IS DISTINCT FROM OLD.{quote(column)}"
-                for column in columns
+                f"NEW.{quote(column)} IS DISTINCT FROM OLD.{quote(column)}" for column in columns
             )
             schema_editor.execute(
                 f"CREATE TRIGGER govtic_identity_immutable BEFORE UPDATE ON {quote(table)} "
                 f"FOR EACH ROW WHEN ({condition}) EXECUTE FUNCTION govtic_preserve_identifiers()"
             )
         else:
-            condition = " OR ".join(
-                f"NEW.{quote(column)} IS NOT OLD.{quote(column)}" for column in columns
-            )
+            condition = " OR ".join(f"NEW.{quote(column)} IS NOT OLD.{quote(column)}" for column in columns)
             schema_editor.execute(
                 f"CREATE TRIGGER {quote(table + '_identity_immutable')} "
                 f"BEFORE UPDATE ON {quote(table)} FOR EACH ROW WHEN {condition} BEGIN "
@@ -38,13 +35,9 @@ def uninstall(apps, schema_editor):
     quote = schema_editor.quote_name
     for table in TABLE_COLUMNS:
         if vendor == "postgresql":
-            schema_editor.execute(
-                f"DROP TRIGGER IF EXISTS govtic_identity_immutable ON {quote(table)}"
-            )
+            schema_editor.execute(f"DROP TRIGGER IF EXISTS govtic_identity_immutable ON {quote(table)}")
         elif vendor == "sqlite":
-            schema_editor.execute(
-                f"DROP TRIGGER IF EXISTS {quote(table + '_identity_immutable')}"
-            )
+            schema_editor.execute(f"DROP TRIGGER IF EXISTS {quote(table + '_identity_immutable')}")
 
 
 class Migration(migrations.Migration):

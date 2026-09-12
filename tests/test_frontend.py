@@ -460,7 +460,8 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             (tmp_path / f"project-summary-{status}-{access}.html").write_text(
                 render_to_string(
                     "management/project_detail.html",
-                    context | {
+                    context
+                    | {
                         "project": variant,
                         "detailed": access != "restricted",
                         "can_execute_project": access == "manager",

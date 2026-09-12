@@ -9,8 +9,8 @@ from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db import connection, transaction
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.db import transaction
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render, resolve_url
 from django.template.loader import get_template
 from django.utils import timezone
@@ -147,10 +147,9 @@ def totp_setup_qr(request: HttpRequest) -> HttpResponse:
 @require_GET
 @never_cache
 def health(request):
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT 1")
-        cursor.fetchone()
-    return JsonResponse({"status": "ok", "database": "ok"})
+    from .health import ready
+
+    return ready(request)
 
 
 def error_403(request: HttpRequest, exception=None) -> HttpResponse:
