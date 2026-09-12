@@ -21,7 +21,7 @@
 </section>
 
 <section class="mb-3" aria-labelledby="domain-overview-title">
-  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">{% translate "Integrated coverage" %}</span><h2 id="domain-overview-title">{% translate "Panorama by domain" %}</h2></div></div>
+  <div class="dashboard-section-heading"><div><h2 id="domain-overview-title">{% translate "Panorama by domain" %}</h2></div></div>
   <div class="row g-3">
     {% for domain in domain_overview %}
       <div class="col-md-6 col-xxl-4">
@@ -48,7 +48,7 @@
 <div class="row g-3">
   <div class="col-12">
     <section class="panel dashboard-priority-panel h-100" aria-labelledby="scope-priorities-title">
-      <div class="panel-heading"><div><span class="eyebrow text-primary">{% translate "Critical agenda" %}</span><h2 id="scope-priorities-title" tabindex="-1">{% translate "Scope Priorities" %}</h2></div><span class="dashboard-count">{{ priorities|length }} {% translate "up to 12" %}</span></div>
+      <div class="panel-heading"><div><h2 id="scope-priorities-title" tabindex="-1">{% translate "Scope Priorities" %}</h2></div><span class="dashboard-count">{{ priorities|length }} {% translate "up to 12" %}</span></div>
       {% if priorities %}
         <div class="table-responsive">
           <table class="table dashboard-priority-table align-middle">

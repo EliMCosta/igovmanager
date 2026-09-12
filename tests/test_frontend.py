@@ -16,7 +16,10 @@ from django.template import Context, Template
 from django.template.loader import render_to_string
 from django.test import RequestFactory, override_settings
 from django.urls import resolve
+from django.utils.translation import override
+from django.views.i18n import JavaScriptCatalog
 
+from core.forms import TotpAuthenticationForm
 from core.navigation import management_navigation_state, sidebar_navigation
 
 
@@ -120,6 +123,8 @@ def test_release_collection_preserves_hashes_and_supports_older_source_mtimes(tm
         assert json.loads((target / "staticfiles.json").read_text())["paths"] == first["paths"]
 
 
+@pytest.mark.django_db
+@override("pt-br")
 def test_frontend_interactions_in_all_browsers(tmp_path):
     if os.environ.get("GOVTIC_FRONTEND_BROWSER") != "1":
         pytest.skip("Set GOVTIC_FRONTEND_BROWSER=1 to run browsers in Podman.")
@@ -127,7 +132,11 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
     request = RequestFactory().get("/gestao/")
     request.resolver_match = resolve("/gestao/")
     request.user = AnonymousUser()
+    from core.context_processors import localization_context
+
+    (tmp_path / "javascript-catalog.js").write_bytes(JavaScriptCatalog.as_view()(request).content)
     context = {
+        **localization_context(request),
         "request": request,
         "management_navigation": management_navigation_state(request),
         "unread_notifications": 0,
@@ -318,7 +327,31 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             "request_url": "https://example.org/" + "atendimento" * 15,
         },
     )
+    (tmp_path / "public-populated.html").write_text(
+        render_to_string(
+            "public/home.html",
+            context
+            | {
+                "services": [snapshot, snapshot],
+                "portfolio_value": "123456789012.34",
+                "institutional": SimpleNamespace(
+                    get_absolute_url="/detail.html",
+                    payload={
+                        "title": "Governança de tecnologia",
+                        "body": "Informações sobre os serviços, processos e contratos de tecnologia da organização, com responsabilidade, transparência e acompanhamento público das decisões e dos investimentos realizados para atender às necessidades da sociedade e dos servidores.",
+                    },
+                ),
+            },
+        )
+    )
     for filename, template, route, extra in [
+        ("login", "registration/login.html", "/conta/entrar/", {"form": TotpAuthenticationForm()}),
+        (
+            "compliance-form",
+            "compliance/form.html",
+            "/gestao/",
+            {"form": review_form(), "title": "Avaliação de controles", "cancel_url": "/public.html"},
+        ),
         ("dashboard", "management/dashboard.html", "/gestao/", {"tab": "summary"}),
         ("dashboard-planning", "management/dashboard.html", "/gestao/", {"tab": "planning"}),
         ("help", "management/help.html", "/gestao/ajuda/", {}),
@@ -361,6 +394,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                     code="PRJ-1",
                     title="Modernização",
                     approach="HYBRID",
+                    _meta=SimpleNamespace(model_name="fixture", label_lower="fixture.project"),
                 ),
                 "tab": "trabalho",
                 "can_create_task": True,
@@ -373,7 +407,12 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             "/gestao/",
             {"dependency_kinds": [("CONTRACT", "Contrato")]},
         ),
-        ("effective-controls", "compliance/effective_control_list.html", "/gestao/", {}),
+        (
+            "effective-controls",
+            "compliance/effective_control_list.html",
+            "/gestao/",
+            {"page": Paginator([], 10).page(1), "total": 0},
+        ),
         ("reports", "grc/report_list.html", "/gestao/", {"states": [("DRAFT", "Rascunho")]}),
         ("contract-reviews", "management/contract_review_list.html", "/gestao/", {"mine": True}),
         (
@@ -410,6 +449,17 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             },
         ),
         (
+            "catalog-empty",
+            "public/resource_list.html",
+            "/servicos/",
+            {
+                "title": "Serviços",
+                "resource_type": "SERVICE",
+                "query": "inexistente",
+                "page": Paginator([], 10).page(1),
+            },
+        ),
+        (
             "detail",
             "public/resource_detail.html",
             "/servicos/",
@@ -432,7 +482,9 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             global_capabilities=fixture_context["global_capabilities"],
             compliance_access=False,
         )
-        (tmp_path / f"{filename}.html").write_text(render_to_string(template, fixture_context))
+        (tmp_path / f"{filename}.html").write_text(
+            render_to_string(template, fixture_context, request=fixture_request)
+        )
     project = SimpleNamespace(
         pk="00000000-0000-0000-0000-000000000014",
         code="PRJ-UI",
@@ -446,7 +498,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         planned_start=date(2026, 3, 1),
         planned_end=date(2027, 3, 14),
         unit=SimpleNamespace(code="TIC"),
-        _meta=SimpleNamespace(model_name="fixture"),
+        _meta=SimpleNamespace(model_name="fixture", label_lower="fixture.project"),
     )
     for status, label in [
         ("ACTIVE", "Ativo"),
@@ -500,7 +552,10 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                     "gantt_editor_data": {},
                     "calendar_data": [],
                     "priorities": [],
+                    "workspace_summary": {"total": 0, "done": 0, "overdue": 0, "blocked": 0},
+                    "columns": [("TODO", "A fazer", []), ("DONE", "Concluído", [])],
                 },
+                request=request,
             )
         )
     batch = SimpleNamespace(
@@ -588,6 +643,10 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         "node",
         "acceptance/frontend.browser.cjs",
     ]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stdout + result.stderr
+    print(result.stdout)
+    command[-1] = "acceptance/ui-refresh.browser.cjs"
     result = subprocess.run(command, capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     print(result.stdout)

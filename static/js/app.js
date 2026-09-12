@@ -27,7 +27,7 @@
   if (sidebar && toggle) {
     const dismissButtons = document.querySelectorAll("[data-sidebar-dismiss]");
     const mobileViewport = window.matchMedia("(max-width: 991.98px)");
-    const navigation = sidebar.querySelector("nav[aria-label=\"Management sections\"]");
+    const navigation = sidebar.querySelector(":scope > nav");
     const currentLink = sidebar.querySelector('a[aria-current]');
     let sidebarHadFocus = false;
     document.addEventListener("focusin", (event) => {

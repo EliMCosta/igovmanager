@@ -10,21 +10,35 @@
       return response.json();
     })
     .then((data) => {
-      cytoscape({
+      const palette = () => {
+        const styles = getComputedStyle(container);
+        const token = name => styles.getPropertyValue(name).trim();
+        return { ink: token("--gov-ink"), muted: token("--gov-muted"), surface: token("--gov-surface"), border: token("--gov-border-strong"), primary: token("--gov-primary") };
+      };
+      const colors = palette();
+      const graph = cytoscape({
         container,
         elements: [...data.nodes, ...data.edges],
         layout: { name: "breadthfirst", directed: true, padding: 40, spacingFactor: 1.2 },
         style: [
-          { selector: "node", style: { "background-color": "#185d55", label: "data(label)", color: "#172526", "font-size": 11, "text-wrap": "wrap", "text-max-width": 110, "text-valign": "bottom", "text-margin-y": 8, width: 32, height: 32 } },
+          { selector: "node", style: { "background-color": colors.primary, label: "data(label)", color: colors.ink, "font-size": 11, "text-wrap": "wrap", "text-max-width": 110, "text-valign": "bottom", "text-margin-y": 8, width: 32, height: 32 } },
           { selector: "node[kind = 'IT_PROCESS']", style: { shape: "hexagon", "background-color": "#b74f3f", width: 48, height: 48 } },
           { selector: "node[kind = 'PRODUCT']", style: { "background-color": "#7356a8", shape: "round-rectangle", width: 44, height: 44 } },
           { selector: "node[kind = 'BUSINESS_SERVICE']", style: { "background-color": "#d9a441", width: 44, height: 44 } },
           { selector: "node[kind = 'CONTRACT']", style: { shape: "round-rectangle", "background-color": "#526d82" } },
           { selector: "node[kind = 'SUPPLIER']", style: { shape: "diamond", "background-color": "#7b5c9e" } },
-          { selector: "edge", style: { width: 1.5, "line-color": "#8da7a3", "target-arrow-color": "#8da7a3", "target-arrow-shape": "triangle", "curve-style": "bezier", label: "data(label)", "font-size": 8, color: "#607071", "text-background-color": "#fff", "text-background-opacity": .8 } },
+          { selector: "edge", style: { width: 1.5, "line-color": colors.border, "target-arrow-color": colors.border, "target-arrow-shape": "triangle", "curve-style": "bezier", label: "data(label)", "font-size": 8, color: colors.muted, "text-background-color": colors.surface, "text-background-opacity": .8 } },
           { selector: ":selected", style: { "border-width": 4, "border-color": "#d9a441" } }
         ]
       });
+      const updateTheme = () => {
+        const colors = palette();
+        graph.style().selector("node").style({ color: colors.ink })
+          .selector("edge").style({ color: colors.muted, "text-background-color": colors.surface,
+            "line-color": colors.border, "target-arrow-color": colors.border }).update();
+      };
+      document.addEventListener("govtic:theme-change", updateTheme);
+      graph.on("destroy", () => document.removeEventListener("govtic:theme-change", updateTheme));
       container.setAttribute("aria-busy", "false");
       if (loading) loading.hidden = true;
       if (status) {

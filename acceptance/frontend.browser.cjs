@@ -15,6 +15,9 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       let lastSearch;
       await page.route('http://frontend.test/**', async route => {
         const url = new URL(route.request().url());
+        if (url.pathname === '/jsi18n/') {
+          return route.fulfill({ path: '/fixtures/javascript-catalog.js', contentType: 'text/javascript' });
+        }
         if (url.pathname === '/gestao/importacoes/00000000-0000-0000-0000-000000000013/') {
           return route.fulfill({ path: '/fixtures/import-ready.html' });
         }
@@ -294,7 +297,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await page.keyboard.press('Enter');
         await expect(governance).toHaveAttribute('open', '');
         await expect(governance.getByRole('link')).toHaveText([
-          'Documentos direcionadores', 'Planejamento de TIC', 'Decisões e supervisão', 'Organização',
+          'Documentos direcionadores', 'Planejamento de TI', 'Decisões e supervisão', 'Organização',
         ]);
         await expect(navigation.getByRole('link', { name: 'Visão da governança', exact: true })).toHaveCount(0);
         await page.keyboard.press('Tab');

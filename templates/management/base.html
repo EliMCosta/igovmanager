@@ -10,6 +10,7 @@
   <meta name="theme-color" content="#0c302d">
   <title>{% block title %}{% translate "Management" %}{% endblock %} {% translate "· GovTIC" %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <script src="{% static 'js/theme.js' %}"></script>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
   {{ locale_config|json_script:"locale-config" }}

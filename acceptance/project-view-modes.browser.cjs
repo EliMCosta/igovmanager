@@ -77,7 +77,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.screenshot({ path: path.join(data.artifacts, 'task-dialog-mobile.png') });
     await page.keyboard.press('Escape');
     await expect(viewport).toHaveAttribute('data-project-view-mode', 'fullscreen');
-    await page.getByRole('button', { name: 'Contrair', exact: true }).click();
+    await viewport.locator('[data-project-expand]').click();
     await expect(viewport).toHaveAttribute('data-project-view-mode', 'normal');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);

@@ -14,10 +14,12 @@
 <section class="container section-space">
   <div class="catalog-toolbar">
     <form class="filter-toolbar search-bar" role="search" method="get">
-      <label class="visually-hidden" for="q">{% translate "Search in" %} {{ title|lower }}</label>
-      <div class="search-input-wrap">
-        <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
-        <input id="q" name="q" type="search" class="form-control form-control-lg" value="{{ query }}" placeholder="{% translate "Search by name, object or number" %}">
+      <div class="catalog-search-field">
+        <label class="form-label" for="q">{% translate "Search in" %} {{ title|lower }}</label>
+        <div class="search-input-wrap">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
+          <input id="q" name="q" type="search" class="form-control form-control-lg" value="{{ query }}" placeholder="{% translate "Search by name, object or number" %}">
+        </div>
       </div>
       <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
     </form>

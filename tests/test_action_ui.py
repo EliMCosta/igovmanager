@@ -12,6 +12,7 @@ from django.template import Context, Template
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.urls import resolve
+from django.views.i18n import JavaScriptCatalog
 
 
 @pytest.fixture
@@ -91,6 +92,9 @@ def test_action_menus_in_browsers(tmp_path, action_pages):
     root = Path(__file__).resolve().parents[1]
     for name, html in action_pages.items():
         (tmp_path / f"{name}.html").write_text(html)
+    (tmp_path / "javascript-catalog.js").write_bytes(
+        JavaScriptCatalog.as_view()(RequestFactory().get("/jsi18n/")).content
+    )
     (tmp_path / "screenshots").mkdir()
     result = subprocess.run(
         [

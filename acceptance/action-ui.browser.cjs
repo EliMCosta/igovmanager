@@ -8,6 +8,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       page.on('pageerror', error => { errors.push(error.message); console.error(error.stack); });
       await page.route('http://actions.test/**', route => {
         const path = new URL(route.request().url()).pathname;
+        if (path === '/jsi18n/') return route.fulfill({ path: '/fixtures/javascript-catalog.js', contentType: 'text/javascript' });
         return route.fulfill({ path: path.startsWith('/static/') ? `/app${path}` : `/fixtures${path}` });
       });
       for (const width of [360, 720, 1440]) {

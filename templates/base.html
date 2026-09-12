@@ -11,6 +11,7 @@
   <meta name="theme-color" content="#082e2b">
   <title>{% block title %}{% translate "ICT Governance" %}{% endblock %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <script src="{% static 'js/theme.js' %}"></script>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
   {{ locale_config|json_script:"locale-config" }}
@@ -20,7 +21,7 @@
 <body class="{% block body_class %}public-body{% endblock %}">
   <a class="skip-link" href="#conteudo">{% translate "Go to content" %}</a>
   <header class="public-header">
-    <nav class="navbar navbar-expand-xl" data-bs-theme="dark" aria-label="{% translate "Main navigation" %}">
+    <nav class="navbar navbar-expand-xl" aria-label="{% translate "Main navigation" %}">
       <div class="container">
         <a {% nav_attrs 'home' base_class='navbar-brand d-flex align-items-center gap-2' %} href="{% url 'public:home' %}">
           <span class="brand-mark" aria-hidden="true">G</span>
@@ -37,13 +38,13 @@
             <li class="nav-item"><a {% nav_attrs 'contracts' 'contract-detail' base_class='nav-link' %} href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a></li>
             <li class="nav-item"><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='nav-link' %} href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a></li>
             <li class="nav-item"><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='nav-link' %} href="{% url 'public:planning' %}">{% translate "Planning" %}</a></li>
-            <li class="nav-item ms-xl-2"><a class="btn btn-outline-light" href="{% url 'management:dashboard' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Management area" %}</a></li>
+            <li class="nav-item ms-xl-2"><a class="btn btn-outline-primary" href="{% url 'management:dashboard' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Management area" %}</a></li>
           </ul>
         </div>
       </div>
     </nav>
   </header>
-  {% include "_language_selector.html" %}
+  <div class="container public-preferences">{% include "_language_selector.html" %}</div>
   <main id="conteudo" tabindex="-1">
     {% if messages %}<div class="container pt-3">{% include "_messages.html" %}</div>{% endif %}
     {% block content %}{% endblock %}
