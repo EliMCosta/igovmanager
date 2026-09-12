@@ -8,30 +8,34 @@
     <div>
       <span class="eyebrow text-primary">{% translate "Operation · SCF Catalogue" %}</span>
       <h1>{{ batch.original_name }}</h1>
-      <p><span class="badge text-bg-{{ batch.status|status_class }}">{{ batch.get_status_display }}</span>{% if batch.detected_version %} {% translate "· SCF" %} {{ batch.detected_version }}{% endif %}</p>
+      <p><span class="ui-badge ui-tone-{{ batch.status|status_class }}">{{ batch.get_status_display }}</span>{% if batch.detected_version %} {% translate "· SCF" %} {{ batch.detected_version }}{% endif %}</p>
     </div>
-    <div class="d-flex gap-2 flex-wrap">
-      {% module_link "management:import-list" hide %}<a class="btn-icon btn btn-outline-secondary" href="{% url 'management:import-list' %}" title="{% translate "Back to imports" %}" aria-label="{% translate "Back to imports" %}">{% include "_action_icon.html" with name="back" label=_("Back to imports") %}</a>{% endmodule_link %}
-      {% if batch.status == 'VALIDATED' and not confirmation_pending %}{% module_link "management:scf-import-confirm" hide %}<form method="post" action="{% url 'management:scf-import-confirm' batch.pk %}">{% csrf_token %}<button class="btn btn-primary" data-confirm="{% translate "Do you confirm the definitive application of the validated catalogue?" %}">{% translate "Confirm import" %}</button></form>{% endmodule_link %}{% endif %}
+    <div class="flex gap-2 flex-wrap">
+      {% module_link "management:import-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% url 'management:import-list' %}" title="{% translate "Back to imports" %}" aria-label="{% translate "Back to imports" %}">{% include "_action_icon.html" with name="back" label=_("Back to imports") %}</a>{% endmodule_link %}
+      {% if batch.status == 'VALIDATED' and not confirmation_pending %}{% module_link "management:scf-import-confirm" hide %}<form method="post" action="{% url 'management:scf-import-confirm' batch.pk %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the definitive application of the validated catalogue?" %}">{% translate "Confirm import" %}</button></form>{% endmodule_link %}{% endif %}
     </div>
   </div>
-  {% if batch.error %}<div class="alert alert-danger">{{ batch.error }}</div>{% endif %}
-  {% if confirmation_pending %}<div class="alert alert-info d-flex align-items-center gap-3"><div class="spinner-border spinner-border-sm" role="status"><span class="visually-hidden">{% translate "Waiting" %}</span></div>{% translate "Import is awaiting execution by the worker." %}</div>{% elif batch.status == 'UPLOADED' or batch.status == 'VALIDATING' or batch.status == 'PROCESSING' %}<div class="alert alert-info d-flex align-items-center gap-3"><div class="spinner-border spinner-border-sm" role="status"><span class="visually-hidden">{% translate "Processing" %}</span></div>{% translate "The import is being processed by the worker." %}</div>{% endif %}
-  <div class="row g-3">
-    <div class="col-lg-6">
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
+  {% if batch.error %}<div data-error-message class="ui-alert ui-alert-danger">{{ batch.error }}</div>{% endif %}
+  {% if confirmation_pending %}<div class="ui-alert ui-alert-info flex items-center gap-4"><div class="spinner-border spinner-border-sm" role="status"><span class="sr-only">{% translate "Waiting" %}</span></div>{% translate "Import is awaiting execution by the worker." %}</div>{% elif batch.status == 'UPLOADED' or batch.status == 'VALIDATING' or batch.status == 'PROCESSING' %}<div class="ui-alert ui-alert-info flex items-center gap-4"><div class="spinner-border spinner-border-sm" role="status"><span class="sr-only">{% translate "Processing" %}</span></div>{% translate "The import is being processed by the worker." %}</div>{% endif %}
+  <div class="grid grid-cols-12 gap-4">
+    <div class="col-span-12 lg:col-span-6">
       <div class="panel">
-        <h2 class="h5">{% translate "Validated summary" %}</h2>
+        <h2 class="text-base">{% translate "Validated summary" %}</h2>
         {% if batch.summary %}<dl class="detail-grid"><div><dt>{% translate "Controls" %}</dt><dd>{{ batch.summary.controls }}</dd></div><div><dt>{% translate "Fields" %}</dt><dd>{{ batch.summary.domains }}</dd></div><div><dt>{% translate "SCF Profiles" %}</dt><dd>{{ batch.summary.profiles }}</dd></div><div><dt>{% translate "External sources" %}</dt><dd>{{ batch.summary.external_sources }} ({{ batch.summary.active_external_sources }} {% translate "with mappings)" %}</dd></div><div><dt>{% translate "External quotations" %}</dt><dd>{{ batch.summary.external_mappings }}</dd></div><div><dt>{% translate "Profile mappings" %}</dt><dd>{{ batch.summary.profile_mappings }}</dd></div><div><dt>{% translate "Risks / Threats / ERL" %}</dt><dd>{{ batch.summary.risk_mappings }} / {{ batch.summary.threat_mappings }} / {{ batch.summary.erl_mappings }}</dd></div></dl>{% else %}<p>{% translate "Validation isn't over yet." %}</p>{% endif %}
       </div>
     </div>
-    <div class="col-lg-6">
+    <div class="col-span-12 lg:col-span-6">
       <div class="panel">
-        <h2 class="h5">{% translate "Differences to previous version" %}</h2>
+        <h2 class="text-base">{% translate "Differences to previous version" %}</h2>
         {% if batch.diff %}<dl class="detail-grid"><div><dt>{% translate "Previous version" %}</dt><dd>{{ batch.diff.from_version|default:_("First import") }}</dd></div><div><dt>{% translate "Controls included / changed / withdrawn" %}</dt><dd>{{ batch.diff.controls_added }} / {{ batch.diff.controls_changed }} / {{ batch.diff.controls_removed }}</dd></div><div><dt>{% translate "Sources included / withdrawn" %}</dt><dd>{{ batch.diff.sources_added }} / {{ batch.diff.sources_removed }}</dd></div><div><dt>{% translate "Mappings included / removed" %}</dt><dd>{{ batch.diff.mappings_added }} / {{ batch.diff.mappings_removed }}</dd></div></dl>{% else %}<p>{% translate "No priors available." %}</p>{% endif %}
       </div>
     </div>
   </div>
-  {% if batch.warnings %}<div class="panel mt-3"><h2 class="h5">{% translate "Preserved warnings" %}</h2><ul>{% for warning in batch.warnings %}<li>{{ warning }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if batch.warnings %}<div class="panel mt-4"><h2 class="text-base">{% translate "Preserved warnings" %}</h2><ul>{% for warning in batch.warnings %}<li>{{ warning }}</li>{% endfor %}</ul></div>{% endif %}
   {% include "compliance/_attribution.html" %}
 </div>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

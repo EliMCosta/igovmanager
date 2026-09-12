@@ -1488,7 +1488,7 @@ def test_executive_project_attention_link_includes_overdue_and_attention_only(cl
 @pytest.mark.parametrize(
     ("tab", "expected", "absent"),
     [
-        ("summary", "Prioridades do escopo", "Matriz de riscos"),
+        ("summary", "Prioridades do escopo", "Situação das renovações"),
         ("planning", "Planejamento de TIC e PDCA", "Prioridades do escopo"),
         ("risks-contracts", "Matriz de riscos", "Resultados por MCR/DSR"),
         ("compliance", "Resultados por MCR/DSR", "Situação das renovações"),

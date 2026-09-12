@@ -1,0 +1,18 @@
+import { copyFile, mkdir } from 'node:fs/promises';
+
+const vendor = 'static/vendor';
+await mkdir(`${vendor}/fonts`, { recursive: true });
+const assets = {
+  'htmx.org/dist/htmx.min.js': 'htmx.min.js',
+  'cytoscape/dist/cytoscape.min.js': 'cytoscape.min.js',
+  'frappe-gantt/dist/frappe-gantt.css': 'frappe-gantt.css',
+  'frappe-gantt/dist/frappe-gantt.umd.js': 'frappe-gantt.umd.js',
+  'frappe-gantt/license.txt': 'frappe-gantt-LICENSE.txt',
+  '@floating-ui/core/dist/floating-ui.core.umd.min.js': 'floating-ui.core.min.js',
+  '@floating-ui/dom/dist/floating-ui.dom.umd.min.js': 'floating-ui.dom.min.js',
+  '@floating-ui/core/LICENSE': 'floating-ui-LICENSE.txt',
+  '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2': 'fonts/ibm-plex-sans-normal.woff2',
+  '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-italic.woff2': 'fonts/ibm-plex-sans-italic.woff2',
+  '@fontsource-variable/ibm-plex-sans/LICENSE': 'fonts/ibm-plex-sans-OFL.txt',
+};
+await Promise.all(Object.entries(assets).map(([source, target]) => copyFile(`node_modules/${source}`, `${vendor}/${target}`)));

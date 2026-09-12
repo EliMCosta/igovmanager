@@ -760,7 +760,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         )
         assert management_page.status_code == 200, tab
         body = management_page.content.decode()
-        phase_start = body.index('<nav class="nav nav-tabs planning-phase-tabs')
+        phase_start = body.index("planning-phase-tabs")
         phase_end = body.index("</nav>", phase_start)
         assert body[phase_start:phase_end].count('aria-current="page"') == 1
         assert any(

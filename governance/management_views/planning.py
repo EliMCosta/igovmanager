@@ -1275,11 +1275,11 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
     class AnnualForm(forms.Form):
         starts_on = forms.DateField(
             label=gettext("Start of new collection"),
-            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}),
+            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "class": "ui-input"}),
         )
         ends_on = forms.DateField(
             label=gettext("End of new collection"),
-            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}),
+            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "class": "ui-input"}),
         )
 
     form = AnnualForm(

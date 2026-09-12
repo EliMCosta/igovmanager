@@ -1038,6 +1038,8 @@ def test_browser_pdti_portfolio_and_project(planning_case, live_server, client, 
     import subprocess
     from pathlib import Path
 
+    from django.utils.translation import gettext, override
+
     if os.environ.get("GOVTIC_PLANNING_BROWSER") != "1":
         pytest.skip("Ative GOVTIC_PLANNING_BROWSER=1 para o navegador em Podman.")
     from work.models import ManagementPortfolio, Project
@@ -1059,6 +1061,15 @@ def test_browser_pdti_portfolio_and_project(planning_case, live_server, client, 
         + f"?tab=plan&revision={revision.pk}",
         "projectURL": reverse("management:planning-action-project-create", args=[action.pk]),
     }
+    with override("pt-br"):
+        payload["labels"] = {
+            key: gettext(message)
+            for key, message in {
+                "associate": "Associate IT Tactical Plan portfolio",
+                "createPortfolio": "Create IT Tactical Plan Portfolio",
+                "associatedPlan": "Associated tactical IT plan",
+            }.items()
+        }
     result = subprocess.run(
         [
             "podman",

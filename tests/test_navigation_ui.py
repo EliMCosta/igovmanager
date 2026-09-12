@@ -80,7 +80,7 @@ def test_settings_gear_links_to_overview_and_marks_current_section(route_name, c
     gear = re.search(r'<a class="sidebar-settings[^>]+>', footer).group()
     assert f'href="{reverse("management:settings-overview")}"' in gear
     assert 'aria-label="Configurações"' in gear
-    assert 'data-bs-toggle="tooltip"' in gear
+    assert "data-ui-tooltip" in gear
     assert "#settings" in footer
     assert "<summary>Configurações</summary>" not in sidebar
     if current:
@@ -88,7 +88,8 @@ def test_settings_gear_links_to_overview_and_marks_current_section(route_name, c
         assert 'class="sidebar-settings active"' in gear
     else:
         assert "aria-current" not in gear
-    assert sidebar.count('name="management-sections"') == 4
+    assert 'name="management-sections"' not in sidebar
+    assert sidebar.count('<details class="sidebar-section') == 4
 
 
 def test_settings_gear_hidden_without_permission():
@@ -125,10 +126,8 @@ def test_nav_attrs_preserves_existing_contract_and_supports_base_classes():
 
     assert nav_attrs(current, "target") == 'class="active" aria-current="page"'
     assert nav_attrs(other, "target") == ""
-    assert (
-        nav_attrs(current, "target", base_class="nav-link") == 'class="nav-link active" aria-current="page"'
-    )
-    assert nav_attrs(other, "target", base_class="nav-link") == 'class="nav-link"'
+    assert nav_attrs(current, "target", base_class="ui-tab") == 'class="ui-tab active" aria-current="page"'
+    assert nav_attrs(other, "target", base_class="ui-tab") == 'class="ui-tab"'
 
 
 def test_management_nav_attrs_uses_the_central_route_owner():
@@ -194,7 +193,7 @@ def test_public_navigation_marks_list_and_detail_as_current(route_name, kwargs):
 
     assert body.count('aria-current="page"') == 1
     assert (
-        f'<a class="nav-link active" aria-current="page" href="{reverse("public:services")}">Serviços</a>'
+        f'<a class="ui-tab active" aria-current="page" href="{reverse("public:services")}">Serviços</a>'
     ) in body
 
 
@@ -202,7 +201,7 @@ def test_public_home_marks_the_brand_as_current():
     body = render_to_string("base.html", {"request": _request_for("public:home")})
 
     assert body.count('aria-current="page"') == 1
-    assert 'class="navbar-brand d-flex align-items-center gap-2 active" aria-current="page"' in body
+    assert 'class="public-brand flex items-center gap-2 active" aria-current="page"' in body
 
 
 def test_shared_layouts_declare_the_favicon():
@@ -247,9 +246,9 @@ def test_management_sidebar_keeps_parent_current_across_child_pages(route_name, 
 
     assert sidebar.count('aria-current="page"') == 1
     assert f'<a class="active" aria-current="page" href="{reverse("management:service-list")}">' in sidebar
-    assert sidebar.count('name="management-sections" open') == 1
+    assert len(re.findall(r'<details class="sidebar-section[^"]*" open>', sidebar)) == 1
     assert re.search(
-        r'<details class="sidebar-section current-branch" name="management-sections" open>\s*'
+        r'<details class="sidebar-section current-branch" open>\s*'
         r"<summary>Portfólio</summary>",
         sidebar,
     )
@@ -266,8 +265,9 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
 
     positions = [sidebar.index(label) for label in labels]
     assert positions == sorted(positions)
-    assert sidebar.count('name="management-sections"') == 4
-    assert sidebar.count('name="management-sections" open') == 0
+    assert 'name="management-sections"' not in sidebar
+    assert sidebar.count('<details class="sidebar-section') == 4
+    assert len(re.findall(r'<details class="sidebar-section[^"]*" open>', sidebar)) == 0
 
 
 @pytest.mark.parametrize(
@@ -324,7 +324,7 @@ def test_compliance_uses_one_navigation_entry(route_name, kwargs):
 
     assert sidebar.count('aria-current="page"') == 1
     assert f'<a class="active" aria-current="page" href="{reverse("compliance:program-list")}">' in sidebar
-    assert sidebar.count('name="management-sections" open') == 1
+    assert len(re.findall(r'<details class="sidebar-section[^"]*" open>', sidebar)) == 1
     assert "<summary>Gestão</summary>" in sidebar
     assert "<span>Conformidade</span>" in sidebar
     assert 'class="sidebar-subsection' not in sidebar
@@ -350,7 +350,7 @@ def test_catalog_navigation_is_owned_by_normatives(route_name, kwargs):
         in sidebar
     )
     assert re.search(
-        r'<details class="sidebar-section current-branch" name="management-sections" open>\s*'
+        r'<details class="sidebar-section current-branch" open>\s*'
         r"<summary>Governança</summary>",
         sidebar,
     )
@@ -471,7 +471,7 @@ def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kw
     assert "<span>Exportações e relatórios</span>" in sidebar
     assert "Exportações de contratos" not in sidebar
     assert re.search(
-        r'<details class="sidebar-section current-branch" name="management-sections" open>\s*'
+        r'<details class="sidebar-section current-branch" open>\s*'
         r"<summary>Operação</summary>",
         sidebar,
     )
@@ -549,7 +549,7 @@ def test_contextual_creation_menu_uses_native_expansion_only_when_selection_is_n
         request=request,
     )
     assert '<details class="creation-menu">' in multiple
-    assert '<summary class="btn btn-primary">Nova campanha</summary>' in multiple
+    assert '<summary class="ui-button ui-button-primary">Nova campanha</summary>' in multiple
     assert 'href="/p1/"' in multiple
     assert 'href="/p2/"' in multiple
 
@@ -563,7 +563,7 @@ def test_contextual_creation_menu_uses_native_expansion_only_when_selection_is_n
         request=request,
     )
     assert "<details" not in single
-    assert '<a class="btn btn-primary" href="/p1/">Nova campanha</a>' in single
+    assert '<a class="ui-button ui-button-primary" href="/p1/">Nova campanha</a>' in single
 
 
 def test_sidebar_preserves_role_visibility_without_empty_sections():
@@ -898,9 +898,9 @@ def test_pagination_distinguishes_current_page_from_disabled_controls():
     )
 
     assert body.count('aria-current="page"') == 1
-    assert '<li class="page-item active" aria-current="page">' in body
-    assert '<span class="page-link">Página 2 de 3</span>' in body
-    assert "page-item active disabled" not in body
+    assert '<li class="ui-page-item active" aria-current="page">' in body
+    assert '<span class="ui-page-link">Página 2 de 3</span>' in body
+    assert "ui-page-item active disabled" not in body
     assert "?q=rede&amp;page=1" in body
     assert "?q=rede&amp;page=3" in body
 
@@ -911,7 +911,7 @@ def test_pagination_distinguishes_current_page_from_disabled_controls():
         request=request,
     )
     assert (
-        '<li class="page-item disabled"><span class="page-link" aria-disabled="true" aria-label="Anterior">'
+        '<li class="ui-page-item disabled"><span class="ui-page-link" aria-disabled="true" aria-label="Anterior">'
         in first_body
     )
 

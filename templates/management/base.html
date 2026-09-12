@@ -7,11 +7,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0c302d">
+  <meta name="theme-color" content="#1d4ed8">
   <title>{% block title %}{% translate "Management" %}{% endblock %} {% translate "· GovTIC" %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <script src="{% static 'js/theme.js' %}"></script>
-  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
   {{ locale_config|json_script:"locale-config" }}
   <script src="{% url 'javascript-catalog' %}"></script>
@@ -31,16 +30,15 @@
         </button>
       </div>
 
-      {% include "_language_selector.html" %}
       <nav aria-label="{% translate "Management sections" %}">
         <a {% management_nav_attrs 'dashboard' %} href="{% url 'management:dashboard' %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#dashboard"></use></svg>
           <span>{% translate "Overview" %}</span>
         </a>
         {% for section in management_sidebar %}
-          <details class="sidebar-section{% if section.active %} current-branch{% endif %}" name="management-sections"{% if section.active %} open{% endif %}>
+          <details class="sidebar-section{% if section.active %} current-branch{% endif %}"{% if section.active %} open{% endif %}>
             <summary>{{ section.label }}</summary>
-            <div class="sidebar-section-items">
+            <div class="sidebar-section-items" data-navigation-section="{{ section.key }}">
               {% for item in section.items %}
                 <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{{ item.url }}">
                   <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ item.icon }}"></use></svg>
@@ -54,7 +52,7 @@
 
       <div class="sidebar-footer">
         {% if show_settings_navigation %}
-        <a class="sidebar-settings{% if management_navigation.section == 'settings' %} active{% endif %}" href="{% url 'management:settings-overview' %}" aria-label="{% translate "Settings" %}"{% if management_navigation.section == 'settings' %} aria-current="{% if management_navigation.item == 'settings-overview' %}page{% else %}location{% endif %}"{% endif %} data-bs-toggle="tooltip" data-bs-placement="top" title="{% translate "Settings" %}">
+        <a class="sidebar-settings{% if management_navigation.section == 'settings' %} active{% endif %}" href="{% url 'management:settings-overview' %}" aria-label="{% translate "Settings" %}"{% if management_navigation.section == 'settings' %} aria-current="{% if management_navigation.item == 'settings-overview' %}page{% else %}location{% endif %}"{% endif %} data-ui-tooltip title="{% translate "Settings" %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
           <span>{% translate "Settings" %}</span>
         </a>
@@ -84,7 +82,7 @@
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
           <label for="management-unit-scope">{% translate "Selected unit" %}</label>
-          <select class="form-select form-select-sm" id="management-unit-scope" name="unit" data-auto-submit title="{% translate "Includes subordinate units, respecting their permissions" %}">
+          <select class="ui-select" id="management-unit-scope" name="unit" data-auto-submit title="{% translate "Includes subordinate units, respecting their permissions" %}">
             <option value="">{% translate "All units in my scope" %}</option>
             {% for unit in management_unit_scope.units %}
               <option value="{{ unit.pk }}"{% if unit == management_unit_scope.selected %} selected{% endif %}>{{ unit.code }} — {{ unit.name }} {% translate "(includes subordinates)" %}</option>
@@ -94,6 +92,7 @@
 
         {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">
+          {% include "_preferences.html" %}
           <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% url 'management:help' %}" aria-label="{% translate "Help" %}" title="{% translate "Help" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#help"></use></svg>
           </a>
@@ -107,9 +106,9 @@
           </div>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
-            <button class="btn btn-outline-secondary logout-button" type="submit" title="{% translate "Exit the platform" %}">
+            <button class="ui-button ui-button-secondary logout-button" type="submit" title="{% translate "Exit the platform" %}">
               <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#logout"></use></svg>
-              <span class="visually-hidden">{% translate "Sign out" %}</span>
+              <span class="sr-only">{% translate "Sign out" %}</span>
             </button>
           </form>
         </div>
@@ -118,14 +117,15 @@
 
       <main id="conteudo" class="management-content" tabindex="-1">
         {% management_breadcrumbs %}
-        {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+        {% block local_navigation %}{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}{% endblock %}
         {% include "_messages.html" %}
         {% block content %}{% endblock %}
       </main>
     </div>
   </div>
 
-  <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'vendor/floating-ui.core.min.js' %}"></script>
+  <script src="{% static 'vendor/floating-ui.dom.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
   <template data-action-icon="more">{% include "_action_icon.html" with name="more" label=_("More actions") %}</template>
   <template data-action-icon="download">{% include "_action_icon.html" with name="download" label=_("Export") %}</template>

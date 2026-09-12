@@ -6,34 +6,36 @@
   <div class="content-heading">
     <div><span class="eyebrow text-primary">{% translate "User Guide" %}</span><h1>{% translate "Help Center" %}</h1><p>{% translate "Learn how to perform the main flows of GovTIC. Choose a subject to look at step by step." %}</p></div>
   </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-  <nav class="panel mb-3" aria-labelledby="indice">
+
+  <nav class="panel mb-4" aria-labelledby="indice">
     <h2 id="indice" tabindex="-1">{% translate "Flow index" %}</h2>
-    <ul class="row list-unstyled g-2 mb-0">
-      <li class="col-md-6"><a href="#acesso">{% translate "Access, permissions and navigation" %}</a></li>
-      <li class="col-md-6"><a href="#administracao">{% translate "Users, roles and units" %}</a></li>
-      <li class="col-md-6"><a href="#catalogos">{% translate "Services, processes and topology" %}</a></li>
-      <li class="col-md-6"><a href="#contratos">{% translate "Contracts and suppliers" %}</a></li>
-      <li class="col-md-6"><a href="#documentos">{% translate "Guiding documents and organizational planning" %}</a></li>
-      <li class="col-md-6"><a href="#planejamento">{% translate "Strategic/Tactic IT Planning and OKRs" %}</a></li>
-      <li class="col-md-6"><a href="#pdca">{% translate "Monitoring and PDCA" %}</a></li>
-      <li class="col-md-6"><a href="#trabalho">{% translate "Projects and tasks" %}</a></li>
-      <li class="col-md-6"><a href="#governanca">{% translate "Decisions and risks" %}</a></li>
-      <li class="col-md-6"><a href="#indicadores">{% translate "Indicators, IMR and contractual review" %}</a></li>
-      <li class="col-md-6"><a href="#mudancas">{% translate "Changes and impact" %}</a></li>
-      <li class="col-md-6"><a href="#continuidade">{% translate "Continuity and exercises" %}</a></li>
-      <li class="col-md-6"><a href="#conformidade">{% translate "Compliance programs and baselines" %}</a></li>
-      <li class="col-md-6"><a href="#avaliacoes">{% translate "Campaigns, evaluations and evidence" %}</a></li>
-      <li class="col-md-6"><a href="#auditorias">{% translate "External findings and audits" %}</a></li>
-      <li class="col-md-6"><a href="#publicacao">{% translate "Publication and public portal" %}</a></li>
-      <li class="col-md-6"><a href="#arquivos">{% translate "Imports and exports" %}</a></li>
-      <li class="col-md-6"><a href="#glpi">{% translate "GLPI integration and conflicts" %}</a></li>
-      <li class="col-md-6"><a href="#operacao">{% translate "Notifications, processing and audit" %}</a></li>
-      <li class="col-md-6"><a href="#glossario">{% translate "Glossary" %}</a></li>
+    <ul class="grid grid-cols-12 list-none gap-2 mb-0">
+      <li class="col-span-12 md:col-span-6"><a href="#acesso">{% translate "Access, permissions and navigation" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#administracao">{% translate "Users, roles and units" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#catalogos">{% translate "Services, processes and topology" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#contratos">{% translate "Contracts and suppliers" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#documentos">{% translate "Guiding documents and organizational planning" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#planejamento">{% translate "Strategic/Tactic IT Planning and OKRs" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#pdca">{% translate "Monitoring and PDCA" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#trabalho">{% translate "Projects and tasks" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#governanca">{% translate "Decisions and risks" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#indicadores">{% translate "Indicators, IMR and contractual review" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#mudancas">{% translate "Changes and impact" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#continuidade">{% translate "Continuity and exercises" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#conformidade">{% translate "Compliance programs and baselines" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#avaliacoes">{% translate "Campaigns, evaluations and evidence" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#auditorias">{% translate "External findings and audits" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#publicacao">{% translate "Publication and public portal" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#arquivos">{% translate "Imports and exports" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#glpi">{% translate "GLPI integration and conflicts" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#operacao">{% translate "Notifications, processing and audit" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#glossario">{% translate "Glossary" %}</a></li>
     </ul>
   </nav>
 
-  <section class="panel mb-3" aria-labelledby="acesso">
+  <section class="panel mb-4" aria-labelledby="acesso">
     <h2 id="acesso" tabindex="-1">{% translate "Access, permissions and navigation" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "all users. You need an enabled account and permissions of your function." %}</p>
     <ol>
@@ -47,7 +49,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="administracao">
+  <section class="panel mb-4" aria-labelledby="administracao">
     <h2 id="administracao" tabindex="-1">{% translate "Users, roles and units" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "Access administrators and authorized guardians of organizational registrations. Prepare the structure of units and the responsibilities of each person." %}</p>
     <ol>
@@ -62,7 +64,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="catalogos">
+  <section class="panel mb-4" aria-labelledby="catalogos">
     <h2 id="catalogos" tabindex="-1">{% translate "Services, processes and topology" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "catalogue and service architects. Have the unit, description and dependencies of the service or process." %}</p>
     <ol>
@@ -76,7 +78,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="contratos">
+  <section class="panel mb-4" aria-labelledby="contratos">
     <h2 id="contratos" tabindex="-1">{% translate "Contracts and suppliers" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "contract managers, reviewers and assessors. Prepare supplier identification, contractual data, validity and values." %}</p>
     <ol>
@@ -90,7 +92,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="documentos">
+  <section class="panel mb-4" aria-labelledby="documentos">
     <h2 id="documentos" tabindex="-1">{% translate "Guiding documents and organizational planning" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "responsible for designated documents and reviewers. Prepare the official source, duration and approval body." %}</p>
     <ol>
@@ -105,7 +107,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="planejamento">
+  <section class="panel mb-4" aria-labelledby="planejamento">
     <h2 id="planejamento" tabindex="-1">{% translate "Strategic/Tactic IT Planning and OKRs" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "coordination, planning team and deliberation registers. It is necessary a current and approved organizational plan, with organizational objectives." %}</p>
     <ol>
@@ -121,7 +123,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="pdca">
+  <section class="panel mb-4" aria-labelledby="pdca">
     <h2 id="pdca" tabindex="-1">{% translate "Monitoring and PDCA" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "coordination and actions. Prepare the commitments during preparation; period monitoring begins after approval." %}</p>
     <ol>
@@ -136,7 +138,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="trabalho">
+  <section class="panel mb-4" aria-labelledby="trabalho">
     <h2 id="trabalho" tabindex="-1">{% translate "Projects and tasks" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "Project managers, teams and executioners. Define the unit, the responsible and the deadlines; for planned execution, identify the origin action. The coordination or team of the cycle manages the link to the action; creating projects also requires the corresponding permission." %}</p>
     <ol>
@@ -152,7 +154,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="governanca">
+  <section class="panel mb-4" aria-labelledby="governanca">
     <h2 id="governanca" tabindex="-1">{% translate "Decisions and risks" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "governance managers and controllers. Prepare context, unit, responsible, foundation and deadlines." %}</p>
     <ol>
@@ -166,7 +168,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="indicadores">
+  <section class="panel mb-4" aria-labelledby="indicadores">
     <h2 id="indicadores" tabindex="-1">{% translate "Indicators, IMR and contractual review" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "Indicators, contract reviewers and independent reviewers prepare the definition of the indicator, the period and the evidence of the measurement." %}</p>
     <ol>
@@ -180,7 +182,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="mudancas">
+  <section class="panel mb-4" aria-labelledby="mudancas">
     <h2 id="mudancas" tabindex="-1">{% translate "Changes and impact" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "requesters, evaluators and decision-makers. Prepare the reference in GLPI, window and affected elements." %}</p>
     <ol>
@@ -194,7 +196,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="continuidade">
+  <section class="panel mb-4" aria-labelledby="continuidade">
     <h2 id="continuidade" tabindex="-1">{% translate "Continuity and exercises" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "responsible for continuity, exercise executioners and reviewers. Identify critical services, recovery goals and commitment in planning." %}</p>
     <ol>
@@ -208,7 +210,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="conformidade">
+  <section class="panel mb-4" aria-labelledby="conformidade">
     <h2 id="conformidade" tabindex="-1">{% translate "Compliance programs and baselines" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "Conformity managers. It is necessary to have available SCF catalog and approved normative sources when used." %}</p>
     <ol>
@@ -224,7 +226,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="avaliacoes">
+  <section class="panel mb-4" aria-labelledby="avaliacoes">
     <h2 id="avaliacoes" tabindex="-1">{% translate "Campaigns, evaluations and evidence" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "campaign managers, controllers (first line) and compliance reviewers (second line).The campaign depends on authorised baseline and execution." %}</p>
     <ol>
@@ -239,7 +241,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="auditorias">
+  <section class="panel mb-4" aria-labelledby="auditorias">
     <h2 id="auditorias" tabindex="-1">{% translate "External findings and audits" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "responsible for the service, compliance managers and auditors with consultation access. Have the hours, deadlines and those responsible." %}</p>
     <ol>
@@ -254,7 +256,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="publicacao">
+  <section class="panel mb-4" aria-labelledby="publicacao">
     <h2 id="publicacao" tabindex="-1">{% translate "Publication and public portal" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "editors and publishers. Prepare the content and complete business approval when the type of document requires." %}</p>
     <ol>
@@ -270,7 +272,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="arquivos">
+  <section class="panel mb-4" aria-labelledby="arquivos">
     <h2 id="arquivos" tabindex="-1">{% translate "Imports and exports" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "authorized importers and users with access to exported data. Prepare the file in the requested format." %}</p>
     <ol>
@@ -285,7 +287,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="glpi">
+  <section class="panel mb-4" aria-labelledby="glpi">
     <h2 id="glpi" tabindex="-1">{% translate "GLPI integration and conflicts" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "The connection needs to be configured with valid address, version, credentials and sync direction." %}</p>
     <ol>
@@ -301,7 +303,7 @@
     <a href="#indice">{% translate "Back to index" %}</a>
   </section>
 
-  <section class="panel mb-3" aria-labelledby="operacao">
+  <section class="panel mb-4" aria-labelledby="operacao">
     <h2 id="operacao" tabindex="-1">{% translate "Notifications, processing and audit" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "all users for their notifications; operators and auditors authorized for queue and audit trail." %}</p>
     <ol>
@@ -342,3 +344,5 @@
   </section>
 </div>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

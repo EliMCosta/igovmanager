@@ -100,7 +100,7 @@ Migrações PostgreSQL específicas devem proteger seu código com verificação
 
 ## Ativos web
 
-`npm run build` copia versões bloqueadas de Bootstrap, HTMX e Cytoscape para `static/vendor/`. O Dockerfile repete esse processo em um estágio Node. Não use CDN: a política de conteúdo permite scripts apenas da própria origem.
+`npm run build` compila `frontend/app.css` com Tailwind CSS v4 em `static/css/govtic.css` e copia versões bloqueadas de HTMX, Cytoscape, Frappe Gantt, Floating UI e IBM Plex Sans para `static/vendor/`. Use `npm run watch:css` durante o desenvolvimento ou `npm run build:css` para recompilar somente o CSS. O build procura classes completas nos templates, módulos Python e JavaScript; não construa nomes de utilitários por concatenação. O Dockerfile inclui essas fontes no estágio Node antes da compilação e copia o CSS resultante para a imagem final. Não use CDN: a política de conteúdo permite scripts apenas da própria origem.
 
 ## API
 

@@ -1,5 +1,5 @@
 {% load i18n %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{% translate "Project ·" %} {{ project.get_approach_display }}</span><h1>{{ project.code }} — {{ project.title }}</h1><p>{{ project.get_status_display }} · {{ project.unit.code|default:_("Organizational") }}{% if project.institutional_objective %} {% translate "· organizational objective" %} {{ project.institutional_objective.code }}{% endif %}</p></div>
-  {% module_link "management:ppm-dashboard" hide %}<a class="btn btn-outline-primary" href="{% url 'management:ppm-detail' 'project' project.pk %}">{% translate "Executive summary and relations" %}</a>{% endmodule_link %}
+  {% module_link "management:ppm-dashboard" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:ppm-detail' 'project' project.pk %}">{% translate "Executive summary and relations" %}</a>{% endmodule_link %}
 </div>

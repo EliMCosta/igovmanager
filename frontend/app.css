@@ -1,0 +1,22 @@
+@import "tailwindcss" source(none);
+@source "../templates";
+@source "../core/**/*.py";
+@source "../governance/**/*.py";
+@source "../compliance/**/*.py";
+@source "../work/**/*.py";
+@source "../integrations/**/*.py";
+@source "../static/js";
+@import "./tokens.css";
+@import "./components.css";
+@import "./layouts.css" layer(components);
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@theme inline {
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --color-primary: var(--gov-primary);
+  --color-muted: var(--gov-muted);
+  --color-surface: var(--gov-surface);
+  --color-danger: var(--gov-danger);
+  --color-success: var(--gov-success);
+  --color-warning: var(--gov-warning);
+}

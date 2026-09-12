@@ -38,7 +38,7 @@
   };
   const say = text => { message.textContent = text; };
   const node = (tag, text, attrs = {}) => { const element = document.createElement(tag); if (text !== null) element.textContent = text; for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value); return element; };
-  const button = (text, callback) => { const element = node("button", text, { type: "button", class: "btn btn-sm btn-outline-secondary" }); element.addEventListener("click", callback); return element; };
+  const button = (text, callback) => { const element = node("button", text, { type: "button", class: "ui-button ui-button-small ui-button-secondary" }); element.addEventListener("click", callback); return element; };
   const svg = (tag, attrs) => { const element = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value); return element; };
   const current = id => tasks.find(task => task.id === id);
   const isGroup = task => task.type === "PACKAGE" || tasks.some(child => child.parent === task.id);
@@ -174,7 +174,7 @@
       } else row.append(node("span", "", { class: "project-hierarchy-spacer" }));
       const copy = node("span", null, { class: "project-gantt-row-copy" });
       const title = node("span", null, { class: "project-gantt-row-title" });
-      title.append(node("span", "", { class: "project-status-dot" }));
+      title.append(node("span", "", { class: "project-status-dot", role: "img", "aria-label": task.status_label }));
       title.append(node("span", `${task.type === "MILESTONE" ? "◆ " : ""}${task.title}`, { class: "gantt-editor-title", title: task.title }));
       const description = node("small");
       if (["DELIVERY", "WORK_PACKAGE"].includes(task.structure_role)) description.append(node("span", "", {
@@ -202,11 +202,11 @@
       dependencies: dependencies.filter(dep => dep.successor === task.id && shown.has(dep.predecessor)).map(dep => dep.predecessor),
       custom_class: `project-status-${task.status.toLowerCase()}`,
     })), {
-      view_mode: scale.value, language: window.govticLocale.language.split('-')[0], readonly: true, bar_height: 14, padding: 17,
-      upper_header_height: 36, lower_header_height: 30, container_height: Math.min(480, 76 + rows.length * 31 + 18),
+      view_mode: scale.value, language: window.govticLocale.language.split('-')[0], readonly: true, bar_height: 14, padding: 34,
+      upper_header_height: 36, lower_header_height: 30, container_height: Math.min(480, 76 + rows.length * 48 + 18),
       infinite_padding: false, scroll_to: rows.map(task => task.start).sort()[0], auto_move_label: false,
       move_dependencies: false, snap_at: "1d", popup: false, today_button: false,
-      is_weekend: day => !working(key(day)), holidays: { "#f1f4f9": "weekend", "#fff0f3": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: escape(day.label || gettext("Calendar exception")) })) },
+      is_weekend: day => !working(key(day)), holidays: { "var(--gov-bg-strong)": "weekend", "var(--gov-danger-soft)": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: escape(day.label || gettext("Calendar exception")) })) },
     });
     for (const wrapper of host.querySelectorAll(".bar-wrapper")) {
       const task = current(wrapper.dataset.id), bar = wrapper.querySelector(".bar");
@@ -256,7 +256,7 @@
   }
   function field(form, label, name, value = "", choices = null) {
     const wrap = node("label", null, { class: "gantt-editor-field" }); wrap.append(node("span", label));
-    const input = node(choices ? "select" : "input", null, { name, class: "form-control" });
+    const input = node(choices ? "select" : "input", null, { name, class: "ui-input" });
     if (choices) for (const choice of choices) input.append(node("option", choice.label, { value: choice.id }));
     else input.type = ["start", "end"].includes(name) ? "date" : name === "lag" ? "number" : "text";
     input.value = value ?? ""; wrap.append(input); form.append(wrap); return input;
@@ -326,7 +326,7 @@
       if (!canDates(task)) form.append(node("p", task.capabilities.reason || gettext("Dates unavailable for this task.")));
     }
     const error = node("p", "", { role: "alert", class: "project-text-overdue" }); form.append(error);
-    form.append(node("button", gettext("Add to draft"), { type: "submit", class: "btn btn-primary" }), button(gettext("Close"), closePanel));
+    form.append(node("button", gettext("Add to draft"), { type: "submit", class: "ui-button ui-button-primary" }), button(gettext("Close"), closePanel));
     form.addEventListener("submit", event => {
       event.preventDefault();
       if (busy) return;
@@ -376,7 +376,7 @@
       };
       closePanel(); selectedLink = null; linking = null; push([op]);
     };
-    form.append(node("button", remove ? gettext("Maintain and edit connection") : gettext("Add to draft"), { type: "submit", class: "btn btn-primary" }));
+    form.append(node("button", remove ? gettext("Maintain and edit connection") : gettext("Add to draft"), { type: "submit", class: "ui-button ui-button-primary" }));
     form.addEventListener("submit", event => { event.preventDefault(); commit(false); });
     if (dep) form.append(button(gettext("Remove link from draft"), () => commit(true)));
     form.append(button(gettext("Close"), closePanel));
@@ -724,7 +724,7 @@
   });
   root.addEventListener("keydown", shortcuts);
   window.addEventListener("beforeunload", event => { if (history.length) { event.preventDefault(); event.returnValue = ""; } });
-  document.querySelector("[data-project-filters] a.btn-primary")?.addEventListener("click", event => { if (active) { event.preventDefault(); taskPanel(); } });
+  document.querySelector("[data-project-filters] [data-task-create]")?.addEventListener("click", event => { if (active) { event.preventDefault(); taskPanel(); } });
   try {
     const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null");
     if (saved) {

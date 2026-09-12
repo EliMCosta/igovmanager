@@ -5,6 +5,7 @@ from django import forms
 from django.urls import reverse
 
 from compliance.forms import ExternalAuditEngagementForm, ProgramForm
+from core.form_presentation import field_presentation, form_layout
 from core.models import Role
 from governance.forms import (
     ContractForm,
@@ -74,20 +75,31 @@ def test_management_forms_use_portuguese_labels() -> None:
             assert form.fields[field_name].label == label
 
 
-def test_all_management_fields_have_hover_descriptions() -> None:
+@pytest.mark.django_db
+def test_management_forms_keep_useful_guidance_without_repeating_labels() -> None:
     form_classes = [*StyledModelForm.__subclasses__(), ImportUploadForm]
 
     for form_class in form_classes:
         form = form_class()
-        for field_name, field in form.fields.items():
-            assert getattr(field, "description", ""), f"{form_class.__name__}.{field_name} sem descrição"
+        layout = form_layout(form)
+        fields = [field.name for section in layout["sections"] for field in section["fields"]]
+        assert sorted(fields) == sorted(field.name for field in form.visible_fields())
+        for field in form:
+            field_presentation(field)
+
+    from governance.forms import GovernanceDecisionForm
+
+    decision = GovernanceDecisionForm()
+    for name in ("reference", "title", "decided_on", "due_date", "owner", "status"):
+        assert not field_presentation(decision[name])["description"]
+    assert field_presentation(ServiceForm()["availability_target"])["description"]
 
 
 def test_checkbox_choice_list_is_not_styled_as_a_single_checkbox() -> None:
     widget = PlanningCycleForm().fields["covered_units"].widget
 
     assert isinstance(widget, forms.CheckboxSelectMultiple)
-    assert "form-check-input" not in widget.attrs.get("class", "")
+    assert "ui-choice" not in widget.attrs.get("class", "")
 
 
 def test_shared_form_layout_classifies_widgets_by_rendered_type() -> None:
@@ -102,11 +114,13 @@ def test_shared_form_layout_classifies_widgets_by_rendered_type() -> None:
 
     form = LayoutForm()
 
-    assert form_field_classes(form["title"]) == "form-field form-field-text"
-    assert form_field_classes(form["summary"]) == "form-field form-field-textarea"
-    assert form_field_classes(form["active"]) == ("form-field form-field-checkbox form-check")
+    assert form_field_classes(form["title"]) == "form-field form-field-text form-size-standard"
+    assert form_field_classes(form["summary"]) == "form-field form-field-textarea form-size-full"
+    assert form_field_classes(form["active"]) == (
+        "form-field form-field-checkbox ui-check form-size-standard"
+    )
     assert form_field_classes(form["options"]) == (
-        "form-field form-field-checkbox form-field-multiple form-field-choice"
+        "form-field form-field-checkbox form-field-multiple form-field-choice form-size-full"
     )
 
 
@@ -121,12 +135,12 @@ def test_shared_forms_compact_default_textareas() -> None:
 
 
 @pytest.mark.django_db
-def test_field_description_is_rendered_as_tooltip(client, user_factory, unit) -> None:
+def test_field_description_is_rendered_beside_the_field(client, user_factory, unit) -> None:
     user = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     client.force_login(user)
 
     response = client.get(reverse("management:service-create"))
 
     assert response.status_code == 200
-    assert 'data-bs-toggle="tooltip"' in response.content.decode()
-    assert 'title="Selecione a classificação do serviço no catálogo."' in response.content.decode()
+    assert 'aria-describedby="id_service_type_description"' in response.content.decode()
+    assert ">Selecione a classificação do serviço no catálogo.</div>" in response.content.decode()

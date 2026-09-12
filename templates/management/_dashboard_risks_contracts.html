@@ -1,32 +1,11 @@
 {% load i18n %}
 {% load l10n %}
-<div class="row g-3">
-  <div class="col-xl-6">
-    <section class="panel dashboard-visual-panel h-100" aria-labelledby="risk-matrix-title">
-      <div class="panel-heading">
-        <div><span class="eyebrow text-primary">{% translate "Residual exposure" %}</span><h2 id="risk-matrix-title">{% translate "Risk matrix" %}</h2></div>
-        {% module_link "management:risk-list" %}<a href="{% url 'management:risk-list' %}">{% translate "View Risks" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
-      </div>
-      {% if charts.risk_matrix.total %}
-        <div class="table-responsive dashboard-risk-wrap">
-          <table class="dashboard-risk-matrix">
-            <caption class="visually-hidden">{% translate "Amount of risks opened by impact and residual probability" %}</caption>
-            <thead><tr><th scope="col">{% translate "Impact ↓ / Probability →" %}</th>{% for probability in "12345" %}<th scope="col">{{ probability }}</th>{% endfor %}</tr></thead>
-            <tbody>
-              {% for row in charts.risk_matrix.rows %}
-                <tr><th scope="row">{{ row.impact }}</th>{% for cell in row.cells %}<td class="dashboard-risk-{{ cell.tone }}">{% module_link cell.url %}<a href="{{ cell.url }}" aria-label="{% blocktranslate with value0=cell.impact value1=cell.probability count value2=cell.count %}Impact {{ value0 }}, probability {{ value1 }}: {{ value2 }} risk{% plural %}Impact {{ value0 }}, probability {{ value1 }}: {{ value2 }} risks{% endblocktranslate %}">{{ cell.count }}</a>{% endmodule_link %}</td>{% endfor %}</tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <div class="dashboard-risk-axis">{% translate "Low probability" %} <span aria-hidden="true">→</span> {% translate "high probability ·" %} {% module_link charts.risk_matrix.url %}<a href="{{ charts.risk_matrix.url }}">{{ charts.risk_matrix.total }} {% blocktranslate count count=charts.risk_matrix.total %}open risk{% plural %}open risks{% endblocktranslate %}</a>{% endmodule_link %}</div>
-      {% else %}
-        <div class="dashboard-chart-empty">{% module_link charts.risk_matrix.url %}<a href="{{ charts.risk_matrix.url }}">{% translate "No open risk in this scope." %}</a>{% endmodule_link %}</div>
-      {% endif %}
-    </section>
+<div class="grid grid-cols-12 gap-4">
+  <div class="col-span-12 xl:col-span-6">
+    {% include "management/_dashboard_risk_chart.html" %}
   </div>
-  <div class="col-xl-6">
-    <section class="panel dashboard-visual-panel h-100" aria-labelledby="renewal-chart-title">
+  <div class="col-span-12 xl:col-span-6">
+    <section class="panel dashboard-visual-panel h-full" aria-labelledby="renewal-chart-title">
       <div class="panel-heading">
         <div><span class="eyebrow text-primary">{% translate "Contract portfolio" %}</span><h2 id="renewal-chart-title">{% translate "Situation of renewals" %}</h2></div>
         {% module_link "management:contract-list" %}<a href="{% url 'management:contract-list' %}">{% translate "See contracts" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}

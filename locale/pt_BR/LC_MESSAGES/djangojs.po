@@ -156,7 +156,7 @@ msgstr ""
 #| msgid "%(value0)s pending changes."
 msgid "%(value0)s pending change."
 msgid_plural "%(value0)s pending changes."
-msgstr[0] "%(value0)s em caso de alteração."
+msgstr[0] "%(value0)s alteração pendente. Revise para aplicar."
 msgstr[1] "%(value0)s alterações pendentes. Revise para aplicar."
 
 #: static/js/gantt-editor.js:140
@@ -461,7 +461,7 @@ msgstr "Dependência"
 
 #: static/js/gantt-editor.js:450
 msgid " (indirect impact)"
-msgstr "(impacto indirecto)"
+msgstr " (impacto indireto)"
 
 #: static/js/gantt-editor.js:454
 msgid "Apply all changes"
@@ -932,3 +932,7 @@ msgstr "Movimentação indisponível para esta situação."
 #: static/js/work-boards.js:157
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabra a entrega antes de transferi-la para outra sprint."
+
+#: static/js/project-workspace.js
+msgid "Collapse"
+msgstr "Contrair"

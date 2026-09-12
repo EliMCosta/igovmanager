@@ -1,9 +1,9 @@
 {% if options %}
   {% if options|length == 1 %}
-    {% module_link options.0.url hide %}<a class="btn btn-primary" href="{{ options.0.url }}">{{ label }}</a>{% endmodule_link %}
+    {% module_link options.0.url hide %}<a class="ui-button ui-button-primary" href="{{ options.0.url }}">{{ label }}</a>{% endmodule_link %}
   {% else %}
     <details class="creation-menu">
-      <summary class="btn btn-primary">{{ label }}</summary>
+      <summary class="ui-button ui-button-primary">{{ label }}</summary>
       <div class="creation-menu-popover">
         <p>{{ prompt }}</p>
         <ul>

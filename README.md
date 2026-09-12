@@ -31,7 +31,7 @@ O projeto é distribuído sob a licença [AGPL-3.0](LICENSE).
 - PostgreSQL 15 em operação;
 - SQLite em memória na suíte de testes;
 - Gunicorn e Nginx;
-- Bootstrap, HTMX e Cytoscape empacotados localmente;
+- Tailwind CSS compilado, HTMX e Cytoscape empacotados localmente;
 - Podman 5 e Podman Compose.
 
 ## Início rápido para desenvolvimento
@@ -45,6 +45,11 @@ uv sync --frozen
 npm ci
 npm run build
 ```
+
+O frontend usa Tailwind CSS v4, templates Django, HTMX e JavaScript. O build compila
+`frontend/app.css` em `static/css/govtic.css` e copia fontes e bibliotecas locais.
+Durante o desenvolvimento, use `npm run watch:css`; para recompilar apenas o CSS,
+use `npm run build:css`. Execute o build antes de coletar os arquivos estáticos.
 
 Todos os comandos Python do projeto devem usar o ambiente virtual `.venv`.
 

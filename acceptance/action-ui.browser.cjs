@@ -1,9 +1,11 @@
 const { chromium, firefox, webkit, expect } = require('@playwright/test');
+const AxeBuilder = require('@axe-core/playwright').default;
 (async () => {
   for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
     const browser = await engine.launch();
     try {
-      const page = await browser.newPage();
+      const context = await browser.newContext();
+      const page = await context.newPage();
       const errors = [];
       page.on('pageerror', error => { errors.push(error.message); console.error(error.stack); });
       await page.route('http://actions.test/**', route => {
@@ -21,9 +23,25 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await page.goto('http://actions.test/task.html');
         const more = page.getByRole('button', { name: 'Mais ações', exact: true });
         await expect(page.getByRole('button', { name: 'Concluir', exact: true })).toBeVisible();
+        for (const activate of [() => more.click(), () => more.press('Space'), () => more.press('Enter')]) {
+          await activate();
+          await expect(more).toHaveAttribute('aria-expanded', 'true');
+          await expect(page.locator('.action-menu-popup:popover-open')).toHaveCount(1);
+          await activate();
+          await expect(more).toHaveAttribute('aria-expanded', 'false');
+          await expect(page.locator('.action-menu-popup:popover-open')).toHaveCount(0);
+        }
+        await more.click();
+        await page.getByRole('heading', { level: 1 }).click();
+        await expect(more).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.locator('.action-menu-popup:popover-open')).toHaveCount(0);
         await more.focus();
         await page.keyboard.press('ArrowDown');
         await expect(page.getByRole('button', { name: 'Aguardar', exact: true })).toBeFocused();
+        if (name === 'chromium') {
+          const scan = await new AxeBuilder({ page }).include('.action-menu-popup:popover-open').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+          expect(scan.violations).toEqual([]);
+        }
         await page.keyboard.press('End');
         await expect(page.getByRole('button', { name: 'Cancelar tarefa', exact: true })).toBeFocused();
         await page.keyboard.press('Escape');
@@ -33,7 +51,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await page.getByRole('button', { name: 'Bloquear', exact: true }).click();
         await expect(page.getByLabel('Impedimento', { exact: true })).toBeFocused();
         await expect(page.getByRole('region', { name: 'Bloquear' })).toBeVisible();
-        expect(await page.locator('.dropdown-menu form').count()).toBe(0);
+        expect(await page.locator('.ui-menu-popup form').count()).toBe(0);
         await page.getByLabel('Impedimento', { exact: true }).fill('Dependência externa pendente');
         const blockForm = page.getByLabel('Impedimento', { exact: true }).locator('..').locator('..');
         await expect(blockForm).toHaveAttribute('method', 'post');
@@ -51,8 +69,8 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await expect(page.getByRole('button', { name: 'Mais ações', exact: true })).toHaveCount(0);
       await page.goto('http://actions.test/components.html');
       await expect(page.getByRole('button', { name: 'Vazio' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Duas ações' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Remover linha', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Duas ações' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Remover linha', exact: true })).toBeHidden();
       await expect(page.getByRole('button', { name: 'Remover outra linha', exact: true })).toBeHidden();
       const rowMenu = page.getByRole('button', { name: 'Três ações', exact: true });
       await rowMenu.focus(); await page.keyboard.press('ArrowUp');
@@ -79,7 +97,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       // HTMX initializes a fragment once, updates labels and removes live tooltip instances.
       await page.evaluate(() => {
         const target = document.querySelector('#dynamic');
-        target.innerHTML = '<button type="button" class="btn btn-icon" title="Dinâmico" aria-label="Dinâmico">+</button>';
+        target.innerHTML = '<button type="button" class="ui-button ui-button-icon" title="Dinâmico" aria-label="Dinâmico">+</button>';
         document.dispatchEvent(new CustomEvent('htmx:load', { detail: { elt: target } }));
         document.dispatchEvent(new CustomEvent('htmx:load', { detail: { elt: target } }));
       });
@@ -87,7 +105,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await dynamic.focus(); await expect(page.getByRole('tooltip').filter({ hasText: /^Dinâmico$/ })).toHaveCount(1);
       await page.evaluate(() => window.GovActionUI.updateLabel(document.querySelector('#dynamic button'), 'Atualizado'));
       await expect(page.getByRole('tooltip').filter({ hasText: /^Atualizado$/ })).toHaveCount(1);
-      await page.keyboard.press('Escape'); await expect(page.locator('.tooltip.show')).toHaveCount(0);
+      await page.keyboard.press('Escape'); await expect(page.locator('.ui-tooltip:popover-open')).toHaveCount(0);
       await page.evaluate(() => {
         const target = document.querySelector('#dynamic');
         document.dispatchEvent(new CustomEvent('htmx:beforeCleanupElement', { detail: { elt: target } })); target.remove();
@@ -96,11 +114,16 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       // A modal's top layer must contain its menu and tooltips as well.
       await page.evaluate(() => {
         const dialog = document.createElement('dialog');
+        dialog.setAttribute('aria-label', 'Diálogo de teste');
         dialog.innerHTML = '<div data-action-menu="Ações no diálogo"><a href="/task.html">Abrir tarefa</a></div>';
         document.body.append(dialog); dialog.showModal(); window.GovActionUI.initialize(dialog);
       });
       await page.getByRole('button', { name: 'Ações no diálogo' }).click();
       await page.getByRole('link', { name: 'Abrir tarefa' }).click({ trial: true });
+      if (name === 'chromium') {
+        const scan = await new AxeBuilder({ page }).include('dialog').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+        expect(scan.violations).toEqual([]);
+      }
       await page.getByRole('link', { name: 'Abrir tarefa' }).focus(); await page.keyboard.press('Escape');
       await expect(page.getByRole('button', { name: 'Ações no diálogo' })).toBeFocused();
       expect(errors).toEqual([]);

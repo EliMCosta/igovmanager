@@ -1756,7 +1756,7 @@ def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
     content = response.content.decode()
     assert (
         f'<td><a href="{reverse("compliance:catalog-list")}">SCF</a>'
-        '<small class="d-block text-muted">Catálogo SCF</small></td>'
+        '<small class="block text-muted">Catálogo SCF</small></td>'
         "<td>Framework</td>"
         f'<td><a href="{reverse("compliance:catalog-detail", args=[release.pk])}">'
         f"SCF {release.version}</a></td>"

@@ -1,5 +1,8 @@
 const fs = require("node:fs");
 const { test, expect } = require("@playwright/test");
+const { loadTranslations } = require("./helpers");
+
+test.beforeEach(async ({ page }) => loadTranslations(page));
 
 // An isolated project database/session is created by project-workspace.seed.py.
 test("projeto híbrido: Gantt, dependências, Kanban e check-in com evidência", async ({ page }) => {
@@ -75,7 +78,7 @@ test("projeto híbrido: Gantt, dependências, Kanban e check-in com evidência",
   await page.goto(`${projectURL}/registros/check-ins/novo/`);
   await page.getByLabel("Resultado-chave").selectOption(fixture.kr);
   await page.getByLabel("Valor observado").fill("25");
-  await page.getByLabel("Comentário").fill("Pesquisa de satisfação consolidada");
+  await page.locator("#id_comment").fill("Pesquisa de satisfação consolidada");
   await page.getByLabel("Referência da evidência").fill("Pesquisa de atendimento — setembro");
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByText("Registro salvo.")).toBeVisible();
@@ -186,14 +189,14 @@ test("Kanban cabe na janela, rola por coluna e restaura a expansão", async ({ p
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.setContent(`<main class="management-content">
     <div class="content-heading"><h1>Projeto de teste</h1></div>
-    <nav class="nav nav-tabs mb-4">Kanban</nav>
-    <form class="filter-toolbar mb-3"><input placeholder="Pesquisar"></form>
+    <nav class="ui-tabs ui-tabs-line mb-6">Kanban</nav>
+    <form class="filter-toolbar mb-4"><input placeholder="Pesquisar"></form>
     <div class="project-summary">30 tarefas</div>
     <section class="project-board-view" data-project-viewport>
       <div class="project-view-toolbar"><h2>Quadro de tarefas</h2><button data-project-expand aria-label="Expandir quadro" hidden><span data-action-label>Expandir quadro</span></button><span data-project-expand-message></span></div>
       <div class="project-board" data-project-board>${["A fazer", "Concluída"].map(label => `<section class="project-column project-status-todo"><header class="project-column-heading"><h3>${label}</h3></header><div class="project-column-cards" tabindex="0">${Array.from({ length: 15 }, (_, index) => `<article class="project-card"><h4>Tarefa ${index}</h4><p>Descrição da tarefa</p></article>`).join("")}</div></section>`).join("")}</div>
     </section></main>`);
-  for (const path of ["static/vendor/bootstrap.min.css", "static/css/govtic.css", "static/css/project-workspace.css"]) await page.addStyleTag({ path });
+  for (const path of ["static/css/govtic.css", "static/css/project-workspace.css"]) await page.addStyleTag({ path });
   await page.addScriptTag({ path: "static/js/project-workspace.js" });
   const viewport = page.locator("[data-project-viewport]");
   const cards = page.locator(".project-column-cards").first();
@@ -205,15 +208,20 @@ test("Kanban cabe na janela, rola por coluna e restaura a expansão", async ({ p
   const before = await heading.boundingBox();
   await cards.hover();
   await page.mouse.wheel(0, 500);
-  await expect.poll(() => cards.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  let previousScroll = -1, settledSamples = 0;
+  await expect.poll(async () => {
+    const current = await cards.evaluate(element => element.scrollTop);
+    settledSamples = current === previousScroll ? settledSamples + 1 : 0;
+    previousScroll = current;
+    return current > 0 && settledSamples >= 3;
+  }, { intervals: [100] }).toBe(true);
   expect((await heading.boundingBox()).y).toBe(before.y);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(await page.locator(".project-column-cards").last().evaluate(element => element.scrollTop)).toBe(0);
   const scroll = await cards.evaluate(element => element.scrollTop);
   await page.getByRole("button", { name: "Expandir quadro" }).click();
   await expect(viewport).toHaveAttribute("data-project-view-mode", "workspace");
-  await page.getByRole("button", { name: "Tela cheia", exact: true }).click();
-  await expect(viewport).toHaveAttribute("data-project-view-mode", "fullscreen");
+  await expect(viewport).toHaveAttribute("data-project-view-mode", "workspace");
   await page.getByRole("button", { name: "Contrair" }).click();
   await expect(page.getByRole("button", { name: "Expandir quadro" })).toBeFocused();
   expect(await cards.evaluate(element => element.scrollTop)).toBe(scroll);

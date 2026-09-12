@@ -4,6 +4,13 @@ WORKDIR /work
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY static ./static
+COPY frontend ./frontend
+COPY templates ./templates
+COPY core ./core
+COPY governance ./governance
+COPY compliance ./compliance
+COPY work ./work
+COPY integrations ./integrations
 RUN npm run build
 COPY acceptance ./acceptance
 

@@ -47,11 +47,6 @@
     placeholder.hidden = true;
     placeholder.setAttribute("aria-hidden", "true");
     viewport.before(placeholder);
-    const full = document.createElement("button");
-    full.type = "button";
-    full.className = "btn btn-sm btn-outline-secondary";
-    full.dataset.projectFullscreen = "";
-    expand.before(full);
     expand.hidden = false;
     // The justification dialog must remain interactive when background siblings are inert.
     const moveDialog = document.querySelector("[data-move-dialog]");
@@ -106,7 +101,7 @@
       background = [];
       if (next !== "normal") {
         let branch = viewport;
-        const boundary = next === "fullscreen" ? document.body : (viewport.closest(".management-content") || workspace);
+        const boundary = viewport.closest(".management-content") || workspace;
         while (branch !== boundary && branch.parentElement) {
           for (const sibling of branch.parentElement.children) {
             if (sibling !== branch) { background.push([sibling, sibling.inert]); sibling.inert = true; }
@@ -118,22 +113,17 @@
       viewport.dataset.projectViewMode = mode;
       placeholder.hidden = mode === "normal";
       document.documentElement.classList.toggle("project-view-expanded", mode !== "normal");
-      const label = mode === "normal" ? originalLabel : "Contract";
+      const label = mode === "normal" ? originalLabel : gettext("Collapse");
       expand.querySelector("[data-action-label]").textContent = label;
       expand.setAttribute("aria-label", label);
       expand.title = label;
       window.GovActionUI?.updateLabel(expand, label);
       expand.setAttribute("aria-pressed", String(mode !== "normal"));
-      full.hidden = mode === "normal";
-      full.textContent = mode === "fullscreen" ? gettext("Back to project") : gettext("Full screen");
-      full.title = full.textContent;
-      window.GovActionUI?.setIcon(full, mode === "fullscreen" ? "exit_fullscreen" : "fullscreen", full.textContent);
       updateBounds();
       scroll.forEach(([element, left, top]) => { element.scrollLeft = left; element.scrollTop = top; });
       persist();
     };
     expand.addEventListener("click", () => { setMode(mode === "normal" ? "workspace" : "normal"); expand.focus({ preventScroll: true }); });
-    full.addEventListener("click", () => { setMode(mode === "fullscreen" ? "workspace" : "fullscreen"); full.focus({ preventScroll: true }); });
     const observer = new ResizeObserver(() => requestAnimationFrame(updateBounds));
     observer.observe(workspace);
     observer.observe(viewport.parentElement);
@@ -144,7 +134,7 @@
     window.addEventListener("scroll", updateBounds, { passive: true });
     window.addEventListener("pagehide", persist);
     viewport.addEventListener("project-view-save-request", persist);
-    setMode(["workspace", "fullscreen"].includes(saved?.mode) ? saved.mode : "normal");
+    setMode(["workspace", "fullscreen"].includes(saved?.mode) ? "workspace" : "normal");
     window.addEventListener("load", restore, { once: true });
     function restore() {
       if (!saved) return;
@@ -244,13 +234,13 @@
       };
       const chart = new window.Gantt(host, tasks, {
         view_mode: "Week", language: window.govticLocale.language.split('-')[0], readonly: true,
-        bar_height: 14, padding: 17, upper_header_height: 36, lower_header_height: 30,
-        container_height: Math.min(480, 76 + tasks.length * 31 + 18),
+        bar_height: 14, padding: 34, upper_header_height: 36, lower_header_height: 30,
+        container_height: Math.min(480, 76 + tasks.length * 48 + 18),
         infinite_padding: false, scroll_to: tasks.reduce((start, task) => task.start < start ? task.start : start, tasks[0].start),
         today_button: false, auto_move_label: false,
         is_weekend: day => workingExceptions.has(dateKey(day)) ? !workingExceptions.get(dateKey(day)) : [0, 6].includes(day.getDay()),
         readonly_dates: true, readonly_progress: true, move_dependencies: false,
-        holidays: { "#f1f4f9": "weekend", "#fff0f3": exceptions.filter(item => !item.working).map(item => ({ date: item.date, name: escapeLabel(item.label) })) },
+        holidays: { "var(--gov-bg-strong)": "weekend", "var(--gov-danger-soft)": exceptions.filter(item => !item.working).map(item => ({ date: item.date, name: escapeLabel(item.label) })) },
         popup: false,
       });
       const decorateBars = () => {
@@ -362,8 +352,8 @@
     const button = form.querySelector("[data-action-submit]");
     button.disabled = form.elements.action.selectedOptions[0].disabled;
     button.textContent = button.disabled ? gettext("Select an action") : action ? form.elements.action.selectedOptions[0].textContent : gettext("Move to the end");
-    button.classList.toggle("btn-outline-danger", action === "cancel");
-    button.classList.toggle("btn-outline-primary", action !== "cancel");
+    button.classList.toggle("ui-button-destructive", action === "cancel");
+    button.classList.toggle("ui-button-secondary", action !== "cancel");
     form.querySelector("[data-action-help]").textContent = button.disabled
       ? gettext("Choose an action to change the task status.")
       : action === "cancel"

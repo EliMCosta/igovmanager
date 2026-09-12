@@ -1,4 +1,4 @@
-{% include "management/_form_errors.html" %}
-<div class="form-fields-grid form-fields-block">
-  {% for field in form %}{% include "management/_form_field.html" %}{% endfor %}
+{% if include_errors != False %}{% include "management/_form_errors.html" %}{% endif %}
+<div class="form-fields-block">
+  {% include "management/_form_sections.html" with form_sections=None %}
 </div>

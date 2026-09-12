@@ -60,12 +60,12 @@ def action_pages():
         ),
     }
     component = Template("""{% extends "management/base.html" %}{% block content %}
-      <h1>Ações</h1><div class="table-responsive" style="height:100px"><table class="table"><tr><td>
+      <h1>Ações</h1><div class="ui-table-scroll" style="height:100px"><table class="ui-table"><tr><td>
       <div data-action-menu="Ações da conexão"><form method="post" action="/sync/">{% csrf_token %}<button>Sincronizar agora</button></form><a href="/task.html">Abrir tarefa</a></div>
       </td></tr></table></div>
       <div data-action-menu="Vazio"></div>
-      <div data-action-menu="Duas ações" data-action-menu-scope data-action-row><a class="btn" href="/task.html">Editar linha</a><form data-secondary-action method="post"><button class="btn btn-outline-danger">Remover linha</button></form></div>
-      <div data-action-menu="Três ações" data-action-menu-scope data-action-row><a class="btn" href="/task.html">Editar outra linha</a><a class="btn" data-secondary-action href="/task.html">Criar vínculo</a><form data-secondary-action method="post"><button class="btn btn-outline-danger">Remover outra linha</button></form></div><div id="dynamic"></div>
+      <div data-action-menu="Duas ações" data-action-menu-scope data-action-row><a class="ui-button" href="/task.html">Editar linha</a><form data-secondary-action method="post"><button class="ui-button ui-button-destructive">Remover linha</button></form></div>
+      <div data-action-menu="Três ações" data-action-menu-scope data-action-row><a class="ui-button" href="/task.html">Editar outra linha</a><a class="ui-button" data-secondary-action href="/task.html">Criar vínculo</a><form data-secondary-action method="post"><button class="ui-button ui-button-destructive">Remover outra linha</button></form></div><div id="dynamic"></div>
       {% include "management/_pagination.html" %}
       {% endblock %}""")
     pages["components"] = component.render(Context(common | {"page": Paginator(range(30), 10).page(2)}))
@@ -101,6 +101,7 @@ def test_action_menus_in_browsers(tmp_path, action_pages):
             "podman",
             "run",
             "--rm",
+            "--shm-size=1g",
             "--security-opt",
             "label=disable",
             "--network",

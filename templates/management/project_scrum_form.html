@@ -3,10 +3,13 @@
 {% block title %}{{ project.code }} {% translate "· Scrum" %}{% endblock %}
 {% block content %}
 {% include "management/_project_heading.html" %}
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_project_tabs.html" %}
 <section class="panel">
 {% if error %}<h2>{% translate "Unable to perform action" %}</h2><p role="alert">{{ error }}</p><a href="{{ return_url }}">{% translate "Backlog" %}</a>
 {% else %}<h2>{% if tab == 'backlog' %}{% translate "Backlog Item" %}{% else %}{% translate "Sprint" %}{% endif %}</h2>
-<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">{% translate "Save" %}</button> <a href="{% url 'management:project-workspace' project.pk tab %}">{% translate "Back" %}</a></form>{% endif %}
+<form method="post">{% csrf_token %}{% include "management/_form_fields.html" %}<button class="ui-button ui-button-primary" type="submit">{% translate "Save" %}</button> <a href="{% url 'management:project-workspace' project.pk tab %}">{% translate "Back" %}</a></form>{% endif %}
 </section>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

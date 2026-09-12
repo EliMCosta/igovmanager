@@ -58,9 +58,7 @@ class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
                     pk__in=[obj.pk for obj in field.queryset if can_reference(actor, obj)]
                 )
             if isinstance(field, forms.DateField):
-                field.widget = forms.DateInput(
-                    format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}
-                )
+                field.widget = forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "class": "ui-input"})
             if isinstance(field.widget, forms.Textarea):
                 field.widget.attrs["rows"] = 3
         if isinstance(self.instance, (ProjectRisk, ProjectCost)):
@@ -150,7 +148,7 @@ class ScheduleForm(StyledFormMixin, forms.Form):
                 self.fields[f"connected_{linked.pk}_{suffix}"] = forms.DateField(
                     label=f"{linked.code}: novo {label} (opcional)",
                     required=False,
-                    widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+                    widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}),
                 )
         self.fields["task"].queryset = (
             task_queryset_for_user(actor)

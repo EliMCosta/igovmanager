@@ -1,15 +1,19 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Exports and reports" %}{% endblock %}
-{% block content %}<p>{% module_link "management:grc-report-list" hide %}<a class="btn btn-outline-primary" href="{% url 'management:grc-report-list' %}">{% translate "Periodic risk, compliance and performance reports" %}</a>{% endmodule_link %}</p>
+{% block content %}<p>{% module_link "management:grc-report-list" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:grc-report-list' %}">{% translate "Periodic risk, compliance and performance reports" %}</a>{% endmodule_link %}</p>
 <div class="content-heading">
   <div><span class="eyebrow">{% translate "Operation" %}</span><h1>{% translate "Exports and reports" %}</h1><p>{% translate "PDF and CSV conformity files produced from the approved results, with evidence hashes manifesto." %}</p></div>
   {% include "compliance/_creation_menu.html" with label=_("New export") prompt=_("Choose the program that will be consolidated.") options=creation_options only %}
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 <div class="workflow-hint" role="note"><strong>{% translate "Consolidated export:" %}</strong> {% translate "choose a program and, in the following form, set the campaign and output format." %}</div>
 {% include "management/_list_filters.html" %}
 <div id="report-results"{% if has_pending_reports %} hx-get="{{ request.get_full_path }}" hx-trigger="every 3s" hx-select="#report-results" hx-swap="outerHTML"{% endif %}>
-<div class="panel table-responsive"><table class="table"><thead><tr><th>{% translate "Program" %}</th><th>{% translate "Campaign" %}</th><th>{% translate "Format" %}</th><th>{% translate "Status" %}</th><th>{% translate "Requested by" %}</th><th>{% translate "Date" %}</th><th></th></tr></thead><tbody>{% for item in reports %}<tr><td>{{ item.program.code }}</td><td>{{ item.campaign.name|default:_("All approved results") }}</td><td>{{ item.format }}</td><td>{{ item.get_status_display }}</td><td>{{ item.requested_by }}</td><td>{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td><td>{% if item.status == 'READY' %}{% module_link _("compliance:report-download") hide %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'compliance:report-download' item.pk %}" title="{% translate "Download" %}" aria-label="{% translate "Download" %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% elif item.error %}<span class="text-danger" title="{{ item.error }}">{% translate "Failed" %}</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="7">{% translate "No export requested." %}</td></tr>{% endfor %}</tbody></table></div>
+<div data-scroll-region class="panel ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Program" %}</th><th>{% translate "Campaign" %}</th><th>{% translate "Format" %}</th><th>{% translate "Status" %}</th><th>{% translate "Requested by" %}</th><th>{% translate "Date" %}</th><th></th></tr></thead><tbody>{% for item in reports %}<tr><td>{{ item.program.code }}</td><td>{{ item.campaign.name|default:_("All approved results") }}</td><td>{{ item.format }}</td><td>{{ item.get_status_display }}</td><td>{{ item.requested_by }}</td><td>{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td><td>{% if item.status == 'READY' %}{% module_link _("compliance:report-download") hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'compliance:report-download' item.pk %}" title="{% translate "Download" %}" aria-label="{% translate "Download" %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% elif item.error %}<span class="text-danger" title="{{ item.error }}">{% translate "Failed" %}</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="7">{% translate "No export requested." %}</td></tr>{% endfor %}</tbody></table></div>
 {% include "management/_pagination.html" %}
 </div>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

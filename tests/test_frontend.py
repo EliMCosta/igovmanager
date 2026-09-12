@@ -19,8 +19,11 @@ from django.urls import resolve
 from django.utils.translation import override
 from django.views.i18n import JavaScriptCatalog
 
+from core.form_presentation import field_presentation, form_layout
 from core.forms import TotpAuthenticationForm
 from core.navigation import management_navigation_state, sidebar_navigation
+from governance.grc_forms import GRCReportForm
+from governance.services.grc_reports import DEFAULT_COLUMNS, PERFORMANCE_COLUMNS, RISK_COLUMNS
 
 
 class Elements(HTMLParser):
@@ -82,6 +85,72 @@ def test_form_errors_help_choices_and_picker_references(multiple, prefix):
     assert "data-control-picker" in html
     assert '<fieldset class="form-choice-group"' in html
     assert 'aria-invalid="true"' in html
+    assert 'class="ui-input"' in html
+
+
+@pytest.mark.parametrize("prefix", [None, "review"])
+def test_contextual_sections_preserve_fields_values_and_error_references(prefix):
+    class ContextForm(forms.Form):
+        layout_sections = (
+            {"title": "Identification", "fields": ("reference", "title", "removed")},
+            {"title": "Optional", "fields": ("url", "amount"), "secondary": True},
+        )
+        field_presentation = {"reference": {"size": "medium"}, "title": {"size": "wide"}}
+        token = forms.CharField(widget=forms.HiddenInput)
+        reference = forms.CharField(max_length=60)
+        title = forms.CharField()
+        url = forms.URLField(required=False, help_text="Use HTTPS.")
+        amount = forms.IntegerField(required=False)
+        added = forms.CharField(required=False)
+
+    form = ContextForm(prefix=prefix, initial={"token": "keep", "amount": 0})
+    form.fields["reference"].description = "A reference shared with the originating system."
+    form.field_presentation["reference"]["guidance"] = "disclosure"
+    layout = form_layout(form)
+    assert layout["sections"][1]["open"] is True  # Zero is a saved value.
+    assert [f.name for s in layout["sections"] for f in s["fields"]] == [
+        "reference",
+        "title",
+        "url",
+        "amount",
+        "added",
+    ]
+    html = render_to_string("management/_form_fields.html", {"form": form})
+    assert_references_resolve(html)
+    assert html.count(f'id="{form["token"].auto_id}"') == 1
+    assert 'value="keep"' in html
+    assert '<details class="field-guidance">' in html
+    assert f"{form['reference'].auto_id}_description" in html
+    assert field_presentation(form["amount"])["size"] == "compact"
+
+    data = {
+        form.add_prefix("token"): "keep",
+        form.add_prefix("reference"): "REF",
+        form.add_prefix("title"): "Title",
+        form.add_prefix("url"): "invalid",
+    }
+    bound = ContextForm(data=data, prefix=prefix)
+    assert not bound.is_valid()
+    assert form_layout(bound)["sections"][1]["open"] is True
+    html = render_to_string("management/_form_fields.html", {"form": bound})
+    assert_references_resolve(html)
+    assert '<details class="form-section" open>' in html
+    assert f'href="#{bound["url"].id_for_label}"' in html
+
+
+def test_required_sections_never_collapse_and_bad_presentation_fails_clearly():
+    class RequiredForm(forms.Form):
+        layout_sections = ({"title": "Required", "fields": ("title",), "secondary": True},)
+        title = forms.CharField()
+
+    form = RequiredForm()
+    assert not form_layout(form)["sections"][0]["secondary"]
+    form.layout_sections *= 2
+    with pytest.raises(ValueError, match="multiple form sections"):
+        form_layout(form)
+    form.field_presentation = {"title": {"size": "unknown"}}
+    with pytest.raises(ValueError, match="Invalid field presentation"):
+        field_presentation(form["title"])
 
 
 def test_release_collection_preserves_hashes_and_supports_older_source_mtimes(tmp_path):
@@ -248,6 +317,8 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
     )
     for multiple in [True, False]:
         form = review_form(multiple=multiple)
+        form.fields["groups"].required = False
+        form.data = {"groups": ["invalid"]}
         context.update(
             form=form,
             title="Revisão do formulário",
@@ -267,7 +338,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
     workflow_template = Template(
         '{% extends "management/base.html" %}{% block content %}'
         '<div class="content-heading"><div><h1>{{ workflow_title }}</h1></div>'
-        '<div class="d-flex">{% include "management/_workflow_controls.html" %}</div></div>'
+        '<div class="flex">{% include "management/_workflow_controls.html" %}</div></div>'
         '<section class="panel"><h2>Prévia pública</h2><p>Conteúdo para revisão.</p></section>'
         "{% endblock %}"
     )
@@ -344,7 +415,79 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             },
         )
     )
+    (tmp_path / "public-single.html").write_text(
+        render_to_string("public/home.html", context | {"services": [snapshot], "portfolio_value": "2400000"})
+    )
+    public_document = SimpleNamespace(
+        slug="public-plan",
+        revision=2,
+        get_absolute_url="/document-detail.html",
+        payload={
+            "title": "Plano institucional de governança e transformação digital para serviços públicos acessíveis",
+            "kind": "Plano institucional",
+            "code": "PLAN-2026",
+            "revision": 2,
+            "summary": "Diretrizes para melhorar os serviços públicos de tecnologia.",
+            "issuer": "Secretaria de Governança",
+            "source_sha256": "a" * 64,
+            "snapshot_sha256": "b" * 64,
+            "has_file": True,
+        },
+    )
+    for filename, template, extra in [
+        (
+            "contracts-catalog",
+            "public/resource_list.html",
+            {
+                "title": "Contratos",
+                "resource_type": "CONTRACT",
+                "query": "rede",
+                "snapshots": [
+                    SimpleNamespace(
+                        get_absolute_url="/detail.html",
+                        payload={
+                            "number": "2026-001",
+                            "supplier": "Fornecedor de infraestrutura e serviços de tecnologia da informação",
+                            "object": "Operação dos serviços digitais e conectividade da organização.",
+                        },
+                    )
+                ],
+                "page": Paginator([snapshot, snapshot], 1).page(1),
+            },
+        ),
+        (
+            "documents-catalog",
+            "public/guiding_document_list.html",
+            {
+                "snapshots": [public_document],
+                "page": Paginator([public_document], 12).page(1),
+            },
+        ),
+        ("document-detail", "public/guiding_document_detail.html", {"snapshot": public_document}),
+        (
+            "planning-detail",
+            "public/planning_detail.html",
+            {"snapshot": public_document, "history": [public_document]},
+        ),
+    ]:
+        public_request = RequestFactory().get("/contratos/", {"q": "rede"})
+        public_request.resolver_match = resolve("/contratos/")
+        public_request.user = AnonymousUser()
+        (tmp_path / f"{filename}.html").write_text(
+            render_to_string(template, context | extra | {"request": public_request})
+        )
     for filename, template, route, extra in [
+        (
+            "report-form",
+            "grc/report_form.html",
+            "/gestao/",
+            {
+                "form": GRCReportForm(),
+                "risk_columns": list(RISK_COLUMNS.items()),
+                "performance_columns": list(PERFORMANCE_COLUMNS.items()),
+                "defaults": DEFAULT_COLUMNS,
+            },
+        ),
         ("login", "registration/login.html", "/conta/entrar/", {"form": TotpAuthenticationForm()}),
         (
             "compliance-form",
@@ -602,6 +745,56 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                 },
             )
         )
+    for language in ("en", "es"):
+        with override(language):
+            (tmp_path / f"public-{language}.html").write_text(
+                render_to_string("public/home.html", context | localization_context(request))
+            )
+    from governance.forms import GovernanceDecisionForm
+
+    for language in ("pt-br", "en", "es"):
+        with override(language):
+            form = GovernanceDecisionForm(
+                initial={
+                    "reference": "CGTIC-2026-01",
+                    "title": "Priorizar recuperação do portal de serviços",
+                    "unit": "unit",
+                    "decision_body": "body",
+                    "owner": "owner",
+                    "decided_on": date(2026, 7, 14),
+                    "due_date": date(2026, 10, 30),
+                    "decision": "Executar o plano de resiliência e acompanhar as entregas mensalmente.",
+                    "rationale": "Assegurar a continuidade dos serviços e reduzir o tempo de recuperação.",
+                    "evidence_url": "https://example.org/decisions/2026-01",
+                }
+            )
+            for field_name, choices in {
+                "unit": [("unit", "TIC · Unidade de tecnologia, governança e transformação digital")],
+                "decision_body": [
+                    ("body", "CGTIC · Comitê de Governança de Tecnologia da Informação e Comunicação")
+                ],
+                "owner": [("owner", "Pessoa responsável pela implementação")],
+                "objective": [("", "---------")],
+            }.items():
+                form.fields[field_name].choices = choices
+            decision_context = (
+                context
+                | localization_context(request)
+                | {
+                    "form": form,
+                    "form_sections": None,
+                    "title": form._meta.model._meta.verbose_name,
+                    "cancel_url": "/public/",
+                }
+            )
+            (tmp_path / f"decision-{language}.html").write_text(
+                render_to_string("management/form.html", decision_context)
+            )
+            if language == "pt-br":
+                invalid = GovernanceDecisionForm(data={"evidence_url": "invalid"})
+                (tmp_path / "decision-errors.html").write_text(
+                    render_to_string("management/form.html", decision_context | {"form": invalid})
+                )
     (tmp_path / "screenshots").mkdir()
     # A real rendered pagination fragment with one selectable result.
     items = [
@@ -625,6 +818,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         "podman",
         "run",
         "--rm",
+        "--shm-size=1g",
         "--security-opt",
         "label=disable",
         "--network",

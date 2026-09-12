@@ -6,6 +6,8 @@
   <div><h1>{% translate "Campaigns" %}</h1><p>{% translate "Full baseline or subset evaluations." %}</p></div>
   {% include "compliance/_creation_menu.html" with label=_("New campaign") prompt=_("Choose the program that will be evaluated.") options=creation_options only %}
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 <div class="workflow-hint" role="note">
   <strong>{% translate "How it works:" %}</strong>
   {% translate "each campaign automatically generates an evaluation for each selected control and notify the executables." %}
@@ -16,11 +18,13 @@
   {% endif %}
 </div>
 {% include "management/_list_filters.html" %}
-<div class="panel table-responsive">
-  <table class="table">
+<div data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table">
     <thead><tr><th>{% translate "Campaign" %}</th><th>{% translate "Program" %}</th><th>{% translate "Baseline" %}</th><th>{% translate "Time limit" %}</th><th>{% translate "Evaluations" %}</th><th>{% translate "Status" %}</th></tr></thead>
     <tbody>{% for item in campaigns %}<tr><td>{% module_link "compliance:campaign-detail" %}<a href="{% url 'compliance:campaign-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}</td><td>{{ item.program.code }}</td><td>r{{ item.baseline.revision }}</td><td>{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td><td>{{ item.assessments.count }}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="6">{% translate "No campaign." %}</td></tr>{% endfor %}</tbody>
   </table>
 </div>
 {% include "management/_pagination.html" %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

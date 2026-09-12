@@ -3,6 +3,8 @@
 {% load static %}
 {% block content %}
 <div class="content-heading"><div><h1>{{ title|default:_("Prepare periodic report") }}</h1><p>{% translate "Choose the period, recipients and information you want to present. Fields marked with asterisk are required." %}</p></div></div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 <form method="post" class="panel form-panel" id="grc-report-form" data-track-unsaved>
   {% csrf_token %}
   <section class="form-section" aria-labelledby="report-main-title">
@@ -10,16 +12,16 @@
     {% include "management/_form_fields.html" %}
   </section>
   <fieldset class="form-section">
-    <legend class="h6">{% translate "Columns and order of presentation" %}</legend>
-    <label class="form-label" for="column-search">{% translate "Search Info" %}</label>
-    <input id="column-search" type="search" class="form-control mb-2">
-    <button type="button" class="btn btn-sm btn-outline-secondary mb-2" id="columns-reset">{% translate "Restore Default" %}</button>
+    <legend class="text-sm">{% translate "Columns and order of presentation" %}</legend>
+    <label class="ui-label" for="column-search">{% translate "Search Info" %}</label>
+    <input id="column-search" type="search" class="ui-input mb-2">
+    <button type="button" class="ui-button ui-button-small ui-button-secondary mb-2" id="columns-reset">{% translate "Restore Default" %}</button>
     <div id="report-columns"></div>
-    <p class="form-text">{% translate "Use Up and Down to sort the columns. Selected fields will be preserved in CSV and PDF." %}</p>
+    <p class="ui-hint">{% translate "Use Up and Down to sort the columns. Selected fields will be preserved in CSV and PDF." %}</p>
   </fieldset>
   <div class="form-actions-sticky">
-    <button class="btn btn-primary" type="submit">{{ button_label|default:_("Save and preview preview preview") }}</button>
-    {% module_link "management:grc-report-list" hide %}<a class="btn btn-outline-secondary" href="{% url 'management:grc-report-list' %}">{% translate "Cancel" %}</a>{% endmodule_link %}
+    <button class="ui-button ui-button-primary" type="submit">{{ button_label|default:_("Save and preview preview preview") }}</button>
+    {% module_link "management:grc-report-list" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:grc-report-list' %}">{% translate "Cancel" %}</a>{% endmodule_link %}
     <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
   </div>
 </form>
@@ -28,3 +30,5 @@
 {{ defaults|json_script:'default-column-data' }}
 <script src="{% static 'js/grc-reports.js' %}" defer></script>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

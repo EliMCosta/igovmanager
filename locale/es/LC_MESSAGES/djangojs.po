@@ -935,3 +935,7 @@ msgstr "Movimiento no disponible para esta situación."
 #: static/js/work-boards.js:157
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
+
+#: static/js/project-workspace.js
+msgid "Collapse"
+msgstr "Contraer"

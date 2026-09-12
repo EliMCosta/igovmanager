@@ -40,6 +40,8 @@ TOTP_FIELD_KWARGS = {
 
 
 class TotpAuthenticationForm(AuthenticationForm):
+    field_presentation = {"totp": {"size": "compact"}}
+
     totp = forms.RegexField(
         label=gettext_lazy("TOTP code — local contingency account"),
         help_text=(
@@ -53,7 +55,7 @@ class TotpAuthenticationForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
-            field.widget.attrs.setdefault("class", "form-control")
+            field.widget.attrs.setdefault("class", "ui-input")
 
     def clean(self):
         username = str(self.data.get("username") or "")
@@ -85,6 +87,8 @@ class TotpAuthenticationForm(AuthenticationForm):
 
 
 class TotpSetupForm(forms.Form):
+    field_presentation = {"totp": {"size": "compact"}}
+
     totp = forms.RegexField(
         label=gettext_lazy("Confirmation code"),
         help_text=gettext_lazy("Enter the 6-digit code displayed by the authenticator application."),
@@ -96,7 +100,7 @@ class TotpSetupForm(forms.Form):
         self.secret = secret
         self.fields["totp"].required = True
         for field in self.fields.values():
-            field.widget.attrs.setdefault("class", "form-control")
+            field.widget.attrs.setdefault("class", "ui-input")
 
     def clean_totp(self) -> str:
         value = self.cleaned_data["totp"]

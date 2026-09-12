@@ -149,5 +149,5 @@ test("identidade LDAP com papéis incompatíveis é recusada", async ({
 }) => {
   await login(page, "lucia.inconsistente");
   await expect(page).toHaveURL(/\/conta\/entrar\//);
-  await expect(page.locator(".alert-danger")).toBeVisible();
+  await expect(page.locator(".ui-alert-danger")).toBeVisible();
 });

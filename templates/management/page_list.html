@@ -4,11 +4,15 @@
 {% block content %}
 <div class="content-heading">
   <div><h1>{% translate "Organizational pages" %}</h1><p>{% translate "Public content submitted to the same review flow." %}</p></div>
-  {% if 'publication.pages.create' in global_capabilities %}{% module_link "management:page-create" hide %}<a class="btn btn-primary" href="{% url 'management:page-create' %}">{% translate "New Page" %}</a>{% endmodule_link %}{% endif %}
+  {% if 'publication.pages.create' in global_capabilities %}{% module_link "management:page-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:page-create' %}">{% translate "New Page" %}</a>{% endmodule_link %}{% endif %}
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 {% include "management/_list_filters.html" %}
-<div class="panel table-responsive operational-table"><table class="table"><thead><tr><th>{% translate "Title" %}</th><th>{% translate "Slug" %}</th><th>{% translate "Order" %}</th><th>{% translate "Active" %}</th><th></th></tr></thead><tbody>
-{% for page in pages %}<tr><td data-label="{% translate "Title" %}">{% if 'publication.pages.update' in global_capabilities %}{% module_link "management:page-edit" %}<a href="{% url 'management:page-edit' page.pk %}">{{ page.title }}</a>{% endmodule_link %}{% else %}{{ page.title }}{% endif %}</td><td data-label="{% translate "Slug" %}">{{ page.slug }}</td><td data-label="{% translate "Order" %}">{{ page.navigation_order }}</td><td data-label="{% translate "Active" %}">{{ page.active|yesno:_("Yeah, no.") }}</td><td data-label="{% translate "Action" %}">{% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'PAGE' page.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No organizational pages." %}</td></tr>{% endfor %}
+<div data-scroll-region class="panel ui-table-scroll operational-table"><table class="ui-table"><thead><tr><th>{% translate "Title" %}</th><th>{% translate "Slug" %}</th><th>{% translate "Order" %}</th><th>{% translate "Active" %}</th><th></th></tr></thead><tbody>
+{% for page in pages %}<tr><td data-label="{% translate "Title" %}">{% if 'publication.pages.update' in global_capabilities %}{% module_link "management:page-edit" %}<a href="{% url 'management:page-edit' page.pk %}">{{ page.title }}</a>{% endmodule_link %}{% else %}{{ page.title }}{% endif %}</td><td data-label="{% translate "Slug" %}">{{ page.slug }}</td><td data-label="{% translate "Order" %}">{{ page.navigation_order }}</td><td data-label="{% translate "Active" %}">{{ page.active|yesno:_("Yeah, no.") }}</td><td data-label="{% translate "Action" %}">{% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'PAGE' page.pk %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No organizational pages." %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% include "management/_pagination.html" %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

@@ -1,17 +1,17 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% block content %}
-<div class="container py-4">
-  <div class="d-flex justify-content-between align-items-center mb-3">
+<div class="page-container py-6">
+  <div class="flex justify-between items-center mb-4">
     <div>
-      <h1 class="h3 mb-1">{% translate "Function segregation matrix" %}</h1>
+      <h1 class="text-xl mb-1">{% translate "Function segregation matrix" %}</h1>
       <p class="text-muted mb-0">{% translate "Incompatible roles cannot be accumulated by the same person." %}</p>
     </div>
-    <a class="btn btn-primary" href="{% url 'management:segregation-rule-create' %}">{% translate "New incompatibility" %}</a>
+    <a class="ui-button ui-button-primary" href="{% url 'management:segregation-rule-create' %}">{% translate "New incompatibility" %}</a>
   </div>
   {% include "management/_list_filters.html" %}
-  <div class="table-responsive mb-3">
-    <table class="table table-sm table-bordered align-middle text-center">
+  <div data-scroll-region class="ui-table-scroll mb-4">
+    <table class="ui-table ui-table-compact ui-table-bordered align-middle text-center">
       <caption class="caption-top">{% translate "Symmetric view of active incompatibilities" %}</caption>
       <thead>
         <tr>
@@ -33,8 +33,8 @@
       </tbody>
     </table>
   </div>
-  <div class="table-responsive">
-    <table class="table align-middle">
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table align-middle">
       <thead><tr><th>{% translate "Role" %}</th><th>{% translate "Incompatible with" %}</th><th>{% translate "Reason" %}</th><th>{% translate "Status" %}</th><th></th></tr></thead>
       <tbody>
       {% for rule in rules %}
@@ -44,9 +44,9 @@
           <td>{{ rule.reason }}</td>
           <td>{{ rule.active|yesno:_("Active, Inactive") }}</td>
           <td class="text-end">
-            <a class="btn-icon btn btn-sm btn-outline-secondary" title="{% translate "Edit incompatibility" %}" aria-label="{% blocktranslate with value0=rule.role_a.name value1=rule.role_b.name %}Edit incompatibility between {{ value0 }} and {{ value1 }}{% endblocktranslate %}" href="{% url 'management:segregation-rule-edit' rule.pk %}">{% include "_action_icon.html" with name="edit" label=_("Edit incompatibility") %}</a>
-            <form method="post" class="d-inline" action="{% url 'management:segregation-rule-delete' rule.pk %}">
-              {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">{% translate "Remove" %}</button>
+            <a class="ui-button ui-button-small ui-button-secondary" title="{% translate "Edit incompatibility" %}" aria-label="{% blocktranslate with value0=rule.role_a.name value1=rule.role_b.name %}Edit incompatibility between {{ value0 }} and {{ value1 }}{% endblocktranslate %}" href="{% url 'management:segregation-rule-edit' rule.pk %}">{% include "_action_icon.html" with name="edit" label=_("Edit incompatibility") %}</a>
+            <form method="post" class="inline" action="{% url 'management:segregation-rule-delete' rule.pk %}">
+              {% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit">{% translate "Remove" %}</button>
             </form>
           </td>
         </tr>

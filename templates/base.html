@@ -8,11 +8,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Portal aberto de Governança de Tecnologia da Informação e Comunicação">
-  <meta name="theme-color" content="#082e2b">
+  <meta name="theme-color" content="#1d4ed8">
   <title>{% block title %}{% translate "ICT Governance" %}{% endblock %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <script src="{% static 'js/theme.js' %}"></script>
-  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
   {{ locale_config|json_script:"locale-config" }}
   <script src="{% url 'javascript-catalog' %}"></script>
@@ -21,36 +20,38 @@
 <body class="{% block body_class %}public-body{% endblock %}">
   <a class="skip-link" href="#conteudo">{% translate "Go to content" %}</a>
   <header class="public-header">
-    <nav class="navbar navbar-expand-xl" aria-label="{% translate "Main navigation" %}">
-      <div class="container">
-        <a {% nav_attrs 'home' base_class='navbar-brand d-flex align-items-center gap-2' %} href="{% url 'public:home' %}">
+    <nav class="public-navigation public-navigation-expand" aria-label="{% translate "Main navigation" %}">
+      <div class="page-container">
+        <a {% nav_attrs 'home' base_class='public-brand flex items-center gap-2' %} href="{% url 'public:home' %}">
           <span class="brand-mark" aria-hidden="true">G</span>
           <span><strong>GovTIC</strong><small>{% translate "Governance and transparency" %}</small></span>
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#publicNav" aria-controls="publicNav" aria-expanded="false" aria-label="{% translate "Open Menu" %}">
-          <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="publicNav">
-          <ul class="navbar-nav ms-auto align-items-xl-center">
-            <li class="nav-item"><a {% nav_attrs 'services' 'service-detail' base_class='nav-link' %} href="{% url 'public:services' %}">{% translate "Services" %}</a></li>
-            <li class="nav-item"><a {% nav_attrs 'processes' 'process-detail' base_class='nav-link' %} href="{% url 'public:processes' %}">{% translate "Processes" %}</a></li>
-            <li class="nav-item"><a {% nav_attrs 'suppliers' 'supplier-detail' base_class='nav-link' %} href="{% url 'public:suppliers' %}">{% translate "Suppliers" %}</a></li>
-            <li class="nav-item"><a {% nav_attrs 'contracts' 'contract-detail' base_class='nav-link' %} href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a></li>
-            <li class="nav-item"><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='nav-link' %} href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a></li>
-            <li class="nav-item"><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='nav-link' %} href="{% url 'public:planning' %}">{% translate "Planning" %}</a></li>
-            <li class="nav-item ms-xl-2"><a class="btn btn-outline-primary" href="{% url 'management:dashboard' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Management area" %}</a></li>
+        <div class="public-header-tools">
+          {% include "_preferences.html" %}
+          <button class="public-navigation-toggle" type="button" data-public-menu-toggle aria-controls="publicNav" aria-expanded="false" aria-label="{% translate "Open Menu" %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#menu"></use></svg>
+          </button>
+        </div>
+        <div class="public-navigation-links" id="publicNav">
+          <ul class="public-navigation-list">
+            <li class="ui-nav-item"><a {% nav_attrs 'services' 'service-detail' base_class='ui-tab' %} href="{% url 'public:services' %}">{% translate "Services" %}</a></li>
+            <li class="ui-nav-item"><a {% nav_attrs 'processes' 'process-detail' base_class='ui-tab' %} href="{% url 'public:processes' %}">{% translate "Processes" %}</a></li>
+            <li class="ui-nav-item"><a {% nav_attrs 'suppliers' 'supplier-detail' base_class='ui-tab' %} href="{% url 'public:suppliers' %}">{% translate "Suppliers" %}</a></li>
+            <li class="ui-nav-item"><a {% nav_attrs 'contracts' 'contract-detail' base_class='ui-tab' %} href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a></li>
+            <li class="ui-nav-item"><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='ui-tab' %} href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a></li>
+            <li class="ui-nav-item"><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='ui-tab' %} href="{% url 'public:planning' %}">{% translate "Planning" %}</a></li>
+            <li class="ui-nav-item"><a class="ui-button ui-button-secondary" href="{% url 'management:dashboard' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Management area" %}</a></li>
           </ul>
         </div>
       </div>
     </nav>
   </header>
-  <div class="container public-preferences">{% include "_language_selector.html" %}</div>
   <main id="conteudo" tabindex="-1">
-    {% if messages %}<div class="container pt-3">{% include "_messages.html" %}</div>{% endif %}
+    {% if messages %}<div class="page-container pt-4">{% include "_messages.html" %}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>
   <footer class="public-footer">
-    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div class="page-container flex flex-wrap items-center justify-between gap-4">
       <div class="footer-brand">
         <span class="brand-mark" aria-hidden="true">G</span>
         <span><strong>GovTIC</strong><br>{% translate "Open governance platform" %}</span>
@@ -64,8 +65,10 @@
       </div>
     </div>
   </footer>
-  <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'vendor/floating-ui.core.min.js' %}"></script>
+  <script src="{% static 'vendor/floating-ui.dom.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
+  <script src="{% static 'js/action-ui.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>

@@ -21,7 +21,7 @@
       <p>{% translate "Duration:" %} {{ payload.start_date|localized_date }} {% translate "to" %} {{ payload.end_date|localized_date }}</p>
       <p class="preline detail-prose">{{ payload.content.plan.presentation }}</p>
       {% include "public/_planning_content.html" with payload=payload only %}
-      {% module_link "management:publication-plan-preview-download" hide %}<a class="btn btn-outline-primary" href="{% url 'management:publication-plan-preview-download' publication.pk %}">{% translate "Check out public PDF of this publication" %}</a>{% endmodule_link %}
+      {% module_link "management:publication-plan-preview-download" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:publication-plan-preview-download' publication.pk %}">{% translate "Check out public PDF of this publication" %}</a>{% endmodule_link %}
     {% elif publication.resource_type == 'PAGE' %}
       <p class="lead detail-prose">{{ payload.summary }}</p><div class="preline">{{ payload.body }}</div>
     {% endif %}

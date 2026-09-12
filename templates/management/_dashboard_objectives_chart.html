@@ -1,0 +1,22 @@
+{% load i18n l10n govtic %}
+<section class="panel dashboard-chart-panel" data-visual-domain="target" aria-labelledby="objectives-chart-title">
+  <div class="panel-heading">
+    <div><h2 id="objectives-chart-title">{% translate "Situation of the objectives" %}</h2></div>
+    <span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#target"></use></svg></span>
+  </div>
+  {% if charts.objectives.total %}
+    <ul class="dashboard-bar-list">
+      {% for segment in charts.objectives.segments %}
+        <li>
+          {% module_link segment.url %}<a href="{{ segment.url }}">
+            <span class="dashboard-bar-label"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></span>
+            <span class="dashboard-bar-track" aria-hidden="true"><span class="dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%"></span></span>
+          </a>{% endmodule_link %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="dashboard-chart-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg><span>{% translate "No goals registered in this scope." %}</span></div>
+  {% endif %}
+  <div class="dashboard-chart-footer">{% module_link charts.objectives.url %}<a href="{{ charts.objectives.url }}">{% translate "See objectives" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}</div>
+</section>

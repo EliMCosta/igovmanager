@@ -1260,8 +1260,8 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
         form = page.context["form"]
         assert "owner" not in form.fields
         assert "adjustment_reason" not in form.fields
-        assert "form-control" in form.fields["assessment"].widget.attrs["class"]
-        assert "form-select" in form.fields["institutional_risk"].widget.attrs["class"]
+        assert "ui-input" in form.fields["assessment"].widget.attrs["class"]
+        assert "ui-select" in form.fields["institutional_risk"].widget.attrs["class"]
         assert "GESTÃO &gt; Riscos" in page.content.decode()
         assert client.post(url, {}).context["form"].errors
         response = client.post(url, values)
@@ -1398,7 +1398,8 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     eap = html.split('aria-label="Estrutura Analítica do Projeto"')[1].split("</section>")[0]
     assert delivery.title in eap and package.title in eap
     assert activity.title not in eap and milestone.title not in eap
-    assert "Cronograma</a>" in html
+    gantt_url = reverse("management:project-workspace", args=[project.pk, "gantt"])
+    assert f'href="{gantt_url}">Gantt</a>' in html
     # Filtering a delivery includes its entire decomposition, without changing its classification.
     response = client.get(url, {"delivery": str(delivery.pk)})
     assert len(response.context["scope_rows"]) == 2
@@ -1532,7 +1533,7 @@ def test_task_dialog_actions_return_partial_errors(project_setup, client):
         follow=True,
     )
     assert b"data-project-task-content" in invalid.content
-    assert b"alert-danger" in invalid.content
+    assert b"ui-alert-danger" in invalid.content
     saved = client.post(
         reverse("management:task-comment", args=[task.pk]),
         {"body": "Comentário no workspace"},

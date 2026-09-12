@@ -19,11 +19,11 @@ class StyledFormMixin:
             if isinstance(field.widget, forms.DateInput) and field.widget.input_type == "date":
                 field.widget.format = "%Y-%m-%d"
             if isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.setdefault("class", "form-check-input")
+                field.widget.attrs.setdefault("class", "ui-choice")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
-                field.widget.attrs.setdefault("class", "form-select")
+                field.widget.attrs.setdefault("class", "ui-select")
             else:
-                field.widget.attrs.setdefault("class", "form-control")
+                field.widget.attrs.setdefault("class", "ui-input")
 
 
 class StyledModelForm(StyledFormMixin, forms.ModelForm):
@@ -33,6 +33,28 @@ class StyledModelForm(StyledFormMixin, forms.ModelForm):
 
 
 class ProjectForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("code", "title", "description")},
+        {
+            "title": gettext_lazy("Scope and responsibility"),
+            "fields": ("unit", "manager_role", "manager", "product_manager"),
+        },
+        {
+            "title": gettext_lazy("Delivery approach"),
+            "fields": ("approach", "scrum_enabled", "priority", "planned_start", "planned_end"),
+        },
+        {
+            "title": gettext_lazy("Alignment"),
+            "fields": ("institutional_objective", "products"),
+            "secondary": True,
+        },
+    )
+    field_presentation = {
+        "code": {"size": "medium"},
+        "title": {"size": "wide"},
+        "priority": {"size": "compact"},
+    }
+
     class Meta:
         model = Project
         fields = [
@@ -142,6 +164,31 @@ class ProjectMemberForm(StyledModelForm):
 
 
 class TaskForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Task"), "fields": ("title", "description")},
+        {
+            "title": gettext_lazy("Structure"),
+            "fields": ("project", "unit", "kind", "structure_type", "parent", "position"),
+        },
+        {
+            "title": gettext_lazy("Assignment and schedule"),
+            "fields": (
+                "assignee",
+                "required_role",
+                "required_capability",
+                "priority",
+                "start_date",
+                "due_date",
+            ),
+        },
+        {"title": gettext_lazy("Acceptance"), "fields": ("acceptance_criteria",)},
+    )
+    field_presentation = {
+        "title": {"size": "full"},
+        "priority": {"size": "compact"},
+        "position": {"size": "compact"},
+    }
+
     class Meta:
         model = Task
         fields = [

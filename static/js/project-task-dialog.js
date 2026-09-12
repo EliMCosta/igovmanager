@@ -29,10 +29,10 @@
     });
     if (pending()) {
       const warning = document.createElement("div");
-      warning.className = "alert alert-info";
+      warning.className = "ui-alert ui-alert-info";
       warning.textContent = gettext("There are pending changes in Gantt. Apply or discard the draft before saving changes to the details.");
       const back = document.createElement("button");
-      back.type = "button"; back.className = "btn btn-sm btn-outline-primary";
+      back.type = "button"; back.className = "ui-button ui-button-small ui-button-secondary";
       back.textContent = gettext("Back to schedule"); back.addEventListener("click", close);
       warning.append(back); content.prepend(warning);
       content.querySelectorAll("form button, form input:not([type=hidden]), form select, form textarea").forEach(control => { control.disabled = true; });
@@ -61,7 +61,7 @@
       const document = new DOMParser().parseFromString(await response.text(), "text/html");
       const content = document.querySelector("[data-project-task-content]");
       if (!content) throw new Error(gettext("Unexpected response. Check your session before you try again."));
-      const errors = [...content.querySelectorAll(".alert-danger")];
+      const errors = [...content.querySelectorAll("[data-error-message]")];
       if (form && errors.length && !content.hasAttribute("data-form-invalid")) {
         say(errors.map(error => error.textContent.trim()).join(" · "));
         return;
@@ -84,7 +84,7 @@
     dialog = document.createElement("dialog");
     dialog.className = "project-task-dialog";
     dialog.setAttribute("aria-labelledby", "project-task-dialog-title");
-    dialog.innerHTML = '<div class="project-task-dialog-header"><strong id="project-task-dialog-title">Detalhes da tarefa</strong><button type="button" class="btn btn-outline-secondary" data-task-dialog-close>Voltar ao quadro</button></div><div class="project-task-dialog-status" role="status" aria-live="polite"></div><div class="project-task-dialog-body"></div>';
+    dialog.innerHTML = '<div class="project-task-dialog-header"><strong id="project-task-dialog-title">Detalhes da tarefa</strong><button type="button" class="ui-button ui-button-secondary" data-task-dialog-close>Voltar ao quadro</button></div><div class="project-task-dialog-status" role="status" aria-live="polite"></div><div class="project-task-dialog-body"></div>';
     body = dialog.querySelector(".project-task-dialog-body");
     status = dialog.querySelector("[role=status]");
     closeButton = dialog.querySelector("[data-task-dialog-close]");

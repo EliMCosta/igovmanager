@@ -4,42 +4,45 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{% translate "Portfolio" %}</span><h1>{% translate "Projects" %}</h1><p>{% translate "Consolidated vision of execution, health and portfolio progress." %}</p></div>
-  {% if can_create %}{% module_link "management:project-create" hide %}<a class="btn btn-primary" href="{% url 'management:project-create' %}">{% translate "New Project" %}</a>{% endmodule_link %}{% endif %}
+  {% if can_create %}{% module_link "management:project-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:project-create' %}">{% translate "New Project" %}</a>{% endmodule_link %}{% endif %}
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 {% include "management/_project_collection_tabs.html" %}
-<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter Projects" %}">
-  <div class="filter-search"><label class="visually-hidden" for="project-q">{% translate "Search" %}</label><input class="form-control" id="project-q" name="q" value="{{ query }}" placeholder="{% translate "Code, title or description" %}"></div>
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter Projects" %}">
+  <div class="filter-search"><label class="sr-only" for="project-q">{% translate "Search" %}</label><input class="ui-input" id="project-q" name="q" value="{{ query }}" placeholder="{% translate "Code, title or description" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="form-label" for="project-status">{% translate "Status" %}</label><select class="form-select" id="project-status" name="status"><option value="">{% translate "All" %}</option>{% for value,label in statuses %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label class="form-label" for="project-health">{% translate "Health" %}</label><select class="form-select" id="project-health" name="health"><option value="">{% translate "All" %}</option><option value="ACTION_REQUIRED"{% if selected_health == 'ACTION_REQUIRED' %} selected{% endif %}>{% translate "In attention or delayed" %}</option><option value="OVERDUE"{% if selected_health == 'OVERDUE' %} selected{% endif %}>{% translate "Late" %}</option><option value="ATTENTION"{% if selected_health == 'ATTENTION' %} selected{% endif %}>{% translate "Warning" %}</option><option value="ON_TRACK"{% if selected_health == 'ON_TRACK' %} selected{% endif %}>{% translate "On track" %}</option></select></div>
-        <div class="filter-field"><label class="form-label" for="project-unit">{% translate "Unit" %}</label><select class="form-select" id="project-unit" name="unit"><option value="">{% translate "All" %}</option>{% for unit in units %}<option value="{{ unit.pk }}"{% if selected_unit == unit.pk|stringformat:'s' %} selected{% endif %}>{{ unit.code }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="ui-label" for="project-status">{% translate "Status" %}</label><select class="ui-select" id="project-status" name="status"><option value="">{% translate "All" %}</option>{% for value,label in statuses %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label class="ui-label" for="project-health">{% translate "Health" %}</label><select class="ui-select" id="project-health" name="health"><option value="">{% translate "All" %}</option><option value="ACTION_REQUIRED"{% if selected_health == 'ACTION_REQUIRED' %} selected{% endif %}>{% translate "In attention or delayed" %}</option><option value="OVERDUE"{% if selected_health == 'OVERDUE' %} selected{% endif %}>{% translate "Late" %}</option><option value="ATTENTION"{% if selected_health == 'ATTENTION' %} selected{% endif %}>{% translate "Warning" %}</option><option value="ON_TRACK"{% if selected_health == 'ON_TRACK' %} selected{% endif %}>{% translate "On track" %}</option></select></div>
+        <div class="filter-field"><label class="ui-label" for="project-unit">{% translate "Unit" %}</label><select class="ui-select" id="project-unit" name="unit"><option value="">{% translate "All" %}</option>{% for unit in units %}<option value="{{ unit.pk }}"{% if selected_unit == unit.pk|stringformat:'s' %} selected{% endif %}>{{ unit.code }}</option>{% endfor %}</select></div>
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% if query or selected_status or selected_health or selected_unit %}{% module_link "management:project-list" %}<a href="{% url 'management:project-list' %}">{% translate "Clear Filters" %}</a>{% endmodule_link %}{% endif %}
+  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% if query or selected_status or selected_health or selected_unit %}{% module_link "management:project-list" %}<a href="{% url 'management:project-list' %}">{% translate "Clear Filters" %}</a>{% endmodule_link %}{% endif %}
 </form>
 <section class="panel">
-  <div class="table-responsive operational-table">
-    <table class="table table-hover align-middle mb-0">
+  <div data-scroll-region class="ui-table-scroll operational-table">
+    <table class="ui-table ui-table-hover align-middle mb-0">
       <thead><tr><th>{% translate "Project" %}</th><th>{% translate "Lead Unit" %}</th><th>{% translate "Status" %}</th><th>{% translate "Health" %}</th><th>{% translate "Progress" %}</th><th>{% translate "Planned End" %}</th></tr></thead>
       <tbody>
         {% for project in page %}
         <tr>
-          <td data-label="{% translate "Project" %}"><div>{% module_link "management:project-detail" %}<a class="record-link" href="{% url 'management:project-detail' project.pk %}"><strong class="d-block">{{ project.code }}</strong>{{ project.title }}</a>{% endmodule_link %}<small class="d-block">{{ project.get_approach_display }}</small>{% if not project.detail_visible %}<small class="d-block text-muted">{% translate "Project summary" %}</small>{% elif project.outcomes %}<small class="d-block">{% translate "OKR:" %} {{ project.outcomes.okr_progress|default_if_none:_("No active cycle") }} {% translate "· Coverage:" %} {{ project.outcomes.measurement_coverage }}%{% if project.outcomes.dependency_conflict %} {% translate "· Dependence pending" %}{% endif %}</small>{% endif %}</div></td>
+          <td data-label="{% translate "Project" %}"><div>{% module_link "management:project-detail" %}<a class="record-link" href="{% url 'management:project-detail' project.pk %}"><strong class="block">{{ project.code }}</strong>{{ project.title }}</a>{% endmodule_link %}<small class="block">{{ project.get_approach_display }}</small>{% if not project.detail_visible %}<small class="block text-muted">{% translate "Project summary" %}</small>{% elif project.outcomes %}<small class="block">{% translate "OKR:" %} {{ project.outcomes.okr_progress|default_if_none:_("No active cycle") }} {% translate "· Coverage:" %} {{ project.outcomes.measurement_coverage }}%{% if project.outcomes.dependency_conflict %} {% translate "· Dependence pending" %}{% endif %}</small>{% endif %}</div></td>
           <td data-label="{% translate "Lead Unit" %}">{{ project.unit.code|default:_("Organizational") }}</td>
           <td data-label="{% translate "Status" %}">{{ project.get_status_display }}</td>
-          <td data-label="{% translate "Health" %}"><span class="badge text-bg-{% if project.health == 'OVERDUE' %}danger{% elif project.health == 'ATTENTION' %}warning{% else %}success{% endif %}">{% if project.health == 'OVERDUE' %}{% translate "Late" %}{% elif project.health == 'ATTENTION' %}{% translate "Warning" %}{% elif project.health == 'ON_TRACK' %}{% translate "On track" %}{% else %}{{ project.get_status_display }}{% endif %}</span></td>
-          <td data-label="{% translate "Progress" %}"><div class="record-progress"><span aria-hidden="true">{{ project.progress_percent }}%</span><div class="progress" role="progressbar" aria-label="{% blocktranslate with value0=project.code %}Progress of {{ value0 }}{% endblocktranslate %}" aria-valuenow="{{ project.progress_percent }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width: {{ project.progress_percent }}%"></div></div></div></td>
+          <td data-label="{% translate "Health" %}"><span class="ui-badge ui-tone-{% if project.health == 'OVERDUE' %}danger{% elif project.health == 'ATTENTION' %}warning{% else %}success{% endif %}">{% if project.health == 'OVERDUE' %}{% translate "Late" %}{% elif project.health == 'ATTENTION' %}{% translate "Warning" %}{% elif project.health == 'ON_TRACK' %}{% translate "On track" %}{% else %}{{ project.get_status_display }}{% endif %}</span></td>
+          <td data-label="{% translate "Progress" %}"><div class="record-progress"><span aria-hidden="true">{{ project.progress_percent }}%</span><div class="ui-progress" role="progressbar" aria-label="{% blocktranslate with value0=project.code %}Progress of {{ value0 }}{% endblocktranslate %}" aria-valuenow="{{ project.progress_percent }}" aria-valuemin="0" aria-valuemax="100"><div class="ui-progress-bar" style="width: {{ project.progress_percent }}%"></div></div></div></td>
           <td data-label="{% translate "Planned End" %}"><time datetime="{{ project.planned_end|date:'Y-m-d' }}">{{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</time></td>
         </tr>
-        {% empty %}<tr><td colspan="6" class="py-5 text-center text-muted">{% translate "No project found." %}</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="6" class="py-12 text-center text-muted">{% translate "No project found." %}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>
 </section>
 {% include "management/_pagination.html" %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

@@ -31,7 +31,7 @@ class RevisionForm(forms.ModelForm):
             "expected_result": gettext_lazy("Expected result"),
         }
         widgets = {
-            f: forms.Textarea(attrs={"rows": 3, "class": "form-control"})
+            f: forms.Textarea(attrs={"rows": 3, "class": "ui-input"})
             for f in procedures.CONTENT
             if f != "name"
         }

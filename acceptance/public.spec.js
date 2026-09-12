@@ -8,6 +8,13 @@ test("portal público apresenta os snapshots conectados", async ({ page }) => {
     page.getByRole("navigation", { name: "Navegação principal" }),
   ).toBeVisible();
 
+  expect(await page.locator('.public-navigation-list').evaluate(
+    element => getComputedStyle(element).listStyleType,
+  )).toBe('none');
+  const introduction = await page.locator('.public-introduction-content').boundingBox();
+  const summary = await page.locator('.public-summary').boundingBox();
+  expect(summary.x).toBeGreaterThan(introduction.x + introduction.width);
+
   const pages = [
     ["/servicos/", "Portal de Serviços ao Cidadão"],
     ["/processos/", "Gerenciar Operações de TIC"],

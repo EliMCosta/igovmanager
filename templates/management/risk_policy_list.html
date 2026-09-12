@@ -4,21 +4,23 @@
 {% block content %}
 <div class="content-heading">
   <div><h1>{% translate "Risk policies" %}</h1><p>{% translate "Thresholds, appetite, tolerance and climbing applicable to evaluations." %}</p></div>
-  {% if 'governance.strategy.create' in global_capabilities %}{% module_link "management:risk-policy-create" hide %}<a class="btn btn-primary" href="{% url 'management:risk-policy-create' %}">{% translate "New version" %}</a>{% endmodule_link %}{% endif %}
+  {% if 'governance.strategy.create' in global_capabilities %}{% module_link "management:risk-policy-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:risk-policy-create' %}">{% translate "New version" %}</a>{% endmodule_link %}{% endif %}
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 
 {% if current_policy %}
-<section class="panel mb-3">
-  <div class="d-flex justify-content-between gap-3 align-items-start flex-wrap">
-    <div><span class="eyebrow text-primary">{% translate "Existing policy" %}</span><h2 class="h4 mb-1">{% translate "Version" %} {{ current_policy.version }}</h2><p class="mb-0">{% translate "Liver since" %} {{ current_policy.effective_from|date:"SHORT_DATE_FORMAT" }} {% translate "· next revision" %} {{ current_policy.next_review|date:"SHORT_DATE_FORMAT" }}</p></div>
+<section class="panel mb-4">
+  <div class="flex justify-between gap-4 items-start flex-wrap">
+    <div><span class="eyebrow text-primary">{% translate "Existing policy" %}</span><h2 class="text-lg mb-1">{% translate "Version" %} {{ current_policy.version }}</h2><p class="mb-0">{% translate "Liver since" %} {{ current_policy.effective_from|date:"SHORT_DATE_FORMAT" }} {% translate "· next revision" %} {{ current_policy.next_review|date:"SHORT_DATE_FORMAT" }}</p></div>
     <dl class="detail-grid detail-grid-compact mb-0"><div><dt>{% translate "Medium" %}</dt><dd>{{ current_policy.medium_threshold }}</dd></div><div><dt>{% translate "High" %}</dt><dd>{{ current_policy.high_threshold }}</dd></div><div><dt>{% translate "Critical" %}</dt><dd>{{ current_policy.critical_threshold }}</dd></div><div><dt>{% translate "Appetite / tolerance" %}</dt><dd>{{ current_policy.appetite_limit }} / {{ current_policy.tolerance_limit }}</dd></div></dl>
   </div>
 </section>
 {% endif %}
 {% include "management/_list_filters.html" %}
 
-<section class="panel table-responsive">
-  <table class="table align-middle">
+<section data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table align-middle">
     <thead><tr><th>{% translate "Version" %}</th><th>{% translate "Status" %}</th><th>{% translate "Threads" %}</th><th>{% translate "Appetite / tolerance" %}</th><th>{% translate "Duration" %}</th><th>{% translate "Review" %}</th><th></th></tr></thead>
     <tbody>
       {% for policy in policies %}
@@ -30,10 +32,10 @@
         <td>{{ policy.effective_from|date:"SHORT_DATE_FORMAT" }}</td>
         <td>{{ policy.next_review|date:"SHORT_DATE_FORMAT" }}</td>
         <td class="text-end">
-          {% if policy.state == 'DRAFT' and 'governance.strategy.update' in global_capabilities %}{% module_link "management:risk-policy-edit" hide %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:risk-policy-edit' policy.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
+          {% if policy.state == 'DRAFT' and 'governance.strategy.update' in global_capabilities %}{% module_link "management:risk-policy-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:risk-policy-edit' policy.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
           {% if policy.state == 'DRAFT' and 'governance.strategy.approve' in global_capabilities %}
-            {% module_link "management:risk-policy-approve" hide %}<form class="d-inline" method="post" action="{% url 'management:risk-policy-approve' policy.pk %}">
-              {% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">{% translate "Approve" %}</button>
+            {% module_link "management:risk-policy-approve" hide %}<form class="inline" method="post" action="{% url 'management:risk-policy-approve' policy.pk %}">
+              {% csrf_token %}<button class="ui-button ui-button-small ui-button-primary" type="submit">{% translate "Approve" %}</button>
             </form>{% endmodule_link %}
           {% endif %}
         </td>
@@ -43,3 +45,5 @@
   </table>
 </section>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

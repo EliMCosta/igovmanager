@@ -5,23 +5,23 @@
   {% endif %}
   <div class="workflow-controls-actions">
     {% if workflow.can_edit and edit_url %}
-      {% module_link edit_url hide %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{{ edit_url }}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
+      {% module_link edit_url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{{ edit_url }}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
     {% endif %}
     {% if workflow.can_submit and submit_url %}
       <details class="workflow-action">
-        <summary class="btn btn-sm btn-primary">{% translate "Send to revision" %}</summary>
+        <summary class="ui-button ui-button-small ui-button-primary">{% translate "Send to revision" %}</summary>
         <form method="post" action="{{ submit_url }}" class="workflow-popover">
           {% csrf_token %}
           {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
-          <label class="form-label">{% translate "Responsible reviewer" %}
-            <select class="form-select form-select-sm" name="reviewer" required>
+          <label class="ui-label">{% translate "Responsible reviewer" %}
+            <select class="ui-select" name="reviewer" required>
               <option value="">{% translate "Select" %}</option>
               {% for reviewer in workflow.reviewer_choices %}
                 <option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>
               {% endfor %}
             </select>
           </label>
-          <button class="btn btn-sm btn-primary">{% translate "Confirm Upload" %}</button>
+          <button class="ui-button ui-button-small ui-button-primary">{% translate "Confirm Upload" %}</button>
         </form>
       </details>
     {% endif %}
@@ -29,40 +29,40 @@
       <form method="post" action="{{ approve_url }}">
         {% csrf_token %}
         {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
-        <button class="btn btn-sm btn-success" data-confirm="{% translate "Do you confirm the approval of this item?" %}">{{ approve_label|default:_("Approve") }}</button>
+        <button class="ui-button ui-button-small ui-button-primary" data-confirm="{% translate "Do you confirm the approval of this item?" %}">{{ approve_label|default:_("Approve") }}</button>
       </form>
       {% if return_url %}
         <details class="workflow-action">
-          <summary class="btn btn-sm btn-outline-warning">{% translate "Return" %}</summary>
+          <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Return" %}</summary>
           <form method="post" action="{{ return_url }}" class="workflow-popover">
             {% csrf_token %}
             {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
-            <label class="form-label">{% translate "Reason for return" %}
-              <textarea class="form-control form-control-sm" name="reason" rows="3" minlength="3" required></textarea>
+            <label class="ui-label">{% translate "Reason for return" %}
+              <textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea>
             </label>
-            <button class="btn btn-sm btn-warning">{% translate "Confirm Return" %}</button>
+            <button class="ui-button ui-button-small ui-button-secondary">{% translate "Confirm Return" %}</button>
           </form>
         </details>
       {% endif %}
     {% endif %}
     {% if workflow.can_reassign and reassign_url %}
       <details class="workflow-action">
-        <summary class="btn btn-sm btn-outline-secondary">{% translate "Reassign" %}</summary>
+        <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Reassign" %}</summary>
           <form method="post" action="{{ reassign_url }}" class="workflow-popover">
             {% csrf_token %}
             {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
-          <label class="form-label">{% translate "New Reviewer" %}
-            <select class="form-select form-select-sm" name="reviewer" required>
+          <label class="ui-label">{% translate "New Reviewer" %}
+            <select class="ui-select" name="reviewer" required>
               <option value="">{% translate "Select" %}</option>
               {% for reviewer in workflow.reviewer_choices %}
                 <option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>
               {% endfor %}
             </select>
           </label>
-          <label class="form-label">{% translate "Reason for reassignment" %}
-            <textarea class="form-control form-control-sm" name="reason" rows="3" minlength="3" required></textarea>
+          <label class="ui-label">{% translate "Reason for reassignment" %}
+            <textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea>
           </label>
-          <button class="btn btn-sm btn-outline-secondary">{% translate "Confirm reallocation" %}</button>
+          <button class="ui-button ui-button-small ui-button-secondary">{% translate "Confirm reallocation" %}</button>
         </form>
       </details>
     {% endif %}

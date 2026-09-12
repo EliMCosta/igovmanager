@@ -1,6 +1,53 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% load i18n %}{% load static %}{% static 'img/icons.svg' as icon_sprite %}{% block title %}{% translate "Steering documents · ICT governance" %}{% endblock %}{% block content %}
-<section class="page-heading"><div class="container"><span class="eyebrow">{% translate "Governance and transparency" %}</span><h1>{% translate "Guiding documents" %}</h1><p>{% translate "Organizational plans, policies, standards, procedures and regulations approved for publication." %}</p></div></section>
-<section class="container section-space"><form class="filter-toolbar search-bar mb-4" role="search" method="get"><label class="visually-hidden" for="q">{% translate "Search guiding documents" %}</label><div class="search-input-wrap"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg><input id="q" name="q" type="search" class="form-control form-control-lg" value="{{ query }}" placeholder="{% translate "Code, title, reference or issuer" %}"></div><button class="btn-icon btn btn-primary" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button></form><div class="row g-4">{% for snapshot in snapshots %}<div class="col-md-6 col-xl-4"><a class="service-card h-100" href="{{ snapshot.get_absolute_url }}"><span class="service-type">{{ snapshot.payload.kind }} · {{ snapshot.payload.code }}</span><h2>{{ snapshot.payload.title }}</h2><p>{{ snapshot.payload.summary|truncatewords:28 }}</p><p>{% translate "Issuer:" %} {{ snapshot.payload.issuer }}</p><span class="card-link">{% translate "Consult Document" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></a></div>{% empty %}<div class="col-12"><div class="empty-state"><div class="empty-state-content"><p class="mb-0">{% translate "No directing document has been published yet." %}</p></div></div></div>{% endfor %}</div>{% include "management/_pagination.html" %}</section>
+{% load i18n static %}
+{% static 'img/icons.svg' as icon_sprite %}
+{% block title %}{% translate "Steering documents · ICT governance" %}{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div class="page-container">
+    <span class="eyebrow">{% translate "Governance and transparency" %}</span>
+    <h1>{% translate "Guiding documents" %}</h1>
+    <p>{% translate "Organizational plans, policies, standards, procedures and regulations approved for publication." %}</p>
+  </div>
+</section>
+<section class="page-container section-space">
+  <form class="filter-toolbar search-bar mb-6" role="search" method="get">
+    <div class="catalog-search-field">
+      <label class="ui-label" for="q">{% translate "Search guiding documents" %}</label>
+      <div class="search-input-wrap">
+        <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
+        <input id="q" name="q" type="search" class="ui-input ui-input-large" value="{{ query }}" placeholder="{% translate "Code, title, reference or issuer" %}">
+      </div>
+    </div>
+    <button class="ui-button ui-button-primary" type="submit" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
+  </form>
+  <p class="catalog-meta"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}{% if query %} <a href="?">{% translate "Clear Search" %}</a>{% endif %}</p>
+  <div class="catalog-list catalog-comparison">
+    {% for snapshot in snapshots %}
+    <div>
+      <a class="catalog-record" href="{{ snapshot.get_absolute_url }}">
+        <span class="service-type">{{ snapshot.payload.kind }} · {{ snapshot.payload.code }}</span>
+        <h2>{{ snapshot.payload.title }}</h2>
+        <p>{{ snapshot.payload.summary|truncatewords:28 }}</p>
+        <p>{% translate "Issuer:" %} {{ snapshot.payload.issuer }}</p>
+        <span class="card-link">{% translate "Consult Document" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span>
+      </a>
+    </div>
+    {% empty %}
+    <div>
+      <div class="empty-state">
+        <div class="empty-state-content">
+          {% if query %}
+          <p class="mb-1 font-semibold">{% translate "No results found." %}</p>
+          <p class="mb-0 text-sm">{% translate "Review the term or" %} <a href="?">{% translate "clean search" %}</a> {% translate "to see all the items." %}</p>
+          {% else %}
+          <p class="mb-0">{% translate "No directing document has been published yet." %}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% include "management/_pagination.html" %}
+</section>
 {% endblock %}

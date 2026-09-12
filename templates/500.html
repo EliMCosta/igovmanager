@@ -2,5 +2,5 @@
 {% load i18n %}
 {% block title %}{% translate "Temporary unavailability · GovTIC" %}{% endblock %}
 {% block content %}
-<section class="section-space error-page"><div class="container"><span class="eyebrow text-primary">{% translate "Error 500" %}</span><h1>{% translate "Unable to complete the request" %}</h1><p>{% translate "The incident has been recorded. Try again in a few moments." %}</p><a class="btn btn-primary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a></div></section>
+<section class="section-space error-page"><div class="page-container"><span class="eyebrow text-primary">{% translate "Error 500" %}</span><h1>{% translate "Unable to complete the request" %}</h1><p>{% translate "The incident has been recorded. Try again in a few moments." %}</p><a class="ui-button ui-button-primary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a></div></section>
 {% endblock %}

@@ -2,24 +2,24 @@
 <section data-work-board="scrum" aria-label="{% translate "Backlog frame and sprints" %}">
 <p>{% translate "Drag deliveries between the backlog and the sprints or use Delivery Actions. Drop on a card to insert before it." %}</p>
 <p data-work-announcement role="status" aria-live="polite"></p>
-<button type="button" class="btn btn-outline-secondary mb-2" data-work-refresh hidden>{% translate "Update Frame" %}</button>
+<button type="button" class="ui-button ui-button-secondary mb-2" data-work-refresh hidden>{% translate "Update Frame" %}</button>
 <div class="project-board" tabindex="0" role="region" aria-label="{% translate "Sprint Planning" %}">
 {% for column in columns %}
 <section class="project-column {% if column.sprint.state == 'ACTIVE' %}project-status-in_progress{% else %}project-status-todo{% endif %}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">
-<header class="project-column-heading"><h2 class="h6">{% if column.sprint %}<a href="{% url 'management:project-scrum-detail' project.pk 'sprints' column.sprint.pk %}">{{ column.label }}</a>{% else %}{{ column.label }}{% endif %}</h2><span class="project-column-count">{{ column.cards|length }}</span></header>
-{% if column.sprint %}<p class="px-3 small">{{ column.sprint.get_state_display }} · {{ column.sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ column.sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p>{% endif %}
+<header class="project-column-heading"><h2 class="text-sm">{% if column.sprint %}<a href="{% url 'management:project-scrum-detail' project.pk 'sprints' column.sprint.pk %}">{{ column.label }}</a>{% else %}{{ column.label }}{% endif %}</h2><span class="project-column-count">{{ column.cards|length }}</span></header>
+{% if column.sprint %}<p class="px-4 text-sm">{{ column.sprint.get_state_display }} · {{ column.sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ column.sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p>{% endif %}
 <div class="project-column-cards">
 {% for item in column.cards %}
 <article class="project-card" data-work-card="{{ item.pk }}" {% if scrum_editable %}draggable="true"{% endif %}>
-<h3 class="h6"><a href="{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}">{{ item.title }}</a></h3>
+<h3 class="text-sm"><a href="{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}">{{ item.title }}</a></h3>
 <p>{% translate "Accept:" %} {{ item.get_state_display }}<br>{% translate "Implementation:" %} {{ item.delivery.get_status_display }}</p>
 {% if scrum_editable %}
 <details class="project-card-actions"><summary>{% translate "Delivery actions" %}</summary>
 <form method="post" action="{% url 'management:project-scrum-action' project.pk %}" data-work-form>
 {% csrf_token %}<input type="hidden" name="operation" value="move"><input type="hidden" name="item" value="{{ item.pk }}"><input type="hidden" name="source" value="{{ column.id }}"><input type="hidden" name="version" value="{% if item.allocation %}{{ item.allocation.updated_at|date:'c' }}{% else %}{{ item.updated_at|date:'c' }}{% endif %}">
-<label for="destination-{{ item.pk }}">{% translate "Destination" %}</label><select class="form-select form-select-sm" name="destination" id="destination-{{ item.pk }}">{% for destination in columns %}{% if item.state == 'PENDING' or destination.id == column.id or not destination.id %}<option value="{{ destination.id }}"{% if destination.id == column.id %} selected{% endif %}>{{ destination.label }}</option>{% endif %}{% endfor %}</select>
-<label for="before-{{ item.pk }}">{% translate "Position" %}</label><select class="form-select form-select-sm" name="before" id="before-{{ item.pk }}"><option value="">{% translate "At the end of column" %}</option>{% for destination in columns %}{% for other in destination.cards %}{% if other.pk != item.pk %}<option value="{{ other.pk }}" data-destination="{{ destination.id }}">{% translate "Before" %} {{ other.title }} ({{ destination.label }})</option>{% endif %}{% endfor %}{% endfor %}</select>
-<button class="btn btn-sm btn-outline-primary mt-2" type="submit">{% translate "Move Delivery" %}</button>
+<label for="destination-{{ item.pk }}">{% translate "Destination" %}</label><select class="ui-select" name="destination" id="destination-{{ item.pk }}">{% for destination in columns %}{% if item.state == 'PENDING' or destination.id == column.id or not destination.id %}<option value="{{ destination.id }}"{% if destination.id == column.id %} selected{% endif %}>{{ destination.label }}</option>{% endif %}{% endfor %}</select>
+<label for="before-{{ item.pk }}">{% translate "Position" %}</label><select class="ui-select" name="before" id="before-{{ item.pk }}"><option value="">{% translate "At the end of column" %}</option>{% for destination in columns %}{% for other in destination.cards %}{% if other.pk != item.pk %}<option value="{{ other.pk }}" data-destination="{{ destination.id }}">{% translate "Before" %} {{ other.title }} ({{ destination.label }})</option>{% endif %}{% endfor %}{% endfor %}</select>
+<button class="ui-button ui-button-small ui-button-secondary mt-2" type="submit">{% translate "Move Delivery" %}</button>
 </form></details>
 {% endif %}
 </article>

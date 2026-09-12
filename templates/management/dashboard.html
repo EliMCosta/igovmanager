@@ -10,17 +10,19 @@
     <p>{% translate "Integrated health of ICT governance, management, portfolio and operation in its scope." %}</p>
   </div>
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 
 <div class="dashboard-context" aria-label="{% translate "Panel context" %}">
   <span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg> {{ filters.scope_label }}</span>
   <span>{% translate "Updated" %} {{ generated_at|date:"SHORT_DATETIME_FORMAT" }}</span>
 </div>
 
-<nav class="nav nav-tabs mb-3" aria-label="{% translate "Overview tabs" %}">
-  <a class="nav-link{% if tab == 'summary' %} active{% endif %}"{% if tab == 'summary' %} aria-current="page"{% endif %} href="?tab=summary">{% translate "Executive summary" %}</a>
-  <a class="nav-link{% if tab == 'planning' %} active{% endif %}"{% if tab == 'planning' %} aria-current="page"{% endif %} href="?tab=planning">{% translate "Planning" %}</a>
-  <a class="nav-link{% if tab == 'risks-contracts' %} active{% endif %}"{% if tab == 'risks-contracts' %} aria-current="page"{% endif %} href="?tab=risks-contracts">{% translate "Risks and contracts" %}</a>
-  {% if show_compliance_navigation %}<a class="nav-link{% if tab == 'compliance' %} active{% endif %}"{% if tab == 'compliance' %} aria-current="page"{% endif %} href="?tab=compliance">{% translate "Compliance" %}</a>{% endif %}
+<nav data-context-tabs class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate "Overview tabs" %}">
+  <a class="ui-tab{% if tab == 'summary' %} active{% endif %}"{% if tab == 'summary' %} aria-current="page"{% endif %} href="?tab=summary">{% translate "Executive summary" %}</a>
+  <a class="ui-tab{% if tab == 'planning' %} active{% endif %}"{% if tab == 'planning' %} aria-current="page"{% endif %} href="?tab=planning">{% translate "Planning" %}</a>
+  <a class="ui-tab{% if tab == 'risks-contracts' %} active{% endif %}"{% if tab == 'risks-contracts' %} aria-current="page"{% endif %} href="?tab=risks-contracts">{% translate "Risks and contracts" %}</a>
+  {% if show_compliance_navigation %}<a class="ui-tab{% if tab == 'compliance' %} active{% endif %}"{% if tab == 'compliance' %} aria-current="page"{% endif %} href="?tab=compliance">{% translate "Compliance" %}</a>{% endif %}
 </nav>
 {% if tab == 'summary' %}
   {% include "management/_dashboard_summary.html" %}
@@ -32,3 +34,5 @@
   {% include "management/_dashboard_compliance.html" %}
 {% endif %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

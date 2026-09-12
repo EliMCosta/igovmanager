@@ -5,21 +5,25 @@
 {% block content %}
 <div class="content-heading">
   <div><h1>{% translate "Contracts" %}</h1><p>{% translate "Durations, values, liability and portfolio risks." %}</p></div>
-  <div class="d-flex gap-2 flex-wrap">
-    <div class="dropdown">
-      <button class="btn-icon btn btn-outline-primary" data-bs-toggle="dropdown" data-action-tooltip title="{% translate "Export contracts" %}" aria-label="{% translate "Export contracts" %}" aria-expanded="false" type="button">{% include "_action_icon.html" with name="download" label=_("Export contracts") %}</button>
-      <ul class="dropdown-menu">
-        <li>{% module_link "management:export-create" hide %}<form method="post" action="{% url 'management:export-create' 'CSV' %}">{% csrf_token %}<button class="dropdown-item" type="submit">{% translate "Full CSV" %}</button></form>{% endmodule_link %}</li>
-        <li>{% module_link "management:export-create" hide %}<form method="post" action="{% url 'management:export-create' 'XLSX' %}">{% csrf_token %}<button class="dropdown-item" type="submit">{% translate "XLSX complete" %}</button></form>{% endmodule_link %}</li>
-        <li>{% module_link "management:export-create" hide %}<form method="post" action="{% url 'management:export-create' 'PDF' %}">{% csrf_token %}<button class="dropdown-item" type="submit">{% translate "Full PDF" %}</button></form>{% endmodule_link %}</li>
+  <div class="flex gap-2 flex-wrap">
+    <div class="ui-menu">
+      <button class="ui-button ui-button-secondary" data-menu-toggle aria-controls="contract-export-menu" data-action-tooltip title="{% translate "Export contracts" %}" aria-label="{% translate "Export contracts" %}" aria-expanded="false" type="button">{% include "_action_icon.html" with name="download" label=_("Export contracts") %}</button>
+      <ul class="ui-menu-popup" id="contract-export-menu" popover="auto">
+        <li>{% module_link "management:export-create" hide %}<form method="post" action="{% url 'management:export-create' 'CSV' %}">{% csrf_token %}<button class="ui-menu-item" type="submit">{% translate "Full CSV" %}</button></form>{% endmodule_link %}</li>
+        <li>{% module_link "management:export-create" hide %}<form method="post" action="{% url 'management:export-create' 'XLSX' %}">{% csrf_token %}<button class="ui-menu-item" type="submit">{% translate "XLSX complete" %}</button></form>{% endmodule_link %}</li>
+        <li>{% module_link "management:export-create" hide %}<form method="post" action="{% url 'management:export-create' 'PDF' %}">{% csrf_token %}<button class="ui-menu-item" type="submit">{% translate "Full PDF" %}</button></form>{% endmodule_link %}</li>
       </ul>
     </div>
-    {% if 'contracts.records.create' in capabilities %}{% module_link "management:contract-create" hide %}<a class="btn btn-primary" href="{% url 'management:contract-create' %}">{% translate "New contract" %}</a>{% endmodule_link %}{% endif %}
+    {% if 'contracts.records.create' in capabilities %}{% module_link "management:contract-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:contract-create' %}">{% translate "New contract" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 {% include "management/_list_filters.html" %}
-<div class="panel table-responsive"><table class="table table-hover align-middle"><thead><tr><th>{% translate "Contract" %}</th><th>{% translate "Supplier" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Duration" %}</th><th>{% translate "Renewal" %}</th><th class="text-end">{% translate "Current value" %}</th></tr></thead><tbody>
-{% for contract in page %}<tr><td>{% module_link "management:contract-detail" %}<a href="{% url 'management:contract-detail' contract.pk %}">{{ contract.display_number }}</a>{% endmodule_link %}</td><td>{{ contract.supplier.legal_name }}</td><td>{{ contract.unit.code }}</td><td>{{ contract.current_end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td><td><span class="badge text-bg-{{ contract.renewal_state|status_class }}">{{ contract.renewal_state.label }}</span></td><td class="text-end">{{ contract.current_value|money }}</td></tr>{% empty %}<tr><td colspan="6">{% translate "No contract found." %}</td></tr>{% endfor %}
+<div data-scroll-region class="panel ui-table-scroll"><table class="ui-table ui-table-hover align-middle"><thead><tr><th>{% translate "Contract" %}</th><th>{% translate "Supplier" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Duration" %}</th><th>{% translate "Renewal" %}</th><th class="text-end">{% translate "Current value" %}</th></tr></thead><tbody>
+{% for contract in page %}<tr><td>{% module_link "management:contract-detail" %}<a href="{% url 'management:contract-detail' contract.pk %}">{{ contract.display_number }}</a>{% endmodule_link %}</td><td>{{ contract.supplier.legal_name }}</td><td>{{ contract.unit.code }}</td><td>{{ contract.current_end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td><td><span class="ui-badge ui-tone-{{ contract.renewal_state|status_class }}">{{ contract.renewal_state.label }}</span></td><td class="text-end">{{ contract.current_value|money }}</td></tr>{% empty %}<tr><td colspan="6">{% translate "No contract found." %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% include "management/_pagination.html" %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

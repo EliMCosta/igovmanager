@@ -3,6 +3,13 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY static ./static
+COPY frontend ./frontend
+COPY templates ./templates
+COPY core ./core
+COPY governance ./governance
+COPY compliance ./compliance
+COPY work ./work
+COPY integrations ./integrations
 RUN npm run build
 
 FROM ghcr.io/astral-sh/uv:0.8 AS uv
@@ -28,6 +35,7 @@ RUN uv sync --frozen --no-dev --no-install-project \
     && rm -f /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13
 COPY . .
 COPY --from=assets /src/static/vendor ./static/vendor
+COPY --from=assets /src/static/css/govtic.css ./static/css/govtic.css
 RUN DJANGO_SETTINGS_MODULE=config.test_settings .venv/bin/python manage.py compilemessages --ignore=.venv --verbosity=0
 RUN chmod +x deploy/start-web.sh deploy/acceptance/init.sh deploy/acceptance/start-web.sh deploy/acceptance/start-worker.sh \
     && mkdir -p /app/staticfiles /app/private-media \

@@ -1,7 +1,7 @@
 {% load i18n %}
 <dialog class="project-move-dialog" data-work-dialog aria-labelledby="work-dialog-title"><form method="dialog">
-<h2 class="h5" id="work-dialog-title">{% translate "Justify drive" %}</h2>
-<label for="work-dialog-reason">{% translate "Reason (required)" %}</label><textarea id="work-dialog-reason" class="form-control mb-3" required autofocus></textarea>
-<button class="btn btn-primary" value="confirm">{% translate "Confirm drive" %}</button>
-<button class="btn btn-outline-secondary" value="cancel" formnovalidate>{% translate "Cancel" %}</button>
+<h2 class="text-base" id="work-dialog-title">{% translate "Justify drive" %}</h2>
+<label for="work-dialog-reason">{% translate "Reason (required)" %}</label><textarea id="work-dialog-reason" class="ui-input mb-4" required autofocus></textarea>
+<button class="ui-button ui-button-primary" value="confirm">{% translate "Confirm drive" %}</button>
+<button class="ui-button ui-button-secondary" value="cancel" formnovalidate>{% translate "Cancel" %}</button>
 </form></dialog>

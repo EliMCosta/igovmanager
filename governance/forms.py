@@ -381,7 +381,6 @@ FIELD_DESCRIPTIONS = {
     "planned_amount": gettext_lazy("Please provide the estimated budget value for this item and exercise."),
     "planned_response": gettext_lazy("Describe how the need for staff or training will be met."),
     "reason": gettext_lazy("Explain the reasons for the decision to guide your future review."),
-    "state": gettext_lazy("Select the situation of this record."),
     "strategic_objective": gettext_lazy("Select the IT strategic goal that guides this goal."),
     "template_section": gettext_lazy("Choose the section of the template to which this content belongs."),
     "treatment": gettext_lazy("Describe the measures envisaged to address this risk."),
@@ -408,7 +407,6 @@ FIELD_DESCRIPTIONS = {
     "activation_criteria": gettext_lazy(
         "Describe the conditions that determine when the plan should be triggered."
     ),
-    "active": gettext_lazy("Specify whether the record should remain available for use."),
     "actual_value": gettext_lazy("Please inform the result found for the indicator in the period."),
     "amount": gettext_lazy("Report the monetary value of the launch."),
     "api_version": gettext_lazy("Inform the API version used to communicate with GLPI."),
@@ -429,7 +427,6 @@ FIELD_DESCRIPTIONS = {
     "chair": gettext_lazy("Select the person who presides over the governance instance."),
     "business_capability": gettext_lazy("Select the service-supported business capacity."),
     "calculation_method": gettext_lazy("Explain how the indicator value should be calculated."),
-    "category": gettext_lazy("Select the category that classifies this record."),
     "change_type": gettext_lazy("Select the classification of the change that will be evaluated."),
     "client_id": gettext_lazy("Inform the OAuth client identifier set up in GLPI 11."),
     "client_secret": gettext_lazy("Inform the OAuth client's secret set up in GLPI 11."),
@@ -456,7 +453,6 @@ FIELD_DESCRIPTIONS = {
         "Mark contracts incomplete when no administrative reviewer is assigned."
     ),
     "tax_id": gettext_lazy("Enter the supplier’s tax identifier, if available."),
-    "code": gettext_lazy("Please enter a short and unique code in the context of this registration."),
     "communication_plan": gettext_lazy("Describe how stakeholders will be reported during the contingency."),
     "compliance_score": gettext_lazy(
         "Evaluate compliance with contractual standards and obligations from 1 to 5."
@@ -468,23 +464,16 @@ FIELD_DESCRIPTIONS = {
     "criticality": gettext_lazy(
         "Select the impact of the unavailability of the service for the organization."
     ),
-    "decided_on": gettext_lazy("Please state the date on which the decision was taken."),
-    "decision": gettext_lazy("Log objectively what was decided."),
-    "decision_body": gettext_lazy("Select the committee, board or board that made the decision."),
     "deduction_amount": gettext_lazy("Please state the value of the deduction applied during the period."),
     "deduction_rule": gettext_lazy(
         "Describe the contractual rule used to calculate deductions, where applicable."
     ),
     "dependencies": gettext_lazy("List the resources, suppliers or services needed for recovery."),
-    "description": gettext_lazy("Describe the record with the information necessary to understand it."),
     "direction": gettext_lazy("Please indicate whether higher or lower values represent better performance."),
     "document_url": gettext_lazy("Enter the address of the related document."),
-    "due_date": gettext_lazy("Please enter the deadline to complete or meet this item."),
     "effective_from": gettext_lazy("Please inform the date from which the review takes effect."),
     "effective_to": gettext_lazy("Tell the end of the term when it is."),
-    "email": gettext_lazy("Please enter the organizational email address."),
     "enabled": gettext_lazy("Specify whether the integration should perform synchronisations."),
-    "end_date": gettext_lazy("Please inform the end date of the term or period."),
     "entry_type": gettext_lazy(
         "Select whether the release is commitment, recognition of obligation, payment or adjustment."
     ),
@@ -492,19 +481,15 @@ FIELD_DESCRIPTIONS = {
         "Inform who should be triggered when the service needs to be scheduled."
     ),
     "evaluator": gettext_lazy("Select the person responsible for the supplier’s assessment."),
-    "evidence_url": gettext_lazy("Please enter the address where the evidence can be consulted."),
     "exercise_type": gettext_lazy("Select the type of test performed to validate the plan."),
     "external_reference": gettext_lazy(
         "Enter the internal or GLPI reference. Leave empty to generate a local reference."
     ),
     "file": gettext_lazy("Select the CSV file in UTF-8 that contains the contracts to import."),
     "findings": gettext_lazy("Register the facts, problems and opportunities identified in the evaluation."),
-    "first_name": gettext_lazy("Please state the person's first name."),
-    "fiscal_year": gettext_lazy("Inform the year of the budget year of the release."),
     "frequency": gettext_lazy("Select how often the obligation must be fulfilled."),
     "glpi_url": gettext_lazy("Please enter the direct address of the change in GLPI."),
     "gross_amount": gettext_lazy("Tell the total value of the period before the deductions."),
-    "identifier": gettext_lazy("Please provide the official number or code of the contractual instrument."),
     "impact": gettext_lazy("Evaluate the severity of the inherent impact if the risk occurs, from 1 to 5."),
     "implementation_notes": gettext_lazy(
         "Record the result of the change and the conclusions of the post-implementation review."
@@ -523,31 +508,22 @@ FIELD_DESCRIPTIONS = {
     ),
     "kind": gettext_lazy("Select the configurable list to which this value belongs."),
     "label": gettext_lazy("Inform the text that will be displayed in the selection options."),
-    "last_name": gettext_lazy("Please state the person's last name."),
-    "last_review": gettext_lazy("Please state the date on which the file was last reviewed if any."),
     "led_by": gettext_lazy("Select the person who coordinated the continuity exercise."),
-    "legal_name": gettext_lazy("Inform the registered legal name of the supplier."),
     "lifecycle": gettext_lazy("Select the current stage of the service life cycle."),
     "likelihood": gettext_lazy("Evaluate the probability of failure or impact of change from 1 to 5."),
     "measurements": gettext_lazy("Select the approved measurements that support the contractual review."),
     "management_level": gettext_lazy("Rate the use of the indicator as strategic, tactical or operational."),
     "mandate": gettext_lazy("Describe the purpose, authority and duties of the governance body."),
     "members": gettext_lazy("Select the active members that make up the governance instance."),
-    "name": gettext_lazy("Please state the name that identifies this record."),
     "nature": gettext_lazy("Rate what the indicator measures in the public value chain."),
     "navigation_order": gettext_lazy("Enter the page position in the menu; smaller numbers appear first."),
-    "next_review": gettext_lazy("Inform the scheduled date for the next revision."),
-    "notes": gettext_lazy("Add relevant observations that do not fit the other fields."),
     "number": gettext_lazy("Report the official contract number."),
     "oauth_password": gettext_lazy("Enter the technical user password used in OAuth authentication."),
     "oauth_username": gettext_lazy("Inform the technical user used in OAuth authentication."),
     "object": gettext_lazy("Describe the object, purpose and main scope of the contract."),
-    "objective": gettext_lazy("Select the governance goal related to this record."),
     "organization_name": gettext_lazy("Please state the official name of the organisation."),
-    "occurred_on": gettext_lazy("Please state the date on which the event occurred."),
     "outcome": gettext_lazy("Select the result obtained in the continuity exercise."),
     "outputs": gettext_lazy("Describe the results, deliveries or records produced by the process."),
-    "owner": gettext_lazy("Select the person responsible for monitoring this record."),
     "parent": gettext_lazy("Select the unit immediately above in the hierarchy, if any."),
     "payment_process": gettext_lazy(
         "Please enter the number of the administrative process used for payments."
@@ -560,7 +536,6 @@ FIELD_DESCRIPTIONS = {
     "planned_end": gettext_lazy("Please provide the date and time for the completion of the change."),
     "planned_start": gettext_lazy("Please provide the date and time for the start of the change."),
     "probability": gettext_lazy("Evaluate the chance of risk occurring before controls, from 1 to 5."),
-    "process": gettext_lazy("Select the IT process related to this record."),
     "process_reference": gettext_lazy(
         "Inform the number of the administrative process related to the launch."
     ),
@@ -568,7 +543,6 @@ FIELD_DESCRIPTIONS = {
     "procurement_process": gettext_lazy(
         "Please provide the number of the administrative procurement process."
     ),
-    "published_on": gettext_lazy("Please inform the date of official publication of the review."),
     "progress_percent": gettext_lazy("Report the percentage already reached of the goal, from 0 to 100."),
     "purpose": gettext_lazy("Explain the result and the value that the process should produce."),
     "quality_score": gettext_lazy("Evaluate supplier's delivery quality from 1 to 5."),
@@ -577,7 +551,6 @@ FIELD_DESCRIPTIONS = {
     "recovery_procedure": gettext_lazy(
         "Describe, in order, the activities necessary to recover the service."
     ),
-    "reference": gettext_lazy("Please enter the number, code or reference that identifies this record."),
     "reference_month": gettext_lazy("Select the month and year to which the contractual review refers."),
     "registration": gettext_lazy(
         "Please inform the functional registration or other organisational identifier of the person."
@@ -597,11 +570,9 @@ FIELD_DESCRIPTIONS = {
     "role": gettext_lazy("Select the role or responsibility assigned to the person."),
     "rpo_hours": gettext_lazy("Inform the maximum data loss tolerated by the service in hours."),
     "rto_hours": gettext_lazy("Inform the maximum tolerated time to restore the service in hours."),
-    "scheduled_for": gettext_lazy("Please provide the expected date for the continuation exercise."),
     "sequence": gettext_lazy(
         "Enter the order of the instrument within the contract; use zero for the original."
     ),
-    "service": gettext_lazy("Select the service related to this record."),
     "service_contact": gettext_lazy(
         "Inform the channels and responsible for providing service to the supplier."
     ),
@@ -615,7 +586,6 @@ FIELD_DESCRIPTIONS = {
     "application": gettext_lazy("Select the application to which this record refers."),
     "configuration_item": gettext_lazy("Select the configuration item to which this record refers."),
     "expected_results": gettext_lazy("Describe the results that product evolution should achieve."),
-    "signed_at": gettext_lazy("Please state the date on which the contractual instrument was signed."),
     "slug": gettext_lazy("Inform the short and unique excerpt that will be part of the address of the page."),
     "sort_order": gettext_lazy("Enter the display order; smaller numbers appear first."),
     "mission": gettext_lazy("Register the mission declared at the organizational level."),
@@ -634,11 +604,7 @@ FIELD_DESCRIPTIONS = {
     "source": gettext_lazy("Select the item that will be the origin of this topology relation."),
     "source_kind": gettext_lazy("Choose a single official source: PDF file or email address."),
     "source_reference": gettext_lazy("Please inform the source used to verify or calculate the measurement."),
-    "start_date": gettext_lazy("Please provide the initial date of the term or period."),
-    "status": gettext_lazy("Select the current situation of this record."),
     "strategy": gettext_lazy("Select the main continuity strategy adopted for the service."),
-    "summary": gettext_lazy("Summarize the most important information in this record."),
-    "supplier": gettext_lazy("Select the supplier related to this record."),
     "support_contact": gettext_lazy("Inform the channel or internal support team."),
     "support_score": gettext_lazy(
         "Evaluate the quality and effectiveness of the support provided, from 1 to 5."
@@ -647,7 +613,6 @@ FIELD_DESCRIPTIONS = {
         "Inform the interval between automatic synchronisations in minutes."
     ),
     "target": gettext_lazy("Select the item that will be the destination of this topology relation."),
-    "target_date": gettext_lazy("Please state the expected date to reach the target."),
     "target_description": gettext_lazy(
         "Describe the measurable result that will prove the achievement of the objective."
     ),
@@ -656,12 +621,9 @@ FIELD_DESCRIPTIONS = {
     ),
     "target_value": gettext_lazy("Inform the value that represents the meeting of the goal."),
     "timeliness_score": gettext_lazy("Evaluate compliance with deadlines by the supplier from 1 to 5."),
-    "title": gettext_lazy("Report a clear and objective title to identify the record."),
-    "trade_name": gettext_lazy("Please state the trade name by which the supplier is known."),
     "treatment_plan": gettext_lazy(
         "Describe the actions, responsible persons and deadlines for dealing with the risk."
     ),
-    "unit": gettext_lazy("Select the organizational unit responsible for this record."),
     "unit_of_measure": gettext_lazy("Select the unit used to express the values of the indicator."),
     "url": gettext_lazy("Please enter the full address of the official source when the review uses a link."),
     "user": gettext_lazy("Select the person to whom the bond or role will be assigned."),
@@ -670,7 +632,6 @@ FIELD_DESCRIPTIONS = {
             "Inform the token of a legacy API technical user. It is required in GLPI 10 and GLPI 11 for suppliers, contracts and links."
         )
     ),
-    "username": gettext_lazy("Inform the organizational identifier used for LDAP access or integration."),
     "value": gettext_lazy("Please provide the financial value defined by the contractual instrument."),
     "verify_tls": gettext_lazy("Specify whether the GLPI HTTPS certificate should be validated."),
     "version": gettext_lazy("Select the installed GLPI version."),
@@ -687,7 +648,6 @@ FIELD_DESCRIPTIONS = {
     "diagnosis_visibility": gettext_lazy(
         "Define the classification applicable to the structuring texts of the diagnosis."
     ),
-    "ends_on": gettext_lazy("Inform the last day the units will be able to participate in the campaign."),
     "executed_amount": gettext_lazy("Report the actual executed value for the item in the period."),
     "execution_capacity": gettext_lazy(
         "Describe people, resources and limitations that condition the implementation of ICT."
@@ -724,7 +684,6 @@ FIELD_DESCRIPTIONS = {
     ),
     "risk": gettext_lazy("Select the risk of the plan whose situation will be updated during this period."),
     "scope": gettext_lazy("Indicate whether the cycle covers the entire institution or only selected units."),
-    "starts_on": gettext_lazy("Inform the date from which units may register needs."),
     "alignment_rationale": (
         gettext_lazy(
             "Contextualize alignment; structured links with organizational objectives are registered separately."
@@ -737,16 +696,9 @@ FIELD_DESCRIPTIONS = {
     "terms_and_abbreviations": gettext_lazy(
         "Register the acronyms and expressions necessary to understand the document."
     ),
-    "work_end": gettext_lazy(
-        "Please inform the planned date for completion of the preparation and deliberations of the plan."
-    ),
     "work_plan": gettext_lazy(
         "Detail deliveries, responsibilities, milestones and approach to plan development."
     ),
-    "work_start": gettext_lazy(
-        "Please inform the planned date to formally initiate the preparation of the plan."
-    ),
-    "year": gettext_lazy("Please inform the year of conclusion of the contract."),
 }
 
 
@@ -780,11 +732,11 @@ class StyledModelForm(forms.ModelForm):
             if isinstance(field.widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)):
                 pass
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.setdefault("class", "form-check-input")
+                field.widget.attrs.setdefault("class", "ui-choice")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
-                field.widget.attrs.setdefault("class", "form-select")
+                field.widget.attrs.setdefault("class", "ui-select")
             else:
-                field.widget.attrs.setdefault("class", "form-control")
+                field.widget.attrs.setdefault("class", "ui-input")
         for name, field in self.fields.items():
             if name in labels:
                 field.label = labels[name]
@@ -809,7 +761,7 @@ class ReviewerAssignmentForm(forms.Form):
         label=gettext_lazy("Responsible reviewer"),
         queryset=get_user_model().objects.none(),
         empty_label=gettext_lazy("Select a Person"),
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.Select(attrs={"class": "ui-select"}),
     )
 
     def __init__(self, *args, reviewer_queryset, **kwargs):
@@ -824,7 +776,7 @@ class WorkflowReasonForm(forms.Form):
         min_length=3,
         widget=forms.Textarea(
             attrs={
-                "class": "form-control",
+                "class": "ui-input",
                 "rows": 3,
                 "placeholder": gettext_lazy("Register the reason for maintaining the audit trail."),
             }
@@ -837,6 +789,19 @@ class WorkflowReassignForm(ReviewerAssignmentForm):
 
 
 class ServiceForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("name", "service_type", "description")},
+        {
+            "title": gettext_lazy("Scope and responsibility"),
+            "fields": ("unit", "owner", "category", "business_capability", "criticality", "lifecycle"),
+        },
+        {
+            "title": gettext_lazy("Access and support"),
+            "fields": ("audience", "request_instructions", "request_url", "service_hours", "support_contact"),
+        },
+        {"title": gettext_lazy("Continuity"), "fields": ("availability_target", "rto_hours", "rpo_hours")},
+    )
+
     def _post_clean(self):
         super()._post_clean()
         if not self.errors:
@@ -865,6 +830,17 @@ class ServiceForm(StyledModelForm):
 
 
 class ProductForm(ServiceForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Identification"),
+            "fields": ("name", "description", "purpose", "audience", "expected_results"),
+        },
+        {
+            "title": gettext_lazy("Scope and responsibility"),
+            "fields": ("unit", "owner", "criticality", "lifecycle"),
+        },
+    )
+
     field_descriptions = {
         "purpose": gettext_lazy(
             "Describe the need met by the product and the expected value for your audience."
@@ -897,6 +873,23 @@ class ConfigurationItemForm(ServiceForm):
 
 
 class ITProcessForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Identification"),
+            "fields": ("code", "name", "description", "purpose", "category", "parent"),
+        },
+        {
+            "title": gettext_lazy("Scope and responsibility"),
+            "fields": ("unit", "owner", "criticality", "lifecycle"),
+        },
+        {"title": gettext_lazy("Process operation"), "fields": ("inputs", "outputs", "services")},
+        {
+            "title": gettext_lazy("Continuity and review"),
+            "fields": ("rto_hours", "rpo_hours", "last_review", "next_review", "document_url"),
+        },
+    )
+    field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
+
     services = forms.ModelMultipleChoiceField(queryset=Service.objects.none(), required=False)
     field_labels = {"parent": gettext_lazy("Parent case")}
     field_descriptions = {
@@ -974,6 +967,11 @@ class ITProcessForm(StyledModelForm):
 
 
 class InstitutionalPageForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Content"), "fields": ("title", "slug", "summary", "body")},
+        {"title": gettext_lazy("Publication"), "fields": ("navigation_order", "active")},
+    )
+
     field_descriptions = {
         "summary": gettext_lazy("Write a short page presentation for listings and search results.")
     }
@@ -985,6 +983,22 @@ class InstitutionalPageForm(StyledModelForm):
 
 
 class SupplierForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Identification"),
+            "fields": ("legal_name", "trade_name", "tax_id", "tax_country", "category", "status"),
+        },
+        {"title": gettext_lazy("Contact"), "fields": ("service_contact", "escalation_contact")},
+        {"title": gettext_lazy("Additional information"), "fields": ("notes",), "secondary": True},
+    )
+    field_presentation = {
+        "legal_name": {"size": "full"},
+        "trade_name": {"size": "full"},
+        "tax_id": {"size": "medium"},
+        "tax_country": {"size": "medium"},
+        "status": {"size": "compact"},
+    }
+
     def __init__(self, *args, **kwargs):
         from babel import Locale
         from django.utils.translation import get_language
@@ -1003,7 +1017,7 @@ class SupplierForm(StyledModelForm):
                 ],
                 key=lambda row: row[1],
             ),
-            widget=forms.Select(attrs={"class": "form-select"}),
+            widget=forms.Select(attrs={"class": "ui-select"}),
         )
 
         self.fields["tax_country"].description = FIELD_DESCRIPTIONS["tax_country"]
@@ -1077,6 +1091,12 @@ class GroupedCapabilityChoiceField(forms.ModelMultipleChoiceField):
 
 
 class AccessRoleForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("code", "name", "description", "active")},
+        {"title": gettext_lazy("Permissions"), "fields": ("capabilities",)},
+    )
+    field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
+
     field_descriptions = {
         "capabilities": gettext_lazy("Select only the access permissions required for role responsibilities.")
     }
@@ -1192,6 +1212,23 @@ class ReferenceValueForm(StyledModelForm):
 
 
 class ContractForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("number", "year", "supplier", "object")},
+        {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "status", "phase", "active")},
+        {
+            "title": gettext_lazy("Procurement and renewal"),
+            "fields": ("procurement_process", "payment_process", "document_url", "renewal_started_at"),
+        },
+        {"title": gettext_lazy("Additional information"), "fields": ("notes",), "secondary": True},
+    )
+    field_presentation = {
+        "number": {"size": "medium"},
+        "year": {"size": "compact"},
+        "supplier": {"size": "full"},
+        "status": {"size": "compact"},
+        "phase": {"size": "standard"},
+    }
+
     class Meta:
         model = Contract
         exclude = ["current_value", "current_end_date"]
@@ -1199,6 +1236,19 @@ class ContractForm(StyledModelForm):
 
 
 class ContractInstrumentForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("instrument_type", "sequence", "identifier")},
+        {
+            "title": gettext_lazy("Period and value"),
+            "fields": ("start_date", "end_date", "signed_at", "value"),
+        },
+        {
+            "title": gettext_lazy("Related information"),
+            "fields": ("document_url", "notes"),
+            "secondary": True,
+        },
+    )
+
     field_descriptions = {
         "end_date": gettext_lazy(
             "The term of validity is defined by the original contract and by the additive terms."
@@ -1221,6 +1271,18 @@ class ContractAssignmentForm(StyledModelForm):
 
 
 class FinancialEntryForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Financial entry"),
+            "fields": ("entry_type", "reference", "amount", "fiscal_year", "occurred_on"),
+        },
+        {
+            "title": gettext_lazy("Related information"),
+            "fields": ("process_reference", "notes"),
+            "secondary": True,
+        },
+    )
+
     field_labels = {"occurred_on": gettext_lazy("Release date")}
     field_descriptions = {
         "occurred_on": gettext_lazy("Please state the date on which the financial release occurred.")
@@ -1232,6 +1294,14 @@ class FinancialEntryForm(StyledModelForm):
 
 
 class ContractObligationForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Obligation"), "fields": ("title", "description", "penalty_terms")},
+        {
+            "title": gettext_lazy("Follow-up"),
+            "fields": ("owner", "frequency", "due_date", "status", "evidence_url", "notes"),
+        },
+    )
+
     class Meta:
         model = ContractObligation
         exclude = ["contract"]
@@ -1256,7 +1326,7 @@ class ContractPerformanceReviewForm(StyledModelForm):
     reference_month = forms.DateField(
         label=gettext_lazy("Reference month"),
         input_formats=["%Y-%m"],
-        widget=forms.DateInput(format="%Y-%m", attrs={"type": "month", "class": "form-control"}),
+        widget=forms.DateInput(format="%Y-%m", attrs={"type": "month", "class": "ui-input"}),
     )
 
     class Meta:
@@ -1280,6 +1350,37 @@ class ContractPerformanceReviewForm(StyledModelForm):
 
 
 class ICTStrategicObjectiveVersionForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Identification"),
+            "fields": (
+                "existing_objective",
+                "new_code",
+                "new_unit",
+                "theme",
+                "title",
+                "description",
+                "target_description",
+            ),
+        },
+        {
+            "title": gettext_lazy("Responsibility and schedule"),
+            "fields": ("owner", "start_date", "target_date"),
+        },
+        {
+            "title": gettext_lazy("Related information"),
+            "fields": (
+                "services",
+                "products",
+                "applications",
+                "configuration_items",
+                "processes",
+                "visibility",
+                "sort_order",
+            ),
+        },
+    )
+
     field_descriptions = {
         "existing_objective": gettext_lazy(
             "Reuse the identity of a goal already registered in the catalogue."
@@ -1354,6 +1455,26 @@ class ICTStrategicObjectiveVersionForm(StyledModelForm):
 
 
 class GovernanceDecisionForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Identification"),
+            "fields": ("reference", "title", "unit", "decision_body", "decided_on"),
+        },
+        {"title": gettext_lazy("Decision"), "fields": ("decision", "rationale")},
+        {"title": gettext_lazy("Follow-up"), "fields": ("owner", "due_date", "status")},
+        {
+            "title": gettext_lazy("Related information"),
+            "fields": ("objective", "evidence_url"),
+            "secondary": True,
+        },
+    )
+    field_presentation = {
+        "reference": {"size": "medium"},
+        "title": {"size": "wide"},
+        "owner": {"size": "standard"},
+        "status": {"size": "compact"},
+    }
+
     class Meta:
         model = GovernanceDecision
         fields = "__all__"
@@ -1366,6 +1487,23 @@ class GovernanceDecisionForm(StyledModelForm):
 
 
 class GovernanceProfileForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Organization"), "fields": ("organization_name", "institutional_description")},
+        {
+            "title": gettext_lazy("Language and regional settings"),
+            "fields": ("default_language", "time_zone", "currency"),
+        },
+        {
+            "title": gettext_lazy("Governance requirements"),
+            "fields": (
+                "require_tax_id",
+                "require_procurement_reference",
+                "require_technical_reviewer",
+                "require_administrative_reviewer",
+            ),
+        },
+    )
+
     def __init__(self, *args, **kwargs):
         from zoneinfo import available_timezones
 
@@ -1396,7 +1534,7 @@ class GovernanceProfileForm(StyledModelForm):
             self.fields[name].label = label
         for name in ("time_zone", "currency"):
             self.fields[name].description = FIELD_DESCRIPTIONS[name]
-            self.fields[name].widget.attrs["class"] = "form-select"
+            self.fields[name].widget.attrs["class"] = "ui-select"
 
     class Meta:
         model = GovernanceSettings
@@ -1419,6 +1557,12 @@ class GovernanceProfileForm(StyledModelForm):
 
 
 class GovernanceBodyForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("code", "name", "unit", "mandate")},
+        {"title": gettext_lazy("Members"), "fields": ("chair", "members", "active")},
+    )
+    field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
+
     class Meta:
         model = GovernanceBody
         fields = ["code", "name", "unit", "mandate", "chair", "members", "active"]
@@ -1469,6 +1613,22 @@ class GuidingDocumentForm(StyledModelForm):
 
 
 class GuidingDocumentRevisionForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Identification"),
+            "fields": ("reference", "title", "summary", "issuer", "jurisdiction"),
+        },
+        {"title": gettext_lazy("Institutional direction"), "fields": ("mission", "vision", "values")},
+        {
+            "title": gettext_lazy("Approval and validity"),
+            "fields": ("approval_body", "published_on", "effective_from", "effective_to", "next_review"),
+        },
+        {
+            "title": gettext_lazy("Controls and sources"),
+            "fields": ("catalog_release", "controls", "source_kind", "url", "file"),
+        },
+    )
+
     field_descriptions = {
         "file": gettext_lazy("Select a PDF without active content, with a maximum of 20 MiB."),
     }
@@ -1792,6 +1952,49 @@ class PlanningNeedAlignmentForm(StyledModelForm):
 
 
 class GovernanceRiskForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Identification"),
+            "fields": ("code", "title", "description", "risk_factors", "category"),
+        },
+        {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "owner", "status")},
+        {
+            "title": gettext_lazy("Risk assessment"),
+            "fields": ("probability", "impact", "residual_probability", "residual_impact"),
+        },
+        {
+            "title": gettext_lazy("Treatment"),
+            "fields": (
+                "response",
+                "treatment_plan",
+                "due_date",
+                "next_review",
+                "accepted_until",
+                "rationale",
+                "external_decision_required",
+                "requested_resources",
+            ),
+        },
+        {
+            "title": gettext_lazy("Related information"),
+            "fields": (
+                "services",
+                "products",
+                "applications",
+                "configuration_items",
+                "processes",
+                "contracts",
+                "observations",
+            ),
+            "secondary": True,
+        },
+    )
+    field_presentation = {
+        "code": {"size": "medium"},
+        "title": {"size": "wide"},
+        "status": {"size": "compact"},
+    }
+
     accepted_until = forms.DateField(
         label=gettext_lazy("Validity of acceptance"),
         required=False,
@@ -1892,6 +2095,18 @@ class GovernanceRiskForm(StyledModelForm):
 
 
 class RiskPolicyForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Risk classification"),
+            "fields": ("version", "medium_threshold", "high_threshold", "critical_threshold"),
+        },
+        {
+            "title": gettext_lazy("Governance limits"),
+            "fields": ("appetite_limit", "tolerance_limit", "escalation_threshold"),
+        },
+        {"title": gettext_lazy("Validity and review"), "fields": ("effective_from", "next_review", "notes")},
+    )
+
     field_descriptions = {
         "version": gettext_lazy("Inform the sequential number of the policy version."),
         "medium_threshold": gettext_lazy("Score from which the risk is classified as average."),
@@ -1926,6 +2141,37 @@ class RiskPolicyForm(StyledModelForm):
 
 
 class PerformanceIndicatorForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Identification and classification"),
+            "fields": ("code", "name", "description", "management_level", "nature", "active"),
+        },
+        {
+            "title": gettext_lazy("Scope and responsibility"),
+            "fields": (
+                "unit",
+                "owner",
+                "objective",
+                "institutional_objective",
+                "process",
+                "service",
+                "product",
+                "application",
+                "configuration_item",
+                "contract",
+            ),
+        },
+        {
+            "title": gettext_lazy("Calculation"),
+            "fields": ("calculation_method", "unit_of_measure", "periodicity", "deduction_rule"),
+        },
+        {
+            "title": gettext_lazy("Operational target"),
+            "fields": ("direction", "target_value", "warning_value", "weight"),
+        },
+    )
+    field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
+
     class Meta:
         model = PerformanceIndicator
         fields = [
@@ -1986,6 +2232,22 @@ class IndicatorMeasurementForm(StyledModelForm):
 
 
 class ChangeAssessmentForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Identification"),
+            "fields": ("external_reference", "title", "description", "glpi_url"),
+        },
+        {
+            "title": gettext_lazy("Scope and responsibility"),
+            "fields": ("unit", "owner", "requester", "change_type", "target_nodes"),
+        },
+        {
+            "title": gettext_lazy("Implementation"),
+            "fields": ("planned_start", "planned_end", "likelihood", "implementation_notes"),
+        },
+    )
+    field_presentation = {"external_reference": {"size": "medium"}, "title": {"size": "wide"}}
+
     class Meta:
         model = ChangeAssessment
         exclude = [
@@ -2016,6 +2278,26 @@ class ChangeAssessmentForm(StyledModelForm):
 
 
 class ContinuityPlanForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("code", "title", "owner")},
+        {
+            "title": gettext_lazy("Scope"),
+            "fields": ("service", "process", "product", "application", "configuration_item"),
+        },
+        {
+            "title": gettext_lazy("Recovery"),
+            "fields": (
+                "strategy",
+                "activation_criteria",
+                "recovery_procedure",
+                "dependencies",
+                "communication_plan",
+            ),
+        },
+        {"title": gettext_lazy("Review"), "fields": ("document_url", "next_review")},
+    )
+    field_presentation = {"code": {"size": "medium"}, "title": {"size": "wide"}}
+
     def clean(self):
         cleaned = super().clean()
         targets = [
@@ -2100,6 +2382,18 @@ class ContinuityExerciseCompletionForm(StyledModelForm):
 
 
 class SupplierEvaluationForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Evaluation"),
+            "fields": ("supplier", "unit", "evaluator", "period_start", "period_end"),
+        },
+        {
+            "title": gettext_lazy("Performance"),
+            "fields": ("quality_score", "timeliness_score", "support_score", "compliance_score"),
+        },
+        {"title": gettext_lazy("Findings and actions"), "fields": ("findings", "action_plan", "action_due")},
+    )
+
     class Meta:
         model = SupplierEvaluation
         exclude = [
@@ -2131,15 +2425,15 @@ class SupplierActionCompletionForm(forms.Form):
     action_responsible = forms.ModelChoiceField(
         label=gettext_lazy("Responsible for the conclusion"),
         queryset=get_user_model().objects.none(),
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.Select(attrs={"class": "ui-select"}),
     )
     action_completion_notes = forms.CharField(
         label=gettext_lazy("Observation of conclusion"),
-        widget=forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
+        widget=forms.Textarea(attrs={"rows": 3, "class": "ui-input"}),
     )
     action_evidence_url = forms.URLField(
         label=gettext_lazy("Evidence address"),
-        widget=forms.URLInput(attrs={"class": "form-control"}),
+        widget=forms.URLInput(attrs={"class": "ui-input"}),
     )
 
     def __init__(self, *args, responsible_queryset, **kwargs):
@@ -2181,7 +2475,7 @@ class PublicationDraftForm(StyledModelForm):
 class ImportUploadForm(forms.Form):
     file = forms.FileField(
         label=gettext_lazy("CSV File"),
-        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".csv,text/csv"}),
+        widget=forms.ClearableFileInput(attrs={"class": "ui-input", "accept": ".csv,text/csv"}),
     )
 
     def __init__(self, *args, **kwargs):
@@ -2198,6 +2492,43 @@ class ImportUploadForm(forms.Form):
 
 
 class GLPIConnectionForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Connection"),
+            "fields": (
+                "name",
+                "base_url",
+                "supplier_tax_country",
+                "version",
+                "api_version",
+                "direction",
+                "enabled",
+            ),
+        },
+        {
+            "title": gettext_lazy("Security and synchronization"),
+            "fields": ("verify_tls", "sync_interval_minutes"),
+        },
+        {
+            "title": gettext_lazy("Credentials"),
+            "fields": (
+                "app_token",
+                "user_token",
+                "client_id",
+                "client_secret",
+                "oauth_username",
+                "oauth_password",
+                "webhook_secret",
+            ),
+        },
+    )
+    field_presentation = {
+        "app_token": {"size": "full", "guidance": "disclosure"},
+        "user_token": {"size": "full", "guidance": "disclosure"},
+        "client_secret": {"size": "full", "guidance": "disclosure"},
+        "webhook_secret": {"size": "full", "guidance": "disclosure"},
+    }
+
     field_labels = {"direction": gettext_lazy("Synchronisation direction")}
     field_descriptions = {
         "direction": gettext_lazy(
@@ -2274,6 +2605,22 @@ class GLPIConnectionForm(StyledModelForm):
 
 
 class PlanningCycleForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Identification"),
+            "fields": ("code", "title", "mode", "scope", "template", "covered_units"),
+        },
+        {
+            "title": gettext_lazy("Scope and responsibility"),
+            "fields": ("owner", "preparation_body", "inventory_body", "final_body"),
+        },
+        {
+            "title": gettext_lazy("Monitoring"),
+            "fields": ("monitoring_cadence", "external_decisions", "active"),
+        },
+    )
+    field_presentation = {"code": {"size": "medium"}, "title": {"size": "wide"}}
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance._state.adding:
@@ -2311,6 +2658,29 @@ class PlanningTeamMemberForm(StyledModelForm):
 
 
 class PlanningFoundationForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Preparation"),
+            "fields": (
+                "methodology",
+                "organizational_strategies",
+                "work_plan",
+                "preparation_visibility",
+                "work_start",
+                "work_end",
+            ),
+        },
+        {
+            "title": gettext_lazy("Diagnosis"),
+            "fields": (
+                "previous_plan_results",
+                "ict_organization",
+                "execution_capacity",
+                "diagnosis_visibility",
+            ),
+        },
+    )
+
     class Meta:
         model = PlanningFoundationRevision
         fields = [
@@ -2349,6 +2719,33 @@ class PlanningNeedCampaignForm(StyledModelForm):
 
 
 class PlanningNeedForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("code", "title", "unit", "category")},
+        {
+            "title": gettext_lazy("Need and expected outcome"),
+            "fields": (
+                "description",
+                "justification",
+                "expected_outcome",
+                "alignment_rationale",
+                "visibility",
+            ),
+        },
+        {
+            "title": gettext_lazy("Related information"),
+            "fields": (
+                "services",
+                "products",
+                "applications",
+                "configuration_items",
+                "processes",
+                "contracts",
+            ),
+            "secondary": True,
+        },
+    )
+    field_presentation = {"code": {"size": "medium"}, "title": {"size": "wide"}}
+
     class Meta:
         model = PlanningNeed
         fields = [
@@ -2377,6 +2774,18 @@ class PlanningNeedForm(StyledModelForm):
 
 
 class ICTPlanRevisionForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Plan and period"),
+            "fields": ("strategic_plan_revision", "start_date", "end_date", "next_review"),
+        },
+        {
+            "title": gettext_lazy("Content"),
+            "fields": ("presentation", "introduction", "terms_and_abbreviations", "narrative_visibility"),
+        },
+        {"title": gettext_lazy("Resources"), "fields": ("no_personnel_reason", "no_budget_reason")},
+    )
+
     field_descriptions = {
         "no_personnel_reason": gettext_lazy(
             "Justify why the existing team is sufficient when there is no additional staff forecast."
@@ -2414,7 +2823,7 @@ class PlanningRecorderForm(forms.Form):
     recorder = forms.ModelChoiceField(
         label=gettext_lazy("Responsible for registering the deliberation"),
         queryset=get_user_model().objects.none(),
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.Select(attrs={"class": "ui-select"}),
     )
 
     def __init__(self, *args, queryset=None, **kwargs):
@@ -2426,30 +2835,30 @@ class PlanningDecisionForm(forms.Form):
     outcome = forms.ChoiceField(
         label=gettext_lazy("Deliberation"),
         choices=PlanningDecisionOutcome.choices,
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.Select(attrs={"class": "ui-select"}),
     )
     reference = forms.CharField(
         label=gettext_lazy("Reference"),
         max_length=100,
-        widget=forms.TextInput(attrs={"class": "form-control"}),
+        widget=forms.TextInput(attrs={"class": "ui-input"}),
     )
     decided_on = forms.DateField(
         label=gettext_lazy("Date of decision"),
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+        widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}),
     )
     opinion = forms.CharField(
         label=gettext_lazy("Opinion"),
-        widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
+        widget=forms.Textarea(attrs={"rows": 4, "class": "ui-input"}),
     )
     evidence = forms.FileField(
         label=gettext_lazy("Act or evidence in PDF"),
         required=False,
-        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
+        widget=forms.ClearableFileInput(attrs={"class": "ui-input", "accept": "application/pdf,.pdf"}),
     )
     evidence_url = forms.URLField(
         label=gettext_lazy("URL of the minutes or evidence"),
         required=False,
-        widget=forms.URLInput(attrs={"class": "form-control"}),
+        widget=forms.URLInput(attrs={"class": "ui-input"}),
     )
 
     def clean(self):
@@ -2466,78 +2875,98 @@ class PlanningSignedArtifactForm(forms.Form):
             (PlanningArtifactKind.SIGNED_INTERNAL, gettext_lazy("Signed internal PDF")),
             (PlanningArtifactKind.SIGNED_PUBLIC, gettext_lazy("Public PDF signed")),
         ],
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.Select(attrs={"class": "ui-select"}),
     )
     file = forms.FileField(
         label=gettext_lazy("Signed PDF file"),
-        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
+        widget=forms.ClearableFileInput(attrs={"class": "ui-input", "accept": "application/pdf,.pdf"}),
     )
 
 
 class PlanningLegacyPlanForm(forms.Form):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Plan and period"),
+            "fields": ("recorder", "start_date", "end_date", "next_review", "strategic_plan_revision"),
+        },
+        {"title": gettext_lazy("Content"), "fields": ("presentation", "introduction")},
+        {
+            "title": gettext_lazy("Decision and publication"),
+            "fields": (
+                "reference",
+                "decided_on",
+                "opinion",
+                "decision_evidence",
+                "decision_evidence_url",
+                "signed_pdf",
+                "public",
+            ),
+        },
+    )
+
     recorder = forms.ModelChoiceField(
         label=gettext_lazy("Responsible for registering the deliberation"),
         queryset=get_user_model().objects.none(),
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.Select(attrs={"class": "ui-select"}),
     )
     start_date = forms.DateField(
         label=gettext_lazy("Start of validity"),
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+        widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}),
     )
     end_date = forms.DateField(
         label=gettext_lazy("End of validity"),
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+        widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}),
     )
     next_review = forms.DateField(
         label=gettext_lazy("Date of review informed"),
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+        widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}),
     )
     presentation = forms.CharField(
         label=gettext_lazy("Presentation"),
-        widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
+        widget=forms.Textarea(attrs={"rows": 4, "class": "ui-input"}),
     )
     introduction = forms.CharField(
         label=gettext_lazy("Introduction"),
-        widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
+        widget=forms.Textarea(attrs={"rows": 4, "class": "ui-input"}),
     )
     strategic_plan_revision = forms.ModelChoiceField(
         label=gettext_lazy("Approved revision of the IT strategic plan"),
         queryset=ICTPlanRevision.objects.none(),
         required=False,
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.Select(attrs={"class": "ui-select"}),
     )
     reference = forms.CharField(
         label=gettext_lazy("Decision reference"),
         max_length=100,
-        widget=forms.TextInput(attrs={"class": "form-control"}),
+        widget=forms.TextInput(attrs={"class": "ui-input"}),
     )
     decided_on = forms.DateField(
         label=gettext_lazy("Date of decision"),
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+        widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}),
     )
     opinion = forms.CharField(
         label=gettext_lazy("Opinion"),
-        widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
+        widget=forms.Textarea(attrs={"rows": 4, "class": "ui-input"}),
     )
     decision_evidence = forms.FileField(
         label=gettext_lazy("Act or evidence of the decision in PDF"),
         required=False,
-        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
+        widget=forms.ClearableFileInput(attrs={"class": "ui-input", "accept": "application/pdf,.pdf"}),
     )
     decision_evidence_url = forms.URLField(
         label=gettext_lazy("URL of the minutes or evidence of decision"),
         required=False,
-        widget=forms.URLInput(attrs={"class": "form-control"}),
+        widget=forms.URLInput(attrs={"class": "ui-input"}),
     )
     signed_pdf = forms.FileField(
         label=gettext_lazy("Plan approved in PDF"),
-        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": "application/pdf,.pdf"}),
+        widget=forms.ClearableFileInput(attrs={"class": "ui-input", "accept": "application/pdf,.pdf"}),
     )
     public = forms.BooleanField(
         label=gettext_lazy("PDF can be published"),
         required=False,
         initial=True,
-        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        widget=forms.CheckboxInput(attrs={"class": "ui-choice"}),
     )
 
     def __init__(self, *args, recorder_queryset=None, strategic_queryset=None, **kwargs):
@@ -2618,9 +3047,9 @@ class PlanningIndicatorMeasurementForm(forms.Form):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.setdefault("class", "form-select")
+                field.widget.attrs.setdefault("class", "ui-select")
             else:
-                field.widget.attrs.setdefault("class", "form-control")
+                field.widget.attrs.setdefault("class", "ui-input")
 
     def clean(self):
         cleaned = super().clean()

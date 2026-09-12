@@ -34,14 +34,13 @@ async function setup(page, overrides = {}, edit = true) {
       <input type="hidden" name="csrfmiddlewaretoken" value="test"><button data-gantt-edit>Editar Gantt</button>
       <div data-gantt-edit-actions hidden><button data-gantt-new>Nova tarefa</button><button data-gantt-undo>Desfazer</button><button data-gantt-redo>Refazer</button><button data-gantt-discard>Descartar</button><button data-gantt-review>Revisar e aplicar</button><button data-gantt-help>Atalhos</button></div><span data-gantt-editor-message role="status"></span>
     </div>
-    <button class="btn btn-sm btn-icon" data-gantt-expand data-project-expand aria-pressed="false" hidden title="Expandir Gantt" aria-label="Expandir Gantt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/></svg><span class="visually-hidden" data-action-label>Expandir Gantt</span></button><span data-gantt-expand-message data-project-expand-message role="status"></span>
+    <button class="ui-button ui-button-small ui-button-icon" data-gantt-expand data-project-expand aria-pressed="false" hidden title="Expandir Gantt" aria-label="Expandir Gantt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/></svg><span class="sr-only" data-action-label>Expandir Gantt</span></button><span data-gantt-expand-message data-project-expand-message role="status"></span>
     </div></div>
     <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tarefas</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.ancestors}"><button data-hierarchy-toggle="${task.id}" data-title="${task.title}" aria-expanded="true"><span>▾</span></button>${task.title}<button data-gantt-locate="${task.id}">Localizar</button></div>`).join("")}</div><div id="project-gantt" tabindex="0"></div></div>
     <div data-gantt-selection></div>
     <script type="application/json" id="project-gantt-data">${JSON.stringify(tasks.map(task => ({ ...task, name: task.title })))}</script>
     <script type="application/json" id="project-calendar-data">[{"date":"2026-09-14","working":false}]</script>
     <script type="application/json" id="project-gantt-editor-data">${JSON.stringify(data)}</script></section>`);
-  await page.addStyleTag({ path: "static/vendor/bootstrap.min.css" });
   await page.addStyleTag({ path: "static/vendor/frappe-gantt.css" });
   await page.addStyleTag({ path: "static/css/govtic.css" });
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
@@ -107,9 +106,8 @@ test("expandir Gantt aproveita a tela e preserva a edição ao restaurar", async
   await page.getByRole("button", { name: "Expandir Gantt", exact: true }).click();
   await expect(page.locator(".project-timeline")).toHaveAttribute("data-project-view-mode", "workspace");
   expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
-  await page.getByRole("button", { name: "Tela cheia", exact: true }).click();
-  await expect(page.locator(".project-timeline")).toHaveAttribute("data-project-view-mode", "fullscreen");
-  await expect(page.locator(".project-timeline")).toHaveJSProperty("clientHeight", await page.evaluate(() => innerHeight));
+  await expect(page.locator("[data-project-fullscreen]")).toHaveCount(0);
+  await expect.poll(async () => (await page.locator(".project-timeline").boundingBox()).height).toBe(await page.evaluate(() => innerHeight));
   const restore = page.getByRole("button", { name: "Contrair", exact: true });
   await expect(restore).toHaveAttribute("aria-pressed", "true");
   await expect(restore.locator("svg").nth(1)).toBeVisible();
@@ -121,15 +119,13 @@ test("expandir Gantt aproveita a tela e preserva a edição ao restaurar", async
   await expect(page.locator("[data-gantt-expand]")).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("[data-gantt-expand]")).toBeFocused();
   await expect(page.locator("[data-gantt-scale]")).toHaveValue("Week");
-  await expect(page.locator("[data-gantt-editor-message]")).toContainText("1 alterações pendentes");
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("1 alteração pendente");
   expect((await container.boundingBox()).height).toBe(original.height);
   expect(Math.abs((await page.locator("[data-gantt-list]").boundingBox()).height - original.height)).toBeLessThan(2);
   await page.getByRole("button", { name: "Expandir Gantt", exact: true }).click();
   await expect(restore).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
   await expect(page.locator(".project-timeline")).toHaveAttribute("data-project-view-mode", "workspace");
-  await page.getByRole("button", { name: "Tela cheia", exact: true }).click();
-  await page.getByRole("button", { name: "Voltar ao projeto", exact: true }).click();
   await restore.click();
   await expect(page.locator("[data-gantt-expand]")).toHaveAttribute("aria-pressed", "false");
 });
@@ -142,7 +138,7 @@ for (const scale of ["Day", "Week", "Month"]) {
     await select(page, "first");
     const row = await page.locator('[data-gantt-row="first"]').boundingBox();
     const bar = await page.locator('.bar-wrapper[data-id="first"] .bar').boundingBox();
-    expect(row.height).toBe(31); await expect(page.locator('.bar-wrapper[data-id="first"] .bar')).toHaveAttribute("height", "14");
+    expect(row.height).toBe(48); await expect(page.locator('.bar-wrapper[data-id="first"] .bar')).toHaveAttribute("height", "14");
     expect(Math.abs(row.y + row.height / 2 - bar.y - bar.height / 2)).toBeLessThan(2);
     await page.keyboard.press("Alt+ArrowRight");
     await expect(page.locator("[data-gantt-selection]")).toContainText("2026-09-10 → 2026-09-15");
@@ -231,7 +227,7 @@ test("arrastar barras e conectores, remover ligação e desfazer", async ({ page
   await move.scrollIntoViewIfNeeded(); let box = await move.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 45, box.y + box.height / 2, { steps: 5 }); await page.mouse.up();
-  await expect(page.locator("[data-gantt-editor-message]")).toContainText("1 alterações pendentes");
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("1 alteração pendente");
   const left = page.locator('.bar-wrapper[data-id="first"] [data-gesture="left"]');
   await left.scrollIntoViewIfNeeded(); box = await left.boundingBox(); await page.mouse.move(box.x + 4, box.y + 10); await page.mouse.down();
   await page.mouse.move(box.x + 49, box.y + 10, { steps: 5 }); await page.mouse.up();

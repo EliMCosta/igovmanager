@@ -26,7 +26,7 @@
     tree.replaceChildren(); host.replaceChildren();
     const scheduled = shown.filter(row => row.start && row.end && !row.outside_period);
     scheduled.forEach(row => {
-      const element = document.createElement('div'); element.className = 'ppm-tree-row';
+      const element = document.createElement('div'); element.className = `ppm-tree-row ppm-${row.kind}`;
       let depth = 0, parent = row.parent;
       while (parent) {depth++; parent = byKey.get(parent)?.parent;}
       element.style.setProperty('--depth', depth);
@@ -67,6 +67,10 @@
       const lastDate = tasks.reduce((last, task) => task.end > last ? task.end : last, tasks[0].end);
       const quarter = {name:"Quarter", step:'3m', padding:[`${new Date(firstDate+'T12:00:00').getMonth()%3}m`, `${3-new Date(lastDate+'T12:00:00').getMonth()%3}m`], date_format:'YYYY-MM', column_width:180, lower_text: date => `T${Math.floor(date.getMonth()/3)+1}`, upper_text: date => String(date.getFullYear())};
       const chart = new Gantt(host, tasks, {language:window.govticLocale.language.split('-')[0], readonly:true, popup:false, view_modes:document.getElementById('ppm-scale').value === "Quarter" ? [quarter, "Month"] : ["Month", quarter], infinite_padding:false, scroll_to:tasks.reduce((first, task) => task.start < first ? task.start : first, tasks[0].start), today_button:false, bar_height:24, padding:14, on_click: task => {window.location.href = byKey.get(task.id).url;}});
+      const scrollRegion = host.querySelector('.gantt-container');
+      scrollRegion.tabIndex = 0;
+      scrollRegion.setAttribute('role', 'region');
+      scrollRegion.setAttribute('aria-label', gettext("Gantt"));
       window.GanttDependencies.render(chart, edges, key => byKey.get(key)?.name || key);
       host.querySelectorAll('.gantt-dependency-target').forEach(target => target.remove());
     }

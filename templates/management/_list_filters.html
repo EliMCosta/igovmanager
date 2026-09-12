@@ -1,10 +1,10 @@
 {% load i18n %}
-<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter List" %}">
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">
   {% for control in filter_controls %}
   {% if forloop.first and control.type == 'search' %}
   <div class="filter-search">
-    <label class="visually-hidden" for="{{ control.id }}">{{ control.label }}</label>
-    <input class="form-control" id="{{ control.id }}" name="{{ control.name }}" type="search" value="{{ control.value }}" placeholder="{{ control.placeholder|default:control.label }}">
+    <label class="sr-only" for="{{ control.id }}">{{ control.label }}</label>
+    <input class="ui-input" id="{{ control.id }}" name="{{ control.name }}" type="search" value="{{ control.value }}" placeholder="{{ control.placeholder|default:control.label }}">
   </div>
   {% endif %}
   {% endfor %}
@@ -16,24 +16,23 @@
         {% for control in filter_controls %}
         {% if not forloop.first or control.type != 'search' %}
         <div class="filter-field">
-          <label class="form-label" for="{{ control.id }}">{{ control.label }}</label>
+          <label class="ui-label" for="{{ control.id }}">{{ control.label }}</label>
           {% if control.type == "select" %}
-          <select class="form-select" id="{{ control.id }}" name="{{ control.name }}">
+          <select class="ui-select" id="{{ control.id }}" name="{{ control.name }}">
           <option value="">{{ control.empty_label }}</option>
           {% for value, label in control.choices %}<option value="{{ value }}"{% if control.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
           {% else %}
-          <input class="form-control" id="{{ control.id }}" name="{{ control.name }}" type="{{ control.type }}" value="{{ control.value }}"{% if control.placeholder %} placeholder="{{ control.placeholder }}"{% endif %}>
+          <input class="ui-input" id="{{ control.id }}" name="{{ control.name }}" type="{{ control.type }}" value="{{ control.value }}"{% if control.placeholder %} placeholder="{{ control.placeholder }}"{% endif %}>
           {% endif %}
         </div>
         {% endif %}
         {% endfor %}
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
   {% endif %}
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
+<button class="ui-button ui-button-primary" type="submit">{% translate "Apply Filters" %}</button>
   {% if active_filter %}{% module_link clear_filter_url hide %}<a class="filter-clear" href="{{ clear_filter_url }}">{% translate "Clear Filter" %}</a>{% endmodule_link %}{% endif %}
   <span class="filter-result-count"><strong>{{ filter_total }}</strong> {% blocktranslate count count=filter_total|default:0 %}result{% plural %}results{% endblocktranslate %}</span>
 </form>

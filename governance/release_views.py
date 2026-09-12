@@ -155,11 +155,11 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
                 field.required = False
                 field.help_text = gettext("Leave it empty to keep the current secret.")
         field.widget.attrs["class"] = (
-            "form-check-input"
+            "ui-choice"
             if isinstance(field.widget, forms.CheckboxInput)
-            else "form-select"
+            else "ui-select"
             if isinstance(field.widget, forms.Select)
-            else "form-control"
+            else "ui-input"
         )
         if isinstance(field.widget, forms.Textarea):
             field.widget.attrs["rows"] = 3
@@ -292,9 +292,7 @@ def version_edit(request, pk=None):
             for name in ("label", "notes", "url"):
                 form.fields[name].initial = getattr(version, name)
     for field in form.fields.values():
-        field.widget.attrs["class"] = (
-            "form-select" if isinstance(field.widget, forms.Select) else "form-control"
-        )
+        field.widget.attrs["class"] = "ui-select" if isinstance(field.widget, forms.Select) else "ui-input"
         if isinstance(field.widget, forms.Textarea):
             field.widget.attrs["rows"] = 3
     if request.method == "POST" and target and form.is_valid():

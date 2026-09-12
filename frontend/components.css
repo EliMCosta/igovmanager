@@ -1,0 +1,108 @@
+@layer base {
+  body { margin: 0; font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; color: var(--gov-ink); background: var(--gov-bg); }
+  h1 { font-size: 1.875rem; line-height: 1.2; }
+  h2 { font-size: 1.375rem; line-height: 1.3; }
+  h3 { font-size: 1.125rem; line-height: 1.4; }
+  h4, h5, h6 { font-size: 1rem; }
+  h1, h2, h3, h4, h5, h6 { font-weight: 600; }
+  p { margin-bottom: 1rem; }
+  a { color: var(--gov-primary); }
+  a:hover { text-decoration: underline; }
+  small { font-size: .875rem; }
+  hr { margin-block: 1rem; border-color: var(--gov-border); }
+  :where(button, summary, select, [role=button]):not(:disabled) { cursor: pointer; }
+  :where(input, select, textarea) { min-width: 0; }
+  :where(ul, ol) { padding-inline-start: 1.25rem; }
+  ul { list-style: disc; }
+  ol { list-style: decimal; }
+  :where(nav ul, nav ol) { list-style: none; padding: 0; }
+  [hidden] { display: none !important; }
+  [aria-disabled=true], :disabled { cursor: not-allowed; }
+  summary { list-style-position: inside; }
+}
+
+@layer components {
+  .page-container { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: 1.5rem; }
+  .ui-button {
+    @apply inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-semibold;
+    border-radius: var(--gov-radius-sm); min-height: 2.5rem; border: 1px solid var(--gov-border); color: var(--gov-ink); background: var(--gov-surface);
+    text-decoration: none; line-height: 1.4; transition: background-color .15s, border-color .15s;
+  }
+  .ui-button:hover { background: var(--gov-bg-strong); text-decoration: none; }
+  .ui-button-primary { color: var(--gov-on-solid); background: var(--gov-primary-solid); border-color: var(--gov-primary-solid); }
+  .ui-button-primary:hover, .ui-button-primary:active { background: var(--gov-primary-pressed); color: var(--gov-on-solid); }
+  .ui-button-danger { color: #fff; background: #b91c1c; border-color: #b91c1c; }
+  .ui-button-danger:hover { color: #fff; background: #991b1b; }
+  .ui-button-destructive { color: var(--gov-danger); border-color: var(--gov-danger-border); }
+  .ui-button-destructive:hover { background: var(--gov-danger-soft); }
+  .ui-button-quiet { border-color: transparent; background: transparent; color: var(--gov-primary); }
+  .ui-button:disabled, .ui-button[aria-disabled=true] { opacity: .6; pointer-events: none; }
+  .ui-button-small { padding: .375rem .625rem; }
+  .ui-button-large { padding: .75rem 1.25rem; font-size: 1rem; }
+  .ui-button-icon { width: 2.5rem; min-width: 2.5rem; padding: .5rem; }
+  .ui-button-group { display: inline-flex; flex-wrap: wrap; gap: .25rem; }
+  .ui-input, .ui-select {
+    display: block; width: 100%; min-height: 2.5rem; padding: .5rem .75rem;
+    border: 1px solid var(--gov-border-strong); border-radius: var(--gov-radius-sm);
+    color: var(--gov-ink); background: var(--gov-surface); font: inherit; transition: border-color .15s, background-color .15s;
+  }
+  .ui-select:not([multiple]) {
+    appearance: none; padding-inline-end: 2.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%237c8798' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right .75rem center; background-size: 1rem;
+  }
+  .ui-input:hover:not(:disabled):not(:focus), .ui-select:hover:not(:disabled):not(:focus) { border-color: var(--gov-ink-soft); }
+  .ui-input[type=number] { font-variant-numeric: tabular-nums; }
+  .ui-input[type=file] { padding: .5rem; min-height: 3rem; border-style: dashed; background: var(--gov-bg); }
+  .ui-input::file-selector-button { border: 1px solid var(--gov-border-strong); border-radius: var(--gov-radius-sm); padding: .375rem .75rem; margin-inline-end: .75rem; color: var(--gov-ink); background: var(--gov-surface); font: inherit; cursor: pointer; }
+  .ui-input::placeholder { color: var(--gov-muted); opacity: 1; }
+  .ui-input:disabled, .ui-select:disabled { background-color: var(--gov-bg-strong); color: var(--gov-muted); }
+  .ui-input[readonly] { background: var(--gov-bg); border-style: dashed; }
+  textarea.ui-input { min-height: 6rem; resize: vertical; }
+  .ui-input-large { min-height: 3rem; }
+  .ui-choice { accent-color: var(--gov-primary-solid); width: 1.125rem; height: 1.125rem; vertical-align: middle; }
+  .ui-check { display: flex; align-items: baseline; gap: .5rem; }
+  .ui-label { display: block; font-size: .875rem; font-weight: 600; margin-bottom: .5rem; }
+  .ui-hint { font-size: .875rem; color: var(--gov-muted); margin-top: .375rem; overflow-wrap: anywhere; }
+  .ui-error { color: var(--gov-danger); font-size: .875rem; margin-top: .375rem; }
+  [aria-invalid=true], .is-invalid { border-color: var(--gov-danger); }
+  .ui-table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
+  .ui-table th { text-align: start; font-weight: 600; background: var(--gov-bg); }
+  .ui-table :is(th, td) { padding: .75rem; border-bottom: 1px solid var(--gov-border); vertical-align: middle; }
+  .ui-table-hover tbody tr:hover { background: var(--gov-bg); }
+  .ui-table-bordered :is(th, td) { border: 1px solid var(--gov-border); }
+  .ui-table-compact :is(th, td) { padding: .5rem .625rem; }
+  .ui-table-scroll { overflow-x: auto; max-width: 100%; overscroll-behavior-x: contain; }
+  .ui-badge { display: inline-flex; align-items: center; padding: .2rem .5rem; border-radius: .25rem; font-size: .8125rem; font-weight: 500; line-height: 1.4; }
+  .ui-tone-primary { color: var(--gov-primary); background: var(--gov-primary-soft); }
+  .ui-tone-info, .ui-alert-info { color: var(--gov-info); background: var(--gov-info-soft); }
+  .ui-tone-success, .ui-alert-success { color: var(--gov-success); background: var(--gov-success-soft); }
+  .ui-tone-warning, .ui-alert-warning { color: var(--gov-warning); background: var(--gov-warning-soft); }
+  .ui-tone-danger, .ui-alert-danger { color: var(--gov-danger); background: var(--gov-danger-soft); }
+  .ui-tone-secondary, .ui-tone-light, .ui-tone-dark, .ui-alert-secondary, .ui-alert-light, .ui-alert-debug { color: var(--gov-muted); background: var(--gov-bg-strong); }
+  .ui-alert { position: relative; padding: 1rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius); margin-bottom: 1rem; }
+  .ui-alert-dismissible { padding-inline-end: 3.5rem; }
+  .ui-dismiss { position: absolute; inset-block-start: .5rem; inset-inline-end: .5rem; }
+  .ui-tabs { display: flex; flex-wrap: wrap; gap: .25rem 1rem; border-bottom: 1px solid var(--gov-border); list-style: none; padding: 0; }
+  .ui-tab { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem .25rem; color: var(--gov-muted); border-bottom: 2px solid transparent; }
+  .ui-tab.active, .ui-tab[aria-current] { color: var(--gov-primary); border-bottom-color: var(--gov-primary); }
+  .ui-list { list-style: none; padding: 0; }
+  .ui-list-item { display: block; padding: .75rem 0; border-bottom: 1px solid var(--gov-border); }
+  .ui-list-numbered { list-style: decimal inside; }
+  .ui-pagination { display: flex; flex-wrap: wrap; gap: .375rem; list-style: none; padding: 0; }
+  .ui-page-link { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2.5rem; padding: .375rem .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); }
+  .ui-menu { position: relative; display: inline-flex; }
+  .ui-menu-popup { position: fixed; inset: auto; margin: 0; min-width: 12rem; max-width: min(24rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow: auto; padding: .375rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius); color: var(--gov-ink); background: var(--gov-surface); box-shadow: var(--gov-shadow); list-style: none; }
+  .ui-menu-item { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 2.5rem; padding: .5rem .75rem; text-align: start; white-space: normal; color: inherit; border-radius: .25rem; }
+  .ui-menu-item:hover, .ui-menu-item:focus-visible { background: var(--gov-bg-strong); text-decoration: none; }
+  .ui-menu-item .ui-button { width: 100%; }
+  .ui-menu-divider { margin: .375rem 0; }
+  .ui-tooltip { position: fixed; inset: auto; margin: 0; max-width: min(22rem, calc(100vw - 1rem)); padding: .5rem .75rem; border: 1px solid var(--gov-border); border-radius: .375rem; color: var(--gov-ink); background: var(--gov-surface); box-shadow: var(--gov-shadow); font-size: .875rem; }
+  .ui-progress { height: .5rem; overflow: hidden; border-radius: .25rem; background: var(--gov-bg-strong); }
+  .ui-progress-bar { height: 100%; background: var(--gov-primary-solid); }
+  @media (max-width: 1023.98px), (pointer: coarse) {
+    .ui-button, .ui-menu-item, .ui-input, .ui-select, .ui-page-link { min-height: 2.75rem; }
+    .ui-button-icon { min-width: 2.75rem; }
+    .page-container { padding-inline: 1rem; }
+  }
+}

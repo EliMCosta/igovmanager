@@ -7,15 +7,17 @@
     <h1>{% translate "Compliance programs" %}</h1>
     <p>{% translate "Organizational and unit scope, fixed to immutable revisions." %}</p>
   </div>
-  {% if can_manage %}{% module_link "compliance:program-create" hide %}<a class="btn btn-primary" href="{% url 'compliance:program-create' %}">{% translate "New Program" %}</a>{% endmodule_link %}{% endif %}
+  {% if can_manage %}{% module_link "compliance:program-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'compliance:program-create' %}">{% translate "New Program" %}</a>{% endmodule_link %}{% endif %}
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 {% include "management/_list_filters.html" %}
 <div class="workflow-hint" role="note">
   <strong>{% translate "To start evaluations:" %}</strong>
   {% translate "create the program, configure and activate a revision of the baseline and then start a campaign." %}
 </div>
-<div class="panel table-responsive">
-  <table class="table">
+<div data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table">
     <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Program" %}</th><th>{% translate "Scope" %}</th><th>{% translate "Baseline" %}</th><th>{% translate "Status" %}</th><th>{% translate "Actions" %}</th></tr></thead>
     <tbody>
       {% for item in programs %}
@@ -23,7 +25,7 @@
           <td>{{ item.code }}</td>
           <td>{% module_link "compliance:program-detail" %}<a href="{% url 'compliance:program-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}</td>
           <td>{{ item.unit|default:_("Organizational") }}</td>
-          <td>{% if item.current_baseline %}r{{ item.current_baseline.revision }} {% translate "· SCF" %} {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="badge text-bg-warning">{% translate "Adoption pending" %}</span>{% endif %}</td>
+          <td>{% if item.current_baseline %}r{{ item.current_baseline.revision }} {% translate "· SCF" %} {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}</td>
           <td>{{ item.get_status_display }}</td>
           <td>
             {% if item.user_can_manage %}
@@ -40,3 +42,5 @@
 </div>
 {% include "management/_pagination.html" %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

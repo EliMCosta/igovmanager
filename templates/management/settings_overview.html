@@ -9,6 +9,8 @@
     <p>{% translate "Manage access, organizational structure and application settings." %}</p>
   </div>
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 <div class="settings-overview">
 {% if can_manage_organization %}
 <a class="settings-card" href="{% url 'management:governance-profile-edit' %}"><h3>{% translate "Organization" %}</h3><p>{% translate "Language, time zone, currency and contract requirements." %}</p></a>
@@ -106,3 +108,5 @@
 {% endif %}
 </div>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

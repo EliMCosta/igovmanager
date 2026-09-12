@@ -1,21 +1,28 @@
 {% load i18n %}
 {% load govtic %}
 {% if field.is_hidden %}{{ field }}{% else %}
+{% with form=field.form presentation=field|field_presentation %}
 <div class="{{ field|form_field_classes }}{% if field_class %} {{ field_class }}{% endif %}" data-field-name="{{ field.name }}">
   {% if form.control_picker and field.name == form.control_picker.field_name %}
     {% include "management/_control_picker.html" %}
   {% elif field.field.widget.use_fieldset %}
-    <fieldset class="form-choice-group" id="{{ field.auto_id }}_group"{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}>
-      <legend class="form-label{% if field.field.description %} field-label-help{% endif %}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="{% translate "mandatory" %}">*</span>{% endif %}</legend>
-      {{ field }}
+    <fieldset class="form-choice-group" id="{{ field.auto_id }}_group"{% if field|field_describedby %} aria-describedby="{{ field|field_describedby }}"{% endif %}>
+      <legend class="ui-label">{{ field.label }}{% if field.field.required %} <span aria-label="{% translate "mandatory" %}">*</span>{% endif %}</legend>
+      {{ field|render_field }}
     </fieldset>
   {% elif field.field.widget.input_type == 'checkbox' %}
-    {{ field }} <label class="form-check-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}</label>
+    {{ field|render_field }} <label class="ui-choice-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {% else %}
-    <label class="form-label{% if field.field.description %} field-label-help{% endif %}" for="{{ field.id_for_label }}"{% if field.field.description %} tabindex="0" title="{{ field.field.description }}" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ field.field.description }}"{% endif %}>{{ field.label }}{% if field.field.required %} <span aria-label="{% translate "mandatory" %}">*</span>{% endif %}</label>
-    {{ field }}
+    <label class="ui-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-label="{% translate "mandatory" %}">*</span>{% endif %}</label>
+    {{ field|render_field }}
   {% endif %}
-  {% if field.help_text %}<div class="form-text" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
-  {% if field.errors %}<div class="invalid-feedback d-block" id="{{ field.auto_id }}_error">{% for error in field.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+  {% if presentation.description %}
+    {% if presentation.guidance == 'disclosure' %}<details class="field-guidance"><summary>{% blocktranslate with label=field.label %}About {{ label }}{% endblocktranslate %}</summary>{% endif %}
+    <div class="ui-hint" id="{{ field.auto_id }}_description">{{ presentation.description }}</div>
+    {% if presentation.guidance == 'disclosure' %}</details>{% endif %}
+  {% endif %}
+  {% if field.help_text %}<div class="ui-hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
+  {% if field.errors %}<div class="ui-error block" id="{{ field.auto_id }}_error">{% for error in field.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
 </div>
+{% endwith %}
 {% endif %}

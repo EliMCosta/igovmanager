@@ -2746,7 +2746,7 @@ def test_navigation_and_api_are_authenticated_and_menu_precedes_risks(client, us
     assert response.status_code == 200
     body = response.content.decode()
     assert body.index("Conformidade") < body.index("Riscos")
-    assert body.count('class="table-responsive dashboard-summary-table"') == 2
+    assert body.count('class="ui-table-scroll dashboard-summary-table"') == 2
     api_response = client.get("/api/v1/conformidade/catalogos/")
     assert api_response.status_code == 200
 

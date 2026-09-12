@@ -10,40 +10,42 @@
     <h1>{{ change.title }}</h1>
     <p>{{ change.unit }} · {{ change.get_status_display }}</p>
   </div>
-  <div class="d-flex gap-2 flex-wrap align-items-center">
-    {% if change.glpi_url %}{% module_link change.glpi_url hide %}<a class="btn btn-outline-secondary" href="{{ change.glpi_url }}" rel="noopener">{% translate "Open in GLPI" %}</a>{% endmodule_link %}{% endif %}
-    {% if workflow.can_edit %}{% module_link "management:change-edit" hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:change-edit' change.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
+  <div class="flex gap-2 flex-wrap items-center">
+    {% if change.glpi_url %}{% module_link change.glpi_url hide %}<a class="ui-button ui-button-secondary" href="{{ change.glpi_url }}" rel="noopener">{% translate "Open in GLPI" %}</a>{% endmodule_link %}{% endif %}
+    {% if workflow.can_edit %}{% module_link "management:change-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:change-edit' change.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
     {% if workflow.can_submit %}
       <details class="workflow-action">
-        <summary class="btn btn-primary">{% translate "Evaluate impact" %}</summary>
+        <summary class="ui-button ui-button-primary">{% translate "Evaluate impact" %}</summary>
         {% module_link "management:change-assess" hide %}<form method="post" action="{% url 'management:change-assess' change.pk %}" class="workflow-popover">
           {% csrf_token %}
-          <label class="form-label">{% translate "Responsible for the decision" %}
-            <select class="form-select" name="reviewer" required>
+          <label class="ui-label">{% translate "Responsible for the decision" %}
+            <select class="ui-select" name="reviewer" required>
               <option value="">{% translate "Select" %}</option>
               {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
             </select>
           </label>
-          <button class="btn btn-primary">{% translate "Voluntary allocation impact and send" %}</button>
+          <button class="ui-button ui-button-primary">{% translate "Voluntary allocation impact and send" %}</button>
         </form>{% endmodule_link %}
       </details>
     {% endif %}
     {% if workflow.is_in_review and workflow.reviewer %}<span class="workflow-assignee">{% translate "Waiting" %} {{ workflow.reviewer.get_full_name|default:workflow.reviewer.username }}</span>{% endif %}
   </div>
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 
 {% if change.return_reason %}
-  <div class="alert alert-warning"><strong>{% translate "Last return:" %}</strong> {{ change.return_reason }}{% if change.returned_by %} · {{ change.returned_by.get_full_name|default:change.returned_by.username }}{% endif %}</div>
+  <div class="ui-alert ui-alert-warning"><strong>{% translate "Last return:" %}</strong> {{ change.return_reason }}{% if change.returned_by %} · {{ change.returned_by.get_full_name|default:change.returned_by.username }}{% endif %}</div>
 {% endif %}
 
-<div class="row g-3 mb-3">
-  <div class="col-md-3"><article class="metric-card compact"><span>{% translate "Risk" %}</span><strong>{{ change.risk_score|default:"—" }}</strong><small>{{ change.risk_level }}</small></article></div>
-  <div class="col-md-3"><article class="metric-card compact"><span>{% translate "Impacted processes" %}</span><strong>{{ change.impact_snapshot.processes|length }}</strong></article></div>
-  <div class="col-md-3"><article class="metric-card compact"><span>{% translate "Impacted services" %}</span><strong>{{ change.impact_snapshot.services|length }}</strong></article></div>
-  <div class="col-md-3"><article class="metric-card compact metric-attention"><span>{% translate "Window conflicts" %}</span><strong>{{ change.impact_snapshot.concurrent_changes|length }}</strong></article></div>
+<div class="grid grid-cols-12 gap-4 mb-4">
+  <div class="col-span-12 md:col-span-3"><article class="metric-card compact"><span>{% translate "Risk" %}</span><strong>{{ change.risk_score|default:"—" }}</strong><small>{{ change.risk_level }}</small></article></div>
+  <div class="col-span-12 md:col-span-3"><article class="metric-card compact"><span>{% translate "Impacted processes" %}</span><strong>{{ change.impact_snapshot.processes|length }}</strong></article></div>
+  <div class="col-span-12 md:col-span-3"><article class="metric-card compact"><span>{% translate "Impacted services" %}</span><strong>{{ change.impact_snapshot.services|length }}</strong></article></div>
+  <div class="col-span-12 md:col-span-3"><article class="metric-card compact metric-attention"><span>{% translate "Window conflicts" %}</span><strong>{{ change.impact_snapshot.concurrent_changes|length }}</strong></article></div>
 </div>
 
-<section class="panel mb-3">
+<section class="panel mb-4">
   <p class="lead detail-prose">{{ change.description }}</p>
   <dl class="detail-grid">
     <div><dt>{% translate "Planned Window" %}</dt><dd>{{ change.planned_start|date:"SHORT_DATETIME_FORMAT" }} {% translate "to" %} {{ change.planned_end|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
@@ -55,56 +57,58 @@
 </section>
 
 {% if change.impact_snapshot %}
-  <div class="row g-3 mb-3">
-    <div class="col-xl-4"><section class="panel h-100"><h2>{% translate "Impacted processes" %}</h2>{% for item in change.impact_snapshot.processes %}<div class="person-row"><strong>{{ item.label }}</strong><span>{% translate "Criticality:" %} {{ item.criticality }}</span></div>{% empty %}<p>{% translate "No process achieved." %}</p>{% endfor %}</section></div>
-    <div class="col-xl-4"><section class="panel h-100"><h2>{% translate "Impacted services" %}</h2>{% for item in change.impact_snapshot.services %}<div class="person-row"><strong>{{ item.label }}</strong><span>{% translate "Criticality:" %} {{ item.criticality }}</span></div>{% empty %}<p>{% translate "No business service achieved." %}</p>{% endfor %}</section></div>
-    <div class="col-xl-4"><section class="panel h-100"><h2>{% translate "Support and contracts" %}</h2>{% for item in change.impact_snapshot.contracts %}<div class="person-row"><strong>{{ item.label }}</strong><span>{{ item.supplier }} · {{ item.support_contact|default:_("no contact") }}</span></div>{% empty %}<p>{% translate "No contract has been reached." %}</p>{% endfor %}{% for item in change.impact_snapshot.suppliers %}<div class="person-row"><strong>{{ item.label }}</strong><span>{{ item.support_contact|default:_("no contact") }}</span></div>{% endfor %}</section></div>
+  <div class="grid grid-cols-12 gap-4 mb-4">
+    <div class="col-span-12 xl:col-span-4"><section class="panel h-full"><h2>{% translate "Impacted processes" %}</h2>{% for item in change.impact_snapshot.processes %}<div class="person-row"><strong>{{ item.label }}</strong><span>{% translate "Criticality:" %} {{ item.criticality }}</span></div>{% empty %}<p>{% translate "No process achieved." %}</p>{% endfor %}</section></div>
+    <div class="col-span-12 xl:col-span-4"><section class="panel h-full"><h2>{% translate "Impacted services" %}</h2>{% for item in change.impact_snapshot.services %}<div class="person-row"><strong>{{ item.label }}</strong><span>{% translate "Criticality:" %} {{ item.criticality }}</span></div>{% empty %}<p>{% translate "No business service achieved." %}</p>{% endfor %}</section></div>
+    <div class="col-span-12 xl:col-span-4"><section class="panel h-full"><h2>{% translate "Support and contracts" %}</h2>{% for item in change.impact_snapshot.contracts %}<div class="person-row"><strong>{{ item.label }}</strong><span>{{ item.supplier }} · {{ item.support_contact|default:_("no contact") }}</span></div>{% empty %}<p>{% translate "No contract has been reached." %}</p>{% endfor %}{% for item in change.impact_snapshot.suppliers %}<div class="person-row"><strong>{{ item.label }}</strong><span>{{ item.support_contact|default:_("no contact") }}</span></div>{% endfor %}</section></div>
   </div>
-  <section class="panel mb-3"><h2>{% translate "Competing changes" %}</h2>{% for item in change.impact_snapshot.concurrent_changes %}<div class="person-row"><strong>{{ item.reference }} · {{ item.title }}</strong><span>{{ item.planned_start }} {% translate "to" %} {{ item.planned_end }}</span></div>{% empty %}<p>{% translate "No window conflict detected at the time of evaluation." %}</p>{% endfor %}</section>
+  <section class="panel mb-4"><h2>{% translate "Competing changes" %}</h2>{% for item in change.impact_snapshot.concurrent_changes %}<div class="person-row"><strong>{{ item.reference }} · {{ item.title }}</strong><span>{{ item.planned_start }} {% translate "to" %} {{ item.planned_end }}</span></div>{% empty %}<p>{% translate "No window conflict detected at the time of evaluation." %}</p>{% endfor %}</section>
 {% endif %}
 
 {% if workflow.can_decide %}
-  <section class="panel mb-3">
+  <section class="panel mb-4">
     <h2>{% translate "Decision" %}</h2>
     <form method="post">
       {% csrf_token %}
-      <label class="form-label field-label-help" for="decision-notes" tabindex="0" title="{% translate "Explain the reasons and criteria for approving or rejecting the change." %}">{% translate "Reason" %}</label>
-      <textarea class="form-control mb-3" id="decision-notes" name="notes" rows="3" required></textarea>
-      <div class="d-flex gap-2 flex-wrap">
-        <button class="btn btn-primary" formaction="{% url 'management:change-decide' change.pk 'approve' %}" data-confirm="{% translate "Do you confirm the approval of this change?" %}">{% translate "Approve" %}</button>
-        <button class="btn btn-outline-danger" formaction="{% url 'management:change-decide' change.pk 'reject' %}" data-confirm="{% translate "Do you confirm the rejection of this change?" %}">{% translate "Reject" %}</button>
+      <label class="ui-label field-label-help" for="decision-notes" tabindex="0" title="{% translate "Explain the reasons and criteria for approving or rejecting the change." %}">{% translate "Reason" %}</label>
+      <textarea class="ui-input mb-4" id="decision-notes" name="notes" rows="3" required></textarea>
+      <div class="flex gap-2 flex-wrap">
+        <button class="ui-button ui-button-primary" formaction="{% url 'management:change-decide' change.pk 'approve' %}" data-confirm="{% translate "Do you confirm the approval of this change?" %}">{% translate "Approve" %}</button>
+        <button class="ui-button ui-button-destructive" formaction="{% url 'management:change-decide' change.pk 'reject' %}" data-confirm="{% translate "Do you confirm the rejection of this change?" %}">{% translate "Reject" %}</button>
       </div>
     </form>
-    <details class="workflow-action mt-3">
-      <summary class="btn btn-outline-warning">{% translate "Return for correction" %}</summary>
+    <details class="workflow-action mt-4">
+      <summary class="ui-button ui-button-secondary">{% translate "Return for correction" %}</summary>
       {% module_link "management:change-return" hide %}<form method="post" action="{% url 'management:change-return' change.pk %}" class="workflow-popover">
         {% csrf_token %}
-        <label class="form-label">{% translate "Reason for return" %}<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label>
-        <button class="btn btn-warning">{% translate "Confirm Return" %}</button>
+        <label class="ui-label">{% translate "Reason for return" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label>
+        <button class="ui-button ui-button-secondary">{% translate "Confirm Return" %}</button>
       </form>{% endmodule_link %}
     </details>
   </section>
 {% endif %}
 
 {% if workflow.can_reassign %}
-  <section class="panel mb-3">
+  <section class="panel mb-4">
     <h2>{% translate "Reassign decision" %}</h2>
-    {% module_link "management:change-reassign" hide %}<form method="post" action="{% url 'management:change-reassign' change.pk %}" class="row g-3 align-items-end">
+    {% module_link "management:change-reassign" hide %}<form method="post" action="{% url 'management:change-reassign' change.pk %}" class="grid grid-cols-12 gap-4 items-end">
       {% csrf_token %}
-      <div class="col-lg-4"><label class="form-label">{% translate "New Reviewer" %}<select class="form-select" name="reviewer" required><option value="">{% translate "Select" %}</option>{% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}</select></label></div>
-      <div class="col-lg-6"><label class="form-label">{% translate "Reason" %}<textarea class="form-control" name="reason" rows="2" minlength="3" required></textarea></label></div>
-      <div class="col-lg-2"><button class="btn btn-outline-secondary">{% translate "Reassign" %}</button></div>
+      <div class="col-span-12 lg:col-span-4"><label class="ui-label">{% translate "New Reviewer" %}<select class="ui-select" name="reviewer" required><option value="">{% translate "Select" %}</option>{% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}</select></label></div>
+      <div class="col-span-12 lg:col-span-6"><label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="2" minlength="3" required></textarea></label></div>
+      <div class="col-span-12 lg:col-span-2"><button class="ui-button ui-button-secondary">{% translate "Reassign" %}</button></div>
     </form>{% endmodule_link %}
   </section>
 {% endif %}
 
-{% if change.decision_at %}<section class="panel mb-3"><h2>{% translate "Registered decision" %}</h2><p class="preline detail-prose">{{ change.decision_notes }}</p><small>{{ change.decision_by.get_full_name|default:change.decision_by.username }} · {{ change.decision_at|date:"SHORT_DATETIME_FORMAT" }}</small></section>{% endif %}
+{% if change.decision_at %}<section class="panel mb-4"><h2>{% translate "Registered decision" %}</h2><p class="preline detail-prose">{{ change.decision_notes }}</p><small>{{ change.decision_by.get_full_name|default:change.decision_by.username }} · {{ change.decision_at|date:"SHORT_DATETIME_FORMAT" }}</small></section>{% endif %}
 
 {% if change.status == 'APPROVED' and 'governance.changes.execute' in capabilities %}
   <section class="panel">
     <h2>{% translate "Result of implementation" %}</h2>
-    <form method="post">{% csrf_token %}<label class="form-label" for="implementation-notes">{% translate "Result of implementation or justification of cancellation/replanning" %}</label><textarea class="form-control mb-3" id="implementation-notes" name="notes" rows="3" required></textarea><div class="d-flex gap-2 flex-wrap"><button class="btn btn-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}" data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% translate "Completed" %}</button><button class="btn btn-outline-danger" formaction="{% url 'management:change-close' change.pk 'failed' %}" data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% translate "Failed" %}</button><button class="btn btn-outline-secondary" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% translate "Cancel Change" %}</button><button class="btn btn-outline-warning" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change will return to editing and will require further evaluation and approval. Continue?" %}">{% translate "Replan" %}</button></div></form>
+    <form method="post">{% csrf_token %}<label class="ui-label" for="implementation-notes">{% translate "Result of implementation or justification of cancellation/replanning" %}</label><textarea class="ui-input mb-4" id="implementation-notes" name="notes" rows="3" required></textarea><div class="flex gap-2 flex-wrap"><button class="ui-button ui-button-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}" data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% translate "Completed" %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'failed' %}" data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% translate "Failed" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% translate "Cancel Change" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change will return to editing and will require further evaluation and approval. Continue?" %}">{% translate "Replan" %}</button></div></form>
   </section>
 {% elif change.implementation_notes %}<section class="panel"><h2>{% translate "Post-implementation review" %}</h2><p class="preline detail-prose">{{ change.implementation_notes }}</p></section>{% endif %}
 {% release_relations change %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

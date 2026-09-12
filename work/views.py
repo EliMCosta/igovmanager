@@ -968,7 +968,7 @@ def planning_action_projects(request, pk):
         project = forms.ModelChoiceField(
             label=gettext("Project"),
             queryset=eligible_projects(action, request.user),
-            widget=forms.Select(attrs={"class": "form-select"}),
+            widget=forms.Select(attrs={"class": "ui-select"}),
         )
 
     form = LinkForm(request.POST or None)

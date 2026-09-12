@@ -3,10 +3,10 @@
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
   <label for="language-select">{% translate "Language" %}</label>
-  <select id="language-select" name="language" class="form-select form-select-sm">
+  <select id="language-select" name="language" class="ui-select">
     <option value="default" {% if locale_preference == 'default' %}selected{% endif %}>{% translate "Organization default" %}</option>
     {% get_current_language as current_language %}
     {% for code, name in available_languages %}<option value="{{ code }}" {% if locale_preference != 'default' and current_language == code %}selected{% endif %}>{{ name }}</option>{% endfor %}
   </select>
-  <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Apply" %}</button>
+  <button type="submit" class="ui-button ui-button-small ui-button-secondary">{% translate "Apply" %}</button>
 </form>

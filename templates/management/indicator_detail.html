@@ -8,24 +8,26 @@
     <span class="eyebrow text-primary">{{ indicator.code }}</span>
     <h1>{{ indicator.name }}</h1>
     <p>{{ indicator.unit|default:_("Organisational Scope") }} · {{ indicator.get_periodicity_display }}</p>
-    <div><span class="badge text-bg-primary">{{ indicator.get_management_level_display }}</span> <span class="badge text-bg-light">{{ indicator.get_nature_display }}</span>{% if not indicator.active %} <span class="badge text-bg-secondary">{% translate "Inactive" %}</span>{% endif %}</div>
+    <div><span class="ui-badge ui-tone-primary">{{ indicator.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ indicator.get_nature_display }}</span>{% if not indicator.active %} <span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</div>
   </div>
-  <div class="d-flex gap-2 flex-wrap">
+  <div class="flex gap-2 flex-wrap">
     {% if 'governance.indicators.update' in capabilities %}
-      {% module_link "management:indicator-edit" hide %}<a class="btn-icon btn btn-outline-primary" href="{% url 'management:indicator-edit' indicator.pk %}" title="{% translate "Edit indicator" %}" aria-label="{% translate "Edit indicator" %}">{% include "_action_icon.html" with name="edit" label=_("Edit indicator") %}</a>{% endmodule_link %}
+      {% module_link "management:indicator-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:indicator-edit' indicator.pk %}" title="{% translate "Edit indicator" %}" aria-label="{% translate "Edit indicator" %}">{% include "_action_icon.html" with name="edit" label=_("Edit indicator") %}</a>{% endmodule_link %}
     {% endif %}
-    {% if indicator.active and 'governance.indicators.create' in capabilities %}{% module_link "management:measurement-create" hide %}<a class="btn btn-primary" href="{% url 'management:measurement-create' indicator.pk %}">{% translate "New measurement" %}</a>{% endmodule_link %}{% endif %}
-    {% if can_publish %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'INDICATOR' indicator.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
+    {% if indicator.active and 'governance.indicators.create' in capabilities %}{% module_link "management:measurement-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:measurement-create' indicator.pk %}">{% translate "New measurement" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_publish %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'INDICATOR' indicator.pk %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<div class="row g-3 mb-3">
-  <div class="col-md-4"><article class="metric-card compact"><span>{% translate "Target" %}</span><strong>{{ indicator.target_value }}</strong><small>{{ indicator.unit_of_measure.display_label }}</small></article></div>
-  <div class="col-md-4"><article class="metric-card compact"><span>{% if indicator.direction == 'EXACT' %}{% translate "Criteria" %}{% else %}{% translate "Attention Range" %}{% endif %}</span><strong>{% if indicator.direction == 'EXACT' %}{% translate "Same as the goal" %}{% else %}{{ indicator.warning_value|default:"—" }}{% endif %}</strong><small>{{ indicator.get_direction_display }}</small></article></div>
-  <div class="col-md-4"><article class="metric-card compact"><span>{% translate "Weight in IMR" %}</span><strong>{{ indicator.weight }}%</strong></article></div>
+
+<div class="grid grid-cols-12 gap-4 mb-4">
+  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>{% translate "Target" %}</span><strong>{{ indicator.target_value }}</strong><small>{{ indicator.unit_of_measure.display_label }}</small></article></div>
+  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>{% if indicator.direction == 'EXACT' %}{% translate "Criteria" %}{% else %}{% translate "Attention Range" %}{% endif %}</span><strong>{% if indicator.direction == 'EXACT' %}{% translate "Same as the goal" %}{% else %}{{ indicator.warning_value|default:"—" }}{% endif %}</strong><small>{{ indicator.get_direction_display }}</small></article></div>
+  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>{% translate "Weight in IMR" %}</span><strong>{{ indicator.weight }}%</strong></article></div>
 </div>
 
-<section class="panel mb-3">
+<section class="panel mb-4">
   <p class="lead detail-prose">{{ indicator.description }}</p>
   <dl class="detail-grid">
     <div><dt>{% translate "Owner" %}</dt><dd>{{ indicator.owner.get_full_name|default:indicator.owner.username }}</dd></div>
@@ -40,19 +42,19 @@
 
 <section class="panel">
   <h2>{% translate "Measurements" %}</h2>
-  <div class="table-responsive operational-table">
-    <table class="table align-middle">
+  <div data-scroll-region class="ui-table-scroll operational-table">
+    <table class="ui-table align-middle">
       <thead><tr><th>{% translate "Period" %}</th><th>{% translate "Amount" %}</th><th>{% translate "Result" %}</th><th>{% translate "Deduction" %}</th><th>{% translate "Source/evidence" %}</th><th>{% translate "Origin of approval" %}</th><th>{% translate "Status" %}</th><th>{% translate "Actions" %}</th></tr></thead>
       <tbody>
         {% for item in measurements %}
           <tr>
             <td data-label="{% translate "Period" %}">{{ item.period_start|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ item.period_end|date:"SHORT_DATE_FORMAT" }}</td>
             <td data-label="{% translate "Amount" %}">{{ item.actual_value }} {{ indicator.unit_of_measure.display_label }}</td>
-            <td data-label="{% translate "Result" %}"><span class="badge text-bg-{{ item.result|status_class }}">{{ item.result_label }}</span></td>
+            <td data-label="{% translate "Result" %}"><span class="ui-badge ui-tone-{{ item.result|status_class }}">{{ item.result_label }}</span></td>
             <td data-label="{% translate "Deduction" %}">{{ item.deduction_amount|money }}</td>
             <td data-label="{% translate "Source/evidence" %}">{% if item.evidence_url %}{% module_link item.evidence_url %}<a href="{{ item.evidence_url }}" rel="noopener">{% translate "Open" %}</a>{% endmodule_link %}{% else %}{{ item.source_reference|default:"—" }}{% endif %}</td>
             <td data-label="{% translate "Origin of approval" %}">{% if item.source_monitoring_period_id %}{% module_link "management:planning-monitoring-detail" %}<a href="{% url 'management:planning-monitoring-detail' item.source_monitoring_period_id %}">{% translate "Follow-up period" %}</a>{% endmodule_link %}{% else %}{% translate "Individual flow" %}{% endif %}</td>
-            <td data-label="{% translate "Status" %}"><span class="badge text-bg-{{ item.state|status_class }}">{{ item.get_state_display }}</span>{% if item.legacy_unplanned %}<small class="d-block">{% translate "Record prior to integrated planning; plan the next measurements." %}</small>{% endif %}</td>
+            <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>{% if item.legacy_unplanned %}<small class="block">{% translate "Record prior to integrated planning; plan the next measurements." %}</small>{% endif %}</td>
             <td data-label="{% translate "Actions" %}">
               {% url 'management:measurement-edit' indicator.pk item.pk as edit_url %}
               {% url 'management:measurement-submit' item.pk as submit_url %}
@@ -73,10 +75,12 @@
   </div>
 </section>
 
-<section class="panel mt-3">
+<section class="panel mt-4">
   <div class="panel-heading"><h2>{% translate "Strategic/Tactic IT Plan Commitments" %}</h2></div>
   {% for item in commitments %}
-    <div class="version-row"><div class="d-flex justify-content-between gap-3"><div><strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="d-block">{% translate "Contextual Meta" %} {{ item.target_value }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· time limit" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }} {% translate "· IT strategic goal" %} {{ item.objective.code }}</span></div><div>{% if item.definition_stale %}<span class="badge text-bg-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="badge text-bg-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="btn btn-sm btn-outline-primary ms-2" href="{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}">{% translate "Open Plan" %}</a>{% endmodule_link %}</div></div></div>
+    <div class="version-row"><div class="flex justify-between gap-4"><div><strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="block">{% translate "Contextual Meta" %} {{ item.target_value }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· time limit" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }} {% translate "· IT strategic goal" %} {{ item.objective.code }}</span></div><div>{% if item.definition_stale %}<span class="ui-badge ui-tone-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-2" href="{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}">{% translate "Open Plan" %}</a>{% endmodule_link %}</div></div></div>
   {% empty %}<p>{% translate "This indicator has not yet been assumed as a commitment to a plan." %}</p>{% endfor %}
 </section>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

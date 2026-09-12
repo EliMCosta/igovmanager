@@ -11,37 +11,38 @@
     <p>{% translate "Select an eligible source within your editorial scope. The preparation creates or updates a draft with the authorized public fields." %}</p>
   </div>
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<form method="get" class="filter-toolbar mb-3" aria-label="{% translate "Filter List" %}">
-  <label class="visually-hidden" for="publication-source-search">{% translate "Search Fonts" %}</label>
+
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">
+  <label class="sr-only" for="publication-source-search">{% translate "Search Fonts" %}</label>
   <div class="filter-search search-input-wrap">
     <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
-    <input class="form-control" id="publication-source-search" type="search" name="q" value="{{ query }}" placeholder="{% translate "Code, name, number or title" %}">
+    <input class="ui-input" id="publication-source-search" type="search" name="q" value="{{ query }}" placeholder="{% translate "Code, name, number or title" %}">
   </div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="form-label" for="publication-source-type">{% translate "Type" %}</label>
-          <select class="form-select" id="publication-source-type" name="type">
+        <div class="filter-field"><label class="ui-label" for="publication-source-type">{% translate "Type" %}</label>
+          <select class="ui-select" id="publication-source-type" name="type">
           <option value="">{% translate "All types" %}</option>
           {% for value, label in type_choices %}<option value="{{ value }}"{% if selected_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></div>
-        <div class="filter-field"><label class="form-label" for="publication-source-unit">{% translate "Unit" %}</label>
-          <select class="form-select" id="publication-source-unit" name="unit">
+        <div class="filter-field"><label class="ui-label" for="publication-source-unit">{% translate "Unit" %}</label>
+          <select class="ui-select" id="publication-source-unit" name="unit">
           <option value="">{% translate "All units" %}</option>
           {% for value, label in unit_options %}<option value="{{ value }}"{% if selected_unit == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></div>
       </div>
-      <button class="btn-icon btn btn-primary" type="submit" title="{% translate "Apply Filters" %}" aria-label="{% translate "Apply Filters" %}">{% include "_action_icon.html" with name="filter" label=_("Apply Filters") %}</button>
     </div>
   </details>
-  <button class="btn-icon btn btn-outline-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
+  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
 
-<div class="panel table-responsive operational-table">
-  <table class="table align-middle">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
+  <table class="ui-table align-middle">
     <thead><tr><th>{% translate "Source" %}</th><th>{% translate "Type" %}</th><th>{% translate "Scope" %}</th><th>{% translate "Editorial status" %}</th><th>{% translate "Action" %}</th></tr></thead>
     <tbody>
       {% for item in page %}
@@ -50,15 +51,15 @@
           <td data-label="{% translate "Type" %}">{{ item.type_label }}</td>
           <td data-label="{% translate "Scope" %}">{{ item.unit_label }}</td>
           <td data-label="{% translate "Editorial status" %}">
-            {% if item.publication %}<span class="badge text-bg-{{ item.publication.state|status_class }}">{{ item.publication.get_state_display }}</span>{% else %}<span class="text-muted">{% translate "Not yet prepared" %}</span>{% endif %}
+            {% if item.publication %}<span class="ui-badge ui-tone-{{ item.publication.state|status_class }}">{{ item.publication.get_state_display }}</span>{% else %}<span class="text-muted">{% translate "Not yet prepared" %}</span>{% endif %}
           </td>
           <td data-label="{% translate "Action" %}">
             {% if item.publication.state == 'REVIEW' %}
-              {% module_link "management:publication-detail" hide %}<a class="btn-icon btn btn-sm btn-outline-primary" title="{% translate "Open revision" %}" aria-label="{% blocktranslate with value0=item.title %}Open review: {{ value0 }}{% endblocktranslate %}" href="{% url 'management:publication-detail' item.publication.pk %}">{% include "_action_icon.html" with name="open" label=_("Open revision") %}</a>{% endmodule_link %}
+              {% module_link "management:publication-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary" title="{% translate "Open revision" %}" aria-label="{% blocktranslate with value0=item.title %}Open review: {{ value0 }}{% endblocktranslate %}" href="{% url 'management:publication-detail' item.publication.pk %}">{% include "_action_icon.html" with name="open" label=_("Open revision") %}</a>{% endmodule_link %}
             {% else %}
               {% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' item.resource_type item.resource_id %}">
                 {% csrf_token %}
-                <button class="btn btn-sm btn-primary" type="submit">{% if item.publication %}{% translate "Update draft" %}{% else %}{% translate "Ready" %}{% endif %}</button>
+                <button class="ui-button ui-button-small ui-button-primary" type="submit">{% if item.publication %}{% translate "Update draft" %}{% else %}{% translate "Ready" %}{% endif %}</button>
               </form>{% endmodule_link %}
             {% endif %}
           </td>
@@ -71,3 +72,5 @@
 </div>
 {% include "management/_pagination.html" %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

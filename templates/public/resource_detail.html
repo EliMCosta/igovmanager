@@ -3,8 +3,8 @@
 {% load govtic %}
 {% block title %}{{ snapshot.title }} {% translate "· ICT Governance" %}{% endblock %}
 {% block content %}
-<section class="page-heading"><div class="container"><span class="eyebrow">{% translate "Published information" %}</span><h1>{{ snapshot.title }}</h1><p>{% translate "Version" %} {{ snapshot.revision }} {% translate "· published in" %} {{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }}</p></div></section>
-<section class="container section-space">
+<section class="page-heading"><div class="page-container"><span class="eyebrow">{% translate "Published information" %}</span><h1>{{ snapshot.title }}</h1><p>{% translate "Version" %} {{ snapshot.revision }} {% translate "· published in" %} {{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }}</p></div></section>
+<section class="page-container section-space">
   <div class="detail-panel">
   {% if resource_type == 'SERVICE' %}
     <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
@@ -31,7 +31,7 @@
       <div class="detail-field-wide"><dt>{% translate "Inputs" %}</dt><dd class="preline">{{ snapshot.payload.inputs }}</dd></div>
       <div class="detail-field-wide"><dt>{% translate "Outputs" %}</dt><dd class="preline">{{ snapshot.payload.outputs }}</dd></div>
     </dl>
-    <h2 class="mt-4">{% translate "Related services" %}</h2>
+    <h2 class="mt-6">{% translate "Related services" %}</h2>
     {% for item in related_services %}<div class="person-row"><a href="{{ item.get_absolute_url }}">{{ item.payload.name }}</a><span>{{ item.payload.service_type|snapshot_label:"ServiceType" }}</span></div>{% empty %}<p>{% translate "No related service is published." %}</p>{% endfor %}
   {% elif resource_type == 'SUPPLIER' %}
     <dl class="detail-grid">
@@ -53,13 +53,13 @@
   {% endif %}
   </div>
   {% if resource_type == 'SERVICE' %}
-    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:services' %}" title="{% translate "Back to services" %}" aria-label="{% translate "Back to services" %}">{% include "_action_icon.html" with name="back" label=_("Back to services") %}</a>
+    <a class="ui-button ui-button-secondary mt-6" href="{% url 'public:services' %}" title="{% translate "Back to services" %}" aria-label="{% translate "Back to services" %}">{% include "_action_icon.html" with name="back" label=_("Back to services") %}</a>
   {% elif resource_type == 'PROCESS' %}
-    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:processes' %}" title="{% translate "Back to processes" %}" aria-label="{% translate "Back to processes" %}">{% include "_action_icon.html" with name="back" label=_("Back to processes") %}</a>
+    <a class="ui-button ui-button-secondary mt-6" href="{% url 'public:processes' %}" title="{% translate "Back to processes" %}" aria-label="{% translate "Back to processes" %}">{% include "_action_icon.html" with name="back" label=_("Back to processes") %}</a>
   {% elif resource_type == 'SUPPLIER' %}
-    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:suppliers' %}" title="{% translate "Return to suppliers" %}" aria-label="{% translate "Return to suppliers" %}">{% include "_action_icon.html" with name="back" label=_("Return to suppliers") %}</a>
+    <a class="ui-button ui-button-secondary mt-6" href="{% url 'public:suppliers' %}" title="{% translate "Return to suppliers" %}" aria-label="{% translate "Return to suppliers" %}">{% include "_action_icon.html" with name="back" label=_("Return to suppliers") %}</a>
   {% else %}
-    <a class="btn-icon btn btn-outline-primary mt-4" href="{% url 'public:contracts' %}" title="{% translate "Return to contracts" %}" aria-label="{% translate "Return to contracts" %}">{% include "_action_icon.html" with name="back" label=_("Return to contracts") %}</a>
+    <a class="ui-button ui-button-secondary mt-6" href="{% url 'public:contracts' %}" title="{% translate "Return to contracts" %}" aria-label="{% translate "Return to contracts" %}">{% include "_action_icon.html" with name="back" label=_("Return to contracts") %}</a>
   {% endif %}
 </section>
 {% endblock %}

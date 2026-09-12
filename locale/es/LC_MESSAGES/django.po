@@ -36252,3 +36252,139 @@ msgstr ""
 #: work/views.py:1097
 msgid "Create and bind project"
 msgstr "Crear y vincular proyecto"
+
+#: templates/public/home.html
+msgid "Search services"
+msgstr "Buscar servicios"
+
+#: templates/public/home.html
+msgid "Search by name or description"
+msgstr "Busque por nombre o descripción"
+
+#: templates/public/home.html
+msgid "Public catalogs"
+msgstr "Catálogos públicos"
+
+#: templates/management/_project_tabs.html
+msgid "Project sections"
+msgstr "Secciones del proyecto"
+
+msgid "About %(label)s"
+msgstr "Acerca de %(label)s"
+
+msgid "Access and support"
+msgstr "Acceso y soporte"
+
+msgid "Additional information"
+msgstr "Información adicional"
+
+msgid "Alignment"
+msgstr "Alineación"
+
+msgid "Approval and validity"
+msgstr "Aprobación y vigencia"
+
+msgid "Assignment and schedule"
+msgstr "Asignación y plazos"
+
+msgid "Contact"
+msgstr "Contacto"
+
+msgid "Continuity and review"
+msgstr "Continuidad y revisión"
+
+msgid "Controls and sources"
+msgstr "Controles y fuentes"
+
+msgid "Controls in scope"
+msgstr "Controles en el alcance"
+
+msgid "Credentials"
+msgstr "Credenciales"
+
+msgid "Dates"
+msgstr "Fechas"
+
+msgid "Decision and publication"
+msgstr "Decisión y publicación"
+
+msgid "Delivery approach"
+msgstr "Enfoque de entrega"
+
+msgid "Findings and actions"
+msgstr "Hallazgos y acciones"
+
+msgid "Follow-up"
+msgstr "Seguimiento"
+
+msgid "Governance limits"
+msgstr "Límites de gobernanza"
+
+msgid "Governance requirements"
+msgstr "Requisitos de gobernanza"
+
+msgid "Institutional direction"
+msgstr "Dirección institucional"
+
+msgid "Language and regional settings"
+msgstr "Idioma y configuración regional"
+
+msgid "Local guidance"
+msgstr "Orientaciones locales"
+
+msgid "Need and expected outcome"
+msgstr "Necesidad y resultado esperado"
+
+msgid "Performance"
+msgstr "Desempeño"
+
+msgid "Period and value"
+msgstr "Período e importe"
+
+msgid "Plan and period"
+msgstr "Plan y período"
+
+msgid "Process operation"
+msgstr "Operación del proceso"
+
+msgid "Procurement and renewal"
+msgstr "Contratación y renovación"
+
+msgid "Related information"
+msgstr "Información relacionada"
+
+msgid "Required fields are marked with an asterisk (*)."
+msgstr "Los campos obligatorios están marcados con un asterisco (*)."
+
+msgid "Resources"
+msgstr "Recursos"
+
+msgid "Response and remediation"
+msgstr "Respuesta y corrección"
+
+msgid "Responsibility and deadline"
+msgstr "Responsabilidad y plazo"
+
+msgid "Responsibility and execution"
+msgstr "Responsabilidad y ejecución"
+
+msgid "Responsibility and schedule"
+msgstr "Responsabilidad y calendario"
+
+msgid "Risk assessment"
+msgstr "Evaluación de riesgos"
+
+msgid "Risk classification"
+msgstr "Clasificación de riesgos"
+
+msgid "Scope and period"
+msgstr "Alcance y período"
+
+msgid "Security and synchronization"
+msgstr "Seguridad y sincronización"
+
+msgid "Test definition"
+msgstr "Definición de la prueba"
+
+msgid "Validity and review"
+msgstr "Vigencia y revisión"

@@ -9,7 +9,12 @@ from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext
 
+from core.form_presentation import field_describedby, field_presentation, form_layout
+
 register = template.Library()
+register.filter("field_presentation", field_presentation)
+register.filter("field_describedby", field_describedby)
+register.simple_tag(form_layout)
 
 ACTION_ICON_PATHS = {
     "next": "M5 12h14m-6-6 6 6-6 6",
@@ -61,6 +66,30 @@ def form_field_anchor(bound_field) -> str:
 
 
 @register.filter
+def render_field(bound_field):
+    """Apply shared controls to every Django widget, including plain forms."""
+    widget = bound_field.field.widget
+    if isinstance(widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)):
+        control_class = ""
+    elif isinstance(widget, forms.CheckboxInput):
+        control_class = "ui-choice"
+    elif isinstance(widget, forms.Select):
+        control_class = "ui-select"
+    else:
+        control_class = "ui-input"
+    classes = widget.attrs.get("class", "").split()
+    if control_class and control_class not in classes:
+        classes.append(control_class)
+    attrs = {"class": " ".join(classes)}
+    described_by = field_describedby(bound_field)
+    if described_by:
+        attrs["aria-describedby"] = described_by
+    if isinstance(widget, forms.Textarea) and str(widget.attrs.get("rows", 10)) == "10":
+        attrs["rows"] = 4
+    return bound_field.as_widget(attrs=attrs)
+
+
+@register.filter
 def form_field_classes(bound_field) -> str:
     """Return layout classes based on the actual widget, not only its input type."""
     widget = bound_field.field.widget
@@ -72,7 +101,8 @@ def form_field_classes(bound_field) -> str:
     if getattr(widget, "use_fieldset", False):
         classes.append("form-field-choice")
     if isinstance(widget, forms.CheckboxInput):
-        classes.append("form-check")
+        classes.append("ui-check")
+    classes.append(f"form-size-{field_presentation(bound_field)['size']}")
     return " ".join(classes)
 
 

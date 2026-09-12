@@ -11,6 +11,20 @@ from .ppm_services import group_creation_units, kind_of, visible
 
 
 class GroupForm(forms.ModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("code", "title", "description", "objective")},
+        {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "manager")},
+        {
+            "title": gettext_lazy("Schedule"),
+            "fields": ("planned_start", "planned_end", "status", "link_context"),
+        },
+    )
+    field_presentation = {
+        "code": {"size": "medium"},
+        "title": {"size": "wide"},
+        "status": {"size": "compact"},
+    }
+
     class Meta:
         model = Program
         fields = [

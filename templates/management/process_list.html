@@ -4,11 +4,13 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{% translate "Portfolio" %}</span><h1>{% translate "Processes" %}</h1><p>{% translate "governed catalog of information technology processes." %}</p></div>
-  {% if 'portfolio.processes.create' in capabilities %}{% module_link "management:process-create" hide %}<a class="btn btn-primary" href="{% url 'management:process-create' %}">{% translate "New Case" %}</a>{% endmodule_link %}{% endif %}
+  {% if 'portfolio.processes.create' in capabilities %}{% module_link "management:process-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:process-create' %}">{% translate "New Case" %}</a>{% endmodule_link %}{% endif %}
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 {% include "management/_list_filters.html" %}
-<div class="panel table-responsive">
-  <table class="table table-hover align-middle">
+<div data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table ui-table-hover align-middle">
     <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Process" %}</th><th>{% translate "Macroprocess" %}</th><th>{% translate "Category" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Criticality" %}</th><th>{% translate "Lifecycle" %}</th><th>{% translate "Next revision" %}</th></tr></thead>
     <tbody>
       {% for process in page %}
@@ -22,9 +24,11 @@
         <td>{{ process.get_lifecycle_display }}</td>
         <td>{% if process.review_overdue %}<span class="text-danger">{{ process.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}</td>
       </tr>
-      {% empty %}<tr><td colspan="8" class="py-4 text-center text-muted">{% translate "No lawsuits found." %}</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="8" class="py-6 text-center text-muted">{% translate "No lawsuits found." %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
 {% include "management/_pagination.html" %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

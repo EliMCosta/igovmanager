@@ -30,7 +30,7 @@ Os objetivos e critérios estão em [Histórias de usuário](historias-de-usuari
 | `compliance` | Catálogo SCF, programas, linhas de base, controles, campanhas, avaliações, evidências, achados, auditorias externas, diligências e relatórios. |
 | `work` | Projetos, equipes, tarefas manuais e derivadas, filas de tarefas por papel/permissão, colaboração e vínculos operacionais com ações de planejamento. |
 | `integrations` | Clientes GLPI 10/11, webhooks, mapeamentos, sincronização e conciliação de conflitos. |
-| `templates` e `static` | Interfaces pública e de gestão, com Bootstrap, HTMX e Cytoscape empacotados localmente. |
+| `templates` e `static` | Interfaces pública e de gestão, com Tailwind CSS compilado, HTMX e Cytoscape empacotados localmente. |
 
 ## Interfaces
 

@@ -122,7 +122,7 @@ test("avaliação exige testes e evidência válida, congela a submissão e expo
   const url = WEB + `avaliacoes/${assessment.id}/`;
   await page.goto(url);
   await page.getByRole("button", { name: "Submeter avaliação", exact: true }).click();
-  await expect(page.locator(".alert-danger")).toContainText("resultado geral");
+  await expect(page.locator(".ui-alert-danger")).toContainText("resultado geral");
   await page.getByRole("link", { name: "Executar avaliação", exact: true }).click();
   await page.locator('#id_result').selectOption("CONFORME");
   await page.locator('#id_actual_maturity').fill("3");
@@ -130,7 +130,7 @@ test("avaliação exige testes e evidência válida, congela a submissão e expo
   for (const field of await page.locator('select[name$="-result"]').all()) await field.selectOption("PASS");
   await page.getByRole("button", { name: "Salvar rascunho", exact: true }).click();
   await page.getByRole("button", { name: "Salvar e submeter", exact: true }).click();
-  await expect(page.locator(".alert-warning")).toContainText("evidência");
+  await expect(page.locator(".ui-alert-warning")).toContainText("evidência");
   const content = Buffer.from("Evidência de aceitação: amostra conforme.\n");
   await mutate(page, "post", "evidencias/", { assessment: assessment.id, title: "Arquivo inválido", file: { name: "falso.pdf", mimeType: "application/pdf", buffer: content } }, 400, true);
   const evidence = await mutate(page, "post", "evidencias/", { assessment: assessment.id, title: "Amostra conforme", file: { name: "amostra.txt", mimeType: "text/plain", buffer: content } }, 201, true);
@@ -277,7 +277,7 @@ test("achado externo preserva o registro e mantém revisão independente da resp
   await session(page, "diego.arquiteto");
   await page.goto(url);
   await submitForm(page, 'form[action$="/mover/COMPLETED/"]', { completion_notes: "Registros revisados" }, "Concluir providência");
-  await expect(page.locator(".alert-danger")).toContainText("evidência");
+  await expect(page.locator(".ui-alert-danger")).toContainText("evidência");
   const evidenceForm = page.locator('form[action$="/mover/COMPLETED/"]');
   await evidenceForm.locator('[name="title"]').fill("Registro da correção");
   await evidenceForm.locator('[name="url"]').fill("https://example.org/correction");
@@ -289,7 +289,7 @@ test("achado externo preserva o registro e mantém revisão independente da resp
   await page.goto(url);
   await submitForm(page, 'form[action*="/respostas-achado/"][action$="/aprovar/"]', { notes: "Resposta validada" }, "Aprovar resposta");
   await submitForm(page, 'form[action*="/respostas-achado/"][action$="/enviar/"]', { delivery_reference: "PROTOCOLO-ACHADO" }, "Registrar envio");
-  await expect(page.locator(".alert-danger")).toContainText("prorrogação pendente");
+  await expect(page.locator(".ui-alert-danger")).toContainText("prorrogação pendente");
   await mutate(page, "post", `prorrogacoes-achados/${extension.id}/aprovar/`, {});
   await page.reload();
   await submitForm(page, 'form[action*="/respostas-achado/"][action$="/enviar/"]', { delivery_reference: "PROTOCOLO-ACHADO" }, "Registrar envio");

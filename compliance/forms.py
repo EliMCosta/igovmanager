@@ -140,11 +140,11 @@ class ComplianceStyledForm(forms.ModelForm):
             if isinstance(field.widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)):
                 pass
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.setdefault("class", "form-check-input")
+                field.widget.attrs.setdefault("class", "ui-choice")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
-                field.widget.attrs.setdefault("class", "form-select")
+                field.widget.attrs.setdefault("class", "ui-select")
             else:
-                field.widget.attrs.setdefault("class", "form-control")
+                field.widget.attrs.setdefault("class", "ui-input")
             if isinstance(field, (forms.ModelChoiceField, forms.ModelMultipleChoiceField)):
                 current_id = getattr(self.instance, f"{name}_id", None) if self.instance else None
                 if field.queryset.model is get_user_model():
@@ -160,7 +160,7 @@ class CatalogUploadForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["file"].widget.attrs.update({"class": "form-control", "accept": ".csv,text/csv"})
+        self.fields["file"].widget.attrs.update({"class": "ui-input", "accept": ".csv,text/csv"})
         self.fields["file"].help_text = gettext("CSV official at UTF-8, with up to 20 MiB.")
 
     def clean_file(self):
@@ -173,6 +173,12 @@ class CatalogUploadForm(forms.Form):
 
 
 class ProgramForm(ComplianceStyledForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("code", "name", "description")},
+        {"title": gettext_lazy("Scope"), "fields": ("unit", "parent")},
+    )
+    field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
+
     class Meta:
         model = ComplianceProgram
         fields = ["code", "name", "description", "unit", "parent"]
@@ -195,9 +201,9 @@ class BaselineCreateForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.program = program
         self.fields["release"].queryset = SCFCatalogRelease.objects.all()
-        self.fields["release"].widget.attrs["class"] = "form-select"
-        self.fields["parent_revision"].widget.attrs["class"] = "form-select"
-        self.fields["notes"].widget.attrs["class"] = "form-control"
+        self.fields["release"].widget.attrs["class"] = "ui-select"
+        self.fields["parent_revision"].widget.attrs["class"] = "ui-select"
+        self.fields["notes"].widget.attrs["class"] = "ui-input"
         if program and program.parent_id:
             self.fields["parent_revision"].queryset = program.parent.baselines.filter(state="ACTIVE")
             if program.parent.current_baseline_id:
@@ -240,8 +246,8 @@ class BaselineRequirementForm(forms.Form):
                 .select_related("document")
             )
         for field in self.fields.values():
-            field.widget.attrs.setdefault("class", "form-select")
-        self.fields["rationale"].widget.attrs["class"] = "form-control"
+            field.widget.attrs.setdefault("class", "ui-select")
+        self.fields["rationale"].widget.attrs["class"] = "ui-input"
 
     def clean(self):
         data = super().clean()
@@ -301,6 +307,26 @@ class ControlResponsibilityForm(ComplianceStyledForm):
 
 
 class ProgramControlForm(ComplianceStyledForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Responsibility and execution"),
+            "fields": ("owner", "execution_mode", "cadence", "next_due", "target_maturity"),
+        },
+        {"title": gettext_lazy("Local guidance"), "fields": ("local_title", "implementation_guidance")},
+        {
+            "title": gettext_lazy("Related information"),
+            "fields": (
+                "services",
+                "products",
+                "applications",
+                "configuration_items",
+                "processes",
+                "contracts",
+            ),
+            "secondary": True,
+        },
+    )
+
     class Meta:
         model = ProgramControl
         fields = [
@@ -354,10 +380,18 @@ class BaselineDefaultsForm(forms.Form):
         if baseline:
             self.fields["owner"].queryset = _active_users_for_program(baseline.program)
         for field in self.fields.values():
-            field.widget.attrs["class"] = "form-select"
+            field.widget.attrs["class"] = "ui-select"
 
 
 class ControlTestForm(ComplianceStyledForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Test definition"),
+            "fields": ("name", "objective", "procedure", "expected_result"),
+        },
+        {"title": gettext_lazy("Execution"), "fields": ("default_executor", "active", "sort_order")},
+    )
+
     class Meta:
         model = ControlTest
         fields = [
@@ -375,7 +409,7 @@ class AssessmentTestForm(forms.Form):
     test = forms.ModelChoiceField(
         queryset=ControlTest.objects.none(),
         label=gettext_lazy("Test"),
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.Select(attrs={"class": "ui-select"}),
     )
 
     def __init__(self, *args, assessment, **kwargs):
@@ -387,6 +421,11 @@ class AssessmentTestForm(forms.Form):
 
 
 class CampaignForm(ComplianceStyledForm):
+    layout_sections = (
+        {"title": gettext_lazy("Campaign"), "fields": ("name", "starts_on", "due_date", "reviewer")},
+        {"title": gettext_lazy("Controls in scope"), "fields": ("domains", "sources", "controls")},
+    )
+
     reviewer = forms.ModelChoiceField(
         label=gettext_lazy("2nd row reviewer"), queryset=get_user_model().objects.none(), required=False
     )
@@ -470,7 +509,7 @@ class CampaignForm(ComplianceStyledForm):
                 ),
             }
         for name in ("reviewer", "domains", "sources", "controls"):
-            self.fields[name].widget.attrs["class"] = "form-select"
+            self.fields[name].widget.attrs["class"] = "ui-select"
 
     def clean(self):
         cleaned_data = super().clean()
@@ -531,6 +570,15 @@ TestExecutionFormSet = forms.modelformset_factory(TestExecution, form=TestExecut
 
 
 class EvidenceForm(forms.Form):
+    layout_sections = (
+        {"title": gettext_lazy("Evidence"), "fields": ("title", "description", "file", "url")},
+        {
+            "title": gettext_lazy("Related information"),
+            "fields": ("erl_code", "supersedes", "shared_with_descendants"),
+            "secondary": True,
+        },
+    )
+
     title = forms.CharField(label=gettext_lazy("Title"), max_length=240)
     description = forms.CharField(
         label=gettext_lazy("Description"), widget=forms.Textarea(attrs={"rows": 3}), required=False
@@ -561,11 +609,11 @@ class EvidenceForm(forms.Form):
         self.fields["erl_code"].choices = choices
         for field in self.fields.values():
             if isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs["class"] = "form-check-input"
+                field.widget.attrs["class"] = "ui-choice"
             elif isinstance(field.widget, forms.Select):
-                field.widget.attrs["class"] = "form-select"
+                field.widget.attrs["class"] = "ui-select"
             else:
-                field.widget.attrs["class"] = "form-control"
+                field.widget.attrs["class"] = "ui-input"
 
     def clean(self):
         data = super().clean()
@@ -582,7 +630,7 @@ class ReviewForm(forms.Form):
     def __init__(self, *args, required=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["notes"].required = required
-        self.fields["notes"].widget.attrs["class"] = "form-control"
+        self.fields["notes"].widget.attrs["class"] = "ui-input"
 
 
 class AssessmentReviewForm(ReviewForm):
@@ -626,11 +674,11 @@ class AssessmentReviewForm(ReviewForm):
                     self.fields.pop(name)
         for field in self.fields.values():
             field.widget.attrs["class"] = (
-                "form-check-input"
+                "ui-choice"
                 if isinstance(field.widget, forms.CheckboxInput)
-                else "form-select"
+                else "ui-select"
                 if isinstance(field.widget, forms.Select)
-                else "form-control"
+                else "ui-input"
             )
 
     def clean(self):
@@ -697,6 +745,13 @@ class FindingForm(ComplianceStyledForm):
 
 
 class ExternalAuditReportForm(ComplianceStyledForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("reference", "title")},
+        {"title": gettext_lazy("Dates"), "fields": ("issued_on", "received_on", "response_due_date")},
+        {"title": gettext_lazy("Document"), "fields": ("file", "notes")},
+    )
+    field_presentation = {"reference": {"size": "medium"}, "title": {"size": "wide"}}
+
     class Meta:
         model = ExternalAuditReport
         fields = [
@@ -726,6 +781,13 @@ class ExternalAuditReportForm(ComplianceStyledForm):
 
 
 class ExternalAuditEngagementForm(ComplianceStyledForm):
+    layout_sections = (
+        {"title": gettext_lazy("Identification"), "fields": ("reference", "title", "audit_firm")},
+        {"title": gettext_lazy("Scope and period"), "fields": ("scope", "starts_on", "expected_report_on")},
+        {"title": gettext_lazy("Additional information"), "fields": ("notes",), "secondary": True},
+    )
+    field_presentation = {"reference": {"size": "medium"}, "title": {"size": "wide"}}
+
     class Meta:
         model = ExternalAuditEngagement
         fields = [
@@ -753,6 +815,15 @@ class ExternalAuditEngagementForm(ComplianceStyledForm):
 
 
 class ExternalAuditDiligenceForm(ComplianceStyledForm):
+    layout_sections = (
+        {"title": gettext_lazy("Request"), "fields": ("reference", "title", "request_text")},
+        {
+            "title": gettext_lazy("Responsibility and deadline"),
+            "fields": ("owner", "received_on", "response_due_date"),
+        },
+    )
+    field_presentation = {"reference": {"size": "medium"}, "title": {"size": "wide"}}
+
     class Meta:
         model = ExternalAuditDiligence
         fields = [
@@ -820,6 +891,15 @@ class ExternalAuditDiligenceExtensionForm(ComplianceStyledForm):
 
 
 class ExternalFindingForm(ComplianceStyledForm):
+    layout_sections = (
+        {"title": gettext_lazy("Finding"), "fields": ("reference", "title", "description", "recommendation")},
+        {
+            "title": gettext_lazy("Response and remediation"),
+            "fields": ("severity", "owner", "response_due_date", "remediation_due_date"),
+        },
+    )
+    field_presentation = {"reference": {"size": "medium"}, "title": {"size": "wide"}}
+
     class Meta:
         model = ComplianceFinding
         fields = [
@@ -852,6 +932,11 @@ class ExternalFindingForm(ComplianceStyledForm):
 
 
 class FindingActionForm(ComplianceStyledForm):
+    layout_sections = (
+        {"title": gettext_lazy("Action"), "fields": ("title", "description")},
+        {"title": gettext_lazy("Responsibility and deadline"), "fields": ("owner", "due_date")},
+    )
+
     class Meta:
         model = FindingAction
         fields = ["title", "description", "owner", "due_date"]
@@ -907,7 +992,7 @@ class FindingResponseForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["response_text"].widget.attrs["class"] = "form-control"
+        self.fields["response_text"].widget.attrs["class"] = "ui-input"
 
 
 class FindingResponseReviewForm(forms.Form):
@@ -918,7 +1003,7 @@ class FindingResponseReviewForm(forms.Form):
     def __init__(self, *args, required=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["notes"].required = required
-        self.fields["notes"].widget.attrs["class"] = "form-control"
+        self.fields["notes"].widget.attrs["class"] = "ui-input"
 
 
 class FindingResponseSendForm(forms.Form):
@@ -928,7 +1013,7 @@ class FindingResponseSendForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["delivery_reference"].widget.attrs["class"] = "form-control"
+        self.fields["delivery_reference"].widget.attrs["class"] = "ui-input"
 
 
 class FindingActionCompletionForm(forms.Form):
@@ -936,7 +1021,7 @@ class FindingActionCompletionForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["completion_notes"].widget.attrs["class"] = "form-control"
+        self.fields["completion_notes"].widget.attrs["class"] = "ui-input"
 
 
 class FindingActionEvidenceForm(forms.Form):
@@ -950,7 +1035,7 @@ class FindingActionEvidenceForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
-            field.widget.attrs["class"] = "form-control"
+            field.widget.attrs["class"] = "ui-input"
 
     def clean(self):
         data = super().clean()
@@ -980,7 +1065,7 @@ class RiskLinkForm(forms.Form):
         if program and program.unit_id and not (user and central_manager(user)):
             queryset = queryset.filter(unit_id=program.unit_id)
         self.fields["risks"].queryset = queryset
-        self.fields["risks"].widget.attrs["class"] = "form-select"
+        self.fields["risks"].widget.attrs["class"] = "ui-select"
         if finding and not self.is_bound:
             self.fields["risks"].initial = finding.risks.all()
 
@@ -1002,8 +1087,8 @@ class ReportRequestForm(forms.Form):
         self.program = program
         self.fields["campaign"].queryset = program.campaigns.all()
         self.fields["campaign"].label_from_instance = lambda campaign: campaign.name
-        self.fields["campaign"].widget.attrs["class"] = "form-select"
-        self.fields["format"].widget.attrs["class"] = "form-select"
+        self.fields["campaign"].widget.attrs["class"] = "ui-select"
+        self.fields["format"].widget.attrs["class"] = "ui-select"
 
     def clean(self):
         data = super().clean()

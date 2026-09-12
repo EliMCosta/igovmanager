@@ -1,7 +1,7 @@
 {% load i18n %}
 {% load govtic %}
 {% if form.errors %}
-<div class="alert alert-danger error-summary" role="alert" tabindex="-1" data-error-summary>
+<div data-error-message class="ui-alert ui-alert-danger error-summary" role="alert" tabindex="-1" data-error-summary>
   <strong>{% translate "Review the indicated fields before continuing." %}</strong>
   <ul class="mb-0 mt-2">
     {% for field in form %}{% for error in field.errors %}<li>{% if not field.is_hidden %}<a href="#{{ field|form_field_anchor }}">{{ field.label }}: {{ error }}</a>{% else %}{{ field.label }}: {{ error }}{% endif %}</li>{% endfor %}{% endfor %}

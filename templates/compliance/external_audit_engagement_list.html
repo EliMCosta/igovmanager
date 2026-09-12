@@ -7,10 +7,12 @@
   <div><h1>{% translate "External audits" %}</h1><p>{% translate "Independent audit campaigns, their prior diligence and the reports subsequently received." %}</p></div>
   {% include "compliance/_creation_menu.html" with label=_("New external audit") prompt=_("Choose the audited program.") options=creation_options only %}
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 <div class="workflow-hint" role="note"><strong>{% translate "Next steps:" %}</strong> {% translate "open the audit set up to record diligence and then the reports received." %}</div>
 {% include "management/_list_filters.html" %}
-<div class="panel table-responsive">
-  <table class="table">
+<div data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table">
     <thead><tr><th>{% translate "Reference" %}</th><th>{% translate "Company" %}</th><th>{% translate "Program" %}</th><th>{% translate "Start" %}</th><th>{% translate "Diligences" %}</th><th>{% translate "Reports" %}</th><th>{% translate "Status" %}</th></tr></thead>
     <tbody>
       {% for item in engagements %}
@@ -25,3 +27,5 @@
 </div>
 {% include "management/_pagination.html" %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

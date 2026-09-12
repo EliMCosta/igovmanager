@@ -9,8 +9,8 @@
     <h1>{{ plan.title }}</h1>
     <p>{% if plan.product %}{% portfolio_reference plan.product as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.application %}{% portfolio_reference plan.application as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.configuration_item %}{% portfolio_reference plan.configuration_item as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.process %}{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' plan.process.pk %}">{{ plan.process.name }}</a>{% endmodule_link %}{% else %}{% module_link "management:service-detail" %}<a href="{% url 'management:service-detail' plan.service.pk %}">{{ plan.service.name }}</a>{% endmodule_link %}{% endif %} · {{ plan.get_status_display }}</p>
   </div>
-  <div class="d-flex gap-2 flex-wrap">
-    {% if can_operate %}{% module_link "management:continuity-exercise-create" hide %}<a class="btn btn-outline-primary" href="{% url 'management:continuity-exercise-create' plan.pk %}">{% translate "Planning exercise" %}</a>{% endmodule_link %}{% endif %}
+  <div class="flex gap-2 flex-wrap">
+    {% if can_operate %}{% module_link "management:continuity-exercise-create" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:continuity-exercise-create' plan.pk %}">{% translate "Planning exercise" %}</a>{% endmodule_link %}{% endif %}
     {% url 'management:continuity-edit' plan.pk as edit_url %}
     {% url 'management:continuity-submit' plan.pk as submit_url %}
     {% url 'management:continuity-return' plan.pk as return_url %}
@@ -19,25 +19,27 @@
     {% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve plan") csrf_token=csrf_token only %}
     {% if can_operate %}
       <details class="workflow-action">
-        <summary class="btn btn-outline-danger">{% translate "Withdraw Plan" %}</summary>
-        {% module_link "management:continuity-retire" hide %}<form method="post" action="{% url 'management:continuity-retire' plan.pk %}" class="workflow-popover">{% csrf_token %}<label class="form-label">{% translate "Reason" %}<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label><button class="btn btn-danger" data-confirm="{% translate "Do you confirm the withdrawal of this plan?" %}">{% translate "Confirm withdrawal" %}</button></form>{% endmodule_link %}
+        <summary class="ui-button ui-button-destructive">{% translate "Withdraw Plan" %}</summary>
+        {% module_link "management:continuity-retire" hide %}<form method="post" action="{% url 'management:continuity-retire' plan.pk %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-danger" data-confirm="{% translate "Do you confirm the withdrawal of this plan?" %}">{% translate "Confirm withdrawal" %}</button></form>{% endmodule_link %}
       </details>
     {% endif %}
   </div>
 </div>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
 
 {% if plan.return_reason %}
-  <div class="alert alert-warning"><strong>{% translate "Last return:" %}</strong> {{ plan.return_reason }}{% if plan.returned_by %} · {{ plan.returned_by.get_full_name|default:plan.returned_by.username }}{% endif %}</div>
+  <div class="ui-alert ui-alert-warning"><strong>{% translate "Last return:" %}</strong> {{ plan.return_reason }}{% if plan.returned_by %} · {{ plan.returned_by.get_full_name|default:plan.returned_by.username }}{% endif %}</div>
 {% endif %}
-{% if plan.retire_reason %}<div class="alert alert-secondary"><strong>{% translate "Withdrawn:" %}</strong> {{ plan.retire_reason }}{% if plan.retired_by %} · {{ plan.retired_by.get_full_name|default:plan.retired_by.username }} {% translate "ed" %} {{ plan.retired_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</div>{% endif %}
+{% if plan.retire_reason %}<div class="ui-alert ui-alert-secondary"><strong>{% translate "Withdrawn:" %}</strong> {{ plan.retire_reason }}{% if plan.retired_by %} · {{ plan.retired_by.get_full_name|default:plan.retired_by.username }} {% translate "ed" %} {{ plan.retired_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</div>{% endif %}
 
-<div class="row g-3 mb-3">
-  <div class="col-md-4"><article class="metric-card compact"><span>RTO</span><strong>{{ plan.target.rto_hours|default:"—" }} h</strong></article></div>
-  <div class="col-md-4"><article class="metric-card compact"><span>RPO</span><strong>{{ plan.target.rpo_hours|default:"—" }} h</strong></article></div>
-  <div class="col-md-4"><article class="metric-card compact {% if plan.review_overdue %}metric-attention{% endif %}"><span>{% translate "Next revision" %}</span><strong class="metric-date">{{ plan.next_review|date:"SHORT_DATE_FORMAT" }}</strong></article></div>
+<div class="grid grid-cols-12 gap-4 mb-4">
+  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>RTO</span><strong>{{ plan.target.rto_hours|default:"—" }} h</strong></article></div>
+  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>RPO</span><strong>{{ plan.target.rpo_hours|default:"—" }} h</strong></article></div>
+  <div class="col-span-12 md:col-span-4"><article class="metric-card compact {% if plan.review_overdue %}metric-attention{% endif %}"><span>{% translate "Next revision" %}</span><strong class="metric-date">{{ plan.next_review|date:"SHORT_DATE_FORMAT" }}</strong></article></div>
 </div>
 
-<section class="panel mb-3">
+<section class="panel mb-4">
   <dl class="detail-grid">
     <div><dt>{% translate "Owner" %}</dt><dd>{{ plan.owner.get_full_name|default:plan.owner.username }}</dd></div>
     <div><dt>{% translate "Reviewer" %}</dt><dd>{% if plan.reviewer %}{{ plan.reviewer.get_full_name|default:plan.reviewer.username }}{% else %}—{% endif %}</dd></div>
@@ -52,23 +54,23 @@
 
 <section class="panel">
   <h2>{% translate "Exercises" %}</h2>
-  <div class="table-responsive operational-table">
-    <table class="table">
+  <div data-scroll-region class="ui-table-scroll operational-table">
+    <table class="ui-table">
       <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Type" %}</th><th>{% translate "Result" %}</th><th>{% translate "RTO achieved" %}</th><th>{% translate "RPO achieved" %}</th><th>{% translate "Actions" %}</th></tr></thead>
       <tbody>
         {% for item in plan.exercises.all %}
           <tr>
-            <td data-label="{% translate "Date" %}">{{ item.occurred_on|default:item.scheduled_for|date:"SHORT_DATE_FORMAT" }}<small class="d-block">{% translate "Planned:" %} {{ item.scheduled_for|date:"SHORT_DATE_FORMAT" }}</small></td>
+            <td data-label="{% translate "Date" %}">{{ item.occurred_on|default:item.scheduled_for|date:"SHORT_DATE_FORMAT" }}<small class="block">{% translate "Planned:" %} {{ item.scheduled_for|date:"SHORT_DATE_FORMAT" }}</small></td>
             <td data-label="{% translate "Type" %}">{{ item.exercise_type.display_label }}</td>
-            <td data-label="{% translate "Result" %}">{{ item.get_outcome_display }}{% if item.legacy_unplanned %}<small class="d-block">{% translate "Registration prior to integrated planning; plan the next exercises." %}</small>{% endif %}</td>
+            <td data-label="{% translate "Result" %}">{{ item.get_outcome_display }}{% if item.legacy_unplanned %}<small class="block">{% translate "Registration prior to integrated planning; plan the next exercises." %}</small>{% endif %}</td>
             <td data-label="{% translate "RTO achieved" %}">{{ item.achieved_rto_hours|default:"—" }} h {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}</td>
             <td data-label="{% translate "RPO achieved" %}">{{ item.achieved_rpo_hours|default:"—" }} h {% if item.met_rpo is True %}✓{% elif item.met_rpo is False %}<span class="text-danger">✕</span>{% endif %}</td>
             <td data-label="{% translate "Actions" %}">
               {% if item.outcome == 'PLANNED' and can_operate %}
-                <div class="d-flex gap-2 flex-wrap">
-                  {% module_link _("management:continuity-exercise-edit") hide %}<a class="btn-icon btn btn-sm btn-outline-primary" href="{% url 'management:continuity-exercise-edit' plan.pk item.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
-                  {% module_link "management:continuity-exercise-complete" hide %}<a class="btn btn-sm btn-primary" href="{% url 'management:continuity-exercise-complete' item.pk %}">{% translate "Finish" %}</a>{% endmodule_link %}
-                  <details class="workflow-action"><summary class="btn btn-sm btn-outline-danger">{% translate "Cancel" %}</summary>{% module_link "management:continuity-exercise-cancel" hide %}<form method="post" action="{% url 'management:continuity-exercise-cancel' item.pk %}" class="workflow-popover">{% csrf_token %}<label class="form-label">{% translate "Reason" %}<textarea class="form-control" name="reason" rows="3" minlength="3" required></textarea></label><button class="btn btn-sm btn-danger" data-confirm="{% translate "Do you confirm the cancellation of the exercise?" %}">{% translate "Confirm" %}</button></form>{% endmodule_link %}</details>
+                <div class="flex gap-2 flex-wrap">
+                  {% module_link _("management:continuity-exercise-edit") hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:continuity-exercise-edit' plan.pk item.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
+                  {% module_link "management:continuity-exercise-complete" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% url 'management:continuity-exercise-complete' item.pk %}">{% translate "Finish" %}</a>{% endmodule_link %}
+                  <details class="workflow-action"><summary class="ui-button ui-button-small ui-button-destructive">{% translate "Cancel" %}</summary>{% module_link "management:continuity-exercise-cancel" hide %}<form method="post" action="{% url 'management:continuity-exercise-cancel' item.pk %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm the cancellation of the exercise?" %}">{% translate "Confirm" %}</button></form>{% endmodule_link %}</details>
                 </div>
               {% elif item.outcome == 'CANCELLED' %}
                 <span>{{ item.cancellation_reason }}</span>
@@ -78,7 +80,7 @@
                   <div class="detail-field-wide"><dt>{% translate "Found" %}</dt><dd class="preline">{{ item.findings|default:"—" }}</dd></div>
                   <div class="detail-field-wide"><dt>{% translate "Remedial actions" %}</dt><dd class="preline">{{ item.corrective_actions|default:"—" }}</dd></div>
                   <div><dt>{% translate "Time limit for shares" %}</dt><dd>{{ item.action_due|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd></div></dl>
-                </details>{% if item.closed_at %}<small class="d-block">{% translate "Closed at" %} {{ item.closed_at|date:"SHORT_DATE_FORMAT" }}</small>{% endif %}
+                </details>{% if item.closed_at %}<small class="block">{% translate "Closed at" %} {{ item.closed_at|date:"SHORT_DATE_FORMAT" }}</small>{% endif %}
               {% endif %}
             </td>
           </tr>
@@ -90,3 +92,5 @@
   </div>
 </section>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

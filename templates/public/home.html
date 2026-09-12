@@ -5,64 +5,46 @@
 {% block title %}{% translate "ICT Governance Portal" %}{% endblock %}
 {% block body_class %}public-body home-body{% endblock %}
 {% block content %}
-<section class="hero-public">
-  <div class="container hero-layout">
-    <div class="hero-content">
-      <h1>{% translate "Technology that supports the services of the organization" %}</h1>
-      <p class="lead">{% if institutional %}{{ institutional.payload.summary|default:institutional.payload.body|truncatewords:35 }}{% else %}{% translate "Consult processes, services, suppliers and ICT contracts in a clear, traceable and up-to-date view." %}{% endif %}</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary btn-lg" href="{% url 'public:services' %}">
-          {% translate "Explore Services" %}
-          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
-        </a>
-      </div>
+<section class="public-introduction">
+  <div class="page-container public-introduction-grid">
+    <div class="public-introduction-content">
+      <h1>{% translate "ICT Governance Portal" %}</h1>
+      <p class="lead">{% translate "Consult processes, services, suppliers and ICT contracts in a clear, traceable and up-to-date view." %}</p>
+      <form class="public-service-search" role="search" method="get" action="{% url 'public:services' %}">
+        <label class="ui-label" for="home-service-search">{% translate "Search services" %}</label>
+        <div class="flex gap-2"><input class="ui-input" type="search" id="home-service-search" name="q" placeholder="{% translate "Search by name or description" %}"><button class="ui-button ui-button-primary" type="submit">{% translate "Search" %}</button></div>
+      </form>
+      <nav class="public-shortcuts" aria-label="{% translate "Public catalogs" %}">
+        <a href="{% url 'public:services' %}">{% translate "Services" %}</a>
+        <a href="{% url 'public:processes' %}">{% translate "Processes" %}</a>
+        <a href="{% url 'public:suppliers' %}">{% translate "Suppliers" %}</a>
+        <a href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a>
+      </nav>
     </div>
-    {# Illustrative generated architecture, not an affiliated institution. #}
-    <img class="hero-image" src="{% static 'img/civic-courtyard-1200.webp' %}"
-         srcset="{% static 'img/civic-courtyard-720.webp' %} 720w, {% static 'img/civic-courtyard-1200.webp' %} 1200w"
-         sizes="(min-width: 1200px) 520px, (min-width: 768px) 42vw, 100vw"
-         width="1200" height="800" fetchpriority="high" alt="">
+    <section class="public-summary" aria-labelledby="resumo-title">
+      <h2 id="resumo-title">{% translate "Public portfolio" %}</h2>
+      <p class="public-summary-note">{% translate "Consolidated and approved data for publication" %}</p>
+      <dl class="public-summary-grid">
+        <div class="public-summary-value"><dt>{% translate "Existing value of contracts available for consultation." %}</dt><dd>{{ portfolio_value|money }}</dd></div>
+        <div><dt>{% translate "Featured services" %}</dt><dd>{{ counts.services }}</dd></div>
+        <div><dt>{% translate "Published cases" %}</dt><dd>{{ counts.processes }}</dd></div>
+        <div><dt>{% translate "Published suppliers" %}</dt><dd>{{ counts.suppliers }}</dd></div>
+        <div><dt>{% translate "Published contracts" %}</dt><dd>{{ counts.contracts }}</dd></div>
+        <div class="public-summary-attention"><dt>{% translate "Durations in attention" %}</dt><dd>{{ risk_count }}</dd></div>
+      </dl>
+    </section>
   </div>
 </section>
-
-<section class="container public-summary" aria-labelledby="resumo-title">
-  <h2 id="resumo-title">{% translate "Public portfolio" %}</h2>
-  <p class="public-summary-note">{% translate "Consolidated and approved data for publication" %}</p>
-  <dl class="public-summary-grid">
-    <div class="public-summary-value"><dt>{% translate "Existing value of contracts available for consultation." %}</dt><dd>{{ portfolio_value|money }}</dd></div>
-    <div><dt>{% translate "Featured services" %}</dt><dd>{{ counts.services }}</dd></div>
-    <div><dt>{% translate "Published cases" %}</dt><dd>{{ counts.processes }}</dd></div>
-    <div><dt>{% translate "Published suppliers" %}</dt><dd>{{ counts.suppliers }}</dd></div>
-    <div><dt>{% translate "Published contracts" %}</dt><dd>{{ counts.contracts }}</dd></div>
-    <div class="public-summary-attention"><dt>{% translate "Durations in attention" %}</dt><dd>{{ risk_count }}</dd></div>
-  </dl>
-</section>
-
-{% if institutional %}
-<section class="container section-space">
-  <div class="institutional-callout">
-    <span class="callout-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#governance"></use></svg></span>
-    <div>
-      <h2>{{ institutional.payload.title }}</h2>
-      <p>{{ institutional.payload.body|truncatewords:38 }}</p>
-    </div>
-    <a class="btn btn-outline-primary" href="{{ institutional.get_absolute_url }}">
-      {% translate "Know" %}
-      <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
-    </a>
-  </div>
-</section>
-{% endif %}
 
 <section class="services-band">
-  <div class="container section-space" aria-labelledby="services-title">
+  <div class="page-container section-space" aria-labelledby="services-title">
     <div class="section-heading">
       <div><h2 id="services-title">{% translate "Services for you" %}</h2></div>
       <a href="{% url 'public:services' %}">{% translate "View all catalog" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
     </div>
-    <div class="row g-4">
+    <div class="catalog-list catalog-cards">
       {% for snapshot in services %}
-      <div class="col-md-6">
+      <div>
         <a class="service-card" href="{{ snapshot.get_absolute_url }}">
           <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
           <h3>{{ snapshot.payload.name }}</h3>
@@ -71,11 +53,26 @@
         </a>
       </div>
       {% empty %}
-      <div class="col-12">
+      <div class="col-span-12">
         <div class="empty-state"><div class="empty-state-content"><span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#services"></use></svg></span><p class="mb-0">{% translate "No service has been published yet." %}</p></div></div>
       </div>
       {% endfor %}
     </div>
   </div>
 </section>
+{% if institutional %}
+<section class="page-container section-space">
+  <div class="institutional-callout">
+    <span class="callout-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#governance"></use></svg></span>
+    <div>
+      <h2>{{ institutional.payload.title }}</h2>
+      <p>{{ institutional.payload.body|truncatewords:38 }}</p>
+    </div>
+    <a class="ui-button ui-button-secondary" href="{{ institutional.get_absolute_url }}">
+      {% translate "Know" %}
+      <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
+    </a>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

@@ -1,6 +1,6 @@
 {% load i18n %}
-<div class="panel table-responsive">
-  <table class="table">
+<div data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table">
     <thead>
       <tr>
         <th>{{ origin_heading }}</th>
@@ -17,8 +17,8 @@
           <td>{{ item.source_label }}</td>
           <td>{% module_link "compliance:finding-detail" %}<a href="{% url 'compliance:finding-detail' item.pk %}">{{ item.title }}</a>{% endmodule_link %}<br><small>{{ item.get_severity_display }}</small></td>
           <td>{{ item.owner|default:_("Not allocated") }}</td>
-          {% if show_response_due %}<td>{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if item.response_overdue %} <span class="badge text-bg-danger">{% translate "late" %}</span>{% endif %}</td>{% endif %}
-          <td>{{ item.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if item.overdue %} <span class="badge text-bg-danger">{% translate "late" %}</span>{% endif %}</td>
+          {% if show_response_due %}<td>{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if item.response_overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}</td>{% endif %}
+          <td>{{ item.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if item.overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}</td>
           <td>{{ item.risk_link_label }}</td>
         </tr>
       {% empty %}

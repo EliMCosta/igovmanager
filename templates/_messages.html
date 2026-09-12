@@ -2,10 +2,10 @@
 {% if messages %}
   <div id="flash-messages" tabindex="-1" aria-live="polite">
     {% for message in messages %}
-      {# 40 = ERROR → "danger" do Bootstrap; o admin usa o "error" padrão do Django #}
-      <div class="alert alert-{% if message.level == 40 %}danger{% else %}{{ message.level_tag }}{% endif %} alert-dismissible fade show" role="alert">
+      {# Django admin retains its own error tag. #}
+      <div class="ui-alert ui-alert-{% if message.level == 40 %}danger{% else %}{{ message.level_tag }}{% endif %} ui-alert-dismissible" role="alert"{% if message.level == 40 %} data-error-message{% endif %}>
         {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{% translate "Close" %}"></button>
+        <button type="button" class="ui-dismiss ui-button ui-button-icon" data-dismiss-message aria-label="{% translate "Close" %}"><span aria-hidden="true">×</span></button>
       </div>
     {% endfor %}
   </div>
