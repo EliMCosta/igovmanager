@@ -198,9 +198,10 @@ VersionSerializer = model_serializer(
         "size",
         "approved_by",
         "approved_at",
+        "created_by",
         "created_at",
     ],
-    ["unit", "owner", "state", "original_name", "sha256", "size", "approved_by", "approved_at"],
+    ["unit", "owner", "state", "original_name", "sha256", "size", "approved_by", "approved_at", "created_by"],
 )
 DependencySerializer = model_serializer(
     "VersionDependencySerializer", VersionDependency, ["id", "source", "accepted_version", "relation"]
@@ -475,8 +476,10 @@ class VersionViewSet(ReleaseResourceViewSet):
         services.require_version(request.user, version)
         if not version.file:
             raise ValidationError(gettext("This version has no file."))
+        from governance.services.artifacts import verified_artifact
+
         return FileResponse(
-            version.file.open("rb"),
+            run(verified_artifact, version=version, actor=request.user, request=request),
             as_attachment=True,
             filename=version.original_name,
             content_type="application/octet-stream",

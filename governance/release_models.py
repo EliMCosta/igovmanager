@@ -1,6 +1,5 @@
 """Versioned catalogue and coordinated releases."""
 
-import hashlib
 from pathlib import Path
 
 from django.conf import settings
@@ -135,6 +134,13 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         LEGACY = "LEGACY", gettext_lazy("Legacy — Confirmation")
         RETIRED = "RETIRED", gettext_lazy("Withdrawn")
 
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        editable=False,
+        related_name="created_item_versions",
+    )
     label = models.CharField(gettext_lazy("Version"), max_length=80)
     unit = models.ForeignKey(
         "core.OrganizationUnit",
@@ -213,7 +219,7 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         if self.url:
             if self.file:
                 raise ValidationError(gettext("Select file or link to the artifact."))
-            self.sha256 = hashlib.sha256(self.url.encode()).hexdigest()
+            self.sha256 = ""
         if self.unit_id != self.target.unit_id:
             raise ValidationError(gettext("The version unit must match the item."))
         if self.origin_id and (self.origin_id == self.pk or self.origin.target_key != self.target_key):
@@ -225,6 +231,8 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         validate_version_content(self)
         old = type(self).objects.filter(pk=self.pk).first()
         if old:
+            if old.created_by_id != self.created_by_id:
+                raise ValidationError("Version creator is immutable.")
             if old.target_key != self.target_key or old.label != self.label:
                 raise ValidationError(gettext("Version item and identifier are immutable."))
             if old.state != self.State.DRAFT:

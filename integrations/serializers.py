@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext
 from rest_framework import serializers
 
-from integrations.models import ExternalMapping, GLPIConnection
+from integrations.models import ExternalMapping, GLPIConnection, GLPIWebhookSubscription
 from integrations.security import (
     endpoint_identity_changed,
     required_secret_fields,
@@ -113,3 +113,36 @@ class ExternalMappingSerializer(serializers.ModelSerializer):
             "last_error",
             "last_synced_at",
         ]
+
+
+class GLPIWebhookSubscriptionSerializer(serializers.ModelSerializer):
+    webhook_url = serializers.SerializerMethodField()
+
+    def get_webhook_url(self, obj) -> str:
+        from django.urls import reverse
+
+        return reverse("integrations:glpi-subscription-webhook", args=[obj.connection_id, obj.pk])
+
+    class Meta:
+        model = GLPIWebhookSubscription
+        fields = ["id", "connection", "item_type", "enabled", "webhook_url"]
+        read_only_fields = ["id"]
+
+    def validate(self, attrs):
+        if self.instance and any(
+            attrs.get(field, getattr(self.instance, field)) != getattr(self.instance, field)
+            for field in ("connection", "item_type")
+        ):
+            raise serializers.ValidationError("Subscription connection and item type are immutable.")
+        return attrs
+
+
+class WebhookProvisioningSerializer(GLPIWebhookSubscriptionSerializer):
+    secret = serializers.CharField(read_only=True)
+
+    class Meta(GLPIWebhookSubscriptionSerializer.Meta):
+        fields = [*GLPIWebhookSubscriptionSerializer.Meta.fields, "secret"]
+
+
+class WebhookSecretSerializer(serializers.Serializer):
+    secret = serializers.CharField(read_only=True)

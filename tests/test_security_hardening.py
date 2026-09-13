@@ -149,8 +149,8 @@ def test_starttls_is_applied_before_every_ldap_bind(settings):
 )
 def test_glpi_destination_rejects_private_dns_answers():
     answer = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))]
-    with patch("integrations.security.socket.getaddrinfo", return_value=answer):
-        with pytest.raises(ValidationError, match="não pública"):
+    with patch("core.outbound.socket.getaddrinfo", return_value=answer):
+        with pytest.raises(ValidationError, match="unauthorized network"):
             validate_outbound_url("https://glpi.example/api.php")
 
 
@@ -171,7 +171,7 @@ def test_glpi_response_limit_stops_streaming_before_unbounded_buffering():
     client.stream.return_value = stream_context
     public_answer = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
     with (
-        patch("integrations.security.socket.getaddrinfo", return_value=public_answer),
+        patch("core.outbound.socket.getaddrinfo", return_value=public_answer),
         patch("integrations.glpi.httpx.Client", return_value=client),
         pytest.raises(GLPIError, match="limite de tamanho"),
     ):

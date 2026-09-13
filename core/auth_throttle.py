@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
+import unicodedata
 from datetime import timedelta
 
 from django.conf import settings
@@ -23,11 +25,18 @@ def _digest(dimension: str, value: str) -> str:
 
 
 def _source(request) -> str:
-    return str(request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR") or "unknown")[:64]
+    peer = str(request.META.get("REMOTE_ADDR") or "unknown")
+    try:
+        address = ipaddress.ip_address(peer)
+        if any(address in ipaddress.ip_network(cidr) for cidr in settings.AUTH_TRUSTED_PROXY_CIDRS):
+            return str(ipaddress.ip_address(request.META.get("HTTP_X_REAL_IP", peer)))
+        return str(address)
+    except ValueError:
+        return peer[:64]
 
 
 def _keys(request, username: str) -> tuple[tuple[str, int], tuple[str, int]]:
-    account = username.strip().casefold()[:150]
+    account = unicodedata.normalize("NFKC", username).strip().casefold()[:150]
     return (
         (_digest("account", account), ACCOUNT_THRESHOLD),
         (_digest("source", _source(request)), SOURCE_THRESHOLD),

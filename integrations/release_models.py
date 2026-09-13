@@ -6,6 +6,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy
 
+from core.encryption import EncryptedTextField
 from governance.release_models import ValidatedRecord
 
 
@@ -15,7 +16,7 @@ class ReleaseExecutor(ValidatedRecord):
         "core.OrganizationUnit", on_delete=models.PROTECT, verbose_name=gettext_lazy("Unit")
     )
     endpoint = models.URLField(gettext_lazy("Endpoint HTTPS"))
-    secret = models.CharField(max_length=255, verbose_name=gettext_lazy("Secret"))
+    secret = EncryptedTextField(max_length=255, verbose_name=gettext_lazy("Secret"))
     enabled = models.BooleanField(gettext_lazy("Active"), default=True)
     timeout_minutes = models.PositiveIntegerField(gettext_lazy("Confirmation deadline (minutes)"), default=60)
 

@@ -308,18 +308,15 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
         raise PermissionDenied
     if format not in ExportFormat.values:
         raise Http404
-    with transaction.atomic():
-        export = ExportRequest.objects.create(
-            requested_by=request.user,
-            format=format,
-            parameters={"unit_id": active_unit_scope_id(request.user)},
+    from core.admission import AdmissionLimited, limited_response
+    from governance.services.exports import request_export
+
+    try:
+        export, job = request_export(
+            actor=request.user, format=format, unit_id=active_unit_scope_id(request.user)
         )
-        job, _ = BackgroundJob.enqueue(
-            "export.generate",
-            {"export_id": str(export.pk)},
-            unique_key=f"export:{export.pk}",
-            priority=60,
-        )
+    except AdmissionLimited as exc:
+        return limited_response(exc)
     messages.success(
         request,
         format_html(

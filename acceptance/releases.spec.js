@@ -19,14 +19,14 @@ test('versões, projeto e release por homologação, piloto e produção', async
   const releaseURL = `/gestao/releases/${fixture.release}/`;
   await page.goto(releaseURL);
   await page.getByRole('button', {name:'Aprovar lançamento', exact:true}).click();
-  await expect(page.getByText('Operação registrada.', {exact:true})).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Operação registrada.');
   for (const [index, stage] of fixture.stages.entries()) {
     execFileSync(process.env.RELEASE_PYTHON || '.venv/bin/python', ['acceptance/releases.executor.py', stage], {env:process.env});
     await page.goto(`/gestao/releases/registros/etapas/${stage}/`);
     await expect(page.getByText('Implantada — aguarda aceite', {exact:true})).toBeVisible();
     await page.locator('#notes-accept-stage').fill('Validação funcional concluída. Disponibilização autorizada.');
     await page.getByRole('button', {name:'Aceitar e disponibilizar', exact:true}).click();
-    await expect(page.getByText('Operação registrada.', {exact:true})).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('Operação registrada.');
     await expect(page.getByText('Disponibilizada', {exact:true})).toBeVisible();
     const response = await page.request.get('/api/v1/situacao-versoes/?all_destinations=true');
     expect(response.ok()).toBeTruthy();
@@ -40,7 +40,7 @@ test('versões, projeto e release por homologação, piloto e produção', async
     }
   }
   await page.goto(releaseURL);
-  await expect(page.getByText('Concluído', {exact:true}).first()).toBeVisible();
+  await expect(page.getByText('Concluída', {exact:true}).first()).toBeVisible();
   await page.screenshot({path:'artifacts/releases-acceptance.png', fullPage:true});
   await page.goto(`/gestao/projetos/${fixture.project}/visoes/gantt/`);
   await expect(page.locator('main').getByRole('heading', {name:'Lançamentos coordenados'})).toBeVisible();

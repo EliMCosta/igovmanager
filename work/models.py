@@ -580,11 +580,13 @@ class Task(TimeStampedUUIDModel):
         if self.required_capability_id:
             from core.permissions import has_action_capability
 
+            from .permissions import required_capability_action
+
             scope = str(self.unit_id) if self.unit_id else ""
             return has_action_capability(
                 self.assignee,
                 self.required_capability_id,
-                "read",
+                required_capability_action(self.required_capability_id),
                 unit_id=scope,
             )
         return True

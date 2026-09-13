@@ -3,12 +3,16 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import time
+from contextvars import ContextVar
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from functools import wraps
 from typing import Any
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -28,6 +32,58 @@ from governance.models import (
     InstrumentType,
     Supplier,
 )
+
+_import_deadline = ContextVar("import_deadline", default=None)
+
+
+class ImportLimitExceeded(ValidationError):
+    pass
+
+
+def _check_import_time():
+    deadline = _import_deadline.get()
+    if deadline is not None and time.monotonic() >= deadline:
+        raise ImportLimitExceeded("Import processing deadline exceeded.")
+
+
+def _execute_with_import_deadline(execute, sql, params, many, context):
+    if sql.lstrip().upper().startswith(("SAVEPOINT", "RELEASE SAVEPOINT", "ROLLBACK TO SAVEPOINT")):
+        return execute(sql, params, many, context)
+    _check_import_time()
+    if connection.vendor == "postgresql" and connection.in_atomic_block:
+        remaining_ms = max(1, int((_import_deadline.get() - time.monotonic()) * 1000))
+        execute("SELECT set_config('statement_timeout', %s, true)", [str(remaining_ms)], False, context)
+        execute("SELECT set_config('lock_timeout', %s, true)", [str(min(2000, remaining_ms))], False, context)
+    return execute(sql, params, many, context)
+
+
+def bounded_import(fn):
+    @wraps(fn)
+    def run(batch, *args, **kwargs):
+        token = _import_deadline.set(time.monotonic() + settings.IMPORT_MAX_SECONDS)
+        try:
+            with connection.execute_wrapper(_execute_with_import_deadline):
+                return fn(batch, *args, **kwargs)
+        except (ImportLimitExceeded, DatabaseError):
+            # The wrapped atomic block has already rolled back all business writes.
+            if isinstance(batch, ImportBatch):
+                with transaction.atomic():
+                    if connection.vendor == "postgresql":
+                        with connection.cursor() as cursor:
+                            cursor.execute("SELECT set_config('statement_timeout', '2000', true)")
+                            cursor.execute("SELECT set_config('lock_timeout', '2000', true)")
+                    current = ImportBatch.objects.get(pk=batch.pk)
+                    if current.status != ImportStatus.COMPLETED:
+                        current.status = ImportStatus.FAILED
+                        current.error = "Import exceeded its processing or database limits."
+                        current.source_content = None
+                        current.save(update_fields=["status", "error", "source_content", "updated_at"])
+            raise
+        finally:
+            _import_deadline.reset(token)
+
+    return run
+
 
 STATUS_MAP = {code: code for code in ContractStatus.values}
 PHASE_MAP = {code: code for code in ContractPhase.values}
@@ -226,8 +282,10 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
     return normalized, messages, fatal
 
 
+@bounded_import
 @transaction.atomic
 def create_import_upload(content: bytes, filename: str, user) -> ImportBatch:
+    _csv_rows(content)
     digest = hashlib.sha256(content).hexdigest()
     if ImportBatch.objects.filter(source_hash=digest).exists():
         raise ValidationError(gettext("This file has already been sent before."))
@@ -240,6 +298,8 @@ def create_import_upload(content: bytes, filename: str, user) -> ImportBatch:
 
 
 def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
+    if len(content) > 10 * 1024 * 1024:
+        raise ImportLimitExceeded("CSV must not exceed 10 MiB.")
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -262,6 +322,7 @@ def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
         rows: list[tuple[int, list[str]]] = []
         try:
             for row_number, values in enumerate(reader, start=2):
+                _check_import_time()
                 if not any(_text(value) for value in values):
                     continue
                 if len(values) != len(headers):
@@ -270,6 +331,8 @@ def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
                             value0=f"{row_number}", value1=f"{len(values)}", value2=f"{len(headers)}"
                         )
                     )
+                if len(rows) >= settings.MAX_IMPORT_ROWS:
+                    raise ImportLimitExceeded("CSV exceeds the maximum number of data rows.")
                 rows.append((row_number, values))
         except csv.Error as exc:
             raise ValidationError(
@@ -284,6 +347,7 @@ def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
     headers, rows = _csv_rows(content)
     counts = {ImportRowStatus.VALID: 0, ImportRowStatus.WARNING: 0, ImportRowStatus.INVALID: 0}
     for row_number, values in rows:
+        _check_import_time()
         raw = dict(zip(headers, values, strict=False))
         normalized, messages, fatal = _normalize_row(raw)
         status = (
@@ -308,8 +372,10 @@ def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
     return batch
 
 
+@bounded_import
 @transaction.atomic
 def stage_import_batch(batch: ImportBatch) -> ImportBatch:
+    _check_import_time()
     batch = ImportBatch.objects.select_for_update().get(pk=batch.pk)
     if batch.status == ImportStatus.VALIDATED:
         return batch
@@ -320,6 +386,8 @@ def stage_import_batch(batch: ImportBatch) -> ImportBatch:
     batch.save(update_fields=["status", "updated_at"])
     try:
         return _populate_staging(batch, content)
+    except ImportLimitExceeded:
+        raise
     except ValidationError as exc:
         batch.status = ImportStatus.FAILED
         batch.error = "; ".join(exc.messages)
@@ -328,6 +396,7 @@ def stage_import_batch(batch: ImportBatch) -> ImportBatch:
         return batch
 
 
+@bounded_import
 @transaction.atomic
 def stage_csv(content: bytes, filename: str, user) -> ImportBatch:
     """Synchronous helper used by tests and trusted command-line imports."""
@@ -335,20 +404,25 @@ def stage_csv(content: bytes, filename: str, user) -> ImportBatch:
     return _populate_staging(batch, content)
 
 
+@bounded_import
 @transaction.atomic
 def confirm_import(batch: ImportBatch) -> ImportBatch:
+    _check_import_time()
     batch = ImportBatch.objects.select_for_update().get(pk=batch.pk)
     if batch.status == ImportStatus.COMPLETED:
         return batch
     if batch.status != ImportStatus.VALIDATED:
         raise ValidationError(gettext("The batch is not ready for confirmation."))
+    if batch.rows.count() > settings.MAX_IMPORT_ROWS:
+        raise ImportLimitExceeded("CSV exceeds the maximum number of data rows.")
     if batch.rows.filter(status=ImportRowStatus.INVALID).exists():
         raise ValidationError(gettext("Correct or remove invalid lines before confirming."))
     batch.status = ImportStatus.PROCESSING
     batch.confirmed_at = timezone.now()
     batch.save(update_fields=["status", "confirmed_at", "updated_at"])
     imported = 0
-    for row in batch.rows.select_for_update().order_by("row_number"):
+    for row in batch.rows.select_for_update().order_by("row_number").iterator(chunk_size=100):
+        _check_import_time()
         data = row.normalized_data
         unit, _ = OrganizationUnit.objects.get_or_create(code=data["unit"], defaults={"name": data["unit"]})
         supplier_lookup = {"tax_id": data["tax_id"], "tax_country": data["tax_country"]}
@@ -404,6 +478,7 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
         row.status = ImportRowStatus.IMPORTED
         row.save(update_fields=["contract", "status"])
         imported += 1
+    _check_import_time()
     batch.status = ImportStatus.COMPLETED
     batch.completed_at = timezone.now()
     batch.summary = {**batch.summary, "imported": imported}

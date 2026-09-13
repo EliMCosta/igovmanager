@@ -4,6 +4,9 @@ x-app-environment: &app_environment
   SCF_CSV_PATH: /fixtures/scf.csv
   DJANGO_DEBUG: "true"
   DJANGO_SECRET_KEY: local-acceptance-only-secret-key-do-not-deploy
+  # Disposable acceptance credentials; never use this key in production.
+  CREDENTIAL_ENCRYPTION_KEYS: dGVzdC1vbmx5LWtleS0zMi1ieXRlcy1sb25nISEhISE=
+  AUTH_TRUSTED_PROXY_CIDRS: ${AUTH_TRUSTED_PROXY_CIDRS:-}
   DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,proxy,web
   DJANGO_CSRF_TRUSTED_ORIGINS: http://127.0.0.1:${ACCEPTANCE_HTTP_PORT:-8084},http://localhost:${ACCEPTANCE_HTTP_PORT:-8084},http://proxy:8080
   DJANGO_SECURE_SSL_REDIRECT: "false"
@@ -43,6 +46,9 @@ x-app-environment: &app_environment
   ACCEPTANCE_CONTINGENCY_PASSWORD: GovTicDemo!2026
   GLPI10_E2E_URL: https://glpi-tls.local
   GLPI_ALLOWED_PRIVATE_ORIGINS: https://glpi-tls.local
+  GLPI_CA_BUNDLE: /etc/govtic/glpi-ca/root.crt
+  MAX_IMPORT_ROWS: ${MAX_IMPORT_ROWS:-1000}
+  IMPORT_MAX_SECONDS: ${IMPORT_MAX_SECONDS:-10}
   GLPI10_E2E_APP_TOKEN: ${GLPI10_E2E_APP_TOKEN:-govtic-e2e-app-token}
   GLPI10_E2E_USER_TOKEN: ${GLPI10_E2E_USER_TOKEN:-govtic-e2e-user-token}
   GLPI_WEBHOOK_SECRET: govtic-acceptance-webhook-secret
@@ -175,6 +181,7 @@ services:
           - glpi-tls.local
     volumes:
       - ./deploy/acceptance/Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - acceptance_glpi_tls_data:/data
     depends_on:
       glpi:
         condition: service_healthy
@@ -184,6 +191,18 @@ services:
       timeout: 3s
       retries: 20
     restart: unless-stopped
+
+  glpi-ca:
+    image: docker.io/library/caddy:2-alpine
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["cp /data/caddy/pki/authorities/local/root.crt /ca/root.crt && chmod 644 /ca/root.crt"]
+    volumes:
+      - acceptance_glpi_tls_data:/data:ro
+      - acceptance_glpi_ca:/ca
+    depends_on:
+      glpi-tls:
+        condition: service_healthy
+    restart: "no"
 
   mailpit:
     cpus: 0.5
@@ -243,6 +262,7 @@ services:
       - acceptance_static_data:/app/staticfiles
       - acceptance_private_media:/app/private-media
       - ${ACCEPTANCE_SCF_SOURCE:-./fixtures/scf.csv}:/fixtures/scf.csv:ro,z
+      - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -252,6 +272,8 @@ services:
         condition: service_completed_successfully
       glpi-tls:
         condition: service_healthy
+      glpi-ca:
+        condition: service_completed_successfully
       mailpit:
         condition: service_healthy
     restart: "no"
@@ -266,6 +288,7 @@ services:
     volumes:
       - acceptance_static_data:/app/staticfiles
       - acceptance_private_media:/app/private-media
+      - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
     depends_on:
       init:
         condition: service_completed_successfully
@@ -286,6 +309,7 @@ services:
     volumes:
       - acceptance_private_media:/app/private-media
       - acceptance_static_data:/app/staticfiles:ro
+      - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
     depends_on:
       init:
         condition: service_completed_successfully
@@ -351,6 +375,8 @@ volumes:
   acceptance_ldap_config:
   acceptance_mariadb_data:
   acceptance_glpi_data:
+  acceptance_glpi_tls_data:
+  acceptance_glpi_ca:
   acceptance_mailpit_data:
   acceptance_rustfs_data:
   acceptance_private_media:

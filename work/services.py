@@ -49,6 +49,7 @@ from .permissions import (
     can_reassign_task,
     can_view_project_detail,
     can_view_task,
+    project_objective_queryset,
     user_meets_task_requirement,
 )
 
@@ -197,6 +198,17 @@ def _set_project_products(actor, project, products):
     project.products.add(*products)
 
 
+def _validate_project_objective(actor, objective):
+    if objective is not None and not project_objective_queryset(actor).filter(pk=objective.pk).exists():
+        raise ValidationError(
+            {
+                "institutional_objective": gettext(
+                    "Select an approved organizational objective within your access."
+                )
+            }
+        )
+
+
 @transaction.atomic
 def create_project(
     *,
@@ -226,6 +238,7 @@ def create_project(
         unit_id=_scope_value(getattr(unit, "pk", unit)),
     ):
         raise PermissionDenied(gettext("You cannot create projects in this scope."))
+    _validate_project_objective(actor, institutional_objective)
     project = Project(
         code=code,
         title=title,
@@ -263,6 +276,11 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="update"):
         raise PermissionDenied(gettext("You can't run this project."))
+    if (
+        "institutional_objective" in changes
+        and changes["institutional_objective"] != project.institutional_objective
+    ):
+        _validate_project_objective(actor, changes["institutional_objective"])
     controlled = {
         "title",
         "description",

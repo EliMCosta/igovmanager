@@ -17,7 +17,7 @@ from .models import (
     TaskFollower,
     TaskPoolPolicy,
 )
-from .permissions import can_view_project_detail, can_view_task
+from .permissions import can_view_project_detail, can_view_task, project_objective_queryset
 
 
 class UserSummarySerializer(serializers.ModelSerializer):
@@ -137,6 +137,19 @@ class TaskRequirementSerializer(serializers.Serializer):
 
 
 class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        field = fields["institutional_objective"]
+        field.queryset = (
+            project_objective_queryset(
+                request.user, current_id=getattr(self.instance, "institutional_objective_id", None)
+            )
+            if request and request.user.is_authenticated
+            else field.queryset.none()
+        )
+        return fields
+
     release_summary = serializers.SerializerMethodField()
 
     def get_release_summary(self, obj) -> list[dict]:

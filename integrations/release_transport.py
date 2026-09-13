@@ -2,12 +2,9 @@
 
 import hashlib
 import hmac
-import ipaddress
 import json
-import socket
 import time
 from datetime import timedelta
-from urllib.parse import urlsplit
 
 import httpx
 from django.conf import settings
@@ -22,7 +19,10 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny
 
 from core.jobs import job_handler
+from core.outbound import pinned_request, resolve_destination
+from core.security_events import security_event
 from governance.release_models import DeploymentState
+from governance.services.artifacts import check_artifact, verified_artifact
 from governance.services.releases import (
     EXECUTE_CAP,
     ROLLBACK_CAP,
@@ -89,16 +89,7 @@ def validate_endpoint(endpoint, *, resolve=True):
     if origin not in allowed | private:
         raise ValidationError(gettext("The origin of the executioner is not authorized by the operation."))
     if resolve:
-        parsed = urlsplit(endpoint)
-        try:
-            addresses = {
-                ipaddress.ip_address(item[4][0])
-                for item in socket.getaddrinfo(parsed.hostname, parsed.port or 443, type=socket.SOCK_STREAM)
-            }
-        except (OSError, ValueError) as exc:
-            raise ValidationError(gettext("Unable to resolve the authorized executor.")) from exc
-        if not addresses or (origin not in private and any(not address.is_global for address in addresses)):
-            raise ValidationError(gettext("The executor solved it for an unauthorized network."))
+        return resolve_destination(endpoint, allowed=allowed, private=private)
 
 
 def signature(secret, body, timestamp):
@@ -125,7 +116,16 @@ def dispatch_release(payload):
                 "execute",
                 stage.unit_id,
             )
-            validate_endpoint(operation.executor.endpoint)
+            address = validate_endpoint(operation.executor.endpoint)
+            from governance.release_models import ItemVersion
+
+            for item in operation.payload.get("items", []):
+                if item.get("version_id"):
+                    check_artifact(
+                        ItemVersion.objects.get(pk=item["version_id"]),
+                        actor=operation.requested_by,
+                        automatic=True,
+                    )
             if not operation.executor.enabled:
                 raise ValidationError(gettext("Executioner disabled."))
             if operation.action == "DEPLOY":
@@ -157,20 +157,21 @@ def dispatch_release(payload):
         body = json.dumps(operation.payload, sort_keys=True, separators=(",", ":")).encode()
         endpoint, secret = operation.executor.endpoint, operation.executor.secret
     timestamp = str(int(time.time()))
+    pinned_url, host_headers, extensions = pinned_request(endpoint, address)
     try:
-        response = httpx.post(
-            endpoint,
-            content=body,
-            headers={
-                "Content-Type": "application/json",
-                "Idempotency-Key": str(operation.pk),
-                "X-GovTIC-Timestamp": timestamp,
-                "X-GovTIC-Signature": signature(secret, body, timestamp),
-            },
-            timeout=30,
-            follow_redirects=False,
-            trust_env=False,
-        )
+        with httpx.Client(timeout=30, follow_redirects=False, trust_env=False) as client:
+            response = client.post(
+                pinned_url,
+                extensions=extensions,
+                content=body,
+                headers={
+                    **host_headers,
+                    "Content-Type": "application/json",
+                    "Idempotency-Key": str(operation.pk),
+                    "X-GovTIC-Timestamp": timestamp,
+                    "X-GovTIC-Signature": signature(secret, body, timestamp),
+                },
+            )
         if response.status_code not in {200, 202}:
             raise ValidationError(
                 gettext("Executor replied HTTP {value0}; confirm the result before proceeding.").format(
@@ -337,6 +338,9 @@ def release_callback(request, execution_id):
     provided = request.headers.get("X-GovTIC-Signature", "")
     expected = signature(operation.executor.secret, request.body, timestamp)
     if not provided.isascii() or not hmac.compare_digest(provided, expected):
+        security_event(
+            "RELEASE_SIGNATURE_REJECTED", request=request, reason="invalid_signature_or_timestamp", status=401
+        )
         return JsonResponse({"error": gettext("Invalid signature.")}, status=401)
     try:
         result = apply_callback(
@@ -389,13 +393,20 @@ def release_artifact(request, execution_id, version_id):
             provided, signature(operation.executor.secret, request.path.encode(), stamp)
         )
     ):
+        security_event(
+            "RELEASE_SIGNATURE_REJECTED", request=request, reason="invalid_signature_or_timestamp", status=401
+        )
         return JsonResponse({"error": gettext("Invalid signature.")}, status=401)
     version = ItemVersion.objects.get(pk=version_id)
     artifact = version.guiding_revision if version.guiding_revision_id else version
     if not artifact.file:
         return JsonResponse({"error": gettext("This version has no file.")}, status=404)
+    try:
+        snapshot = verified_artifact(version, actor=operation.requested_by, request=request)
+    except ValidationError:
+        return JsonResponse({"error": "Artifact integrity verification failed."}, status=409)
     return FileResponse(
-        artifact.file.open("rb"),
+        snapshot,
         as_attachment=True,
         filename=artifact.original_name,
         content_type="application/octet-stream",

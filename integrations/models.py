@@ -5,6 +5,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
+from core.encryption import EncryptedTextField
 from core.identity import ImmutableIdentityModel
 from core.models import TimeStampedUUIDModel
 
@@ -49,22 +50,26 @@ class GLPIConnection(TimeStampedUUIDModel):
         validators=[MinValueValidator(1)],
         verbose_name=gettext_lazy("Synchronisation interval (minutes)"),
     )
-    app_token = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Application token"))
-    user_token = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("User Token"))
+    app_token = EncryptedTextField(max_length=255, blank=True, verbose_name=gettext_lazy("Application token"))
+    user_token = EncryptedTextField(max_length=255, blank=True, verbose_name=gettext_lazy("User Token"))
     client_id = models.CharField(
         max_length=255, blank=True, verbose_name=gettext_lazy("OAuth client identifier")
     )
-    client_secret = models.CharField(
+    client_secret = EncryptedTextField(
         max_length=255, blank=True, verbose_name=gettext_lazy("OAuth customer secret")
     )
     oauth_username = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("OAuth User"))
-    oauth_password = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Password OAuth"))
-    access_token = models.TextField(blank=True, verbose_name=gettext_lazy("Access token"))
-    refresh_token = models.TextField(blank=True, verbose_name=gettext_lazy("Refresh token"))
+    oauth_password = EncryptedTextField(
+        max_length=255, blank=True, verbose_name=gettext_lazy("Password OAuth")
+    )
+    access_token = EncryptedTextField(blank=True, verbose_name=gettext_lazy("Access token"))
+    refresh_token = EncryptedTextField(blank=True, verbose_name=gettext_lazy("Refresh token"))
     token_expires_at = models.DateTimeField(
         null=True, blank=True, verbose_name=gettext_lazy("Token expires at")
     )
-    webhook_secret = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Webhook Secret"))
+    webhook_secret = EncryptedTextField(
+        max_length=255, blank=True, verbose_name=gettext_lazy("Webhook Secret")
+    )
     last_sync_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Last sync at"))
     last_error = models.TextField(blank=True, verbose_name=gettext_lazy("Last error"))
 
@@ -82,6 +87,8 @@ class GLPIConnection(TimeStampedUUIDModel):
     def clean(self) -> None:
         from django.core.exceptions import ValidationError
 
+        if not self.verify_tls:
+            raise ValidationError({"verify_tls": "TLS certificate verification cannot be disabled."})
         from integrations.security import validate_configured_base_url
 
         validate_configured_base_url(self.base_url)
@@ -185,6 +192,42 @@ class ExternalMapping(TimeStampedUUIDModel):
         self.last_error = ""
         self.last_synced_at = timezone.now()
         self.save()
+
+
+def webhook_secret():
+    import secrets
+
+    return secrets.token_urlsafe(48)
+
+
+class GLPIWebhookSubscription(TimeStampedUUIDModel):
+    connection = models.ForeignKey(
+        GLPIConnection, on_delete=models.CASCADE, related_name="webhook_subscriptions"
+    )
+    item_type = models.CharField(
+        max_length=80,
+        choices=[
+            (value, value)
+            for value in (
+                "Computer",
+                "NetworkEquipment",
+                "Appliance",
+                "Software",
+                "Supplier",
+                "Contract",
+                "Contract_Item",
+                "Ticket",
+                "Change",
+            )
+        ],
+    )
+    secret = EncryptedTextField(default=webhook_secret, editable=False)
+    enabled = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["connection", "item_type"], name="unique_glpi_subscription_type")
+        ]
 
 
 class WebhookState(models.TextChoices):

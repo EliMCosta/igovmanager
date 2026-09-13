@@ -2266,7 +2266,13 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
             raise PermissionDenied(gettext("The review of the document is outside its export scope."))
         if not item.file:
             raise serializers.ValidationError(gettext("The review uses an official link."))
-        response_file = FileResponse(item.file.open("rb"), content_type="application/pdf")
+        from governance.services.artifacts import ArtifactIntegrityError, verified_file
+
+        try:
+            snapshot = verified_file(item, expected=item.source_sha256, actor=request.user, request=request)
+        except ArtifactIntegrityError:
+            return response.Response({"detail": "Artifact integrity verification failed."}, status=409)
+        response_file = FileResponse(snapshot, content_type="application/pdf")
         response_file["Content-Disposition"] = content_disposition_header(
             True, item.original_name or f"{item.document.code}.pdf"
         )
@@ -2573,6 +2579,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
                 )
 
     def perform_create(self, serializer):
+        self._check_write_scope(serializer)
         self._check_relations(serializer)
         try:
             with transaction.atomic():
@@ -2592,6 +2599,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
         serializer.instance = item
 
     def perform_update(self, serializer):
+        self._check_write_scope(serializer)
         self._check_relations(serializer)
         ensure_risk_treatment_owner(
             self.request.user,

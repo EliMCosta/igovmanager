@@ -7,6 +7,7 @@ import time
 from unittest.mock import patch
 
 import django
+import httpx
 
 django.setup()
 
@@ -20,13 +21,12 @@ from integrations.release_transport import dispatch_release, signature  # noqa: 
 stage = ReleaseStage.objects.select_related("release__owner", "executor").get(pk=sys.argv[1])
 operation = start_execution(actor=stage.release.owner, stage=stage)
 with (
-    patch("integrations.release_transport.validate_endpoint"),
-    patch("integrations.release_transport.httpx.post") as post,
+    patch("integrations.release_transport.validate_endpoint", return_value="203.0.113.8"),
+    patch("httpx.HTTPTransport.handle_request", autospec=True, return_value=httpx.Response(202)) as post,
 ):
-    post.return_value.status_code = 202
     dispatch_release({"execution_id": str(operation.pk)})
-    call = post.call_args
-    body, headers = call.kwargs["content"], call.kwargs["headers"]
+    sent = post.call_args.args[1]
+    body, headers = sent.content, sent.headers
     assert headers["Idempotency-Key"] == str(operation.pk)
     assert headers["X-GovTIC-Signature"] == signature(
         stage.executor.secret, body, headers["X-GovTIC-Timestamp"]

@@ -13,8 +13,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext
 
 from .audit import audit_actor_id, audit_request_id, audit_source
-from .mfa import MFA_ENROLLMENT_NEXT_SESSION_KEY, is_totp_verified, requires_totp
-from .models import TotpCredential, TotpEnrollmentAuthorization
+from .mfa import MFA_ENROLLMENT_NEXT_SESSION_KEY, enrollment_authorizations, is_totp_verified, requires_totp
+from .models import TotpCredential
 from .unit_scope import bind_management_unit_scope
 
 
@@ -60,6 +60,10 @@ class RequestContextMiddleware:
         source_token = audit_source.set("API" if request.path.startswith("/api/") else "WEB")
         try:
             response = self.get_response(request)
+            if response.status_code == 403:
+                from .security_events import security_event
+
+                security_event("AUTHORIZATION_DENIED", request=request, reason="forbidden")
             response["X-Request-ID"] = str(request_id)
             return response
         finally:
@@ -125,7 +129,7 @@ class TotpEnforcementMiddleware:
                 login_url = f"{login_url}?{urlencode({'next': next_url})}"
             return redirect(login_url)
 
-        if not TotpEnrollmentAuthorization.objects.filter(user=request.user).exists():
+        if not enrollment_authorizations(request.user).exists():
             auth_logout(request)
             if is_api:
                 return JsonResponse(

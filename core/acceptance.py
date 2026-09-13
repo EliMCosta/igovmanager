@@ -239,7 +239,7 @@ def _configure_glpi_connection() -> GLPIConnection:
             "version": GLPIVersion.V10,
             "direction": SyncDirection.BIDIRECTIONAL,
             "enabled": True,
-            "verify_tls": False,
+            "verify_tls": True,
             "sync_interval_minutes": 15,
             "app_token": os.getenv("GLPI10_E2E_APP_TOKEN", "govtic-e2e-app-token"),
             "user_token": os.getenv("GLPI10_E2E_USER_TOKEN", "govtic-e2e-user-token"),

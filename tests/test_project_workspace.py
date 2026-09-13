@@ -349,6 +349,46 @@ def test_hierarchy_rejects_cycles_and_cross_project_parents(project_setup):
         task_for(actor, project, "Marco inválido", structure_type="MILESTONE")
 
 
+@pytest.mark.parametrize("edit", [False, True])
+def test_dependency_api_rejects_standalone_predecessor(client, project_setup, edit):
+    actor, project = project_setup
+    first = task_for(actor, project, "Original predecessor")
+    successor = task_for(actor, project, "Successor")
+    standalone = create_task(actor=actor, title="Standalone predecessor", assignee=actor)
+    url = f"/api/v1/projetos/{project.pk}/dependencias/"
+    if edit:
+        dependency = save_dependency(actor=actor, predecessor=first, successor=successor)
+        url += f"{dependency.pk}/"
+    client.force_login(actor)
+    before = project.activities.count()
+    response = (client.patch if edit else client.post)(
+        url,
+        {
+            "predecessor": str(standalone.pk),
+            "successor": str(successor.pk),
+            "justification": "Invalid link",
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert project.activities.count() == before
+    assert not TaskDependency.objects.filter(predecessor=standalone).exists()
+    if edit:
+        dependency.refresh_from_db()
+        assert dependency.predecessor == first
+
+
+@pytest.mark.parametrize("standalone_side", ["predecessor", "successor"])
+def test_dependency_service_rejects_standalone_tasks(project_setup, standalone_side):
+    actor, project = project_setup
+    project_task = task_for(actor, project, "Project task")
+    standalone = create_task(actor=actor, title="Standalone task", assignee=actor)
+    values = {"predecessor": project_task, "successor": project_task, standalone_side: standalone}
+    with pytest.raises(ValidationError, match="Dependencies require project tasks|Dependências exigem"):
+        save_dependency(actor=actor, **values)
+    assert not TaskDependency.objects.exists()
+
+
 def test_dependency_cycle_date_validation_and_execution_guard(project_setup):
     actor, project = project_setup
     a, b, c = [task_for(actor, project, title) for title in "ABC"]
@@ -1333,7 +1373,7 @@ def test_project_risk_institutional_reference_permissions(project_setup, unit, u
     from work.project_forms import record_form
 
     actor, project = project_setup
-    institutional = create_risk(unit, actor)
+    institutional = create_risk(unit, user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
     values = {
         "title": "Atraso",
         "assessment": "Alta",

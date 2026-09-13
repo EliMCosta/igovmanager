@@ -3,8 +3,10 @@ import json
 from datetime import timedelta
 from unittest.mock import patch
 
+import httpx
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.base import ContentFile
 from django.utils import timezone
 
 from core.models import AccessRole, Capability, RoleAssignment
@@ -30,7 +32,7 @@ from governance.services.releases import (
     start_execution,
 )
 from integrations.release_models import ReleaseExecution, ReleaseExecutor
-from integrations.release_transport import apply_callback, dispatch_release
+from integrations.release_transport import apply_callback, dispatch_release, signature
 
 pytestmark = pytest.mark.django_db
 
@@ -45,7 +47,14 @@ def release_actor(user_factory, unit):
 
 
 @pytest.fixture
-def release_setup(release_actor, unit, settings):
+def release_reviewer(user_factory, release_actor, unit):
+    reviewer = user_factory(role=None)
+    RoleAssignment.objects.create(user=reviewer, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=unit)
+    return reviewer
+
+
+@pytest.fixture
+def release_setup(release_actor, release_reviewer, unit, settings):
     settings.RELEASE_ALLOWED_ORIGINS = {"https://executor.example"}
     settings.RELEASE_ALLOWED_PRIVATE_ORIGINS = set()
     settings.RELEASE_CALLBACK_BASE_URL = "https://govtic.example"
@@ -61,12 +70,12 @@ def release_setup(release_actor, unit, settings):
         name="Serviços Online", description="Atendimento digital", unit=unit, service_type="BUSINESS"
     )
     old = create_version(actor=release_actor, target=product, label="1.0")
-    approve_version(actor=release_actor, version=old)
+    approve_version(actor=release_reviewer, version=old)
     new = create_version(actor=release_actor, target=product, label="2.0", origin=old)
-    approve_version(actor=release_actor, version=new)
+    approve_version(actor=release_reviewer, version=new)
     sv = create_version(actor=release_actor, target=service, label="2")
     VersionDependency.objects.create(source=sv, accepted_version=new)
-    approve_version(actor=release_actor, version=sv)
+    approve_version(actor=release_reviewer, version=sv)
     target = DeploymentTarget.objects.create(unit=unit, environment="TEST", audience="Geral")
     executor = ReleaseExecutor.objects.create(
         unit=unit, name="CI", endpoint="https://executor.example/deploy", secret="x" * 40
@@ -96,6 +105,7 @@ def release_setup(release_actor, unit, settings):
         StageItem.objects.create(stage=stage, item=item)
     return {
         "actor": release_actor,
+        "reviewer": release_reviewer,
         "old": old,
         "new": new,
         "service": sv,
@@ -130,13 +140,43 @@ def callback(operation, status="SUCCEEDED", sequence=1, failed=None):
 
 def dispatch(operation):
     with (
-        patch("integrations.release_transport.validate_endpoint"),
-        patch("integrations.release_transport.httpx.post") as post,
+        patch("integrations.release_transport.validate_endpoint", return_value="203.0.113.8"),
+        patch("httpx.HTTPTransport.handle_request", autospec=True, return_value=httpx.Response(202)) as post,
     ):
-        post.return_value.status_code = 202
         dispatch_release({"execution_id": str(operation.pk)})
+        post.assert_called_once()
     operation.refresh_from_db()
     return operation
+
+
+@pytest.mark.parametrize("status_code", [200, 202, 302, 500])
+def test_dispatch_builds_signed_request_with_pinned_ip_and_original_sni(release_setup, status_code):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    operation = start_execution(actor=s["actor"], stage=s["stage"])
+    with (
+        patch("core.outbound.socket.getaddrinfo", return_value=[(0, 0, 0, "", ("8.8.8.8", 443))]),
+        patch(
+            "httpx.HTTPTransport.handle_request",
+            autospec=True,
+            return_value=httpx.Response(status_code, headers={"Location": "https://other.example/"}),
+        ) as transport,
+    ):
+        dispatch_release({"execution_id": str(operation.pk)})
+        dispatch_release({"execution_id": str(operation.pk)})
+        transport.assert_called_once()
+    sent = transport.call_args.args[1]
+    assert sent.method == "POST"
+    assert str(sent.url) == "https://8.8.8.8/deploy"
+    assert sent.headers["Host"] == "executor.example"
+    assert sent.extensions["sni_hostname"] == "executor.example"
+    assert sent.headers["Idempotency-Key"] == str(operation.pk)
+    assert json.loads(sent.content) == operation.payload
+    assert sent.headers["X-GovTIC-Signature"] == signature(
+        s["executor"].secret, sent.content, sent.headers["X-GovTIC-Timestamp"]
+    )
+    operation.refresh_from_db()
+    assert operation.state == ("RUNNING" if status_code in {200, 202} else "VERIFYING")
 
 
 def test_versions_are_immutable_and_unique(release_setup):
@@ -256,8 +296,8 @@ def test_cancelled_rollback_preserves_stage_and_can_retry(release_setup, stage_s
     s["executor"].enabled = False
     s["executor"].save()
     with (
-        patch("integrations.release_transport.validate_endpoint"),
-        patch("integrations.release_transport.httpx.post") as post,
+        patch("integrations.release_transport.validate_endpoint", return_value="203.0.113.8"),
+        patch("httpx.HTTPTransport.handle_request", autospec=True, return_value=httpx.Response(202)) as post,
     ):
         dispatch_release({"execution_id": str(rollback.pk)})
         post.assert_not_called()
@@ -324,7 +364,7 @@ def test_rollback_cannot_overwrite_a_later_release(release_setup, same_versions)
     if not same_versions:
         versions = [
             approve_version(
-                actor=s["actor"],
+                actor=s["reviewer"],
                 version=create_version(actor=s["actor"], target=version.target, label="3.0"),
             )
             for version in versions
@@ -394,7 +434,7 @@ def test_cancel_and_retire_keep_records_and_reject_active_versions(release_setup
     assert Release.objects.filter(pk=s["release"].pk, state="CANCELLED").exists()
 
 
-def test_native_document_revocation_blocks_availability(release_setup):
+def test_native_document_revocation_blocks_availability(release_setup, client):
     from compliance.models import SCFCatalogRelease
     from governance.models import GuidingDocument, GuidingDocumentRevision
     from governance.services.guiding_documents import revoke_revision
@@ -414,18 +454,38 @@ def test_native_document_revocation_blocks_availability(release_setup):
         issuer="Órgão",
         reference="NORMA-1",
         catalog_release=catalog,
-        source_kind="LINK",
-        url="https://example.org/norma",
+        source_kind="FILE",
+        file=ContentFile(b"Norma", name="norma.txt"),
+        size=5,
+        source_sha256=hashlib.sha256(b"Norma").hexdigest(),
         created_by=s["actor"],
         effective_from=timezone.localdate(),
         effective_to=timezone.localdate() + timedelta(days=30),
     )
+    from django.urls import reverse
+
+    client.force_login(s["actor"])
+    downloads = [
+        reverse("management:guiding-document-revision-download", args=[revision.pk]),
+        f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/download/",
+    ]
+    for url in downloads:
+        response = client.get(url)
+        assert response.status_code == 200
+        assert b"".join(response.streaming_content) == b"Norma"
+    with revision.file.open("wb") as stored:
+        stored.write(b"wrong")
+    for url in downloads:
+        response = client.get(url)
+        assert response.status_code == 409 and b"wrong" not in response.content
+    with revision.file.open("wb") as stored:
+        stored.write(b"Norma")
     version = create_version(actor=s["actor"], target=document, label="primeira", guiding_revision=revision)
     with pytest.raises(ValidationError, match="aprovad"):
-        approve_version(actor=s["actor"], version=version)
+        approve_version(actor=s["reviewer"], version=version)
     # Native review/segregation is covered in test_grc_governance; reuse its approved state here.
     GuidingDocumentRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
-    version = approve_version(actor=s["actor"], version=version)
+    version = approve_version(actor=s["reviewer"], version=version)
     item = ReleaseItem.objects.create(release=s["release"], version=version)
     StageItem.objects.create(stage=s["stage"], item=item)
     approve_release(actor=s["actor"], release=s["release"])
@@ -456,14 +516,14 @@ def test_partial_failure_and_rollback_preserve_per_item_state(release_setup):
 
 
 def test_timeout_does_not_retry_or_assume_success(release_setup):
-    import httpx
-
     s = release_setup
     approve_release(actor=s["actor"], release=s["release"])
     op = start_execution(actor=s["actor"], stage=s["stage"])
     with (
-        patch("integrations.release_transport.validate_endpoint"),
-        patch("integrations.release_transport.httpx.post", side_effect=httpx.ReadTimeout("timeout")) as post,
+        patch("integrations.release_transport.validate_endpoint", return_value="203.0.113.8"),
+        patch(
+            "httpx.HTTPTransport.handle_request", autospec=True, side_effect=httpx.ReadTimeout("timeout")
+        ) as post,
     ):
         dispatch_release({"execution_id": str(op.pk)})
         dispatch_release({"execution_id": str(op.pk)})
@@ -884,7 +944,7 @@ def test_technical_document_file_and_executor_download(release_setup, client, tm
     version = upload_artifact(
         actor=s["actor"], version=version, upload=SimpleUploadedFile("manual.txt", b"Manual da versao 2")
     )
-    approve_version(actor=s["actor"], version=version)
+    approve_version(actor=s["reviewer"], version=version)
     item = ReleaseItem.objects.create(release=s["release"], version=version)
     StageItem.objects.create(stage=s["stage"], item=item)
     approve_release(actor=s["actor"], release=s["release"])
@@ -900,6 +960,20 @@ def test_technical_document_file_and_executor_download(release_setup, client, tm
     assert response.status_code == 200
     assert b"".join(response.streaming_content) == b"Manual da versao 2"
     assert response["Content-Disposition"].startswith("attachment")
+    with version.file.open("wb") as stored:
+        stored.write(b"corrupted")
+    assert (
+        client.get(
+            url,
+            HTTP_X_GOVTIC_TIMESTAMP=stamp,
+            HTTP_X_GOVTIC_SIGNATURE=signature(s["executor"].secret, url.encode(), stamp),
+        ).status_code
+        == 409
+    )
+    client.force_login(s["actor"])
+    assert client.get(reverse("management:release-version-download", args=[version.pk])).status_code == 409
+    response = client.get(f"/api/v1/versoes/{version.pk}/download/")
+    assert response.status_code == 400 and b"corrupted" not in response.content
 
 
 def test_production_after_homologation_updates_catalog(release_setup):
@@ -1013,3 +1087,63 @@ def test_postgresql_freezes_version_content(release_setup):
     s = release_setup
     with pytest.raises(IntegrityError), transaction.atomic():
         ItemVersion.objects.filter(pk=s["new"].pk).update(content={"name": "Alterado"})
+
+
+def test_creator_and_current_owner_cannot_approve_after_reassignment(release_setup, user_factory):
+    s = release_setup
+    version = create_version(actor=s["actor"], target=s["new"].product, label="independent")
+    version.owner = s["reviewer"]
+    version.save()
+    for disqualified in (s["actor"], s["reviewer"]):
+        with pytest.raises(ValidationError, match="creator and owner"):
+            approve_version(actor=disqualified, version=version)
+    independent = user_factory(role=None)
+    RoleAssignment.objects.create(user=independent, role_id="RELEASE_TEST", unit=s["target"].unit)
+    assert approve_version(actor=independent, version=version).state == "READY"
+    unattributed = ItemVersion.objects.create(
+        product=s["new"].product,
+        label="legacy-unknown",
+        owner=s["actor"],
+        unit=s["target"].unit,
+        content=s["new"].content,
+    )
+    with pytest.raises(ValidationError, match="attributable"):
+        approve_version(actor=independent, version=unattributed)
+
+
+def test_corrupt_artifact_blocks_approval_and_preserves_security_audit(release_actor, release_reviewer, unit):
+    from core.models import AuditEvent
+    from governance.release_models import TechnicalDocument
+    from governance.services.artifacts import ArtifactIntegrityError
+
+    document = TechnicalDocument.objects.create(
+        code="INTEGRITY", title="Integrity", unit=unit, owner=release_actor
+    )
+    version = create_version(actor=release_actor, target=document, label="1")
+    version.file.save("integrity.txt", ContentFile(b"original"), save=False)
+    version.sha256 = hashlib.sha256(b"original").hexdigest()
+    version.size = 8
+    version.save()
+    with version.file.open("wb") as stored:
+        stored.write(b"tampered")
+    with pytest.raises(ArtifactIntegrityError):
+        approve_version(actor=release_reviewer, version=version)
+    version.refresh_from_db()
+    assert version.state == "DRAFT"
+    assert AuditEvent.objects.filter(action="ARTIFACT_INTEGRITY_FAILED", actor=release_reviewer).exists()
+
+
+def test_url_only_version_is_reference_only(release_actor, release_reviewer, unit):
+    from governance.release_models import TechnicalDocument
+    from governance.services.artifacts import check_artifact
+
+    document = TechnicalDocument.objects.create(
+        code="REFERENCE", title="Reference", unit=unit, owner=release_actor
+    )
+    version = create_version(actor=release_actor, target=document, label="1")
+    version.url = "https://example.org/manual"
+    version.save()
+    assert version.sha256 == ""
+    assert approve_version(actor=release_reviewer, version=version).state == "READY"
+    with pytest.raises(ValidationError, match="uploaded, verified"):
+        check_artifact(version, actor=release_actor, automatic=True)

@@ -417,6 +417,8 @@ def save_dependency(
     predecessor = Task.objects.select_for_update().get(pk=predecessor.pk)
     successor = Task.objects.select_for_update().get(pk=successor.pk)
     for task in (predecessor, successor):
+        if not task.project_id:
+            raise ValidationError(gettext("Dependencies require project tasks."))
         require_manager(actor, task.project)
         if not can_view_task(actor, task):
             raise PermissionDenied(gettext("Restricted assignment."))

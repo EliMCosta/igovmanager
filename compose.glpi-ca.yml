@@ -1,0 +1,28 @@
+# Add to COMPOSE_FILE when GLPI uses a private certificate authority.
+x-glpi-ca-mount: &glpi_ca_mount
+  type: bind
+  source: ${GLPI_CA_BUNDLE:?Set GLPI_CA_BUNDLE to an absolute host PEM file path}
+  target: /etc/govtic/glpi-ca.pem
+  read_only: true
+  bind:
+    create_host_path: false
+    selinux: z
+
+services:
+  web:
+    environment:
+      GLPI_CA_BUNDLE: /etc/govtic/glpi-ca.pem
+    volumes:
+      - *glpi_ca_mount
+
+  worker:
+    environment:
+      GLPI_CA_BUNDLE: /etc/govtic/glpi-ca.pem
+    volumes:
+      - *glpi_ca_mount
+
+  maintenance:
+    environment:
+      GLPI_CA_BUNDLE: /etc/govtic/glpi-ca.pem
+    volumes:
+      - *glpi_ca_mount

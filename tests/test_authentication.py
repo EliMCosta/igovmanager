@@ -14,6 +14,7 @@ from ldap3.core.exceptions import LDAPException
 
 from core.audit import serialize_instance
 from core.auth import LDAPBackend
+from core.encryption import decrypt
 from core.forms import TotpAuthenticationForm
 from core.mfa import (
     MFA_ENROLLMENT_NEXT_SESSION_KEY,
@@ -132,7 +133,7 @@ def _start_enrollment(client, admin, *, next_url: str = "/gestao/") -> str:
     assert response.url == "/conta/mfa/configurar/"
     setup = client.get(response.url)
     assert setup.status_code == 200
-    return client.session[MFA_ENROLLMENT_SECRET_SESSION_KEY]
+    return decrypt(client.session[MFA_ENROLLMENT_SECRET_SESSION_KEY]["secret"])
 
 
 def _different_totp(secret: str) -> str:
@@ -257,7 +258,7 @@ def test_expired_or_concurrent_enrollment_never_overwrites_a_credential(client, 
 
     replacement = client.get("/conta/mfa/configurar/")
     assert replacement.status_code == 200
-    replacement_secret = client.session[MFA_ENROLLMENT_SECRET_SESSION_KEY]
+    replacement_secret = decrypt(client.session[MFA_ENROLLMENT_SECRET_SESSION_KEY]["secret"])
     TotpCredential.objects.create(
         user=admin,
         secret=pyotp.random_base32(),

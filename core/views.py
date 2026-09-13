@@ -20,16 +20,20 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from qrcode.image.svg import SvgPathFillImage
 
+from .auth_throttle import clear_authentication_throttle
+from .encryption import decrypt, encrypt
 from .forms import TotpAuthenticationForm, TotpSetupForm
 from .mfa import (
     MFA_ENROLLMENT_NEXT_SESSION_KEY,
     MFA_ENROLLMENT_SECRET_SESSION_KEY,
+    enrollment_authorizations,
     is_totp_verified,
     mark_totp_verified,
     requires_totp,
     totp_provisioning_uri,
 )
 from .models import AuditEvent, TotpCredential, TotpEnrollmentAuthorization
+from .security_events import security_event
 
 
 class LoginView(auth_views.LoginView):
@@ -63,24 +67,61 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
         auth_logout(request)
         messages.warning(request, gettext("Sign in again and confirm your TOTP code."))
         return redirect("login")
-    if not TotpEnrollmentAuthorization.objects.filter(user=request.user).exists():
+    authorization = enrollment_authorizations(request.user).first()
+    if authorization is None:
         auth_logout(request)
         messages.error(request, gettext("An administrator must reset the account before MFA enrollment."))
         return redirect("login")
 
-    secret = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
+    pending = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
+    secret = (
+        decrypt(pending["secret"])
+        if isinstance(pending, dict) and pending.get("authorization") == str(authorization.pk)
+        else None
+    )
     if request.method == "POST" and not secret:
         messages.error(request, gettext("The setup session has expired. Scan the new QR code."))
         return redirect("totp-setup")
     if not secret:
         secret = pyotp.random_base32()
-        request.session[MFA_ENROLLMENT_SECRET_SESSION_KEY] = secret
+        request.session[MFA_ENROLLMENT_SECRET_SESSION_KEY] = {
+            "authorization": str(authorization.pk),
+            "secret": encrypt(secret),
+        }
 
     form = TotpSetupForm(request.POST or None, secret=secret)
-    if request.method == "POST" and form.is_valid():
+    valid_form = request.method == "POST" and form.is_valid()
+    if request.method == "POST" and not valid_form:
+        with transaction.atomic():
+            current = (
+                TotpEnrollmentAuthorization.objects.select_for_update()
+                .filter(user=request.user, pk=authorization.pk)
+                .first()
+            )
+            if current and (current.expires_at <= timezone.now() or current.failures >= 5):
+                current = None
+            if current:
+                current.failures += 1
+                current.save(update_fields=["failures", "updated_at"])
+        security_event("MFA_ENROLLMENT_FAILED", request=request, reason="invalid_code", audit=True)
+        if not current or current.failures >= 5:
+            request.session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY, None)
+            security_event("MFA_ENROLLMENT_EXHAUSTED", request=request, reason="attempt_limit", audit=True)
+            auth_logout(request)
+            return redirect("login")
+    if valid_form:
         user_model = get_user_model()
         with transaction.atomic():
             user = user_model.objects.select_for_update().get(pk=request.user.pk)
+            current = (
+                TotpEnrollmentAuthorization.objects.select_for_update()
+                .filter(user=user, pk=authorization.pk)
+                .first()
+            )
+            if not current or current.expires_at <= timezone.now() or current.failures >= 5:
+                request.session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY, None)
+                auth_logout(request)
+                return redirect("login")
             _credential, created = TotpCredential.objects.get_or_create(
                 user=user,
                 defaults={
@@ -107,6 +148,7 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
             return redirect("login")
 
         mark_totp_verified(request, request.user)
+        clear_authentication_throttle(request, request.user.get_username())
         request.session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY, None)
         messages.success(request, gettext("Authenticator successfully configured."))
         return redirect(_totp_enrollment_success_url(request))
@@ -126,10 +168,18 @@ def totp_setup_qr(request: HttpRequest) -> HttpResponse:
     if (
         not requires_totp(request.user)
         or TotpCredential.objects.filter(user=request.user).exists()
-        or not TotpEnrollmentAuthorization.objects.filter(user=request.user).exists()
+        or not enrollment_authorizations(request.user).exists()
     ):
         raise PermissionDenied
-    secret = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
+    authorization = enrollment_authorizations(request.user).first()
+    pending = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
+    secret = (
+        decrypt(pending["secret"])
+        if authorization
+        and isinstance(pending, dict)
+        and pending.get("authorization") == str(authorization.pk)
+        else None
+    )
     if not secret:
         return HttpResponse(
             gettext("The setup session has expired."),

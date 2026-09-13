@@ -437,6 +437,8 @@ def test_workflow_api_permissions_match_service_action(
 def test_guiding_document_download_requires_export_in_document_unit(
     client, grant, user_factory, unit, other_unit, tmp_path, settings
 ):
+    import hashlib
+
     from django.core.files.uploadedfile import SimpleUploadedFile
 
     from compliance.models import SCFCatalogRelease
@@ -453,6 +455,7 @@ def test_guiding_document_download_requires_export_in_document_unit(
         version="DOWNLOAD-SCOPE", source_hash="a" * 64, source_name="SCF", imported_by=owner
     )
     document = GuidingDocument.objects.create(code="EXPORT", kind="POLICY", owner=owner, unit=other_unit)
+    content = _passive_pdf_bytes()
     revision = GuidingDocumentRevision.objects.create(
         document=document,
         revision=1,
@@ -461,7 +464,9 @@ def test_guiding_document_download_requires_export_in_document_unit(
         issuer="Organization",
         reference="POL-1",
         source_kind="FILE",
-        file=SimpleUploadedFile("policy.pdf", _passive_pdf_bytes(), content_type="application/pdf"),
+        file=SimpleUploadedFile("policy.pdf", content, content_type="application/pdf"),
+        size=len(content),
+        source_sha256=hashlib.sha256(content).hexdigest(),
         catalog_release=release,
         created_by=owner,
     )

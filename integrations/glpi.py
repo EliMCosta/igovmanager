@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import ssl
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
@@ -13,6 +14,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from core.outbound import pinned_request
 from integrations.models import GLPIConnection, GLPIVersion
 from integrations.security import validate_outbound_url
 
@@ -46,16 +48,23 @@ def _bounded_request(
     **kwargs: Any,
 ) -> httpx.Response:
     try:
-        validate_outbound_url(url)
+        address = validate_outbound_url(url)
     except ValidationError as exc:
         raise GLPIError(
             gettext("The GLPI destination did not go through the approved network policy.")
         ) from exc
+    if not verify:
+        raise GLPIError("TLS certificate verification cannot be disabled.")
+    tls = ssl.create_default_context(cafile=settings.GLPI_CA_BUNDLE or None)
+    pinned_url, host_headers, extensions = pinned_request(url, address)
     headers = dict(kwargs.pop("headers", {}))
+    headers.update(host_headers)
     headers.setdefault("Accept-Encoding", "identity")
     try:
-        with httpx.Client(timeout=timeout, verify=verify, follow_redirects=False) as client:
-            with client.stream(method, url, headers=headers, **kwargs) as streamed:
+        with httpx.Client(timeout=timeout, verify=tls, follow_redirects=False, trust_env=False) as client:
+            with client.stream(
+                method, pinned_url, headers=headers, extensions=extensions, **kwargs
+            ) as streamed:
                 if 300 <= streamed.status_code < 400:
                     raise GLPIError(gettext("GLPI redirects are not allowed."))
                 declared_length = streamed.headers.get("Content-Length")
@@ -158,8 +167,8 @@ class LegacyGLPIClient(BaseGLPIClient):
         )
         if response.is_error:
             raise GLPIError(
-                gettext("GLPI's legacy API refused initsession with HTTP {value0}: {value1}").format(
-                    value0=f"{response.status_code}", value1=f"{response.text[:500]}"
+                gettext("GLPI's legacy API refused initsession with HTTP {value0}.").format(
+                    value0=f"{response.status_code}"
                 )
             )
         try:
@@ -211,9 +220,7 @@ class LegacyGLPIClient(BaseGLPIClient):
             response = self._send(method, path, **kwargs)
         if response.is_error:
             raise GLPIError(
-                gettext("GLPI legacy API returned HTTP {value0}: {value1}").format(
-                    value0=f"{response.status_code}", value1=f"{response.text[:500]}"
-                )
+                gettext("GLPI legacy API returned HTTP {value0}.").format(value0=f"{response.status_code}")
             )
         return response.json() if response.content else None
 
@@ -588,9 +595,7 @@ class V11GLPIClient(BaseGLPIClient):
         )
         if response.is_error:
             raise GLPIError(
-                gettext("GLPI 11 OAuth2 returned HTTP {value0}: {value1}").format(
-                    value0=f"{response.status_code}", value1=f"{response.text[:500]}"
-                )
+                gettext("GLPI 11 OAuth2 returned HTTP {value0}.").format(value0=f"{response.status_code}")
             )
         try:
             data = response.json()
@@ -639,9 +644,7 @@ class V11GLPIClient(BaseGLPIClient):
             response = self._send(method, path, **kwargs)
         if response.is_error:
             raise GLPIError(
-                gettext("GLPI 11 v2.3 API returned HTTP {value0}: {value1}").format(
-                    value0=f"{response.status_code}", value1=f"{response.text[:500]}"
-                )
+                gettext("GLPI 11 v2.3 API returned HTTP {value0}.").format(value0=f"{response.status_code}")
             )
         return response.json() if response.content else None
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django import forms
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext, gettext_lazy
@@ -11,13 +12,16 @@ from .auth_throttle import (
     record_authentication_failure,
 )
 from .mfa import (
+    MFA_VERIFIED_USER_REQUEST_ATTR,
     clear_totp_verification,
     defer_totp_verification,
+    enrollment_authorizations,
     matching_totp_counter,
     requires_totp,
     verify_and_consume_totp,
 )
-from .models import TotpCredential, TotpEnrollmentAuthorization
+from .models import TotpCredential
+from .security_events import security_event
 
 TOTP_FIELD_KWARGS = {
     "regex": r"^\d{6}$",
@@ -61,11 +65,25 @@ class TotpAuthenticationForm(AuthenticationForm):
         username = str(self.data.get("username") or "")
         check_authentication_throttle(self.request, username)
         try:
+            if self.errors:
+                if "totp" in self.errors:
+                    security_event(
+                        "MFA_TOTP_FAILED", request=self.request, reason="malformed_code", status=400
+                    )
+                record_authentication_failure(self.request, username)
+                return self.cleaned_data
             cleaned = super().clean()
         except ValidationError:
             record_authentication_failure(self.request, username)
             raise
-        clear_authentication_throttle(self.request, username)
+        user = self.get_user()
+        if user is not None and not self.errors:
+            if not requires_totp(user) or getattr(self.request, MFA_VERIFIED_USER_REQUEST_ATTR, None) == str(
+                user.pk
+            ):
+                clear_authentication_throttle(self.request, username)
+        else:
+            record_authentication_failure(self.request, username)
         return cleaned
 
     def confirm_login_allowed(self, user) -> None:
@@ -75,15 +93,22 @@ class TotpAuthenticationForm(AuthenticationForm):
         credential = TotpCredential.objects.filter(user=user).first()
         if credential is None:
             clear_totp_verification(self.request, user)
-            if not TotpEnrollmentAuthorization.objects.filter(user=user).exists():
+            if not enrollment_authorizations(user).exists():
                 raise ValidationError(
                     gettext("The registration of the MFA requires an explicit administrative redefinition.")
                 )
             return
         if not verify_and_consume_totp(user, self.cleaned_data.get("totp", "")):
             clear_totp_verification(self.request, user)
+            security_event(
+                "MFA_TOTP_FAILED", request=self.request, actor=user, reason="invalid_code", audit=True
+            )
             raise ValidationError(gettext("Invalid TOTP code."))
         defer_totp_verification(self.request, user)
+
+
+class TotpAdminAuthenticationForm(TotpAuthenticationForm, AdminAuthenticationForm):
+    pass
 
 
 class TotpSetupForm(forms.Form):

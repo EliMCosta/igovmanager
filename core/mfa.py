@@ -7,7 +7,7 @@ from django.db import transaction
 from django.http import HttpRequest
 from django.utils import timezone
 
-from .models import TotpCredential
+from .models import TotpCredential, TotpEnrollmentAuthorization
 
 MFA_ENROLLMENT_NEXT_SESSION_KEY = "_govtic_mfa_enrollment_next"
 MFA_ENROLLMENT_SECRET_SESSION_KEY = "_govtic_mfa_enrollment_secret"
@@ -70,4 +70,10 @@ def totp_provisioning_uri(user: Any, secret: str) -> str:
     return pyotp.TOTP(secret).provisioning_uri(
         name=user.get_username(),
         issuer_name=TOTP_ISSUER,
+    )
+
+
+def enrollment_authorizations(user):
+    return TotpEnrollmentAuthorization.objects.filter(
+        user=user, expires_at__gt=timezone.now(), failures__lt=5
     )

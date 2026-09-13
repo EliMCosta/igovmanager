@@ -14,6 +14,61 @@ from work.services import create_project, create_task
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.parametrize("interface", ["create", "assign", "api"])
+def test_direct_assignment_requires_exact_capability(client, unit, user_factory, interface):
+    from django.core.exceptions import ValidationError
+
+    from core.models import AccessRole, Capability, RoleAssignment
+    from work.models import Task
+    from work.permissions import user_meets_task_requirement
+    from work.services import assign_task
+
+    manager = user_factory(role=None)
+    grant_work_management(manager, unit=unit)
+    reader = user_factory(role=None)
+    role = AccessRole.objects.create(code="INDICATOR_READER", name="Indicator reader")
+    role.capabilities.add(Capability.objects.get(code="governance.indicators.read"))
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    requirement = Capability.objects.get(code="governance.indicators.update")
+    values = {
+        "actor": manager,
+        "title": "Requires indicator update",
+        "unit": unit,
+        "required_capability": requirement,
+    }
+    task = create_task(**values)
+    assert not user_meets_task_requirement(reader, task)
+    client.force_login(manager)
+
+    def assign():
+        if interface == "create":
+            return create_task(**values, assignee=reader)
+        if interface == "api":
+            return client.post(f"/api/v1/tarefas/{task.pk}/assign/", {"assignee": reader.pk})
+        return assign_task(actor=manager, task=task, assignee=reader)
+
+    before = Task.objects.count()
+    if interface == "api":
+        assert assign().status_code == 400
+    else:
+        with pytest.raises(ValidationError, match="assignee"):
+            assign()
+    task.refresh_from_db()
+    assert task.assignee is None
+    assert Task.objects.count() == before
+    assert not task.activities.filter(event_type="ASSIGNED").exists()
+
+    role.capabilities.add(requirement)
+    assert user_meets_task_requirement(reader, task)
+    result = assign()
+    if interface == "api":
+        assert result.status_code == 200
+        task.refresh_from_db()
+        assert task.assignee == reader
+    else:
+        assert result.assignee == reader
+
+
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_pool_claim_has_one_winner(unit, user_factory):
     from concurrent.futures import ThreadPoolExecutor

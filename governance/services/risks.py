@@ -502,3 +502,39 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
         },
         "finding_count": finding_count,
     }
+
+
+def eligible_risk_owners(unit_id=None, *, any_unit=False):
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    from core.models import Role, RoleAssignment
+    from core.permissions import action_capability_candidates
+
+    roles = action_capability_candidates(CapabilityCode.GOVERNANCE_MANAGE, "read")
+    scope = Q() if any_unit else Q(unit__isnull=True)
+    if unit_id and not any_unit:
+        scope |= Q(unit_id=unit_id)
+    assignments = RoleAssignment.objects.filter(
+        scope, role__active=True, role__capabilities__code__in=roles
+    ).exclude(role_id=Role.ADMIN)
+    return (
+        get_user_model()
+        .objects.filter(is_active=True, pk__in=assignments.values("user_id"))
+        .order_by("username")
+    )
+
+
+def validate_risk_owner(owner, unit_id):
+    if owner and (
+        not owner.is_active
+        or not has_action_capability(
+            owner,
+            CapabilityCode.GOVERNANCE_MANAGE,
+            "read",
+            unit_id=str(unit_id or ""),
+        )
+    ):
+        raise ValidationError(
+            {"owner": "Risk owner must be active and have governance read access in this unit."}
+        )

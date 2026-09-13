@@ -15,6 +15,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
+from .encryption import EncryptedTextField
 from .identity import ImmutableIdentityModel
 
 User = get_user_model()
@@ -883,7 +884,7 @@ class TotpCredential(TimeStampedUUIDModel):
         related_name="totp_credential",
         verbose_name=gettext_lazy("User"),
     )
-    secret = models.CharField(max_length=64, editable=False, verbose_name=gettext_lazy("Secret"))
+    secret = EncryptedTextField(max_length=64, editable=False, verbose_name=gettext_lazy("Secret"))
     confirmed_at = models.DateTimeField(editable=False, verbose_name=gettext_lazy("Confirmed at"))
     last_counter = models.BigIntegerField(
         default=-1, editable=False, verbose_name=gettext_lazy("Last counter")
@@ -911,7 +912,13 @@ class AuthenticationThrottle(ImmutableIdentityModel):
         indexes = [models.Index(fields=["blocked_until"], name="auth_throttle_block_idx")]
 
 
+def enrollment_expiry():
+    return timezone.now() + timedelta(hours=24)
+
+
 class TotpEnrollmentAuthorization(TimeStampedUUIDModel):
+    expires_at = models.DateTimeField(default=enrollment_expiry)
+    failures = models.PositiveSmallIntegerField(default=0)
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

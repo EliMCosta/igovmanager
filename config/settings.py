@@ -39,14 +39,21 @@ def env_json_object(name: str, *, file_name: str | None = None) -> dict:
     return parsed
 
 
-DEBUG = env_bool("DJANGO_DEBUG", True)
+DEBUG = env_bool("DJANGO_DEBUG", False)
 PRODUCTION_CHECKS = not DEBUG
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
-if not SECRET_KEY:
-    if DEBUG:
-        SECRET_KEY = "dev-only-insecure-secret-key"
-    else:
-        raise ImproperlyConfigured("DJANGO_SECRET_KEY is required when DJANGO_DEBUG=false")
+if not SECRET_KEY or any(
+    word in SECRET_KEY.lower()
+    for word in (
+        "dev-only",
+        "changeme",
+        "troque-",
+        "replace-with",
+        "placeholder",
+    )
+):
+    raise ImproperlyConfigured("Set an explicit non-placeholder DJANGO_SECRET_KEY")
+
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -282,3 +289,52 @@ RELEASE_ALLOWED_PRIVATE_ORIGINS = set(
     filter(None, os.getenv("RELEASE_ALLOWED_PRIVATE_ORIGINS", "").split(","))
 )
 RELEASE_CALLBACK_BASE_URL = os.getenv("RELEASE_CALLBACK_BASE_URL", "")
+
+# Recoverable credentials use independently provisioned keys, never SECRET_KEY.
+_encryption_inline = os.getenv("CREDENTIAL_ENCRYPTION_KEYS", "").strip()
+_encryption_file = os.getenv("CREDENTIAL_ENCRYPTION_KEYS_FILE", "").strip()
+if _encryption_inline and _encryption_file:
+    raise ImproperlyConfigured("Set only CREDENTIAL_ENCRYPTION_KEYS or CREDENTIAL_ENCRYPTION_KEYS_FILE")
+if _encryption_file:
+    try:
+        _encryption_inline = Path(_encryption_file).read_text().strip()
+    except OSError as exc:
+        raise ImproperlyConfigured("Cannot read credential encryption key file") from exc
+CREDENTIAL_ENCRYPTION_KEYS = [key.strip() for key in _encryption_inline.split(",") if key.strip()]
+from cryptography.fernet import Fernet  # noqa: E402
+
+if not CREDENTIAL_ENCRYPTION_KEYS:
+    raise ImproperlyConfigured("CREDENTIAL_ENCRYPTION_KEYS is required")
+try:
+    for _key in CREDENTIAL_ENCRYPTION_KEYS:
+        Fernet(_key.encode("ascii"))
+except (ValueError, UnicodeError) as exc:
+    raise ImproperlyConfigured("Invalid credential encryption key ring") from exc
+
+AUTH_TRUSTED_PROXY_CIDRS = list(filter(None, os.getenv("AUTH_TRUSTED_PROXY_CIDRS", "").split(",")))
+import ipaddress  # noqa: E402
+
+try:
+    for _cidr in AUTH_TRUSTED_PROXY_CIDRS:
+        ipaddress.ip_network(_cidr)
+except ValueError as exc:
+    raise ImproperlyConfigured("Invalid AUTH_TRUSTED_PROXY_CIDRS") from exc
+
+GLPI_CA_BUNDLE = os.getenv("GLPI_CA_BUNDLE", "")
+if GLPI_CA_BUNDLE and not Path(GLPI_CA_BUNDLE).is_file():
+    raise ImproperlyConfigured("GLPI_CA_BUNDLE must name a readable CA bundle")
+from urllib.parse import urlsplit  # noqa: E402
+
+if LDAP_URI:
+    _ldap = urlsplit(LDAP_URI)
+    if _ldap.scheme not in {"ldap", "ldaps"} or not _ldap.hostname or _ldap.username or _ldap.password:
+        raise ImproperlyConfigured("LDAP_URI must be an ldap:// or ldaps:// server URL")
+    if bool(LDAP_BIND_DN) != bool(LDAP_BIND_PASSWORD):
+        raise ImproperlyConfigured("LDAP service bind requires both DN and password")
+    if not DEBUG and (not LDAP_TLS_VALIDATE or not (_ldap.scheme == "ldaps" or LDAP_START_TLS)):
+        raise ImproperlyConfigured("LDAP requires verified LDAPS or StartTLS")
+
+MAX_IMPORT_ROWS = int(os.getenv("MAX_IMPORT_ROWS", "1000"))
+IMPORT_MAX_SECONDS = float(os.getenv("IMPORT_MAX_SECONDS", "10"))
+if MAX_IMPORT_ROWS < 1 or IMPORT_MAX_SECONDS <= 0:
+    raise ImproperlyConfigured("Import limits must be positive")

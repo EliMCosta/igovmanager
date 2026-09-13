@@ -625,3 +625,90 @@ def test_project_form_limits_oei_to_approved_pei(pei, oei, user_factory):
     )
     edit_form = ProjectForm(instance=project)
     assert draft_only in edit_form.fields["institutional_objective"].queryset
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("approved", [False, True])
+@pytest.mark.parametrize("authorized", [False, True])
+@pytest.mark.parametrize("operation", ["create", "update"])
+def test_project_objective_writes_require_approval_and_access(
+    client, pei, oei, user_factory, approved, authorized, operation
+):
+    from tests.test_work import grant_work_management
+    from tests.test_work_regressions import make_project
+    from work.services import create_project, update_project
+
+    _, revision, owner = pei
+    objective, _ = oei
+    if approved:
+        reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+        submit_revision(revision, owner, reviewer)
+        approve_revision(revision, reviewer)
+    actor = user_factory(role=Role.VIEWER if authorized else None)
+    grant_work_management(actor)
+    project = make_project(actor)
+    client.force_login(actor)
+    values = {
+        "code": "OBJECTIVE-LINK",
+        "title": "Objective link",
+        "description": "Check approved and authorized references",
+        "manager": actor,
+        "planned_start": project.planned_start,
+        "planned_end": project.planned_end,
+        "institutional_objective": objective,
+    }
+    api_values = {**values, "manager": actor.pk, "institutional_objective": str(objective.pk)}
+    if operation == "create":
+        response = client.post("/api/v1/projetos/", api_values)
+    else:
+        response = client.patch(
+            f"/api/v1/projetos/{project.pk}/",
+            {"institutional_objective": str(objective.pk)},
+            content_type="application/json",
+        )
+    allowed = approved and authorized
+    expected_status = (201 if operation == "create" else 200) if allowed else 400
+    assert response.status_code == expected_status, response.content
+    project.refresh_from_db()
+    assert project.institutional_objective_id == (objective.pk if allowed and operation == "update" else None)
+    if not allowed:
+        assert not Project.objects.filter(code="OBJECTIVE-LINK").exists()
+
+    # The shared service must also reject references when callers bypass serializers.
+    def save():
+        if operation == "create":
+            return create_project(actor=actor, **{**values, "code": "SERVICE-OBJECTIVE"})
+        return update_project(actor=actor, project=project, institutional_objective=objective)
+
+    if allowed:
+        assert save().institutional_objective == objective
+    else:
+        with pytest.raises(ValidationError, match="institutional_objective"):
+            save()
+
+
+@pytest.mark.django_db
+def test_project_api_preserves_or_clears_existing_unavailable_objective(client, oei, user_factory):
+    from tests.test_work import grant_work_management
+    from tests.test_work_regressions import make_project
+
+    objective, _ = oei
+    actor = user_factory(role=None)
+    grant_work_management(actor)
+    project = make_project(actor)
+    Project.objects.filter(pk=project.pk).update(institutional_objective=objective)
+    client.force_login(actor)
+    url = f"/api/v1/projetos/{project.pk}/"
+    response = client.patch(
+        url,
+        {"title": "Preserved link", "institutional_objective": str(objective.pk)},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    project.refresh_from_db()
+    assert project.institutional_objective == objective
+    assert project.title == "Preserved link"
+    response = client.patch(url, {"institutional_objective": None}, content_type="application/json")
+    assert response.status_code == 200
+    project.refresh_from_db()
+    assert project.institutional_objective is None

@@ -80,17 +80,27 @@ def schedule_periodic_jobs() -> int:
     )
     created += int(was_created)
 
+    from core.admission import AdmissionLimited
     from integrations.models import GLPIConnection
+    from integrations.services import check_sync_admission
 
     now = timezone.now()
     for item in GLPIConnection.objects.filter(enabled=True):
-        slot = int(now.timestamp() // (item.sync_interval_minutes * 60))
-        _, was_created = BackgroundJob.enqueue(
-            "glpi.sync_connection",
-            {"connection_id": str(item.pk)},
-            unique_key=f"glpi-sync:{item.pk}:{slot}",
-            priority=80,
-            run_at=now + timedelta(seconds=5),
-        )
-        created += int(was_created)
+        with transaction.atomic():
+            item = GLPIConnection.objects.select_for_update().get(pk=item.pk)
+            try:
+                active = check_sync_admission(item)
+            except AdmissionLimited:
+                continue
+            if active:
+                continue
+            slot = int(now.timestamp() // (item.sync_interval_minutes * 60))
+            _, was_created = BackgroundJob.enqueue(
+                "glpi.sync_connection",
+                {"connection_id": str(item.pk)},
+                unique_key=f"glpi-sync:{item.pk}:{slot}",
+                priority=80,
+                run_at=now + timedelta(seconds=5),
+            )
+            created += int(was_created)
     return created

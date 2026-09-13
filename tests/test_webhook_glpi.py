@@ -93,11 +93,14 @@ def test_queued_webhook_respects_connection_disabled_after_receipt(connection):
 
 @pytest.mark.django_db
 def test_native_glpi_11_signature_and_configured_item_type_are_accepted(client, connection):
-    url = reverse("integrations:glpi-webhook", args=[connection.pk]) + "?itemtype=Computer"
+    from integrations.models import GLPIWebhookSubscription
+
+    subscription = GLPIWebhookSubscription.objects.create(connection=connection, item_type="Computer")
+    url = reverse("integrations:glpi-subscription-webhook", args=[connection.pk, subscription.pk])
     body = json.dumps({"event": "item_update", "item": {"id": 10}}).encode()
     timestamp = str(int(datetime.now(tz=UTC).timestamp()))
     signature = hmac.new(
-        connection.webhook_secret.encode(),
+        subscription.secret.encode(),
         body + timestamp.encode(),
         hashlib.sha256,
     ).hexdigest()

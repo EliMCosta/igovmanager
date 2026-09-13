@@ -203,6 +203,18 @@ def _guiding_document_for_user(request, pk, *, action=None):
 @login_required
 def control_search(request: HttpRequest) -> HttpResponse:
     from compliance.models import SCFControl
+    from compliance.permissions import can_access_compliance
+    from core.module_access import availability_for_request
+
+    available = availability_for_request(request)
+    compliance_read = available.enabled("compliance") and can_access_compliance(request.user)
+    document_read = available.enabled("guiding_documents") and has_action_capability(
+        request.user,
+        CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
+        "read",
+    )
+    if not (compliance_read or document_read):
+        raise PermissionDenied
 
     release_id = request.GET.get("release") or request.GET.get("catalog_release")
     try:
@@ -704,7 +716,15 @@ def guiding_document_revision_download(request: HttpRequest, pk) -> HttpResponse
         raise PermissionDenied
     if not revision.file:
         raise Http404
-    response = FileResponse(revision.file.open("rb"), content_type="application/pdf")
+    from governance.services.artifacts import ArtifactIntegrityError, verified_file
+
+    try:
+        snapshot = verified_file(
+            revision, expected=revision.source_sha256, actor=request.user, request=request
+        )
+    except ArtifactIntegrityError:
+        return HttpResponse("Artifact integrity verification failed.", status=409)
+    response = FileResponse(snapshot, content_type="application/pdf")
     response["Content-Disposition"] = content_disposition_header(
         True, revision.original_name or f"{revision.document.code}.pdf"
     )

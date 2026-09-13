@@ -5,11 +5,13 @@ import uuid
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.utils import timezone
 
 from core.models import AccessRole, Capability, OrganizationUnit, RoleAssignment
 from governance.models import ChangeAssessment, Product, ReferenceValue, Service
+from governance.release_api import upload_artifact
 from governance.release_models import (
     DeploymentTarget,
     Release,
@@ -30,6 +32,10 @@ actor = get_user_model().objects.create_user(username=f"release-{suffix}", passw
 role = AccessRole.objects.create(code=f"RELEASE-{suffix}", name="Gestão de releases — aceite")
 role.capabilities.set(Capability.objects.exclude(category="SETTINGS"))
 RoleAssignment.objects.create(user=actor, role=role, unit=unit)
+reviewer = get_user_model().objects.create_user(
+    username=f"release-reviewer-{suffix}", password="ReleaseDemo!2026"
+)
+RoleAssignment.objects.create(user=reviewer, role=role, unit=unit)
 product = Product.objects.create(
     name="Produto X",
     description="Plataforma de atendimento",
@@ -46,22 +52,25 @@ service = Service.objects.create(
     owner=actor,
 )
 old = create_version(actor=actor, target=product, label="1.0")
-old = approve_version(actor=actor, version=old)
+old = approve_version(actor=reviewer, version=old)
 new = create_version(actor=actor, target=product, label="2.0", origin=old)
 new.content["description"] = "Plataforma com novos serviços digitais"
 new.save()
-new = approve_version(actor=actor, version=new)
+new = approve_version(actor=reviewer, version=new)
 manual = TechnicalDocument.objects.create(
     code=f"MAN-{suffix}", title="Manual dos Serviços Online", unit=unit, owner=actor
 )
 manual_version = create_version(actor=actor, target=manual, label="edição 2")
-manual_version.url = "https://example.org/manuais/servicos-online/2"
-manual_version.save()
-manual_version = approve_version(actor=actor, version=manual_version)
+manual_version = upload_artifact(
+    actor=actor,
+    version=manual_version,
+    upload=SimpleUploadedFile("manual.txt", b"Manual dos Servicos Online"),
+)
+manual_version = approve_version(actor=reviewer, version=manual_version)
 sv = create_version(actor=actor, target=service, label="2.0")
 VersionDependency.objects.create(source=sv, accepted_version=new)
 VersionDependency.objects.create(source=sv, accepted_version=manual_version, relation="DOCUMENTED_BY")
-sv = approve_version(actor=actor, version=sv)
+sv = approve_version(actor=reviewer, version=sv)
 project = create_project(
     actor=actor,
     code=f"X2-{suffix}",

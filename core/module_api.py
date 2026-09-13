@@ -117,6 +117,7 @@ API_MODULES = {
     "work.api.TaskViewSet": ("tasks",),
     "work.api.TaskPoolPolicyViewSet": ("tasks",),
     "integrations.api.GLPIConnectionViewSet": (),
+    "integrations.api.GLPIWebhookSubscriptionViewSet": (),
     "integrations.api.ExternalMappingViewSet": (),
 }
 
@@ -150,7 +151,9 @@ API_ACTION_REQUIREMENTS = {
 }
 
 # Integration administration and webhooks remain operational independently of menus.
-API_EXEMPT_ROUTES = frozenset({("integrations", "glpi-webhook")})
+API_EXEMPT_ROUTES = frozenset(
+    {("integrations", "glpi-webhook"), ("integrations", "glpi-subscription-webhook")}
+)
 
 API_MODULES.update(
     {

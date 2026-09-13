@@ -1,3 +1,10 @@
+import os
+
+# Explicit disposable-test credentials; application startup is tested in isolated subprocesses.
+os.environ.setdefault("DJANGO_DEBUG", "true")
+os.environ.setdefault("DJANGO_SECRET_KEY", "test-suite-signing-key-with-no-runtime-use")
+os.environ.setdefault("CREDENTIAL_ENCRYPTION_KEYS", "dGVzdC1vbmx5LWtleS0zMi1ieXRlcy1sb25nISEhISE=")
+
 from .settings import *  # noqa: F403
 
 PRODUCTION_CHECKS = False

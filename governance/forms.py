@@ -2019,6 +2019,21 @@ class GovernanceRiskForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        import uuid
+
+        from governance.services.risks import eligible_risk_owners
+
+        selected = self.data.get("unit") if self.is_bound else self.initial.get("unit")
+        try:
+            selected = uuid.UUID(str(selected)) if selected else None
+        except ValueError:
+            selected = None
+        # Before a unit is chosen, include eligible unit-scoped owners so a new
+        # local risk can be entered. Bound forms validate the selected unit.
+        self.fields["owner"].queryset = eligible_risk_owners(
+            selected, any_unit=not self.is_bound and not selected
+        )
+
         # UUID PKs are pre-populated on unsaved instances; only load state for saved risks.
         if self.instance and self.instance.pk and not self.instance._state.adding:
             self.fields["program_control_ids"].initial = self.instance.program_controls.values_list(
@@ -2507,7 +2522,7 @@ class GLPIConnectionForm(StyledModelForm):
         },
         {
             "title": gettext_lazy("Security and synchronization"),
-            "fields": ("verify_tls", "sync_interval_minutes"),
+            "fields": ("sync_interval_minutes",),
         },
         {
             "title": gettext_lazy("Credentials"),
@@ -2549,7 +2564,11 @@ class GLPIConnectionForm(StyledModelForm):
         if self.instance and self.instance.pk:
             from integrations.security import ENDPOINT_FIELDS, required_secret_fields
 
-            endpoint_changed = any(cleaned.get(field) != self.initial.get(field) for field in ENDPOINT_FIELDS)
+            endpoint_changed = any(
+                cleaned.get(field) != self.initial.get(field)
+                for field in ENDPOINT_FIELDS
+                if field in self.fields
+            )
             self._endpoint_changed = endpoint_changed
             if endpoint_changed:
                 required = required_secret_fields(cleaned.get("version", self.instance.version))
@@ -2589,6 +2608,7 @@ class GLPIConnectionForm(StyledModelForm):
     class Meta:
         model = GLPIConnection
         exclude = [
+            "verify_tls",
             "access_token",
             "refresh_token",
             "token_expires_at",

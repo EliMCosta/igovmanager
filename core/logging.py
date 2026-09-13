@@ -28,6 +28,11 @@ def safe_record(record):
         "job_id": job_id.get(),
         "release": os.getenv("GOVTIC_RELEASE", "unknown"),
     }
+    from .security_events import SECURITY_FIELDS
+
+    for name in SECURITY_FIELDS:
+        if hasattr(record, name):
+            result[name] = getattr(record, name)
     if record.exc_info and record.exc_info[0]:
         result["exception_type"] = record.exc_info[0].__name__
     return result

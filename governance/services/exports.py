@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 from datetime import timedelta
 
+from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
@@ -142,3 +143,38 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
         export.save(update_fields=["status", "error", "updated_at"])
         raise
     return export
+
+
+@transaction.atomic
+def request_export(*, actor, format, unit_id=""):
+    from django.contrib.auth import get_user_model
+    from django.core.exceptions import PermissionDenied, ValidationError
+
+    from core.admission import AdmissionLimited
+    from core.models import BackgroundJob
+
+    if not has_action_capability(actor, CapabilityCode.CONTRACTS_MANAGE, "export"):
+        raise PermissionDenied
+    if format not in ExportFormat.values:
+        raise ValidationError("Unsupported export format.")
+    get_user_model().objects.select_for_update().get(pk=actor.pk)
+    exports = ExportRequest.objects.filter(requested_by=actor)
+    active = BackgroundJob.objects.filter(
+        job_type="export.generate",
+        status__in=["PENDING", "RUNNING", "RETRY"],
+        actor_id=actor.pk,
+    )
+    if active.count() >= 2:
+        raise AdmissionLimited(wait=60)
+    recent = exports.filter(created_at__gt=timezone.now() - timedelta(minutes=10)).order_by("created_at")
+    if recent.count() >= 5:
+        raise AdmissionLimited(
+            wait=(recent.first().created_at + timedelta(minutes=10) - timezone.now()).total_seconds()
+        )
+    export = ExportRequest.objects.create(requested_by=actor, format=format, parameters={"unit_id": unit_id})
+    job, _ = BackgroundJob.enqueue(
+        "export.generate", {"export_id": str(export.pk)}, unique_key=f"export:{export.pk}", priority=60
+    )
+    job.actor_id = actor.pk
+    job.save(update_fields=["actor_id"])
+    return export, job

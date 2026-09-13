@@ -1502,6 +1502,22 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
     latest_assessment = serializers.SerializerMethodField()
     posture = serializers.SerializerMethodField()
 
+    def get_fields(self):
+        from governance.services.risks import eligible_risk_owners
+
+        fields = super().get_fields()
+        unit_id = getattr(self.instance, "unit_id", None)
+        try:
+            unit_id = (
+                serializers.UUIDField().run_validation(getattr(self, "initial_data", {}).get("unit", unit_id))
+                if unit_id or getattr(self, "initial_data", {}).get("unit")
+                else None
+            )
+        except serializers.ValidationError:
+            unit_id = None
+        fields["owner"].queryset = eligible_risk_owners(unit_id)
+        return fields
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get("request")
@@ -1517,6 +1533,16 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
         return data
 
     def validate(self, attrs):
+        from django.core.exceptions import ValidationError as ModelValidationError
+
+        from governance.services.risks import validate_risk_owner
+
+        owner = attrs.get("owner", getattr(self.instance, "owner", None))
+        unit = attrs.get("unit", getattr(self.instance, "unit", None))
+        try:
+            validate_risk_owner(owner, unit.pk if unit else None)
+        except ModelValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict) from exc
         controls = attrs.pop("program_control_ids", serializers.empty)
         accepted_until = attrs.pop("accepted_until", serializers.empty)
         rationale = attrs.pop("rationale", serializers.empty)

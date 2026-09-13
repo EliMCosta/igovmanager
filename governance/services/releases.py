@@ -25,6 +25,8 @@ from governance.release_models import (
     VersionDependency,
 )
 
+from .artifacts import ArtifactIntegrityError, audit_artifact_failures
+
 VERSION_CAP = "portfolio.versions.manage"
 RELEASE_CAP = "governance.releases.manage"
 EXECUTE_CAP = "governance.release_execution.manage"
@@ -149,6 +151,7 @@ def create_version(*, actor, target, label, content=None, origin=None, notes="",
         label=label,
         unit_id=target.unit_id,
         owner=actor,
+        created_by=actor,
         origin=origin,
         notes=notes,
         guiding_revision=guiding_revision,
@@ -235,11 +238,19 @@ def validate_dependency(dep):
             queue.extend(adjacency[current])
 
 
+@audit_artifact_failures
 @transaction.atomic
 def approve_version(*, actor, version):
     lock_releases()
     version = ItemVersion.objects.select_for_update().get(pk=version.pk)
     require_version(actor, version, "approve")
+    if not version.created_by_id:
+        raise ValidationError("Recreate this draft with attributable authorship before approval.")
+    if actor.pk in {version.owner_id, version.created_by_id}:
+        raise ValidationError("The reviewer must differ from the version creator and owner.")
+    from .artifacts import check_artifact
+
+    check_artifact(version, actor=actor)
     if version.state != ItemVersion.State.DRAFT:
         raise ValidationError(gettext("The version is not in development."))
     if version.guiding_revision_id:
@@ -465,6 +476,16 @@ def version_readiness(versions, *, on_date, actor=None):
 def readiness(stage, *, execution=False, actor=None):
     versions = stage_versions(stage)
     errors = version_readiness(versions, on_date=timezone.localdate(stage.planned_start), actor=actor)
+    if execution:
+        from .artifacts import check_artifact
+
+        for version in versions:
+            try:
+                check_artifact(version, actor=actor, automatic=True)
+            except ArtifactIntegrityError:
+                raise
+            except ValidationError as exc:
+                errors.extend(exc.messages)
     if not versions:
         errors.append(gettext("The stage has no items."))
     if not stage.executor.enabled:
@@ -767,6 +788,7 @@ def validate_rollback(stage, actor):
     return deployment
 
 
+@audit_artifact_failures
 @transaction.atomic
 def start_execution(*, actor, stage, action="DEPLOY", notes=""):
     from integrations.release_models import ReleaseExecution
@@ -901,7 +923,7 @@ def artifact_reference(version, operation_id=None):
         return {
             "document_revision_id": str(rev.pk),
             "url": rev.url,
-            "sha256": rev.source_sha256,
+            "sha256": rev.source_sha256 if rev.file else "",
             "download_url": download if rev.file else "",
         }
     return {

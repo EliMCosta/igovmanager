@@ -13,6 +13,7 @@ from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.admission import AdmissionLimited, limited_response
 from core.models import (
     BackgroundJob,
     CapabilityCode,
@@ -133,6 +134,8 @@ def integration_test(request: HttpRequest, pk) -> HttpResponse:
     connection = get_object_or_404(GLPIConnection, pk=pk)
     try:
         test_connection(connection, actor=request.user)
+    except AdmissionLimited as exc:
+        return limited_response(exc)
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
@@ -156,6 +159,8 @@ def integration_sync(request: HttpRequest, pk) -> HttpResponse:
     connection = get_object_or_404(GLPIConnection, pk=pk)
     try:
         job = request_connection_sync(connection, request_id=request.request_id)
+    except AdmissionLimited as exc:
+        return limited_response(exc)
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
         return redirect("management:integration-list")
@@ -217,6 +222,8 @@ def integration_reconcile(request: HttpRequest, pk, choice: str) -> HttpResponse
         return redirect("management:integration-mapping-detail", pk=pk)
     try:
         job = request_mapping_reconciliation(mapping, choice=choice)
+    except AdmissionLimited as exc:
+        return limited_response(exc)
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
         return redirect("management:integration-mapping-detail", pk=pk)

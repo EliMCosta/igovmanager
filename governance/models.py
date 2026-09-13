@@ -5667,12 +5667,18 @@ class GovernanceRisk(TimeStampedUUIDModel):
         constraints = [models.UniqueConstraint(fields=["unit", "code"], name="uniq_risk_unit_code")]
 
     def clean(self) -> None:
+        from governance.services.risks import validate_risk_owner
+
+        validate_risk_owner(self.owner if self.owner_id else None, self.unit_id)
         self.code = self.code.strip().upper()
         _validate_reference(
             self.category if self.category_id else None, ReferenceValueKind.RISK_CATEGORY, "category"
         )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        from governance.services.risks import validate_risk_owner
+
+        validate_risk_owner(self.owner if self.owner_id else None, self.unit_id)
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
             if previous.program_id and any(

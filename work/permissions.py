@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import Exists, F, OuterRef, Q, QuerySet
 
 from core.models import CapabilityCode, RoleAssignment
-from core.permissions import action_capability_candidates, has_action_capability
+from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
 
 from .adapters import source_can_view
 from .models import (
@@ -20,7 +20,7 @@ def _scope_value(unit_id) -> str:
     return str(unit_id) if unit_id else ""
 
 
-def _required_capability_action(capability: str) -> str:
+def required_capability_action(capability: str) -> str:
     return {
         "manage": "update",
         "prepare": "update",
@@ -30,6 +30,23 @@ def _required_capability_action(capability: str) -> str:
         "retry": "execute",
         "access": "read",
     }.get(str(capability).rsplit(".", 1)[-1], str(capability).rsplit(".", 1)[-1])
+
+
+def project_objective_queryset(user=None, *, current_id=None):
+    from governance.models import InstitutionalObjective
+
+    objectives = InstitutionalObjective.objects.filter(
+        document__current_revision__isnull=False,
+        versions__document_revision_id=F("document__current_revision_id"),
+    )
+    if user is not None:
+        objectives = scope_queryset(objectives, user, field="document__unit_id")
+    # An existing link may be retained after its approval or the editor's access changes.
+    if current_id:
+        objectives = InstitutionalObjective.objects.filter(
+            Q(pk__in=objectives.values("pk")) | Q(pk=current_id)
+        )
+    return objectives.distinct().order_by("code")
 
 
 def can_manage_project(user, project: Project, *, action: str = "update") -> bool:
@@ -127,7 +144,7 @@ def user_meets_task_requirement(user, task: Task) -> bool:
         eligible = has_action_capability(
             user,
             task.required_capability_id,
-            _required_capability_action(task.required_capability_id),
+            required_capability_action(task.required_capability_id),
             unit_id=_scope_value(task.unit_id),
         )
     else:

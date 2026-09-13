@@ -598,7 +598,7 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
         description="Risco de outra unidade.",
         category=reference(ReferenceValueKind.RISK_CATEGORY, "OPERATIONAL"),
         unit=other_unit,
-        owner=owner,
+        owner=user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit),
         probability=3,
         impact=4,
         residual_probability=2,

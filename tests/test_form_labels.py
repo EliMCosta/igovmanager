@@ -64,7 +64,6 @@ def test_management_forms_use_portuguese_labels() -> None:
         GLPIConnectionForm: {
             "base_url": "Endereço-base do GLPI",
             "direction": "Direção da sincronização",
-            "verify_tls": "Validar certificado TLS",
         },
         ContractPerformanceReviewForm: {"summary": "Relatório da revisão contratual"},
     }

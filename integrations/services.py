@@ -1,10 +1,15 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext
 
+from core.admission import AdmissionLimited
 from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, BackgroundJob
 from integrations.glpi import client_for, close_client
-from integrations.models import SyncDirection, SyncState
+from integrations.models import GLPIConnection, SyncDirection, SyncState
 
 
 def test_connection(connection, *, actor) -> None:
@@ -32,16 +37,32 @@ def test_connection(connection, *, actor) -> None:
     )
 
 
-def request_connection_sync(connection, *, request_id):
+@transaction.atomic
+def request_connection_sync(connection, *, request_id=None):
+    connection = GLPIConnection.objects.select_for_update().get(pk=connection.pk)
     if not connection.enabled:
         raise ValidationError(gettext("The connection is disabled."), code="disabled")
-    job, _ = BackgroundJob.enqueue(
-        "glpi.sync_connection",
-        {"connection_id": str(connection.pk)},
-        unique_key=f"glpi-manual:{connection.pk}:{request_id}",
-        priority=20,
-    )
+    active = check_sync_admission(connection)
+    if active:
+        return active
+    job, _ = BackgroundJob.enqueue("glpi.sync_connection", {"connection_id": str(connection.pk)}, priority=20)
     return job
+
+
+def check_sync_admission(connection):
+    """Reuse an active job or enforce cooldown while the caller holds the connection lock."""
+    jobs = BackgroundJob.objects.filter(
+        job_type="glpi.sync_connection", payload__connection_id=str(connection.pk)
+    )
+    active = jobs.filter(status__in=["PENDING", "RUNNING", "RETRY"]).order_by("created_at").first()
+    if active:
+        return active
+    latest = jobs.order_by("-created_at").first()
+    if latest:
+        wait = (latest.created_at + timedelta(minutes=5) - timezone.now()).total_seconds()
+        if wait > 0:
+            raise AdmissionLimited(wait=wait)
+    return None
 
 
 def request_mapping_reconciliation(mapping, *, choice):

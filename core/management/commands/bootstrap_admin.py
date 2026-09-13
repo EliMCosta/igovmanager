@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from core.mfa import enrollment_authorizations
 from core.models import AuditEvent, TotpCredential, TotpEnrollmentAuthorization
 
 
@@ -29,8 +30,9 @@ class Command(BaseCommand):
         user_model = get_user_model()
         with transaction.atomic():
             user, created = user_model.objects.get_or_create(username=username)
+            user = user_model.objects.select_for_update().get(pk=user.pk)
             credential_exists = TotpCredential.objects.filter(user=user).exists()
-            enrollment_authorized = TotpEnrollmentAuthorization.objects.filter(user=user).exists()
+            enrollment_authorized = enrollment_authorizations(user).exists()
             if not (created or credential_exists or enrollment_authorized or reset_mfa):
                 raise CommandError(
                     "A conta existente não possui MFA configurado. "
@@ -57,10 +59,11 @@ class Command(BaseCommand):
                 )
 
             if reset_mfa or created:
-                TotpEnrollmentAuthorization.objects.get_or_create(user=user)
+                TotpEnrollmentAuthorization.objects.filter(user=user).delete()
+                TotpEnrollmentAuthorization.objects.create(user=user)
             elif credential_exists:
                 TotpEnrollmentAuthorization.objects.filter(user=user).delete()
-            enrollment_authorized = TotpEnrollmentAuthorization.objects.filter(user=user).exists()
+            enrollment_authorized = enrollment_authorizations(user).exists()
 
             AuditEvent.append(
                 action="EMERGENCY_ADMIN_CONFIGURED",

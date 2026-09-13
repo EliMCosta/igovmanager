@@ -7,14 +7,14 @@ from django.views.i18n import JavaScriptCatalog
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import IsAuthenticated
 
-from core.forms import TotpAuthenticationForm
+from core.forms import TotpAdminAuthenticationForm
 from integrations.release_transport import release_artifact, release_callback
 
 handler403 = "core.views.error_403"
 handler404 = "core.views.error_404"
 handler500 = "core.views.error_500"
 
-admin.site.login_form = TotpAuthenticationForm
+admin.site.login_form = TotpAdminAuthenticationForm
 
 urlpatterns = [
     path("jsi18n/", JavaScriptCatalog.as_view(), name="javascript-catalog"),

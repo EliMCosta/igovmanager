@@ -658,8 +658,16 @@ def version_download(request, pk):
     version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk)
     if not version.file:
         raise Http404
+    from django.http import HttpResponse
+
+    from governance.services.artifacts import verified_artifact
+
+    try:
+        snapshot = verified_artifact(version, actor=request.user, request=request)
+    except ValidationError:
+        return HttpResponse("Artifact integrity verification failed.", status=409)
     return FileResponse(
-        version.file.open("rb"),
+        snapshot,
         as_attachment=True,
         filename=version.original_name,
         content_type="application/octet-stream",

@@ -25,6 +25,8 @@ class Command(BaseCommand):
             for issue in checks.run_checks(include_deployment_checks=True)
             if issue.level >= checks.WARNING
         ]
+        if os.getenv("ACCEPTANCE_MODE", "").lower() == "true":
+            errors.append("Production must not enable ACCEPTANCE_MODE")
         if settings.DEBUG or connection.vendor != "postgresql":
             errors.append("Production requires DEBUG=false and PostgreSQL")
         if not settings.ALLOWED_HOSTS or any(host in {"*", "testserver"} for host in settings.ALLOWED_HOSTS):

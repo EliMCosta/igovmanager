@@ -5,11 +5,14 @@ from rest_framework import decorators, permissions, response, status, viewsets
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
-from integrations.models import ExternalMapping, GLPIConnection
+from integrations.models import ExternalMapping, GLPIConnection, GLPIWebhookSubscription, webhook_secret
 from integrations.serializers import (
     ExternalMappingSerializer,
     GLPIConnectionSerializer,
+    GLPIWebhookSubscriptionSerializer,
     ReconciliationInputSerializer,
+    WebhookProvisioningSerializer,
+    WebhookSecretSerializer,
 )
 from integrations.services import request_connection_sync, request_mapping_reconciliation, test_connection
 
@@ -49,6 +52,10 @@ class AdminIntegrationPermission(permissions.BasePermission):
                 CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
                 "read",
                 unit_id="",
+            )
+        if operation == "rotate":
+            return has_action_capability(
+                request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "update", unit_id=""
             )
         action = (
             "create" if request.method == "POST" else "delete" if request.method == "DELETE" else "update"
@@ -115,3 +122,28 @@ class ExternalMappingViewSet(viewsets.ReadOnlyModelViewSet):
                 ),
             )
         return response.Response({"job_id": job.pk}, status=status.HTTP_202_ACCEPTED)
+
+
+class GLPIWebhookSubscriptionViewSet(viewsets.ModelViewSet):
+    queryset = GLPIWebhookSubscription.objects.select_related("connection").order_by(
+        "connection_id", "item_type"
+    )
+    serializer_class = GLPIWebhookSubscriptionSerializer
+    permission_classes = [AdminIntegrationPermission]
+
+    @extend_schema(request=GLPIWebhookSubscriptionSerializer, responses={201: WebhookProvisioningSerializer})
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        item = serializer.save()
+        return response.Response(
+            {**serializer.data, "secret": item.secret}, status=201, headers={"Cache-Control": "no-store"}
+        )
+
+    @extend_schema(request=None, responses=WebhookSecretSerializer)
+    @decorators.action(detail=True, methods=["post"])
+    def rotate(self, request, pk=None):
+        item = self.get_object()
+        item.secret = webhook_secret()
+        item.save(update_fields=["secret", "updated_at"])
+        return response.Response({"secret": item.secret}, headers={"Cache-Control": "no-store"})
